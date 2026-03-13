@@ -47,5 +47,6 @@ namespace Domain.Exceptions
 
         // ── MailSetting ──
         public static AppException MailSettingNotFound => new("MAIL_001", "Mail ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException MailSettingBlocked => new("MAIL_002", "Mail ayarı engellenmiştir.", (int)HttpStatusCode.Forbidden);
     }
 }

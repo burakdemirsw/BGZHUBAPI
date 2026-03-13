@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.MailSetting;
@@ -102,6 +104,45 @@ namespace Persistance.Concretes.Services
                 ms.Id, ms.ApplicationId, ms.UserName, ms.Password,
                 ms.ApplicationPassword, ms.SmtpAddress, ms.SmtpPort,
                 ms.IsFirst, ms.IsBlocked, ms.CreatedDate, ms.UpdatedDate);
+        }
+
+        public async Task<SendMailResponse> SendMailAsync(SendMailRequest request)
+        {
+            var setting = await _mailSettingRepository.GetByIdAsync(request.MailSettingId);
+            if (setting is null)
+                throw AppErrors.MailSettingNotFound;
+
+            if (setting.IsBlocked)
+                throw AppErrors.MailSettingBlocked;
+
+            var password = !string.IsNullOrWhiteSpace(setting.ApplicationPassword)
+                ? setting.ApplicationPassword
+                : setting.Password;
+
+            using var message = new MailMessage
+            {
+                From = new MailAddress(setting.UserName),
+                Subject = request.Subject,
+                Body = request.Body,
+                IsBodyHtml = request.IsHtml
+            };
+            message.To.Add(request.To);
+
+            using var client = new SmtpClient(setting.SmtpAddress, setting.SmtpPort)
+            {
+                Credentials = new NetworkCredential(setting.UserName, password),
+                EnableSsl = true
+            };
+
+            try
+            {
+                await client.SendMailAsync(message);
+                return new SendMailResponse(true, "Mail başarıyla gönderildi.");
+            }
+            catch (SmtpException ex)
+            {
+                return new SendMailResponse(false, $"Mail gönderilemedi: {ex.Message}");
+            }
         }
     }
 }

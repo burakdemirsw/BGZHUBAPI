@@ -78,4 +78,14 @@ public class MailSettingsController : ControllerBase
         await _mailSettingService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Mail ayarı başarıyla silindi."));
     }
+
+    /// <summary>
+    /// Belirtilen mail ayarı üzerinden mail gönderir.
+    /// </summary>
+    [HttpPost("send")]
+    public async Task<IActionResult> SendMailAsync([FromBody] SendMailRequest request)
+    {
+        var data = await _mailSettingService.SendMailAsync(request);
+        return Ok(ApiResponse<SendMailResponse>.Success(data));
+    }
 }

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Application.DTOs.MailSetting;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -14,15 +15,18 @@ public class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepository;
     private readonly ITokenService _tokenService;
+    private readonly IMailSettingService _mailSettingService;
     private readonly IConfiguration _configuration;
 
     public AuthService(
         IUserRepository userRepository,
         ITokenService tokenService,
+        IMailSettingService mailSettingService,
         IConfiguration configuration)
     {
         _userRepository = userRepository;
         _tokenService = tokenService;
+        _mailSettingService = mailSettingService;
         _configuration = configuration;
     }
 
@@ -78,6 +82,8 @@ public class AuthService : IAuthService
         await _userRepository.AddAsync(user);
         await _userRepository.SaveChangesAsync();
 
+        await SendWelcomeMailAsync(user);
+
         return token;
     }
 
@@ -105,6 +111,38 @@ public class AuthService : IAuthService
 
         var refreshMinutes = int.Parse(_configuration["Token:RefreshTokenExpirationMinutes"]!);
         user.RefreshTokenEndDate = token.Expiration.AddMinutes(refreshMinutes);
+    }
+
+    private async Task SendWelcomeMailAsync(User user)
+    {
+        try
+        {
+            var allSettings = await _mailSettingService.GetAllAsync();
+            var defaultSetting = allSettings.FirstOrDefault(ms => ms.IsFirst && !ms.IsBlocked);
+            if (defaultSetting is null)
+                return;
+
+            var body = $"""
+                <h2>Hoş Geldiniz, {user.Name} {user.LastName}!</h2>
+                <p>AI Message platformuna başarıyla kayıt oldunuz.</p>
+                <p>E-posta: <strong>{user.Email}</strong></p>
+                <br/>
+                <p>Keyifli kullanımlar dileriz.</p>
+                """;
+
+            var request = new SendMailRequest(
+                MailSettingId: defaultSetting.Id,
+                To: user.Email,
+                Subject: "AI Message - Hoş Geldiniz!",
+                Body: body,
+                IsHtml: true);
+
+            await _mailSettingService.SendMailAsync(request);
+        }
+        catch
+        {
+            // Mail gönderimi başarısız olsa bile kayıt işlemi engellenmez
+        }
     }
 
     private string HashPassword(string password)

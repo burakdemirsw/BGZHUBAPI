@@ -16,5 +16,10 @@ namespace Application.Services
         Task<MailSettingResponse> CreateAsync(CreateMailSettingRequest request);
         Task UpdateAsync(Guid id, UpdateMailSettingRequest request);
         Task DeleteAsync(Guid id);
+
+        /// <summary>
+        /// Belirtilen mail ayarı üzerinden mail gönderir.
+        /// </summary>
+        Task<SendMailResponse> SendMailAsync(SendMailRequest request);
     }
 }

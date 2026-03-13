@@ -33,3 +33,14 @@ public record UpdateMailSettingRequest(
     int SmtpPort,
     bool IsFirst,
     bool IsBlocked);
+
+public record SendMailRequest(
+    Guid MailSettingId,
+    string To,
+    string Subject,
+    string Body,
+    bool IsHtml = true);
+
+public record SendMailResponse(
+    bool IsSent,
+    string Message);
