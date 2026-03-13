@@ -36,6 +36,7 @@ namespace Persistance.Context
         public DbSet<Menu> Menus { get; set; }
         public DbSet<RoleMenu> RoleMenus { get; set; }
         public DbSet<MailSetting> MailSettings { get; set; }
+        public DbSet<NetGsmSetting> NetGsmSettings { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -69,6 +70,7 @@ namespace Persistance.Context
             modelBuilder.Entity<Menu>().ToTable("Menus");
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
             modelBuilder.Entity<MailSetting>().ToTable("MailSettings");
+            modelBuilder.Entity<NetGsmSetting>().ToTable("NetGsmSettings");
 
             // ApplicationUser relationships
             modelBuilder.Entity<ApplicationUser>()
@@ -101,6 +103,13 @@ namespace Persistance.Context
                 .HasOne(ms => ms.Application)
                 .WithMany()
                 .HasForeignKey(ms => ms.ApplicationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // NetGsmSetting -> Application
+            modelBuilder.Entity<NetGsmSetting>()
+                .HasOne(ns => ns.Application)
+                .WithMany()
+                .HasForeignKey(ns => ns.ApplicationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // City -> Country

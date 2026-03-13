@@ -43,6 +43,8 @@ namespace Persistance
             services.AddScoped<IAddressService, AddressService>();
             services.AddScoped<IMailSettingRepository, MailSettingRepository>();
             services.AddScoped<IMailSettingService, MailSettingService>();
+            services.AddScoped<INetGsmSettingRepository, NetGsmSettingRepository>();
+            services.AddScoped<INetGsmSettingService, NetGsmSettingService>();
             services.AddScoped<ILogService, LogService>();
         }
     }
