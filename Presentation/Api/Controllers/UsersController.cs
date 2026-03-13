@@ -1,4 +1,5 @@
 using Api.DTOs.User;
+using Api.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,35 +20,36 @@ public class UsersController : ControllerBase
     /// Tüm kullanıcıları getirir.
     /// </summary>
     [HttpGet]
-    public IActionResult GetAll()
+    public async Task<IActionResult> GetAllAsync()
     {
-        var users = _userService.GetAll()
-            .Select(u => new UserResponse(
-                u.Id,
-                u.Name,
-                u.LastName,
-                u.Email,
-                u.Gender,
-                u.LastLoginDate,
-                u.IsBlocked,
-                u.CreatedDate,
-                u.UpdatedDate))
+        var users = await _userService.GetAllAsync();
+
+        var data = users.Select(u => new UserResponse(
+            u.Id,
+            u.Name,
+            u.LastName,
+            u.Email,
+            u.Gender,
+            u.LastLoginDate,
+            u.IsBlocked,
+            u.CreatedDate,
+            u.UpdatedDate))
             .ToList();
 
-        return Ok(users);
+        return Ok(ApiResponse<List<UserResponse>>.Success(data));
     }
 
     /// <summary>
     /// Id'ye göre kullanıcı getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public IActionResult GetById(Guid id)
+    public async Task<IActionResult> GetByIdAsync(Guid id)
     {
-        var user = _userService.GetById(id);
+        var user = await _userService.GetByIdAsync(id);
         if (user is null)
-            return NotFound();
+            return NotFound(ApiResponse<UserResponse>.NotFound("Kullanıcı bulunamadı."));
 
-        var response = new UserResponse(
+        var data = new UserResponse(
             user.Id,
             user.Name,
             user.LastName,
@@ -58,14 +60,14 @@ public class UsersController : ControllerBase
             user.CreatedDate,
             user.UpdatedDate);
 
-        return Ok(response);
+        return Ok(ApiResponse<UserResponse>.Success(data));
     }
 
     /// <summary>
     /// Yeni kullanıcı oluşturur.
     /// </summary>
     [HttpPost]
-    public IActionResult Create([FromBody] CreateUserRequest request)
+    public async Task<IActionResult> CreateAsync([FromBody] CreateUserRequest request)
     {
         var user = new Domain.Entities.User
         {
@@ -81,9 +83,9 @@ public class UsersController : ControllerBase
             IsBlocked = false
         };
 
-        _userService.Create(user);
+        await _userService.CreateAsync(user);
 
-        var response = new UserResponse(
+        var data = new UserResponse(
             user.Id,
             user.Name,
             user.LastName,
@@ -94,18 +96,20 @@ public class UsersController : ControllerBase
             user.CreatedDate,
             user.UpdatedDate);
 
-        return CreatedAtAction(nameof(GetById), new { id = user.Id }, response);
+        var response = ApiResponse<UserResponse>.Created(data);
+
+        return CreatedAtAction(nameof(GetByIdAsync), new { id = user.Id }, response);
     }
 
     /// <summary>
     /// Mevcut kullanıcıyı günceller.
     /// </summary>
     [HttpPut("{id:guid}")]
-    public IActionResult Update(Guid id, [FromBody] UpdateUserRequest request)
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserRequest request)
     {
-        var user = _userService.GetById(id);
+        var user = await _userService.GetByIdAsync(id);
         if (user is null)
-            return NotFound();
+            return NotFound(ApiResponse<object>.NotFound("Kullanıcı bulunamadı."));
 
         user.Name = request.Name;
         user.LastName = request.LastName;
@@ -113,23 +117,23 @@ public class UsersController : ControllerBase
         user.Gender = request.Gender;
         user.IsBlocked = request.IsBlocked;
 
-        _userService.Update(user);
+        await _userService.UpdateAsync(user);
 
-        return NoContent();
+        return Ok(ApiResponse<object>.NoContent("Kullanıcı başarıyla güncellendi."));
     }
 
     /// <summary>
     /// Kullanıcıyı siler.
     /// </summary>
     [HttpDelete("{id:guid}")]
-    public IActionResult Delete(Guid id)
+    public async Task<IActionResult> DeleteAsync(Guid id)
     {
-        var user = _userService.GetById(id);
+        var user = await _userService.GetByIdAsync(id);
         if (user is null)
-            return NotFound();
+            return NotFound(ApiResponse<object>.NotFound("Kullanıcı bulunamadı."));
 
-        _userService.Delete(id);
+        await _userService.DeleteAsync(id);
 
-        return NoContent();
+        return Ok(ApiResponse<object>.NoContent("Kullanıcı başarıyla silindi."));
     }
 }

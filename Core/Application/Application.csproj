@@ -65,6 +65,9 @@
     <Compile Include="Repositories\IUserRepository.cs" />
     <Compile Include="Repositories\IUserRequestMessageRepository.cs" />
     <Compile Include="Repositories\IUserRequestRepository.cs" />
+    <Compile Include="Services\IAuthService.cs" />
+    <Compile Include="Services\ILogService.cs" />
+    <Compile Include="Services\ITokenService.cs" />
     <Compile Include="Services\IUserService.cs" />
   </ItemGroup>
   <ItemGroup>

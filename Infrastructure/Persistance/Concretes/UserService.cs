@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Data.Entity;
+using System.Threading.Tasks;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -16,47 +17,47 @@ namespace Persistance.Concretes
             _userRepository = userRepository;
         }
 
-        public List<User> GetAll()
+        public async Task<List<User>> GetAllAsync()
         {
-            return _userRepository.GetAll(tracking: false).ToList();
+            return await _userRepository.GetAll(tracking: false).ToListAsync();
         }
 
-        public User GetById(Guid id)
+        public async Task<User> GetByIdAsync(Guid id)
         {
-            return _userRepository.GetById(id);
+            return await _userRepository.GetByIdAsync(id);
         }
 
-        public User GetByEmail(string email)
+        public async Task<User> GetByEmailAsync(string email)
         {
-            return _userRepository.GetSingle(u => u.Email == email, tracking: false);
+            return await _userRepository.GetSingleAsync(u => u.Email == email, tracking: false);
         }
 
-        public void Create(User user)
+        public async Task CreateAsync(User user)
         {
             user.Id = Guid.NewGuid();
             user.CreatedDate = DateTime.UtcNow;
             user.UpdatedDate = DateTime.UtcNow;
 
-            _userRepository.Add(user);
-            _userRepository.SaveChanges();
+            await _userRepository.AddAsync(user);
+            await _userRepository.SaveChangesAsync();
         }
 
-        public void Update(User user)
+        public async Task UpdateAsync(User user)
         {
             user.UpdatedDate = DateTime.UtcNow;
 
             _userRepository.Update(user);
-            _userRepository.SaveChanges();
+            await _userRepository.SaveChangesAsync();
         }
 
-        public void Delete(Guid id)
+        public async Task DeleteAsync(Guid id)
         {
-            var user = _userRepository.GetById(id);
+            var user = await _userRepository.GetByIdAsync(id);
             if (user == null)
                 throw new InvalidOperationException("User not found.");
 
             _userRepository.Remove(user);
-            _userRepository.SaveChanges();
+            await _userRepository.SaveChangesAsync();
         }
     }
 }

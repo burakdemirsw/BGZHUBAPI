@@ -43,6 +43,7 @@
   <ItemGroup>
     <Compile Include="Entities\Application.cs" />
     <Compile Include="Entities\ApplicationUser.cs" />
+    <Compile Include="Entities\AppLog.cs" />
     <Compile Include="Entities\City.cs" />
     <Compile Include="Entities\Common\BaseEntity.cs" />
     <Compile Include="Entities\Country.cs" />
@@ -59,6 +60,7 @@
     <Compile Include="Entities\RequestStatus.cs" />
     <Compile Include="Entities\Role.cs" />
     <Compile Include="Entities\RoleUser.cs" />
+    <Compile Include="Entities\Token.cs" />
     <Compile Include="Entities\User.cs" />
     <Compile Include="Entities\UserCompany.cs" />
     <Compile Include="Entities\UserInvoice.cs" />

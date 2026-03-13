@@ -10,6 +10,10 @@ namespace Persistance.Context
         {
         }
 
+        public AIMessageDbContext(string connectionString) : base(connectionString)
+        {
+        }
+
         public DbSet<ApplicationEntity> Applications { get; set; }
         public DbSet<ApplicationUser> ApplicationUsers { get; set; }
         public DbSet<City> Cities { get; set; }
@@ -32,9 +36,13 @@ namespace Persistance.Context
         public DbSet<UserInvoice> UserInvoices { get; set; }
         public DbSet<UserRequest> UserRequests { get; set; }
         public DbSet<UserRequestMessage> UserRequestMessages { get; set; }
+        public DbSet<AppLog> AppLogs { get; set; }
 
         protected override void OnModelCreating(DbModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<AppLog>().ToTable("AppLogs");
+            modelBuilder.Entity<AppLog>().HasKey(l => l.Id);
+
             modelBuilder.Entity<ApplicationEntity>().ToTable("Applications");
             modelBuilder.Entity<ApplicationUser>().ToTable("ApplicationUsers");
             modelBuilder.Entity<City>().ToTable("Cities");

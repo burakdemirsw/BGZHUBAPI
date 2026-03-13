@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Threading.Tasks;
 using Application.Repositories;
 using Domain.Entities.Common;
 using Persistance.Context;
@@ -36,28 +37,30 @@ namespace Persistance.Concretes
             return query;
         }
 
-        public T GetById(Guid id)
+        public async Task<T> GetByIdAsync(Guid id)
         {
-            return _dbSet.Find(id);
+            return await _dbSet.FindAsync(id);
         }
 
-        public T GetSingle(Expression<Func<T, bool>> predicate, bool tracking = true)
+        public async Task<T> GetSingleAsync(Expression<Func<T, bool>> predicate, bool tracking = true)
         {
             var query = _dbSet.AsQueryable();
             if (!tracking)
                 query = query.AsNoTracking();
-            return query.FirstOrDefault(predicate);
+            return await query.FirstOrDefaultAsync(predicate);
         }
 
-        public bool Add(T entity)
+        public async Task<bool> AddAsync(T entity)
         {
             _dbSet.Add(entity);
+            await Task.CompletedTask;
             return true;
         }
 
-        public bool AddRange(IEnumerable<T> entities)
+        public async Task<bool> AddRangeAsync(IEnumerable<T> entities)
         {
             _dbSet.AddRange(entities);
+            await Task.CompletedTask;
             return true;
         }
 
@@ -80,9 +83,9 @@ namespace Persistance.Concretes
             return true;
         }
 
-        public int SaveChanges()
+        public async Task<int> SaveChangesAsync()
         {
-            return _context.SaveChanges();
+            return await _context.SaveChangesAsync();
         }
     }
 }

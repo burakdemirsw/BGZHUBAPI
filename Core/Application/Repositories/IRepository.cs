@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Threading.Tasks;
 using Domain.Entities.Common;
 
 namespace Application.Repositories
@@ -10,13 +11,13 @@ namespace Application.Repositories
     {
         IQueryable<T> GetAll(bool tracking = true);
         IQueryable<T> GetWhere(Expression<Func<T, bool>> predicate, bool tracking = true);
-        T GetById(Guid id);
-        T GetSingle(Expression<Func<T, bool>> predicate, bool tracking = true);
-        bool Add(T entity);
-        bool AddRange(IEnumerable<T> entities);
+        Task<T> GetByIdAsync(Guid id);
+        Task<T> GetSingleAsync(Expression<Func<T, bool>> predicate, bool tracking = true);
+        Task<bool> AddAsync(T entity);
+        Task<bool> AddRangeAsync(IEnumerable<T> entities);
         bool Update(T entity);
         bool Remove(T entity);
         bool RemoveRange(IEnumerable<T> entities);
-        int SaveChanges();
+        Task<int> SaveChangesAsync();
     }
 }

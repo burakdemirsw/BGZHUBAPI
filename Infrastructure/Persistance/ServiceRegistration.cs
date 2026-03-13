@@ -1,3 +1,4 @@
+using System;
 using Application.Repositories;
 using Application.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,12 +9,16 @@ namespace Persistance
 {
     public static class ServiceRegistration
     {
-        public static void AddPersistanceServices(this IServiceCollection services)
+        public static void AddPersistanceServices(this IServiceCollection services, string connectionString)
         {
-            services.AddScoped<AIMessageDbContext>();
+            if (string.IsNullOrWhiteSpace(connectionString))
+                throw new ArgumentException("Connection string cannot be null or empty.", nameof(connectionString));
+
+            services.AddScoped<AIMessageDbContext>(sp => new AIMessageDbContext(connectionString));
 
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IUserService, UserService>();
+            services.AddScoped<ILogService, LogService>();
         }
     }
 }
