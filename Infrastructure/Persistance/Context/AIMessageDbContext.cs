@@ -37,6 +37,9 @@ namespace Persistance.Context
         public DbSet<RoleMenu> RoleMenus { get; set; }
         public DbSet<MailSetting> MailSettings { get; set; }
         public DbSet<NetGsmSetting> NetGsmSettings { get; set; }
+        public DbSet<Team> Teams { get; set; }
+        public DbSet<TeamInvitation> TeamInvitations { get; set; }
+        public DbSet<TeamSetting> TeamSettings { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -71,6 +74,9 @@ namespace Persistance.Context
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
             modelBuilder.Entity<MailSetting>().ToTable("MailSettings");
             modelBuilder.Entity<NetGsmSetting>().ToTable("NetGsmSettings");
+            modelBuilder.Entity<Team>().ToTable("Teams");
+            modelBuilder.Entity<TeamInvitation>().ToTable("TeamInvitations");
+            modelBuilder.Entity<TeamSetting>().ToTable("TeamSettings");
 
             // ApplicationUser relationships
             modelBuilder.Entity<ApplicationUser>()
@@ -104,6 +110,46 @@ namespace Persistance.Context
                 .WithMany()
                 .HasForeignKey(ns => ns.ApplicationId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Team -> User (Creator)
+            modelBuilder.Entity<Team>()
+                .HasOne(t => t.Creator)
+                .WithMany()
+                .HasForeignKey(t => t.CreatorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // TeamInvitation -> Team
+            modelBuilder.Entity<TeamInvitation>()
+                .HasOne(ti => ti.Team)
+                .WithMany(t => t.TeamInvitations)
+                .HasForeignKey(ti => ti.TeamId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // TeamInvitation -> InvitingUser
+            modelBuilder.Entity<TeamInvitation>()
+                .HasOne(ti => ti.InvitingUser)
+                .WithMany()
+                .HasForeignKey(ti => ti.InvitingUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // TeamInvitation -> InvitedUser
+            modelBuilder.Entity<TeamInvitation>()
+                .HasOne(ti => ti.InvitedUser)
+                .WithMany()
+                .HasForeignKey(ti => ti.InvitedUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // TeamSetting -> Team
+            modelBuilder.Entity<TeamSetting>()
+                .HasOne(ts => ts.Team)
+                .WithMany(t => t.TeamSettings)
+                .HasForeignKey(ts => ts.TeamId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // TeamSetting unique constraint (TeamId, Prop)
+            modelBuilder.Entity<TeamSetting>()
+                .HasIndex(ts => new { ts.TeamId, ts.Prop })
+                .IsUnique();
 
             // City -> Country
             modelBuilder.Entity<City>()

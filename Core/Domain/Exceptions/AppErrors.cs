@@ -51,5 +51,10 @@ namespace Domain.Exceptions
 
         // ── NetGsmSetting ──
         public static AppException NetGsmSettingNotFound => new("NETGSM_001", "NetGSM ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Team ──
+        public static AppException TeamNotFound => new("TEAM_001", "Takım bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException TeamInvitationNotFound => new("TEAM_002", "Takım daveti bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException TeamSettingNotFound => new("TEAM_003", "Takım ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
     }
 }

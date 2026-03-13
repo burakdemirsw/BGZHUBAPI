@@ -45,6 +45,10 @@ namespace Persistance
             services.AddScoped<IMailSettingService, MailSettingService>();
             services.AddScoped<INetGsmSettingRepository, NetGsmSettingRepository>();
             services.AddScoped<INetGsmSettingService, NetGsmSettingService>();
+            services.AddScoped<ITeamRepository, TeamRepository>();
+            services.AddScoped<ITeamInvitationRepository, TeamInvitationRepository>();
+            services.AddScoped<ITeamSettingRepository, TeamSettingRepository>();
+            services.AddScoped<ITeamService, TeamService>();
             services.AddScoped<ILogService, LogService>();
         }
     }
