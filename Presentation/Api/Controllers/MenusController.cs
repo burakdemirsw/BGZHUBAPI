@@ -52,7 +52,7 @@ public class MenusController : ControllerBase
     /// <summary>
     /// Mevcut menüyü günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateMenuRequest request)
     {
         await _menuService.UpdateAsync(id, request);
@@ -62,7 +62,7 @@ public class MenusController : ControllerBase
     /// <summary>
     /// Menüyü siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _menuService.DeleteAsync(id);

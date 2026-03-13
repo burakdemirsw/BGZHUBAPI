@@ -62,7 +62,7 @@ public class RoleMenusController : ControllerBase
     /// <summary>
     /// Mevcut rol-menü ilişkisini günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRoleMenuRequest request)
     {
         await _roleMenuService.UpdateAsync(id, request);
@@ -72,7 +72,7 @@ public class RoleMenusController : ControllerBase
     /// <summary>
     /// Rol-menü ilişkisini siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _roleMenuService.DeleteAsync(id);

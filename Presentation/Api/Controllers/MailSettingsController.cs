@@ -52,7 +52,7 @@ public class MailSettingsController : ControllerBase
     /// <summary>
     /// Mevcut mail ayarını günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateMailSettingRequest request)
     {
         await _mailSettingService.UpdateAsync(id, request);
@@ -62,7 +62,7 @@ public class MailSettingsController : ControllerBase
     /// <summary>
     /// Mail ayarını siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _mailSettingService.DeleteAsync(id);

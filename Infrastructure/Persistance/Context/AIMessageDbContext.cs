@@ -47,6 +47,8 @@ namespace Persistance.Context
         public DbSet<AiAssistant> AiAssistants { get; set; }
         public DbSet<AiKnowledge> AiKnowledge { get; set; }
         public DbSet<AiMessage> AiMessages { get; set; }
+        public DbSet<Customer> Customers { get; set; }
+        public DbSet<Conversation> Conversations { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -91,6 +93,8 @@ namespace Persistance.Context
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
             modelBuilder.Entity<AiKnowledge>().ToTable("AiKnowledge");
             modelBuilder.Entity<AiMessage>().ToTable("AiMessages");
+            modelBuilder.Entity<Customer>().ToTable("Customers");
+            modelBuilder.Entity<Conversation>().ToTable("Conversations");
 
             // ApplicationUser relationships
             modelBuilder.Entity<ApplicationUser>()
@@ -281,6 +285,47 @@ namespace Persistance.Context
             modelBuilder.Entity<AiMessage>()
                 .HasIndex(m => m.ConversationId)
                 .HasDatabaseName("IDX_AiMessages_ConversationId");
+
+            // Customer -> User
+            modelBuilder.Entity<Customer>()
+                .HasOne(c => c.User)
+                .WithMany()
+                .HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Customer -> SocialMediaAccount
+            modelBuilder.Entity<Customer>()
+                .HasOne(c => c.SocialMediaAccount)
+                .WithMany()
+                .HasForeignKey(c => c.SocialMediaAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Conversation -> SocialMediaAccount
+            modelBuilder.Entity<Conversation>()
+                .HasOne(c => c.SocialMediaAccount)
+                .WithMany()
+                .HasForeignKey(c => c.SocialMediaAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Conversation -> Customer
+            modelBuilder.Entity<Conversation>()
+                .HasOne(c => c.Customer)
+                .WithMany()
+                .HasForeignKey(c => c.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Conversation -> User
+            modelBuilder.Entity<Conversation>()
+                .HasOne(c => c.User)
+                .WithMany()
+                .HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Conversation unique constraint: PlatformAccountId + CustomerAccountId
+            modelBuilder.Entity<Conversation>()
+                .HasIndex(c => new { c.PlatformAccountId, c.CustomerAccountId })
+                .IsUnique()
+                .HasDatabaseName("UQ_Conversations_PlatformAccountId_CustomerAccountId");
 
             // City -> Country
             modelBuilder.Entity<City>()

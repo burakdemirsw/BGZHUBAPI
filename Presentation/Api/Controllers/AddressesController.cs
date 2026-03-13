@@ -44,14 +44,14 @@ public class AddressesController : ControllerBase
         return CreatedAtAction("GetCountryById", new { id = data.Id }, response);
     }
 
-    [HttpPut("countries/{id:guid}")]
+    [HttpPost("update/countries/{id:guid}")]
     public async Task<IActionResult> UpdateCountryAsync(Guid id, [FromBody] UpdateCountryRequest request)
     {
         await _addressService.UpdateCountryAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Ülke başarıyla güncellendi."));
     }
 
-    [HttpDelete("countries/{id:guid}")]
+    [HttpPost("delete/countries/{id:guid}")]
     public async Task<IActionResult> DeleteCountryAsync(Guid id)
     {
         await _addressService.DeleteCountryAsync(id);
@@ -91,14 +91,14 @@ public class AddressesController : ControllerBase
         return CreatedAtAction("GetCityById", new { id = data.Id }, response);
     }
 
-    [HttpPut("cities/{id:guid}")]
+    [HttpPost("update/cities/{id:guid}")]
     public async Task<IActionResult> UpdateCityAsync(Guid id, [FromBody] UpdateCityRequest request)
     {
         await _addressService.UpdateCityAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Şehir başarıyla güncellendi."));
     }
 
-    [HttpDelete("cities/{id:guid}")]
+    [HttpPost("delete/cities/{id:guid}")]
     public async Task<IActionResult> DeleteCityAsync(Guid id)
     {
         await _addressService.DeleteCityAsync(id);
@@ -138,14 +138,14 @@ public class AddressesController : ControllerBase
         return CreatedAtAction("GetDistrictById", new { id = data.Id }, response);
     }
 
-    [HttpPut("districts/{id:guid}")]
+    [HttpPost("update/districts/{id:guid}")]
     public async Task<IActionResult> UpdateDistrictAsync(Guid id, [FromBody] UpdateDistrictRequest request)
     {
         await _addressService.UpdateDistrictAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("İlçe başarıyla güncellendi."));
     }
 
-    [HttpDelete("districts/{id:guid}")]
+    [HttpPost("delete/districts/{id:guid}")]
     public async Task<IActionResult> DeleteDistrictAsync(Guid id)
     {
         await _addressService.DeleteDistrictAsync(id);

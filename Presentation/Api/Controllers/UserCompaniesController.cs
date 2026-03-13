@@ -62,7 +62,7 @@ public class UserCompaniesController : ControllerBase
     /// <summary>
     /// Mevcut şirketi günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserCompanyRequest request)
     {
         await _userCompanyService.UpdateAsync(id, request);
@@ -72,7 +72,7 @@ public class UserCompaniesController : ControllerBase
     /// <summary>
     /// Şirketi siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _userCompanyService.DeleteAsync(id);

@@ -7,7 +7,6 @@ namespace Api.Models;
 /// </summary>
 public class ApiResponse<T>
 {
-    public bool IsSuccess { get; set; }
     public int StatusCode { get; set; }
     public string? Message { get; set; }
     public T? Data { get; set; }
@@ -28,7 +27,6 @@ public class ApiResponse<T>
     {
         return new ApiResponse<T>
         {
-            IsSuccess = true,
             StatusCode = statusCode,
             Message = message ?? "İşlem başarılı.",
             Data = data
@@ -42,7 +40,6 @@ public class ApiResponse<T>
     {
         return new ApiResponse<T>
         {
-            IsSuccess = true,
             StatusCode = 201,
             Message = message ?? "Kayıt başarıyla oluşturuldu.",
             Data = data
@@ -56,7 +53,6 @@ public class ApiResponse<T>
     {
         return new ApiResponse<T>
         {
-            IsSuccess = false,
             StatusCode = statusCode,
             Message = message,
             Data = default,
@@ -73,7 +69,6 @@ public class ApiResponse<T>
     {
         return new ApiResponse<T>
         {
-            IsSuccess = true,
             StatusCode = 204,
             Message = message ?? "İşlem başarılı.",
             Data = default
@@ -87,7 +82,6 @@ public class ApiResponse<T>
     {
         return new ApiResponse<T>
         {
-            IsSuccess = false,
             StatusCode = 404,
             Message = message ?? "Kayıt bulunamadı.",
             Data = default

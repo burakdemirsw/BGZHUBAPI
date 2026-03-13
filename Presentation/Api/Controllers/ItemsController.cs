@@ -62,7 +62,7 @@ public class ItemsController : ControllerBase
     /// <summary>
     /// Mevcut ürünü günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateItemRequest request)
     {
         await _itemService.UpdateAsync(id, request);
@@ -72,7 +72,7 @@ public class ItemsController : ControllerBase
     /// <summary>
     /// Ürünü siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _itemService.DeleteAsync(id);

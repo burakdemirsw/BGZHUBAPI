@@ -1,0 +1,21 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Application.DTOs.Customer;
+
+namespace Application.Services
+{
+    /// <summary>
+    /// Customer CRUD işlemleri için servis arayüzü.
+    /// </summary>
+    public interface ICustomerService
+    {
+        Task<List<CustomerResponse>> GetAllAsync();
+        Task<CustomerResponse> GetByIdAsync(Guid id);
+        Task<List<CustomerResponse>> GetByUserIdAsync(Guid userId);
+        Task<List<CustomerResponse>> GetBySocialMediaAccountIdAsync(Guid accountId);
+        Task<CustomerResponse> CreateAsync(CreateCustomerRequest request);
+        Task UpdateAsync(Guid id, UpdateCustomerRequest request);
+        Task DeleteAsync(Guid id);
+    }
+}

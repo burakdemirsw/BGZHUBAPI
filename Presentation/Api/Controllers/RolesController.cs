@@ -52,7 +52,7 @@ public class RolesController : ControllerBase
     /// <summary>
     /// Mevcut rolü günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRoleRequest request)
     {
         await _roleService.UpdateAsync(id, request);
@@ -62,7 +62,7 @@ public class RolesController : ControllerBase
     /// <summary>
     /// Rolü siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _roleService.DeleteAsync(id);

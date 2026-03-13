@@ -44,14 +44,14 @@ public class AppsController : ControllerBase
         return CreatedAtAction("GetApplicationById", new { id = data.Id }, response);
     }
 
-    [HttpPut("applications/{id:guid}")]
+    [HttpPost("update/applications/{id:guid}")]
     public async Task<IActionResult> UpdateApplicationAsync(Guid id, [FromBody] UpdateApplicationRequest request)
     {
         await _appService.UpdateApplicationAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Uygulama başarıyla güncellendi."));
     }
 
-    [HttpDelete("applications/{id:guid}")]
+    [HttpPost("delete/applications/{id:guid}")]
     public async Task<IActionResult> DeleteApplicationAsync(Guid id)
     {
         await _appService.DeleteApplicationAsync(id);
@@ -98,14 +98,14 @@ public class AppsController : ControllerBase
         return CreatedAtAction("GetApplicationUserById", new { id = data.Id }, response);
     }
 
-    [HttpPut("users/{id:guid}")]
+    [HttpPost("update/users/{id:guid}")]
     public async Task<IActionResult> UpdateApplicationUserAsync(Guid id, [FromBody] UpdateApplicationUserRequest request)
     {
         await _appService.UpdateApplicationUserAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Uygulama-Kullanıcı ilişkisi başarıyla güncellendi."));
     }
 
-    [HttpDelete("users/{id:guid}")]
+    [HttpPost("delete/users/{id:guid}")]
     public async Task<IActionResult> DeleteApplicationUserAsync(Guid id)
     {
         await _appService.DeleteApplicationUserAsync(id);
@@ -152,14 +152,14 @@ public class AppsController : ControllerBase
         return CreatedAtAction("GetApplicationPropertyById", new { id = data.Id }, response);
     }
 
-    [HttpPut("properties/{id:guid}")]
+    [HttpPost("update/properties/{id:guid}")]
     public async Task<IActionResult> UpdateApplicationPropertyAsync(Guid id, [FromBody] UpdateApplicationPropertyRequest request)
     {
         await _appService.UpdateApplicationPropertyAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Uygulama özelliği başarıyla güncellendi."));
     }
 
-    [HttpDelete("properties/{id:guid}")]
+    [HttpPost("delete/properties/{id:guid}")]
     public async Task<IActionResult> DeleteApplicationPropertyAsync(Guid id)
     {
         await _appService.DeleteApplicationPropertyAsync(id);

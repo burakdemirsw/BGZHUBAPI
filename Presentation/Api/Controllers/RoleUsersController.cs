@@ -72,7 +72,7 @@ public class RoleUsersController : ControllerBase
     /// <summary>
     /// Mevcut rol-kullanıcı ilişkisini günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRoleUserRequest request)
     {
         await _roleUserService.UpdateAsync(id, request);
@@ -82,7 +82,7 @@ public class RoleUsersController : ControllerBase
     /// <summary>
     /// Rol-kullanıcı ilişkisini siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _roleUserService.DeleteAsync(id);

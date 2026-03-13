@@ -92,7 +92,7 @@ public class MessagesController : ControllerBase
     /// <summary>
     /// Mesajı günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateMessageRequest request)
     {
         await _messageService.UpdateAsync(id, request);
@@ -102,7 +102,7 @@ public class MessagesController : ControllerBase
     /// <summary>
     /// Mesajı siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _messageService.DeleteAsync(id);
@@ -112,7 +112,7 @@ public class MessagesController : ControllerBase
     /// <summary>
     /// Mesajı okundu olarak işaretler.
     /// </summary>
-    [HttpPatch("{id:guid}/mark-read")]
+    [HttpPost("{id:guid}/mark-read")]
     public async Task<IActionResult> MarkAsReadAsync(Guid id)
     {
         await _messageService.MarkAsReadAsync(id);

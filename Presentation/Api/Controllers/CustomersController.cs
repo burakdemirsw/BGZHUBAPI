@@ -1,0 +1,91 @@
+using Application.DTOs.Customer;
+using Api.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class CustomersController : ControllerBase
+{
+    private readonly ICustomerService _customerService;
+
+    public CustomersController(ICustomerService customerService)
+    {
+        _customerService = customerService;
+    }
+
+    /// <summary>
+    /// Tüm müşterileri getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _customerService.GetAllAsync();
+        return Ok(ApiResponse<List<CustomerResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Id'ye göre müşteri getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _customerService.GetByIdAsync(id);
+        return Ok(ApiResponse<CustomerResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcıya ait müşterileri getirir.
+    /// </summary>
+    [HttpGet("by-user/{userId:guid}")]
+    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    {
+        var data = await _customerService.GetByUserIdAsync(userId);
+        return Ok(ApiResponse<List<CustomerResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Sosyal medya hesabına ait müşterileri getirir.
+    /// </summary>
+    [HttpGet("by-account/{accountId:guid}")]
+    public async Task<IActionResult> GetBySocialMediaAccountIdAsync(Guid accountId)
+    {
+        var data = await _customerService.GetBySocialMediaAccountIdAsync(accountId);
+        return Ok(ApiResponse<List<CustomerResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni müşteri oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateCustomerRequest request)
+    {
+        var data = await _customerService.CreateAsync(request);
+        var response = ApiResponse<CustomerResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
+    }
+
+    /// <summary>
+    /// Müşteriyi günceller.
+    /// </summary>
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateCustomerRequest request)
+    {
+        await _customerService.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Müşteri başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Müşteriyi siler.
+    /// </summary>
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _customerService.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Müşteri başarıyla silindi."));
+    }
+}

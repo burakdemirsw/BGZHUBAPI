@@ -52,7 +52,7 @@ public class UsersController : ControllerBase
     /// <summary>
     /// Mevcut kullanıcıyı günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserRequest request)
     {
         await _userService.UpdateAsync(id, request);
@@ -62,7 +62,7 @@ public class UsersController : ControllerBase
     /// <summary>
     /// Kullanıcıyı siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _userService.DeleteAsync(id);

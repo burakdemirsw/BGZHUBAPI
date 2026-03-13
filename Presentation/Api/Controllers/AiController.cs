@@ -51,14 +51,14 @@ public class AiController : ControllerBase
         return CreatedAtAction("GetKnowledgeById", new { id = data.Id }, response);
     }
 
-    [HttpPut("knowledge/{id:guid}")]
+    [HttpPost("update/knowledge/{id:guid}")]
     public async Task<IActionResult> UpdateKnowledgeAsync(Guid id, [FromBody] UpdateAiKnowledgeRequest request)
     {
         await _aiService.UpdateKnowledgeAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("AI bilgisi başarıyla güncellendi."));
     }
 
-    [HttpDelete("knowledge/{id:guid}")]
+    [HttpPost("delete/knowledge/{id:guid}")]
     public async Task<IActionResult> DeleteKnowledgeAsync(Guid id)
     {
         await _aiService.DeleteKnowledgeAsync(id);
@@ -105,21 +105,21 @@ public class AiController : ControllerBase
         return CreatedAtAction("GetMessageById", new { id = data.Id }, response);
     }
 
-    [HttpPut("messages/{id:guid}")]
+    [HttpPost("update/messages/{id:guid}")]
     public async Task<IActionResult> UpdateMessageAsync(Guid id, [FromBody] UpdateAiMessageRequest request)
     {
         await _aiService.UpdateMessageAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("AI mesajı başarıyla güncellendi."));
     }
 
-    [HttpDelete("messages/{id:guid}")]
+    [HttpPost("delete/messages/{id:guid}")]
     public async Task<IActionResult> DeleteMessageAsync(Guid id)
     {
         await _aiService.DeleteMessageAsync(id);
         return Ok(ApiResponse<object>.NoContent("AI mesajı başarıyla silindi."));
     }
 
-    [HttpPatch("messages/{id:guid}/mark-read")]
+    [HttpPost("messages/{id:guid}/mark-read")]
     public async Task<IActionResult> MarkMessageAsReadAsync(Guid id)
     {
         await _aiService.MarkMessageAsReadAsync(id);

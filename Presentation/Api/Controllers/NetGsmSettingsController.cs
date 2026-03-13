@@ -62,7 +62,7 @@ public class NetGsmSettingsController : ControllerBase
     /// <summary>
     /// Mevcut NetGSM ayarını günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateNetGsmSettingRequest request)
     {
         await _netGsmSettingService.UpdateAsync(id, request);
@@ -72,7 +72,7 @@ public class NetGsmSettingsController : ControllerBase
     /// <summary>
     /// NetGSM ayarını siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _netGsmSettingService.DeleteAsync(id);

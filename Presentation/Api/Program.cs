@@ -67,21 +67,19 @@ app.UseExceptionHandling();
 app.UseRequestAudit();
 app.UseRequestLogging();
 
-if (app.Environment.IsDevelopment())
+// OpenAPI + Scalar UI (tüm ortamlarda aktif)
+app.MapOpenApi();
+app.MapScalarApiReference(options =>
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference(options =>
-    {
-        options.Title = "AIMessageAPI";
-        options.Theme = ScalarTheme.BluePlanet;
-        options.DefaultHttpClient = new(ScalarTarget.CSharp, ScalarClient.HttpClient);
+    options.Title = "AIMessageAPI";
+    options.Theme = ScalarTheme.BluePlanet;
+    options.DefaultHttpClient = new(ScalarTarget.CSharp, ScalarClient.HttpClient);
 
-        options.Authentication = new ScalarAuthenticationOptions
-        {
-            PreferredSecurityScheme = "Bearer"
-        };
-    });
-}
+    options.Authentication = new ScalarAuthenticationOptions
+    {
+        PreferredSecurityScheme = "Bearer"
+    };
+});
 
 app.UseHttpsRedirection();
 
@@ -91,6 +89,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Root (/) yönlendirmesi -> Scalar UI
+app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
 
 app.Run();
 

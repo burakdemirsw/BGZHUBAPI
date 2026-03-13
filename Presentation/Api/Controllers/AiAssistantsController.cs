@@ -85,7 +85,7 @@ public class AiAssistantsController : ControllerBase
     /// <summary>
     /// AI asistanı günceller.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateAiAssistantRequest request)
     {
         await _aiAssistantService.UpdateAsync(id, request);
@@ -95,7 +95,7 @@ public class AiAssistantsController : ControllerBase
     /// <summary>
     /// AI asistanı siler.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _aiAssistantService.DeleteAsync(id);
@@ -105,7 +105,7 @@ public class AiAssistantsController : ControllerBase
     /// <summary>
     /// AI asistanın aktiflik durumunu tersine çevirir.
     /// </summary>
-    [HttpPatch("{id:guid}/toggle-active")]
+    [HttpPost("{id:guid}/toggle-active")]
     public async Task<IActionResult> ToggleActiveAsync(Guid id)
     {
         await _aiAssistantService.ToggleActiveAsync(id);

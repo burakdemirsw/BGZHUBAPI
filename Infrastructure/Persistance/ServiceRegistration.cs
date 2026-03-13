@@ -60,6 +60,10 @@ namespace Persistance
             services.AddScoped<IAiKnowledgeRepository, AiKnowledgeRepository>();
             services.AddScoped<IAiMessageRepository, AiMessageRepository>();
             services.AddScoped<IAiService, AiService>();
+            services.AddScoped<ICustomerRepository, CustomerRepository>();
+            services.AddScoped<IConversationRepository, ConversationRepository>();
+            services.AddScoped<ICustomerService, CustomerService>();
+            services.AddScoped<IConversationService, ConversationService>();
             services.AddScoped<ILogService, LogService>();
         }
     }

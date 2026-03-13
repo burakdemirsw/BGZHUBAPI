@@ -73,5 +73,11 @@ namespace Domain.Exceptions
 
         // ── AiMessage ──
         public static AppException AiMessageNotFound => new("AI_003", "AI mesajı bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Customer ──
+        public static AppException CustomerNotFound => new("CUSTOMER_001", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Conversation ──
+        public static AppException ConversationNotFound => new("CONVERSATION_001", "Konuşma bulunamadı.", (int)HttpStatusCode.NotFound);
     }
 }

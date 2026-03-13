@@ -51,14 +51,14 @@ public class TeamsController : ControllerBase
         return CreatedAtAction("GetTeamById", new { id = data.Id }, response);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateTeamAsync(Guid id, [FromBody] UpdateTeamRequest request)
     {
         await _teamService.UpdateTeamAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Takım başarıyla güncellendi."));
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteTeamAsync(Guid id)
     {
         await _teamService.DeleteTeamAsync(id);
@@ -105,14 +105,14 @@ public class TeamsController : ControllerBase
         return CreatedAtAction("GetTeamInvitationById", new { id = data.Id }, response);
     }
 
-    [HttpPut("invitations/{id:guid}")]
+    [HttpPost("update/invitations/{id:guid}")]
     public async Task<IActionResult> UpdateTeamInvitationAsync(Guid id, [FromBody] UpdateTeamInvitationRequest request)
     {
         await _teamService.UpdateTeamInvitationAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Davet başarıyla güncellendi."));
     }
 
-    [HttpDelete("invitations/{id:guid}")]
+    [HttpPost("delete/invitations/{id:guid}")]
     public async Task<IActionResult> DeleteTeamInvitationAsync(Guid id)
     {
         await _teamService.DeleteTeamInvitationAsync(id);
@@ -152,14 +152,14 @@ public class TeamsController : ControllerBase
         return CreatedAtAction("GetTeamSettingById", new { id = data.Id }, response);
     }
 
-    [HttpPut("settings/{id:guid}")]
+    [HttpPost("update/settings/{id:guid}")]
     public async Task<IActionResult> UpdateTeamSettingAsync(Guid id, [FromBody] UpdateTeamSettingRequest request)
     {
         await _teamService.UpdateTeamSettingAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Takım ayarı başarıyla güncellendi."));
     }
 
-    [HttpDelete("settings/{id:guid}")]
+    [HttpPost("delete/settings/{id:guid}")]
     public async Task<IActionResult> DeleteTeamSettingAsync(Guid id)
     {
         await _teamService.DeleteTeamSettingAsync(id);
