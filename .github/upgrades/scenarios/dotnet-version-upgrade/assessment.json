@@ -1,0 +1,323 @@
+{
+  "settings": {
+    "components": {
+      "code": true,
+      "binaries": false
+    },
+    "targetId": "net10.0",
+    "targetDisplayName": ".NETCoreApp,Version=v10.0"
+  },
+  "analysisStartTime": "2026-03-13T11:36:04.1974274Z",
+  "analysisEndTime": "2026-03-13T11:36:18.0985935Z",
+  "privacyModeHelpUrl": "https://go.microsoft.com/fwlink/?linkid=2270980",
+  "stats": {
+    "summary": {
+      "projects": 4,
+      "issues": 3,
+      "incidents": 7,
+      "effort": 7
+    },
+    "charts": {
+      "severity": {
+        "Mandatory": 6,
+        "Optional": 0,
+        "Potential": 1,
+        "Information": 0
+      },
+      "category": {
+        "Project": 6,
+        "NuGet": 1
+      }
+    }
+  },
+  "projects": [
+    {
+      "path": "Presentation\\Api\\Api.csproj",
+      "startingProject": true,
+      "issues": 0,
+      "storyPoints": 0,
+      "properties": {
+        "appName": "Api",
+        "projectKind": "AspNetCore",
+        "frameworks": [
+          "net10.0"
+        ],
+        "languages": [
+          "C#"
+        ],
+        "tools": [
+          "MSBuild"
+        ],
+        "isSdkStyle": true,
+        "numberOfFiles": 17,
+        "numberOfCodeFiles": 15,
+        "linesTotal": 805,
+        "linesOfCode": 778,
+        "totalApiScanned": 0,
+        "minLinesOfCodeToChange": 0,
+        "maxLinesOfCodeToChange": 0
+      },
+      "ruleInstances": [],
+      "features": []
+    },
+    {
+      "path": "Core\\Application\\Application.csproj",
+      "startingProject": true,
+      "issues": 2,
+      "storyPoints": 2,
+      "properties": {
+        "appName": "Application",
+        "projectKind": "ClassicClassLibrary",
+        "frameworks": [
+          "net472"
+        ],
+        "languages": [
+          "C#"
+        ],
+        "tools": [
+          "MSBuild"
+        ],
+        "isSdkStyle": false,
+        "numberOfFiles": 28,
+        "numberOfCodeFiles": 28,
+        "linesTotal": 291,
+        "linesOfCode": 291,
+        "totalApiScanned": 57,
+        "minLinesOfCodeToChange": 0,
+        "maxLinesOfCodeToChange": 0
+      },
+      "ruleInstances": [
+        {
+          "incidentId": "24048a03-d359-4ba4-b1b5-b6bc9b5b5e3b",
+          "ruleId": "Project.0001",
+          "projectPath": "Core\\Application\\Application.csproj",
+          "state": "Active",
+          "location": {
+            "kind": "File",
+            "path": "Core\\Application\\Application.csproj"
+          }
+        },
+        {
+          "incidentId": "a8204180-e3ef-4727-8802-7653196b6996",
+          "ruleId": "Project.0002",
+          "projectPath": "Core\\Application\\Application.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+              "protected": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0"
+            },
+            "kind": "File",
+            "path": "Core\\Application\\Application.csproj",
+            "snippet": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+            "protectedSnippet": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+            "properties": {
+              "CurrentTargetFramework": ".NETFramework,Version=v4.7.2",
+              "RecommendedTargetFramework": "net10.0"
+            }
+          }
+        }
+      ],
+      "features": []
+    },
+    {
+      "path": "Core\\Domain\\Domain.csproj",
+      "startingProject": true,
+      "issues": 2,
+      "storyPoints": 2,
+      "properties": {
+        "appName": "Domain",
+        "projectKind": "ClassicClassLibrary",
+        "frameworks": [
+          "net472"
+        ],
+        "languages": [
+          "C#"
+        ],
+        "tools": [
+          "MSBuild"
+        ],
+        "isSdkStyle": false,
+        "numberOfFiles": 26,
+        "numberOfCodeFiles": 26,
+        "linesTotal": 499,
+        "linesOfCode": 499,
+        "totalApiScanned": 729,
+        "minLinesOfCodeToChange": 0,
+        "maxLinesOfCodeToChange": 0
+      },
+      "ruleInstances": [
+        {
+          "incidentId": "fe969d8b-de92-4853-8255-9ae497a81bd9",
+          "ruleId": "Project.0001",
+          "projectPath": "Core\\Domain\\Domain.csproj",
+          "state": "Active",
+          "location": {
+            "kind": "File",
+            "path": "Core\\Domain\\Domain.csproj"
+          }
+        },
+        {
+          "incidentId": "f2126983-270d-42d1-85d1-e8cd57d4ccdb",
+          "ruleId": "Project.0002",
+          "projectPath": "Core\\Domain\\Domain.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+              "protected": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0"
+            },
+            "kind": "File",
+            "path": "Core\\Domain\\Domain.csproj",
+            "snippet": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+            "protectedSnippet": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+            "properties": {
+              "CurrentTargetFramework": ".NETFramework,Version=v4.7.2",
+              "RecommendedTargetFramework": "net10.0"
+            }
+          }
+        }
+      ],
+      "features": []
+    },
+    {
+      "path": "Infrastructure\\Persistance\\Persistance.csproj",
+      "startingProject": true,
+      "issues": 3,
+      "storyPoints": 3,
+      "properties": {
+        "appName": "Persistance",
+        "projectKind": "ClassicClassLibrary",
+        "frameworks": [
+          "net472"
+        ],
+        "languages": [
+          "C#"
+        ],
+        "tools": [
+          "MSBuild"
+        ],
+        "isSdkStyle": false,
+        "numberOfFiles": 28,
+        "numberOfCodeFiles": 28,
+        "linesTotal": 870,
+        "linesOfCode": 870,
+        "totalApiScanned": 941,
+        "minLinesOfCodeToChange": 0,
+        "maxLinesOfCodeToChange": 0
+      },
+      "ruleInstances": [
+        {
+          "incidentId": "84f21f9d-7c34-4917-879d-aa24cf5ccddd",
+          "ruleId": "NuGet.0002",
+          "projectPath": "Infrastructure\\Persistance\\Persistance.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Microsoft.Extensions.DependencyInjection.Abstractions, 8.0.2\n\n\u00D6neri:\n\nRemove Microsoft.Extensions.DependencyInjection.Abstractions, and replace with new package Microsoft.Extensions.DependencyInjection.Abstractions 10.0.5",
+              "protected": "Microsoft.Extensions.DependencyInjection.Abstractions, 8.0.2\n\n\u00D6neri:\n\nRemove Microsoft.Extensions.DependencyInjection.Abstractions, and replace with new package Microsoft.Extensions.DependencyInjection.Abstractions 10.0.5"
+            },
+            "kind": "File",
+            "path": "Infrastructure\\Persistance\\Persistance.csproj",
+            "snippet": "Microsoft.Extensions.DependencyInjection.Abstractions, 8.0.2\n\n\u00D6neri:\n\nRemove Microsoft.Extensions.DependencyInjection.Abstractions, and replace with new package Microsoft.Extensions.DependencyInjection.Abstractions 10.0.5",
+            "protectedSnippet": "Microsoft.Extensions.DependencyInjection.Abstractions, 8.0.2\n\n\u00D6neri:\n\nRemove Microsoft.Extensions.DependencyInjection.Abstractions, and replace with new package Microsoft.Extensions.DependencyInjection.Abstractions 10.0.5",
+            "label": "Microsoft.Extensions.DependencyInjection.Abstractions 8.0.2",
+            "properties": {
+              "PackageId": "Microsoft.Extensions.DependencyInjection.Abstractions",
+              "PackageVersion": "8.0.2",
+              "PackageNewVersion": "10.0.5",
+              "PackageReplacements": null
+            }
+          }
+        },
+        {
+          "incidentId": "d92a3033-e43f-4129-b5e2-483632a5741b",
+          "ruleId": "Project.0001",
+          "projectPath": "Infrastructure\\Persistance\\Persistance.csproj",
+          "state": "Active",
+          "location": {
+            "kind": "File",
+            "path": "Infrastructure\\Persistance\\Persistance.csproj"
+          }
+        },
+        {
+          "incidentId": "4338d3e4-59d2-48b5-8776-3881692ab530",
+          "ruleId": "Project.0002",
+          "projectPath": "Infrastructure\\Persistance\\Persistance.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+              "protected": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0"
+            },
+            "kind": "File",
+            "path": "Infrastructure\\Persistance\\Persistance.csproj",
+            "snippet": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+            "protectedSnippet": "Ge\u00E7erli hedef \u00E7er\u00E7eve: .NETFramework,Version=v4.7.2\n\u00D6nerilen hedef \u00E7er\u00E7eve: net10.0",
+            "properties": {
+              "CurrentTargetFramework": ".NETFramework,Version=v4.7.2",
+              "RecommendedTargetFramework": "net10.0"
+            }
+          }
+        }
+      ],
+      "features": []
+    }
+  ],
+  "rules": {
+    "Project.0001": {
+      "id": "Project.0001",
+      "isFeature": false,
+      "description": "Proje dosyas\u0131n\u0131n SDK stiline d\u00F6n\u00FC\u015Ft\u00FCr\u00FClmesi gerekiyor. Modern .NET Framework projeleri, proje dosyas\u0131 bi\u00E7iminde de\u011Fi\u015Fiklik gerektirir ve proje varyant\u0131na ve i\u015Flevselli\u011Fine kar\u015F\u0131l\u0131k gelen SDK\u0027y\u0131 kullan\u0131r.",
+      "label": "Proje dosyas\u0131n\u0131n SDK stiline d\u00F6n\u00FC\u015Ft\u00FCr\u00FClmesi gerekiyor",
+      "severity": "Mandatory",
+      "effort": 1,
+      "links": [
+        {
+          "title": ".NET Framework\u2019ten .NET\u0027e ta\u015F\u0131maya genel bak\u0131\u015F",
+          "url": "https://go.microsoft.com/fwlink/?linkid=2265227",
+          "isCustom": false
+        },
+        {
+          "title": ".NET proje SDK\u0027lar\u0131",
+          "url": "https://go.microsoft.com/fwlink/?linkid=2265226",
+          "isCustom": false
+        }
+      ]
+    },
+    "Project.0002": {
+      "id": "Project.0002",
+      "isFeature": false,
+      "description": "Projenin hedef \u00E7er\u00E7evelerinin, bu y\u00FCkseltme i\u00E7in se\u00E7ti\u011Finiz yeni hedef \u00E7er\u00E7eve olarak de\u011Fi\u015Ftirilmesi gerekir.\n\nY\u00FCkseltme s\u0131ras\u0131nda hedef \u00E7er\u00E7eve uygun oldu\u011Funda ilgili platforma ayarlan\u0131r. Baz\u0131 durumlarda proje, modern .NET \u00E7er\u00E7evelerinde (Windows, iOS, Android vb.) art\u0131k kendi platformlar\u0131na sahip \u00F6zellikler kullan\u0131yorsa y\u00FCkseltmeden sonra birden \u00E7ok hedef \u00E7er\u00E7eve ortaya \u00E7\u0131kar.",
+      "label": "Projenin hedef \u00E7er\u00E7evelerinin de\u011Fi\u015Ftirilmesi gerekiyor",
+      "severity": "Mandatory",
+      "effort": 1,
+      "links": [
+        {
+          "title": ".NET Framework\u2019ten .NET\u0027e ta\u015F\u0131maya genel bak\u0131\u015F",
+          "url": "https://go.microsoft.com/fwlink/?linkid=2265227",
+          "isCustom": false
+        },
+        {
+          "title": ".NET proje SDK\u0027lar\u0131",
+          "url": "https://go.microsoft.com/fwlink/?linkid=2265226",
+          "isCustom": false
+        }
+      ]
+    },
+    "NuGet.0002": {
+      "id": "NuGet.0002",
+      "isFeature": false,
+      "description": "Se\u00E7ili hedef \u00E7er\u00E7eve i\u00E7in NuGet paketi y\u00FCkseltmesi \u00F6nerilir.\n\nStandart .NET paketlerinin, projenin hedefledi\u011Fi .NET s\u00FCr\u00FCm\u00FCyle e\u015Fle\u015Fen s\u00FCr\u00FCmlere sahip olmas\u0131 \u00F6nerilir.\n\nBaz\u0131 di\u011Fer paketlerin se\u00E7ili hedef \u00E7er\u00E7eveler i\u00E7in daha iyi \u00E7al\u0131\u015Ft\u0131\u011F\u0131 da bilinir.",
+      "label": "NuGet paketinin y\u00FCkseltilmesi \u00F6nerilir",
+      "severity": "Potential",
+      "effort": 1,
+      "links": [
+        {
+          "url": "https://go.microsoft.com/fwlink/?linkid=2262530",
+          "isCustom": false
+        }
+      ]
+    }
+  }
+}
