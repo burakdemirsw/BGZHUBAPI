@@ -1,0 +1,37 @@
+using System.Net;
+
+namespace Domain.Exceptions
+{
+    /// <summary>
+    /// Uygulama genelinde kullanılan merkezi hata tanımları.
+    /// Yeni hata eklemek için bu sınıfa bir AppException alanı ekleyin.
+    /// </summary>
+    public static class AppErrors
+    {
+        // ── Auth ──
+        public static AppException InvalidCredentials => new("AUTH_001", "E-posta veya şifre hatalı.", (int)HttpStatusCode.Unauthorized);
+        public static AppException UserBlocked => new("AUTH_002", "Kullanıcı hesabı engellenmiştir.", (int)HttpStatusCode.Forbidden);
+        public static AppException EmailAlreadyExists => new("AUTH_003", "Bu e-posta adresine ait kullanıcı bulunmaktadır.", (int)HttpStatusCode.Conflict);
+        public static AppException InvalidRefreshToken => new("AUTH_004", "Geçersiz veya süresi dolmuş refresh token.", (int)HttpStatusCode.Unauthorized);
+
+        // ── User ──
+        public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Role ──
+        public static AppException RoleNotFound => new("ROLE_001", "Rol bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Menu ──
+        public static AppException MenuNotFound => new("MENU_001", "Menü bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── RoleMenu ──
+        public static AppException RoleMenuNotFound => new("ROLEMENU_001", "Rol-Menü ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── UserCompany ──
+        public static AppException CompanyNotFound => new("COMPANY_001", "Şirket bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Address ──
+        public static AppException CountryNotFound => new("ADDRESS_001", "Ülke bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException CityNotFound => new("ADDRESS_002", "Şehir bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException DistrictNotFound => new("ADDRESS_003", "İlçe bulunamadı.", (int)HttpStatusCode.NotFound);
+    }
+}

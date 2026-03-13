@@ -42,8 +42,7 @@ public class AuthController : ControllerBase
         {
             Name = request.Name,
             LastName = request.LastName,
-            Email = request.Email,
-            Gender = request.Gender
+            Email = request.Email
         };
 
         var token = await _authService.RegisterAsync(user, request.Password);

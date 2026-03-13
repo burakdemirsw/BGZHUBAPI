@@ -1,0 +1,81 @@
+using Application.DTOs.RoleMenu;
+using Api.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class RoleMenusController : ControllerBase
+{
+    private readonly IRoleMenuService _roleMenuService;
+
+    public RoleMenusController(IRoleMenuService roleMenuService)
+    {
+        _roleMenuService = roleMenuService;
+    }
+
+    /// <summary>
+    /// Tüm rol-menü ilişkilerini getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _roleMenuService.GetAllAsync();
+        return Ok(ApiResponse<List<RoleMenuResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Id'ye göre rol-menü ilişkisi getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _roleMenuService.GetByIdAsync(id);
+        return Ok(ApiResponse<RoleMenuResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Belirli bir role ait tüm menü yetkilerini getirir.
+    /// </summary>
+    [HttpGet("by-role/{roleId:guid}")]
+    public async Task<IActionResult> GetByRoleIdAsync(Guid roleId)
+    {
+        var data = await _roleMenuService.GetByRoleIdAsync(roleId);
+        return Ok(ApiResponse<List<RoleMenuResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni rol-menü ilişkisi oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateRoleMenuRequest request)
+    {
+        var data = await _roleMenuService.CreateAsync(request);
+        var response = ApiResponse<RoleMenuResponse>.Created(data);
+        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+    }
+
+    /// <summary>
+    /// Mevcut rol-menü ilişkisini günceller.
+    /// </summary>
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRoleMenuRequest request)
+    {
+        await _roleMenuService.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Rol-Menü ilişkisi başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Rol-menü ilişkisini siler.
+    /// </summary>
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _roleMenuService.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Rol-Menü ilişkisi başarıyla silindi."));
+    }
+}

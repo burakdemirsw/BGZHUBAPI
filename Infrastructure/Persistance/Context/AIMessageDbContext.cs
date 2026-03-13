@@ -1,4 +1,4 @@
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using Domain.Entities;
 using ApplicationEntity = Domain.Entities.Application;
 
@@ -6,11 +6,7 @@ namespace Persistance.Context
 {
     public class AIMessageDbContext : DbContext
     {
-        public AIMessageDbContext() : base("name=AIMessageConnection")
-        {
-        }
-
-        public AIMessageDbContext(string connectionString) : base(connectionString)
+        public AIMessageDbContext(DbContextOptions<AIMessageDbContext> options) : base(options)
         {
         }
 
@@ -36,9 +32,11 @@ namespace Persistance.Context
         public DbSet<UserInvoice> UserInvoices { get; set; }
         public DbSet<UserRequest> UserRequests { get; set; }
         public DbSet<UserRequestMessage> UserRequestMessages { get; set; }
+        public DbSet<Menu> Menus { get; set; }
+        public DbSet<RoleMenu> RoleMenus { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
 
-        protected override void OnModelCreating(DbModelBuilder modelBuilder)
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
             modelBuilder.Entity<AppLog>().HasKey(l => l.Id);
@@ -65,61 +63,63 @@ namespace Persistance.Context
             modelBuilder.Entity<UserInvoice>().ToTable("UserInvoices");
             modelBuilder.Entity<UserRequest>().ToTable("UserRequests");
             modelBuilder.Entity<UserRequestMessage>().ToTable("UserRequestMessages");
+            modelBuilder.Entity<Menu>().ToTable("Menus");
+            modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
 
             // ApplicationUser relationships
             modelBuilder.Entity<ApplicationUser>()
-                .HasRequired(au => au.Application)
+                .HasOne(au => au.Application)
                 .WithMany(a => a.ApplicationUsers)
                 .HasForeignKey(au => au.ApplicationId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<ApplicationUser>()
-                .HasRequired(au => au.User)
+                .HasOne(au => au.User)
                 .WithMany(u => u.ApplicationUsers)
                 .HasForeignKey(au => au.UserId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // City -> Country
             modelBuilder.Entity<City>()
-                .HasRequired(c => c.Country)
+                .HasOne(c => c.Country)
                 .WithMany(co => co.Cities)
                 .HasForeignKey(c => c.CountryId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // District -> City
             modelBuilder.Entity<District>()
-                .HasRequired(d => d.City)
+                .HasOne(d => d.City)
                 .WithMany(c => c.Districts)
                 .HasForeignKey(d => d.CityId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // Item -> Application
             modelBuilder.Entity<Item>()
-                .HasRequired(i => i.Application)
+                .HasOne(i => i.Application)
                 .WithMany(a => a.Items)
                 .HasForeignKey(i => i.ApplicationId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // ItemDescription -> Item
             modelBuilder.Entity<ItemDescription>()
-                .HasRequired(id => id.Item)
+                .HasOne(id => id.Item)
                 .WithMany(i => i.ItemDescriptions)
                 .HasForeignKey(id => id.ItemId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // ItemPrice -> Item
             modelBuilder.Entity<ItemPrice>()
-                .HasRequired(ip => ip.Item)
+                .HasOne(ip => ip.Item)
                 .WithMany(i => i.ItemPrices)
                 .HasForeignKey(ip => ip.ItemId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // ItemPrice -> ItemPriceType
             modelBuilder.Entity<ItemPrice>()
-                .HasRequired(ip => ip.PriceType)
+                .HasOne(ip => ip.PriceType)
                 .WithMany(pt => pt.ItemPrices)
                 .HasForeignKey(ip => ip.PriceTypeId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // ItemPrice.Price precision
             modelBuilder.Entity<ItemPrice>()
@@ -128,159 +128,196 @@ namespace Persistance.Context
 
             // Notification relationships
             modelBuilder.Entity<Notification>()
-                .HasRequired(n => n.Application)
+                .HasOne(n => n.Application)
                 .WithMany(a => a.Notifications)
                 .HasForeignKey(n => n.ApplicationId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Notification>()
-                .HasRequired(n => n.NotificationType)
+                .HasOne(n => n.NotificationType)
                 .WithMany(nt => nt.Notifications)
                 .HasForeignKey(n => n.NotificationTypeId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Notification>()
-                .HasRequired(n => n.User)
+                .HasOne(n => n.User)
                 .WithMany(u => u.Notifications)
                 .HasForeignKey(n => n.UserId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Menu self-join (Parent -> Children)
+            modelBuilder.Entity<Menu>()
+                .HasOne(m => m.Parent)
+                .WithMany(m => m.Children)
+                .HasForeignKey(m => m.ParentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Menu>()
+                .Property(m => m.Name)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            modelBuilder.Entity<Menu>()
+                .Property(m => m.Description)
+                .HasMaxLength(500);
+
+            modelBuilder.Entity<Menu>()
+                .Property(m => m.Url)
+                .HasMaxLength(250);
+
+            modelBuilder.Entity<Menu>()
+                .Property(m => m.Icon)
+                .HasMaxLength(100);
+
+            // RoleMenu relationships
+            modelBuilder.Entity<RoleMenu>()
+                .HasOne(rm => rm.Role)
+                .WithMany(r => r.RoleMenus)
+                .HasForeignKey(rm => rm.RoleId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<RoleMenu>()
+                .HasOne(rm => rm.Menu)
+                .WithMany(m => m.RoleMenus)
+                .HasForeignKey(rm => rm.MenuId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // RoleUser relationships
             modelBuilder.Entity<RoleUser>()
-                .HasRequired(ru => ru.Role)
+                .HasOne(ru => ru.Role)
                 .WithMany(r => r.RoleUsers)
                 .HasForeignKey(ru => ru.RoleId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<RoleUser>()
-                .HasRequired(ru => ru.User)
+                .HasOne(ru => ru.User)
                 .WithMany(u => u.RoleUsers)
                 .HasForeignKey(ru => ru.UserId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // UserCompany relationships
             modelBuilder.Entity<UserCompany>()
-                .HasRequired(uc => uc.User)
+                .HasOne(uc => uc.User)
                 .WithMany(u => u.UserCompanies)
                 .HasForeignKey(uc => uc.UserId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserCompany>()
-                .HasRequired(uc => uc.Application)
+                .HasOne(uc => uc.Application)
                 .WithMany(a => a.UserCompanies)
                 .HasForeignKey(uc => uc.ApplicationId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserCompany>()
-                .HasRequired(uc => uc.Country)
+                .HasOne(uc => uc.Country)
                 .WithMany(co => co.UserCompanies)
                 .HasForeignKey(uc => uc.CountryId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserCompany>()
-                .HasRequired(uc => uc.City)
+                .HasOne(uc => uc.City)
                 .WithMany(c => c.UserCompanies)
                 .HasForeignKey(uc => uc.CityId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserCompany>()
-                .HasOptional(uc => uc.District)
+                .HasOne(uc => uc.District)
                 .WithMany(d => d.UserCompanies)
                 .HasForeignKey(uc => uc.DistrictId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // UserInvoice relationships
             modelBuilder.Entity<UserInvoice>()
-                .HasRequired(ui => ui.User)
+                .HasOne(ui => ui.User)
                 .WithMany(u => u.UserInvoices)
                 .HasForeignKey(ui => ui.UserId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserInvoice>()
-                .HasRequired(ui => ui.Application)
+                .HasOne(ui => ui.Application)
                 .WithMany(a => a.UserInvoices)
                 .HasForeignKey(ui => ui.ApplicationId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserInvoice>()
-                .HasOptional(ui => ui.UserCompany)
+                .HasOne(ui => ui.UserCompany)
                 .WithMany(uc => uc.UserInvoices)
                 .HasForeignKey(ui => ui.UserCompanyId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserInvoice>()
-                .HasRequired(ui => ui.InvoiceType)
+                .HasOne(ui => ui.InvoiceType)
                 .WithMany(it => it.UserInvoices)
                 .HasForeignKey(ui => ui.InvoiceTypeId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserInvoice>()
-                .HasRequired(ui => ui.Country)
+                .HasOne(ui => ui.Country)
                 .WithMany(co => co.UserInvoices)
                 .HasForeignKey(ui => ui.CountryId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserInvoice>()
-                .HasRequired(ui => ui.City)
+                .HasOne(ui => ui.City)
                 .WithMany(c => c.UserInvoices)
                 .HasForeignKey(ui => ui.CityId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserInvoice>()
-                .HasOptional(ui => ui.District)
+                .HasOne(ui => ui.District)
                 .WithMany(d => d.UserInvoices)
                 .HasForeignKey(ui => ui.DistrictId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // UserRequest relationships
             modelBuilder.Entity<UserRequest>()
-                .HasRequired(ur => ur.Application)
+                .HasOne(ur => ur.Application)
                 .WithMany(a => a.UserRequests)
                 .HasForeignKey(ur => ur.ApplicationId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserRequest>()
-                .HasRequired(ur => ur.User)
+                .HasOne(ur => ur.User)
                 .WithMany(u => u.UserRequests)
                 .HasForeignKey(ur => ur.UserId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserRequest>()
-                .HasOptional(ur => ur.AssignedUser)
+                .HasOne(ur => ur.AssignedUser)
                 .WithMany(u => u.AssignedUserRequests)
                 .HasForeignKey(ur => ur.AssignedUserId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserRequest>()
-                .HasRequired(ur => ur.Category)
+                .HasOne(ur => ur.Category)
                 .WithMany(rc => rc.UserRequests)
                 .HasForeignKey(ur => ur.CategoryId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserRequest>()
-                .HasRequired(ur => ur.Status)
+                .HasOne(ur => ur.Status)
                 .WithMany(rs => rs.UserRequests)
                 .HasForeignKey(ur => ur.StatusId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserRequest>()
-                .HasRequired(ur => ur.Priority)
+                .HasOne(ur => ur.Priority)
                 .WithMany(rp => rp.UserRequests)
                 .HasForeignKey(ur => ur.PriorityId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             // UserRequestMessage relationships
             modelBuilder.Entity<UserRequestMessage>()
-                .HasRequired(m => m.Request)
+                .HasOne(m => m.Request)
                 .WithMany(ur => ur.Messages)
                 .HasForeignKey(m => m.RequestId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserRequestMessage>()
-                .HasRequired(m => m.SenderUser)
+                .HasOne(m => m.SenderUser)
                 .WithMany(u => u.UserRequestMessages)
                 .HasForeignKey(m => m.SenderUserId)
-                .WillCascadeOnDelete(false);
+                .OnDelete(DeleteBehavior.Restrict);
 
             base.OnModelCreating(modelBuilder);
         }

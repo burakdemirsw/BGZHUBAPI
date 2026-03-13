@@ -9,5 +9,6 @@ namespace Domain.Entities
         public string RoleDescription { get; set; }
 
         public virtual ICollection<RoleUser> RoleUsers { get; set; }
+        public virtual ICollection<RoleMenu> RoleMenus { get; set; }
     }
 }

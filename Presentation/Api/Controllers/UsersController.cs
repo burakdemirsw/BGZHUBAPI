@@ -1,10 +1,12 @@
-using Api.DTOs.User;
+using Application.DTOs.User;
 using Api.Models;
 using Application.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+[Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
 [Route("api/[controller]")]
 public class UsersController : ControllerBase
@@ -22,20 +24,7 @@ public class UsersController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAllAsync()
     {
-        var users = await _userService.GetAllAsync();
-
-        var data = users.Select(u => new UserResponse(
-            u.Id,
-            u.Name,
-            u.LastName,
-            u.Email,
-            u.Gender,
-            u.LastLoginDate,
-            u.IsBlocked,
-            u.CreatedDate,
-            u.UpdatedDate))
-            .ToList();
-
+        var data = await _userService.GetAllAsync();
         return Ok(ApiResponse<List<UserResponse>>.Success(data));
     }
 
@@ -45,21 +34,7 @@ public class UsersController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetByIdAsync(Guid id)
     {
-        var user = await _userService.GetByIdAsync(id);
-        if (user is null)
-            return NotFound(ApiResponse<UserResponse>.NotFound("Kullanıcı bulunamadı."));
-
-        var data = new UserResponse(
-            user.Id,
-            user.Name,
-            user.LastName,
-            user.Email,
-            user.Gender,
-            user.LastLoginDate,
-            user.IsBlocked,
-            user.CreatedDate,
-            user.UpdatedDate);
-
+        var data = await _userService.GetByIdAsync(id);
         return Ok(ApiResponse<UserResponse>.Success(data));
     }
 
@@ -69,36 +44,9 @@ public class UsersController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> CreateAsync([FromBody] CreateUserRequest request)
     {
-        var user = new Domain.Entities.User
-        {
-            Name = request.Name,
-            LastName = request.LastName,
-            Email = request.Email,
-            Password = request.Password,
-            PasswordHashed = request.Password, // TODO: Hash the password
-            Gender = request.Gender,
-            LastLoginDate = DateTime.UtcNow,
-            RefreshToken = string.Empty,
-            RefreshTokenEndDate = DateTime.UtcNow,
-            IsBlocked = false
-        };
-
-        await _userService.CreateAsync(user);
-
-        var data = new UserResponse(
-            user.Id,
-            user.Name,
-            user.LastName,
-            user.Email,
-            user.Gender,
-            user.LastLoginDate,
-            user.IsBlocked,
-            user.CreatedDate,
-            user.UpdatedDate);
-
+        var data = await _userService.CreateAsync(request);
         var response = ApiResponse<UserResponse>.Created(data);
-
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = user.Id }, response);
+        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
     }
 
     /// <summary>
@@ -107,18 +55,7 @@ public class UsersController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserRequest request)
     {
-        var user = await _userService.GetByIdAsync(id);
-        if (user is null)
-            return NotFound(ApiResponse<object>.NotFound("Kullanıcı bulunamadı."));
-
-        user.Name = request.Name;
-        user.LastName = request.LastName;
-        user.Email = request.Email;
-        user.Gender = request.Gender;
-        user.IsBlocked = request.IsBlocked;
-
-        await _userService.UpdateAsync(user);
-
+        await _userService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Kullanıcı başarıyla güncellendi."));
     }
 
@@ -128,12 +65,7 @@ public class UsersController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
-        var user = await _userService.GetByIdAsync(id);
-        if (user is null)
-            return NotFound(ApiResponse<object>.NotFound("Kullanıcı bulunamadı."));
-
         await _userService.DeleteAsync(id);
-
         return Ok(ApiResponse<object>.NoContent("Kullanıcı başarıyla silindi."));
     }
 }

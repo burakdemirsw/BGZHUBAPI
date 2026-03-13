@@ -3,6 +3,7 @@ using System.Text;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Domain.Exceptions;
 
 namespace Api.Services;
 
@@ -32,14 +33,14 @@ public class AuthService : IAuthService
     {
         var user = await _userRepository.GetSingleAsync(u => u.Email == email, tracking: true);
         if (user is null)
-            throw new InvalidOperationException("E-posta veya şifre hatalı.");
+            throw AppErrors.InvalidCredentials;
 
         var hashedPassword = HashPassword(password);
         if (user.PasswordHashed != hashedPassword)
-            throw new InvalidOperationException("E-posta veya şifre hatalı.");
+            throw AppErrors.InvalidCredentials;
 
         if (user.IsBlocked)
-            throw new InvalidOperationException("Kullanıcı hesabı engellenmiştir.");
+            throw AppErrors.UserBlocked;
 
         var token = await _tokenService.CreateAccessTokenAsync(user);
         await UpdateRefreshTokenAsync(user, token);
@@ -58,7 +59,7 @@ public class AuthService : IAuthService
     {
         var existingUser = await _userRepository.GetSingleAsync(u => u.Email == user.Email, tracking: false);
         if (existingUser is not null)
-            throw new InvalidOperationException("Bu e-posta adresine ait kullanıcı bulunmaktadır.");
+            throw AppErrors.EmailAlreadyExists;
 
         user.Id = Guid.NewGuid();
         user.PasswordHashed = HashPassword(password);
@@ -87,7 +88,7 @@ public class AuthService : IAuthService
     {
         var user = await _userRepository.GetSingleAsync(u => u.RefreshToken == refreshToken, tracking: true);
         if (user is null || user.RefreshTokenEndDate <= DateTime.UtcNow)
-            throw new InvalidOperationException("Geçersiz veya süresi dolmuş refresh token.");
+            throw AppErrors.InvalidRefreshToken;
 
         var token = await _tokenService.CreateAccessTokenAsync(user);
         await UpdateRefreshTokenAsync(user, token);

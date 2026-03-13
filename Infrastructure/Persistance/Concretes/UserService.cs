@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.User;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Domain.Exceptions;
 
 namespace Persistance.Concretes
 {
@@ -17,33 +19,66 @@ namespace Persistance.Concretes
             _userRepository = userRepository;
         }
 
-        public async Task<List<User>> GetAllAsync()
+        public async Task<List<UserResponse>> GetAllAsync()
         {
-            return await _userRepository.GetAll(tracking: false).ToListAsync();
+            var users = await _userRepository.GetAll(tracking: false).ToListAsync();
+            return users.Select(u => MapToResponse(u)).ToList();
         }
 
-        public async Task<User> GetByIdAsync(Guid id)
+        public async Task<UserResponse> GetByIdAsync(Guid id)
         {
-            return await _userRepository.GetByIdAsync(id);
+            var user = await _userRepository.GetByIdAsync(id);
+            if (user is null)
+                throw AppErrors.UserNotFound;
+
+            return MapToResponse(user);
         }
 
-        public async Task<User> GetByEmailAsync(string email)
+        public async Task<UserResponse> GetByEmailAsync(string email)
         {
-            return await _userRepository.GetSingleAsync(u => u.Email == email, tracking: false);
+            var user = await _userRepository.GetSingleAsync(u => u.Email == email, tracking: false);
+            if (user is null)
+                throw AppErrors.UserNotFound;
+
+            return MapToResponse(user);
         }
 
-        public async Task CreateAsync(User user)
+        public async Task<UserResponse> CreateAsync(CreateUserRequest request)
         {
-            user.Id = Guid.NewGuid();
-            user.CreatedDate = DateTime.UtcNow;
-            user.UpdatedDate = DateTime.UtcNow;
+            var user = new User
+            {
+                Id = Guid.NewGuid(),
+                Name = request.Name,
+                LastName = request.LastName,
+                Email = request.Email,
+                Password = request.Password,
+                PasswordHashed = request.Password, // TODO: Hash the password
+                Gender = request.Gender,
+                LastLoginDate = DateTime.UtcNow,
+                RefreshToken = string.Empty,
+                RefreshTokenEndDate = DateTime.UtcNow,
+                IsBlocked = false,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
 
             await _userRepository.AddAsync(user);
             await _userRepository.SaveChangesAsync();
+
+            return MapToResponse(user);
         }
 
-        public async Task UpdateAsync(User user)
+        public async Task UpdateAsync(Guid id, UpdateUserRequest request)
         {
+            var user = await _userRepository.GetByIdAsync(id);
+            if (user is null)
+                throw AppErrors.UserNotFound;
+
+            user.Name = request.Name;
+            user.LastName = request.LastName;
+            user.Email = request.Email;
+            user.Gender = request.Gender;
+            user.IsBlocked = request.IsBlocked;
             user.UpdatedDate = DateTime.UtcNow;
 
             _userRepository.Update(user);
@@ -53,11 +88,18 @@ namespace Persistance.Concretes
         public async Task DeleteAsync(Guid id)
         {
             var user = await _userRepository.GetByIdAsync(id);
-            if (user == null)
-                throw new InvalidOperationException("User not found.");
+            if (user is null)
+                throw AppErrors.UserNotFound;
 
             _userRepository.Remove(user);
             await _userRepository.SaveChangesAsync();
+        }
+
+        private static UserResponse MapToResponse(User u)
+        {
+            return new UserResponse(
+                u.Id, u.Name, u.LastName, u.Email, u.Gender,
+                u.LastLoginDate, u.IsBlocked, u.CreatedDate, u.UpdatedDate);
         }
     }
 }

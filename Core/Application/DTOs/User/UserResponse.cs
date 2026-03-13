@@ -1,4 +1,6 @@
-namespace Api.DTOs.User;
+using System;
+
+namespace Application.DTOs.User;
 
 public record UserResponse(
     Guid Id,

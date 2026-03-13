@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Api.Models;
 using Application.Services;
+using Domain.Exceptions;
 
 namespace Api.Middlewares;
 
@@ -64,23 +65,36 @@ public class ExceptionHandlingMiddleware
     private static async Task WriteErrorResponse(HttpContext context, Exception ex)
     {
         context.Response.ContentType = "application/json";
-        context.Response.StatusCode = ex switch
-        {
-            InvalidOperationException => (int)HttpStatusCode.BadRequest,
-            KeyNotFoundException => (int)HttpStatusCode.NotFound,
-            UnauthorizedAccessException => (int)HttpStatusCode.Unauthorized,
-            _ => (int)HttpStatusCode.InternalServerError
-        };
 
-        var message = ex switch
-        {
-            InvalidOperationException => ex.Message,
-            KeyNotFoundException => ex.Message,
-            UnauthorizedAccessException => "Unauthorized access.",
-            _ => "An unexpected error occurred."
-        };
+        string message;
+        string? errorCode = null;
 
-        var response = ApiResponse<object>.Fail(message, context.Response.StatusCode, context.TraceIdentifier);
+        if (ex is AppException appEx)
+        {
+            context.Response.StatusCode = appEx.StatusCode;
+            message = appEx.Message;
+            errorCode = appEx.ErrorCode;
+        }
+        else
+        {
+            context.Response.StatusCode = ex switch
+            {
+                InvalidOperationException => (int)HttpStatusCode.BadRequest,
+                KeyNotFoundException => (int)HttpStatusCode.NotFound,
+                UnauthorizedAccessException => (int)HttpStatusCode.Unauthorized,
+                _ => (int)HttpStatusCode.InternalServerError
+            };
+
+            message = ex switch
+            {
+                InvalidOperationException => ex.Message,
+                KeyNotFoundException => ex.Message,
+                UnauthorizedAccessException => "Unauthorized access.",
+                _ => "An unexpected error occurred."
+            };
+        }
+
+        var response = ApiResponse<object>.Fail(message, context.Response.StatusCode, context.TraceIdentifier, errorCode);
 
         var json = JsonSerializer.Serialize(response, new JsonSerializerOptions
         {

@@ -1,6 +1,7 @@
 using System;
 using Application.Repositories;
 using Application.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Persistance.Concretes;
 using Persistance.Context;
@@ -14,10 +15,23 @@ namespace Persistance
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new ArgumentException("Connection string cannot be null or empty.", nameof(connectionString));
 
-            services.AddScoped<AIMessageDbContext>(sp => new AIMessageDbContext(connectionString));
+            services.AddDbContext<AIMessageDbContext>(options =>
+                options.UseSqlServer(connectionString));
 
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IUserService, UserService>();
+            services.AddScoped<IRoleRepository, RoleRepository>();
+            services.AddScoped<IRoleService, RoleService>();
+            services.AddScoped<IMenuRepository, MenuRepository>();
+            services.AddScoped<IMenuService, MenuService>();
+            services.AddScoped<IRoleMenuRepository, RoleMenuRepository>();
+            services.AddScoped<IRoleMenuService, RoleMenuService>();
+            services.AddScoped<IUserCompanyRepository, UserCompanyRepository>();
+            services.AddScoped<IUserCompanyService, UserCompanyService>();
+            services.AddScoped<ICountryRepository, CountryRepository>();
+            services.AddScoped<ICityRepository, CityRepository>();
+            services.AddScoped<IDistrictRepository, DistrictRepository>();
+            services.AddScoped<IAddressService, AddressService>();
             services.AddScoped<ILogService, LogService>();
         }
     }

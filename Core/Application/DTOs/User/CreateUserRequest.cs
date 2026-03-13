@@ -1,4 +1,4 @@
-namespace Api.DTOs.User;
+namespace Application.DTOs.User;
 
 public record CreateUserRequest(
     string Name,
