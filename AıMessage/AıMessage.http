@@ -1,6 +1,0 @@
-@AıMessage_HostAddress = http://localhost:5047
-
-GET {{AıMessage_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

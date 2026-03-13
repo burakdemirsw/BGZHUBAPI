@@ -111,4 +111,58 @@ public class AppsController : ControllerBase
         await _appService.DeleteApplicationUserAsync(id);
         return Ok(ApiResponse<object>.NoContent("Uygulama-Kullanıcı ilişkisi başarıyla silindi."));
     }
+
+    // ══════════════════════════════════════
+    //  APPLICATION PROPERTY
+    // ══════════════════════════════════════
+
+    [HttpGet("properties")]
+    public async Task<IActionResult> GetAllApplicationPropertiesAsync()
+    {
+        var data = await _appService.GetAllApplicationPropertiesAsync();
+        return Ok(ApiResponse<List<ApplicationPropertyResponse>>.Success(data));
+    }
+
+    [HttpGet("properties/{id:guid}")]
+    public async Task<IActionResult> GetApplicationPropertyByIdAsync(Guid id)
+    {
+        var data = await _appService.GetApplicationPropertyByIdAsync(id);
+        return Ok(ApiResponse<ApplicationPropertyResponse>.Success(data));
+    }
+
+    [HttpGet("applications/{applicationId:guid}/properties")]
+    public async Task<IActionResult> GetApplicationPropertiesByApplicationIdAsync(Guid applicationId)
+    {
+        var data = await _appService.GetApplicationPropertiesByApplicationIdAsync(applicationId);
+        return Ok(ApiResponse<List<ApplicationPropertyResponse>>.Success(data));
+    }
+
+    [HttpGet("properties/by-user/{userId:guid}")]
+    public async Task<IActionResult> GetApplicationPropertiesByUserIdAsync(Guid userId)
+    {
+        var data = await _appService.GetApplicationPropertiesByUserIdAsync(userId);
+        return Ok(ApiResponse<List<ApplicationPropertyResponse>>.Success(data));
+    }
+
+    [HttpPost("properties")]
+    public async Task<IActionResult> CreateApplicationPropertyAsync([FromBody] CreateApplicationPropertyRequest request)
+    {
+        var data = await _appService.CreateApplicationPropertyAsync(request);
+        var response = ApiResponse<ApplicationPropertyResponse>.Created(data);
+        return CreatedAtAction("GetApplicationPropertyById", new { id = data.Id }, response);
+    }
+
+    [HttpPut("properties/{id:guid}")]
+    public async Task<IActionResult> UpdateApplicationPropertyAsync(Guid id, [FromBody] UpdateApplicationPropertyRequest request)
+    {
+        await _appService.UpdateApplicationPropertyAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Uygulama özelliği başarıyla güncellendi."));
+    }
+
+    [HttpDelete("properties/{id:guid}")]
+    public async Task<IActionResult> DeleteApplicationPropertyAsync(Guid id)
+    {
+        await _appService.DeleteApplicationPropertyAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Uygulama özelliği başarıyla silindi."));
+    }
 }

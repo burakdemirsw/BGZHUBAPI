@@ -12,6 +12,7 @@ namespace Persistance.Context
 
         public DbSet<ApplicationEntity> Applications { get; set; }
         public DbSet<ApplicationUser> ApplicationUsers { get; set; }
+        public DbSet<ApplicationProperty> ApplicationProperties { get; set; }
         public DbSet<City> Cities { get; set; }
         public DbSet<Country> Countries { get; set; }
         public DbSet<District> Districts { get; set; }
@@ -34,6 +35,7 @@ namespace Persistance.Context
         public DbSet<UserRequestMessage> UserRequestMessages { get; set; }
         public DbSet<Menu> Menus { get; set; }
         public DbSet<RoleMenu> RoleMenus { get; set; }
+        public DbSet<MailSetting> MailSettings { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -43,6 +45,7 @@ namespace Persistance.Context
 
             modelBuilder.Entity<ApplicationEntity>().ToTable("Applications");
             modelBuilder.Entity<ApplicationUser>().ToTable("ApplicationUsers");
+            modelBuilder.Entity<ApplicationProperty>().ToTable("ApplicationProperties");
             modelBuilder.Entity<City>().ToTable("Cities");
             modelBuilder.Entity<Country>().ToTable("Countries");
             modelBuilder.Entity<District>().ToTable("Districts");
@@ -65,6 +68,7 @@ namespace Persistance.Context
             modelBuilder.Entity<UserRequestMessage>().ToTable("UserRequestMessages");
             modelBuilder.Entity<Menu>().ToTable("Menus");
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
+            modelBuilder.Entity<MailSetting>().ToTable("MailSettings");
 
             // ApplicationUser relationships
             modelBuilder.Entity<ApplicationUser>()
@@ -77,6 +81,26 @@ namespace Persistance.Context
                 .HasOne(au => au.User)
                 .WithMany(u => u.ApplicationUsers)
                 .HasForeignKey(au => au.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ApplicationProperty relationships
+            modelBuilder.Entity<ApplicationProperty>()
+                .HasOne(ap => ap.Application)
+                .WithMany()
+                .HasForeignKey(ap => ap.ApplicationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ApplicationProperty>()
+                .HasOne(ap => ap.User)
+                .WithMany()
+                .HasForeignKey(ap => ap.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // MailSetting -> Application
+            modelBuilder.Entity<MailSetting>()
+                .HasOne(ms => ms.Application)
+                .WithMany()
+                .HasForeignKey(ms => ms.ApplicationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // City -> Country

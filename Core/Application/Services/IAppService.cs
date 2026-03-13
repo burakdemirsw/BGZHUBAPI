@@ -25,5 +25,14 @@ namespace Application.Services
         Task<ApplicationUserResponse> CreateApplicationUserAsync(CreateApplicationUserRequest request);
         Task UpdateApplicationUserAsync(Guid id, UpdateApplicationUserRequest request);
         Task DeleteApplicationUserAsync(Guid id);
+
+        // ApplicationProperty
+        Task<List<ApplicationPropertyResponse>> GetAllApplicationPropertiesAsync();
+        Task<ApplicationPropertyResponse> GetApplicationPropertyByIdAsync(Guid id);
+        Task<List<ApplicationPropertyResponse>> GetApplicationPropertiesByApplicationIdAsync(Guid applicationId);
+        Task<List<ApplicationPropertyResponse>> GetApplicationPropertiesByUserIdAsync(Guid userId);
+        Task<ApplicationPropertyResponse> CreateApplicationPropertyAsync(CreateApplicationPropertyRequest request);
+        Task UpdateApplicationPropertyAsync(Guid id, UpdateApplicationPropertyRequest request);
+        Task DeleteApplicationPropertyAsync(Guid id);
     }
 }

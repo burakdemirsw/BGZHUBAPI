@@ -35,11 +35,14 @@ namespace Persistance
             services.AddScoped<IItemService, ItemService>();
             services.AddScoped<IApplicationRepository, ApplicationRepository>();
             services.AddScoped<IApplicationUserRepository, ApplicationUserRepository>();
+            services.AddScoped<IApplicationPropertyRepository, ApplicationPropertyRepository>();
             services.AddScoped<IAppService, AppService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
             services.AddScoped<IAddressService, AddressService>();
+            services.AddScoped<IMailSettingRepository, MailSettingRepository>();
+            services.AddScoped<IMailSettingService, MailSettingService>();
             services.AddScoped<ILogService, LogService>();
         }
     }

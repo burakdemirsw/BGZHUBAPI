@@ -14,13 +14,16 @@ namespace Persistance.Concretes.Services
     {
         private readonly IApplicationRepository _applicationRepository;
         private readonly IApplicationUserRepository _applicationUserRepository;
+        private readonly IApplicationPropertyRepository _applicationPropertyRepository;
 
         public AppService(
             IApplicationRepository applicationRepository,
-            IApplicationUserRepository applicationUserRepository)
+            IApplicationUserRepository applicationUserRepository,
+            IApplicationPropertyRepository applicationPropertyRepository)
         {
             _applicationRepository = applicationRepository;
             _applicationUserRepository = applicationUserRepository;
+            _applicationPropertyRepository = applicationPropertyRepository;
         }
 
         // ══════════════════════════════════════
@@ -160,6 +163,88 @@ namespace Persistance.Concretes.Services
         }
 
         // ══════════════════════════════════════
+        //  APPLICATION PROPERTY
+        // ══════════════════════════════════════
+
+        public async Task<List<ApplicationPropertyResponse>> GetAllApplicationPropertiesAsync()
+        {
+            var items = await _applicationPropertyRepository.GetAll(tracking: false).ToListAsync();
+            return items.Select(ap => MapToApplicationPropertyResponse(ap)).ToList();
+        }
+
+        public async Task<ApplicationPropertyResponse> GetApplicationPropertyByIdAsync(Guid id)
+        {
+            var ap = await _applicationPropertyRepository.GetByIdAsync(id);
+            if (ap is null)
+                throw AppErrors.ApplicationPropertyNotFound;
+
+            return MapToApplicationPropertyResponse(ap);
+        }
+
+        public async Task<List<ApplicationPropertyResponse>> GetApplicationPropertiesByApplicationIdAsync(Guid applicationId)
+        {
+            var items = await _applicationPropertyRepository
+                .GetWhere(ap => ap.ApplicationId == applicationId, tracking: false)
+                .ToListAsync();
+            return items.Select(ap => MapToApplicationPropertyResponse(ap)).ToList();
+        }
+
+        public async Task<List<ApplicationPropertyResponse>> GetApplicationPropertiesByUserIdAsync(Guid userId)
+        {
+            var items = await _applicationPropertyRepository
+                .GetWhere(ap => ap.UserId == userId, tracking: false)
+                .ToListAsync();
+            return items.Select(ap => MapToApplicationPropertyResponse(ap)).ToList();
+        }
+
+        public async Task<ApplicationPropertyResponse> CreateApplicationPropertyAsync(CreateApplicationPropertyRequest request)
+        {
+            var ap = new Domain.Entities.ApplicationProperty
+            {
+                Id = Guid.NewGuid(),
+                ApplicationId = request.ApplicationId,
+                UserId = request.UserId,
+                Key = request.Key,
+                Value = request.Value,
+                IsBlocked = false,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
+            await _applicationPropertyRepository.AddAsync(ap);
+            await _applicationPropertyRepository.SaveChangesAsync();
+
+            return MapToApplicationPropertyResponse(ap);
+        }
+
+        public async Task UpdateApplicationPropertyAsync(Guid id, UpdateApplicationPropertyRequest request)
+        {
+            var ap = await _applicationPropertyRepository.GetByIdAsync(id);
+            if (ap is null)
+                throw AppErrors.ApplicationPropertyNotFound;
+
+            ap.ApplicationId = request.ApplicationId;
+            ap.UserId = request.UserId;
+            ap.Key = request.Key;
+            ap.Value = request.Value;
+            ap.IsBlocked = request.IsBlocked;
+            ap.UpdatedDate = DateTime.UtcNow;
+
+            _applicationPropertyRepository.Update(ap);
+            await _applicationPropertyRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteApplicationPropertyAsync(Guid id)
+        {
+            var ap = await _applicationPropertyRepository.GetByIdAsync(id);
+            if (ap is null)
+                throw AppErrors.ApplicationPropertyNotFound;
+
+            _applicationPropertyRepository.Remove(ap);
+            await _applicationPropertyRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════
         //  MAPPING
         // ══════════════════════════════════════
 
@@ -171,6 +256,11 @@ namespace Persistance.Concretes.Services
         private static ApplicationUserResponse MapToApplicationUserResponse(Domain.Entities.ApplicationUser au)
         {
             return new ApplicationUserResponse(au.Id, au.ApplicationId, au.UserId, au.IsBlocked, au.CreatedDate, au.UpdatedDate);
+        }
+
+        private static ApplicationPropertyResponse MapToApplicationPropertyResponse(Domain.Entities.ApplicationProperty ap)
+        {
+            return new ApplicationPropertyResponse(ap.Id, ap.ApplicationId, ap.UserId, ap.Key, ap.Value, ap.IsBlocked, ap.CreatedDate, ap.UpdatedDate);
         }
     }
 }

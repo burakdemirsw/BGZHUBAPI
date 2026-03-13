@@ -38,10 +38,14 @@ namespace Domain.Exceptions
         // ── Application ──
         public static AppException ApplicationNotFound => new("APP_001", "Uygulama bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ApplicationUserNotFound => new("APP_002", "Uygulama-Kullanıcı ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ApplicationPropertyNotFound => new("APP_003", "Uygulama özelliği bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Address ──
         public static AppException CountryNotFound => new("ADDRESS_001", "Ülke bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CityNotFound => new("ADDRESS_002", "Şehir bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException DistrictNotFound => new("ADDRESS_003", "İlçe bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── MailSetting ──
+        public static AppException MailSettingNotFound => new("MAIL_001", "Mail ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
     }
 }
