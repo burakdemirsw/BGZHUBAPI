@@ -35,21 +35,12 @@ namespace Persistance.Concretes.Services
             return MapToResponse(item);
         }
 
-        public async Task<List<ItemResponse>> GetByApplicationIdAsync(Guid IntegrationId)
-        {
-            var items = await _itemRepository
-                .GetWhere(i => i.IntegrationId == IntegrationId, tracking: false)
-                .ToListAsync();
-            return items.Select(i => MapToResponse(i)).ToList();
-        }
-
         public async Task<ItemResponse> CreateAsync(CreateItemRequest request)
         {
             var item = new Item
             {
                 Id = Guid.NewGuid(),
-                IntegrationId = request.IntegrationId,
-                Name = request.Name,
+Name = request.Name,
                 ItemCode = request.ItemCode,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
@@ -68,7 +59,6 @@ namespace Persistance.Concretes.Services
             if (item is null)
                 throw AppErrors.ItemNotFound;
 
-            item.IntegrationId = request.IntegrationId;
             item.Name = request.Name;
             item.ItemCode = request.ItemCode;
             item.IsBlocked = request.IsBlocked;
@@ -91,7 +81,7 @@ namespace Persistance.Concretes.Services
         private static ItemResponse MapToResponse(Item i)
         {
             return new ItemResponse(
-                i.Id, i.IntegrationId, i.Name, i.ItemCode,
+                i.Id, i.Name, i.ItemCode,
                 i.IsBlocked, i.CreatedDate, i.UpdatedDate);
         }
     }

@@ -5,8 +5,7 @@ namespace Domain.Entities
 {
     public class Message : BaseEntity
     {
-        public Guid IntegrationId { get; set; }
-        public Guid? AssignedUserId { get; set; }
+public Guid? AssignedUserId { get; set; }
         public Guid? ReplyUserId { get; set; }
         public string SocialMediaId { get; set; }
         public string? MessageId { get; set; }

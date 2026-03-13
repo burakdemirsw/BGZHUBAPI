@@ -7,8 +7,7 @@ namespace Domain.Entities
     public class UserCompany : BaseEntity
     {
         public Guid UserId { get; set; }
-        public Guid IntegrationId { get; set; }
-        public string CompanyName { get; set; }
+public string CompanyName { get; set; }
         public string TaxNumber { get; set; }
         public string TaxOffice { get; set; }
         public string TradeRegisterNo { get; set; }

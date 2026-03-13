@@ -66,8 +66,7 @@ namespace Persistance.Concretes.Services
             var assistant = new AiAssistant
             {
                 Id = Guid.NewGuid(),
-                IntegrationId = request.IntegrationId,
-                UserId = request.UserId,
+UserId = request.UserId,
                 Name = request.Name,
                 Slug = request.Slug,
                 Provider = request.Provider,
@@ -96,7 +95,6 @@ namespace Persistance.Concretes.Services
             if (assistant is null)
                 throw AppErrors.AiAssistantNotFound;
 
-            assistant.IntegrationId = request.IntegrationId;
             assistant.UserId = request.UserId;
             assistant.Name = request.Name;
             assistant.Slug = request.Slug;
@@ -142,7 +140,7 @@ namespace Persistance.Concretes.Services
         private static AiAssistantResponse MapToResponse(AiAssistant a)
         {
             return new AiAssistantResponse(
-                a.Id, a.IntegrationId, a.UserId, a.Name, a.Slug,
+                a.Id, a.UserId, a.Name, a.Slug,
                 a.Provider, a.Model, a.SystemPrompt, a.Temperature, a.TopP,
                 a.MaxOutputTokens, a.Meta, a.IsActive, a.IsVisible, a.IsBlocked,
                 a.CreatedDate, a.UpdatedDate);

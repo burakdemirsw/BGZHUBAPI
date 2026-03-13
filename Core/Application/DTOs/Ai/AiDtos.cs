@@ -30,7 +30,6 @@ public record UpdateAiKnowledgeRequest(
 
 public record AiMessageResponse(
     Guid Id,
-    Guid IntegrationId,
     Guid UserId,
     Guid? AssistantId,
     Guid ConversationId,
@@ -52,7 +51,6 @@ public record AiMessageResponse(
     DateTime UpdatedDate);
 
 public record CreateAiMessageRequest(
-    Guid IntegrationId,
     Guid UserId,
     Guid? AssistantId,
     Guid ConversationId,
@@ -70,7 +68,6 @@ public record CreateAiMessageRequest(
     string? Source);
 
 public record UpdateAiMessageRequest(
-    Guid IntegrationId,
     Guid UserId,
     Guid? AssistantId,
     Guid ConversationId,

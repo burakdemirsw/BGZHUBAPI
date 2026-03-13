@@ -1,0 +1,1776 @@
+USE [AIMessages]
+GO
+
+/****** Object:  Table [dbo].[AiKnowledge]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[AiKnowledge](
+	[Id] [uniqueidentifier] NOT NULL,
+	[AssistantId] [uniqueidentifier] NOT NULL,
+	[Prop] [nvarchar](max) NOT NULL,
+	[Value] [nvarchar](max) NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_AiKnowledge] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[AiMessages]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[AiMessages](
+	[Id] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[AssistantId] [uniqueidentifier] NULL,
+	[ConversationId] [uniqueidentifier] NOT NULL,
+	[Role] [nvarchar](50) NOT NULL,
+	[Message] [nvarchar](max) NOT NULL,
+	[ToolCallId] [nvarchar](max) NULL,
+	[ToolName] [nvarchar](max) NULL,
+	[ToolArgs] [nvarchar](max) NULL,
+	[Model] [nvarchar](64) NOT NULL,
+	[ResponseId] [nvarchar](191) NULL,
+	[InputTokens] [int] NULL,
+	[OutputTokens] [int] NULL,
+	[TotalTokens] [int] NULL,
+	[CostUsd] [decimal](10, 6) NULL,
+	[Source] [nvarchar](255) NULL,
+	[IsRead] [bit] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_AiMessages] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[AppLogs]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[AppLogs](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Level] [nvarchar](50) NOT NULL,
+	[Message] [nvarchar](max) NULL,
+	[StackTrace] [nvarchar](max) NULL,
+	[Source] [nvarchar](500) NULL,
+	[RequestPath] [nvarchar](1000) NULL,
+	[RequestMethod] [nvarchar](10) NULL,
+	[QueryString] [nvarchar](2000) NULL,
+	[StatusCode] [int] NULL,
+	[UserIp] [nvarchar](50) NULL,
+	[CreatedDate] [datetime2](7) NOT NULL,
+ CONSTRAINT [PK_AppLogs] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Cities]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Cities](
+	[Id] [uniqueidentifier] NOT NULL,
+	[CountryId] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Code] [nvarchar](10) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Cities] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Conversations]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Conversations](
+	[Id] [uniqueidentifier] NOT NULL,
+	[SocialMediaAccountId] [uniqueidentifier] NOT NULL,
+	[CustomerId] [uniqueidentifier] NULL,
+	[UserId] [uniqueidentifier] NULL,
+	[PlatformAccountId] [nvarchar](64) NULL,
+	[CustomerAccountId] [nvarchar](64) NULL,
+	[LastMessageId] [uniqueidentifier] NULL,
+	[LastMessageDate] [datetime] NOT NULL,
+	[IsRead] [bit] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Conversations] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Conversations_PlatformAccountId_CustomerAccountId] UNIQUE NONCLUSTERED 
+(
+	[PlatformAccountId] ASC,
+	[CustomerAccountId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Countries]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Countries](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Code] [nvarchar](10) NOT NULL,
+	[PhoneCode] [nvarchar](10) NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Countries] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Customers]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Customers](
+	[Id] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[SocialMediaAccountId] [uniqueidentifier] NOT NULL,
+	[PlatformAccountId] [nvarchar](255) NULL,
+	[Status] [tinyint] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Customers] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Districts]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Districts](
+	[Id] [uniqueidentifier] NOT NULL,
+	[CityId] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Districts] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[IntegrationProperties]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[IntegrationProperties](
+	[Id] [uniqueidentifier] NOT NULL,
+	[IntegrationId] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[Key] [nvarchar](100) NOT NULL,
+	[Value] [nvarchar](500) NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_IntegrationProperties] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Integrations]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Integrations](
+	[Id] [uniqueidentifier] NOT NULL,
+	[IntegrationDescription] [nvarchar](500) NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Integrations] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[IntegrationUsers]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[IntegrationUsers](
+	[Id] [uniqueidentifier] NOT NULL,
+	[IntegrationId] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_IntegrationUsers] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[InvoiceTypes]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[InvoiceTypes](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Description] [nvarchar](500) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_InvoiceTypes] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[ItemDescriptions]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[ItemDescriptions](
+	[Id] [uniqueidentifier] NOT NULL,
+	[ItemId] [uniqueidentifier] NOT NULL,
+	[LangCode] [nvarchar](10) NOT NULL,
+	[Description] [nvarchar](max) NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_ItemDescriptions] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[ItemPrices]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[ItemPrices](
+	[Id] [uniqueidentifier] NOT NULL,
+	[ItemId] [uniqueidentifier] NOT NULL,
+	[PriceTypeId] [uniqueidentifier] NOT NULL,
+	[Price] [decimal](18, 4) NOT NULL,
+	[CurrencyCode] [nvarchar](10) NOT NULL,
+	[StartDate] [datetime] NULL,
+	[EndDate] [datetime] NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_ItemPrices] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[ItemPriceTypes]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[ItemPriceTypes](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Description] [nvarchar](500) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_ItemPriceTypes] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Items]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Items](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](250) NOT NULL,
+	[ItemCode] [nvarchar](100) NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Items] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[MailSettings]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[MailSettings](
+	[Id] [uniqueidentifier] NOT NULL,
+	[UserName] [nvarchar](100) NOT NULL,
+	[Password] [nvarchar](250) NOT NULL,
+	[ApplicationPassword] [nvarchar](250) NULL,
+	[SmtpAddress] [nvarchar](100) NOT NULL,
+	[SmtpPort] [int] NOT NULL,
+	[IsFirst] [bit] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_MailSettings] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Menus]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Menus](
+	[Id] [uniqueidentifier] NOT NULL,
+	[ParentId] [uniqueidentifier] NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Description] [nvarchar](500) NULL,
+	[Url] [nvarchar](250) NULL,
+	[Icon] [nvarchar](100) NULL,
+	[OrderIndex] [int] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Menus] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Messages]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Messages](
+	[Id] [uniqueidentifier] NOT NULL,
+	[AssignedUserId] [uniqueidentifier] NULL,
+	[ReplyUserId] [uniqueidentifier] NULL,
+	[SocialMediaId] [nvarchar](255) NOT NULL,
+	[MessageId] [nvarchar](500) NULL,
+	[ConversationId] [int] NOT NULL,
+	[ThreadId] [nvarchar](750) NOT NULL,
+	[Message] [nvarchar](max) NULL,
+	[FromId] [nvarchar](255) NOT NULL,
+	[FromUsername] [nvarchar](255) NULL,
+	[FromName] [nvarchar](255) NOT NULL,
+	[ToId] [nvarchar](255) NOT NULL,
+	[ToName] [nvarchar](255) NOT NULL,
+	[File] [nvarchar](max) NULL,
+	[FileType] [nvarchar](255) NULL,
+	[StoryUrl] [nvarchar](max) NULL,
+	[MessageType] [nvarchar](255) NULL,
+	[IsRead] [bit] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Messages] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[NetGsmSettings]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[NetGsmSettings](
+	[Id] [uniqueidentifier] NOT NULL,
+	[UserName] [nvarchar](20) NOT NULL,
+	[Password] [nvarchar](100) NOT NULL,
+	[MessageHeader] [nvarchar](20) NOT NULL,
+	[IsFirst] [bit] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_NetGsmSettings] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Notifications]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Notifications](
+	[Id] [uniqueidentifier] NOT NULL,
+	[NotificationTypeId] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[Title] [nvarchar](250) NOT NULL,
+	[Message] [nvarchar](max) NOT NULL,
+	[IsRead] [bit] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[SentDate] [datetime] NULL,
+	[ReadDate] [datetime] NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Notifications] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[NotificationTypes]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[NotificationTypes](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Description] [nvarchar](500) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_NotificationTypes] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[RequestCategories]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[RequestCategories](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Description] [nvarchar](500) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_RequestCategories] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[RequestPriorities]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[RequestPriorities](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Description] [nvarchar](500) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_RequestPriorities] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[RequestStatuses]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[RequestStatuses](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Description] [nvarchar](500) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_RequestStatuses] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[RoleMenus]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[RoleMenus](
+	[Id] [uniqueidentifier] NOT NULL,
+	[RoleId] [uniqueidentifier] NOT NULL,
+	[MenuId] [uniqueidentifier] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_RoleMenus] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Roles]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Roles](
+	[Id] [uniqueidentifier] NOT NULL,
+	[RoleDescription] [nvarchar](250) NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Roles] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[RoleUsers]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[RoleUsers](
+	[Id] [uniqueidentifier] NOT NULL,
+	[RoleId] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_RoleUsers] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[SocialMediaAccounts]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[SocialMediaAccounts](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_SocialMediaAccounts] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[SocialMediaAccountsProperties]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[SocialMediaAccountsProperties](
+	[Id] [uniqueidentifier] NOT NULL,
+	[SocialMediaAccountId] [uniqueidentifier] NOT NULL,
+	[Key] [nvarchar](100) NOT NULL,
+	[Value] [nvarchar](500) NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_SocialMediaAccountsProperties] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[TeamInvitations]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[TeamInvitations](
+	[Id] [uniqueidentifier] NOT NULL,
+	[TeamId] [uniqueidentifier] NOT NULL,
+	[InvitingUserId] [uniqueidentifier] NOT NULL,
+	[InvitedUserId] [uniqueidentifier] NOT NULL,
+	[InvitationCode] [nvarchar](max) NULL,
+	[Status] [tinyint] NOT NULL,
+	[RespondedDate] [datetime] NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_TeamInvitations] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Teams]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Teams](
+	[Id] [uniqueidentifier] NOT NULL,
+	[CreatorId] [uniqueidentifier] NOT NULL,
+	[TeamName] [nvarchar](255) NOT NULL,
+	[ProfilePictureUrl] [nvarchar](max) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Teams] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[TeamSettings]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[TeamSettings](
+	[Id] [uniqueidentifier] NOT NULL,
+	[TeamId] [uniqueidentifier] NOT NULL,
+	[Prop] [nvarchar](100) NOT NULL,
+	[Value] [nvarchar](max) NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_TeamSettings] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_TeamSettings_TeamId_Prop] UNIQUE NONCLUSTERED 
+(
+	[TeamId] ASC,
+	[Prop] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[UserCompanies]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[UserCompanies](
+	[Id] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[CompanyName] [nvarchar](250) NOT NULL,
+	[TaxNumber] [nvarchar](50) NOT NULL,
+	[TaxOffice] [nvarchar](150) NULL,
+	[TradeRegisterNo] [nvarchar](100) NULL,
+	[MersisNo] [nvarchar](100) NULL,
+	[Phone] [nvarchar](20) NULL,
+	[Email] [nvarchar](100) NULL,
+	[Website] [nvarchar](250) NULL,
+	[CountryId] [uniqueidentifier] NOT NULL,
+	[CityId] [uniqueidentifier] NOT NULL,
+	[DistrictId] [uniqueidentifier] NULL,
+	[Address] [nvarchar](500) NOT NULL,
+	[PostalCode] [nvarchar](20) NULL,
+	[IsDefault] [bit] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_UserCompanies] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[UserInvoices]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[UserInvoices](
+	[Id] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[UserCompanyId] [uniqueidentifier] NULL,
+	[InvoiceTypeId] [uniqueidentifier] NOT NULL,
+	[FirstName] [nvarchar](100) NULL,
+	[LastName] [nvarchar](100) NULL,
+	[CompanyName] [nvarchar](250) NULL,
+	[TaxNumber] [nvarchar](50) NULL,
+	[TaxOffice] [nvarchar](150) NULL,
+	[Email] [nvarchar](100) NULL,
+	[Phone] [nvarchar](20) NULL,
+	[CountryId] [uniqueidentifier] NOT NULL,
+	[CityId] [uniqueidentifier] NOT NULL,
+	[DistrictId] [uniqueidentifier] NULL,
+	[Address] [nvarchar](500) NOT NULL,
+	[PostalCode] [nvarchar](20) NULL,
+	[IsDefault] [bit] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_UserInvoices] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[UserRequestMessages]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[UserRequestMessages](
+	[Id] [uniqueidentifier] NOT NULL,
+	[RequestId] [uniqueidentifier] NOT NULL,
+	[SenderUserId] [uniqueidentifier] NOT NULL,
+	[Message] [nvarchar](max) NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_UserRequestMessages] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[UserRequests]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[UserRequests](
+	[Id] [uniqueidentifier] NOT NULL,
+	[ApplicationId] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[AssignedUserId] [uniqueidentifier] NULL,
+	[CategoryId] [uniqueidentifier] NOT NULL,
+	[StatusId] [uniqueidentifier] NOT NULL,
+	[PriorityId] [uniqueidentifier] NOT NULL,
+	[RequestNo] [nvarchar](50) NOT NULL,
+	[Subject] [nvarchar](250) NOT NULL,
+	[Description] [nvarchar](max) NOT NULL,
+	[ClosedDate] [datetime] NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_UserRequests] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[Users]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[Users](
+	[Id] [uniqueidentifier] NOT NULL,
+	[Name] [nvarchar](50) NOT NULL,
+	[LastName] [nvarchar](50) NOT NULL,
+	[Email] [nvarchar](100) NOT NULL,
+	[Password] [nvarchar](max) NOT NULL,
+	[PasswordHashed] [nvarchar](max) NOT NULL,
+	[LastLoginDate] [datetime] NOT NULL,
+	[RefreshToken] [nvarchar](max) NOT NULL,
+	[RefreshTokenEndDate] [datetime] NOT NULL,
+	[Gender] [nvarchar](50) NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_Users] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[UserSocialMediaAccounts]    Script Date: 14.03.2026 01:13:23 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[UserSocialMediaAccounts](
+	[Id] [uniqueidentifier] NOT NULL,
+	[UserId] [uniqueidentifier] NOT NULL,
+	[SocialMediaAccountId] [uniqueidentifier] NOT NULL,
+	[IsBlocked] [bit] NOT NULL,
+	[CreatedDate] [datetime] NOT NULL,
+	[UpdatedDate] [datetime] NOT NULL,
+ CONSTRAINT [PK_UserSocialMediaAccounts] PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+ALTER TABLE [dbo].[AiKnowledge] ADD  CONSTRAINT [DF_AiKnowledge_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[AiKnowledge] ADD  CONSTRAINT [DF_AiKnowledge_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[AiKnowledge] ADD  CONSTRAINT [DF_AiKnowledge_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[AiMessages] ADD  CONSTRAINT [DF_AiMessages_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[AiMessages] ADD  CONSTRAINT [DF_AiMessages_IsRead]  DEFAULT ((0)) FOR [IsRead]
+GO
+
+ALTER TABLE [dbo].[AiMessages] ADD  CONSTRAINT [DF_AiMessages_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[AiMessages] ADD  CONSTRAINT [DF_AiMessages_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[AiMessages] ADD  CONSTRAINT [DF_AiMessages_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[AppLogs] ADD  DEFAULT (newsequentialid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[AppLogs] ADD  DEFAULT (getutcdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Cities] ADD  CONSTRAINT [DF_Cities_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Cities] ADD  CONSTRAINT [DF_Cities_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Cities] ADD  CONSTRAINT [DF_Cities_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Cities] ADD  CONSTRAINT [DF_Cities_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Conversations] ADD  CONSTRAINT [DF_Conversations_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Conversations] ADD  CONSTRAINT [DF_Conversations_LastMessageDate]  DEFAULT (getdate()) FOR [LastMessageDate]
+GO
+
+ALTER TABLE [dbo].[Conversations] ADD  CONSTRAINT [DF_Conversations_IsRead]  DEFAULT ((0)) FOR [IsRead]
+GO
+
+ALTER TABLE [dbo].[Conversations] ADD  CONSTRAINT [DF_Conversations_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Conversations] ADD  CONSTRAINT [DF_Conversations_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Conversations] ADD  CONSTRAINT [DF_Conversations_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Countries] ADD  CONSTRAINT [DF_Countries_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Countries] ADD  CONSTRAINT [DF_Countries_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Countries] ADD  CONSTRAINT [DF_Countries_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Countries] ADD  CONSTRAINT [DF_Countries_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Customers] ADD  CONSTRAINT [DF_Customers_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Customers] ADD  CONSTRAINT [DF_Customers_Status]  DEFAULT ((1)) FOR [Status]
+GO
+
+ALTER TABLE [dbo].[Customers] ADD  CONSTRAINT [DF_Customers_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Customers] ADD  CONSTRAINT [DF_Customers_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Customers] ADD  CONSTRAINT [DF_Customers_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Districts] ADD  CONSTRAINT [DF_Districts_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Districts] ADD  CONSTRAINT [DF_Districts_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Districts] ADD  CONSTRAINT [DF_Districts_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Districts] ADD  CONSTRAINT [DF_Districts_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[IntegrationProperties] ADD  CONSTRAINT [DF_IntegrationProperties_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[IntegrationProperties] ADD  CONSTRAINT [DF_IntegrationProperties_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[IntegrationProperties] ADD  CONSTRAINT [DF_IntegrationProperties_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[IntegrationProperties] ADD  CONSTRAINT [DF_IntegrationProperties_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Integrations] ADD  CONSTRAINT [DF_Integrations_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Integrations] ADD  CONSTRAINT [DF_Integrations_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Integrations] ADD  CONSTRAINT [DF_Integrations_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[IntegrationUsers] ADD  CONSTRAINT [DF_IntegrationUsers_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[IntegrationUsers] ADD  CONSTRAINT [DF_IntegrationUsers_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[IntegrationUsers] ADD  CONSTRAINT [DF_IntegrationUsers_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[IntegrationUsers] ADD  CONSTRAINT [DF_IntegrationUsers_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[InvoiceTypes] ADD  CONSTRAINT [DF_InvoiceTypes_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[InvoiceTypes] ADD  CONSTRAINT [DF_InvoiceTypes_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[InvoiceTypes] ADD  CONSTRAINT [DF_InvoiceTypes_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[InvoiceTypes] ADD  CONSTRAINT [DF_InvoiceTypes_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[ItemDescriptions] ADD  CONSTRAINT [DF_ItemDescriptions_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[ItemDescriptions] ADD  CONSTRAINT [DF_ItemDescriptions_LangCode]  DEFAULT ('tr') FOR [LangCode]
+GO
+
+ALTER TABLE [dbo].[ItemDescriptions] ADD  CONSTRAINT [DF_ItemDescriptions_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[ItemDescriptions] ADD  CONSTRAINT [DF_ItemDescriptions_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[ItemPrices] ADD  CONSTRAINT [DF_ItemPrices_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[ItemPrices] ADD  CONSTRAINT [DF_ItemPrices_CurrencyCode]  DEFAULT ('TRY') FOR [CurrencyCode]
+GO
+
+ALTER TABLE [dbo].[ItemPrices] ADD  CONSTRAINT [DF_ItemPrices_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[ItemPrices] ADD  CONSTRAINT [DF_ItemPrices_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[ItemPrices] ADD  CONSTRAINT [DF_ItemPrices_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[ItemPriceTypes] ADD  CONSTRAINT [DF_ItemPriceTypes_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[ItemPriceTypes] ADD  CONSTRAINT [DF_ItemPriceTypes_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[ItemPriceTypes] ADD  CONSTRAINT [DF_ItemPriceTypes_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[ItemPriceTypes] ADD  CONSTRAINT [DF_ItemPriceTypes_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Items] ADD  CONSTRAINT [DF_Items_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Items] ADD  CONSTRAINT [DF_Items_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Items] ADD  CONSTRAINT [DF_Items_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Items] ADD  CONSTRAINT [DF_Items_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[MailSettings] ADD  CONSTRAINT [DF_MailSettings_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[MailSettings] ADD  CONSTRAINT [DF_MailSettings_SmtpPort]  DEFAULT ((587)) FOR [SmtpPort]
+GO
+
+ALTER TABLE [dbo].[MailSettings] ADD  CONSTRAINT [DF_MailSettings_IsFirst]  DEFAULT ((0)) FOR [IsFirst]
+GO
+
+ALTER TABLE [dbo].[MailSettings] ADD  CONSTRAINT [DF_MailSettings_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[MailSettings] ADD  CONSTRAINT [DF_MailSettings_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[MailSettings] ADD  CONSTRAINT [DF_MailSettings_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Menus] ADD  CONSTRAINT [DF_Menus_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Menus] ADD  CONSTRAINT [DF_Menus_OrderIndex]  DEFAULT ((0)) FOR [OrderIndex]
+GO
+
+ALTER TABLE [dbo].[Menus] ADD  CONSTRAINT [DF_Menus_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Menus] ADD  CONSTRAINT [DF_Menus_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Menus] ADD  CONSTRAINT [DF_Menus_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Messages] ADD  CONSTRAINT [DF_Messages_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Messages] ADD  CONSTRAINT [DF_Messages_IsRead]  DEFAULT ((0)) FOR [IsRead]
+GO
+
+ALTER TABLE [dbo].[Messages] ADD  CONSTRAINT [DF_Messages_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Messages] ADD  CONSTRAINT [DF_Messages_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Messages] ADD  CONSTRAINT [DF_Messages_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[NetGsmSettings] ADD  CONSTRAINT [DF_NetGsmSettings_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[NetGsmSettings] ADD  CONSTRAINT [DF_NetGsmSettings_IsFirst]  DEFAULT ((0)) FOR [IsFirst]
+GO
+
+ALTER TABLE [dbo].[NetGsmSettings] ADD  CONSTRAINT [DF_NetGsmSettings_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[NetGsmSettings] ADD  CONSTRAINT [DF_NetGsmSettings_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[NetGsmSettings] ADD  CONSTRAINT [DF_NetGsmSettings_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Notifications] ADD  CONSTRAINT [DF_Notifications_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Notifications] ADD  CONSTRAINT [DF_Notifications_IsRead]  DEFAULT ((0)) FOR [IsRead]
+GO
+
+ALTER TABLE [dbo].[Notifications] ADD  CONSTRAINT [DF_Notifications_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Notifications] ADD  CONSTRAINT [DF_Notifications_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Notifications] ADD  CONSTRAINT [DF_Notifications_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[NotificationTypes] ADD  CONSTRAINT [DF_NotificationTypes_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[NotificationTypes] ADD  CONSTRAINT [DF_NotificationTypes_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[NotificationTypes] ADD  CONSTRAINT [DF_NotificationTypes_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[NotificationTypes] ADD  CONSTRAINT [DF_NotificationTypes_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[RequestCategories] ADD  CONSTRAINT [DF_RequestCategories_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[RequestCategories] ADD  CONSTRAINT [DF_RequestCategories_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[RequestCategories] ADD  CONSTRAINT [DF_RequestCategories_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[RequestCategories] ADD  CONSTRAINT [DF_RequestCategories_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[RequestPriorities] ADD  CONSTRAINT [DF_RequestPriorities_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[RequestPriorities] ADD  CONSTRAINT [DF_RequestPriorities_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[RequestPriorities] ADD  CONSTRAINT [DF_RequestPriorities_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[RequestPriorities] ADD  CONSTRAINT [DF_RequestPriorities_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[RequestStatuses] ADD  CONSTRAINT [DF_RequestStatuses_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[RequestStatuses] ADD  CONSTRAINT [DF_RequestStatuses_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[RequestStatuses] ADD  CONSTRAINT [DF_RequestStatuses_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[RequestStatuses] ADD  CONSTRAINT [DF_RequestStatuses_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[RoleMenus] ADD  CONSTRAINT [DF_RoleMenus_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[RoleMenus] ADD  CONSTRAINT [DF_RoleMenus_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[RoleMenus] ADD  CONSTRAINT [DF_RoleMenus_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[RoleMenus] ADD  CONSTRAINT [DF_RoleMenus_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Roles] ADD  CONSTRAINT [DF_Roles_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Roles] ADD  CONSTRAINT [DF_Roles_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Roles] ADD  CONSTRAINT [DF_Roles_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[RoleUsers] ADD  CONSTRAINT [DF_RoleUsers_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[RoleUsers] ADD  CONSTRAINT [DF_RoleUsers_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[RoleUsers] ADD  CONSTRAINT [DF_RoleUsers_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccounts] ADD  CONSTRAINT [DF_SocialMediaAccounts_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccounts] ADD  CONSTRAINT [DF_SocialMediaAccounts_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccounts] ADD  CONSTRAINT [DF_SocialMediaAccounts_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccounts] ADD  CONSTRAINT [DF_SocialMediaAccounts_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccountsProperties] ADD  CONSTRAINT [DF_SocialMediaAccountsProperties_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccountsProperties] ADD  CONSTRAINT [DF_SocialMediaAccountsProperties_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccountsProperties] ADD  CONSTRAINT [DF_SocialMediaAccountsProperties_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccountsProperties] ADD  CONSTRAINT [DF_SocialMediaAccountsProperties_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[TeamInvitations] ADD  CONSTRAINT [DF_TeamInvitations_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[TeamInvitations] ADD  CONSTRAINT [DF_TeamInvitations_Status]  DEFAULT ((1)) FOR [Status]
+GO
+
+ALTER TABLE [dbo].[TeamInvitations] ADD  CONSTRAINT [DF_TeamInvitations_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[TeamInvitations] ADD  CONSTRAINT [DF_TeamInvitations_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[TeamInvitations] ADD  CONSTRAINT [DF_TeamInvitations_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Teams] ADD  CONSTRAINT [DF_Teams_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Teams] ADD  CONSTRAINT [DF_Teams_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Teams] ADD  CONSTRAINT [DF_Teams_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Teams] ADD  CONSTRAINT [DF_Teams_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[TeamSettings] ADD  CONSTRAINT [DF_TeamSettings_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[TeamSettings] ADD  CONSTRAINT [DF_TeamSettings_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[TeamSettings] ADD  CONSTRAINT [DF_TeamSettings_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[TeamSettings] ADD  CONSTRAINT [DF_TeamSettings_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[UserCompanies] ADD  CONSTRAINT [DF_UserCompanies_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[UserCompanies] ADD  CONSTRAINT [DF_UserCompanies_IsDefault]  DEFAULT ((0)) FOR [IsDefault]
+GO
+
+ALTER TABLE [dbo].[UserCompanies] ADD  CONSTRAINT [DF_UserCompanies_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[UserCompanies] ADD  CONSTRAINT [DF_UserCompanies_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[UserCompanies] ADD  CONSTRAINT [DF_UserCompanies_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[UserInvoices] ADD  CONSTRAINT [DF_UserInvoices_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[UserInvoices] ADD  CONSTRAINT [DF_UserInvoices_IsDefault]  DEFAULT ((0)) FOR [IsDefault]
+GO
+
+ALTER TABLE [dbo].[UserInvoices] ADD  CONSTRAINT [DF_UserInvoices_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[UserInvoices] ADD  CONSTRAINT [DF_UserInvoices_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[UserInvoices] ADD  CONSTRAINT [DF_UserInvoices_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[UserRequestMessages] ADD  CONSTRAINT [DF_UserRequestMessages_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[UserRequestMessages] ADD  CONSTRAINT [DF_UserRequestMessages_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[UserRequestMessages] ADD  CONSTRAINT [DF_UserRequestMessages_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[UserRequestMessages] ADD  CONSTRAINT [DF_UserRequestMessages_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[UserRequests] ADD  CONSTRAINT [DF_UserRequests_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[UserRequests] ADD  CONSTRAINT [DF_UserRequests_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[UserRequests] ADD  CONSTRAINT [DF_UserRequests_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[UserRequests] ADD  CONSTRAINT [DF_UserRequests_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[Users] ADD  CONSTRAINT [DF_Users_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[Users] ADD  CONSTRAINT [DF_Users_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[Users] ADD  CONSTRAINT [DF_Users_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[Users] ADD  CONSTRAINT [DF_Users_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[UserSocialMediaAccounts] ADD  CONSTRAINT [DF_UserSocialMediaAccounts_Id]  DEFAULT (newid()) FOR [Id]
+GO
+
+ALTER TABLE [dbo].[UserSocialMediaAccounts] ADD  CONSTRAINT [DF_UserSocialMediaAccounts_IsBlocked]  DEFAULT ((0)) FOR [IsBlocked]
+GO
+
+ALTER TABLE [dbo].[UserSocialMediaAccounts] ADD  CONSTRAINT [DF_UserSocialMediaAccounts_CreatedDate]  DEFAULT (getdate()) FOR [CreatedDate]
+GO
+
+ALTER TABLE [dbo].[UserSocialMediaAccounts] ADD  CONSTRAINT [DF_UserSocialMediaAccounts_UpdatedDate]  DEFAULT (getdate()) FOR [UpdatedDate]
+GO
+
+ALTER TABLE [dbo].[AiMessages]  WITH CHECK ADD  CONSTRAINT [FK_AiMessages_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[AiMessages] CHECK CONSTRAINT [FK_AiMessages_Users]
+GO
+
+ALTER TABLE [dbo].[Cities]  WITH CHECK ADD  CONSTRAINT [FK_Cities_Countries] FOREIGN KEY([CountryId])
+REFERENCES [dbo].[Countries] ([Id])
+GO
+
+ALTER TABLE [dbo].[Cities] CHECK CONSTRAINT [FK_Cities_Countries]
+GO
+
+ALTER TABLE [dbo].[Conversations]  WITH CHECK ADD  CONSTRAINT [FK_Conversations_Customers] FOREIGN KEY([CustomerId])
+REFERENCES [dbo].[Customers] ([Id])
+GO
+
+ALTER TABLE [dbo].[Conversations] CHECK CONSTRAINT [FK_Conversations_Customers]
+GO
+
+ALTER TABLE [dbo].[Conversations]  WITH CHECK ADD  CONSTRAINT [FK_Conversations_SocialMediaAccounts] FOREIGN KEY([SocialMediaAccountId])
+REFERENCES [dbo].[SocialMediaAccounts] ([Id])
+GO
+
+ALTER TABLE [dbo].[Conversations] CHECK CONSTRAINT [FK_Conversations_SocialMediaAccounts]
+GO
+
+ALTER TABLE [dbo].[Conversations]  WITH CHECK ADD  CONSTRAINT [FK_Conversations_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[Conversations] CHECK CONSTRAINT [FK_Conversations_Users]
+GO
+
+ALTER TABLE [dbo].[Customers]  WITH CHECK ADD  CONSTRAINT [FK_Customers_SocialMediaAccounts] FOREIGN KEY([SocialMediaAccountId])
+REFERENCES [dbo].[SocialMediaAccounts] ([Id])
+GO
+
+ALTER TABLE [dbo].[Customers] CHECK CONSTRAINT [FK_Customers_SocialMediaAccounts]
+GO
+
+ALTER TABLE [dbo].[Customers]  WITH CHECK ADD  CONSTRAINT [FK_Customers_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[Customers] CHECK CONSTRAINT [FK_Customers_Users]
+GO
+
+ALTER TABLE [dbo].[Districts]  WITH CHECK ADD  CONSTRAINT [FK_Districts_Cities] FOREIGN KEY([CityId])
+REFERENCES [dbo].[Cities] ([Id])
+GO
+
+ALTER TABLE [dbo].[Districts] CHECK CONSTRAINT [FK_Districts_Cities]
+GO
+
+ALTER TABLE [dbo].[IntegrationProperties]  WITH CHECK ADD  CONSTRAINT [FK_IntegrationProperties_Integrations] FOREIGN KEY([IntegrationId])
+REFERENCES [dbo].[Integrations] ([Id])
+GO
+
+ALTER TABLE [dbo].[IntegrationProperties] CHECK CONSTRAINT [FK_IntegrationProperties_Integrations]
+GO
+
+ALTER TABLE [dbo].[IntegrationProperties]  WITH CHECK ADD  CONSTRAINT [FK_IntegrationProperties_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[IntegrationProperties] CHECK CONSTRAINT [FK_IntegrationProperties_Users]
+GO
+
+ALTER TABLE [dbo].[IntegrationUsers]  WITH CHECK ADD  CONSTRAINT [FK_IntegrationUsers_Integrations] FOREIGN KEY([IntegrationId])
+REFERENCES [dbo].[Integrations] ([Id])
+GO
+
+ALTER TABLE [dbo].[IntegrationUsers] CHECK CONSTRAINT [FK_IntegrationUsers_Integrations]
+GO
+
+ALTER TABLE [dbo].[IntegrationUsers]  WITH CHECK ADD  CONSTRAINT [FK_IntegrationUsers_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[IntegrationUsers] CHECK CONSTRAINT [FK_IntegrationUsers_Users]
+GO
+
+ALTER TABLE [dbo].[ItemDescriptions]  WITH CHECK ADD  CONSTRAINT [FK_ItemDescriptions_Items] FOREIGN KEY([ItemId])
+REFERENCES [dbo].[Items] ([Id])
+GO
+
+ALTER TABLE [dbo].[ItemDescriptions] CHECK CONSTRAINT [FK_ItemDescriptions_Items]
+GO
+
+ALTER TABLE [dbo].[ItemPrices]  WITH CHECK ADD  CONSTRAINT [FK_ItemPrices_ItemPriceTypes] FOREIGN KEY([PriceTypeId])
+REFERENCES [dbo].[ItemPriceTypes] ([Id])
+GO
+
+ALTER TABLE [dbo].[ItemPrices] CHECK CONSTRAINT [FK_ItemPrices_ItemPriceTypes]
+GO
+
+ALTER TABLE [dbo].[ItemPrices]  WITH CHECK ADD  CONSTRAINT [FK_ItemPrices_Items] FOREIGN KEY([ItemId])
+REFERENCES [dbo].[Items] ([Id])
+GO
+
+ALTER TABLE [dbo].[ItemPrices] CHECK CONSTRAINT [FK_ItemPrices_Items]
+GO
+
+ALTER TABLE [dbo].[Menus]  WITH CHECK ADD  CONSTRAINT [FK_Menus_Menus_Parent] FOREIGN KEY([ParentId])
+REFERENCES [dbo].[Menus] ([Id])
+GO
+
+ALTER TABLE [dbo].[Menus] CHECK CONSTRAINT [FK_Menus_Menus_Parent]
+GO
+
+ALTER TABLE [dbo].[Messages]  WITH CHECK ADD  CONSTRAINT [FK_Messages_AssignedUsers] FOREIGN KEY([AssignedUserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[Messages] CHECK CONSTRAINT [FK_Messages_AssignedUsers]
+GO
+
+ALTER TABLE [dbo].[Messages]  WITH CHECK ADD  CONSTRAINT [FK_Messages_ReplyUsers] FOREIGN KEY([ReplyUserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[Messages] CHECK CONSTRAINT [FK_Messages_ReplyUsers]
+GO
+
+ALTER TABLE [dbo].[Notifications]  WITH CHECK ADD  CONSTRAINT [FK_Notifications_NotificationTypes] FOREIGN KEY([NotificationTypeId])
+REFERENCES [dbo].[NotificationTypes] ([Id])
+GO
+
+ALTER TABLE [dbo].[Notifications] CHECK CONSTRAINT [FK_Notifications_NotificationTypes]
+GO
+
+ALTER TABLE [dbo].[Notifications]  WITH CHECK ADD  CONSTRAINT [FK_Notifications_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[Notifications] CHECK CONSTRAINT [FK_Notifications_Users]
+GO
+
+ALTER TABLE [dbo].[RoleMenus]  WITH CHECK ADD  CONSTRAINT [FK_RoleMenus_Menus] FOREIGN KEY([MenuId])
+REFERENCES [dbo].[Menus] ([Id])
+GO
+
+ALTER TABLE [dbo].[RoleMenus] CHECK CONSTRAINT [FK_RoleMenus_Menus]
+GO
+
+ALTER TABLE [dbo].[RoleMenus]  WITH CHECK ADD  CONSTRAINT [FK_RoleMenus_Roles] FOREIGN KEY([RoleId])
+REFERENCES [dbo].[Roles] ([Id])
+GO
+
+ALTER TABLE [dbo].[RoleMenus] CHECK CONSTRAINT [FK_RoleMenus_Roles]
+GO
+
+ALTER TABLE [dbo].[RoleUsers]  WITH CHECK ADD  CONSTRAINT [FK_RoleUsers_Roles] FOREIGN KEY([RoleId])
+REFERENCES [dbo].[Roles] ([Id])
+GO
+
+ALTER TABLE [dbo].[RoleUsers] CHECK CONSTRAINT [FK_RoleUsers_Roles]
+GO
+
+ALTER TABLE [dbo].[RoleUsers]  WITH CHECK ADD  CONSTRAINT [FK_RoleUsers_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[RoleUsers] CHECK CONSTRAINT [FK_RoleUsers_Users]
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccountsProperties]  WITH CHECK ADD  CONSTRAINT [FK_SocialMediaAccountsProperties_SocialMediaAccounts] FOREIGN KEY([SocialMediaAccountId])
+REFERENCES [dbo].[SocialMediaAccounts] ([Id])
+GO
+
+ALTER TABLE [dbo].[SocialMediaAccountsProperties] CHECK CONSTRAINT [FK_SocialMediaAccountsProperties_SocialMediaAccounts]
+GO
+
+ALTER TABLE [dbo].[TeamInvitations]  WITH CHECK ADD  CONSTRAINT [FK_TeamInvitations_InvitedUsers] FOREIGN KEY([InvitedUserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[TeamInvitations] CHECK CONSTRAINT [FK_TeamInvitations_InvitedUsers]
+GO
+
+ALTER TABLE [dbo].[TeamInvitations]  WITH CHECK ADD  CONSTRAINT [FK_TeamInvitations_InvitingUsers] FOREIGN KEY([InvitingUserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[TeamInvitations] CHECK CONSTRAINT [FK_TeamInvitations_InvitingUsers]
+GO
+
+ALTER TABLE [dbo].[TeamInvitations]  WITH CHECK ADD  CONSTRAINT [FK_TeamInvitations_Teams] FOREIGN KEY([TeamId])
+REFERENCES [dbo].[Teams] ([Id])
+GO
+
+ALTER TABLE [dbo].[TeamInvitations] CHECK CONSTRAINT [FK_TeamInvitations_Teams]
+GO
+
+ALTER TABLE [dbo].[Teams]  WITH CHECK ADD  CONSTRAINT [FK_Teams_Users] FOREIGN KEY([CreatorId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[Teams] CHECK CONSTRAINT [FK_Teams_Users]
+GO
+
+ALTER TABLE [dbo].[TeamSettings]  WITH CHECK ADD  CONSTRAINT [FK_TeamSettings_Teams] FOREIGN KEY([TeamId])
+REFERENCES [dbo].[Teams] ([Id])
+GO
+
+ALTER TABLE [dbo].[TeamSettings] CHECK CONSTRAINT [FK_TeamSettings_Teams]
+GO
+
+ALTER TABLE [dbo].[UserCompanies]  WITH CHECK ADD  CONSTRAINT [FK_UserCompanies_Cities] FOREIGN KEY([CityId])
+REFERENCES [dbo].[Cities] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserCompanies] CHECK CONSTRAINT [FK_UserCompanies_Cities]
+GO
+
+ALTER TABLE [dbo].[UserCompanies]  WITH CHECK ADD  CONSTRAINT [FK_UserCompanies_Countries] FOREIGN KEY([CountryId])
+REFERENCES [dbo].[Countries] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserCompanies] CHECK CONSTRAINT [FK_UserCompanies_Countries]
+GO
+
+ALTER TABLE [dbo].[UserCompanies]  WITH CHECK ADD  CONSTRAINT [FK_UserCompanies_Districts] FOREIGN KEY([DistrictId])
+REFERENCES [dbo].[Districts] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserCompanies] CHECK CONSTRAINT [FK_UserCompanies_Districts]
+GO
+
+ALTER TABLE [dbo].[UserCompanies]  WITH CHECK ADD  CONSTRAINT [FK_UserCompanies_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserCompanies] CHECK CONSTRAINT [FK_UserCompanies_Users]
+GO
+
+ALTER TABLE [dbo].[UserInvoices]  WITH CHECK ADD  CONSTRAINT [FK_UserInvoices_Cities] FOREIGN KEY([CityId])
+REFERENCES [dbo].[Cities] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserInvoices] CHECK CONSTRAINT [FK_UserInvoices_Cities]
+GO
+
+ALTER TABLE [dbo].[UserInvoices]  WITH CHECK ADD  CONSTRAINT [FK_UserInvoices_Countries] FOREIGN KEY([CountryId])
+REFERENCES [dbo].[Countries] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserInvoices] CHECK CONSTRAINT [FK_UserInvoices_Countries]
+GO
+
+ALTER TABLE [dbo].[UserInvoices]  WITH CHECK ADD  CONSTRAINT [FK_UserInvoices_Districts] FOREIGN KEY([DistrictId])
+REFERENCES [dbo].[Districts] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserInvoices] CHECK CONSTRAINT [FK_UserInvoices_Districts]
+GO
+
+ALTER TABLE [dbo].[UserInvoices]  WITH CHECK ADD  CONSTRAINT [FK_UserInvoices_InvoiceTypes] FOREIGN KEY([InvoiceTypeId])
+REFERENCES [dbo].[InvoiceTypes] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserInvoices] CHECK CONSTRAINT [FK_UserInvoices_InvoiceTypes]
+GO
+
+ALTER TABLE [dbo].[UserInvoices]  WITH CHECK ADD  CONSTRAINT [FK_UserInvoices_UserCompanies] FOREIGN KEY([UserCompanyId])
+REFERENCES [dbo].[UserCompanies] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserInvoices] CHECK CONSTRAINT [FK_UserInvoices_UserCompanies]
+GO
+
+ALTER TABLE [dbo].[UserInvoices]  WITH CHECK ADD  CONSTRAINT [FK_UserInvoices_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserInvoices] CHECK CONSTRAINT [FK_UserInvoices_Users]
+GO
+
+ALTER TABLE [dbo].[UserRequestMessages]  WITH CHECK ADD  CONSTRAINT [FK_UserRequestMessages_UserRequests] FOREIGN KEY([RequestId])
+REFERENCES [dbo].[UserRequests] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserRequestMessages] CHECK CONSTRAINT [FK_UserRequestMessages_UserRequests]
+GO
+
+ALTER TABLE [dbo].[UserRequestMessages]  WITH CHECK ADD  CONSTRAINT [FK_UserRequestMessages_Users] FOREIGN KEY([SenderUserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserRequestMessages] CHECK CONSTRAINT [FK_UserRequestMessages_Users]
+GO
+
+ALTER TABLE [dbo].[UserRequests]  WITH CHECK ADD  CONSTRAINT [FK_UserRequests_AssignedUsers] FOREIGN KEY([AssignedUserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserRequests] CHECK CONSTRAINT [FK_UserRequests_AssignedUsers]
+GO
+
+ALTER TABLE [dbo].[UserRequests]  WITH CHECK ADD  CONSTRAINT [FK_UserRequests_RequestCategories] FOREIGN KEY([CategoryId])
+REFERENCES [dbo].[RequestCategories] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserRequests] CHECK CONSTRAINT [FK_UserRequests_RequestCategories]
+GO
+
+ALTER TABLE [dbo].[UserRequests]  WITH CHECK ADD  CONSTRAINT [FK_UserRequests_RequestPriorities] FOREIGN KEY([PriorityId])
+REFERENCES [dbo].[RequestPriorities] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserRequests] CHECK CONSTRAINT [FK_UserRequests_RequestPriorities]
+GO
+
+ALTER TABLE [dbo].[UserRequests]  WITH CHECK ADD  CONSTRAINT [FK_UserRequests_RequestStatuses] FOREIGN KEY([StatusId])
+REFERENCES [dbo].[RequestStatuses] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserRequests] CHECK CONSTRAINT [FK_UserRequests_RequestStatuses]
+GO
+
+ALTER TABLE [dbo].[UserRequests]  WITH CHECK ADD  CONSTRAINT [FK_UserRequests_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserRequests] CHECK CONSTRAINT [FK_UserRequests_Users]
+GO
+
+ALTER TABLE [dbo].[UserSocialMediaAccounts]  WITH CHECK ADD  CONSTRAINT [FK_UserSocialMediaAccounts_SocialMediaAccounts] FOREIGN KEY([SocialMediaAccountId])
+REFERENCES [dbo].[SocialMediaAccounts] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserSocialMediaAccounts] CHECK CONSTRAINT [FK_UserSocialMediaAccounts_SocialMediaAccounts]
+GO
+
+ALTER TABLE [dbo].[UserSocialMediaAccounts]  WITH CHECK ADD  CONSTRAINT [FK_UserSocialMediaAccounts_Users] FOREIGN KEY([UserId])
+REFERENCES [dbo].[Users] ([Id])
+GO
+
+ALTER TABLE [dbo].[UserSocialMediaAccounts] CHECK CONSTRAINT [FK_UserSocialMediaAccounts_Users]
+GO
+

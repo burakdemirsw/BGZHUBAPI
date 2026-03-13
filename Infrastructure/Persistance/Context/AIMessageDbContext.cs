@@ -41,6 +41,7 @@ namespace Persistance.Context
         public DbSet<TeamInvitation> TeamInvitations { get; set; }
         public DbSet<TeamSetting> TeamSettings { get; set; }
         public DbSet<SocialMediaAccount> SocialMediaAccounts { get; set; }
+        public DbSet<UserSocialMediaAccount> UserSocialMediaAccounts { get; set; }
         public DbSet<SocialMediaAccountDescription> SocialMediaAccountDescriptions { get; set; }
         public DbSet<SocialMediaAccountProperty> SocialMediaAccountProperties { get; set; }
         public DbSet<Message> Messages { get; set; }
@@ -87,6 +88,7 @@ namespace Persistance.Context
             modelBuilder.Entity<TeamInvitation>().ToTable("TeamInvitations");
             modelBuilder.Entity<TeamSetting>().ToTable("TeamSettings");
             modelBuilder.Entity<SocialMediaAccount>().ToTable("SocialMediaAccounts");
+            modelBuilder.Entity<UserSocialMediaAccount>().ToTable("UserSocialMediaAccounts");
             modelBuilder.Entity<SocialMediaAccountDescription>().ToTable("SocialMediaAccountDescriptions");
             modelBuilder.Entity<SocialMediaAccountProperty>().ToTable("SocialMediaAccountsProperties");
             modelBuilder.Entity<Message>().ToTable("Messages");
@@ -96,40 +98,32 @@ namespace Persistance.Context
             modelBuilder.Entity<Customer>().ToTable("Customers");
             modelBuilder.Entity<Conversation>().ToTable("Conversations");
 
-            // ApplicationUser relationships
-            modelBuilder.Entity<ApplicationUser>()
-                .HasOne(au => au.Application)
-                .WithMany(a => a.ApplicationUsers)
+            // IntegrationUser relationships
+            modelBuilder.Entity<IntegrationUser>()
+                .HasOne(au => au.Integration)
+                .WithMany(a => a.IntegrationUsers)
                 .HasForeignKey(au => au.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<ApplicationUser>()
+            modelBuilder.Entity<IntegrationUser>()
                 .HasOne(au => au.User)
-                .WithMany(u => u.ApplicationUsers)
+                .WithMany()
                 .HasForeignKey(au => au.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // ApplicationProperty relationships
-            modelBuilder.Entity<ApplicationProperty>()
-                .HasOne(ap => ap.Application)
+            // IntegrationProperty relationships
+            modelBuilder.Entity<IntegrationProperty>()
+                .HasOne(ap => ap.Integration)
                 .WithMany()
                 .HasForeignKey(ap => ap.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<ApplicationProperty>()
+            modelBuilder.Entity<IntegrationProperty>()
                 .HasOne(ap => ap.User)
                 .WithMany()
                 .HasForeignKey(ap => ap.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
-
-            // NetGsmSetting -> Application
-            modelBuilder.Entity<NetGsmSetting>()
-                .HasOne(ns => ns.Application)
-                .WithMany()
-                .HasForeignKey(ns => ns.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // Team -> User (Creator)
+// Team -> User (Creator)
             modelBuilder.Entity<Team>()
                 .HasOne(t => t.Creator)
                 .WithMany()
@@ -170,13 +164,7 @@ namespace Persistance.Context
                 .IsUnique();
 
             // SocialMediaAccount -> User
-            modelBuilder.Entity<SocialMediaAccount>()
-                .HasOne(sma => sma.User)
-                .WithMany()
-                .HasForeignKey(sma => sma.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // SocialMediaAccountDescription -> SocialMediaAccount
+// SocialMediaAccountDescription -> SocialMediaAccount
             modelBuilder.Entity<SocialMediaAccountDescription>()
                 .HasOne(smad => smad.SocialMediaAccount)
                 .WithMany(sma => sma.SocialMediaAccountDescriptions)
@@ -189,15 +177,7 @@ namespace Persistance.Context
                 .WithMany(sma => sma.SocialMediaAccountProperties)
                 .HasForeignKey(smap => smap.SocialMediaAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
-
-            // Message -> Application
-            modelBuilder.Entity<Message>()
-                .HasOne(m => m.Application)
-                .WithMany()
-                .HasForeignKey(m => m.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // Message -> AssignedUser
+// Message -> AssignedUser
             modelBuilder.Entity<Message>()
                 .HasOne(m => m.AssignedUser)
                 .WithMany()
@@ -223,15 +203,7 @@ namespace Persistance.Context
             modelBuilder.Entity<Message>()
                 .HasIndex(m => new { m.AssignedUserId, m.FromId })
                 .HasDatabaseName("IDX_Messages_AssignedUserId");
-
-            // AiAssistant -> Application
-            modelBuilder.Entity<AiAssistant>()
-                .HasOne(a => a.Application)
-                .WithMany()
-                .HasForeignKey(a => a.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // AiAssistant -> User
+// AiAssistant -> User
             modelBuilder.Entity<AiAssistant>()
                 .HasOne(a => a.User)
                 .WithMany()
@@ -255,15 +227,7 @@ namespace Persistance.Context
                 .WithMany()
                 .HasForeignKey(k => k.AssistantId)
                 .OnDelete(DeleteBehavior.Restrict);
-
-            // AiMessage -> Application
-            modelBuilder.Entity<AiMessage>()
-                .HasOne(m => m.Application)
-                .WithMany()
-                .HasForeignKey(m => m.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // AiMessage -> User
+// AiMessage -> User
             modelBuilder.Entity<AiMessage>()
                 .HasOne(m => m.User)
                 .WithMany()
@@ -341,13 +305,6 @@ namespace Persistance.Context
                 .HasForeignKey(d => d.CityId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Item -> Application
-            modelBuilder.Entity<Item>()
-                .HasOne(i => i.Application)
-                .WithMany(a => a.Items)
-                .HasForeignKey(i => i.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
             // ItemDescription -> Item
             modelBuilder.Entity<ItemDescription>()
                 .HasOne(id => id.Item)
@@ -375,12 +332,6 @@ namespace Persistance.Context
                 .HasPrecision(18, 4);
 
             // Notification relationships
-            modelBuilder.Entity<Notification>()
-                .HasOne(n => n.Application)
-                .WithMany(a => a.Notifications)
-                .HasForeignKey(n => n.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
             modelBuilder.Entity<Notification>()
                 .HasOne(n => n.NotificationType)
                 .WithMany(nt => nt.Notifications)
@@ -451,12 +402,6 @@ namespace Persistance.Context
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserCompany>()
-                .HasOne(uc => uc.Application)
-                .WithMany(a => a.UserCompanies)
-                .HasForeignKey(uc => uc.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserCompany>()
                 .HasOne(uc => uc.Country)
                 .WithMany(co => co.UserCompanies)
                 .HasForeignKey(uc => uc.CountryId)
@@ -479,12 +424,6 @@ namespace Persistance.Context
                 .HasOne(ui => ui.User)
                 .WithMany(u => u.UserInvoices)
                 .HasForeignKey(ui => ui.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserInvoice>()
-                .HasOne(ui => ui.Application)
-                .WithMany(a => a.UserInvoices)
-                .HasForeignKey(ui => ui.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserInvoice>()

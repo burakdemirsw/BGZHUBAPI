@@ -6,8 +6,7 @@ namespace Domain.Entities
 {
     public class Item : BaseEntity
     {
-        public Guid IntegrationId { get; set; }
-        public string Name { get; set; }
+public string Name { get; set; }
         public string ItemCode { get; set; }
         public bool IsBlocked { get; set; }
 

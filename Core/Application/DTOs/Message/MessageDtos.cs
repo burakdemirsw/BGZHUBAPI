@@ -4,7 +4,6 @@ namespace Application.DTOs.Message;
 
 public record MessageResponse(
     Guid Id,
-    Guid IntegrationId,
     Guid? AssignedUserId,
     Guid? ReplyUserId,
     string SocialMediaId,
@@ -27,7 +26,6 @@ public record MessageResponse(
     DateTime UpdatedDate);
 
 public record CreateMessageRequest(
-    Guid IntegrationId,
     Guid? AssignedUserId,
     Guid? ReplyUserId,
     string SocialMediaId,
@@ -46,7 +44,6 @@ public record CreateMessageRequest(
     string? MessageType);
 
 public record UpdateMessageRequest(
-    Guid IntegrationId,
     Guid? AssignedUserId,
     Guid? ReplyUserId,
     string SocialMediaId,

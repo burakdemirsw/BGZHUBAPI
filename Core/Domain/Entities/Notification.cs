@@ -5,8 +5,7 @@ namespace Domain.Entities
 {
     public class Notification : BaseEntity
     {
-        public Guid IntegrationId { get; set; }
-        public Guid NotificationTypeId { get; set; }
+public Guid NotificationTypeId { get; set; }
         public Guid UserId { get; set; }
         public string Title { get; set; }
         public string Message { get; set; }

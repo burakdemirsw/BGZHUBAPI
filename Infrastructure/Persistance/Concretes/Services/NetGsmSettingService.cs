@@ -48,8 +48,7 @@ namespace Persistance.Concretes.Services
             var ns = new NetGsmSetting
             {
                 Id = Guid.NewGuid(),
-                IntegrationId = request.IntegrationId,
-                UserName = request.UserName,
+UserName = request.UserName,
                 Password = request.Password,
                 MessageHeader = request.MessageHeader,
                 IsFirst = request.IsFirst,
@@ -70,7 +69,6 @@ namespace Persistance.Concretes.Services
             if (ns is null)
                 throw AppErrors.NetGsmSettingNotFound;
 
-            ns.IntegrationId = request.IntegrationId;
             ns.UserName = request.UserName;
             ns.Password = request.Password;
             ns.MessageHeader = request.MessageHeader;
@@ -95,7 +93,7 @@ namespace Persistance.Concretes.Services
         private static NetGsmSettingResponse MapToResponse(NetGsmSetting ns)
         {
             return new NetGsmSettingResponse(
-                ns.Id, ns.IntegrationId, ns.UserName, ns.Password,
+                ns.Id, ns.UserName, ns.Password,
                 ns.MessageHeader, ns.IsFirst, ns.IsBlocked,
                 ns.CreatedDate, ns.UpdatedDate);
         }

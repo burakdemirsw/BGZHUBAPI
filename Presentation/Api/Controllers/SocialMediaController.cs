@@ -158,4 +158,79 @@ public class SocialMediaController : ControllerBase
         await _socialMediaService.DeletePropertyAsync(id);
         return Ok(ApiResponse<object>.NoContent("Özellik başarıyla silindi."));
     }
+
+    // ══════════════════════════════════════
+    //  USER SOCIAL MEDIA ACCOUNT
+    // ══════════════════════════════════════
+
+    /// <summary>
+    /// Tüm user social media account'ları getirir.
+    /// </summary>
+    [HttpGet("user-accounts")]
+    public async Task<IActionResult> GetAllUserAccountsAsync()
+    {
+        var data = await _socialMediaService.GetAllUserAccountsAsync();
+        return Ok(ApiResponse<List<UserSocialMediaAccountResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Id'ye göre user social media account getirir.
+    /// </summary>
+    [HttpGet("user-accounts/{id:guid}")]
+    public async Task<IActionResult> GetUserAccountByIdAsync(Guid id)
+    {
+        var data = await _socialMediaService.GetUserAccountByIdAsync(id);
+        return Ok(ApiResponse<UserSocialMediaAccountResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// User'a göre social media account'ları getirir.
+    /// </summary>
+    [HttpGet("user-accounts/by-user/{userId:guid}")]
+    public async Task<IActionResult> GetUserAccountsByUserIdAsync(Guid userId)
+    {
+        var data = await _socialMediaService.GetUserAccountsByUserIdAsync(userId);
+        return Ok(ApiResponse<List<UserSocialMediaAccountResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Social media account'a göre user'ları getirir.
+    /// </summary>
+    [HttpGet("user-accounts/by-account/{accountId:guid}")]
+    public async Task<IActionResult> GetUserAccountsByAccountIdAsync(Guid accountId)
+    {
+        var data = await _socialMediaService.GetUserAccountsByAccountIdAsync(accountId);
+        return Ok(ApiResponse<List<UserSocialMediaAccountResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni user social media account oluşturur.
+    /// </summary>
+    [HttpPost("user-accounts")]
+    public async Task<IActionResult> CreateUserAccountAsync([FromBody] CreateUserSocialMediaAccountRequest request)
+    {
+        var data = await _socialMediaService.CreateUserAccountAsync(request);
+        var response = ApiResponse<UserSocialMediaAccountResponse>.Created(data);
+        return CreatedAtAction("GetUserAccountById", new { id = data.Id }, response);
+    }
+
+    /// <summary>
+    /// User social media account günceller.
+    /// </summary>
+    [HttpPost("update/user-accounts/{id:guid}")]
+    public async Task<IActionResult> UpdateUserAccountAsync(Guid id, [FromBody] UpdateUserSocialMediaAccountRequest request)
+    {
+        await _socialMediaService.UpdateUserAccountAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("User social media account başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// User social media account siler.
+    /// </summary>
+    [HttpPost("delete/user-accounts/{id:guid}")]
+    public async Task<IActionResult> DeleteUserAccountAsync(Guid id)
+    {
+        await _socialMediaService.DeleteUserAccountAsync(id);
+        return Ok(ApiResponse<object>.NoContent("User social media account başarıyla silindi."));
+    }
 }

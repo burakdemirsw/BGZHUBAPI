@@ -35,14 +35,6 @@ namespace Persistance.Concretes.Services
             return MapToResponse(message);
         }
 
-        public async Task<List<MessageResponse>> GetByApplicationIdAsync(Guid IntegrationId)
-        {
-            var items = await _messageRepository
-                .GetWhere(m => m.IntegrationId == IntegrationId, tracking: false)
-                .ToListAsync();
-            return items.Select(m => MapToResponse(m)).ToList();
-        }
-
         public async Task<List<MessageResponse>> GetByAssignedUserIdAsync(Guid assignedUserId)
         {
             var items = await _messageRepository
@@ -74,8 +66,7 @@ namespace Persistance.Concretes.Services
             var message = new Message
             {
                 Id = Guid.NewGuid(),
-                IntegrationId = request.IntegrationId,
-                AssignedUserId = request.AssignedUserId,
+AssignedUserId = request.AssignedUserId,
                 ReplyUserId = request.ReplyUserId,
                 SocialMediaId = request.SocialMediaId,
                 MessageId = request.MessageId,
@@ -109,7 +100,6 @@ namespace Persistance.Concretes.Services
             if (message is null)
                 throw AppErrors.MessageNotFound;
 
-            message.IntegrationId = request.IntegrationId;
             message.AssignedUserId = request.AssignedUserId;
             message.ReplyUserId = request.ReplyUserId;
             message.SocialMediaId = request.SocialMediaId;
@@ -160,7 +150,7 @@ namespace Persistance.Concretes.Services
         private static MessageResponse MapToResponse(Message m)
         {
             return new MessageResponse(
-                m.Id, m.IntegrationId, m.AssignedUserId, m.ReplyUserId,
+                m.Id, m.AssignedUserId, m.ReplyUserId,
                 m.SocialMediaId, m.MessageId, m.ConversationId, m.ThreadId,
                 m.MessageContent, m.FromId, m.FromUsername, m.FromName,
                 m.ToId, m.ToName, m.File, m.FileType, m.StoryUrl,

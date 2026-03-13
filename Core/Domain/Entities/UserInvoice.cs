@@ -6,8 +6,7 @@ namespace Domain.Entities
     public class UserInvoice : BaseEntity
     {
         public Guid UserId { get; set; }
-        public Guid IntegrationId { get; set; }
-        public Guid? UserCompanyId { get; set; }
+public Guid? UserCompanyId { get; set; }
         public Guid InvoiceTypeId { get; set; }
         public string FirstName { get; set; }
         public string LastName { get; set; }

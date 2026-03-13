@@ -5,8 +5,7 @@ namespace Domain.Entities
 {
     public class AiMessage : BaseEntity
     {
-        public Guid IntegrationId { get; set; }
-        public Guid UserId { get; set; }
+public Guid UserId { get; set; }
         public Guid? AssistantId { get; set; }
         public Guid ConversationId { get; set; }
         public string Role { get; set; } // system, assistant, user, function_call, function_call_output

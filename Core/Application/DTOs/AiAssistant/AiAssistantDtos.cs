@@ -4,7 +4,6 @@ namespace Application.DTOs.AiAssistant;
 
 public record AiAssistantResponse(
     Guid Id,
-    Guid IntegrationId,
     Guid UserId,
     string Name,
     string? Slug,
@@ -22,7 +21,6 @@ public record AiAssistantResponse(
     DateTime UpdatedDate);
 
 public record CreateAiAssistantRequest(
-    Guid IntegrationId,
     Guid UserId,
     string Name,
     string? Slug,
@@ -35,7 +33,6 @@ public record CreateAiAssistantRequest(
     string? Meta);
 
 public record UpdateAiAssistantRequest(
-    Guid IntegrationId,
     Guid UserId,
     string Name,
     string? Slug,

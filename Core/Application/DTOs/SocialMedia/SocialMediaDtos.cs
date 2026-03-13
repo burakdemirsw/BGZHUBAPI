@@ -8,18 +8,15 @@ namespace Application.DTOs.SocialMedia;
 
 public record SocialMediaAccountResponse(
     Guid Id,
-    Guid UserId,
     string Name,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateSocialMediaAccountRequest(
-    Guid UserId,
     string Name);
 
 public record UpdateSocialMediaAccountRequest(
-    Guid UserId,
     string Name,
     bool IsBlocked);
 

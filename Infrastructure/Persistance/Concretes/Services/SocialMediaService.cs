@@ -51,10 +51,8 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<SocialMediaAccountResponse>> GetAccountsByUserIdAsync(Guid userId)
         {
-            var items = await _accountRepository
-                .GetWhere(a => a.UserId == userId, tracking: false)
-                .ToListAsync();
-            return items.Select(a => MapToAccountResponse(a)).ToList();
+            // UserSocialMediaAccount üzerinden yapılmalı
+            throw new NotImplementedException("Use GetUserAccountsByUserIdAsync instead");
         }
 
         public async Task<SocialMediaAccountResponse> CreateAccountAsync(CreateSocialMediaAccountRequest request)
@@ -62,7 +60,6 @@ namespace Persistance.Concretes.Services
             var account = new SocialMediaAccount
             {
                 Id = Guid.NewGuid(),
-                UserId = request.UserId,
                 Name = request.Name,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
@@ -81,7 +78,6 @@ namespace Persistance.Concretes.Services
             if (account is null)
                 throw AppErrors.SocialMediaAccountNotFound;
 
-            account.UserId = request.UserId;
             account.Name = request.Name;
             account.IsBlocked = request.IsBlocked;
             account.UpdatedDate = DateTime.UtcNow;
@@ -250,7 +246,7 @@ namespace Persistance.Concretes.Services
 
         private static SocialMediaAccountResponse MapToAccountResponse(SocialMediaAccount a)
         {
-            return new SocialMediaAccountResponse(a.Id, a.UserId, a.Name, a.IsBlocked, a.CreatedDate, a.UpdatedDate);
+            return new SocialMediaAccountResponse(a.Id, a.Name, a.IsBlocked, a.CreatedDate, a.UpdatedDate);
         }
 
         private static SocialMediaAccountDescriptionResponse MapToDescriptionResponse(SocialMediaAccountDescription d)
@@ -263,6 +259,89 @@ namespace Persistance.Concretes.Services
         {
             return new SocialMediaAccountPropertyResponse(p.Id, p.SocialMediaAccountId, p.Key,
                 p.Value, p.IsBlocked, p.CreatedDate, p.UpdatedDate);
+        }
+        private static UserSocialMediaAccountResponse MapToUserAccountResponse(UserSocialMediaAccount u)
+        {
+            return new UserSocialMediaAccountResponse(u.Id, u.UserId, u.SocialMediaAccountId,
+                u.IsBlocked, u.CreatedDate, u.UpdatedDate);
+        }
+
+        // ======================================
+        //  USER SOCIAL MEDIA ACCOUNT
+        // ======================================
+
+        public async Task<List<UserSocialMediaAccountResponse>> GetAllUserAccountsAsync()
+        {
+            var items = await _userAccountRepository.GetAll(tracking: false).ToListAsync();
+            return items.Select(u => MapToUserAccountResponse(u)).ToList();
+        }
+
+        public async Task<UserSocialMediaAccountResponse> GetUserAccountByIdAsync(Guid id)
+        {
+            var userAccount = await _userAccountRepository.GetByIdAsync(id);
+            if (userAccount is null)
+                throw AppErrors.SocialMediaAccountNotFound;
+
+            return MapToUserAccountResponse(userAccount);
+        }
+
+        public async Task<List<UserSocialMediaAccountResponse>> GetUserAccountsByUserIdAsync(Guid userId)
+        {
+            var items = await _userAccountRepository
+                .GetWhere(u => u.UserId == userId, tracking: false)
+                .ToListAsync();
+            return items.Select(u => MapToUserAccountResponse(u)).ToList();
+        }
+
+        public async Task<List<UserSocialMediaAccountResponse>> GetUserAccountsByAccountIdAsync(Guid accountId)
+        {
+            var items = await _userAccountRepository
+                .GetWhere(u => u.SocialMediaAccountId == accountId, tracking: false)
+                .ToListAsync();
+            return items.Select(u => MapToUserAccountResponse(u)).ToList();
+        }
+
+        public async Task<UserSocialMediaAccountResponse> CreateUserAccountAsync(CreateUserSocialMediaAccountRequest request)
+        {
+            var userAccount = new UserSocialMediaAccount
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                SocialMediaAccountId = request.SocialMediaAccountId,
+                IsBlocked = false,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
+            await _userAccountRepository.AddAsync(userAccount);
+            await _userAccountRepository.SaveChangesAsync();
+
+            return MapToUserAccountResponse(userAccount);
+        }
+
+        public async Task UpdateUserAccountAsync(Guid id, UpdateUserSocialMediaAccountRequest request)
+        {
+            var userAccount = await _userAccountRepository.GetByIdAsync(id);
+            if (userAccount is null)
+                throw AppErrors.SocialMediaAccountNotFound;
+
+            userAccount.UserId = request.UserId;
+            userAccount.SocialMediaAccountId = request.SocialMediaAccountId;
+            userAccount.IsBlocked = request.IsBlocked;
+            userAccount.UpdatedDate = DateTime.UtcNow;
+
+            _userAccountRepository.Update(userAccount);
+            await _userAccountRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteUserAccountAsync(Guid id)
+        {
+            var userAccount = await _userAccountRepository.GetByIdAsync(id);
+            if (userAccount is null)
+                throw AppErrors.SocialMediaAccountNotFound;
+
+            _userAccountRepository.Remove(userAccount);
+            await _userAccountRepository.SaveChangesAsync();
         }
     }
 }
