@@ -61,5 +61,11 @@ namespace Domain.Exceptions
         public static AppException SocialMediaAccountNotFound => new("SOCIALMEDIA_001", "Sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException SocialMediaDescriptionNotFound => new("SOCIALMEDIA_002", "Sosyal medya açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException SocialMediaPropertyNotFound => new("SOCIALMEDIA_003", "Sosyal medya özelliği bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Message ──
+        public static AppException MessageNotFound => new("MESSAGE_001", "Mesaj bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── AiAssistant ──
+        public static AppException AiAssistantNotFound => new("AI_001", "AI asistan bulunamadı.", (int)HttpStatusCode.NotFound);
     }
 }
