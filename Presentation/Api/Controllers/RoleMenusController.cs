@@ -56,7 +56,7 @@ public class RoleMenusController : ControllerBase
     {
         var data = await _roleMenuService.CreateAsync(request);
         var response = ApiResponse<RoleMenuResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
 
     /// <summary>

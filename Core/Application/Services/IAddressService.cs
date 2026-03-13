@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Domain.Entities;
+using Application.DTOs.Address;
 
 namespace Application.Services
 {
@@ -11,26 +11,26 @@ namespace Application.Services
     public interface IAddressService
     {
         // Country
-        Task<List<Country>> GetAllCountriesAsync();
-        Task<Country> GetCountryByIdAsync(Guid id);
-        Task CreateCountryAsync(Country country);
-        Task UpdateCountryAsync(Country country);
+        Task<List<CountryResponse>> GetAllCountriesAsync();
+        Task<CountryResponse> GetCountryByIdAsync(Guid id);
+        Task<CountryResponse> CreateCountryAsync(CreateCountryRequest request);
+        Task UpdateCountryAsync(Guid id, UpdateCountryRequest request);
         Task DeleteCountryAsync(Guid id);
 
         // City
-        Task<List<City>> GetAllCitiesAsync();
-        Task<City> GetCityByIdAsync(Guid id);
-        Task<List<City>> GetCitiesByCountryIdAsync(Guid countryId);
-        Task CreateCityAsync(City city);
-        Task UpdateCityAsync(City city);
+        Task<List<CityResponse>> GetAllCitiesAsync();
+        Task<CityResponse> GetCityByIdAsync(Guid id);
+        Task<List<CityResponse>> GetCitiesByCountryIdAsync(Guid countryId);
+        Task<CityResponse> CreateCityAsync(CreateCityRequest request);
+        Task UpdateCityAsync(Guid id, UpdateCityRequest request);
         Task DeleteCityAsync(Guid id);
 
         // District
-        Task<List<District>> GetAllDistrictsAsync();
-        Task<District> GetDistrictByIdAsync(Guid id);
-        Task<List<District>> GetDistrictsByCityIdAsync(Guid cityId);
-        Task CreateDistrictAsync(District district);
-        Task UpdateDistrictAsync(District district);
+        Task<List<DistrictResponse>> GetAllDistrictsAsync();
+        Task<DistrictResponse> GetDistrictByIdAsync(Guid id);
+        Task<List<DistrictResponse>> GetDistrictsByCityIdAsync(Guid cityId);
+        Task<DistrictResponse> CreateDistrictAsync(CreateDistrictRequest request);
+        Task UpdateDistrictAsync(Guid id, UpdateDistrictRequest request);
         Task DeleteDistrictAsync(Guid id);
     }
 }

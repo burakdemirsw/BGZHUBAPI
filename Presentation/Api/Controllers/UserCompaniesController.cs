@@ -56,7 +56,7 @@ public class UserCompaniesController : ControllerBase
     {
         var data = await _userCompanyService.CreateAsync(request);
         var response = ApiResponse<UserCompanyResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
 
     /// <summary>

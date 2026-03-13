@@ -26,8 +26,14 @@ namespace Domain.Exceptions
         // ── RoleMenu ──
         public static AppException RoleMenuNotFound => new("ROLEMENU_001", "Rol-Menü ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── RoleUser ──
+        public static AppException RoleUserNotFound => new("ROLEUSER_001", "Rol-Kullanıcı ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── UserCompany ──
         public static AppException CompanyNotFound => new("COMPANY_001", "Şirket bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Item ──
+        public static AppException ItemNotFound => new("ITEM_001", "Ürün bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Address ──
         public static AppException CountryNotFound => new("ADDRESS_001", "Ülke bulunamadı.", (int)HttpStatusCode.NotFound);

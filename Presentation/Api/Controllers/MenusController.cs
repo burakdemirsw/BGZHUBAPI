@@ -46,7 +46,7 @@ public class MenusController : ControllerBase
     {
         var data = await _menuService.CreateAsync(request);
         var response = ApiResponse<MenuResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
 
     /// <summary>

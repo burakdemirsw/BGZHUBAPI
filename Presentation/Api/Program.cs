@@ -60,7 +60,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {
-        options.Title = "SyncApi";
+        options.Title = "AIMessageAPI";
         options.Theme = ScalarTheme.BluePlanet;
         options.DefaultHttpClient = new(ScalarTarget.CSharp, ScalarClient.HttpClient);
 

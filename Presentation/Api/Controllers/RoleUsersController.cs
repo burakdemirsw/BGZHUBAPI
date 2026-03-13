@@ -1,0 +1,91 @@
+using Application.DTOs.RoleUser;
+using Api.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class RoleUsersController : ControllerBase
+{
+    private readonly IRoleUserService _roleUserService;
+
+    public RoleUsersController(IRoleUserService roleUserService)
+    {
+        _roleUserService = roleUserService;
+    }
+
+    /// <summary>
+    /// Tüm rol-kullanıcı ilişkilerini getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _roleUserService.GetAllAsync();
+        return Ok(ApiResponse<List<RoleUserResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Id'ye göre rol-kullanıcı ilişkisi getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _roleUserService.GetByIdAsync(id);
+        return Ok(ApiResponse<RoleUserResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Belirli bir role ait tüm kullanıcı ilişkilerini getirir.
+    /// </summary>
+    [HttpGet("by-role/{roleId:guid}")]
+    public async Task<IActionResult> GetByRoleIdAsync(Guid roleId)
+    {
+        var data = await _roleUserService.GetByRoleIdAsync(roleId);
+        return Ok(ApiResponse<List<RoleUserResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Belirli bir kullanıcıya ait tüm rol ilişkilerini getirir.
+    /// </summary>
+    [HttpGet("by-user/{userId:guid}")]
+    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    {
+        var data = await _roleUserService.GetByUserIdAsync(userId);
+        return Ok(ApiResponse<List<RoleUserResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni rol-kullanıcı ilişkisi oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateRoleUserRequest request)
+    {
+        var data = await _roleUserService.CreateAsync(request);
+        var response = ApiResponse<RoleUserResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
+    }
+
+    /// <summary>
+    /// Mevcut rol-kullanıcı ilişkisini günceller.
+    /// </summary>
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRoleUserRequest request)
+    {
+        await _roleUserService.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Rol-Kullanıcı ilişkisi başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Rol-kullanıcı ilişkisini siler.
+    /// </summary>
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _roleUserService.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Rol-Kullanıcı ilişkisi başarıyla silindi."));
+    }
+}

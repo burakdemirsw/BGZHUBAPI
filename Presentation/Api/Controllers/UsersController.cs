@@ -46,7 +46,7 @@ public class UsersController : ControllerBase
     {
         var data = await _userService.CreateAsync(request);
         var response = ApiResponse<UserResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
 
     /// <summary>

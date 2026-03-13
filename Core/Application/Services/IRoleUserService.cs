@@ -1,0 +1,21 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Application.DTOs.RoleUser;
+
+namespace Application.Services
+{
+    /// <summary>
+    /// Rol-Kullanıcı ilişkilendirme CRUD işlemleri için servis arayüzü.
+    /// </summary>
+    public interface IRoleUserService
+    {
+        Task<List<RoleUserResponse>> GetAllAsync();
+        Task<RoleUserResponse> GetByIdAsync(Guid id);
+        Task<List<RoleUserResponse>> GetByRoleIdAsync(Guid roleId);
+        Task<List<RoleUserResponse>> GetByUserIdAsync(Guid userId);
+        Task<RoleUserResponse> CreateAsync(CreateRoleUserRequest request);
+        Task UpdateAsync(Guid id, UpdateRoleUserRequest request);
+        Task DeleteAsync(Guid id);
+    }
+}

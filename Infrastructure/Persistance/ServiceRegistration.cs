@@ -26,8 +26,12 @@ namespace Persistance
             services.AddScoped<IMenuService, MenuService>();
             services.AddScoped<IRoleMenuRepository, RoleMenuRepository>();
             services.AddScoped<IRoleMenuService, RoleMenuService>();
+            services.AddScoped<IRoleUserRepository, RoleUserRepository>();
+            services.AddScoped<IRoleUserService, RoleUserService>();
             services.AddScoped<IUserCompanyRepository, UserCompanyRepository>();
             services.AddScoped<IUserCompanyService, UserCompanyService>();
+            services.AddScoped<IItemRepository, ItemRepository>();
+            services.AddScoped<IItemService, ItemService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
