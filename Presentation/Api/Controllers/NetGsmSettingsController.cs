@@ -41,10 +41,10 @@ public class NetGsmSettingsController : ControllerBase
     /// <summary>
     /// Uygulamaya ait NetGSM ayarlarını getirir.
     /// </summary>
-    [HttpGet("by-application/{applicationId:guid}")]
-    public async Task<IActionResult> GetByApplicationIdAsync(Guid applicationId)
+    [HttpGet("by-application/{IntegrationId:guid}")]
+    public async Task<IActionResult> GetByApplicationIdAsync(Guid IntegrationId)
     {
-        var data = await _netGsmSettingService.GetByApplicationIdAsync(applicationId);
+        var data = await _netGsmSettingService.GetByApplicationIdAsync(IntegrationId);
         return Ok(ApiResponse<List<NetGsmSettingResponse>>.Success(data));
     }
 

@@ -12,7 +12,7 @@ namespace Application.Services
     {
         Task<List<NetGsmSettingResponse>> GetAllAsync();
         Task<NetGsmSettingResponse> GetByIdAsync(Guid id);
-        Task<List<NetGsmSettingResponse>> GetByApplicationIdAsync(Guid applicationId);
+        Task<List<NetGsmSettingResponse>> GetByApplicationIdAsync(Guid IntegrationId);
         Task<NetGsmSettingResponse> CreateAsync(CreateNetGsmSettingRequest request);
         Task UpdateAsync(Guid id, UpdateNetGsmSettingRequest request);
         Task DeleteAsync(Guid id);

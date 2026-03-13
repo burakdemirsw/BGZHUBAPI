@@ -35,10 +35,10 @@ namespace Persistance.Concretes.Services
             return MapToResponse(ns);
         }
 
-        public async Task<List<NetGsmSettingResponse>> GetByApplicationIdAsync(Guid applicationId)
+        public async Task<List<NetGsmSettingResponse>> GetByApplicationIdAsync(Guid IntegrationId)
         {
             var items = await _netGsmSettingRepository
-                .GetWhere(ns => ns.ApplicationId == applicationId, tracking: false)
+                .GetWhere(ns => ns.IntegrationId == IntegrationId, tracking: false)
                 .ToListAsync();
             return items.Select(ns => MapToResponse(ns)).ToList();
         }
@@ -48,7 +48,7 @@ namespace Persistance.Concretes.Services
             var ns = new NetGsmSetting
             {
                 Id = Guid.NewGuid(),
-                ApplicationId = request.ApplicationId,
+                IntegrationId = request.IntegrationId,
                 UserName = request.UserName,
                 Password = request.Password,
                 MessageHeader = request.MessageHeader,
@@ -70,7 +70,7 @@ namespace Persistance.Concretes.Services
             if (ns is null)
                 throw AppErrors.NetGsmSettingNotFound;
 
-            ns.ApplicationId = request.ApplicationId;
+            ns.IntegrationId = request.IntegrationId;
             ns.UserName = request.UserName;
             ns.Password = request.Password;
             ns.MessageHeader = request.MessageHeader;
@@ -95,7 +95,7 @@ namespace Persistance.Concretes.Services
         private static NetGsmSettingResponse MapToResponse(NetGsmSetting ns)
         {
             return new NetGsmSettingResponse(
-                ns.Id, ns.ApplicationId, ns.UserName, ns.Password,
+                ns.Id, ns.IntegrationId, ns.UserName, ns.Password,
                 ns.MessageHeader, ns.IsFirst, ns.IsBlocked,
                 ns.CreatedDate, ns.UpdatedDate);
         }

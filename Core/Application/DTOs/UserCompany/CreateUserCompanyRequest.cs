@@ -4,7 +4,7 @@ namespace Application.DTOs.UserCompany;
 
 public record CreateUserCompanyRequest(
     Guid UserId,
-    Guid ApplicationId,
+    Guid IntegrationId,
     string CompanyName,
     string TaxNumber,
     string TaxOffice,

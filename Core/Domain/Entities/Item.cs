@@ -6,12 +6,12 @@ namespace Domain.Entities
 {
     public class Item : BaseEntity
     {
-        public Guid ApplicationId { get; set; }
+        public Guid IntegrationId { get; set; }
         public string Name { get; set; }
         public string ItemCode { get; set; }
         public bool IsBlocked { get; set; }
 
-        public virtual Application Application { get; set; }
+        public virtual Integration Application { get; set; }
         public virtual ICollection<ItemDescription> ItemDescriptions { get; set; }
         public virtual ICollection<ItemPrice> ItemPrices { get; set; }
     }

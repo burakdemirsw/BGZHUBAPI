@@ -5,7 +5,7 @@ namespace Domain.Entities
 {
     public class AiAssistant : BaseEntity
     {
-        public Guid ApplicationId { get; set; }
+        public Guid IntegrationId { get; set; }
         public Guid UserId { get; set; }
         public string Name { get; set; }
         public string? Slug { get; set; }
@@ -20,7 +20,7 @@ namespace Domain.Entities
         public bool IsVisible { get; set; }
         public bool IsBlocked { get; set; }
 
-        public virtual Application Application { get; set; }
+        public virtual Integration Application { get; set; }
         public virtual User User { get; set; }
     }
 }

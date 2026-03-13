@@ -1,4 +1,4 @@
-using Application.DTOs.App;
+using Application.DTOs.Integration;
 using Api.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -9,13 +9,13 @@ namespace Api.Controllers;
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
 [Route("api/[controller]")]
-public class AppsController : ControllerBase
+public class IntegrationsController : ControllerBase
 {
-    private readonly IAppService _appService;
+    private readonly IIntegrationService _appService;
 
-    public AppsController(IAppService appService)
+    public IntegrationsController(IIntegrationService IntegrationService)
     {
-        _appService = appService;
+        _appService = IntegrationService;
     }
 
     // ══════════════════════════════════════
@@ -76,10 +76,10 @@ public class AppsController : ControllerBase
         return Ok(ApiResponse<ApplicationUserResponse>.Success(data));
     }
 
-    [HttpGet("applications/{applicationId:guid}/users")]
-    public async Task<IActionResult> GetApplicationUsersByApplicationIdAsync(Guid applicationId)
+    [HttpGet("applications/{IntegrationId:guid}/users")]
+    public async Task<IActionResult> GetApplicationUsersByApplicationIdAsync(Guid IntegrationId)
     {
-        var data = await _appService.GetApplicationUsersByApplicationIdAsync(applicationId);
+        var data = await _appService.GetApplicationUsersByApplicationIdAsync(IntegrationId);
         return Ok(ApiResponse<List<ApplicationUserResponse>>.Success(data));
     }
 
@@ -130,10 +130,10 @@ public class AppsController : ControllerBase
         return Ok(ApiResponse<ApplicationPropertyResponse>.Success(data));
     }
 
-    [HttpGet("applications/{applicationId:guid}/properties")]
-    public async Task<IActionResult> GetApplicationPropertiesByApplicationIdAsync(Guid applicationId)
+    [HttpGet("applications/{IntegrationId:guid}/properties")]
+    public async Task<IActionResult> GetApplicationPropertiesByApplicationIdAsync(Guid IntegrationId)
     {
-        var data = await _appService.GetApplicationPropertiesByApplicationIdAsync(applicationId);
+        var data = await _appService.GetApplicationPropertiesByApplicationIdAsync(IntegrationId);
         return Ok(ApiResponse<List<ApplicationPropertyResponse>>.Success(data));
     }
 

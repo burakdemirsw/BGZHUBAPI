@@ -11,8 +11,8 @@ namespace Persistance.Context
         }
 
         public DbSet<ApplicationEntity> Applications { get; set; }
-        public DbSet<ApplicationUser> ApplicationUsers { get; set; }
-        public DbSet<ApplicationProperty> ApplicationProperties { get; set; }
+        public DbSet<IntegrationUser> IntegrationUsers { get; set; }
+        public DbSet<IntegrationProperty> IntegrationProperties { get; set; }
         public DbSet<City> Cities { get; set; }
         public DbSet<Country> Countries { get; set; }
         public DbSet<District> Districts { get; set; }
@@ -57,8 +57,8 @@ namespace Persistance.Context
             modelBuilder.Entity<AppLog>().HasKey(l => l.Id);
 
             modelBuilder.Entity<ApplicationEntity>().ToTable("Applications");
-            modelBuilder.Entity<ApplicationUser>().ToTable("ApplicationUsers");
-            modelBuilder.Entity<ApplicationProperty>().ToTable("ApplicationProperties");
+            modelBuilder.Entity<IntegrationUser>().ToTable("IntegrationUsers");
+            modelBuilder.Entity<IntegrationProperty>().ToTable("IntegrationProperties");
             modelBuilder.Entity<City>().ToTable("Cities");
             modelBuilder.Entity<Country>().ToTable("Countries");
             modelBuilder.Entity<District>().ToTable("Districts");
@@ -100,7 +100,7 @@ namespace Persistance.Context
             modelBuilder.Entity<ApplicationUser>()
                 .HasOne(au => au.Application)
                 .WithMany(a => a.ApplicationUsers)
-                .HasForeignKey(au => au.ApplicationId)
+                .HasForeignKey(au => au.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<ApplicationUser>()
@@ -113,7 +113,7 @@ namespace Persistance.Context
             modelBuilder.Entity<ApplicationProperty>()
                 .HasOne(ap => ap.Application)
                 .WithMany()
-                .HasForeignKey(ap => ap.ApplicationId)
+                .HasForeignKey(ap => ap.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<ApplicationProperty>()
@@ -126,7 +126,7 @@ namespace Persistance.Context
             modelBuilder.Entity<NetGsmSetting>()
                 .HasOne(ns => ns.Application)
                 .WithMany()
-                .HasForeignKey(ns => ns.ApplicationId)
+                .HasForeignKey(ns => ns.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // Team -> User (Creator)
@@ -194,7 +194,7 @@ namespace Persistance.Context
             modelBuilder.Entity<Message>()
                 .HasOne(m => m.Application)
                 .WithMany()
-                .HasForeignKey(m => m.ApplicationId)
+                .HasForeignKey(m => m.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // Message -> AssignedUser
@@ -228,7 +228,7 @@ namespace Persistance.Context
             modelBuilder.Entity<AiAssistant>()
                 .HasOne(a => a.Application)
                 .WithMany()
-                .HasForeignKey(a => a.ApplicationId)
+                .HasForeignKey(a => a.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // AiAssistant -> User
@@ -260,7 +260,7 @@ namespace Persistance.Context
             modelBuilder.Entity<AiMessage>()
                 .HasOne(m => m.Application)
                 .WithMany()
-                .HasForeignKey(m => m.ApplicationId)
+                .HasForeignKey(m => m.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // AiMessage -> User
@@ -345,7 +345,7 @@ namespace Persistance.Context
             modelBuilder.Entity<Item>()
                 .HasOne(i => i.Application)
                 .WithMany(a => a.Items)
-                .HasForeignKey(i => i.ApplicationId)
+                .HasForeignKey(i => i.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // ItemDescription -> Item
@@ -378,7 +378,7 @@ namespace Persistance.Context
             modelBuilder.Entity<Notification>()
                 .HasOne(n => n.Application)
                 .WithMany(a => a.Notifications)
-                .HasForeignKey(n => n.ApplicationId)
+                .HasForeignKey(n => n.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Notification>()
@@ -453,7 +453,7 @@ namespace Persistance.Context
             modelBuilder.Entity<UserCompany>()
                 .HasOne(uc => uc.Application)
                 .WithMany(a => a.UserCompanies)
-                .HasForeignKey(uc => uc.ApplicationId)
+                .HasForeignKey(uc => uc.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserCompany>()
@@ -484,7 +484,7 @@ namespace Persistance.Context
             modelBuilder.Entity<UserInvoice>()
                 .HasOne(ui => ui.Application)
                 .WithMany(a => a.UserInvoices)
-                .HasForeignKey(ui => ui.ApplicationId)
+                .HasForeignKey(ui => ui.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserInvoice>()
@@ -521,7 +521,7 @@ namespace Persistance.Context
             modelBuilder.Entity<UserRequest>()
                 .HasOne(ur => ur.Application)
                 .WithMany(a => a.UserRequests)
-                .HasForeignKey(ur => ur.ApplicationId)
+                .HasForeignKey(ur => ur.IntegrationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<UserRequest>()

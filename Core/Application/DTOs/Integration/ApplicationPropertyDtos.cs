@@ -1,10 +1,10 @@
 using System;
 
-namespace Application.DTOs.App;
+namespace Application.DTOs.Integration;
 
-public record ApplicationPropertyResponse(
+public record IntegrationPropertyResponse(
     Guid Id,
-    Guid ApplicationId,
+    Guid IntegrationId,
     Guid UserId,
     string Key,
     string Value,
@@ -12,14 +12,14 @@ public record ApplicationPropertyResponse(
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
-public record CreateApplicationPropertyRequest(
-    Guid ApplicationId,
+public record CreateIntegrationPropertyRequest(
+    Guid IntegrationId,
     Guid UserId,
     string Key,
     string Value);
 
-public record UpdateApplicationPropertyRequest(
-    Guid ApplicationId,
+public record UpdateIntegrationPropertyRequest(
+    Guid IntegrationId,
     Guid UserId,
     string Key,
     string Value,

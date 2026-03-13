@@ -3,6 +3,6 @@ using System;
 namespace Application.DTOs.Item;
 
 public record CreateItemRequest(
-    Guid ApplicationId,
+    Guid IntegrationId,
     string Name,
     string ItemCode);

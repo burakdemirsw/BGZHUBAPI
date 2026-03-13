@@ -5,7 +5,7 @@ namespace Application.DTOs.UserCompany;
 public record UserCompanyResponse(
     Guid Id,
     Guid UserId,
-    Guid ApplicationId,
+    Guid IntegrationId,
     string CompanyName,
     string TaxNumber,
     string TaxOffice,

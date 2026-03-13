@@ -6,7 +6,7 @@ namespace Domain.Entities
     public class UserInvoice : BaseEntity
     {
         public Guid UserId { get; set; }
-        public Guid ApplicationId { get; set; }
+        public Guid IntegrationId { get; set; }
         public Guid? UserCompanyId { get; set; }
         public Guid InvoiceTypeId { get; set; }
         public string FirstName { get; set; }
@@ -25,7 +25,7 @@ namespace Domain.Entities
         public bool IsBlocked { get; set; }
 
         public virtual User User { get; set; }
-        public virtual Application Application { get; set; }
+        public virtual Integration Application { get; set; }
         public virtual UserCompany UserCompany { get; set; }
         public virtual InvoiceType InvoiceType { get; set; }
         public virtual Country Country { get; set; }

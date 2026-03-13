@@ -136,7 +136,7 @@ namespace Persistance.Concretes.Services
             var message = new AiMessage
             {
                 Id = Guid.NewGuid(),
-                ApplicationId = request.ApplicationId,
+                IntegrationId = request.IntegrationId,
                 UserId = request.UserId,
                 AssistantId = request.AssistantId,
                 ConversationId = request.ConversationId,
@@ -170,7 +170,7 @@ namespace Persistance.Concretes.Services
             if (message is null)
                 throw AppErrors.AiMessageNotFound;
 
-            message.ApplicationId = request.ApplicationId;
+            message.IntegrationId = request.IntegrationId;
             message.UserId = request.UserId;
             message.AssistantId = request.AssistantId;
             message.ConversationId = request.ConversationId;
@@ -229,7 +229,7 @@ namespace Persistance.Concretes.Services
         private static AiMessageResponse MapToMessageResponse(AiMessage m)
         {
             return new AiMessageResponse(
-                m.Id, m.ApplicationId, m.UserId, m.AssistantId, m.ConversationId,
+                m.Id, m.IntegrationId, m.UserId, m.AssistantId, m.ConversationId,
                 m.Role, m.MessageContent, m.ToolCallId, m.ToolName, m.ToolArgs,
                 m.Model, m.ResponseId, m.InputTokens, m.OutputTokens, m.TotalTokens,
                 m.CostUsd, m.Source, m.IsRead, m.IsBlocked, m.CreatedDate, m.UpdatedDate);

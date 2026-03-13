@@ -4,10 +4,10 @@ using Domain.Entities.Common;
 
 namespace Domain.Entities
 {
-    public class Application : BaseEntity
+    public class Integration : BaseEntity
     {
-        public string ApplicationDescription { get; set; }
-        public virtual ICollection<ApplicationUser> ApplicationUsers { get; set; }
+        public string IntegrationDescription { get; set; }
+        public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; }
         public virtual ICollection<Item> Items { get; set; }
         public virtual ICollection<Notification> Notifications { get; set; }
         public virtual ICollection<UserCompany> UserCompanies { get; set; }

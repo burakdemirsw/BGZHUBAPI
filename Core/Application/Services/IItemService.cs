@@ -12,7 +12,7 @@ namespace Application.Services
     {
         Task<List<ItemResponse>> GetAllAsync();
         Task<ItemResponse> GetByIdAsync(Guid id);
-        Task<List<ItemResponse>> GetByApplicationIdAsync(Guid applicationId);
+        Task<List<ItemResponse>> GetByApplicationIdAsync(Guid IntegrationId);
         Task<ItemResponse> CreateAsync(CreateItemRequest request);
         Task UpdateAsync(Guid id, UpdateItemRequest request);
         Task DeleteAsync(Guid id);

@@ -4,7 +4,7 @@ namespace Application.DTOs.Item;
 
 public record ItemResponse(
     Guid Id,
-    Guid ApplicationId,
+    Guid IntegrationId,
     string Name,
     string ItemCode,
     bool IsBlocked,

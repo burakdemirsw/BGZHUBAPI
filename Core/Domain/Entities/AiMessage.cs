@@ -5,7 +5,7 @@ namespace Domain.Entities
 {
     public class AiMessage : BaseEntity
     {
-        public Guid ApplicationId { get; set; }
+        public Guid IntegrationId { get; set; }
         public Guid UserId { get; set; }
         public Guid? AssistantId { get; set; }
         public Guid ConversationId { get; set; }
@@ -24,7 +24,7 @@ namespace Domain.Entities
         public bool IsRead { get; set; }
         public bool IsBlocked { get; set; }
 
-        public virtual Application Application { get; set; }
+        public virtual Integration Application { get; set; }
         public virtual User User { get; set; }
         public virtual AiAssistant Assistant { get; set; }
     }

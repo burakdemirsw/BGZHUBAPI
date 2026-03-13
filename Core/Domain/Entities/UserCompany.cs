@@ -7,7 +7,7 @@ namespace Domain.Entities
     public class UserCompany : BaseEntity
     {
         public Guid UserId { get; set; }
-        public Guid ApplicationId { get; set; }
+        public Guid IntegrationId { get; set; }
         public string CompanyName { get; set; }
         public string TaxNumber { get; set; }
         public string TaxOffice { get; set; }
@@ -25,7 +25,7 @@ namespace Domain.Entities
         public bool IsBlocked { get; set; }
 
         public virtual User User { get; set; }
-        public virtual Application Application { get; set; }
+        public virtual Integration Application { get; set; }
         public virtual Country Country { get; set; }
         public virtual City City { get; set; }
         public virtual District District { get; set; }

@@ -4,7 +4,7 @@ namespace Application.DTOs.NetGsmSetting;
 
 public record NetGsmSettingResponse(
     Guid Id,
-    Guid ApplicationId,
+    Guid IntegrationId,
     string UserName,
     string Password,
     string MessageHeader,
@@ -14,14 +14,14 @@ public record NetGsmSettingResponse(
     DateTime UpdatedDate);
 
 public record CreateNetGsmSettingRequest(
-    Guid ApplicationId,
+    Guid IntegrationId,
     string UserName,
     string Password,
     string MessageHeader,
     bool IsFirst);
 
 public record UpdateNetGsmSettingRequest(
-    Guid ApplicationId,
+    Guid IntegrationId,
     string UserName,
     string Password,
     string MessageHeader,

@@ -49,7 +49,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
-                ApplicationId = request.ApplicationId,
+                IntegrationId = request.IntegrationId,
                 CompanyName = request.CompanyName,
                 TaxNumber = request.TaxNumber,
                 TaxOffice = request.TaxOffice,
@@ -115,7 +115,7 @@ namespace Persistance.Concretes.Services
         private static UserCompanyResponse MapToResponse(UserCompany c)
         {
             return new UserCompanyResponse(
-                c.Id, c.UserId, c.ApplicationId, c.CompanyName, c.TaxNumber,
+                c.Id, c.UserId, c.IntegrationId, c.CompanyName, c.TaxNumber,
                 c.TaxOffice, c.TradeRegisterNo, c.MersisNo, c.Phone, c.Email,
                 c.Website, c.CountryId, c.CityId, c.DistrictId, c.Address,
                 c.PostalCode, c.IsDefault, c.IsBlocked, c.CreatedDate, c.UpdatedDate);

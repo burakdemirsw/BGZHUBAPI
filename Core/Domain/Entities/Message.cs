@@ -5,7 +5,7 @@ namespace Domain.Entities
 {
     public class Message : BaseEntity
     {
-        public Guid ApplicationId { get; set; }
+        public Guid IntegrationId { get; set; }
         public Guid? AssignedUserId { get; set; }
         public Guid? ReplyUserId { get; set; }
         public string SocialMediaId { get; set; }
@@ -25,7 +25,7 @@ namespace Domain.Entities
         public bool IsRead { get; set; }
         public bool IsBlocked { get; set; }
 
-        public virtual Application Application { get; set; }
+        public virtual Integration Application { get; set; }
         public virtual User AssignedUser { get; set; }
         public virtual User ReplyUser { get; set; }
     }

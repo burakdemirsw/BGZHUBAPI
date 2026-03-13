@@ -12,7 +12,7 @@ namespace Application.Services
     {
         Task<List<MessageResponse>> GetAllAsync();
         Task<MessageResponse> GetByIdAsync(Guid id);
-        Task<List<MessageResponse>> GetByApplicationIdAsync(Guid applicationId);
+        Task<List<MessageResponse>> GetByApplicationIdAsync(Guid IntegrationId);
         Task<List<MessageResponse>> GetByAssignedUserIdAsync(Guid assignedUserId);
         Task<List<MessageResponse>> GetByFromIdAsync(string fromId);
         Task<List<MessageResponse>> GetUnreadMessagesByFromIdAsync(string fromId);

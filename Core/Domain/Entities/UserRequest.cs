@@ -6,7 +6,7 @@ namespace Domain.Entities
 {
     public class UserRequest : BaseEntity
     {
-        public Guid ApplicationId { get; set; }
+        public Guid IntegrationId { get; set; }
         public Guid UserId { get; set; }
         public Guid? AssignedUserId { get; set; }
         public Guid CategoryId { get; set; }
@@ -18,7 +18,7 @@ namespace Domain.Entities
         public DateTime? ClosedDate { get; set; }
         public bool IsBlocked { get; set; }
 
-        public virtual Application Application { get; set; }
+        public virtual Integration Application { get; set; }
         public virtual User User { get; set; }
         public virtual User AssignedUser { get; set; }
         public virtual RequestCategory Category { get; set; }

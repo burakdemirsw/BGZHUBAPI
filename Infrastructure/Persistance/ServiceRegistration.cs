@@ -33,10 +33,10 @@ namespace Persistance
             services.AddScoped<IUserCompanyService, UserCompanyService>();
             services.AddScoped<IItemRepository, ItemRepository>();
             services.AddScoped<IItemService, ItemService>();
-            services.AddScoped<IApplicationRepository, ApplicationRepository>();
-            services.AddScoped<IApplicationUserRepository, ApplicationUserRepository>();
-            services.AddScoped<IApplicationPropertyRepository, ApplicationPropertyRepository>();
-            services.AddScoped<IAppService, AppService>();
+            services.AddScoped<IIntegrationRepository, IntegrationRepository>();
+            services.AddScoped<IIntegrationUserRepository, IntegrationUserRepository>();
+            services.AddScoped<IIntegrationPropertyRepository, IntegrationPropertyRepository>();
+            services.AddScoped<IIntegrationService, IntegrationService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
