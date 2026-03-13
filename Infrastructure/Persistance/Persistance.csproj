@@ -1,10 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>9ec0f3f4-47f4-4bd1-ac5d-34a35c37a7dc</ProjectGuid>
+    <ProjectGuid>{9EC0F3F4-47F4-4BD1-AC5D-34A35C37A7DC}</ProjectGuid>
     <OutputType>Library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>Persistance</RootNamespace>
@@ -31,24 +31,62 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="System"/>
-    
-    <Reference Include="System.Core"/>
-    <Reference Include="System.Xml.Linq"/>
-    <Reference Include="System.Data.DataSetExtensions"/>
-    
-    
-    <Reference Include="Microsoft.CSharp"/>
-    
-    <Reference Include="System.Data"/>
-    
-    <Reference Include="System.Net.Http"/>
-    
-    <Reference Include="System.Xml"/>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Xml" />
+    <Reference Include="EntityFramework, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089, processorArchitecture=MSIL">
+      <HintPath>..\..\packages\EntityFramework.6.5.1\lib\net45\EntityFramework.dll</HintPath>
+    </Reference>
+    <Reference Include="EntityFramework.SqlServer, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089, processorArchitecture=MSIL">
+      <HintPath>..\..\packages\EntityFramework.6.5.1\lib\net45\EntityFramework.SqlServer.dll</HintPath>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Class1.cs" />
+    <Compile Include="Concretes\ApplicationRepository.cs" />
+    <Compile Include="Concretes\ApplicationUserRepository.cs" />
+    <Compile Include="Concretes\CityRepository.cs" />
+    <Compile Include="Concretes\CountryRepository.cs" />
+    <Compile Include="Concretes\DistrictRepository.cs" />
+    <Compile Include="Concretes\InvoiceTypeRepository.cs" />
+    <Compile Include="Concretes\ItemDescriptionRepository.cs" />
+    <Compile Include="Concretes\ItemPriceRepository.cs" />
+    <Compile Include="Concretes\ItemPriceTypeRepository.cs" />
+    <Compile Include="Concretes\ItemRepository.cs" />
+    <Compile Include="Concretes\NotificationRepository.cs" />
+    <Compile Include="Concretes\NotificationTypeRepository.cs" />
+    <Compile Include="Concretes\Repository.cs" />
+    <Compile Include="Concretes\RequestCategoryRepository.cs" />
+    <Compile Include="Concretes\RequestPriorityRepository.cs" />
+    <Compile Include="Concretes\RequestStatusRepository.cs" />
+    <Compile Include="Concretes\RoleRepository.cs" />
+    <Compile Include="Concretes\RoleUserRepository.cs" />
+    <Compile Include="Concretes\UserCompanyRepository.cs" />
+    <Compile Include="Concretes\UserInvoiceRepository.cs" />
+    <Compile Include="Concretes\UserRepository.cs" />
+    <Compile Include="Concretes\UserRequestMessageRepository.cs" />
+    <Compile Include="Concretes\UserRequestRepository.cs" />
+    <Compile Include="Concretes\UserService.cs" />
+    <Compile Include="Context\AIMessageDbContext.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="ServiceRegistration.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Domain\Domain.csproj">
+      <Project>{500cf46a-b4d9-48e1-b977-566bfe767202}</Project>
+      <Name>Domain</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Core\Application\Application.csproj">
+      <Project>{95b41e4b-1b16-42dd-accb-6c032121f2c2}</Project>
+      <Name>Application</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
- </Project>
+</Project>

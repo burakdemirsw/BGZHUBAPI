@@ -1,0 +1,12 @@
+namespace Api.DTOs.User;
+
+public record UserResponse(
+    Guid Id,
+    string Name,
+    string LastName,
+    string Email,
+    string Gender,
+    DateTime LastLoginDate,
+    bool IsBlocked,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -41,8 +41,29 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Class1.cs" />
+    <Compile Include="Entities\Application.cs" />
+    <Compile Include="Entities\ApplicationUser.cs" />
+    <Compile Include="Entities\City.cs" />
     <Compile Include="Entities\Common\BaseEntity.cs" />
+    <Compile Include="Entities\Country.cs" />
+    <Compile Include="Entities\District.cs" />
+    <Compile Include="Entities\InvoiceType.cs" />
+    <Compile Include="Entities\Item.cs" />
+    <Compile Include="Entities\ItemDescription.cs" />
+    <Compile Include="Entities\ItemPrice.cs" />
+    <Compile Include="Entities\ItemPriceType.cs" />
+    <Compile Include="Entities\Notification.cs" />
+    <Compile Include="Entities\NotificationType.cs" />
+    <Compile Include="Entities\RequestCategory.cs" />
+    <Compile Include="Entities\RequestPriority.cs" />
+    <Compile Include="Entities\RequestStatus.cs" />
+    <Compile Include="Entities\Role.cs" />
+    <Compile Include="Entities\RoleUser.cs" />
+    <Compile Include="Entities\User.cs" />
+    <Compile Include="Entities\UserCompany.cs" />
+    <Compile Include="Entities\UserInvoice.cs" />
+    <Compile Include="Entities\UserRequest.cs" />
+    <Compile Include="Entities\UserRequestMessage.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
