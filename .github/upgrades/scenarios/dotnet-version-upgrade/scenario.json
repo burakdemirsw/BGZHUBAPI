@@ -3,10 +3,11 @@
   "operationId": "0afb33c6-0af8-4115-8689-e6e66046b5c7",
   "description": "Upgrade .NET projects to newer .NET versions",
   "startTime": "2026-03-13T11:27:39.3514588Z",
-  "lastUpdateTime": "2026-03-13T11:59:48.9401196Z",
+  "lastUpdateTime": "2026-03-13T12:12:44.4018227Z",
   "stage": "Assessment",
   "properties": {
-    "currentTask": "01-sdk-conversion",
+    "currentTask": "02-upgrade-all-projects",
+    "task:02-upgrade-all-projects:startedAt": "2026-03-13T12:12:44.4018227Z",
     "UpgradeTargetFramework": "net10.0",
     "task:01-sdk-conversion:startedAt": "2026-03-13T11:59:48.9401196Z"
   },
