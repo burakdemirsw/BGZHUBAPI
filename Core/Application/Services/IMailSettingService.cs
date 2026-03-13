@@ -12,7 +12,6 @@ namespace Application.Services
     {
         Task<List<MailSettingResponse>> GetAllAsync();
         Task<MailSettingResponse> GetByIdAsync(Guid id);
-        Task<List<MailSettingResponse>> GetByApplicationIdAsync(Guid applicationId);
         Task<MailSettingResponse> CreateAsync(CreateMailSettingRequest request);
         Task UpdateAsync(Guid id, UpdateMailSettingRequest request);
         Task DeleteAsync(Guid id);

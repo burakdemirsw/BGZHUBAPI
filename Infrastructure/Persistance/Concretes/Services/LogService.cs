@@ -82,5 +82,27 @@ namespace Persistance.Concretes.Services
             _context.AppLogs.Add(log);
             await _context.SaveChangesAsync();
         }
+
+        public async Task LogRequestAsync(string requestPath, string requestMethod, string queryString,
+            int statusCode, long durationMs, string userIp)
+        {
+            var log = new AppLog
+            {
+                Id = Guid.NewGuid(),
+                Level = "Request",
+                Message = $"{requestMethod} {requestPath} - {statusCode} ({durationMs}ms)",
+                StackTrace = string.Empty,
+                Source = "RequestAudit",
+                RequestPath = requestPath,
+                RequestMethod = requestMethod,
+                QueryString = queryString,
+                StatusCode = statusCode,
+                UserIp = userIp,
+                CreatedDate = DateTime.UtcNow
+            };
+
+            _context.AppLogs.Add(log);
+            await _context.SaveChangesAsync();
+        }
     }
 }

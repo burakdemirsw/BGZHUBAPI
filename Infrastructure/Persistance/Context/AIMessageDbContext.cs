@@ -98,13 +98,6 @@ namespace Persistance.Context
                 .HasForeignKey(ap => ap.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // MailSetting -> Application
-            modelBuilder.Entity<MailSetting>()
-                .HasOne(ms => ms.Application)
-                .WithMany()
-                .HasForeignKey(ms => ms.ApplicationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
             // NetGsmSetting -> Application
             modelBuilder.Entity<NetGsmSetting>()
                 .HasOne(ns => ns.Application)

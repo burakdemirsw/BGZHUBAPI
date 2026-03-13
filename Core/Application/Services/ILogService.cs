@@ -15,5 +15,11 @@ namespace Application.Services
 
         Task LogInfoAsync(string message, string source,
             string requestPath, string requestMethod);
+
+        /// <summary>
+        /// HTTP isteğini veritabanına kaydeder.
+        /// </summary>
+        Task LogRequestAsync(string requestPath, string requestMethod, string queryString,
+            int statusCode, long durationMs, string userIp);
     }
 }

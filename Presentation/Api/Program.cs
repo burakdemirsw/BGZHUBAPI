@@ -53,6 +53,7 @@ var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 app.UseExceptionHandling();
+app.UseRequestAudit();
 app.UseRequestLogging();
 
 if (app.Environment.IsDevelopment())

@@ -37,20 +37,11 @@ namespace Persistance.Concretes.Services
             return MapToResponse(ms);
         }
 
-        public async Task<List<MailSettingResponse>> GetByApplicationIdAsync(Guid applicationId)
-        {
-            var items = await _mailSettingRepository
-                .GetWhere(ms => ms.ApplicationId == applicationId, tracking: false)
-                .ToListAsync();
-            return items.Select(ms => MapToResponse(ms)).ToList();
-        }
-
         public async Task<MailSettingResponse> CreateAsync(CreateMailSettingRequest request)
         {
             var ms = new MailSetting
             {
                 Id = Guid.NewGuid(),
-                ApplicationId = request.ApplicationId,
                 UserName = request.UserName,
                 Password = request.Password,
                 ApplicationPassword = request.ApplicationPassword,
@@ -74,7 +65,6 @@ namespace Persistance.Concretes.Services
             if (ms is null)
                 throw AppErrors.MailSettingNotFound;
 
-            ms.ApplicationId = request.ApplicationId;
             ms.UserName = request.UserName;
             ms.Password = request.Password;
             ms.ApplicationPassword = request.ApplicationPassword;
@@ -101,7 +91,7 @@ namespace Persistance.Concretes.Services
         private static MailSettingResponse MapToResponse(MailSetting ms)
         {
             return new MailSettingResponse(
-                ms.Id, ms.ApplicationId, ms.UserName, ms.Password,
+                ms.Id, ms.UserName, ms.Password,
                 ms.ApplicationPassword, ms.SmtpAddress, ms.SmtpPort,
                 ms.IsFirst, ms.IsBlocked, ms.CreatedDate, ms.UpdatedDate);
         }

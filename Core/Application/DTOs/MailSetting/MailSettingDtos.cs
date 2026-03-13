@@ -4,7 +4,6 @@ namespace Application.DTOs.MailSetting;
 
 public record MailSettingResponse(
     Guid Id,
-    Guid ApplicationId,
     string UserName,
     string Password,
     string? ApplicationPassword,
@@ -16,7 +15,6 @@ public record MailSettingResponse(
     DateTime UpdatedDate);
 
 public record CreateMailSettingRequest(
-    Guid ApplicationId,
     string UserName,
     string Password,
     string? ApplicationPassword,
@@ -25,7 +23,6 @@ public record CreateMailSettingRequest(
     bool IsFirst);
 
 public record UpdateMailSettingRequest(
-    Guid ApplicationId,
     string UserName,
     string Password,
     string? ApplicationPassword,

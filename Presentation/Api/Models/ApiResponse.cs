@@ -18,6 +18,9 @@ public class ApiResponse<T>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ErrorCode { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InnerError { get; set; }
+
     /// <summary>
     /// Başarılı yanıt oluşturur.
     /// </summary>
@@ -49,7 +52,7 @@ public class ApiResponse<T>
     /// <summary>
     /// Hata yanıtı oluşturur.
     /// </summary>
-    public static ApiResponse<T> Fail(string message, int statusCode = 400, string? traceId = null, string? errorCode = null)
+    public static ApiResponse<T> Fail(string message, int statusCode = 400, string? traceId = null, string? errorCode = null, string? innerError = null)
     {
         return new ApiResponse<T>
         {
@@ -58,7 +61,8 @@ public class ApiResponse<T>
             Message = message,
             Data = default,
             TraceId = traceId,
-            ErrorCode = errorCode
+            ErrorCode = errorCode,
+            InnerError = innerError
         };
     }
 

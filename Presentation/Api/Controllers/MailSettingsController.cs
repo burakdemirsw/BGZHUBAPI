@@ -39,16 +39,6 @@ public class MailSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// Uygulamaya ait mail ayarlarını getirir.
-    /// </summary>
-    [HttpGet("by-application/{applicationId:guid}")]
-    public async Task<IActionResult> GetByApplicationIdAsync(Guid applicationId)
-    {
-        var data = await _mailSettingService.GetByApplicationIdAsync(applicationId);
-        return Ok(ApiResponse<List<MailSettingResponse>>.Success(data));
-    }
-
-    /// <summary>
     /// Yeni mail ayarı oluşturur.
     /// </summary>
     [HttpPost]

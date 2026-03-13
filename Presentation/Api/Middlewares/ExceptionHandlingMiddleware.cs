@@ -58,7 +58,8 @@ public class ExceptionHandlingMiddleware
         }
         catch (Exception logEx)
         {
-            Console.Error.WriteLine($"Failed to log exception to database: {logEx.Message}");
+            Console.Error.WriteLine($"[ExceptionMiddleware] Failed to log exception to database: {logEx.Message}");
+            Console.Error.WriteLine($"[ExceptionMiddleware] Inner: {logEx.InnerException?.Message}");
         }
     }
 
@@ -94,7 +95,9 @@ public class ExceptionHandlingMiddleware
             };
         }
 
-        var response = ApiResponse<object>.Fail(message, context.Response.StatusCode, context.TraceIdentifier, errorCode);
+        var innerError = BuildInnerErrorChain(ex);
+
+        var response = ApiResponse<object>.Fail(message, context.Response.StatusCode, context.TraceIdentifier, errorCode, innerError);
 
         var json = JsonSerializer.Serialize(response, new JsonSerializerOptions
         {
@@ -102,6 +105,25 @@ public class ExceptionHandlingMiddleware
         });
 
         await context.Response.WriteAsync(json);
+    }
+
+    /// <summary>
+    /// Exception zincirindeki tüm inner exception mesajlarını birleştirir.
+    /// </summary>
+    private static string? BuildInnerErrorChain(Exception ex)
+    {
+        if (ex.InnerException is null)
+            return null;
+
+        var messages = new List<string>();
+        var inner = ex.InnerException;
+        while (inner is not null)
+        {
+            messages.Add(inner.Message);
+            inner = inner.InnerException;
+        }
+
+        return string.Join(" -> ", messages);
     }
 }
 
