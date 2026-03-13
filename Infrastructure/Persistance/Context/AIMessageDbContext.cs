@@ -40,6 +40,9 @@ namespace Persistance.Context
         public DbSet<Team> Teams { get; set; }
         public DbSet<TeamInvitation> TeamInvitations { get; set; }
         public DbSet<TeamSetting> TeamSettings { get; set; }
+        public DbSet<SocialMediaAccount> SocialMediaAccounts { get; set; }
+        public DbSet<SocialMediaAccountDescription> SocialMediaAccountDescriptions { get; set; }
+        public DbSet<SocialMediaAccountProperty> SocialMediaAccountProperties { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -77,6 +80,9 @@ namespace Persistance.Context
             modelBuilder.Entity<Team>().ToTable("Teams");
             modelBuilder.Entity<TeamInvitation>().ToTable("TeamInvitations");
             modelBuilder.Entity<TeamSetting>().ToTable("TeamSettings");
+            modelBuilder.Entity<SocialMediaAccount>().ToTable("SocialMediaAccounts");
+            modelBuilder.Entity<SocialMediaAccountDescription>().ToTable("SocialMediaAccountDescriptions");
+            modelBuilder.Entity<SocialMediaAccountProperty>().ToTable("SocialMediaAccountsProperties");
 
             // ApplicationUser relationships
             modelBuilder.Entity<ApplicationUser>()
@@ -150,6 +156,27 @@ namespace Persistance.Context
             modelBuilder.Entity<TeamSetting>()
                 .HasIndex(ts => new { ts.TeamId, ts.Prop })
                 .IsUnique();
+
+            // SocialMediaAccount -> User
+            modelBuilder.Entity<SocialMediaAccount>()
+                .HasOne(sma => sma.User)
+                .WithMany()
+                .HasForeignKey(sma => sma.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // SocialMediaAccountDescription -> SocialMediaAccount
+            modelBuilder.Entity<SocialMediaAccountDescription>()
+                .HasOne(smad => smad.SocialMediaAccount)
+                .WithMany(sma => sma.SocialMediaAccountDescriptions)
+                .HasForeignKey(smad => smad.SocialMediaAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // SocialMediaAccountProperty -> SocialMediaAccount
+            modelBuilder.Entity<SocialMediaAccountProperty>()
+                .HasOne(smap => smap.SocialMediaAccount)
+                .WithMany(sma => sma.SocialMediaAccountProperties)
+                .HasForeignKey(smap => smap.SocialMediaAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // City -> Country
             modelBuilder.Entity<City>()

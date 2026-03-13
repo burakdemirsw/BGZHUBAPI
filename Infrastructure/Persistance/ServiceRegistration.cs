@@ -49,6 +49,10 @@ namespace Persistance
             services.AddScoped<ITeamInvitationRepository, TeamInvitationRepository>();
             services.AddScoped<ITeamSettingRepository, TeamSettingRepository>();
             services.AddScoped<ITeamService, TeamService>();
+            services.AddScoped<ISocialMediaAccountRepository, SocialMediaAccountRepository>();
+            services.AddScoped<ISocialMediaAccountDescriptionRepository, SocialMediaAccountDescriptionRepository>();
+            services.AddScoped<ISocialMediaAccountPropertyRepository, SocialMediaAccountPropertyRepository>();
+            services.AddScoped<ISocialMediaService, SocialMediaService>();
             services.AddScoped<ILogService, LogService>();
         }
     }
