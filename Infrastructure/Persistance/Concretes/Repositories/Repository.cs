@@ -8,7 +8,7 @@ using Application.Repositories;
 using Domain.Entities.Common;
 using Persistance.Context;
 
-namespace Persistance.Concretes
+namespace Persistance.Concretes.Repositories
 {
     public class Repository<T> : IRepository<T> where T : BaseEntity
     {

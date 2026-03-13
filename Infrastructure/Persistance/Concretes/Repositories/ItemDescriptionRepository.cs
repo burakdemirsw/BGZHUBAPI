@@ -2,7 +2,7 @@ using Application.Repositories;
 using Domain.Entities;
 using Persistance.Context;
 
-namespace Persistance.Concretes
+namespace Persistance.Concretes.Repositories
 {
     public class ItemDescriptionRepository : Repository<ItemDescription>, IItemDescriptionRepository
     {

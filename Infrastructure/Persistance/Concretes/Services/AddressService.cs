@@ -9,7 +9,7 @@ using Application.Services;
 using Domain.Entities;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes
+namespace Persistance.Concretes.Services
 {
     public class AddressService : IAddressService
     {

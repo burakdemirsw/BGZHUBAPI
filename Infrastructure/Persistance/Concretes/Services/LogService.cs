@@ -4,7 +4,7 @@ using Application.Services;
 using Domain.Entities;
 using Persistance.Context;
 
-namespace Persistance.Concretes
+namespace Persistance.Concretes.Services
 {
     public class LogService : ILogService
     {

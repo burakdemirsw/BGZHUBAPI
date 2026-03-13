@@ -3,7 +3,8 @@ using Application.Repositories;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Persistance.Concretes;
+using Persistance.Concretes.Repositories;
+using Persistance.Concretes.Services;
 using Persistance.Context;
 
 namespace Persistance
@@ -32,6 +33,9 @@ namespace Persistance
             services.AddScoped<IUserCompanyService, UserCompanyService>();
             services.AddScoped<IItemRepository, ItemRepository>();
             services.AddScoped<IItemService, ItemService>();
+            services.AddScoped<IApplicationRepository, ApplicationRepository>();
+            services.AddScoped<IApplicationUserRepository, ApplicationUserRepository>();
+            services.AddScoped<IAppService, AppService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
