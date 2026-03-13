@@ -107,7 +107,7 @@ namespace Persistance.Context
 
             modelBuilder.Entity<IntegrationUser>()
                 .HasOne(au => au.User)
-                .WithMany()
+                .WithMany(u => u.IntegrationUsers)
                 .HasForeignKey(au => au.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 

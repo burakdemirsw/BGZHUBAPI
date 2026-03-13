@@ -125,6 +125,7 @@ namespace Persistance.Concretes.Services
             var au = new IntegrationUser
             {
                 Id = Guid.NewGuid(),
+                IntegrationId = request.IntegrationId,
                 UserId = request.UserId,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
@@ -202,7 +203,8 @@ namespace Persistance.Concretes.Services
             var ap = new IntegrationProperty
             {
                 Id = Guid.NewGuid(),
-UserId = request.UserId,
+                IntegrationId = request.IntegrationId,
+                UserId = request.UserId,
                 Key = request.Key,
                 Value = request.Value,
                 IsBlocked = false,
