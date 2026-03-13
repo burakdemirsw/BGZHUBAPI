@@ -39,16 +39,6 @@ public class MessagesController : ControllerBase
     }
 
     /// <summary>
-    /// Uygulamaya ait mesajları getirir.
-    /// </summary>
-    [HttpGet("by-application/{IntegrationId:guid}")]
-    public async Task<IActionResult> GetByApplicationIdAsync(Guid IntegrationId)
-    {
-        var data = await _messageService.GetByApplicationIdAsync(IntegrationId);
-        return Ok(ApiResponse<List<MessageResponse>>.Success(data));
-    }
-
-    /// <summary>
     /// Atanan kullanıcıya ait mesajları getirir.
     /// </summary>
     [HttpGet("by-assigned-user/{assignedUserId:guid}")]

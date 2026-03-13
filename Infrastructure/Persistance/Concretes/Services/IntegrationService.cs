@@ -13,18 +13,18 @@ namespace Persistance.Concretes.Services
 {
     public class IntegrationService : IIntegrationService
     {
-        private readonly IIntegrationRepository _applicationRepository;
-        private readonly IIntegrationUserRepository _applicationUserRepository;
-        private readonly IIntegrationPropertyRepository _applicationPropertyRepository;
+        private readonly IIntegrationRepository _integrationRepository;
+        private readonly IIntegrationUserRepository _integrationUserRepository;
+        private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
 
         public IntegrationService(
             IIntegrationRepository IntegrationRepository,
             IIntegrationUserRepository IntegrationUserRepository,
             IIntegrationPropertyRepository IntegrationPropertyRepository)
         {
-            _applicationRepository = IntegrationRepository;
-            _applicationUserRepository = IntegrationUserRepository;
-            _applicationPropertyRepository = IntegrationPropertyRepository;
+            _integrationRepository = IntegrationRepository;
+            _integrationUserRepository = IntegrationUserRepository;
+            _integrationPropertyRepository = IntegrationPropertyRepository;
         }
 
         // ══════════════════════════════════════
@@ -33,13 +33,13 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<IntegrationResponse>> GetAllIntegrationsAsync()
         {
-            var items = await _applicationRepository.GetAll(tracking: false).ToListAsync();
+            var items = await _integrationRepository.GetAll(tracking: false).ToListAsync();
             return items.Select(a => MapToIntegrationResponse(a)).ToList();
         }
 
         public async Task<IntegrationResponse> GetIntegrationByIdAsync(Guid id)
         {
-            var app = await _applicationRepository.GetByIdAsync(id);
+            var app = await _integrationRepository.GetByIdAsync(id);
             if (app is null)
                 throw AppErrors.ApplicationNotFound;
 
@@ -56,33 +56,33 @@ namespace Persistance.Concretes.Services
                 UpdatedDate = DateTime.UtcNow
             };
 
-            await _applicationRepository.AddAsync(app);
-            await _applicationRepository.SaveChangesAsync();
+            await _integrationRepository.AddAsync(app);
+            await _integrationRepository.SaveChangesAsync();
 
             return MapToIntegrationResponse(app);
         }
 
         public async Task UpdateIntegrationAsync(Guid id, UpdateIntegrationRequest request)
         {
-            var app = await _applicationRepository.GetByIdAsync(id);
+            var app = await _integrationRepository.GetByIdAsync(id);
             if (app is null)
                 throw AppErrors.ApplicationNotFound;
 
             app.IntegrationDescription = request.IntegrationDescription;
             app.UpdatedDate = DateTime.UtcNow;
 
-            _applicationRepository.Update(app);
-            await _applicationRepository.SaveChangesAsync();
+            _integrationRepository.Update(app);
+            await _integrationRepository.SaveChangesAsync();
         }
 
         public async Task DeleteIntegrationAsync(Guid id)
         {
-            var app = await _applicationRepository.GetByIdAsync(id);
+            var app = await _integrationRepository.GetByIdAsync(id);
             if (app is null)
                 throw AppErrors.ApplicationNotFound;
 
-            _applicationRepository.Remove(app);
-            await _applicationRepository.SaveChangesAsync();
+            _integrationRepository.Remove(app);
+            await _integrationRepository.SaveChangesAsync();
         }
 
         // ══════════════════════════════════════
@@ -91,13 +91,13 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<IntegrationUserResponse>> GetAllIntegrationUsersAsync()
         {
-            var items = await _applicationUserRepository.GetAll(tracking: false).ToListAsync();
+            var items = await _integrationUserRepository.GetAll(tracking: false).ToListAsync();
             return items.Select(au => MapToIntegrationUserResponse(au)).ToList();
         }
 
         public async Task<IntegrationUserResponse> GetIntegrationUserByIdAsync(Guid id)
         {
-            var au = await _applicationUserRepository.GetByIdAsync(id);
+            var au = await _integrationUserRepository.GetByIdAsync(id);
             if (au is null)
                 throw AppErrors.ApplicationUserNotFound;
 
@@ -106,7 +106,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<IntegrationUserResponse>> GetIntegrationUsersByIntegrationIdAsync(Guid IntegrationId)
         {
-            var items = await _applicationUserRepository
+            var items = await _integrationUserRepository
                 .GetWhere(au => au.IntegrationId == IntegrationId, tracking: false)
                 .ToListAsync();
             return items.Select(au => MapToIntegrationUserResponse(au)).ToList();
@@ -114,7 +114,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<IntegrationUserResponse>> GetIntegrationUsersByUserIdAsync(Guid userId)
         {
-            var items = await _applicationUserRepository
+            var items = await _integrationUserRepository
                 .GetWhere(au => au.UserId == userId, tracking: false)
                 .ToListAsync();
             return items.Select(au => MapToIntegrationUserResponse(au)).ToList();
@@ -125,21 +125,21 @@ namespace Persistance.Concretes.Services
             var au = new IntegrationUser
             {
                 Id = Guid.NewGuid(),
-UserId = request.UserId,
+                UserId = request.UserId,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
 
-            await _applicationUserRepository.AddAsync(au);
-            await _applicationUserRepository.SaveChangesAsync();
+            await _integrationUserRepository.AddAsync(au);
+            await _integrationUserRepository.SaveChangesAsync();
 
             return MapToIntegrationUserResponse(au);
         }
 
         public async Task UpdateIntegrationUserAsync(Guid id, UpdateIntegrationUserRequest request)
         {
-            var au = await _applicationUserRepository.GetByIdAsync(id);
+            var au = await _integrationUserRepository.GetByIdAsync(id);
             if (au is null)
                 throw AppErrors.ApplicationUserNotFound;
 
@@ -148,18 +148,18 @@ UserId = request.UserId,
             au.IsBlocked = request.IsBlocked;
             au.UpdatedDate = DateTime.UtcNow;
 
-            _applicationUserRepository.Update(au);
-            await _applicationUserRepository.SaveChangesAsync();
+            _integrationUserRepository.Update(au);
+            await _integrationUserRepository.SaveChangesAsync();
         }
 
         public async Task DeleteIntegrationUserAsync(Guid id)
         {
-            var au = await _applicationUserRepository.GetByIdAsync(id);
+            var au = await _integrationUserRepository.GetByIdAsync(id);
             if (au is null)
                 throw AppErrors.ApplicationUserNotFound;
 
-            _applicationUserRepository.Remove(au);
-            await _applicationUserRepository.SaveChangesAsync();
+            _integrationUserRepository.Remove(au);
+            await _integrationUserRepository.SaveChangesAsync();
         }
 
         // ══════════════════════════════════════
@@ -168,13 +168,13 @@ UserId = request.UserId,
 
         public async Task<List<IntegrationPropertyResponse>> GetAllIntegrationPropertiesAsync()
         {
-            var items = await _applicationPropertyRepository.GetAll(tracking: false).ToListAsync();
+            var items = await _integrationPropertyRepository.GetAll(tracking: false).ToListAsync();
             return items.Select(ap => MapToIntegrationPropertyResponse(ap)).ToList();
         }
 
         public async Task<IntegrationPropertyResponse> GetIntegrationPropertyByIdAsync(Guid id)
         {
-            var ap = await _applicationPropertyRepository.GetByIdAsync(id);
+            var ap = await _integrationPropertyRepository.GetByIdAsync(id);
             if (ap is null)
                 throw AppErrors.ApplicationPropertyNotFound;
 
@@ -183,7 +183,7 @@ UserId = request.UserId,
 
         public async Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByIntegrationIdAsync(Guid IntegrationId)
         {
-            var items = await _applicationPropertyRepository
+            var items = await _integrationPropertyRepository
                 .GetWhere(ap => ap.IntegrationId == IntegrationId, tracking: false)
                 .ToListAsync();
             return items.Select(ap => MapToIntegrationPropertyResponse(ap)).ToList();
@@ -191,7 +191,7 @@ UserId = request.UserId,
 
         public async Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByUserIdAsync(Guid userId)
         {
-            var items = await _applicationPropertyRepository
+            var items = await _integrationPropertyRepository
                 .GetWhere(ap => ap.UserId == userId, tracking: false)
                 .ToListAsync();
             return items.Select(ap => MapToIntegrationPropertyResponse(ap)).ToList();
@@ -210,15 +210,15 @@ UserId = request.UserId,
                 UpdatedDate = DateTime.UtcNow
             };
 
-            await _applicationPropertyRepository.AddAsync(ap);
-            await _applicationPropertyRepository.SaveChangesAsync();
+            await _integrationPropertyRepository.AddAsync(ap);
+            await _integrationPropertyRepository.SaveChangesAsync();
 
             return MapToIntegrationPropertyResponse(ap);
         }
 
         public async Task UpdateIntegrationPropertyAsync(Guid id, UpdateIntegrationPropertyRequest request)
         {
-            var ap = await _applicationPropertyRepository.GetByIdAsync(id);
+            var ap = await _integrationPropertyRepository.GetByIdAsync(id);
             if (ap is null)
                 throw AppErrors.ApplicationPropertyNotFound;
 
@@ -229,18 +229,18 @@ UserId = request.UserId,
             ap.IsBlocked = request.IsBlocked;
             ap.UpdatedDate = DateTime.UtcNow;
 
-            _applicationPropertyRepository.Update(ap);
-            await _applicationPropertyRepository.SaveChangesAsync();
+            _integrationPropertyRepository.Update(ap);
+            await _integrationPropertyRepository.SaveChangesAsync();
         }
 
         public async Task DeleteIntegrationPropertyAsync(Guid id)
         {
-            var ap = await _applicationPropertyRepository.GetByIdAsync(id);
+            var ap = await _integrationPropertyRepository.GetByIdAsync(id);
             if (ap is null)
                 throw AppErrors.ApplicationPropertyNotFound;
 
-            _applicationPropertyRepository.Remove(ap);
-            await _applicationPropertyRepository.SaveChangesAsync();
+            _integrationPropertyRepository.Remove(ap);
+            await _integrationPropertyRepository.SaveChangesAsync();
         }
 
         // ══════════════════════════════════════

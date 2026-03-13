@@ -10,7 +10,7 @@ namespace Persistance.Context
         {
         }
 
-        public DbSet<IntegrationEntity> Applications { get; set; }
+        public DbSet<IntegrationEntity> Integrations { get; set; }
         public DbSet<IntegrationUser> IntegrationUsers { get; set; }
         public DbSet<IntegrationProperty> IntegrationProperties { get; set; }
         public DbSet<City> Cities { get; set; }
@@ -57,7 +57,7 @@ namespace Persistance.Context
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
             modelBuilder.Entity<AppLog>().HasKey(l => l.Id);
 
-            modelBuilder.Entity<IntegrationEntity>().ToTable("Applications");
+            modelBuilder.Entity<IntegrationEntity>().ToTable("Integrations");
             modelBuilder.Entity<IntegrationUser>().ToTable("IntegrationUsers");
             modelBuilder.Entity<IntegrationProperty>().ToTable("IntegrationProperties");
             modelBuilder.Entity<City>().ToTable("Cities");

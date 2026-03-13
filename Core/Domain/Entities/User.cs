@@ -17,7 +17,7 @@ namespace Domain.Entities
         public string Gender { get; set; }
         public bool IsBlocked { get; set; }
 
-        public virtual ICollection<IntegrationUser> ApplicationUsers { get; set; }
+        public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; }
         public virtual ICollection<RoleUser> RoleUsers { get; set; }
         public virtual ICollection<Notification> Notifications { get; set; }
         public virtual ICollection<UserCompany> UserCompanies { get; set; }

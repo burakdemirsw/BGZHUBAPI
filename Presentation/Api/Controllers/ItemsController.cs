@@ -39,16 +39,6 @@ public class ItemsController : ControllerBase
     }
 
     /// <summary>
-    /// Uygulamaya ait ürünleri getirir.
-    /// </summary>
-    [HttpGet("by-application/{IntegrationId:guid}")]
-    public async Task<IActionResult> GetByApplicationIdAsync(Guid IntegrationId)
-    {
-        var data = await _itemService.GetByApplicationIdAsync(IntegrationId);
-        return Ok(ApiResponse<List<ItemResponse>>.Success(data));
-    }
-
-    /// <summary>
     /// Yeni ürün oluşturur.
     /// </summary>
     [HttpPost]
