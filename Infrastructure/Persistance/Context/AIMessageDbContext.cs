@@ -45,6 +45,8 @@ namespace Persistance.Context
         public DbSet<SocialMediaAccountProperty> SocialMediaAccountProperties { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<AiAssistant> AiAssistants { get; set; }
+        public DbSet<AiKnowledge> AiKnowledge { get; set; }
+        public DbSet<AiMessage> AiMessages { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -87,6 +89,8 @@ namespace Persistance.Context
             modelBuilder.Entity<SocialMediaAccountProperty>().ToTable("SocialMediaAccountsProperties");
             modelBuilder.Entity<Message>().ToTable("Messages");
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
+            modelBuilder.Entity<AiKnowledge>().ToTable("AiKnowledge");
+            modelBuilder.Entity<AiMessage>().ToTable("AiMessages");
 
             // ApplicationUser relationships
             modelBuilder.Entity<ApplicationUser>()
@@ -240,6 +244,43 @@ namespace Persistance.Context
             modelBuilder.Entity<AiAssistant>()
                 .HasIndex(a => new { a.UserId, a.IsActive })
                 .HasDatabaseName("IDX_AiAssistants_UserId_IsActive");
+
+            // AiKnowledge -> AiAssistant
+            modelBuilder.Entity<AiKnowledge>()
+                .HasOne(k => k.Assistant)
+                .WithMany()
+                .HasForeignKey(k => k.AssistantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiMessage -> Application
+            modelBuilder.Entity<AiMessage>()
+                .HasOne(m => m.Application)
+                .WithMany()
+                .HasForeignKey(m => m.ApplicationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiMessage -> User
+            modelBuilder.Entity<AiMessage>()
+                .HasOne(m => m.User)
+                .WithMany()
+                .HasForeignKey(m => m.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiMessage -> AiAssistant
+            modelBuilder.Entity<AiMessage>()
+                .HasOne(m => m.Assistant)
+                .WithMany()
+                .HasForeignKey(m => m.AssistantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiMessage indexes
+            modelBuilder.Entity<AiMessage>()
+                .HasIndex(m => new { m.UserId, m.CreatedDate })
+                .HasDatabaseName("IDX_AiMessages_UserId_CreatedDate");
+
+            modelBuilder.Entity<AiMessage>()
+                .HasIndex(m => m.ConversationId)
+                .HasDatabaseName("IDX_AiMessages_ConversationId");
 
             // City -> Country
             modelBuilder.Entity<City>()
