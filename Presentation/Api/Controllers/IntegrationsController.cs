@@ -11,158 +11,215 @@ namespace Api.Controllers;
 [Route("api/[controller]")]
 public class IntegrationsController : ControllerBase
 {
-    private readonly IIntegrationService _appService;
+    private readonly IIntegrationService _integrationService;
 
-    public IntegrationsController(IIntegrationService IntegrationService)
+    public IntegrationsController(IIntegrationService integrationService)
     {
-        _appService = IntegrationService;
+        _integrationService = integrationService;
     }
 
     // ══════════════════════════════════════
-    //  APPLICATION
+    //  INTEGRATION
     // ══════════════════════════════════════
 
-    [HttpGet("applications")]
-    public async Task<IActionResult> GetAllApplicationsAsync()
+    /// <summary>
+    /// Tüm integration'ları getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
     {
-        var data = await _appService.GetAllApplicationsAsync();
-        return Ok(ApiResponse<List<ApplicationResponse>>.Success(data));
+        var data = await _integrationService.GetAllIntegrationsAsync();
+        return Ok(ApiResponse<List<IntegrationResponse>>.Success(data));
     }
 
-    [HttpGet("applications/{id:guid}")]
-    public async Task<IActionResult> GetApplicationByIdAsync(Guid id)
+    /// <summary>
+    /// Id'ye göre integration getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
     {
-        var data = await _appService.GetApplicationByIdAsync(id);
-        return Ok(ApiResponse<ApplicationResponse>.Success(data));
+        var data = await _integrationService.GetIntegrationByIdAsync(id);
+        return Ok(ApiResponse<IntegrationResponse>.Success(data));
     }
 
-    [HttpPost("applications")]
-    public async Task<IActionResult> CreateApplicationAsync([FromBody] CreateApplicationRequest request)
+    /// <summary>
+    /// Yeni integration oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateIntegrationRequest request)
     {
-        var data = await _appService.CreateApplicationAsync(request);
-        var response = ApiResponse<ApplicationResponse>.Created(data);
-        return CreatedAtAction("GetApplicationById", new { id = data.Id }, response);
+        var data = await _integrationService.CreateIntegrationAsync(request);
+        var response = ApiResponse<IntegrationResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
 
-    [HttpPost("update/applications/{id:guid}")]
-    public async Task<IActionResult> UpdateApplicationAsync(Guid id, [FromBody] UpdateApplicationRequest request)
+    /// <summary>
+    /// Integration günceller.
+    /// </summary>
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateIntegrationRequest request)
     {
-        await _appService.UpdateApplicationAsync(id, request);
-        return Ok(ApiResponse<object>.NoContent("Uygulama başarıyla güncellendi."));
+        await _integrationService.UpdateIntegrationAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Integration başarıyla güncellendi."));
     }
 
-    [HttpPost("delete/applications/{id:guid}")]
-    public async Task<IActionResult> DeleteApplicationAsync(Guid id)
+    /// <summary>
+    /// Integration siler.
+    /// </summary>
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
     {
-        await _appService.DeleteApplicationAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Uygulama başarıyla silindi."));
+        await _integrationService.DeleteIntegrationAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Integration başarıyla silindi."));
     }
 
     // ══════════════════════════════════════
-    //  APPLICATION USER
+    //  INTEGRATION USER
     // ══════════════════════════════════════
 
+    /// <summary>
+    /// Tüm integration user'ları getirir.
+    /// </summary>
     [HttpGet("users")]
-    public async Task<IActionResult> GetAllApplicationUsersAsync()
+    public async Task<IActionResult> GetAllUsersAsync()
     {
-        var data = await _appService.GetAllApplicationUsersAsync();
-        return Ok(ApiResponse<List<ApplicationUserResponse>>.Success(data));
+        var data = await _integrationService.GetAllIntegrationUsersAsync();
+        return Ok(ApiResponse<List<IntegrationUserResponse>>.Success(data));
     }
 
+    /// <summary>
+    /// Id'ye göre integration user getirir.
+    /// </summary>
     [HttpGet("users/{id:guid}")]
-    public async Task<IActionResult> GetApplicationUserByIdAsync(Guid id)
+    public async Task<IActionResult> GetUserByIdAsync(Guid id)
     {
-        var data = await _appService.GetApplicationUserByIdAsync(id);
-        return Ok(ApiResponse<ApplicationUserResponse>.Success(data));
+        var data = await _integrationService.GetIntegrationUserByIdAsync(id);
+        return Ok(ApiResponse<IntegrationUserResponse>.Success(data));
     }
 
-    [HttpGet("applications/{IntegrationId:guid}/users")]
-    public async Task<IActionResult> GetApplicationUsersByApplicationIdAsync(Guid IntegrationId)
+    /// <summary>
+    /// Integration'a göre user'ları getirir.
+    /// </summary>
+    [HttpGet("{integrationId:guid}/users")]
+    public async Task<IActionResult> GetUsersByIntegrationIdAsync(Guid integrationId)
     {
-        var data = await _appService.GetApplicationUsersByApplicationIdAsync(IntegrationId);
-        return Ok(ApiResponse<List<ApplicationUserResponse>>.Success(data));
+        var data = await _integrationService.GetIntegrationUsersByIntegrationIdAsync(integrationId);
+        return Ok(ApiResponse<List<IntegrationUserResponse>>.Success(data));
     }
 
+    /// <summary>
+    /// User'a göre integration user'ları getirir.
+    /// </summary>
     [HttpGet("users/by-user/{userId:guid}")]
-    public async Task<IActionResult> GetApplicationUsersByUserIdAsync(Guid userId)
+    public async Task<IActionResult> GetUsersByUserIdAsync(Guid userId)
     {
-        var data = await _appService.GetApplicationUsersByUserIdAsync(userId);
-        return Ok(ApiResponse<List<ApplicationUserResponse>>.Success(data));
+        var data = await _integrationService.GetIntegrationUsersByUserIdAsync(userId);
+        return Ok(ApiResponse<List<IntegrationUserResponse>>.Success(data));
     }
 
+    /// <summary>
+    /// Yeni integration user oluşturur.
+    /// </summary>
     [HttpPost("users")]
-    public async Task<IActionResult> CreateApplicationUserAsync([FromBody] CreateApplicationUserRequest request)
+    public async Task<IActionResult> CreateUserAsync([FromBody] CreateIntegrationUserRequest request)
     {
-        var data = await _appService.CreateApplicationUserAsync(request);
-        var response = ApiResponse<ApplicationUserResponse>.Created(data);
-        return CreatedAtAction("GetApplicationUserById", new { id = data.Id }, response);
+        var data = await _integrationService.CreateIntegrationUserAsync(request);
+        var response = ApiResponse<IntegrationUserResponse>.Created(data);
+        return CreatedAtAction("GetUserById", new { id = data.Id }, response);
     }
 
+    /// <summary>
+    /// Integration user günceller.
+    /// </summary>
     [HttpPost("update/users/{id:guid}")]
-    public async Task<IActionResult> UpdateApplicationUserAsync(Guid id, [FromBody] UpdateApplicationUserRequest request)
+    public async Task<IActionResult> UpdateUserAsync(Guid id, [FromBody] UpdateIntegrationUserRequest request)
     {
-        await _appService.UpdateApplicationUserAsync(id, request);
-        return Ok(ApiResponse<object>.NoContent("Uygulama-Kullanıcı ilişkisi başarıyla güncellendi."));
+        await _integrationService.UpdateIntegrationUserAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Integration user başarıyla güncellendi."));
     }
 
+    /// <summary>
+    /// Integration user siler.
+    /// </summary>
     [HttpPost("delete/users/{id:guid}")]
-    public async Task<IActionResult> DeleteApplicationUserAsync(Guid id)
+    public async Task<IActionResult> DeleteUserAsync(Guid id)
     {
-        await _appService.DeleteApplicationUserAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Uygulama-Kullanıcı ilişkisi başarıyla silindi."));
+        await _integrationService.DeleteIntegrationUserAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Integration user başarıyla silindi."));
     }
 
     // ══════════════════════════════════════
-    //  APPLICATION PROPERTY
+    //  INTEGRATION PROPERTY
     // ══════════════════════════════════════
 
+    /// <summary>
+    /// Tüm integration property'leri getirir.
+    /// </summary>
     [HttpGet("properties")]
-    public async Task<IActionResult> GetAllApplicationPropertiesAsync()
+    public async Task<IActionResult> GetAllPropertiesAsync()
     {
-        var data = await _appService.GetAllApplicationPropertiesAsync();
-        return Ok(ApiResponse<List<ApplicationPropertyResponse>>.Success(data));
+        var data = await _integrationService.GetAllIntegrationPropertiesAsync();
+        return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
     }
 
+    /// <summary>
+    /// Id'ye göre integration property getirir.
+    /// </summary>
     [HttpGet("properties/{id:guid}")]
-    public async Task<IActionResult> GetApplicationPropertyByIdAsync(Guid id)
+    public async Task<IActionResult> GetPropertyByIdAsync(Guid id)
     {
-        var data = await _appService.GetApplicationPropertyByIdAsync(id);
-        return Ok(ApiResponse<ApplicationPropertyResponse>.Success(data));
+        var data = await _integrationService.GetIntegrationPropertyByIdAsync(id);
+        return Ok(ApiResponse<IntegrationPropertyResponse>.Success(data));
     }
 
-    [HttpGet("applications/{IntegrationId:guid}/properties")]
-    public async Task<IActionResult> GetApplicationPropertiesByApplicationIdAsync(Guid IntegrationId)
+    /// <summary>
+    /// Integration'a göre property'leri getirir.
+    /// </summary>
+    [HttpGet("{integrationId:guid}/properties")]
+    public async Task<IActionResult> GetPropertiesByIntegrationIdAsync(Guid integrationId)
     {
-        var data = await _appService.GetApplicationPropertiesByApplicationIdAsync(IntegrationId);
-        return Ok(ApiResponse<List<ApplicationPropertyResponse>>.Success(data));
+        var data = await _integrationService.GetIntegrationPropertiesByIntegrationIdAsync(integrationId);
+        return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
     }
 
+    /// <summary>
+    /// User'a göre integration property'leri getirir.
+    /// </summary>
     [HttpGet("properties/by-user/{userId:guid}")]
-    public async Task<IActionResult> GetApplicationPropertiesByUserIdAsync(Guid userId)
+    public async Task<IActionResult> GetPropertiesByUserIdAsync(Guid userId)
     {
-        var data = await _appService.GetApplicationPropertiesByUserIdAsync(userId);
-        return Ok(ApiResponse<List<ApplicationPropertyResponse>>.Success(data));
+        var data = await _integrationService.GetIntegrationPropertiesByUserIdAsync(userId);
+        return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
     }
 
+    /// <summary>
+    /// Yeni integration property oluşturur.
+    /// </summary>
     [HttpPost("properties")]
-    public async Task<IActionResult> CreateApplicationPropertyAsync([FromBody] CreateApplicationPropertyRequest request)
+    public async Task<IActionResult> CreatePropertyAsync([FromBody] CreateIntegrationPropertyRequest request)
     {
-        var data = await _appService.CreateApplicationPropertyAsync(request);
-        var response = ApiResponse<ApplicationPropertyResponse>.Created(data);
-        return CreatedAtAction("GetApplicationPropertyById", new { id = data.Id }, response);
+        var data = await _integrationService.CreateIntegrationPropertyAsync(request);
+        var response = ApiResponse<IntegrationPropertyResponse>.Created(data);
+        return CreatedAtAction("GetPropertyById", new { id = data.Id }, response);
     }
 
+    /// <summary>
+    /// Integration property günceller.
+    /// </summary>
     [HttpPost("update/properties/{id:guid}")]
-    public async Task<IActionResult> UpdateApplicationPropertyAsync(Guid id, [FromBody] UpdateApplicationPropertyRequest request)
+    public async Task<IActionResult> UpdatePropertyAsync(Guid id, [FromBody] UpdateIntegrationPropertyRequest request)
     {
-        await _appService.UpdateApplicationPropertyAsync(id, request);
-        return Ok(ApiResponse<object>.NoContent("Uygulama özelliği başarıyla güncellendi."));
+        await _integrationService.UpdateIntegrationPropertyAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Integration property başarıyla güncellendi."));
     }
 
+    /// <summary>
+    /// Integration property siler.
+    /// </summary>
     [HttpPost("delete/properties/{id:guid}")]
-    public async Task<IActionResult> DeleteApplicationPropertyAsync(Guid id)
+    public async Task<IActionResult> DeletePropertyAsync(Guid id)
     {
-        await _appService.DeleteApplicationPropertyAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Uygulama özelliği başarıyla silindi."));
+        await _integrationService.DeleteIntegrationPropertyAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Integration property başarıyla silindi."));
     }
 }

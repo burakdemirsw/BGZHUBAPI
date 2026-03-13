@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Application.DTOs.Integration;
 using Application.Repositories;
 using Application.Services;
+using Domain.Entities;
 using Domain.Exceptions;
 
 namespace Persistance.Concretes.Services

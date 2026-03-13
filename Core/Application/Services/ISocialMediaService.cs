@@ -33,5 +33,14 @@ namespace Application.Services
         Task<SocialMediaAccountPropertyResponse> CreatePropertyAsync(CreateSocialMediaAccountPropertyRequest request);
         Task UpdatePropertyAsync(Guid id, UpdateSocialMediaAccountPropertyRequest request);
         Task DeletePropertyAsync(Guid id);
+
+        // UserSocialMediaAccount
+        Task<List<UserSocialMediaAccountResponse>> GetAllUserAccountsAsync();
+        Task<UserSocialMediaAccountResponse> GetUserAccountByIdAsync(Guid id);
+        Task<List<UserSocialMediaAccountResponse>> GetUserAccountsByUserIdAsync(Guid userId);
+        Task<List<UserSocialMediaAccountResponse>> GetUserAccountsByAccountIdAsync(Guid accountId);
+        Task<UserSocialMediaAccountResponse> CreateUserAccountAsync(CreateUserSocialMediaAccountRequest request);
+        Task UpdateUserAccountAsync(Guid id, UpdateUserSocialMediaAccountRequest request);
+        Task DeleteUserAccountAsync(Guid id);
     }
 }

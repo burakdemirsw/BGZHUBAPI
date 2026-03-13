@@ -16,15 +16,18 @@ namespace Persistance.Concretes.Services
         private readonly ISocialMediaAccountRepository _accountRepository;
         private readonly ISocialMediaAccountDescriptionRepository _descriptionRepository;
         private readonly ISocialMediaAccountPropertyRepository _propertyRepository;
+        private readonly IUserSocialMediaAccountRepository _userAccountRepository;
 
         public SocialMediaService(
             ISocialMediaAccountRepository accountRepository,
             ISocialMediaAccountDescriptionRepository descriptionRepository,
-            ISocialMediaAccountPropertyRepository propertyRepository)
+            ISocialMediaAccountPropertyRepository propertyRepository,
+            IUserSocialMediaAccountRepository userAccountRepository)
         {
             _accountRepository = accountRepository;
             _descriptionRepository = descriptionRepository;
             _propertyRepository = propertyRepository;
+            _userAccountRepository = userAccountRepository;
         }
 
         // ══════════════════════════════════════

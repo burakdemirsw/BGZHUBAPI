@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Domain.Entities;
-using ApplicationEntity = Domain.Entities.Application;
+using IntegrationEntity = Domain.Entities.Integration;
 
 namespace Persistance.Context
 {
@@ -10,7 +10,7 @@ namespace Persistance.Context
         {
         }
 
-        public DbSet<ApplicationEntity> Applications { get; set; }
+        public DbSet<IntegrationEntity> Applications { get; set; }
         public DbSet<IntegrationUser> IntegrationUsers { get; set; }
         public DbSet<IntegrationProperty> IntegrationProperties { get; set; }
         public DbSet<City> Cities { get; set; }
@@ -56,7 +56,7 @@ namespace Persistance.Context
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
             modelBuilder.Entity<AppLog>().HasKey(l => l.Id);
 
-            modelBuilder.Entity<ApplicationEntity>().ToTable("Applications");
+            modelBuilder.Entity<IntegrationEntity>().ToTable("Applications");
             modelBuilder.Entity<IntegrationUser>().ToTable("IntegrationUsers");
             modelBuilder.Entity<IntegrationProperty>().ToTable("IntegrationProperties");
             modelBuilder.Entity<City>().ToTable("Cities");
