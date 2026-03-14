@@ -22,12 +22,15 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> LoginAsync([FromBody] LoginRequest request)
     {
-        var token = await _authService.LoginAsync(request.Email, request.Password);
+        var (token, user) = await _authService.LoginAsync(request.Email, request.Password);
 
         var data = new AuthResponse(
             token.AccessToken,
             token.RefreshToken,
-            token.Expiration);
+            token.Expiration,
+            user.Name,
+            user.LastName,
+            user.LastLoginDate);
 
         return Ok(ApiResponse<AuthResponse>.Success(data, "Giriş başarılı."));
     }
@@ -45,12 +48,15 @@ public class AuthController : ControllerBase
             Email = request.Email
         };
 
-        var token = await _authService.RegisterAsync(user, request.Password);
+        var (token, registeredUser) = await _authService.RegisterAsync(user, request.Password);
 
         var data = new AuthResponse(
             token.AccessToken,
             token.RefreshToken,
-            token.Expiration);
+            token.Expiration,
+            registeredUser.Name,
+            registeredUser.LastName,
+            registeredUser.LastLoginDate);
 
         return Ok(ApiResponse<AuthResponse>.Created(data, "Kayıt başarılı."));
     }
@@ -61,12 +67,15 @@ public class AuthController : ControllerBase
     [HttpPost("refresh-token")]
     public async Task<IActionResult> RefreshTokenAsync([FromBody] RefreshTokenRequest request)
     {
-        var token = await _authService.RefreshTokenLoginAsync(request.RefreshToken);
+        var (token, user) = await _authService.RefreshTokenLoginAsync(request.RefreshToken);
 
         var data = new AuthResponse(
             token.AccessToken,
             token.RefreshToken,
-            token.Expiration);
+            token.Expiration,
+            user.Name,
+            user.LastName,
+            user.LastLoginDate);
 
         return Ok(ApiResponse<AuthResponse>.Success(data, "Token yenilendi."));
     }

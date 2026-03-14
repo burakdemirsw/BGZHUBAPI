@@ -33,7 +33,7 @@ public class AuthService : IAuthService
     /// <summary>
     /// E-posta ve şifre ile giriş yapar, AccessToken ve RefreshToken döner.
     /// </summary>
-    public async Task<Token> LoginAsync(string email, string password)
+    public async Task<(Token token, User user)> LoginAsync(string email, string password)
     {
         var user = await _userRepository.GetSingleAsync(u => u.Email == email, tracking: true);
         if (user is null)
@@ -53,13 +53,13 @@ public class AuthService : IAuthService
         _userRepository.Update(user);
         await _userRepository.SaveChangesAsync();
 
-        return token;
+        return (token, user);
     }
 
     /// <summary>
     /// Yeni kullanıcı kaydı yapar, AccessToken ve RefreshToken döner.
     /// </summary>
-    public async Task<Token> RegisterAsync(User user, string password)
+    public async Task<(Token token, User user)> RegisterAsync(User user, string password)
     {
         var existingUser = await _userRepository.GetSingleAsync(u => u.Email == user.Email, tracking: false);
         if (existingUser is not null)
@@ -84,13 +84,13 @@ public class AuthService : IAuthService
 
         await SendWelcomeMailAsync(user);
 
-        return token;
+        return (token, user);
     }
 
     /// <summary>
     /// RefreshToken ile yeni AccessToken ve RefreshToken döner.
     /// </summary>
-    public async Task<Token> RefreshTokenLoginAsync(string refreshToken)
+    public async Task<(Token token, User user)> RefreshTokenLoginAsync(string refreshToken)
     {
         var user = await _userRepository.GetSingleAsync(u => u.RefreshToken == refreshToken, tracking: true);
         if (user is null || user.RefreshTokenEndDate <= DateTime.UtcNow)
@@ -102,7 +102,7 @@ public class AuthService : IAuthService
         _userRepository.Update(user);
         await _userRepository.SaveChangesAsync();
 
-        return token;
+        return (token, user);
     }
 
     private async Task UpdateRefreshTokenAsync(User user, Token token)

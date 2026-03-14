@@ -15,6 +15,7 @@ namespace Application.Services
         Task<List<RoleUserResponse>> GetByRoleIdAsync(Guid roleId);
         Task<List<RoleUserResponse>> GetByUserIdAsync(Guid userId);
         Task<RoleUserResponse> CreateAsync(CreateRoleUserRequest request);
+        Task<BulkRoleUserResponse> CreateBulkAsync(CreateBulkRoleUserRequest request);
         Task UpdateAsync(Guid id, UpdateRoleUserRequest request);
         Task DeleteAsync(Guid id);
     }

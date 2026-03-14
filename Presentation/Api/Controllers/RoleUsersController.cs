@@ -70,6 +70,29 @@ public class RoleUsersController : ControllerBase
     }
 
     /// <summary>
+    /// Toplu rol-kullanıcı ilişkisi oluşturur.
+    /// </summary>
+    [HttpPost("bulk")]
+    public async Task<IActionResult> CreateBulkAsync([FromBody] CreateBulkRoleUserRequest request)
+    {
+        var data = await _roleUserService.CreateBulkAsync(request);
+
+        if (data.FailedCount > 0 && data.SuccessCount == 0)
+        {
+            return BadRequest(ApiResponse<BulkRoleUserResponse>.Fail("Tüm işlemler başarısız oldu.", 400));
+        }
+
+        if (data.FailedCount > 0)
+        {
+            return Ok(ApiResponse<BulkRoleUserResponse>.Success(data, 
+                $"{data.SuccessCount} kayıt başarılı, {data.FailedCount} kayıt başarısız oldu."));
+        }
+
+        return Ok(ApiResponse<BulkRoleUserResponse>.Created(data, 
+            $"{data.SuccessCount} rol-kullanıcı ilişkisi başarıyla oluşturuldu."));
+    }
+
+    /// <summary>
     /// Mevcut rol-kullanıcı ilişkisini günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]

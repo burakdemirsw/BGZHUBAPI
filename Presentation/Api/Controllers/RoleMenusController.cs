@@ -49,6 +49,26 @@ public class RoleMenusController : ControllerBase
     }
 
     /// <summary>
+    /// Belirli bir kullanıcının tüm rollerine ait menüleri getirir.
+    /// </summary>
+    [HttpGet("by-user/{userId:guid}")]
+    public async Task<IActionResult> GetMenusByUserIdAsync(Guid userId)
+    {
+        var data = await _roleMenuService.GetMenusByUserIdAsync(userId);
+        return Ok(ApiResponse<List<UserMenuResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcının belirli bir URL'ye erişim yetkisi olup olmadığını kontrol eder.
+    /// </summary>
+    [HttpGet("is-authorized/{userId:guid}")]
+    public async Task<IActionResult> IsUserAuthorizedMenuAsync(Guid userId, [FromQuery] string url)
+    {
+        var isAuthorized = await _roleMenuService.IsUserAuthorizedMenuAsync(userId, url);
+        return Ok(ApiResponse<bool>.Success(isAuthorized));
+    }
+
+    /// <summary>
     /// Yeni rol-menü ilişkisi oluşturur.
     /// </summary>
     [HttpPost]
