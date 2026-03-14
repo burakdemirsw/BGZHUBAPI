@@ -51,14 +51,14 @@ public class SocialMediaController : ControllerBase
         return CreatedAtAction(nameof(GetAccountByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPut("accounts/{id:guid}")]
+    [HttpPost("accounts/update/{id:guid}")]
     public async Task<IActionResult> UpdateAccountAsync(Guid id, [FromBody] UpdateSocialMediaAccountRequest request)
     {
         await _socialMediaService.UpdateAccountAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Sosyal medya hesabı başarıyla güncellendi."));
     }
 
-    [HttpDelete("accounts/{id:guid}")]
+    [HttpPost("accounts/delete/{id:guid}")]
     public async Task<IActionResult> DeleteAccountAsync(Guid id)
     {
         await _socialMediaService.DeleteAccountAsync(id);
@@ -98,14 +98,14 @@ public class SocialMediaController : ControllerBase
         return CreatedAtAction(nameof(GetPropertyByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPut("properties/{id:guid}")]
+    [HttpPost("properties/update/{id:guid}")]
     public async Task<IActionResult> UpdatePropertyAsync(Guid id, [FromBody] UpdateSocialMediaAccountPropertyRequest request)
     {
         await _socialMediaService.UpdatePropertyAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Özellik başarıyla güncellendi."));
     }
 
-    [HttpDelete("properties/{id:guid}")]
+    [HttpPost("properties/delete/{id:guid}")]
     public async Task<IActionResult> DeletePropertyAsync(Guid id)
     {
         await _socialMediaService.DeletePropertyAsync(id);
@@ -152,14 +152,14 @@ public class SocialMediaController : ControllerBase
         return CreatedAtAction(nameof(GetUserAccountByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPut("user-accounts/{id:guid}")]
+    [HttpPost("user-accounts/update/{id:guid}")]
     public async Task<IActionResult> UpdateUserAccountAsync(Guid id, [FromBody] UpdateUserSocialMediaAccountRequest request)
     {
         await _socialMediaService.UpdateUserAccountAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("User social media account başarıyla güncellendi."));
     }
 
-    [HttpDelete("user-accounts/{id:guid}")]
+    [HttpPost("user-accounts/delete/{id:guid}")]
     public async Task<IActionResult> DeleteUserAccountAsync(Guid id)
     {
         await _socialMediaService.DeleteUserAccountAsync(id);
