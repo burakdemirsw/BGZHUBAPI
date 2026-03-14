@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Notification;
+using Application.DTOs.NotificationUser;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -17,11 +18,19 @@ namespace Persistance.Concretes.Services
     public class NotificationService : INotificationService
     {
         private readonly INotificationRepository _notificationRepository;
+        private readonly INotificationUserRepository _notificationUserRepository;
 
-        public NotificationService(INotificationRepository notificationRepository)
+        public NotificationService(
+            INotificationRepository notificationRepository,
+            INotificationUserRepository notificationUserRepository)
         {
             _notificationRepository = notificationRepository;
+            _notificationUserRepository = notificationUserRepository;
         }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // Notification CRUD
+        // ══════════════════════════════════════════════════════════════════════
 
         public async Task<List<NotificationResponse>> GetAllAsync()
         {
@@ -38,48 +47,15 @@ namespace Persistance.Concretes.Services
             return MapToResponse(notification);
         }
 
-        public async Task<List<NotificationResponse>> GetByUserIdAsync(Guid userId)
-        {
-            var notifications = await _notificationRepository
-                .GetWhere(n => n.UserId == userId, tracking: false)
-                .OrderByDescending(n => n.CreatedDate)
-                .ToListAsync();
-
-            return notifications.Select(n => MapToResponse(n)).ToList();
-        }
-
-        public async Task<List<NotificationResponse>> GetUnreadByUserIdAsync(Guid userId)
-        {
-            var notifications = await _notificationRepository
-                .GetWhere(n => n.UserId == userId && !n.IsRead && !n.IsBlocked, tracking: false)
-                .OrderByDescending(n => n.CreatedDate)
-                .ToListAsync();
-
-            return notifications.Select(n => MapToResponse(n)).ToList();
-        }
-
-        public async Task<int> GetUnreadCountByUserIdAsync(Guid userId)
-        {
-            var count = await _notificationRepository
-                .GetWhere(n => n.UserId == userId && !n.IsRead && !n.IsBlocked, tracking: false)
-                .CountAsync();
-
-            return count;
-        }
-
         public async Task<NotificationResponse> CreateAsync(CreateNotificationRequest request)
         {
             var notification = new Notification
             {
                 Id = Guid.NewGuid(),
                 NotificationTypeId = request.NotificationTypeId,
-                UserId = request.UserId,
                 Title = request.Title,
                 Message = request.Message,
-                IsRead = false,
                 IsBlocked = false,
-                SentDate = DateTime.UtcNow,
-                ReadDate = null,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -96,47 +72,12 @@ namespace Persistance.Concretes.Services
             if (notification is null)
                 throw AppErrors.NotificationNotFound;
 
-            notification.IsRead = request.IsRead;
+            notification.Title = request.Title;
+            notification.Message = request.Message;
             notification.IsBlocked = request.IsBlocked;
             notification.UpdatedDate = DateTime.UtcNow;
 
-            if (request.IsRead && notification.ReadDate is null)
-            {
-                notification.ReadDate = DateTime.UtcNow;
-            }
-
             _notificationRepository.Update(notification);
-            await _notificationRepository.SaveChangesAsync();
-        }
-
-        public async Task MarkAsReadAsync(Guid id)
-        {
-            var notification = await _notificationRepository.GetByIdAsync(id);
-            if (notification is null)
-                throw AppErrors.NotificationNotFound;
-
-            notification.IsRead = true;
-            notification.ReadDate = DateTime.UtcNow;
-            notification.UpdatedDate = DateTime.UtcNow;
-
-            _notificationRepository.Update(notification);
-            await _notificationRepository.SaveChangesAsync();
-        }
-
-        public async Task MarkAllAsReadByUserIdAsync(Guid userId)
-        {
-            var notifications = await _notificationRepository
-                .GetWhere(n => n.UserId == userId && !n.IsRead, tracking: true)
-                .ToListAsync();
-
-            foreach (var notification in notifications)
-            {
-                notification.IsRead = true;
-                notification.ReadDate = DateTime.UtcNow;
-                notification.UpdatedDate = DateTime.UtcNow;
-                _notificationRepository.Update(notification);
-            }
-
             await _notificationRepository.SaveChangesAsync();
         }
 
@@ -150,20 +91,129 @@ namespace Persistance.Concretes.Services
             await _notificationRepository.SaveChangesAsync();
         }
 
+        // ══════════════════════════════════════════════════════════════════════
+        // NotificationUser İşlemleri
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<List<NotificationUserResponse>> GetByUserIdAsync(Guid userId)
+        {
+            var notificationUsers = await _notificationUserRepository
+                .GetWhere(nu => nu.UserId == userId, tracking: false)
+                .Include(nu => nu.Notification)
+                .OrderByDescending(nu => nu.CreatedDate)
+                .ToListAsync();
+
+            return notificationUsers.Select(nu => MapToNotificationUserResponse(nu)).ToList();
+        }
+
+        public async Task<List<NotificationUserResponse>> GetUnreadByUserIdAsync(Guid userId)
+        {
+            var notificationUsers = await _notificationUserRepository
+                .GetWhere(nu => nu.UserId == userId && !nu.IsRead && !nu.IsBlocked, tracking: false)
+                .Include(nu => nu.Notification)
+                .OrderByDescending(nu => nu.CreatedDate)
+                .ToListAsync();
+
+            return notificationUsers.Select(nu => MapToNotificationUserResponse(nu)).ToList();
+        }
+
+        public async Task<int> GetUnreadCountByUserIdAsync(Guid userId)
+        {
+            var count = await _notificationUserRepository
+                .GetWhere(nu => nu.UserId == userId && !nu.IsRead && !nu.IsBlocked, tracking: false)
+                .CountAsync();
+
+            return count;
+        }
+
+        public async Task SendNotificationToUsersAsync(SendNotificationRequest request)
+        {
+            var notification = await _notificationRepository.GetByIdAsync(request.NotificationId);
+            if (notification is null)
+                throw AppErrors.NotificationNotFound;
+
+            foreach (var userId in request.UserIds)
+            {
+                var notificationUser = new NotificationUser
+                {
+                    Id = Guid.NewGuid(),
+                    NotificationId = request.NotificationId,
+                    UserId = userId,
+                    IsRead = false,
+                    ReadDate = null,
+                    SentDate = DateTime.UtcNow,
+                    IsBlocked = false,
+                    CreatedDate = DateTime.UtcNow,
+                    UpdatedDate = DateTime.UtcNow
+                };
+
+                await _notificationUserRepository.AddAsync(notificationUser);
+            }
+
+            await _notificationUserRepository.SaveChangesAsync();
+        }
+
+        public async Task MarkAsReadAsync(Guid notificationUserId)
+        {
+            var notificationUser = await _notificationUserRepository.GetByIdAsync(notificationUserId);
+            if (notificationUser is null)
+                throw AppErrors.NotificationNotFound;
+
+            notificationUser.IsRead = true;
+            notificationUser.ReadDate = DateTime.UtcNow;
+            notificationUser.UpdatedDate = DateTime.UtcNow;
+
+            _notificationUserRepository.Update(notificationUser);
+            await _notificationUserRepository.SaveChangesAsync();
+        }
+
+        public async Task MarkAllAsReadByUserIdAsync(Guid userId)
+        {
+            var notificationUsers = await _notificationUserRepository
+                .GetWhere(nu => nu.UserId == userId && !nu.IsRead, tracking: true)
+                .ToListAsync();
+
+            foreach (var notificationUser in notificationUsers)
+            {
+                notificationUser.IsRead = true;
+                notificationUser.ReadDate = DateTime.UtcNow;
+                notificationUser.UpdatedDate = DateTime.UtcNow;
+                _notificationUserRepository.Update(notificationUser);
+            }
+
+            await _notificationUserRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // Mapping
+        // ══════════════════════════════════════════════════════════════════════
+
         private static NotificationResponse MapToResponse(Notification n)
         {
             return new NotificationResponse(
                 n.Id,
                 n.NotificationTypeId,
-                n.UserId,
                 n.Title,
                 n.Message,
-                n.IsRead,
                 n.IsBlocked,
-                n.SentDate,
-                n.ReadDate,
                 n.CreatedDate,
                 n.UpdatedDate);
+        }
+
+        private static NotificationUserResponse MapToNotificationUserResponse(NotificationUser nu)
+        {
+            return new NotificationUserResponse(
+                nu.Id,
+                nu.NotificationId,
+                nu.UserId,
+                nu.IsRead,
+                nu.ReadDate,
+                nu.SentDate,
+                nu.IsBlocked,
+                nu.CreatedDate,
+                nu.UpdatedDate,
+                nu.Notification?.Title ?? string.Empty,
+                nu.Notification?.Message ?? string.Empty);
         }
     }
 }

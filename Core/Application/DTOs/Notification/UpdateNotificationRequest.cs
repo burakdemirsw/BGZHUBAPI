@@ -1,5 +1,6 @@
 namespace Application.DTOs.Notification;
 
 public record UpdateNotificationRequest(
-    bool IsRead,
+    string Title,
+    string Message,
     bool IsBlocked);

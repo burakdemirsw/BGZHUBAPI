@@ -66,6 +66,7 @@ namespace Persistance
             services.AddScoped<ICustomerService, CustomerService>();
             services.AddScoped<IConversationService, ConversationService>();
             services.AddScoped<INotificationRepository, NotificationRepository>();
+            services.AddScoped<INotificationUserRepository, NotificationUserRepository>();
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<ILogService, LogService>();
         }

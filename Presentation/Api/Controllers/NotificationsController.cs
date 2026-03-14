@@ -1,4 +1,5 @@
 using Application.DTOs.Notification;
+using Application.DTOs.NotificationUser;
 using Api.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -18,6 +19,10 @@ public class NotificationsController : ControllerBase
         _notificationService = notificationService;
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Notification CRUD
+    // ══════════════════════════════════════════════════════════════════════
+
     /// <summary>
     /// Tüm bildirimleri getirir.
     /// </summary>
@@ -36,36 +41,6 @@ public class NotificationsController : ControllerBase
     {
         var data = await _notificationService.GetByIdAsync(id);
         return Ok(ApiResponse<NotificationResponse>.Success(data));
-    }
-
-    /// <summary>
-    /// Kullanıcıya ait tüm bildirimleri getirir.
-    /// </summary>
-    [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
-    {
-        var data = await _notificationService.GetByUserIdAsync(userId);
-        return Ok(ApiResponse<List<NotificationResponse>>.Success(data));
-    }
-
-    /// <summary>
-    /// Kullanıcıya ait okunmamış bildirimleri getirir.
-    /// </summary>
-    [HttpGet("unread/{userId:guid}")]
-    public async Task<IActionResult> GetUnreadByUserIdAsync(Guid userId)
-    {
-        var data = await _notificationService.GetUnreadByUserIdAsync(userId);
-        return Ok(ApiResponse<List<NotificationResponse>>.Success(data));
-    }
-
-    /// <summary>
-    /// Kullanıcıya ait okunmamış bildirim sayısını getirir.
-    /// </summary>
-    [HttpGet("unread-count/{userId:guid}")]
-    public async Task<IActionResult> GetUnreadCountByUserIdAsync(Guid userId)
-    {
-        var count = await _notificationService.GetUnreadCountByUserIdAsync(userId);
-        return Ok(ApiResponse<int>.Success(count));
     }
 
     /// <summary>
@@ -90,12 +65,66 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
+    /// Bildirimi siler.
+    /// </summary>
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _notificationService.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Bildirim başarıyla silindi."));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // NotificationUser İşlemleri
+    // ══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Kullanıcıya ait tüm bildirimleri getirir.
+    /// </summary>
+    [HttpGet("by-user/{userId:guid}")]
+    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    {
+        var data = await _notificationService.GetByUserIdAsync(userId);
+        return Ok(ApiResponse<List<NotificationUserResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcıya ait okunmamış bildirimleri getirir.
+    /// </summary>
+    [HttpGet("unread/{userId:guid}")]
+    public async Task<IActionResult> GetUnreadByUserIdAsync(Guid userId)
+    {
+        var data = await _notificationService.GetUnreadByUserIdAsync(userId);
+        return Ok(ApiResponse<List<NotificationUserResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcıya ait okunmamış bildirim sayısını getirir.
+    /// </summary>
+    [HttpGet("unread-count/{userId:guid}")]
+    public async Task<IActionResult> GetUnreadCountByUserIdAsync(Guid userId)
+    {
+        var count = await _notificationService.GetUnreadCountByUserIdAsync(userId);
+        return Ok(ApiResponse<int>.Success(count));
+    }
+
+    /// <summary>
+    /// Bildirimi birden fazla kullanıcıya gönderir.
+    /// </summary>
+    [HttpPost("send-to-users")]
+    public async Task<IActionResult> SendNotificationToUsersAsync([FromBody] SendNotificationRequest request)
+    {
+        await _notificationService.SendNotificationToUsersAsync(request);
+        return Ok(ApiResponse<object>.NoContent("Bildirim kullanıcılara gönderildi."));
+    }
+
+    /// <summary>
     /// Bildirimi okundu olarak işaretler.
     /// </summary>
-    [HttpPost("mark-as-read/{id:guid}")]
-    public async Task<IActionResult> MarkAsReadAsync(Guid id)
+    [HttpPost("mark-as-read/{notificationUserId:guid}")]
+    public async Task<IActionResult> MarkAsReadAsync(Guid notificationUserId)
     {
-        await _notificationService.MarkAsReadAsync(id);
+        await _notificationService.MarkAsReadAsync(notificationUserId);
         return Ok(ApiResponse<object>.NoContent("Bildirim okundu olarak işaretlendi."));
     }
 
@@ -107,15 +136,5 @@ public class NotificationsController : ControllerBase
     {
         await _notificationService.MarkAllAsReadByUserIdAsync(userId);
         return Ok(ApiResponse<object>.NoContent("Tüm bildirimler okundu olarak işaretlendi."));
-    }
-
-    /// <summary>
-    /// Bildirimi siler.
-    /// </summary>
-    [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
-    {
-        await _notificationService.DeleteAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Bildirim başarıyla silindi."));
     }
 }

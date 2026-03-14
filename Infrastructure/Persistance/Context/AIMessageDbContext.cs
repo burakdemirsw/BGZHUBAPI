@@ -23,6 +23,7 @@ namespace Persistance.Context
         public DbSet<ItemPriceType> ItemPriceTypes { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<NotificationType> NotificationTypes { get; set; }
+        public DbSet<NotificationUser> NotificationUsers { get; set; }
         public DbSet<RequestCategory> RequestCategories { get; set; }
         public DbSet<RequestPriority> RequestPriorities { get; set; }
         public DbSet<RequestStatus> RequestStatuses { get; set; }
@@ -70,6 +71,7 @@ namespace Persistance.Context
             modelBuilder.Entity<ItemPriceType>().ToTable("ItemPriceTypes");
             modelBuilder.Entity<Notification>().ToTable("Notifications");
             modelBuilder.Entity<NotificationType>().ToTable("NotificationTypes");
+            modelBuilder.Entity<NotificationUser>().ToTable("NotificationUsers");
             modelBuilder.Entity<RequestCategory>().ToTable("RequestCategories");
             modelBuilder.Entity<RequestPriority>().ToTable("RequestPriorities");
             modelBuilder.Entity<RequestStatus>().ToTable("RequestStatuses");
@@ -338,10 +340,17 @@ namespace Persistance.Context
                 .HasForeignKey(n => n.NotificationTypeId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<Notification>()
-                .HasOne(n => n.User)
-                .WithMany(u => u.Notifications)
-                .HasForeignKey(n => n.UserId)
+            // NotificationUser relationships
+            modelBuilder.Entity<NotificationUser>()
+                .HasOne(nu => nu.Notification)
+                .WithMany(n => n.NotificationUsers)
+                .HasForeignKey(nu => nu.NotificationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<NotificationUser>()
+                .HasOne(nu => nu.User)
+                .WithMany()
+                .HasForeignKey(nu => nu.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // Menu self-join (Parent -> Children)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Notification;
+using Application.DTOs.NotificationUser;
 
 namespace Application.Services
 {
@@ -12,13 +13,16 @@ namespace Application.Services
     {
         Task<List<NotificationResponse>> GetAllAsync();
         Task<NotificationResponse> GetByIdAsync(Guid id);
-        Task<List<NotificationResponse>> GetByUserIdAsync(Guid userId);
-        Task<List<NotificationResponse>> GetUnreadByUserIdAsync(Guid userId);
-        Task<int> GetUnreadCountByUserIdAsync(Guid userId);
         Task<NotificationResponse> CreateAsync(CreateNotificationRequest request);
         Task UpdateAsync(Guid id, UpdateNotificationRequest request);
-        Task MarkAsReadAsync(Guid id);
-        Task MarkAllAsReadByUserIdAsync(Guid userId);
         Task DeleteAsync(Guid id);
+
+        // NotificationUser işlemleri
+        Task<List<NotificationUserResponse>> GetByUserIdAsync(Guid userId);
+        Task<List<NotificationUserResponse>> GetUnreadByUserIdAsync(Guid userId);
+        Task<int> GetUnreadCountByUserIdAsync(Guid userId);
+        Task SendNotificationToUsersAsync(SendNotificationRequest request);
+        Task MarkAsReadAsync(Guid notificationUserId);
+        Task MarkAllAsReadByUserIdAsync(Guid userId);
     }
 }
