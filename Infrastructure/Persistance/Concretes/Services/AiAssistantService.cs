@@ -71,7 +71,6 @@ UserId = request.UserId,
                 Slug = request.Slug,
                 Provider = request.Provider,
                 Model = request.Model,
-                SystemPrompt = request.SystemPrompt,
                 Temperature = request.Temperature,
                 TopP = request.TopP,
                 MaxOutputTokens = request.MaxOutputTokens,
@@ -100,7 +99,6 @@ UserId = request.UserId,
             assistant.Slug = request.Slug;
             assistant.Provider = request.Provider;
             assistant.Model = request.Model;
-            assistant.SystemPrompt = request.SystemPrompt;
             assistant.Temperature = request.Temperature;
             assistant.TopP = request.TopP;
             assistant.MaxOutputTokens = request.MaxOutputTokens;
@@ -141,7 +139,7 @@ UserId = request.UserId,
         {
             return new AiAssistantResponse(
                 a.Id, a.UserId, a.Name, a.Slug,
-                a.Provider, a.Model, a.SystemPrompt, a.Temperature, a.TopP,
+                a.Provider, a.Model, a.Temperature, a.TopP,
                 a.MaxOutputTokens, a.Meta, a.IsActive, a.IsVisible, a.IsBlocked,
                 a.CreatedDate, a.UpdatedDate);
         }

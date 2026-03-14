@@ -46,7 +46,7 @@ namespace Persistance.Concretes.Services
         public async Task<List<AiKnowledgeResponse>> GetKnowledgeByAssistantIdAsync(Guid assistantId)
         {
             var items = await _knowledgeRepository
-                .GetWhere(k => k.AssistantId == assistantId, tracking: false)
+                .GetWhere(k => k.AiAssistantId == assistantId, tracking: false)
                 .ToListAsync();
             return items.Select(k => MapToKnowledgeResponse(k)).ToList();
         }
@@ -56,7 +56,7 @@ namespace Persistance.Concretes.Services
             var knowledge = new AiKnowledge
             {
                 Id = Guid.NewGuid(),
-                AssistantId = request.AssistantId,
+                AiAssistantId = request.AssistantId,
                 Prop = request.Prop,
                 Value = request.Value,
                 CreatedDate = DateTime.UtcNow,
@@ -75,7 +75,7 @@ namespace Persistance.Concretes.Services
             if (knowledge is null)
                 throw AppErrors.AiKnowledgeNotFound;
 
-            knowledge.AssistantId = request.AssistantId;
+            knowledge.AiAssistantId = request.AssistantId;
             knowledge.Prop = request.Prop;
             knowledge.Value = request.Value;
             knowledge.UpdatedDate = DateTime.UtcNow;
@@ -221,7 +221,7 @@ UserId = request.UserId,
 
         private static AiKnowledgeResponse MapToKnowledgeResponse(AiKnowledge k)
         {
-            return new AiKnowledgeResponse(k.Id, k.AssistantId, k.Prop, k.Value, k.CreatedDate, k.UpdatedDate);
+            return new AiKnowledgeResponse(k.Id, k.AiAssistantId, k.Prop, k.Value, k.CreatedDate, k.UpdatedDate);
         }
 
         private static AiMessageResponse MapToMessageResponse(AiMessage m)

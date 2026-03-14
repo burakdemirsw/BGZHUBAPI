@@ -49,6 +49,10 @@ namespace Persistance.Context
         public DbSet<AiAssistant> AiAssistants { get; set; }
         public DbSet<AiKnowledge> AiKnowledge { get; set; }
         public DbSet<AiMessage> AiMessages { get; set; }
+        public DbSet<AiModel> AiModels { get; set; }
+        public DbSet<AiProvider> AiProviders { get; set; }
+        public DbSet<AiSetting> AiSettings { get; set; }
+        public DbSet<AiProviderSetting> AiProviderSettings { get; set; }
         public DbSet<Customer> Customers { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
@@ -109,6 +113,10 @@ namespace Persistance.Context
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
             modelBuilder.Entity<AiKnowledge>().ToTable("AiKnowledge");
             modelBuilder.Entity<AiMessage>().ToTable("AiMessages");
+            modelBuilder.Entity<AiModel>().ToTable("AiModels");
+            modelBuilder.Entity<AiProvider>().ToTable("AiProviders");
+            modelBuilder.Entity<AiSetting>().ToTable("AiSettings");
+            modelBuilder.Entity<AiProviderSetting>().ToTable("AiProviderSettings");
             modelBuilder.Entity<Customer>().ToTable("Customers");
             modelBuilder.Entity<Conversation>().ToTable("Conversations");
 
@@ -224,52 +232,167 @@ namespace Persistance.Context
             modelBuilder.Entity<Message>()
                 .HasIndex(m => new { m.AssignedUserId, m.FromId })
                 .HasDatabaseName("IDX_Messages_AssignedUserId");
-// AiAssistant -> User
-            modelBuilder.Entity<AiAssistant>()
-                .HasOne(a => a.User)
-                .WithMany()
-                .HasForeignKey(a => a.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
 
-            // AiAssistant unique constraint: UserId + Slug
-            modelBuilder.Entity<AiAssistant>()
-                .HasIndex(a => new { a.UserId, a.Slug })
-                .IsUnique()
-                .HasDatabaseName("UQ_AiAssistants_UserId_Slug");
+            // AiAssistant configuration
+            modelBuilder.Entity<AiAssistant>(entity =>
+            {
+                entity.ToTable("AiAssistants");
+                entity.HasKey(a => a.Id);
 
-            // AiAssistant performance index
-            modelBuilder.Entity<AiAssistant>()
-                .HasIndex(a => new { a.UserId, a.IsActive })
-                .HasDatabaseName("IDX_AiAssistants_UserId_IsActive");
+                // Property configurations
+                entity.Property(a => a.UserId).IsRequired();
+                entity.Property(a => a.Name).IsRequired().HasMaxLength(191);
+                entity.Property(a => a.AiProviderId).IsRequired();
+                entity.Property(a => a.IsBlocked).IsRequired();
+                entity.Property(a => a.Meta).HasMaxLength(int.MaxValue);
+                entity.Property(a => a.AiModelId).IsRequired();
+                entity.Property(a => a.CreatedDate).IsRequired();
+                entity.Property(a => a.UpdatedDate).IsRequired();
+
+                // Relationships
+                entity.HasOne(a => a.User)
+                    .WithMany()
+                    .HasForeignKey(a => a.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.AiProvider)
+                    .WithMany(p => p.AiAssistants)
+                    .HasForeignKey(a => a.AiProviderId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.AiModel)
+                    .WithMany()
+                    .HasForeignKey(a => a.AiModelId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
 
             // AiKnowledge -> AiAssistant
             modelBuilder.Entity<AiKnowledge>()
                 .HasOne(k => k.Assistant)
-                .WithMany()
-                .HasForeignKey(k => k.AssistantId)
+                .WithMany(a => a.AiKnowledges)
+                .HasForeignKey(k => k.AiAssistantId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // AiModel configuration
+            modelBuilder.Entity<AiModel>(entity =>
+            {
+                entity.ToTable("AiModels");
+                entity.HasKey(m => m.Id);
+
+                entity.Property(m => m.AiProviderId).IsRequired();
+                entity.Property(m => m.Name).IsRequired().HasMaxLength(100);
+                entity.Property(m => m.ModelCode).IsRequired().HasMaxLength(64);
+                entity.Property(m => m.InputTokenLimit);
+                entity.Property(m => m.OutputTokenLimit);
+                entity.Property(m => m.InputPrice).HasPrecision(10, 6);
+                entity.Property(m => m.OutputPrice).HasPrecision(10, 6);
+                entity.Property(m => m.IsBlocked).IsRequired();
+                entity.Property(m => m.CreatedDate).IsRequired();
+                entity.Property(m => m.UpdatedDate).IsRequired();
+
+                entity.HasIndex(m => m.ModelCode).IsUnique().HasDatabaseName("UQ_AiModels_ModelCode");
+
+                entity.HasOne(m => m.AiProvider)
+                    .WithMany(p => p.AiModels)
+                    .HasForeignKey(m => m.AiProviderId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // AiProvider configuration
+            modelBuilder.Entity<AiProvider>(entity =>
+            {
+                entity.ToTable("AiProviders");
+                entity.HasKey(p => p.Id);
+
+                entity.Property(p => p.FirmDescription).IsRequired().HasMaxLength(500);
+                entity.Property(p => p.IsBlocked).IsRequired();
+                entity.Property(p => p.CreatedDate).IsRequired();
+                entity.Property(p => p.UpdatedDate).IsRequired();
+            });
+
+            // AiSetting configuration
+            modelBuilder.Entity<AiSetting>(entity =>
+            {
+                entity.ToTable("AiSettings");
+                entity.HasKey(s => s.Id);
+
+                entity.Property(s => s.SettingDescription).IsRequired().HasMaxLength(500);
+                entity.Property(s => s.IsBlocked).IsRequired();
+                entity.Property(s => s.CreatedDate).IsRequired();
+                entity.Property(s => s.UpdatedDate).IsRequired();
+            });
+
+            // AiProviderSetting configuration
+            modelBuilder.Entity<AiProviderSetting>(entity =>
+            {
+                entity.ToTable("AiProviderSettings");
+                entity.HasKey(ps => ps.Id);
+
+                entity.Property(ps => ps.AiProviderId).IsRequired();
+                entity.Property(ps => ps.SettingId).IsRequired();
+                entity.Property(ps => ps.CreatedDate).IsRequired();
+                entity.Property(ps => ps.UpdatedDate).IsRequired();
+
+                entity.HasOne(ps => ps.AiProvider)
+                    .WithMany(p => p.AiProviderSettings)
+                    .HasForeignKey(ps => ps.AiProviderId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(ps => ps.AiSetting)
+                    .WithMany(s => s.AiProviderSettings)
+                    .HasForeignKey(ps => ps.SettingId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // AiMessage configuration
+            modelBuilder.Entity<AiMessage>(entity =>
+            {
+                entity.ToTable("AiMessages");
+                entity.HasKey(m => m.Id);
+
+                entity.Property(m => m.UserId).IsRequired();
+                entity.Property(m => m.AssistantId);
+                entity.Property(m => m.ConversationId).IsRequired();
+                entity.Property(m => m.Role).IsRequired().HasMaxLength(50);
+                entity.Property(m => m.Message).IsRequired().HasMaxLength(int.MaxValue);
+                entity.Property(m => m.ToolCallId).HasMaxLength(int.MaxValue);
+                entity.Property(m => m.ToolName).HasMaxLength(int.MaxValue);
+                entity.Property(m => m.ToolArgs).HasMaxLength(int.MaxValue);
+                entity.Property(m => m.MessageContent).HasMaxLength(int.MaxValue);
+                entity.Property(m => m.Model).IsRequired().HasMaxLength(64);
+                entity.Property(m => m.ResponseId).HasMaxLength(191);
+                entity.Property(m => m.InputTokens);
+                entity.Property(m => m.OutputTokens);
+                entity.Property(m => m.TotalTokens);
+                entity.Property(m => m.CostUsd).HasPrecision(10, 6);
+                entity.Property(m => m.Source).HasMaxLength(255);
+                entity.Property(m => m.IsRead).IsRequired();
+                entity.Property(m => m.IsBlocked).IsRequired();
+                entity.Property(m => m.CreatedDate).IsRequired();
+                entity.Property(m => m.UpdatedDate).IsRequired();
+            });
 // AiMessage -> User
-            modelBuilder.Entity<AiMessage>()
-                .HasOne(m => m.User)
-                .WithMany()
-                .HasForeignKey(m => m.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
+modelBuilder.Entity<AiMessage>()
+    .HasOne(m => m.User)
+    .WithMany()
+    .HasForeignKey(m => m.UserId)
+    .OnDelete(DeleteBehavior.Restrict);
 
-            // AiMessage -> AiAssistant
-            modelBuilder.Entity<AiMessage>()
-                .HasOne(m => m.Assistant)
-                .WithMany()
-                .HasForeignKey(m => m.AssistantId)
-                .OnDelete(DeleteBehavior.Restrict);
+// AiMessage -> AiAssistant
+modelBuilder.Entity<AiMessage>()
+    .HasOne(m => m.Assistant)
+    .WithMany(a => a.AiMessages)
+    .HasForeignKey(m => m.AssistantId)
+    .OnDelete(DeleteBehavior.Restrict);
 
-            // AiMessage indexes
-            modelBuilder.Entity<AiMessage>()
-                .HasIndex(m => new { m.UserId, m.CreatedDate })
-                .HasDatabaseName("IDX_AiMessages_UserId_CreatedDate");
+// AiMessage indexes
+modelBuilder.Entity<AiMessage>()
+    .HasIndex(m => new { m.UserId, m.CreatedDate })
+    .HasDatabaseName("IDX_AiMessages_UserId_CreatedDate");
 
-            modelBuilder.Entity<AiMessage>()
-                .HasIndex(m => m.ConversationId)
-                .HasDatabaseName("IDX_AiMessages_ConversationId");
+modelBuilder.Entity<AiMessage>()
+    .HasIndex(m => m.ConversationId)
+    .HasDatabaseName("IDX_AiMessages_ConversationId");
 
             // Customer -> User
             modelBuilder.Entity<Customer>()

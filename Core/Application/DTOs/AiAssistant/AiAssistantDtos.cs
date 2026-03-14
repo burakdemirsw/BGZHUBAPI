@@ -9,7 +9,7 @@ public record AiAssistantResponse(
     string? Slug,
     string Provider,
     string Model,
-    string SystemPrompt,
+
     decimal Temperature,
     decimal TopP,
     int? MaxOutputTokens,
@@ -26,7 +26,6 @@ public record CreateAiAssistantRequest(
     string? Slug,
     string Provider,
     string Model,
-    string SystemPrompt,
     decimal Temperature,
     decimal TopP,
     int? MaxOutputTokens,
