@@ -68,6 +68,15 @@ namespace Persistance
             services.AddScoped<INotificationRepository, NotificationRepository>();
             services.AddScoped<INotificationUserRepository, NotificationUserRepository>();
             services.AddScoped<INotificationService, NotificationService>();
+            services.AddScoped<IRequestCategoryRepository, RequestCategoryRepository>();
+            services.AddScoped<IRequestCategoryService, RequestCategoryService>();
+            services.AddScoped<IRequestPriorityRepository, RequestPriorityRepository>();
+            services.AddScoped<IRequestPriorityService, RequestPriorityService>();
+            services.AddScoped<IRequestStatusRepository, RequestStatusRepository>();
+            services.AddScoped<IRequestStatusService, RequestStatusService>();
+            services.AddScoped<IUserRequestRepository, UserRequestRepository>();
+            services.AddScoped<IUserRequestMessageRepository, UserRequestMessageRepository>();
+            services.AddScoped<IUserRequestService, UserRequestService>();
             services.AddScoped<ILogService, LogService>();
         }
     }

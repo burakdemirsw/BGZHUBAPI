@@ -1,0 +1,56 @@
+using Application.DTOs.RequestStatus;
+using Api.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class RequestStatusesController : ControllerBase
+{
+    private readonly IRequestStatusService _requestStatusService;
+
+    public RequestStatusesController(IRequestStatusService requestStatusService)
+    {
+        _requestStatusService = requestStatusService;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _requestStatusService.GetAllAsync();
+        return Ok(ApiResponse<List<RequestStatusResponse>>.Success(data));
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _requestStatusService.GetByIdAsync(id);
+        return Ok(ApiResponse<RequestStatusResponse>.Success(data));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateRequestStatusRequest request)
+    {
+        var data = await _requestStatusService.CreateAsync(request);
+        var response = ApiResponse<RequestStatusResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
+    }
+
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRequestStatusRequest request)
+    {
+        await _requestStatusService.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Talep durumu başarıyla güncellendi."));
+    }
+
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _requestStatusService.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Talep durumu başarıyla silindi."));
+    }
+}

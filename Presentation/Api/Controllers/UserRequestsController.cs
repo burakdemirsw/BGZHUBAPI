@@ -1,0 +1,136 @@
+using Application.DTOs.UserRequest;
+using Application.DTOs.UserRequestMessage;
+using Api.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class UserRequestsController : ControllerBase
+{
+    private readonly IUserRequestService _userRequestService;
+
+    public UserRequestsController(IUserRequestService userRequestService)
+    {
+        _userRequestService = userRequestService;
+    }
+
+    /// <summary>
+    /// Tüm talepleri getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _userRequestService.GetAllAsync();
+        return Ok(ApiResponse<List<UserRequestResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Id'ye göre talep getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _userRequestService.GetByIdAsync(id);
+        return Ok(ApiResponse<UserRequestResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcıya ait tüm talepleri getirir.
+    /// </summary>
+    [HttpGet("by-user/{userId:guid}")]
+    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    {
+        var data = await _userRequestService.GetByUserIdAsync(userId);
+        return Ok(ApiResponse<List<UserRequestResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Atanmış kullanıcıya ait tüm talepleri getirir.
+    /// </summary>
+    [HttpGet("by-assigned-user/{assignedUserId:guid}")]
+    public async Task<IActionResult> GetByAssignedUserIdAsync(Guid assignedUserId)
+    {
+        var data = await _userRequestService.GetByAssignedUserIdAsync(assignedUserId);
+        return Ok(ApiResponse<List<UserRequestResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Duruma göre talepleri getirir.
+    /// </summary>
+    [HttpGet("by-status/{statusId:guid}")]
+    public async Task<IActionResult> GetByStatusIdAsync(Guid statusId)
+    {
+        var data = await _userRequestService.GetByStatusIdAsync(statusId);
+        return Ok(ApiResponse<List<UserRequestResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni talep oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateUserRequestRequest request)
+    {
+        var data = await _userRequestService.CreateAsync(request);
+        var response = ApiResponse<UserRequestResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
+    }
+
+    /// <summary>
+    /// Mevcut talebi günceller.
+    /// </summary>
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserRequestRequest request)
+    {
+        await _userRequestService.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Talep başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Talebi kapatır.
+    /// </summary>
+    [HttpPost("close/{id:guid}")]
+    public async Task<IActionResult> CloseRequestAsync(Guid id)
+    {
+        await _userRequestService.CloseRequestAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Talep başarıyla kapatıldı."));
+    }
+
+    /// <summary>
+    /// Talebi siler.
+    /// </summary>
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _userRequestService.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Talep başarıyla silindi."));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // UserRequestMessage İşlemleri
+    // ══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Talebe ait tüm mesajları getirir.
+    /// </summary>
+    [HttpGet("{requestId:guid}/messages")]
+    public async Task<IActionResult> GetMessagesByRequestIdAsync(Guid requestId)
+    {
+        var data = await _userRequestService.GetMessagesByRequestIdAsync(requestId);
+        return Ok(ApiResponse<List<UserRequestMessageResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Talebe yeni mesaj ekler.
+    /// </summary>
+    [HttpPost("messages")]
+    public async Task<IActionResult> AddMessageAsync([FromBody] CreateUserRequestMessageRequest request)
+    {
+        var data = await _userRequestService.AddMessageAsync(request);
+        return Ok(ApiResponse<UserRequestMessageResponse>.Created(data));
+    }
+}

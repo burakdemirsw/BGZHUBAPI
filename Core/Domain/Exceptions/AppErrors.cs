@@ -82,5 +82,11 @@ namespace Domain.Exceptions
 
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Request ──
+        public static AppException RequestCategoryNotFound => new("REQUEST_CATEGORY_001", "Talep kategorisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException RequestPriorityNotFound => new("REQUEST_PRIORITY_001", "Talep önceliği bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException RequestStatusNotFound => new("REQUEST_STATUS_001", "Talep durumu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException UserRequestNotFound => new("USER_REQUEST_001", "Kullanıcı talebi bulunamadı.", (int)HttpStatusCode.NotFound);
     }
 }
