@@ -14,18 +14,15 @@ namespace Persistance.Concretes.Services
     public class SocialMediaService : ISocialMediaService
     {
         private readonly ISocialMediaAccountRepository _accountRepository;
-        private readonly ISocialMediaAccountDescriptionRepository _descriptionRepository;
         private readonly IUserSocialMediaAccountPropertyRepository _propertyRepository;
         private readonly IUserSocialMediaAccountRepository _userAccountRepository;
 
         public SocialMediaService(
             ISocialMediaAccountRepository accountRepository,
-            ISocialMediaAccountDescriptionRepository descriptionRepository,
             IUserSocialMediaAccountPropertyRepository propertyRepository,
             IUserSocialMediaAccountRepository userAccountRepository)
         {
             _accountRepository = accountRepository;
-            _descriptionRepository = descriptionRepository;
             _propertyRepository = propertyRepository;
             _userAccountRepository = userAccountRepository;
         }
@@ -97,79 +94,7 @@ namespace Persistance.Concretes.Services
         }
 
         // ══════════════════════════════════════
-        //  SOCIAL MEDIA ACCOUNT DESCRIPTION
-        // ══════════════════════════════════════
-
-        public async Task<List<SocialMediaAccountDescriptionResponse>> GetAllDescriptionsAsync()
-        {
-            var items = await _descriptionRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(d => MapToDescriptionResponse(d)).ToList();
-        }
-
-        public async Task<SocialMediaAccountDescriptionResponse> GetDescriptionByIdAsync(Guid id)
-        {
-            var description = await _descriptionRepository.GetByIdAsync(id);
-            if (description is null)
-                throw AppErrors.SocialMediaDescriptionNotFound;
-
-            return MapToDescriptionResponse(description);
-        }
-
-        public async Task<List<SocialMediaAccountDescriptionResponse>> GetDescriptionsByAccountIdAsync(Guid accountId)
-        {
-            var items = await _descriptionRepository
-                .GetWhere(d => d.SocialMediaAccountId == accountId, tracking: false)
-                .ToListAsync();
-            return items.Select(d => MapToDescriptionResponse(d)).ToList();
-        }
-
-        public async Task<SocialMediaAccountDescriptionResponse> CreateDescriptionAsync(CreateSocialMediaAccountDescriptionRequest request)
-        {
-            var description = new SocialMediaAccountDescription
-            {
-                Id = Guid.NewGuid(),
-                SocialMediaAccountId = request.SocialMediaAccountId,
-                LangCode = request.LangCode,
-                Description = request.Description,
-                IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
-            };
-
-            await _descriptionRepository.AddAsync(description);
-            await _descriptionRepository.SaveChangesAsync();
-
-            return MapToDescriptionResponse(description);
-        }
-
-        public async Task UpdateDescriptionAsync(Guid id, UpdateSocialMediaAccountDescriptionRequest request)
-        {
-            var description = await _descriptionRepository.GetByIdAsync(id);
-            if (description is null)
-                throw AppErrors.SocialMediaDescriptionNotFound;
-
-            description.SocialMediaAccountId = request.SocialMediaAccountId;
-            description.LangCode = request.LangCode;
-            description.Description = request.Description;
-            description.IsBlocked = request.IsBlocked;
-            description.UpdatedDate = DateTime.UtcNow;
-
-            _descriptionRepository.Update(description);
-            await _descriptionRepository.SaveChangesAsync();
-        }
-
-        public async Task DeleteDescriptionAsync(Guid id)
-        {
-            var description = await _descriptionRepository.GetByIdAsync(id);
-            if (description is null)
-                throw AppErrors.SocialMediaDescriptionNotFound;
-
-            _descriptionRepository.Remove(description);
-            await _descriptionRepository.SaveChangesAsync();
-        }
-
-        // ══════════════════════════════════════
-        //  SOCIAL MEDIA ACCOUNT PROPERTY
+        //  SOCIAL MEDIA ACCOUNT PROPERTY (UserSocialMediaAccountProperty)
         // ══════════════════════════════════════
 
         public async Task<List<SocialMediaAccountPropertyResponse>> GetAllPropertiesAsync()
@@ -249,12 +174,6 @@ namespace Persistance.Concretes.Services
         private static SocialMediaAccountResponse MapToAccountResponse(SocialMediaAccount a)
         {
             return new SocialMediaAccountResponse(a.Id, a.Name, a.IsBlocked, a.CreatedDate, a.UpdatedDate);
-        }
-
-        private static SocialMediaAccountDescriptionResponse MapToDescriptionResponse(SocialMediaAccountDescription d)
-        {
-            return new SocialMediaAccountDescriptionResponse(d.Id, d.SocialMediaAccountId, d.LangCode,
-                d.Description, d.IsBlocked, d.CreatedDate, d.UpdatedDate);
         }
 
         private static SocialMediaAccountPropertyResponse MapToPropertyResponse(UserSocialMediaAccountProperty p)

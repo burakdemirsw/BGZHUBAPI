@@ -48,17 +48,17 @@ public class SocialMediaController : ControllerBase
     {
         var data = await _socialMediaService.CreateAccountAsync(request);
         var response = ApiResponse<SocialMediaAccountResponse>.Created(data);
-        return CreatedAtAction("GetAccountById", new { id = data.Id }, response);
+        return CreatedAtAction(nameof(GetAccountByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPost("update/accounts/{id:guid}")]
+    [HttpPut("accounts/{id:guid}")]
     public async Task<IActionResult> UpdateAccountAsync(Guid id, [FromBody] UpdateSocialMediaAccountRequest request)
     {
         await _socialMediaService.UpdateAccountAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Sosyal medya hesabı başarıyla güncellendi."));
     }
 
-    [HttpPost("delete/accounts/{id:guid}")]
+    [HttpDelete("accounts/{id:guid}")]
     public async Task<IActionResult> DeleteAccountAsync(Guid id)
     {
         await _socialMediaService.DeleteAccountAsync(id);
@@ -66,54 +66,7 @@ public class SocialMediaController : ControllerBase
     }
 
     // ══════════════════════════════════════
-    //  SOCIAL MEDIA ACCOUNT DESCRIPTION
-    // ══════════════════════════════════════
-
-    [HttpGet("descriptions")]
-    public async Task<IActionResult> GetAllDescriptionsAsync()
-    {
-        var data = await _socialMediaService.GetAllDescriptionsAsync();
-        return Ok(ApiResponse<List<SocialMediaAccountDescriptionResponse>>.Success(data));
-    }
-
-    [HttpGet("descriptions/{id:guid}")]
-    public async Task<IActionResult> GetDescriptionByIdAsync(Guid id)
-    {
-        var data = await _socialMediaService.GetDescriptionByIdAsync(id);
-        return Ok(ApiResponse<SocialMediaAccountDescriptionResponse>.Success(data));
-    }
-
-    [HttpGet("accounts/{accountId:guid}/descriptions")]
-    public async Task<IActionResult> GetDescriptionsByAccountIdAsync(Guid accountId)
-    {
-        var data = await _socialMediaService.GetDescriptionsByAccountIdAsync(accountId);
-        return Ok(ApiResponse<List<SocialMediaAccountDescriptionResponse>>.Success(data));
-    }
-
-    [HttpPost("descriptions")]
-    public async Task<IActionResult> CreateDescriptionAsync([FromBody] CreateSocialMediaAccountDescriptionRequest request)
-    {
-        var data = await _socialMediaService.CreateDescriptionAsync(request);
-        var response = ApiResponse<SocialMediaAccountDescriptionResponse>.Created(data);
-        return CreatedAtAction("GetDescriptionById", new { id = data.Id }, response);
-    }
-
-    [HttpPost("update/descriptions/{id:guid}")]
-    public async Task<IActionResult> UpdateDescriptionAsync(Guid id, [FromBody] UpdateSocialMediaAccountDescriptionRequest request)
-    {
-        await _socialMediaService.UpdateDescriptionAsync(id, request);
-        return Ok(ApiResponse<object>.NoContent("Açıklama başarıyla güncellendi."));
-    }
-
-    [HttpPost("delete/descriptions/{id:guid}")]
-    public async Task<IActionResult> DeleteDescriptionAsync(Guid id)
-    {
-        await _socialMediaService.DeleteDescriptionAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Açıklama başarıyla silindi."));
-    }
-
-    // ══════════════════════════════════════
-    //  SOCIAL MEDIA ACCOUNT PROPERTY
+    //  USER SOCIAL MEDIA ACCOUNT PROPERTY
     // ══════════════════════════════════════
 
     [HttpGet("properties")]
@@ -142,17 +95,17 @@ public class SocialMediaController : ControllerBase
     {
         var data = await _socialMediaService.CreatePropertyAsync(request);
         var response = ApiResponse<SocialMediaAccountPropertyResponse>.Created(data);
-        return CreatedAtAction("GetPropertyById", new { id = data.Id }, response);
+        return CreatedAtAction(nameof(GetPropertyByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPost("update/properties/{id:guid}")]
+    [HttpPut("properties/{id:guid}")]
     public async Task<IActionResult> UpdatePropertyAsync(Guid id, [FromBody] UpdateSocialMediaAccountPropertyRequest request)
     {
         await _socialMediaService.UpdatePropertyAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Özellik başarıyla güncellendi."));
     }
 
-    [HttpPost("delete/properties/{id:guid}")]
+    [HttpDelete("properties/{id:guid}")]
     public async Task<IActionResult> DeletePropertyAsync(Guid id)
     {
         await _socialMediaService.DeletePropertyAsync(id);
@@ -163,9 +116,6 @@ public class SocialMediaController : ControllerBase
     //  USER SOCIAL MEDIA ACCOUNT
     // ══════════════════════════════════════
 
-    /// <summary>
-    /// Tüm user social media account'ları getirir.
-    /// </summary>
     [HttpGet("user-accounts")]
     public async Task<IActionResult> GetAllUserAccountsAsync()
     {
@@ -173,9 +123,6 @@ public class SocialMediaController : ControllerBase
         return Ok(ApiResponse<List<UserSocialMediaAccountResponse>>.Success(data));
     }
 
-    /// <summary>
-    /// Id'ye göre user social media account getirir.
-    /// </summary>
     [HttpGet("user-accounts/{id:guid}")]
     public async Task<IActionResult> GetUserAccountByIdAsync(Guid id)
     {
@@ -183,9 +130,6 @@ public class SocialMediaController : ControllerBase
         return Ok(ApiResponse<UserSocialMediaAccountResponse>.Success(data));
     }
 
-    /// <summary>
-    /// User'a göre social media account'ları getirir.
-    /// </summary>
     [HttpGet("user-accounts/by-user/{userId:guid}")]
     public async Task<IActionResult> GetUserAccountsByUserIdAsync(Guid userId)
     {
@@ -193,9 +137,6 @@ public class SocialMediaController : ControllerBase
         return Ok(ApiResponse<List<UserSocialMediaAccountResponse>>.Success(data));
     }
 
-    /// <summary>
-    /// Social media account'a göre user'ları getirir.
-    /// </summary>
     [HttpGet("user-accounts/by-account/{accountId:guid}")]
     public async Task<IActionResult> GetUserAccountsByAccountIdAsync(Guid accountId)
     {
@@ -203,31 +144,22 @@ public class SocialMediaController : ControllerBase
         return Ok(ApiResponse<List<UserSocialMediaAccountResponse>>.Success(data));
     }
 
-    /// <summary>
-    /// Yeni user social media account oluşturur.
-    /// </summary>
     [HttpPost("user-accounts")]
     public async Task<IActionResult> CreateUserAccountAsync([FromBody] CreateUserSocialMediaAccountRequest request)
     {
         var data = await _socialMediaService.CreateUserAccountAsync(request);
         var response = ApiResponse<UserSocialMediaAccountResponse>.Created(data);
-        return CreatedAtAction("GetUserAccountById", new { id = data.Id }, response);
+        return CreatedAtAction(nameof(GetUserAccountByIdAsync), new { id = data.Id }, response);
     }
 
-    /// <summary>
-    /// User social media account günceller.
-    /// </summary>
-    [HttpPost("update/user-accounts/{id:guid}")]
+    [HttpPut("user-accounts/{id:guid}")]
     public async Task<IActionResult> UpdateUserAccountAsync(Guid id, [FromBody] UpdateUserSocialMediaAccountRequest request)
     {
         await _socialMediaService.UpdateUserAccountAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("User social media account başarıyla güncellendi."));
     }
 
-    /// <summary>
-    /// User social media account siler.
-    /// </summary>
-    [HttpPost("delete/user-accounts/{id:guid}")]
+    [HttpDelete("user-accounts/{id:guid}")]
     public async Task<IActionResult> DeleteUserAccountAsync(Guid id)
     {
         await _socialMediaService.DeleteUserAccountAsync(id);

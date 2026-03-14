@@ -5,9 +5,6 @@ using Application.DTOs.SocialMedia;
 
 namespace Application.Services
 {
-    /// <summary>
-    /// SocialMediaAccount, Description ve Property işlemleri için birleşik servis arayüzü.
-    /// </summary>
     public interface ISocialMediaService
     {
         // SocialMediaAccount
@@ -18,15 +15,7 @@ namespace Application.Services
         Task UpdateAccountAsync(Guid id, UpdateSocialMediaAccountRequest request);
         Task DeleteAccountAsync(Guid id);
 
-        // SocialMediaAccountDescription
-        Task<List<SocialMediaAccountDescriptionResponse>> GetAllDescriptionsAsync();
-        Task<SocialMediaAccountDescriptionResponse> GetDescriptionByIdAsync(Guid id);
-        Task<List<SocialMediaAccountDescriptionResponse>> GetDescriptionsByAccountIdAsync(Guid accountId);
-        Task<SocialMediaAccountDescriptionResponse> CreateDescriptionAsync(CreateSocialMediaAccountDescriptionRequest request);
-        Task UpdateDescriptionAsync(Guid id, UpdateSocialMediaAccountDescriptionRequest request);
-        Task DeleteDescriptionAsync(Guid id);
-
-        // SocialMediaAccountProperty
+        // UserSocialMediaAccountProperty
         Task<List<SocialMediaAccountPropertyResponse>> GetAllPropertiesAsync();
         Task<SocialMediaAccountPropertyResponse> GetPropertyByIdAsync(Guid id);
         Task<List<SocialMediaAccountPropertyResponse>> GetPropertiesByAccountIdAsync(Guid accountId);

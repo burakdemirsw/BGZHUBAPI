@@ -21,31 +21,7 @@ public record UpdateSocialMediaAccountRequest(
     bool IsBlocked);
 
 // ══════════════════════════════════════
-//  SOCIAL MEDIA ACCOUNT DESCRIPTION
-// ══════════════════════════════════════
-
-public record SocialMediaAccountDescriptionResponse(
-    Guid Id,
-    Guid SocialMediaAccountId,
-    string LangCode,
-    string? Description,
-    bool IsBlocked,
-    DateTime CreatedDate,
-    DateTime UpdatedDate);
-
-public record CreateSocialMediaAccountDescriptionRequest(
-    Guid SocialMediaAccountId,
-    string LangCode,
-    string? Description);
-
-public record UpdateSocialMediaAccountDescriptionRequest(
-    Guid SocialMediaAccountId,
-    string LangCode,
-    string? Description,
-    bool IsBlocked);
-
-// ══════════════════════════════════════
-//  SOCIAL MEDIA ACCOUNT PROPERTY (UserSocialMediaAccountsProperties)
+//  USER SOCIAL MEDIA ACCOUNT PROPERTY
 // ══════════════════════════════════════
 
 public record SocialMediaAccountPropertyResponse(

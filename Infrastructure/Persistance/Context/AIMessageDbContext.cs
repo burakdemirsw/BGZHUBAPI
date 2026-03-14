@@ -43,7 +43,6 @@ namespace Persistance.Context
         public DbSet<TeamSetting> TeamSettings { get; set; }
         public DbSet<SocialMediaAccount> SocialMediaAccounts { get; set; }
         public DbSet<UserSocialMediaAccount> UserSocialMediaAccounts { get; set; }
-        public DbSet<SocialMediaAccountDescription> SocialMediaAccountDescriptions { get; set; }
         public DbSet<UserSocialMediaAccountProperty> UserSocialMediaAccountProperties { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<AiAssistant> AiAssistants { get; set; }
@@ -107,7 +106,6 @@ namespace Persistance.Context
             modelBuilder.Entity<TeamSetting>().ToTable("TeamSettings");
             modelBuilder.Entity<SocialMediaAccount>().ToTable("SocialMediaAccounts");
             modelBuilder.Entity<UserSocialMediaAccount>().ToTable("UserSocialMediaAccounts");
-            modelBuilder.Entity<SocialMediaAccountDescription>().ToTable("SocialMediaAccountDescriptions");
             modelBuilder.Entity<UserSocialMediaAccountProperty>().ToTable("UserSocialMediaAccountsProperties");
             modelBuilder.Entity<Message>().ToTable("Messages");
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
@@ -193,12 +191,6 @@ namespace Persistance.Context
                 .IsUnique();
 
             // SocialMediaAccount -> User
-// SocialMediaAccountDescription -> SocialMediaAccount
-            modelBuilder.Entity<SocialMediaAccountDescription>()
-                .HasOne(smad => smad.SocialMediaAccount)
-                .WithMany(sma => sma.SocialMediaAccountDescriptions)
-                .HasForeignKey(smad => smad.SocialMediaAccountId)
-                .OnDelete(DeleteBehavior.Restrict);
 
             // UserSocialMediaAccountProperty -> User, SocialMediaAccount
             modelBuilder.Entity<UserSocialMediaAccountProperty>()
