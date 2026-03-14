@@ -108,13 +108,23 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<NotificationUserResponse>> GetUnreadByUserIdAsync(Guid userId)
         {
-            var notificationUsers = await _notificationUserRepository
-                .GetWhere(nu => nu.UserId == userId && !nu.IsRead && !nu.IsBlocked, tracking: false)
-                .Include(nu => nu.Notification)
-                .OrderByDescending(nu => nu.CreatedDate)
-                .ToListAsync();
 
-            return notificationUsers.Select(nu => MapToNotificationUserResponse(nu)).ToList();
+            try
+            {
+                var notificationUsers = await _notificationUserRepository
+              .GetWhere(nu => nu.UserId == userId && !nu.IsRead && !nu.IsBlocked, tracking: false)
+              .Include(nu => nu.Notification)
+              .OrderByDescending(nu => nu.CreatedDate)
+              .ToListAsync();
+
+                return notificationUsers.Select(nu => MapToNotificationUserResponse(nu)).ToList();
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+
+                throw;
+            }
         }
 
         public async Task<int> GetUnreadCountByUserIdAsync(Guid userId)
