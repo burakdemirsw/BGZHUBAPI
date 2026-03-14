@@ -82,14 +82,7 @@ public class RoleUsersController : ControllerBase
             return BadRequest(ApiResponse<BulkRoleUserResponse>.Fail("Tüm işlemler başarısız oldu.", 400));
         }
 
-        if (data.FailedCount > 0)
-        {
-            return Ok(ApiResponse<BulkRoleUserResponse>.Success(data, 
-                $"{data.SuccessCount} kayıt başarılı, {data.FailedCount} kayıt başarısız oldu."));
-        }
-
-        return Ok(ApiResponse<BulkRoleUserResponse>.Created(data, 
-            $"{data.SuccessCount} rol-kullanıcı ilişkisi başarıyla oluşturuldu."));
+        return Ok(ApiResponse<BulkRoleUserResponse>.Success(data));
     }
 
     /// <summary>
@@ -99,7 +92,7 @@ public class RoleUsersController : ControllerBase
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRoleUserRequest request)
     {
         await _roleUserService.UpdateAsync(id, request);
-        return Ok(ApiResponse<object>.NoContent("Rol-Kullanıcı ilişkisi başarıyla güncellendi."));
+        return Ok(ApiResponse<object>.NoContent(""));
     }
 
     /// <summary>
@@ -109,6 +102,6 @@ public class RoleUsersController : ControllerBase
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _roleUserService.DeleteAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Rol-Kullanıcı ilişkisi başarıyla silindi."));
+        return Ok(ApiResponse<object>.NoContent(""));
     }
 }

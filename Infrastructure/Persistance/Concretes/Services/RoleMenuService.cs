@@ -72,6 +72,7 @@ namespace Persistance.Concretes.Services
                 m.Description,
                 m.Url,
                 m.Icon,
+                m.ColorCode,
                 m.OrderIndex,
                 m.ParentId
             )).ToList();

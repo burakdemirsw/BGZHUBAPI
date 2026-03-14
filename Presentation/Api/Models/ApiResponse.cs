@@ -8,8 +8,10 @@ namespace Api.Models;
 public class ApiResponse<T>
 {
     public int StatusCode { get; set; }
-    public string? Message { get; set; }
     public T? Data { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DataCount { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TraceId { get; set; }
@@ -23,25 +25,24 @@ public class ApiResponse<T>
     /// <summary>
     /// Başarılı yanıt oluşturur.
     /// </summary>
-    public static ApiResponse<T> Success(T data, string? message = null, int statusCode = 200)
+    public static ApiResponse<T> Success(T data, int? dataCount = null, int statusCode = 200)
     {
         return new ApiResponse<T>
         {
             StatusCode = statusCode,
-            Message = message ?? "İşlem başarılı.",
-            Data = data
+            Data = data,
+            DataCount = dataCount
         };
     }
 
     /// <summary>
     /// Başarılı yanıt oluşturur (201 Created).
     /// </summary>
-    public static ApiResponse<T> Created(T data, string? message = null)
+    public static ApiResponse<T> Created(T data)
     {
         return new ApiResponse<T>
         {
             StatusCode = 201,
-            Message = message ?? "Kayıt başarıyla oluşturuldu.",
             Data = data
         };
     }
@@ -54,7 +55,6 @@ public class ApiResponse<T>
         return new ApiResponse<T>
         {
             StatusCode = statusCode,
-            Message = message,
             Data = default,
             TraceId = traceId,
             ErrorCode = errorCode,
@@ -65,12 +65,11 @@ public class ApiResponse<T>
     /// <summary>
     /// Data olmadan başarılı yanıt (NoContent).
     /// </summary>
-    public static ApiResponse<T> NoContent(string? message = null)
+    public static ApiResponse<T> NoContent(string message)
     {
         return new ApiResponse<T>
         {
             StatusCode = 204,
-            Message = message ?? "İşlem başarılı.",
             Data = default
         };
     }
@@ -78,12 +77,11 @@ public class ApiResponse<T>
     /// <summary>
     /// Bulunamadı yanıtı.
     /// </summary>
-    public static ApiResponse<T> NotFound(string? message = null)
+    public static ApiResponse<T> NotFound(string message)
     {
         return new ApiResponse<T>
         {
             StatusCode = 404,
-            Message = message ?? "Kayıt bulunamadı.",
             Data = default
         };
     }

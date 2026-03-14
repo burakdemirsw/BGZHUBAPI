@@ -5,7 +5,7 @@
 - Detaylı mimari kurallar, katman sorumlulukları, auth akışı, middleware yapısı ve kodlama standartları için `.github/instructions/project-overview.instructions.md` dosyasına başvur.
 
 ## HTTP Method Kuralları
-- **KESİNLİKLE HttpPut veya HttpDelete kullanılmamalı!**
+- **KESİNLİKLE HttpPost veya HttpGet kullanılmamalı!**
 - Tüm endpoint'ler sadece `[HttpGet]` veya `[HttpPost]` kullanmalı.
 - Update işlemleri için: `[HttpPost("update/{id:guid}")]`
 - Delete işlemleri için: `[HttpPost("delete/{id:guid}")]`

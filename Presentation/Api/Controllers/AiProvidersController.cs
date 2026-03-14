@@ -43,14 +43,14 @@ public class AiProvidersController : ControllerBase
         return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPost("{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateAiProviderRequest request)
     {
         await _aiProviderService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("AI sağlayıcı başarıyla güncellendi."));
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpGet("{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _aiProviderService.DeleteAsync(id);

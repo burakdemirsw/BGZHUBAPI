@@ -11,5 +11,6 @@ public record UserMenuResponse(
     string Description,
     string Url,
     string Icon,
+    string? ColorCode,
     int OrderIndex,
     Guid? ParentId);

@@ -101,7 +101,11 @@ namespace Persistance.Context
             modelBuilder.Entity<UserInvoice>().ToTable("UserInvoices");
             modelBuilder.Entity<UserRequest>().ToTable("UserRequests");
             modelBuilder.Entity<UserRequestMessage>().ToTable("UserRequestMessages");
-            modelBuilder.Entity<Menu>().ToTable("Menus");
+            modelBuilder.Entity<Menu>(entity =>
+            {
+                entity.ToTable("Menus");
+                entity.Property(m => m.ColorCode).HasMaxLength(20);
+            });
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
             modelBuilder.Entity<MailSetting>().ToTable("MailSettings");
             modelBuilder.Entity<NetGsmSetting>().ToTable("NetGsmSettings");

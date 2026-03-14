@@ -20,10 +20,21 @@ namespace Persistance.Concretes.Services
             _userRepository = userRepository;
         }
 
-        public async Task<List<UserResponse>> GetAllAsync()
+        public async Task<(List<UserResponse> Items, int TotalCount)> GetAllAsync(int page, int pageSize)
         {
-            var users = await _userRepository.GetAll(tracking: false).ToListAsync();
-            return users.Select(u => MapToResponse(u)).ToList();
+            var query = _userRepository.GetAll(tracking: false);
+
+            var totalCount = await query.CountAsync();
+
+            var users = await query
+                .OrderByDescending(u => u.CreatedDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            var items = users.Select(u => MapToResponse(u)).ToList();
+
+            return (items, totalCount);
         }
 
         public async Task<UserResponse> GetByIdAsync(Guid id)

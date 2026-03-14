@@ -11,6 +11,7 @@ namespace Domain.Entities
         public string Description { get; set; }
         public string Url { get; set; }
         public string Icon { get; set; }
+        public string? ColorCode { get; set; }
         public int OrderIndex { get; set; }
         public bool IsBlocked { get; set; }
 

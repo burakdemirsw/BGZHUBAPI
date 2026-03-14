@@ -19,13 +19,14 @@ public class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Tüm kullanıcıları getirir.
+    /// Tüm kullanıcıları sayfalı getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetAllAsync([FromQuery] PaginatedRequest request)
     {
-        var data = await _userService.GetAllAsync();
-        return Ok(ApiResponse<List<UserResponse>>.Success(data));
+        var (items, totalCount) = await _userService.GetAllAsync(request.Page, request.PageSize);
+        var data = PaginatedResponse<UserResponse>.Create(items, totalCount, request.Page, request.PageSize);
+        return Ok(ApiResponse<PaginatedResponse<UserResponse>>.Success(data));
     }
 
     /// <summary>

@@ -9,6 +9,7 @@ public record MenuResponse(
     string Description,
     string Url,
     string Icon,
+    string? ColorCode,
     int OrderIndex,
     bool IsBlocked,
     DateTime CreatedDate,

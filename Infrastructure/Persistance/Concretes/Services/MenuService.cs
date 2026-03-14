@@ -45,6 +45,7 @@ namespace Persistance.Concretes.Services
                 Description = request.Description,
                 Url = request.Url,
                 Icon = request.Icon,
+                ColorCode = request.ColorCode,
                 OrderIndex = request.OrderIndex,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
@@ -68,6 +69,7 @@ namespace Persistance.Concretes.Services
             menu.Description = request.Description;
             menu.Url = request.Url;
             menu.Icon = request.Icon;
+            menu.ColorCode = request.ColorCode;
             menu.OrderIndex = request.OrderIndex;
             menu.IsBlocked = request.IsBlocked;
             menu.UpdatedDate = DateTime.UtcNow;
@@ -90,7 +92,7 @@ namespace Persistance.Concretes.Services
         {
             return new MenuResponse(
                 m.Id, m.ParentId, m.Name, m.Description, m.Url,
-                m.Icon, m.OrderIndex, m.IsBlocked, m.CreatedDate, m.UpdatedDate);
+                m.Icon, m.ColorCode, m.OrderIndex, m.IsBlocked, m.CreatedDate, m.UpdatedDate);
         }
     }
 }

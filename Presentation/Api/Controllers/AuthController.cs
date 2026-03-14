@@ -32,7 +32,7 @@ public class AuthController : ControllerBase
             user.LastName,
             user.LastLoginDate);
 
-        return Ok(ApiResponse<AuthResponse>.Success(data, "Giriş başarılı."));
+        return Ok(ApiResponse<AuthResponse>.Success(data));
     }
 
     /// <summary>
@@ -58,7 +58,7 @@ public class AuthController : ControllerBase
             registeredUser.LastName,
             registeredUser.LastLoginDate);
 
-        return Ok(ApiResponse<AuthResponse>.Created(data, "Kayıt başarılı."));
+        return Ok(ApiResponse<AuthResponse>.Created(data));
     }
 
     /// <summary>
@@ -77,6 +77,6 @@ public class AuthController : ControllerBase
             user.LastName,
             user.LastLoginDate);
 
-        return Ok(ApiResponse<AuthResponse>.Success(data, "Token yenilendi."));
+        return Ok(ApiResponse<AuthResponse>.Success(data));
     }
 }

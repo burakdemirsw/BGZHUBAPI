@@ -43,14 +43,14 @@ public class RequestPrioritiesController : ControllerBase
         return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPost("{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRequestPriorityRequest request)
     {
         await _requestPriorityService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Talep önceliği başarıyla güncellendi."));
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpGet("{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _requestPriorityService.DeleteAsync(id);

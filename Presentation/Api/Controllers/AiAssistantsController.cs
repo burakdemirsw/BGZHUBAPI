@@ -47,14 +47,14 @@ public class AiAssistantsController : ControllerBase
         return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPost("{id:guid}")]
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateAiAssistantRequest request)
     {
         await _aiAssistantService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("AI asistan başarıyla güncellendi."));
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpGet("{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _aiAssistantService.DeleteAsync(id);

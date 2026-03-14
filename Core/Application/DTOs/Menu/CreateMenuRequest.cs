@@ -8,4 +8,5 @@ public record CreateMenuRequest(
     string Description,
     string Url,
     string Icon,
+    string? ColorCode,
     int OrderIndex);
