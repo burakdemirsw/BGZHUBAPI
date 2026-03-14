@@ -58,6 +58,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 Name = request.Name,
+                PhotoUrl = request.PhotoUrl,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
@@ -76,6 +77,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.SocialMediaAccountNotFound;
 
             account.Name = request.Name;
+            account.PhotoUrl = request.PhotoUrl;
             account.IsBlocked = request.IsBlocked;
             account.UpdatedDate = DateTime.UtcNow;
 
@@ -171,7 +173,7 @@ namespace Persistance.Concretes.Services
 
         private static SocialMediaAccountResponse MapToAccountResponse(SocialMediaAccount a)
         {
-            return new SocialMediaAccountResponse(a.Id, a.Name, a.IsBlocked, a.CreatedDate, a.UpdatedDate);
+            return new SocialMediaAccountResponse(a.Id, a.Name, a.PhotoUrl, a.IsBlocked, a.CreatedDate, a.UpdatedDate);
         }
 
         private static SocialMediaAccountPropertyResponse MapToPropertyResponse(UserSocialMediaAccountProperty p)

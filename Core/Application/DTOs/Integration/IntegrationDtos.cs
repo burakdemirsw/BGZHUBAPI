@@ -9,14 +9,17 @@ namespace Application.DTOs.Integration;
 public record IntegrationResponse(
     Guid Id,
     string IntegrationDescription,
+    string? PhotoUrl,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateIntegrationRequest(
-    string IntegrationDescription);
+    string IntegrationDescription,
+    string? PhotoUrl);
 
 public record UpdateIntegrationRequest(
-    string IntegrationDescription);
+    string IntegrationDescription,
+    string? PhotoUrl);
 
 // ══════════════════════════════════════
 //  INTEGRATION USER

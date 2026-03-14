@@ -7,6 +7,7 @@ namespace Domain.Entities
     public class AiProvider : BaseEntity
     {
         public string FirmDescription { get; set; }
+        public string? PhotoUrl { get; set; }
         public bool IsBlocked { get; set; }
         public virtual ICollection<AiModel> AiModels { get; set; }
         public virtual ICollection<AiProviderSetting> AiProviderSettings { get; set; }

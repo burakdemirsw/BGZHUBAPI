@@ -5,6 +5,7 @@ using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 using Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Services;
 
@@ -14,17 +15,23 @@ namespace Api.Services;
 public class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepository;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IRoleUserRepository _roleUserRepository;
     private readonly ITokenService _tokenService;
     private readonly IMailSettingService _mailSettingService;
     private readonly IConfiguration _configuration;
 
     public AuthService(
         IUserRepository userRepository,
+        IRoleRepository roleRepository,
+        IRoleUserRepository roleUserRepository,
         ITokenService tokenService,
         IMailSettingService mailSettingService,
         IConfiguration configuration)
     {
         _userRepository = userRepository;
+        _roleRepository = roleRepository;
+        _roleUserRepository = roleUserRepository;
         _tokenService = tokenService;
         _mailSettingService = mailSettingService;
         _configuration = configuration;
@@ -58,6 +65,7 @@ public class AuthService : IAuthService
 
     /// <summary>
     /// Yeni kullanıcı kaydı yapar, AccessToken ve RefreshToken döner.
+    /// Otomatik olarak "Customer" rolü atanır.
     /// </summary>
     public async Task<(Token token, User user)> RegisterAsync(User user, string password)
     {
@@ -82,9 +90,37 @@ public class AuthService : IAuthService
         await _userRepository.AddAsync(user);
         await _userRepository.SaveChangesAsync();
 
+        // Customer rolünü otomatik ata
+        await AssignCustomerRoleAsync(user.Id);
+
         await SendWelcomeMailAsync(user);
 
         return (token, user);
+    }
+
+    /// <summary>
+    /// Kullanıcıya "Customer" rolünü atar.
+    /// </summary>
+    private async Task AssignCustomerRoleAsync(Guid userId)
+    {
+        var customerRole = await _roleRepository
+            .GetWhere(r => r.RoleDescription.ToLower() == "customer", tracking: false)
+            .FirstOrDefaultAsync();
+
+        if (customerRole is null)
+            return; // Customer rolü yoksa sessizce devam et
+
+        var roleUser = new RoleUser
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            RoleId = customerRole.Id,
+            CreatedDate = DateTime.UtcNow,
+            UpdatedDate = DateTime.UtcNow
+        };
+
+        await _roleUserRepository.AddAsync(roleUser);
+        await _roleUserRepository.SaveChangesAsync();
     }
 
     /// <summary>

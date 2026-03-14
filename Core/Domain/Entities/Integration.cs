@@ -7,6 +7,7 @@ namespace Domain.Entities
     public class Integration : BaseEntity
     {
         public string IntegrationDescription { get; set; }
+        public string? PhotoUrl { get; set; }
         public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; }
         public virtual ICollection<Item> Items { get; set; }
         public virtual ICollection<Notification> Notifications { get; set; }

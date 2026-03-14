@@ -41,6 +41,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 FirmDescription = request.FirmDescription,
+                PhotoUrl = request.PhotoUrl,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
@@ -59,6 +60,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.AiProviderNotFound;
 
             provider.FirmDescription = request.FirmDescription;
+            provider.PhotoUrl = request.PhotoUrl;
             provider.IsBlocked = request.IsBlocked;
             provider.UpdatedDate = DateTime.UtcNow;
 
@@ -81,6 +83,7 @@ namespace Persistance.Concretes.Services
             return new AiProviderResponse(
                 provider.Id,
                 provider.FirmDescription,
+                provider.PhotoUrl,
                 provider.IsBlocked,
                 provider.CreatedDate,
                 provider.UpdatedDate

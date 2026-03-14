@@ -7,6 +7,7 @@ namespace Domain.Entities
     public class SocialMediaAccount : BaseEntity
     {
         public string Name { get; set; }
+        public string? PhotoUrl { get; set; }
         public bool IsBlocked { get; set; }
 
         public virtual ICollection<UserSocialMediaAccount> UserSocialMediaAccounts { get; set; }

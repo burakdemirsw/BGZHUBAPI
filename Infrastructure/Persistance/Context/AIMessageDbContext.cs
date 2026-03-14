@@ -61,7 +61,11 @@ namespace Persistance.Context
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
             modelBuilder.Entity<AppLog>().HasKey(l => l.Id);
 
-            modelBuilder.Entity<IntegrationEntity>().ToTable("Integrations");
+            modelBuilder.Entity<IntegrationEntity>(entity =>
+            {
+                entity.ToTable("Integrations");
+                entity.Property(i => i.PhotoUrl).HasMaxLength(500);
+            });
             modelBuilder.Entity<IntegrationUser>().ToTable("IntegrationUsers");
             modelBuilder.Entity<IntegrationProperty>().ToTable("IntegrationProperties");
             modelBuilder.Entity<City>().ToTable("Cities");
@@ -104,7 +108,11 @@ namespace Persistance.Context
             modelBuilder.Entity<Team>().ToTable("Teams");
             modelBuilder.Entity<TeamInvitation>().ToTable("TeamInvitations");
             modelBuilder.Entity<TeamSetting>().ToTable("TeamSettings");
-            modelBuilder.Entity<SocialMediaAccount>().ToTable("SocialMediaAccounts");
+            modelBuilder.Entity<SocialMediaAccount>(entity =>
+            {
+                entity.ToTable("SocialMediaAccounts");
+                entity.Property(a => a.PhotoUrl).HasMaxLength(500);
+            });
             modelBuilder.Entity<UserSocialMediaAccount>().ToTable("UserSocialMediaAccounts");
             modelBuilder.Entity<UserSocialMediaAccountProperty>().ToTable("UserSocialMediaAccountsProperties");
             modelBuilder.Entity<Message>().ToTable("Messages");
@@ -297,6 +305,7 @@ namespace Persistance.Context
                 entity.HasKey(p => p.Id);
 
                 entity.Property(p => p.FirmDescription).IsRequired().HasMaxLength(500);
+                entity.Property(p => p.PhotoUrl).HasMaxLength(500);
                 entity.Property(p => p.IsBlocked).IsRequired();
                 entity.Property(p => p.CreatedDate).IsRequired();
                 entity.Property(p => p.UpdatedDate).IsRequired();
