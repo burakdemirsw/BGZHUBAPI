@@ -6,16 +6,8 @@ public record AiAssistantResponse(
     Guid Id,
     Guid UserId,
     string Name,
-    string? Slug,
-    string Provider,
-    string Model,
-
-    decimal Temperature,
-    decimal TopP,
-    int? MaxOutputTokens,
-    string? Meta,
-    bool IsActive,
-    bool IsVisible,
+    Guid AiProviderId,
+    Guid AiModelId,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
@@ -23,25 +15,13 @@ public record AiAssistantResponse(
 public record CreateAiAssistantRequest(
     Guid UserId,
     string Name,
-    string? Slug,
-    string Provider,
-    string Model,
-    decimal Temperature,
-    decimal TopP,
-    int? MaxOutputTokens,
-    string? Meta);
+    Guid AiProviderId,
+    Guid AiModelId);
 
 public record UpdateAiAssistantRequest(
     Guid UserId,
     string Name,
-    string? Slug,
-    string Provider,
-    string Model,
-    string SystemPrompt,
-    decimal Temperature,
-    decimal TopP,
-    int? MaxOutputTokens,
-    string? Meta,
-    bool IsActive,
-    bool IsVisible,
+    Guid AiProviderId,
+    Guid AiModelId,
     bool IsBlocked);
+

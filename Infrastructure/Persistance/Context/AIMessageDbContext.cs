@@ -244,7 +244,6 @@ namespace Persistance.Context
                 entity.Property(a => a.Name).IsRequired().HasMaxLength(191);
                 entity.Property(a => a.AiProviderId).IsRequired();
                 entity.Property(a => a.IsBlocked).IsRequired();
-                entity.Property(a => a.Meta).HasMaxLength(int.MaxValue);
                 entity.Property(a => a.AiModelId).IsRequired();
                 entity.Property(a => a.CreatedDate).IsRequired();
                 entity.Property(a => a.UpdatedDate).IsRequired();
@@ -284,6 +283,7 @@ namespace Persistance.Context
                 entity.Property(m => m.ModelCode).IsRequired().HasMaxLength(64);
                 entity.Property(m => m.InputTokenLimit);
                 entity.Property(m => m.OutputTokenLimit);
+                entity.Property(m => m.ContextWindow);
                 entity.Property(m => m.InputPrice).HasPrecision(10, 6);
                 entity.Property(m => m.OutputPrice).HasPrecision(10, 6);
                 entity.Property(m => m.IsBlocked).IsRequired();
@@ -317,6 +317,8 @@ namespace Persistance.Context
                 entity.HasKey(s => s.Id);
 
                 entity.Property(s => s.SettingDescription).IsRequired().HasMaxLength(500);
+                entity.Property(s => s.Definition).HasMaxLength(int.MaxValue);
+                entity.Property(s => s.Value).HasMaxLength(50);
                 entity.Property(s => s.IsBlocked).IsRequired();
                 entity.Property(s => s.CreatedDate).IsRequired();
                 entity.Property(s => s.UpdatedDate).IsRequired();

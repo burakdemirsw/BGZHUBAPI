@@ -63,6 +63,7 @@ namespace Persistance.Concretes.Services
                 ModelCode = request.ModelCode,
                 InputTokenLimit = request.InputTokenLimit,
                 OutputTokenLimit = request.OutputTokenLimit,
+                ContextWindow = request.ContextWindow,
                 InputPrice = request.InputPrice,
                 OutputPrice = request.OutputPrice,
                 IsBlocked = false,
@@ -87,6 +88,7 @@ namespace Persistance.Concretes.Services
             model.ModelCode = request.ModelCode;
             model.InputTokenLimit = request.InputTokenLimit;
             model.OutputTokenLimit = request.OutputTokenLimit;
+            model.ContextWindow = request.ContextWindow;
             model.InputPrice = request.InputPrice;
             model.OutputPrice = request.OutputPrice;
             model.IsBlocked = request.IsBlocked;
@@ -115,6 +117,7 @@ namespace Persistance.Concretes.Services
                 model.ModelCode,
                 model.InputTokenLimit,
                 model.OutputTokenLimit,
+                model.ContextWindow,
                 model.InputPrice,
                 model.OutputPrice,
                 model.IsBlocked,

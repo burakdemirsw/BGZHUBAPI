@@ -10,6 +10,7 @@ namespace Domain.Entities
         public string ModelCode { get; set; }
         public int? InputTokenLimit { get; set; }
         public int? OutputTokenLimit { get; set; }
+        public int? ContextWindow { get; set; }
         public decimal? InputPrice { get; set; }
         public decimal? OutputPrice { get; set; }
         public bool IsBlocked { get; set; }

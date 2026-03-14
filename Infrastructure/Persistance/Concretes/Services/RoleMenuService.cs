@@ -79,9 +79,13 @@ namespace Persistance.Concretes.Services
 
         /// <summary>
         /// Kullanıcının belirli bir URL'ye erişim yetkisi olup olmadığını kontrol eder.
+        /// Kullanıcının herhangi bir rolünde bu endpoint tanımlıysa true döner.
         /// </summary>
         public async Task<bool> IsUserAuthorizedMenuAsync(Guid userId, string url)
         {
+            // URL'yi normalize et (başındaki / karakterini kaldır, küçük harfe çevir)
+            var normalizedUrl = url.TrimStart('/').ToLowerInvariant();
+
             // Kullanıcının tüm rollerini bul
             var userRoleIds = await _roleUserRepository
                 .GetWhere(ru => ru.UserId == userId, tracking: false)
@@ -95,7 +99,8 @@ namespace Persistance.Concretes.Services
             var hasAccess = await _roleMenuRepository
                 .GetWhere(rm => userRoleIds.Contains(rm.RoleId) && !rm.IsBlocked, tracking: false)
                 .Include(rm => rm.Menu)
-                .AnyAsync(rm => !rm.Menu.IsBlocked && rm.Menu.Url == url);
+                .AnyAsync(rm => !rm.Menu.IsBlocked && 
+                    rm.Menu.Url.ToLower().TrimStart('/') == normalizedUrl);
 
             return hasAccess;
         }

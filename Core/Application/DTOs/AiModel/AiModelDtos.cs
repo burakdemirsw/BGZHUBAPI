@@ -9,6 +9,7 @@ public record AiModelResponse(
     string ModelCode,
     int? InputTokenLimit,
     int? OutputTokenLimit,
+    int? ContextWindow,
     decimal? InputPrice,
     decimal? OutputPrice,
     bool IsBlocked,
@@ -21,6 +22,7 @@ public record CreateAiModelRequest(
     string ModelCode,
     int? InputTokenLimit,
     int? OutputTokenLimit,
+    int? ContextWindow,
     decimal? InputPrice,
     decimal? OutputPrice);
 
@@ -30,6 +32,7 @@ public record UpdateAiModelRequest(
     string ModelCode,
     int? InputTokenLimit,
     int? OutputTokenLimit,
+    int? ContextWindow,
     decimal? InputPrice,
     decimal? OutputPrice,
     bool IsBlocked);

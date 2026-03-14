@@ -10,7 +10,6 @@ namespace Domain.Entities
         public string Name { get; set; }
         public Guid AiProviderId { get; set; }
         public bool IsBlocked { get; set; }
-        public string? Meta { get; set; }
         public Guid AiModelId { get; set; }
         public virtual User User { get; set; }
         public virtual AiProvider AiProvider { get; set; }

@@ -41,6 +41,8 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 SettingDescription = request.SettingDescription,
+                Definition = request.Definition,
+                Value = request.Value,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
@@ -59,6 +61,8 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.AiSettingNotFound;
 
             setting.SettingDescription = request.SettingDescription;
+            setting.Definition = request.Definition;
+            setting.Value = request.Value;
             setting.IsBlocked = request.IsBlocked;
             setting.UpdatedDate = DateTime.UtcNow;
 
@@ -81,6 +85,8 @@ namespace Persistance.Concretes.Services
             return new AiSettingResponse(
                 setting.Id,
                 setting.SettingDescription,
+                setting.Definition,
+                setting.Value,
                 setting.IsBlocked,
                 setting.CreatedDate,
                 setting.UpdatedDate
