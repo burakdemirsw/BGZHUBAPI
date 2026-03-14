@@ -4,7 +4,6 @@ namespace Application.DTOs.UserRequest;
 
 public record UserRequestResponse(
     Guid Id,
-    Guid IntegrationId,
     Guid UserId,
     Guid? AssignedUserId,
     Guid CategoryId,

@@ -12,6 +12,5 @@ namespace Domain.Entities
         public virtual ICollection<Notification> Notifications { get; set; }
         public virtual ICollection<UserCompany> UserCompanies { get; set; }
         public virtual ICollection<UserInvoice> UserInvoices { get; set; }
-        public virtual ICollection<UserRequest> UserRequests { get; set; }
     }
 }

@@ -620,12 +620,6 @@ modelBuilder.Entity<AiMessage>()
 
             // UserRequest relationships
             modelBuilder.Entity<UserRequest>()
-                .HasOne(ur => ur.Application)
-                .WithMany(a => a.UserRequests)
-                .HasForeignKey(ur => ur.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserRequest>()
                 .HasOne(ur => ur.User)
                 .WithMany(u => u.UserRequests)
                 .HasForeignKey(ur => ur.UserId)

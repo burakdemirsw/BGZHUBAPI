@@ -124,7 +124,6 @@ namespace Persistance.Concretes.Services
             var userRequest = new UserRequest
             {
                 Id = Guid.NewGuid(),
-                IntegrationId = request.IntegrationId,
                 UserId = request.UserId,
                 AssignedUserId = null,
                 CategoryId = request.CategoryId,
@@ -255,7 +254,6 @@ namespace Persistance.Concretes.Services
         {
             return new UserRequestResponse(
                 r.Id,
-                r.IntegrationId,
                 r.UserId,
                 r.AssignedUserId,
                 r.CategoryId,

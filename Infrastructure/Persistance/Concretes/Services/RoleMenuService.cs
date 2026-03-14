@@ -85,6 +85,7 @@ namespace Persistance.Concretes.Services
         {
             // URL'yi normalize et (başındaki / karakterini kaldır, küçük harfe çevir)
             var normalizedUrl = url.TrimStart('/').ToLowerInvariant();
+            var normalizedUrlWithSlash = "/" + normalizedUrl;
 
             // Kullanıcının tüm rollerini bul
             var userRoleIds = await _roleUserRepository
@@ -96,11 +97,12 @@ namespace Persistance.Concretes.Services
                 return false;
 
             // Bu rollere ait ve verilen URL'ye sahip aktif (IsBlocked = false) menü var mı kontrol et
+            // Her iki URL formatını da kontrol et (/ ile ve / olmadan)
             var hasAccess = await _roleMenuRepository
                 .GetWhere(rm => userRoleIds.Contains(rm.RoleId) && !rm.IsBlocked, tracking: false)
                 .Include(rm => rm.Menu)
                 .AnyAsync(rm => !rm.Menu.IsBlocked && 
-                    rm.Menu.Url.ToLower().TrimStart('/') == normalizedUrl);
+                    (rm.Menu.Url.ToLower() == normalizedUrl || rm.Menu.Url.ToLower() == normalizedUrlWithSlash));
 
             return hasAccess;
         }
