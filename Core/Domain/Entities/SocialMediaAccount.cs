@@ -10,6 +10,5 @@ namespace Domain.Entities
         public bool IsBlocked { get; set; }
 
         public virtual ICollection<UserSocialMediaAccount> UserSocialMediaAccounts { get; set; }
-        public virtual ICollection<UserSocialMediaAccountProperty> UserSocialMediaAccountProperties { get; set; }
     }
 }

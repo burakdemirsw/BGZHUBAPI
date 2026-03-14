@@ -26,8 +26,7 @@ public record UpdateSocialMediaAccountRequest(
 
 public record SocialMediaAccountPropertyResponse(
     Guid Id,
-    Guid UserId,
-    Guid SocialMediaAccountId,
+    Guid UserSocialMediaAccountId,
     string Key,
     string Value,
     bool IsBlocked,
@@ -35,14 +34,12 @@ public record SocialMediaAccountPropertyResponse(
     DateTime UpdatedDate);
 
 public record CreateSocialMediaAccountPropertyRequest(
-    Guid UserId,
-    Guid SocialMediaAccountId,
+    Guid UserSocialMediaAccountId,
     string Key,
     string Value);
 
 public record UpdateSocialMediaAccountPropertyRequest(
-    Guid UserId,
-    Guid SocialMediaAccountId,
+    Guid UserSocialMediaAccountId,
     string Key,
     string Value,
     bool IsBlocked);

@@ -115,7 +115,7 @@ namespace Persistance.Concretes.Services
         public async Task<List<SocialMediaAccountPropertyResponse>> GetPropertiesByAccountIdAsync(Guid accountId)
         {
             var items = await _propertyRepository
-                .GetWhere(p => p.SocialMediaAccountId == accountId, tracking: false)
+                .GetWhere(p => p.UserSocialMediaAccountId == accountId, tracking: false)
                 .ToListAsync();
             return items.Select(p => MapToPropertyResponse(p)).ToList();
         }
@@ -125,8 +125,7 @@ namespace Persistance.Concretes.Services
             var property = new UserSocialMediaAccountProperty
             {
                 Id = Guid.NewGuid(),
-                UserId = request.UserId,
-                SocialMediaAccountId = request.SocialMediaAccountId,
+                UserSocialMediaAccountId = request.UserSocialMediaAccountId,
                 Key = request.Key,
                 Value = request.Value,
                 IsBlocked = false,
@@ -146,8 +145,7 @@ namespace Persistance.Concretes.Services
             if (property is null)
                 throw AppErrors.SocialMediaPropertyNotFound;
 
-            property.UserId = request.UserId;
-            property.SocialMediaAccountId = request.SocialMediaAccountId;
+            property.UserSocialMediaAccountId = request.UserSocialMediaAccountId;
             property.Key = request.Key;
             property.Value = request.Value;
             property.IsBlocked = request.IsBlocked;
@@ -178,7 +176,7 @@ namespace Persistance.Concretes.Services
 
         private static SocialMediaAccountPropertyResponse MapToPropertyResponse(UserSocialMediaAccountProperty p)
         {
-            return new SocialMediaAccountPropertyResponse(p.Id, p.UserId, p.SocialMediaAccountId, p.Key,
+            return new SocialMediaAccountPropertyResponse(p.Id, p.UserSocialMediaAccountId, p.Key,
                 p.Value, p.IsBlocked, p.CreatedDate, p.UpdatedDate);
         }
         private static UserSocialMediaAccountResponse MapToUserAccountResponse(UserSocialMediaAccount u)

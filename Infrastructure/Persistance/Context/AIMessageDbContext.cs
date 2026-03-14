@@ -192,17 +192,11 @@ namespace Persistance.Context
 
             // SocialMediaAccount -> User
 
-            // UserSocialMediaAccountProperty -> User, SocialMediaAccount
+            // UserSocialMediaAccountProperty -> UserSocialMediaAccount
             modelBuilder.Entity<UserSocialMediaAccountProperty>()
-                .HasOne(smap => smap.User)
-                .WithMany()
-                .HasForeignKey(smap => smap.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserSocialMediaAccountProperty>()
-                .HasOne(smap => smap.SocialMediaAccount)
-                .WithMany(sma => sma.UserSocialMediaAccountProperties)
-                .HasForeignKey(smap => smap.SocialMediaAccountId)
+                .HasOne(smap => smap.UserSocialMediaAccount)
+                .WithMany(usma => usma.UserSocialMediaAccountProperties)
+                .HasForeignKey(smap => smap.UserSocialMediaAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
 // Message -> AssignedUser
             modelBuilder.Entity<Message>()
