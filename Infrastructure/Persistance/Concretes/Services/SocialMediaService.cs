@@ -15,13 +15,13 @@ namespace Persistance.Concretes.Services
     {
         private readonly ISocialMediaAccountRepository _accountRepository;
         private readonly ISocialMediaAccountDescriptionRepository _descriptionRepository;
-        private readonly ISocialMediaAccountPropertyRepository _propertyRepository;
+        private readonly IUserSocialMediaAccountPropertyRepository _propertyRepository;
         private readonly IUserSocialMediaAccountRepository _userAccountRepository;
 
         public SocialMediaService(
             ISocialMediaAccountRepository accountRepository,
             ISocialMediaAccountDescriptionRepository descriptionRepository,
-            ISocialMediaAccountPropertyRepository propertyRepository,
+            IUserSocialMediaAccountPropertyRepository propertyRepository,
             IUserSocialMediaAccountRepository userAccountRepository)
         {
             _accountRepository = accountRepository;
@@ -197,9 +197,10 @@ namespace Persistance.Concretes.Services
 
         public async Task<SocialMediaAccountPropertyResponse> CreatePropertyAsync(CreateSocialMediaAccountPropertyRequest request)
         {
-            var property = new SocialMediaAccountProperty
+            var property = new UserSocialMediaAccountProperty
             {
                 Id = Guid.NewGuid(),
+                UserId = request.UserId,
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 Key = request.Key,
                 Value = request.Value,
@@ -220,6 +221,7 @@ namespace Persistance.Concretes.Services
             if (property is null)
                 throw AppErrors.SocialMediaPropertyNotFound;
 
+            property.UserId = request.UserId;
             property.SocialMediaAccountId = request.SocialMediaAccountId;
             property.Key = request.Key;
             property.Value = request.Value;
@@ -255,9 +257,9 @@ namespace Persistance.Concretes.Services
                 d.Description, d.IsBlocked, d.CreatedDate, d.UpdatedDate);
         }
 
-        private static SocialMediaAccountPropertyResponse MapToPropertyResponse(SocialMediaAccountProperty p)
+        private static SocialMediaAccountPropertyResponse MapToPropertyResponse(UserSocialMediaAccountProperty p)
         {
-            return new SocialMediaAccountPropertyResponse(p.Id, p.SocialMediaAccountId, p.Key,
+            return new SocialMediaAccountPropertyResponse(p.Id, p.UserId, p.SocialMediaAccountId, p.Key,
                 p.Value, p.IsBlocked, p.CreatedDate, p.UpdatedDate);
         }
         private static UserSocialMediaAccountResponse MapToUserAccountResponse(UserSocialMediaAccount u)

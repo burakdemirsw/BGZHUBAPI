@@ -45,11 +45,12 @@ public record UpdateSocialMediaAccountDescriptionRequest(
     bool IsBlocked);
 
 // ══════════════════════════════════════
-//  SOCIAL MEDIA ACCOUNT PROPERTY
+//  SOCIAL MEDIA ACCOUNT PROPERTY (UserSocialMediaAccountsProperties)
 // ══════════════════════════════════════
 
 public record SocialMediaAccountPropertyResponse(
     Guid Id,
+    Guid UserId,
     Guid SocialMediaAccountId,
     string Key,
     string Value,
@@ -58,11 +59,13 @@ public record SocialMediaAccountPropertyResponse(
     DateTime UpdatedDate);
 
 public record CreateSocialMediaAccountPropertyRequest(
+    Guid UserId,
     Guid SocialMediaAccountId,
     string Key,
     string Value);
 
 public record UpdateSocialMediaAccountPropertyRequest(
+    Guid UserId,
     Guid SocialMediaAccountId,
     string Key,
     string Value,

@@ -11,6 +11,6 @@ namespace Domain.Entities
 
         public virtual ICollection<UserSocialMediaAccount> UserSocialMediaAccounts { get; set; }
         public virtual ICollection<SocialMediaAccountDescription> SocialMediaAccountDescriptions { get; set; }
-        public virtual ICollection<SocialMediaAccountProperty> SocialMediaAccountProperties { get; set; }
+        public virtual ICollection<UserSocialMediaAccountProperty> UserSocialMediaAccountProperties { get; set; }
     }
 }

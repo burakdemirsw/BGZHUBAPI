@@ -44,7 +44,7 @@ namespace Persistance.Context
         public DbSet<SocialMediaAccount> SocialMediaAccounts { get; set; }
         public DbSet<UserSocialMediaAccount> UserSocialMediaAccounts { get; set; }
         public DbSet<SocialMediaAccountDescription> SocialMediaAccountDescriptions { get; set; }
-        public DbSet<SocialMediaAccountProperty> SocialMediaAccountProperties { get; set; }
+        public DbSet<UserSocialMediaAccountProperty> UserSocialMediaAccountProperties { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<AiAssistant> AiAssistants { get; set; }
         public DbSet<AiKnowledge> AiKnowledge { get; set; }
@@ -108,7 +108,7 @@ namespace Persistance.Context
             modelBuilder.Entity<SocialMediaAccount>().ToTable("SocialMediaAccounts");
             modelBuilder.Entity<UserSocialMediaAccount>().ToTable("UserSocialMediaAccounts");
             modelBuilder.Entity<SocialMediaAccountDescription>().ToTable("SocialMediaAccountDescriptions");
-            modelBuilder.Entity<SocialMediaAccountProperty>().ToTable("SocialMediaAccountsProperties");
+            modelBuilder.Entity<UserSocialMediaAccountProperty>().ToTable("UserSocialMediaAccountsProperties");
             modelBuilder.Entity<Message>().ToTable("Messages");
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
             modelBuilder.Entity<AiKnowledge>().ToTable("AiKnowledge");
@@ -200,10 +200,16 @@ namespace Persistance.Context
                 .HasForeignKey(smad => smad.SocialMediaAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // SocialMediaAccountProperty -> SocialMediaAccount
-            modelBuilder.Entity<SocialMediaAccountProperty>()
+            // UserSocialMediaAccountProperty -> User, SocialMediaAccount
+            modelBuilder.Entity<UserSocialMediaAccountProperty>()
+                .HasOne(smap => smap.User)
+                .WithMany()
+                .HasForeignKey(smap => smap.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<UserSocialMediaAccountProperty>()
                 .HasOne(smap => smap.SocialMediaAccount)
-                .WithMany(sma => sma.SocialMediaAccountProperties)
+                .WithMany(sma => sma.UserSocialMediaAccountProperties)
                 .HasForeignKey(smap => smap.SocialMediaAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
 // Message -> AssignedUser
