@@ -79,5 +79,8 @@ namespace Domain.Exceptions
 
         // ── Conversation ──
         public static AppException ConversationNotFound => new("CONVERSATION_001", "Konuşma bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Notification ──
+        public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);
     }
 }
