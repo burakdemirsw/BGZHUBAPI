@@ -69,9 +69,21 @@ namespace Persistance.Context
             modelBuilder.Entity<ItemDescription>().ToTable("ItemDescriptions");
             modelBuilder.Entity<ItemPrice>().ToTable("ItemPrices");
             modelBuilder.Entity<ItemPriceType>().ToTable("ItemPriceTypes");
-            modelBuilder.Entity<Notification>().ToTable("Notifications");
-            modelBuilder.Entity<NotificationType>().ToTable("NotificationTypes");
-            modelBuilder.Entity<NotificationUser>().ToTable("NotificationUsers");
+
+            // Notification configuration
+            modelBuilder.Entity<Notification>(entity =>
+            {
+                entity.ToTable("Notifications", "dbo");
+                entity.HasKey(n => n.Id);
+                entity.Property(n => n.NotificationTypeId).IsRequired();
+                entity.Property(n => n.Title).IsRequired();
+                entity.Property(n => n.Message).IsRequired();
+                entity.Property(n => n.IsBlocked).IsRequired();
+                entity.Property(n => n.CreatedDate).IsRequired();
+                entity.Property(n => n.UpdatedDate).IsRequired();
+            });
+
+            modelBuilder.Entity<NotificationType>().ToTable("NotificationTypes", "dbo");
             modelBuilder.Entity<RequestCategory>().ToTable("RequestCategories");
             modelBuilder.Entity<RequestPriority>().ToTable("RequestPriorities");
             modelBuilder.Entity<RequestStatus>().ToTable("RequestStatuses");
@@ -99,6 +111,13 @@ namespace Persistance.Context
             modelBuilder.Entity<AiMessage>().ToTable("AiMessages");
             modelBuilder.Entity<Customer>().ToTable("Customers");
             modelBuilder.Entity<Conversation>().ToTable("Conversations");
+
+            // Integration configuration
+            modelBuilder.Entity<IntegrationEntity>(entity =>
+            {
+                entity.ToTable("Integrations");
+                entity.Ignore(i => i.Notifications); // Notification entity'sinde IntegrationId yok, ilişkiyi ignore et
+            });
 
             // IntegrationUser relationships
             modelBuilder.Entity<IntegrationUser>()
@@ -333,7 +352,7 @@ namespace Persistance.Context
                 .Property(ip => ip.Price)
                 .HasPrecision(18, 4);
 
-            // Notification relationships
+            // Notification -> NotificationType relationship
             modelBuilder.Entity<Notification>()
                 .HasOne(n => n.NotificationType)
                 .WithMany(nt => nt.Notifications)
@@ -341,17 +360,26 @@ namespace Persistance.Context
                 .OnDelete(DeleteBehavior.Restrict);
 
             // NotificationUser relationships
-            modelBuilder.Entity<NotificationUser>()
-                .HasOne(nu => nu.Notification)
-                .WithMany(n => n.NotificationUsers)
-                .HasForeignKey(nu => nu.NotificationId)
-                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<NotificationUser>(entity =>
+            {
+                entity.ToTable("NotificationUsers", "dbo");
+                entity.HasKey(nu => nu.Id);
 
-            modelBuilder.Entity<NotificationUser>()
-                .HasOne(nu => nu.User)
-                .WithMany()
-                .HasForeignKey(nu => nu.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
+                entity.Property(nu => nu.NotificationId).IsRequired();
+                entity.Property(nu => nu.UserId).IsRequired();
+                entity.Property(nu => nu.IsRead).IsRequired();
+                entity.Property(nu => nu.IsBlocked).IsRequired();
+
+                entity.HasOne(nu => nu.Notification)
+                    .WithMany(n => n.NotificationUsers)
+                    .HasForeignKey(nu => nu.NotificationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(nu => nu.User)
+                    .WithMany(u => u.NotificationUsers)
+                    .HasForeignKey(nu => nu.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
 
             // Menu self-join (Parent -> Children)
             modelBuilder.Entity<Menu>()

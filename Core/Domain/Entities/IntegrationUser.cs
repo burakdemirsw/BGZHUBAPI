@@ -8,7 +8,6 @@ namespace Domain.Entities
         public Guid IntegrationId { get; set; }
         public Guid UserId { get; set; }
         public bool IsBlocked { get; set; }
-
         public virtual Integration Integration { get; set; }
         public virtual User User { get; set; }
     }

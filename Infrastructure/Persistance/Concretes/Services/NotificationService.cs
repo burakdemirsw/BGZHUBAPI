@@ -108,23 +108,40 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<NotificationUserResponse>> GetUnreadByUserIdAsync(Guid userId)
         {
+            // Notifications tablosundaki TÜM bildirimleri al
+            // LEFT JOIN ile NotificationUsers tablosuna bağlan
+            // Sadece kullanıcının okumadığı veya hiç görmediği bildirimleri getir
+            var query = from notification in _notificationRepository
+                            .GetWhere(n => !n.IsBlocked, tracking: false)
+                            .Include(n => n.NotificationType)
+                        join notificationUser in _notificationUserRepository.GetAll(tracking: false)
+                            on new { NotificationId = notification.Id, UserId = userId }
+                            equals new { notificationUser.NotificationId, notificationUser.UserId }
+                            into notificationUserGroup
+                        from nu in notificationUserGroup.DefaultIfEmpty()
+                        where nu == null || (!nu.IsRead && !nu.IsBlocked)
+                        orderby notification.CreatedDate descending
+                        select new
+                        {
+                            Notification = notification,
+                            NotificationUser = nu
+                        };
 
-            try
-            {
-                var notificationUsers = await _notificationUserRepository
-              .GetWhere(nu => nu.UserId == userId && !nu.IsRead && !nu.IsBlocked, tracking: false)
-              .Include(nu => nu.Notification)
-              .OrderByDescending(nu => nu.CreatedDate)
-              .ToListAsync();
+            var results = await query.ToListAsync();
 
-                return notificationUsers.Select(nu => MapToNotificationUserResponse(nu)).ToList();
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-
-                throw;
-            }
+            return results.Select(r => new NotificationUserResponse(
+                r.NotificationUser?.Id ?? Guid.Empty,
+                r.Notification.Id,
+                userId,
+                r.NotificationUser?.IsRead ?? false,
+                r.NotificationUser?.ReadDate,
+                r.NotificationUser?.SentDate,
+                r.NotificationUser?.IsBlocked ?? false,
+                r.NotificationUser?.CreatedDate ?? r.Notification.CreatedDate,
+                r.NotificationUser?.UpdatedDate ?? r.Notification.UpdatedDate,
+                r.Notification.Title,
+                r.Notification.Message
+            )).ToList();
         }
 
         public async Task<int> GetUnreadCountByUserIdAsync(Guid userId)
