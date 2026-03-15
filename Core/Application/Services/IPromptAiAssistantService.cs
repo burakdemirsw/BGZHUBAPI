@@ -1,0 +1,18 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Application.DTOs.PromptAiAssistant;
+
+namespace Application.Services
+{
+    public interface IPromptAiAssistantService
+    {
+        Task<List<PromptAiAssistantResponse>> GetAllAsync();
+        Task<PromptAiAssistantResponse> GetByIdAsync(Guid id);
+        Task<List<PromptAiAssistantResponse>> GetByPromptIdAsync(Guid promptId);
+        Task<List<PromptAiAssistantResponse>> GetByAiAssistantIdAsync(Guid aiAssistantId);
+        Task<PromptAiAssistantResponse> CreateAsync(CreatePromptAiAssistantRequest request);
+        Task UpdateAsync(Guid id, UpdatePromptAiAssistantRequest request);
+        Task DeleteAsync(Guid id);
+    }
+}

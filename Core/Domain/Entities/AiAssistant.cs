@@ -16,6 +16,6 @@ namespace Domain.Entities
         public virtual AiModel AiModel { get; set; }
         public virtual ICollection<AiKnowledge> AiKnowledges { get; set; }
         public virtual ICollection<AiMessage> AiMessages { get; set; }
-        public virtual ICollection<Prompt> Prompts { get; set; }
+        public virtual ICollection<PromptAiAssistant> PromptAiAssistants { get; set; }
     }
 }

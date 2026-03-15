@@ -9,7 +9,6 @@ namespace Application.Services
     {
         Task<List<PromptResponse>> GetAllAsync();
         Task<PromptResponse> GetByIdAsync(Guid id);
-        Task<List<PromptResponse>> GetByAiAssistantIdAsync(Guid aiAssistantId);
         Task<PromptResponse> CreateAsync(CreatePromptRequest request);
         Task UpdateAsync(Guid id, UpdatePromptRequest request);
         Task DeleteAsync(Guid id);

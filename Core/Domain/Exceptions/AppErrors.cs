@@ -92,6 +92,9 @@ namespace Domain.Exceptions
         // ── Prompt ──
         public static AppException PromptNotFound => new("AI_008", "Prompt bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── PromptAiAssistant ──
+        public static AppException PromptAiAssistantNotFound => new("AI_009", "Prompt-Asistan ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── Customer ──
         public static AppException CustomerNotFound => new("CUSTOMER_001", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
 

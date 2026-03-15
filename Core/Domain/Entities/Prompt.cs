@@ -1,16 +1,14 @@
 using System;
+using System.Collections.Generic;
 using Domain.Entities.Common;
 
 namespace Domain.Entities
 {
     /// <summary>
-    /// AI Asistan'a ait prompt tanımı.
+    /// Prompt tanımı. AiAssistant'larla PromptAiAssistants üzerinden ilişkilendirilir.
     /// </summary>
     public class Prompt : BaseEntity
     {
-        public Guid AiAssistantId { get; set; }
-        public int Order { get; set; }
-        public bool IsFirst { get; set; }
-        public virtual AiAssistant AiAssistant { get; set; }
+        public virtual ICollection<PromptAiAssistant> PromptAiAssistants { get; set; }
     }
 }

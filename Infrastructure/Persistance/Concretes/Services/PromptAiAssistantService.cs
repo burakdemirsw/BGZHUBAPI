@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.EntityFrameworkCore;
+using System.Threading.Tasks;
+using Application.DTOs.PromptAiAssistant;
+using Application.Repositories;
+using Application.Services;
+using Domain.Entities;
+using Domain.Exceptions;
+
+namespace Persistance.Concretes.Services
+{
+    public class PromptAiAssistantService : IPromptAiAssistantService
+    {
+        private readonly IPromptAiAssistantRepository _promptAiAssistantRepository;
+
+        public PromptAiAssistantService(IPromptAiAssistantRepository promptAiAssistantRepository)
+        {
+            _promptAiAssistantRepository = promptAiAssistantRepository;
+        }
+
+        public async Task<List<PromptAiAssistantResponse>> GetAllAsync()
+        {
+            var items = await _promptAiAssistantRepository.GetAll(tracking: false).ToListAsync();
+            return items.Select(pa => MapToResponse(pa)).ToList();
+        }
+
+        public async Task<PromptAiAssistantResponse> GetByIdAsync(Guid id)
+        {
+            var promptAiAssistant = await _promptAiAssistantRepository.GetByIdAsync(id);
+            if (promptAiAssistant is null)
+                throw AppErrors.PromptAiAssistantNotFound;
+
+            return MapToResponse(promptAiAssistant);
+        }
+
+        public async Task<List<PromptAiAssistantResponse>> GetByPromptIdAsync(Guid promptId)
+        {
+            var items = await _promptAiAssistantRepository
+                .GetWhere(pa => pa.PromptId == promptId, tracking: false)
+                .OrderBy(pa => pa.Order)
+                .ToListAsync();
+            return items.Select(pa => MapToResponse(pa)).ToList();
+        }
+
+        public async Task<List<PromptAiAssistantResponse>> GetByAiAssistantIdAsync(Guid aiAssistantId)
+        {
+            var items = await _promptAiAssistantRepository
+                .GetWhere(pa => pa.AiAssistantId == aiAssistantId, tracking: false)
+                .OrderBy(pa => pa.Order)
+                .ToListAsync();
+            return items.Select(pa => MapToResponse(pa)).ToList();
+        }
+
+        public async Task<PromptAiAssistantResponse> CreateAsync(CreatePromptAiAssistantRequest request)
+        {
+            var promptAiAssistant = new PromptAiAssistant
+            {
+                Id = Guid.NewGuid(),
+                PromptId = request.PromptId,
+                AiAssistantId = request.AiAssistantId,
+                Order = request.Order,
+                IsFirst = request.IsFirst,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
+            await _promptAiAssistantRepository.AddAsync(promptAiAssistant);
+            await _promptAiAssistantRepository.SaveChangesAsync();
+
+            return MapToResponse(promptAiAssistant);
+        }
+
+        public async Task UpdateAsync(Guid id, UpdatePromptAiAssistantRequest request)
+        {
+            var promptAiAssistant = await _promptAiAssistantRepository.GetByIdAsync(id);
+            if (promptAiAssistant is null)
+                throw AppErrors.PromptAiAssistantNotFound;
+
+            promptAiAssistant.PromptId = request.PromptId;
+            promptAiAssistant.AiAssistantId = request.AiAssistantId;
+            promptAiAssistant.Order = request.Order;
+            promptAiAssistant.IsFirst = request.IsFirst;
+            promptAiAssistant.UpdatedDate = DateTime.UtcNow;
+
+            _promptAiAssistantRepository.Update(promptAiAssistant);
+            await _promptAiAssistantRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(Guid id)
+        {
+            var promptAiAssistant = await _promptAiAssistantRepository.GetByIdAsync(id);
+            if (promptAiAssistant is null)
+                throw AppErrors.PromptAiAssistantNotFound;
+
+            _promptAiAssistantRepository.Remove(promptAiAssistant);
+            await _promptAiAssistantRepository.SaveChangesAsync();
+        }
+
+        private static PromptAiAssistantResponse MapToResponse(PromptAiAssistant pa)
+        {
+            return new PromptAiAssistantResponse(
+                pa.Id, pa.PromptId, pa.AiAssistantId, pa.Order, pa.IsFirst,
+                pa.CreatedDate, pa.UpdatedDate);
+        }
+    }
+}

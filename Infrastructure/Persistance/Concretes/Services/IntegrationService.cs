@@ -53,6 +53,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 IntegrationDescription = request.IntegrationDescription,
                 PhotoUrl = request.PhotoUrl,
+                IntegrationTypeId = request.IntegrationTypeId,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -71,6 +72,7 @@ namespace Persistance.Concretes.Services
 
             app.IntegrationDescription = request.IntegrationDescription;
             app.PhotoUrl = request.PhotoUrl;
+            app.IntegrationTypeId = request.IntegrationTypeId;
             app.UpdatedDate = DateTime.UtcNow;
 
             _integrationRepository.Update(app);
@@ -253,7 +255,7 @@ namespace Persistance.Concretes.Services
 
         private static IntegrationResponse MapToIntegrationResponse(Integration a)
         {
-            return new IntegrationResponse(a.Id, a.IntegrationDescription, a.PhotoUrl, a.CreatedDate, a.UpdatedDate);
+            return new IntegrationResponse(a.Id, a.IntegrationDescription, a.PhotoUrl, a.IntegrationTypeId, a.CreatedDate, a.UpdatedDate);
         }
 
         private static IntegrationUserResponse MapToIntegrationUserResponse(IntegrationUser au)

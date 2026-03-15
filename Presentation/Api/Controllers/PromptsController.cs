@@ -32,13 +32,6 @@ public class PromptsController : ControllerBase
         return Ok(ApiResponse<PromptResponse>.Success(data));
     }
 
-    [HttpGet("by-assistant/{aiAssistantId:guid}")]
-    public async Task<IActionResult> GetByAiAssistantIdAsync(Guid aiAssistantId)
-    {
-        var data = await _promptService.GetByAiAssistantIdAsync(aiAssistantId);
-        return Ok(ApiResponse<List<PromptResponse>>.Success(data));
-    }
-
     [HttpPost]
     public async Task<IActionResult> CreateAsync([FromBody] CreatePromptRequest request)
     {

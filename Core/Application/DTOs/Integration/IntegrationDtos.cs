@@ -10,16 +10,19 @@ public record IntegrationResponse(
     Guid Id,
     string IntegrationDescription,
     string? PhotoUrl,
+    Guid? IntegrationTypeId,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateIntegrationRequest(
     string IntegrationDescription,
-    string? PhotoUrl);
+    string? PhotoUrl,
+    Guid? IntegrationTypeId);
 
 public record UpdateIntegrationRequest(
     string IntegrationDescription,
-    string? PhotoUrl);
+    string? PhotoUrl,
+    Guid? IntegrationTypeId);
 
 // ══════════════════════════════════════
 //  INTEGRATION USER

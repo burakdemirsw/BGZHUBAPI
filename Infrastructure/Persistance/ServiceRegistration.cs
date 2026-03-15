@@ -94,6 +94,8 @@ namespace Persistance
             services.AddScoped<ILogService, LogService>();
             services.AddScoped<IPromptRepository, PromptRepository>();
             services.AddScoped<IPromptService, PromptService>();
+            services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();
+            services.AddScoped<IPromptAiAssistantService, PromptAiAssistantService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
             // IMAGE SEARCH & ONNX SERVICES
