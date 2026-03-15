@@ -831,7 +831,9 @@ modelBuilder.Entity<AiMessage>()
                 entity.ToTable("Prompts");
                 entity.HasKey(p => p.Id);
 
-                entity.Property(p => p.PromptText).IsRequired().HasColumnName("Prompt");
+                entity.Property(p => p.PromptText).IsRequired();
+                entity.Property(p => p.Order).IsRequired();
+                entity.Property(p => p.IsFirst).IsRequired();
                 entity.Property(p => p.CreatedDate).IsRequired();
                 entity.Property(p => p.UpdatedDate).IsRequired();
             });

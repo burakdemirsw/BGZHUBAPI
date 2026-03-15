@@ -10,6 +10,8 @@ namespace Domain.Entities
     public class Prompt : BaseEntity
     {
         public string PromptText { get; set; }
+        public int Order { get; set; }
+        public bool IsFirst { get; set; }
         public virtual ICollection<PromptAiAssistant> PromptAiAssistants { get; set; }
     }
 }

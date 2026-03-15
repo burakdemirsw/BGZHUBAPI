@@ -43,8 +43,7 @@ public class IntegrationTypesController : ControllerBase
     public async Task<IActionResult> CreateAsync([FromBody] CreateIntegrationTypeRequest request)
     {
         var data = await _integrationTypeService.CreateAsync(request);
-        var response = ApiResponse<IntegrationTypeResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<IntegrationTypeResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]

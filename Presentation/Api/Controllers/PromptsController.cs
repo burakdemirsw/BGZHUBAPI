@@ -36,8 +36,7 @@ public class PromptsController : ControllerBase
     public async Task<IActionResult> CreateAsync([FromBody] CreatePromptRequest request)
     {
         var data = await _promptService.CreateAsync(request);
-        var response = ApiResponse<PromptResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<PromptResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]

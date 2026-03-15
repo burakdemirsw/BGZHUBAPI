@@ -50,8 +50,7 @@ public class PromptAiAssistantsController : ControllerBase
     public async Task<IActionResult> CreateAsync([FromBody] CreatePromptAiAssistantRequest request)
     {
         var data = await _promptAiAssistantService.CreateAsync(request);
-        var response = ApiResponse<PromptAiAssistantResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<PromptAiAssistantResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]
