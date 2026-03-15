@@ -42,6 +42,8 @@ namespace Persistance
             services.AddScoped<IIntegrationUserRepository, IntegrationUserRepository>();
             services.AddScoped<IIntegrationPropertyRepository, IntegrationPropertyRepository>();
             services.AddScoped<IIntegrationService, IntegrationService>();
+            services.AddScoped<IIntegrationTypeRepository, IntegrationTypeRepository>();
+            services.AddScoped<IIntegrationTypeService, IntegrationTypeService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();

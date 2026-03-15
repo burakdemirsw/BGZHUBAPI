@@ -40,6 +40,9 @@ namespace Domain.Exceptions
         public static AppException ApplicationUserNotFound => new("APP_002", "Uygulama-Kullanıcı ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ApplicationPropertyNotFound => new("APP_003", "Uygulama özelliği bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── IntegrationType ──
+        public static AppException IntegrationTypeNotFound => new("INTEGRATION_TYPE_001", "Entegrasyon türü bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── Address ──
         public static AppException CountryNotFound => new("ADDRESS_001", "Ülke bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CityNotFound => new("ADDRESS_002", "Şehir bulunamadı.", (int)HttpStatusCode.NotFound);

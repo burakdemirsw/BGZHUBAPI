@@ -58,6 +58,7 @@ namespace Persistance.Context
         public DbSet<Product> Products { get; set; }
         public DbSet<ProductEmbedding> ProductEmbeddings { get; set; }
         public DbSet<Prompt> Prompts { get; set; }
+        public DbSet<IntegrationType> IntegrationTypes { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -133,11 +134,41 @@ namespace Persistance.Context
             modelBuilder.Entity<Customer>().ToTable("Customers");
             modelBuilder.Entity<Conversation>().ToTable("Conversations");
 
+            // IntegrationType configuration
+            modelBuilder.Entity<IntegrationType>(entity =>
+            {
+                entity.ToTable("IntegrationTypes");
+                entity.HasKey(t => t.Id);
+
+                entity.Property(t => t.IntegrationTypeCode).IsRequired().HasMaxLength(50);
+                entity.Property(t => t.Name).IsRequired().HasMaxLength(100);
+                entity.Property(t => t.Description).HasMaxLength(500);
+                entity.Property(t => t.IsBlocked).IsRequired();
+                entity.Property(t => t.CreatedDate).IsRequired();
+                entity.Property(t => t.UpdatedDate).IsRequired();
+
+                entity.HasIndex(t => t.IntegrationTypeCode)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_IntegrationTypes_IntegrationTypeCode");
+
+                entity.HasIndex(t => t.IntegrationTypeCode)
+                    .HasDatabaseName("idx_IntegrationTypes_IntegrationTypeCode");
+            });
+
             // Integration configuration
             modelBuilder.Entity<IntegrationEntity>(entity =>
             {
                 entity.ToTable("Integrations");
                 entity.Ignore(i => i.Notifications); // Notification entity'sinde IntegrationId yok, ilişkiyi ignore et
+
+                // Integration -> IntegrationType relationship
+                entity.HasOne(i => i.IntegrationType)
+                    .WithMany(t => t.Integrations)
+                    .HasForeignKey(i => i.IntegrationTypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(i => i.IntegrationTypeId)
+                    .HasDatabaseName("idx_Integrations_IntegrationTypeId");
             });
 
             // IntegrationUser relationships
