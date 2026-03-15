@@ -7,7 +7,7 @@ namespace Persistance.Concretes.Repositories
     /// <summary>
     /// Product repository implementasyonu.
     /// </summary>
-    public class ProductRepository : Repository<Product>, IRepository<Product>
+    public class ProductRepository : Repository<Product>, IProductRepository
     {
         public ProductRepository(AIMessageDbContext context) : base(context)
         {

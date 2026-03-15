@@ -44,6 +44,10 @@ namespace Persistance
             services.AddScoped<IIntegrationService, IntegrationService>();
             services.AddScoped<IIntegrationTypeRepository, IntegrationTypeRepository>();
             services.AddScoped<IIntegrationTypeService, IntegrationTypeService>();
+            services.AddScoped<IIntegrationConnectionTypeRepository, IntegrationConnectionTypeRepository>();
+            services.AddScoped<IIntegrationConnectionTypeService, IntegrationConnectionTypeService>();
+            services.AddScoped<IIntegrationConnectionRepository, IntegrationConnectionRepository>();
+            services.AddScoped<IIntegrationConnectionService, IntegrationConnectionService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
@@ -102,10 +106,11 @@ namespace Persistance
             // ══════════════════════════════════════════════════════════════════════════════
 
             // Repositories
-            services.AddScoped<IRepository<Product>, ProductRepository>();
+            services.AddScoped<IProductRepository, ProductRepository>();
             services.AddScoped<IRepository<ProductEmbedding>, ProductEmbeddingRepository>();
 
             // Services
+            services.AddScoped<IProductService, ProductService>();
             services.AddSingleton<IEmbeddingService, OnnxEmbeddingService>();
             services.AddScoped<IVectorSearchService, QdrantVectorSearchService>();
             services.AddScoped<IXmlFeedService, XmlFeedService>();

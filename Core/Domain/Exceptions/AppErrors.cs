@@ -43,6 +43,12 @@ namespace Domain.Exceptions
         // ── IntegrationType ──
         public static AppException IntegrationTypeNotFound => new("INTEGRATION_TYPE_001", "Entegrasyon türü bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── IntegrationConnectionType ──
+        public static AppException IntegrationConnectionTypeNotFound => new("INTEGRATION_CONN_TYPE_001", "Entegrasyon bağlantı türü bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── IntegrationConnection ──
+        public static AppException IntegrationConnectionNotFound => new("INTEGRATION_CONN_001", "Entegrasyon bağlantısı bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── Address ──
         public static AppException CountryNotFound => new("ADDRESS_001", "Ülke bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CityNotFound => new("ADDRESS_002", "Şehir bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -97,6 +103,9 @@ namespace Domain.Exceptions
 
         // ── Customer ──
         public static AppException CustomerNotFound => new("CUSTOMER_001", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Product ──
+        public static AppException ProductNotFound => new("PRODUCT_001", "Ürün bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Conversation ──
         public static AppException ConversationNotFound => new("CONVERSATION_001", "Konuşma bulunamadı.", (int)HttpStatusCode.NotFound);

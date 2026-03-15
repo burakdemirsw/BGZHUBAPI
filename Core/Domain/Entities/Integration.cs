@@ -11,6 +11,7 @@ namespace Domain.Entities
         public Guid? IntegrationTypeId { get; set; }
         public virtual IntegrationType IntegrationType { get; set; }
         public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; }
+        public virtual ICollection<IntegrationConnection> IntegrationConnections { get; set; }
         public virtual ICollection<Item> Items { get; set; }
         public virtual ICollection<Notification> Notifications { get; set; }
         public virtual ICollection<UserCompany> UserCompanies { get; set; }

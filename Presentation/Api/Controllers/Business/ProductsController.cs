@@ -1,0 +1,91 @@
+using Application.DTOs.Common;
+using Application.DTOs.Product;
+using Api.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class ProductsController : ControllerBase
+{
+    private readonly IProductService _productService;
+
+    public ProductsController(IProductService productService)
+    {
+        _productService = productService;
+    }
+
+    /// <summary>
+    /// Ürünleri sayfalı olarak listeler.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync([FromQuery] ProductFilterRequest filter)
+    {
+        var data = await _productService.GetAllAsync(filter);
+        return Ok(ApiResponse<PagedResult<ProductResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// ID ile ürün getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _productService.GetByIdAsync(id);
+        return Ok(ApiResponse<ProductResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Ürün kodu ile ürün getirir.
+    /// </summary>
+    [HttpGet("by-code/{productCode}")]
+    public async Task<IActionResult> GetByProductCodeAsync(string productCode)
+    {
+        var data = await _productService.GetByProductCodeAsync(productCode);
+        return Ok(ApiResponse<ProductResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Entegrasyona göre ürünleri listeler.
+    /// </summary>
+    [HttpGet("by-integration/{integrationId:guid}")]
+    public async Task<IActionResult> GetByIntegrationIdAsync(Guid integrationId)
+    {
+        var data = await _productService.GetByIntegrationIdAsync(integrationId);
+        return Ok(ApiResponse<List<ProductResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni ürün oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateProductRequest request)
+    {
+        var data = await _productService.CreateAsync(request);
+        return Ok(ApiResponse<ProductResponse>.Created(data));
+    }
+
+    /// <summary>
+    /// Ürünü günceller.
+    /// </summary>
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateProductRequest request)
+    {
+        await _productService.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Ürün başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Ürünü siler.
+    /// </summary>
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _productService.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Ürün başarıyla silindi."));
+    }
+}

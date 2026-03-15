@@ -60,6 +60,8 @@ namespace Persistance.Context
         public DbSet<Prompt> Prompts { get; set; }
         public DbSet<PromptAiAssistant> PromptAiAssistants { get; set; }
         public DbSet<IntegrationType> IntegrationTypes { get; set; }
+        public DbSet<IntegrationConnectionType> IntegrationConnectionTypes { get; set; }
+        public DbSet<IntegrationConnection> IntegrationConnections { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -170,6 +172,55 @@ namespace Persistance.Context
 
                 entity.HasIndex(i => i.IntegrationTypeId)
                     .HasDatabaseName("idx_Integrations_IntegrationTypeId");
+            });
+
+            // IntegrationConnectionType configuration
+            modelBuilder.Entity<IntegrationConnectionType>(entity =>
+            {
+                entity.ToTable("IntegrationConnectionTypes");
+                entity.HasKey(t => t.Id);
+
+                entity.Property(t => t.ConnectionTypeCode).IsRequired().HasMaxLength(50);
+                entity.Property(t => t.Name).IsRequired().HasMaxLength(100);
+                entity.Property(t => t.Description).HasMaxLength(500);
+                entity.Property(t => t.IsBlocked).IsRequired();
+                entity.Property(t => t.CreatedDate).IsRequired();
+                entity.Property(t => t.UpdatedDate).IsRequired();
+
+                entity.HasIndex(t => t.ConnectionTypeCode)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_IntegrationConnectionTypes_ConnectionTypeCode");
+            });
+
+            // IntegrationConnection configuration
+            modelBuilder.Entity<IntegrationConnection>(entity =>
+            {
+                entity.ToTable("IntegrationConnections");
+                entity.HasKey(c => c.Id);
+
+                entity.Property(c => c.IntegrationId).IsRequired();
+                entity.Property(c => c.ConnectionTypeId).IsRequired();
+                entity.Property(c => c.Name).IsRequired().HasMaxLength(100);
+                entity.Property(c => c.Url).IsRequired().HasMaxLength(2000);
+                entity.Property(c => c.IsBlocked).IsRequired();
+                entity.Property(c => c.CreatedDate).IsRequired();
+                entity.Property(c => c.UpdatedDate).IsRequired();
+
+                entity.HasOne(c => c.Integration)
+                    .WithMany(i => i.IntegrationConnections)
+                    .HasForeignKey(c => c.IntegrationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(c => c.ConnectionType)
+                    .WithMany(t => t.IntegrationConnections)
+                    .HasForeignKey(c => c.ConnectionTypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(c => c.IntegrationId)
+                    .HasDatabaseName("idx_IntegrationConnections_IntegrationId");
+
+                entity.HasIndex(c => c.ConnectionTypeId)
+                    .HasDatabaseName("idx_IntegrationConnections_ConnectionTypeId");
             });
 
             // IntegrationUser relationships
