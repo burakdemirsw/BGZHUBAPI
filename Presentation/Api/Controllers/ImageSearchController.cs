@@ -19,7 +19,7 @@ public class ImageSearchController : ControllerBase
     private readonly IProductIndexingService _indexingService;
     private readonly IXmlFeedService _xmlFeedService;
     private readonly ILogger<ImageSearchController> _logger;
-
+ 
     public ImageSearchController(
         IEmbeddingService embeddingService,
         IVectorSearchService vectorSearchService,
@@ -240,3 +240,4 @@ public class ImageSearchController : ControllerBase
         return Ok(ApiResponse<object>.Success(status));
     }
 }
+    

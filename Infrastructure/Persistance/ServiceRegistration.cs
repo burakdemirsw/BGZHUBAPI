@@ -18,7 +18,11 @@ namespace Persistance
                 throw new ArgumentException("Connection string cannot be null or empty.", nameof(connectionString));
 
             services.AddDbContext<AIMessageDbContext>(options =>
-                options.UseSqlServer(connectionString));
+                options.UseSqlServer(connectionString, sqlOptions =>
+                {
+                    sqlOptions.CommandTimeout(300); // 5 dakika timeout
+                    sqlOptions.EnableRetryOnFailure(3);
+                }));
 
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IUserService, UserService>();

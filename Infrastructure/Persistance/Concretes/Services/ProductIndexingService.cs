@@ -125,28 +125,82 @@ namespace Persistance.Concretes.Services
             // Collection'ın var olduğundan emin ol
             await _vectorSearchService.EnsureCollectionExistsAsync(ct);
 
-            foreach (var productId in ids)
+            // Ürünleri ve URL'lerini al
+            var products = await _productRepo
+                .GetWhere(p => ids.Contains(p.Id) && !string.IsNullOrEmpty(p.ImageUrl), tracking: false)
+                .ToListAsync(ct);
+
+            if (products.Count == 0)
             {
-                ct.ThrowIfCancellationRequested();
+                return new IndexingResultResponse(0, 0, 0, ["Hiç ürün bulunamadı"]);
+            }
+
+            // URL -> Product mapping
+            var urlToProduct = products.ToDictionary(p => p.ImageUrl!, p => p);
+            var imageUrls = products.Select(p => p.ImageUrl!).ToList();
+
+            _logger.LogInformation("Paralel embedding üretimi başlıyor. URL sayısı: {Count}", imageUrls.Count);
+
+            // Paralel olarak tüm embedding'leri üret (10 concurrent)
+            var embeddings = await _embeddingService.GenerateEmbeddingsFromUrlsAsync(imageUrls, 10, ct);
+
+            // Her embedding için Qdrant'a kaydet
+            foreach (var (url, embedding) in embeddings)
+            {
+                if (embedding == null)
+                {
+                    errors.Add($"Embedding üretilemedi: {url}");
+                    continue;
+                }
+
+                var product = urlToProduct[url];
 
                 try
                 {
-                    var success = await IndexProductAsync(productId, ct);
-                    if (success)
+                    ct.ThrowIfCancellationRequested();
+
+                    // Qdrant'a kaydet
+                    var pointId = await _vectorSearchService.UpsertEmbeddingAsync(product.Id, embedding, ct);
+
+                    // DB'ye embedding kaydı ekle
+                    var existingEmbedding = await _embeddingRepo
+                        .GetSingleAsync(e => e.ProductId == product.Id, tracking: true);
+
+                    if (existingEmbedding != null)
                     {
-                        successCount++;
+                        existingEmbedding.QdrantPointId = pointId;
+                        existingEmbedding.ModelVersion = _embeddingService.ModelVersion;
+                        existingEmbedding.EmbeddedAt = DateTime.UtcNow;
+                        existingEmbedding.UpdatedDate = DateTime.UtcNow;
+                        _embeddingRepo.Update(existingEmbedding);
                     }
                     else
                     {
-                        errors.Add($"Indexleme başarısız: {productId}");
+                        var newEmbedding = new ProductEmbedding
+                        {
+                            Id = Guid.NewGuid(),
+                            ProductId = product.Id,
+                            QdrantPointId = pointId,
+                            EmbeddingDimension = _embeddingService.EmbeddingDimension,
+                            ModelVersion = _embeddingService.ModelVersion,
+                            EmbeddedAt = DateTime.UtcNow,
+                            CreatedDate = DateTime.UtcNow,
+                            UpdatedDate = DateTime.UtcNow
+                        };
+                        await _embeddingRepo.AddAsync(newEmbedding);
                     }
+
+                    successCount++;
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"{productId}: {ex.Message}");
-                    _logger.LogError(ex, "Batch indexleme hatası: {ProductId}", productId);
+                    errors.Add($"{product.Id}: {ex.Message}");
+                    _logger.LogError(ex, "Qdrant kayıt hatası: {ProductId}", product.Id);
                 }
             }
+
+            // Tüm değişiklikleri kaydet
+            await _embeddingRepo.SaveChangesAsync();
 
             _logger.LogInformation(
                 "Batch indexleme tamamlandı. Başarılı: {Success}/{Total}",
@@ -164,22 +218,17 @@ namespace Persistance.Concretes.Services
             int batchSize = 50,
             CancellationToken ct = default)
         {
-            // Embedding'i olmayan aktif ürünleri bul
-            var embeddedProductIds = await _embeddingRepo
-                .GetAll(tracking: false)
-                .Select(e => e.ProductId)
-                .ToListAsync(ct);
+            // Embedding'i olmayan aktif ürünleri bul (LEFT JOIN ile daha verimli)
+            var allEmbeddings = _embeddingRepo.GetAll(tracking: false);
 
             var pendingProducts = await _productRepo
-                .GetWhere(p =>
-                    p.IsActive &&
-                    !string.IsNullOrEmpty(p.ImageUrl) &&
-                    !embeddedProductIds.Contains(p.Id),
-                    tracking: false)
+                .GetWhere(p => p.IsActive && !string.IsNullOrEmpty(p.ImageUrl), tracking: false)
+                .Where(p => !allEmbeddings.Any(e => e.ProductId == p.Id))
                 .Select(p => p.Id)
+                .Take(batchSize * 10) // Maksimum 10 batch al (memory için)
                 .ToListAsync(ct);
 
-            _logger.LogInformation("Bekleyen ürün sayısı: {Count}", pendingProducts.Count);
+            _logger.LogInformation("Bu turda işlenecek ürün sayısı: {Count}", pendingProducts.Count);
 
             if (pendingProducts.Count == 0)
             {
@@ -200,6 +249,8 @@ namespace Persistance.Concretes.Services
                 var result = await IndexBatchAsync(batch, ct);
                 totalSuccess += result.SuccessCount;
                 totalErrors.AddRange(result.Errors);
+
+                _logger.LogInformation("Batch tamamlandı. Toplam başarılı: {Success}", totalSuccess);
 
                 // Rate limiting için küçük bekleme
                 await Task.Delay(100, ct);

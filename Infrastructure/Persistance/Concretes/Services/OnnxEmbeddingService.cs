@@ -18,14 +18,19 @@ namespace Persistance.Concretes.Services
 {
     /// <summary>
     /// ONNX Runtime ile CLIP modeli kullanarak görsel embedding üretimi.
+    /// Lazy loading ile model dosyası olmadan da uygulama başlatılabilir.
     /// </summary>
     public sealed class OnnxEmbeddingService : IEmbeddingService, IDisposable
     {
-        private readonly InferenceSession _session;
+        private InferenceSession? _session;
         private readonly ILogger<OnnxEmbeddingService> _logger;
         private readonly HttpClient _httpClient;
         private readonly string _modelVersion;
+        private readonly string _modelPath;
+        private readonly SessionOptions _sessionOptions;
+        private readonly object _sessionLock = new();
         private bool _disposed;
+        private bool _modelNotFound;
 
         // CLIP ViT-B/32 için sabitler
         private const int ImageSize = 224;
@@ -47,20 +52,20 @@ namespace Persistance.Concretes.Services
             _httpClient = httpClientFactory.CreateClient("ImageDownloader");
             _httpClient.Timeout = TimeSpan.FromSeconds(30);
 
-            var modelPath = config["Onnx:ModelPath"]
+            _modelPath = config["Onnx:ModelPath"]
                 ?? Path.Combine(AppContext.BaseDirectory, "models", "clip_visual.onnx");
 
             _modelVersion = config["Onnx:ModelVersion"] ?? "clip-vit-b-32";
 
-            var sessionOptions = new SessionOptions
+            _sessionOptions = new SessionOptions
             {
                 LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_WARNING,
                 GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL
             };
 
             // Thread sayısını sınırla (CPU için)
-            sessionOptions.InterOpNumThreads = Environment.ProcessorCount;
-            sessionOptions.IntraOpNumThreads = Environment.ProcessorCount;
+            _sessionOptions.InterOpNumThreads = Environment.ProcessorCount;
+            _sessionOptions.IntraOpNumThreads = Environment.ProcessorCount;
 
             // GPU kullanımı (opsiyonel)
             var useGpu = config.GetValue<bool>("Onnx:UseGpu");
@@ -68,7 +73,7 @@ namespace Persistance.Concretes.Services
             {
                 try
                 {
-                    sessionOptions.AppendExecutionProvider_DML(0);
+                    _sessionOptions.AppendExecutionProvider_DML(0);
                     _logger.LogInformation("DirectML GPU execution provider aktif");
                 }
                 catch (Exception ex)
@@ -77,16 +82,51 @@ namespace Persistance.Concretes.Services
                 }
             }
 
-            if (!File.Exists(modelPath))
+            // Model dosyası kontrolü - lazy loading için sadece uyarı ver
+            if (!File.Exists(_modelPath))
             {
-                throw new FileNotFoundException(
-                    $"ONNX model dosyası bulunamadı: {modelPath}. " +
-                    "Lütfen CLIP modelini indirin ve models klasörüne yerleştirin.");
+                _modelNotFound = true;
+                _logger.LogWarning(
+                    "ONNX model dosyası bulunamadı: {ModelPath}. " +
+                    "Embedding servisi kullanılamayacak. " +
+                    "Lütfen CLIP modelini indirin ve models klasörüne yerleştirin.",
+                    _modelPath);
             }
+            else
+            {
+                _logger.LogInformation("ONNX model dosyası bulundu: {ModelPath}", _modelPath);
+            }
+        }
 
-            _session = new InferenceSession(modelPath, sessionOptions);
-            _logger.LogInformation("ONNX modeli yüklendi: {ModelPath}, Version: {Version}",
-                modelPath, _modelVersion);
+        /// <summary>
+        /// Lazy loading ile ONNX session'ı başlat.
+        /// </summary>
+        private InferenceSession GetSession()
+        {
+            if (_session != null)
+                return _session;
+
+            lock (_sessionLock)
+            {
+                if (_session != null)
+                    return _session;
+
+                if (_modelNotFound || !File.Exists(_modelPath))
+                {
+                    throw new InvalidOperationException(
+                        $"ONNX model dosyası bulunamadı: {_modelPath}. " +
+                        "Lütfen CLIP modelini indirin:\n" +
+                        "1. https://huggingface.co/openai/clip-vit-base-patch32 adresinden modeli indirin\n" +
+                        "2. Model dosyasını 'models/clip_visual.onnx' olarak kaydedin\n" +
+                        "3. Veya Python ile: optimum-cli export onnx --model openai/clip-vit-base-patch32 models/");
+                }
+
+                _session = new InferenceSession(_modelPath, _sessionOptions);
+                _logger.LogInformation("ONNX modeli yüklendi: {ModelPath}, Version: {Version}",
+                    _modelPath, _modelVersion);
+
+                return _session;
+            }
         }
 
         /// <inheritdoc />
@@ -116,6 +156,56 @@ namespace Persistance.Concretes.Services
         }
 
         /// <inheritdoc />
+        public async Task<Dictionary<string, float[]?>> GenerateEmbeddingsFromUrlsAsync(
+            IEnumerable<string> imageUrls,
+            int maxConcurrency = 10,
+            CancellationToken ct = default)
+        {
+            var urls = imageUrls.ToList();
+            var results = new Dictionary<string, float[]?>(urls.Count);
+
+            if (urls.Count == 0)
+                return results;
+
+            _logger.LogInformation("Batch embedding başlatıldı. URL sayısı: {Count}, MaxConcurrency: {Concurrency}",
+                urls.Count, maxConcurrency);
+
+            using var semaphore = new SemaphoreSlim(maxConcurrency);
+            var tasks = urls.Select(async url =>
+            {
+                await semaphore.WaitAsync(ct);
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var embedding = await GenerateEmbeddingFromUrlAsync(url, ct);
+                    return (url, embedding: (float[]?)embedding);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Embedding üretilemedi: {Url}", url);
+                    return (url, embedding: (float[]?)null);
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            });
+
+            var completedTasks = await Task.WhenAll(tasks);
+
+            foreach (var (url, embedding) in completedTasks)
+            {
+                results[url] = embedding;
+            }
+
+            var successCount = results.Values.Count(v => v != null);
+            _logger.LogInformation("Batch embedding tamamlandı. Başarılı: {Success}/{Total}",
+                successCount, urls.Count);
+
+            return results;
+        }
+
+        /// <inheritdoc />
         public async Task<float[]> GenerateEmbeddingFromBytesAsync(byte[] imageBytes, CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(imageBytes);
@@ -129,17 +219,20 @@ namespace Persistance.Concretes.Services
 
         private float[] ProcessImage(Image<Rgb24> image)
         {
+            // Lazy loading ile session al
+            var session = GetSession();
+
             // 1. Preprocess: Resize + Normalize
             var tensor = PreprocessImage(image);
 
             // 2. ONNX inference çalıştır
-            var inputName = _session.InputMetadata.First().Key;
+            var inputName = session.InputMetadata.First().Key;
             var inputs = new List<NamedOnnxValue>
             {
                 NamedOnnxValue.CreateFromTensor(inputName, tensor)
             };
 
-            using var results = _session.Run(inputs);
+            using var results = session.Run(inputs);
             var output = results.First().AsEnumerable<float>().ToArray();
 
             // 3. L2 Normalize (cosine similarity için gerekli)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,6 +25,18 @@ namespace Application.Services
         /// <param name="ct">Cancellation token.</param>
         /// <returns>L2 normalize edilmiş float[512] vektör.</returns>
         Task<float[]> GenerateEmbeddingFromUrlAsync(string imageUrl, CancellationToken ct = default);
+
+        /// <summary>
+        /// Birden fazla URL'den paralel olarak embedding üretir.
+        /// </summary>
+        /// <param name="imageUrls">Görsel URL listesi.</param>
+        /// <param name="maxConcurrency">Maksimum paralel işlem sayısı (varsayılan: 10).</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>URL ve embedding çiftleri. Başarısız olanlar null döner.</returns>
+        Task<Dictionary<string, float[]?>> GenerateEmbeddingsFromUrlsAsync(
+            IEnumerable<string> imageUrls,
+            int maxConcurrency = 10,
+            CancellationToken ct = default);
 
         /// <summary>
         /// Byte array'den embedding üretir.
