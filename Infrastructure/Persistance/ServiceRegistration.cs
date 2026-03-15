@@ -1,6 +1,7 @@
 using System;
 using Application.Repositories;
 using Application.Services;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Persistance.Concretes.Repositories;
@@ -85,6 +86,33 @@ namespace Persistance
             services.AddScoped<IUserRequestMessageRepository, UserRequestMessageRepository>();
             services.AddScoped<IUserRequestService, UserRequestService>();
             services.AddScoped<ILogService, LogService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // IMAGE SEARCH & ONNX SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            // Repositories
+            services.AddScoped<IRepository<Product>, ProductRepository>();
+            services.AddScoped<IRepository<ProductEmbedding>, ProductEmbeddingRepository>();
+
+            // Services
+            services.AddSingleton<IEmbeddingService, OnnxEmbeddingService>();
+            services.AddScoped<IVectorSearchService, QdrantVectorSearchService>();
+            services.AddScoped<IXmlFeedService, XmlFeedService>();
+            services.AddScoped<IProductIndexingService, ProductIndexingService>();
+
+            // HttpClient for image download and XML feed
+            services.AddHttpClient("ImageDownloader", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.Add("User-Agent", "AIMessage-ImageSearch/1.0");
+            });
+
+            services.AddHttpClient("XmlFeed", client =>
+            {
+                client.Timeout = TimeSpan.FromMinutes(5);
+                client.DefaultRequestHeaders.Add("User-Agent", "AIMessage-FeedParser/1.0");
+            });
         }
     }
 }

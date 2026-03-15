@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Application.DTOs.ImageSearch;
+using Application.Repositories;
+using Application.Services;
+using Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Persistance.Concretes.Services
+{
+    /// <summary>
+    /// Ürün indexleme servisi - embedding üretimi ve Qdrant'a kayıt.
+    /// </summary>
+    public sealed class ProductIndexingService : IProductIndexingService
+    {
+        private readonly IEmbeddingService _embeddingService;
+        private readonly IVectorSearchService _vectorSearchService;
+        private readonly IXmlFeedService _xmlFeedService;
+        private readonly IRepository<Product> _productRepo;
+        private readonly IRepository<ProductEmbedding> _embeddingRepo;
+        private readonly ILogger<ProductIndexingService> _logger;
+
+        public ProductIndexingService(
+            IEmbeddingService embeddingService,
+            IVectorSearchService vectorSearchService,
+            IXmlFeedService xmlFeedService,
+            IRepository<Product> productRepo,
+            IRepository<ProductEmbedding> embeddingRepo,
+            ILogger<ProductIndexingService> logger)
+        {
+            _embeddingService = embeddingService;
+            _vectorSearchService = vectorSearchService;
+            _xmlFeedService = xmlFeedService;
+            _productRepo = productRepo;
+            _embeddingRepo = embeddingRepo;
+            _logger = logger;
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IndexProductAsync(Guid productId, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var product = await _productRepo.GetByIdAsync(productId);
+            if (product == null)
+            {
+                _logger.LogWarning("Ürün bulunamadı: {ProductId}", productId);
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(product.ImageUrl))
+            {
+                _logger.LogWarning("Ürün görseli yok: {ProductId}", productId);
+                return false;
+            }
+
+            try
+            {
+                // 1. Embedding üret
+                _logger.LogDebug("Embedding üretiliyor: {ProductId}", productId);
+                var embedding = await _embeddingService.GenerateEmbeddingFromUrlAsync(product.ImageUrl, ct);
+
+                // 2. Qdrant'a kaydet
+                var pointId = await _vectorSearchService.UpsertEmbeddingAsync(productId, embedding, ct);
+
+                // 3. DB'ye embedding kaydı ekle/güncelle
+                var existingEmbedding = await _embeddingRepo
+                    .GetSingleAsync(e => e.ProductId == productId, tracking: true);
+
+                if (existingEmbedding != null)
+                {
+                    existingEmbedding.QdrantPointId = pointId;
+                    existingEmbedding.ModelVersion = _embeddingService.ModelVersion;
+                    existingEmbedding.EmbeddedAt = DateTime.UtcNow;
+                    existingEmbedding.UpdatedDate = DateTime.UtcNow;
+
+                    _embeddingRepo.Update(existingEmbedding);
+                }
+                else
+                {
+                    var newEmbedding = new ProductEmbedding
+                    {
+                        Id = Guid.NewGuid(),
+                        ProductId = productId,
+                        QdrantPointId = pointId,
+                        EmbeddingDimension = _embeddingService.EmbeddingDimension,
+                        ModelVersion = _embeddingService.ModelVersion,
+                        EmbeddedAt = DateTime.UtcNow,
+                        CreatedDate = DateTime.UtcNow,
+                        UpdatedDate = DateTime.UtcNow
+                    };
+
+                    await _embeddingRepo.AddAsync(newEmbedding);
+                }
+
+                await _embeddingRepo.SaveChangesAsync();
+
+                _logger.LogInformation("Ürün indexlendi: {ProductId}, PointId: {PointId}",
+                    productId, pointId);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Indexleme hatası: {ProductId}", productId);
+                return false;
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<IndexingResultResponse> IndexBatchAsync(
+            IEnumerable<Guid> productIds,
+            CancellationToken ct = default)
+        {
+            var ids = productIds.ToList();
+            var errors = new List<string>();
+            int successCount = 0;
+
+            _logger.LogInformation("Batch indexleme başladı. Ürün sayısı: {Count}", ids.Count);
+
+            // Collection'ın var olduğundan emin ol
+            await _vectorSearchService.EnsureCollectionExistsAsync(ct);
+
+            foreach (var productId in ids)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                try
+                {
+                    var success = await IndexProductAsync(productId, ct);
+                    if (success)
+                    {
+                        successCount++;
+                    }
+                    else
+                    {
+                        errors.Add($"Indexleme başarısız: {productId}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{productId}: {ex.Message}");
+                    _logger.LogError(ex, "Batch indexleme hatası: {ProductId}", productId);
+                }
+            }
+
+            _logger.LogInformation(
+                "Batch indexleme tamamlandı. Başarılı: {Success}/{Total}",
+                successCount, ids.Count);
+
+            return new IndexingResultResponse(
+                TotalProcessed: ids.Count,
+                SuccessCount: successCount,
+                FailedCount: ids.Count - successCount,
+                Errors: errors);
+        }
+
+        /// <inheritdoc />
+        public async Task<IndexingResultResponse> IndexAllPendingAsync(
+            int batchSize = 50,
+            CancellationToken ct = default)
+        {
+            // Embedding'i olmayan aktif ürünleri bul
+            var embeddedProductIds = await _embeddingRepo
+                .GetAll(tracking: false)
+                .Select(e => e.ProductId)
+                .ToListAsync(ct);
+
+            var pendingProducts = await _productRepo
+                .GetWhere(p =>
+                    p.IsActive &&
+                    !string.IsNullOrEmpty(p.ImageUrl) &&
+                    !embeddedProductIds.Contains(p.Id),
+                    tracking: false)
+                .Select(p => p.Id)
+                .ToListAsync(ct);
+
+            _logger.LogInformation("Bekleyen ürün sayısı: {Count}", pendingProducts.Count);
+
+            if (pendingProducts.Count == 0)
+            {
+                return new IndexingResultResponse(0, 0, 0, []);
+            }
+
+            // Collection'ın var olduğundan emin ol
+            await _vectorSearchService.EnsureCollectionExistsAsync(ct);
+
+            var totalErrors = new List<string>();
+            int totalSuccess = 0;
+
+            // Batch'ler halinde işle
+            foreach (var batch in pendingProducts.Chunk(batchSize))
+            {
+                ct.ThrowIfCancellationRequested();
+
+                var result = await IndexBatchAsync(batch, ct);
+                totalSuccess += result.SuccessCount;
+                totalErrors.AddRange(result.Errors);
+
+                // Rate limiting için küçük bekleme
+                await Task.Delay(100, ct);
+            }
+
+            return new IndexingResultResponse(
+                TotalProcessed: pendingProducts.Count,
+                SuccessCount: totalSuccess,
+                FailedCount: pendingProducts.Count - totalSuccess,
+                Errors: totalErrors);
+        }
+
+        /// <inheritdoc />
+        public async Task RemoveIndexAsync(Guid productId, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // Qdrant'tan sil
+            await _vectorSearchService.DeleteEmbeddingAsync(productId, ct);
+
+            // DB'den sil
+            var embedding = await _embeddingRepo
+                .GetSingleAsync(e => e.ProductId == productId, tracking: true);
+
+            if (embedding != null)
+            {
+                _embeddingRepo.Remove(embedding);
+                await _embeddingRepo.SaveChangesAsync();
+            }
+
+            _logger.LogInformation("Index silindi: {ProductId}", productId);
+        }
+
+        /// <inheritdoc />
+        public async Task<SyncFeedResponse> SyncAndIndexFeedAsync(
+            string feedUrl,
+            Guid? integrationId = null,
+            CancellationToken ct = default)
+        {
+            // 1. Feed'i sync et
+            var syncResult = await _xmlFeedService.SyncFeedAsync(feedUrl, integrationId, ct);
+
+            // 2. Tüm bekleyen ürünleri indexle
+            var indexResult = await IndexAllPendingAsync(50, ct);
+
+            return syncResult with { IndexedProducts = indexResult.SuccessCount };
+        }
+    }
+}

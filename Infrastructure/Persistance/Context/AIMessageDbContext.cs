@@ -55,6 +55,8 @@ namespace Persistance.Context
         public DbSet<Customer> Customers { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
+        public DbSet<Product> Products { get; set; }
+        public DbSet<ProductEmbedding> ProductEmbeddings { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -666,6 +668,126 @@ modelBuilder.Entity<AiMessage>()
                 .WithMany(u => u.UserRequestMessages)
                 .HasForeignKey(m => m.SenderUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // PRODUCT & PRODUCT EMBEDDING CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<Product>(entity =>
+            {
+                entity.ToTable("Products");
+                entity.HasKey(p => p.Id);
+
+                entity.Property(p => p.ProductCode)
+                    .IsRequired()
+                    .HasMaxLength(100);
+
+                entity.Property(p => p.Name)
+                    .IsRequired()
+                    .HasMaxLength(500);
+
+                entity.Property(p => p.Description);
+
+                entity.Property(p => p.ImageUrl)
+                    .HasMaxLength(1000);
+
+                entity.Property(p => p.ProductUrl)
+                    .HasMaxLength(1000);
+
+                entity.Property(p => p.Brand)
+                    .HasMaxLength(200);
+
+                entity.Property(p => p.Category)
+                    .HasMaxLength(500);
+
+                entity.Property(p => p.Price)
+                    .HasPrecision(18, 2);
+
+                entity.Property(p => p.SalePrice)
+                    .HasPrecision(18, 2);
+
+                entity.Property(p => p.Currency)
+                    .HasMaxLength(10)
+                    .HasDefaultValue("TRY");
+
+                entity.Property(p => p.Availability)
+                    .HasMaxLength(50);
+
+                entity.Property(p => p.Condition)
+                    .HasMaxLength(50);
+
+                entity.Property(p => p.ItemGroupId)
+                    .HasMaxLength(100);
+
+                entity.Property(p => p.Color)
+                    .HasMaxLength(100);
+
+                entity.Property(p => p.Size)
+                    .HasMaxLength(50);
+
+                entity.Property(p => p.AdditionalImages);
+
+                entity.Property(p => p.ContentHash)
+                    .HasMaxLength(64);
+
+                entity.Property(p => p.IsActive)
+                    .IsRequired()
+                    .HasDefaultValue(true);
+
+                entity.Property(p => p.CreatedDate).IsRequired();
+                entity.Property(p => p.UpdatedDate).IsRequired();
+
+                // Index on ProductCode for fast lookup
+                entity.HasIndex(p => p.ProductCode)
+                    .HasDatabaseName("IDX_Products_ProductCode");
+
+                // Index on IntegrationId for filtering
+                entity.HasIndex(p => p.IntegrationId)
+                    .HasDatabaseName("IDX_Products_IntegrationId");
+
+                // Index on ItemGroupId
+                entity.HasIndex(p => p.ItemGroupId)
+                    .HasDatabaseName("IDX_Products_ItemGroupId");
+
+                // Relationship with Integration
+                entity.HasOne(p => p.Integration)
+                    .WithMany()
+                    .HasForeignKey(p => p.IntegrationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<ProductEmbedding>(entity =>
+            {
+                entity.ToTable("ProductEmbeddings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ProductId).IsRequired();
+
+                entity.Property(e => e.QdrantPointId).IsRequired();
+
+                entity.Property(e => e.EmbeddingDimension)
+                    .IsRequired()
+                    .HasDefaultValue(512);
+
+                entity.Property(e => e.ModelVersion)
+                    .IsRequired()
+                    .HasMaxLength(100);
+
+                entity.Property(e => e.EmbeddedAt).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                // One-to-one relationship with Product
+                entity.HasOne(e => e.Product)
+                    .WithMany()
+                    .HasForeignKey(e => e.ProductId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                // Unique constraint on ProductId
+                entity.HasIndex(e => e.ProductId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ProductEmbeddings_ProductId");
+            });
 
             base.OnModelCreating(modelBuilder);
         }
