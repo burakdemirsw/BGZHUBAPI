@@ -9,6 +9,7 @@ namespace Domain.Entities
     /// </summary>
     public class Prompt : BaseEntity
     {
+        public string PromptText { get; set; }
         public virtual ICollection<PromptAiAssistant> PromptAiAssistants { get; set; }
     }
 }
