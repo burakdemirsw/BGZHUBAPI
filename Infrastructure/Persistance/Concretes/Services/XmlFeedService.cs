@@ -76,12 +76,17 @@ namespace Persistance.Concretes.Services
                 existingQuery = existingQuery.Where(p => p.IntegrationId == integrationId);
             }
 
-            var existingHashes = await existingQuery
-                .ToDictionaryAsync(p => p.ProductCode, p => p.ContentHash, ct);
+            // Aynı ProductCode farklı Brand'de olabilir, key = ProductCode + Brand
+            var existingList = await existingQuery.ToListAsync(ct);
+            var existingHashes = existingList
+                .GroupBy(p => GetProductKey(p.ProductCode, p.Brand))
+                .ToDictionary(g => g.Key, g => g.First().ContentHash);
 
             var changedProducts = feedProducts
+                .GroupBy(fp => GetProductKey(fp.ProductCode, fp.Brand))
+                .Select(g => g.First()) // Duplicate'leri temizle
                 .Where(fp =>
-                    !existingHashes.TryGetValue(fp.ProductCode, out var hash) ||
+                    !existingHashes.TryGetValue(GetProductKey(fp.ProductCode, fp.Brand), out var hash) ||
                     hash != fp.ContentHash)
                 .ToList();
 
@@ -110,16 +115,28 @@ namespace Persistance.Concretes.Services
                 existingQuery = existingQuery.Where(p => p.IntegrationId == integrationId);
             }
 
-            var existingProducts = await existingQuery
-                .ToDictionaryAsync(p => p.ProductCode, ct);
+            // Aynı ProductCode farklı Brand'de olabilir, key = ProductCode + Brand
+            var existingList = await existingQuery.ToListAsync(ct);
+            var existingProducts = existingList
+                .GroupBy(p => GetProductKey(p.ProductCode, p.Brand))
+                .ToDictionary(g => g.Key, g => g.First());
+
+            // Feed'den gelen ürünlerde de duplicate olabilir
+            var processedKeys = new HashSet<string>();
 
             foreach (var feedProduct in feedProducts)
             {
+                var key = GetProductKey(feedProduct.ProductCode, feedProduct.Brand);
+
+                // Aynı key'i tekrar işleme
+                if (!processedKeys.Add(key))
+                    continue;
+
                 try
                 {
                     ct.ThrowIfCancellationRequested();
 
-                    if (existingProducts.TryGetValue(feedProduct.ProductCode, out var existing))
+                    if (existingProducts.TryGetValue(key, out var existing))
                     {
                         if (existing.ContentHash != feedProduct.ContentHash)
                         {
@@ -349,6 +366,14 @@ namespace Persistance.Concretes.Services
             existing.ContentHash = dto.ContentHash;
             existing.LastSyncedAt = DateTime.UtcNow;
             existing.UpdatedDate = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// ProductCode + Brand kombinasyonundan unique key oluşturur.
+        /// </summary>
+        private static string GetProductKey(string productCode, string? brand)
+        {
+            return $"{productCode}|{brand ?? ""}".ToUpperInvariant();
         }
 
         private static string ComputeHash(string content)

@@ -135,14 +135,17 @@ namespace Persistance.Concretes.Services
                 return new IndexingResultResponse(0, 0, 0, ["Hiç ürün bulunamadı"]);
             }
 
-            // URL -> Product mapping
-            var urlToProduct = products.ToDictionary(p => p.ImageUrl!, p => p);
-            var imageUrls = products.Select(p => p.ImageUrl!).ToList();
+            // URL -> Products mapping (aynı URL birden fazla üründe olabilir)
+            var urlToProducts = products
+                .GroupBy(p => p.ImageUrl!)
+                .ToDictionary(g => g.Key, g => g.ToList());
 
-            _logger.LogInformation("Paralel embedding üretimi başlıyor. URL sayısı: {Count}", imageUrls.Count);
+            var uniqueImageUrls = urlToProducts.Keys.ToList();
+
+            _logger.LogInformation("Paralel embedding üretimi başlıyor. Unique URL sayısı: {Count}", uniqueImageUrls.Count);
 
             // Paralel olarak tüm embedding'leri üret (10 concurrent)
-            var embeddings = await _embeddingService.GenerateEmbeddingsFromUrlsAsync(imageUrls, 10, ct);
+            var embeddings = await _embeddingService.GenerateEmbeddingsFromUrlsAsync(uniqueImageUrls, 10, ct);
 
             // Her embedding için Qdrant'a kaydet
             foreach (var (url, embedding) in embeddings)
@@ -153,49 +156,53 @@ namespace Persistance.Concretes.Services
                     continue;
                 }
 
-                var product = urlToProduct[url];
+                // Aynı URL'e sahip tüm ürünler için embedding kaydet
+                var productsWithUrl = urlToProducts[url];
 
-                try
+                foreach (var product in productsWithUrl)
                 {
-                    ct.ThrowIfCancellationRequested();
-
-                    // Qdrant'a kaydet
-                    var pointId = await _vectorSearchService.UpsertEmbeddingAsync(product.Id, embedding, ct);
-
-                    // DB'ye embedding kaydı ekle
-                    var existingEmbedding = await _embeddingRepo
-                        .GetSingleAsync(e => e.ProductId == product.Id, tracking: true);
-
-                    if (existingEmbedding != null)
+                    try
                     {
-                        existingEmbedding.QdrantPointId = pointId;
-                        existingEmbedding.ModelVersion = _embeddingService.ModelVersion;
-                        existingEmbedding.EmbeddedAt = DateTime.UtcNow;
-                        existingEmbedding.UpdatedDate = DateTime.UtcNow;
-                        _embeddingRepo.Update(existingEmbedding);
-                    }
-                    else
-                    {
-                        var newEmbedding = new ProductEmbedding
+                        ct.ThrowIfCancellationRequested();
+
+                        // Qdrant'a kaydet
+                        var pointId = await _vectorSearchService.UpsertEmbeddingAsync(product.Id, embedding, ct);
+
+                        // DB'ye embedding kaydı ekle
+                        var existingEmbedding = await _embeddingRepo
+                            .GetSingleAsync(e => e.ProductId == product.Id, tracking: true);
+
+                        if (existingEmbedding != null)
                         {
-                            Id = Guid.NewGuid(),
-                            ProductId = product.Id,
-                            QdrantPointId = pointId,
-                            EmbeddingDimension = _embeddingService.EmbeddingDimension,
-                            ModelVersion = _embeddingService.ModelVersion,
-                            EmbeddedAt = DateTime.UtcNow,
-                            CreatedDate = DateTime.UtcNow,
-                            UpdatedDate = DateTime.UtcNow
-                        };
-                        await _embeddingRepo.AddAsync(newEmbedding);
-                    }
+                            existingEmbedding.QdrantPointId = pointId;
+                            existingEmbedding.ModelVersion = _embeddingService.ModelVersion;
+                            existingEmbedding.EmbeddedAt = DateTime.UtcNow;
+                            existingEmbedding.UpdatedDate = DateTime.UtcNow;
+                            _embeddingRepo.Update(existingEmbedding);
+                        }
+                        else
+                        {
+                            var newEmbedding = new ProductEmbedding
+                            {
+                                Id = Guid.NewGuid(),
+                                ProductId = product.Id,
+                                QdrantPointId = pointId,
+                                EmbeddingDimension = _embeddingService.EmbeddingDimension,
+                                ModelVersion = _embeddingService.ModelVersion,
+                                EmbeddedAt = DateTime.UtcNow,
+                                CreatedDate = DateTime.UtcNow,
+                                UpdatedDate = DateTime.UtcNow
+                            };
+                            await _embeddingRepo.AddAsync(newEmbedding);
+                        }
 
-                    successCount++;
-                }
-                catch (Exception ex)
-                {
-                    errors.Add($"{product.Id}: {ex.Message}");
-                    _logger.LogError(ex, "Qdrant kayıt hatası: {ProductId}", product.Id);
+                        successCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add($"{product.Id}: {ex.Message}");
+                        _logger.LogError(ex, "Qdrant kayıt hatası: {ProductId}", product.Id);
+                    }
                 }
             }
 

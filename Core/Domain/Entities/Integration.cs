@@ -8,6 +8,8 @@ namespace Domain.Entities
     {
         public string IntegrationDescription { get; set; }
         public string? PhotoUrl { get; set; }
+        public Guid? IntegrationTypeId { get; set; }
+        public virtual IntegrationType IntegrationType { get; set; }
         public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; }
         public virtual ICollection<Item> Items { get; set; }
         public virtual ICollection<Notification> Notifications { get; set; }

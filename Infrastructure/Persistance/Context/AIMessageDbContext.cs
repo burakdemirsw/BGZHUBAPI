@@ -57,6 +57,7 @@ namespace Persistance.Context
         public DbSet<AppLog> AppLogs { get; set; }
         public DbSet<Product> Products { get; set; }
         public DbSet<ProductEmbedding> ProductEmbeddings { get; set; }
+        public DbSet<Prompt> Prompts { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -787,6 +788,36 @@ modelBuilder.Entity<AiMessage>()
                 entity.HasIndex(e => e.ProductId)
                     .IsUnique()
                     .HasDatabaseName("UQ_ProductEmbeddings_ProductId");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // PROMPT CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<Prompt>(entity =>
+            {
+                entity.ToTable("Prompts");
+                entity.HasKey(p => p.Id);
+
+                entity.Property(p => p.AiAssistantId).IsRequired();
+                entity.Property(p => p.Order).IsRequired();
+                entity.Property(p => p.IsFirst).IsRequired();
+                entity.Property(p => p.CreatedDate).IsRequired();
+                entity.Property(p => p.UpdatedDate).IsRequired();
+
+                // Relationship with AiAssistant
+                entity.HasOne(p => p.AiAssistant)
+                    .WithMany(a => a.Prompts)
+                    .HasForeignKey(p => p.AiAssistantId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Index on AiAssistantId
+                entity.HasIndex(p => p.AiAssistantId)
+                    .HasDatabaseName("idx_Prompts_AiAssistantId");
+
+                // Composite index on AiAssistantId and Order
+                entity.HasIndex(p => new { p.AiAssistantId, p.Order })
+                    .HasDatabaseName("idx_Prompts_Order");
             });
 
             base.OnModelCreating(modelBuilder);
