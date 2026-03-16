@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Api.Models;
+namespace Api.Common.Models;
 
 /// <summary>
 /// Tüm API yanıtları için standart wrapper sınıfı.

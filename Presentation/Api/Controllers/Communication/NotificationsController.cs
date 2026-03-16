@@ -1,6 +1,6 @@
 using Application.DTOs.Notification;
 using Application.DTOs.NotificationUser;
-using Api.Models;
+using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

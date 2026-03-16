@@ -1,4 +1,4 @@
-namespace Api.Models;
+namespace Api.Common.Models;
 
 /// <summary>
 /// Sayfalama için standart istek parametreleri.

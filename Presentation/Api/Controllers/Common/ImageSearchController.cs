@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Api.Models;
+using Api.Common.Models;
 using Application.DTOs.ImageSearch;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;

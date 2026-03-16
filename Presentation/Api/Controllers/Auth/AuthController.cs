@@ -1,5 +1,5 @@
 using Api.DTOs.Auth;
-using Api.Models;
+using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Mvc;
 

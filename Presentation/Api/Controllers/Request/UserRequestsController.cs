@@ -1,6 +1,6 @@
 using Application.DTOs.UserRequest;
 using Application.DTOs.UserRequestMessage;
-using Api.Models;
+using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

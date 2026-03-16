@@ -1,6 +1,6 @@
 using Application.DTOs.Common;
 using Application.DTOs.Product;
-using Api.Models;
+using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -1,4 +1,4 @@
-namespace Api.Models;
+namespace Api.Common.Models;
 
 /// <summary>
 /// Generic sayfalı yanıt wrapper'ı.

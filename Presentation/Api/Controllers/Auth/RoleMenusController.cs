@@ -1,5 +1,5 @@
 using Application.DTOs.RoleMenu;
-using Api.Models;
+using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
