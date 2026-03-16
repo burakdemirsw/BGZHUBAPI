@@ -24,7 +24,7 @@ namespace Persistance.Concretes.Services
     public sealed class XmlFeedService : IXmlFeedService
     {
         private readonly HttpClient _httpClient;
-        private readonly IRepository<Product> _productRepo;
+        private readonly IProductRepository _productRepo;
         private readonly ILogger<XmlFeedService> _logger;
 
         // Google Shopping XML namespace
@@ -32,7 +32,7 @@ namespace Persistance.Concretes.Services
 
         public XmlFeedService(
             IHttpClientFactory httpClientFactory,
-            IRepository<Product> productRepo,
+            IProductRepository productRepo,
             ILogger<XmlFeedService> logger)
         {
             _httpClient = httpClientFactory.CreateClient("XmlFeed");

@@ -21,7 +21,7 @@ namespace Persistance.Concretes.Services
     public sealed class QdrantVectorSearchService : IVectorSearchService
     {
         private readonly QdrantClient _client;
-        private readonly IRepository<Product> _productRepo;
+        private readonly IProductRepository _productRepo;
         private readonly IRepository<ProductEmbedding> _embeddingRepo;
         private readonly ILogger<QdrantVectorSearchService> _logger;
         private readonly string _collectionName;
@@ -29,7 +29,7 @@ namespace Persistance.Concretes.Services
 
         public QdrantVectorSearchService(
             IConfiguration config,
-            IRepository<Product> productRepo,
+            IProductRepository productRepo,
             IRepository<ProductEmbedding> embeddingRepo,
             ILogger<QdrantVectorSearchService> logger)
         {

@@ -20,7 +20,7 @@ namespace Persistance.Concretes.Services
         private readonly IEmbeddingService _embeddingService;
         private readonly IVectorSearchService _vectorSearchService;
         private readonly IXmlFeedService _xmlFeedService;
-        private readonly IRepository<Product> _productRepo;
+        private readonly IProductRepository _productRepo;
         private readonly IRepository<ProductEmbedding> _embeddingRepo;
         private readonly ILogger<ProductIndexingService> _logger;
 
@@ -28,7 +28,7 @@ namespace Persistance.Concretes.Services
             IEmbeddingService embeddingService,
             IVectorSearchService vectorSearchService,
             IXmlFeedService xmlFeedService,
-            IRepository<Product> productRepo,
+            IProductRepository productRepo,
             IRepository<ProductEmbedding> embeddingRepo,
             ILogger<ProductIndexingService> logger)
         {
