@@ -49,6 +49,9 @@ namespace Domain.Exceptions
         // ── IntegrationConnection ──
         public static AppException IntegrationConnectionNotFound => new("INTEGRATION_CONN_001", "Entegrasyon bağlantısı bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── IntegrationSocialMediaAccount ──
+        public static AppException IntegrationSocialMediaAccountNotFound => new("INTEGRATION_SOCIAL_001", "Entegrasyon sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── Address ──
         public static AppException CountryNotFound => new("ADDRESS_001", "Ülke bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CityNotFound => new("ADDRESS_002", "Şehir bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -103,6 +106,24 @@ namespace Domain.Exceptions
 
         // ── Customer ──
         public static AppException CustomerNotFound => new("CUSTOMER_001", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── CustomerType ──
+        public static AppException CustomerTypeNotFound => new("CUSTOMER_TYPE_001", "Müşteri türü bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── ContactType ──
+        public static AppException ContactTypeNotFound => new("CONTACT_TYPE_001", "İletişim türü bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── AddressType ──
+        public static AppException AddressTypeNotFound => new("ADDRESS_TYPE_001", "Adres türü bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── CustomerDescription ──
+        public static AppException CustomerDescriptionNotFound => new("CUSTOMER_DESC_001", "Müşteri açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── CustomerAddress ──
+        public static AppException CustomerAddressNotFound => new("CUSTOMER_ADDR_001", "Müşteri adresi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── CustomerContact ──
+        public static AppException CustomerContactNotFound => new("CUSTOMER_CONTACT_001", "Müşteri iletişim bilgisi bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Product ──
         public static AppException ProductNotFound => new("PRODUCT_001", "Ürün bulunamadı.", (int)HttpStatusCode.NotFound);

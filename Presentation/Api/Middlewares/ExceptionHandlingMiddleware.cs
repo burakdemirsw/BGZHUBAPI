@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using Api.Models;
+using Api.Common.Models;
 using Application.Services;
 using Domain.Exceptions;
 

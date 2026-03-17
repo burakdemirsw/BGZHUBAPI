@@ -1,0 +1,55 @@
+using Application.DTOs.CustomerType;
+using Api.Common.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class CustomerTypesController : ControllerBase
+{
+    private readonly ICustomerTypeService _service;
+
+    public CustomerTypesController(ICustomerTypeService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _service.GetAllAsync();
+        return Ok(ApiResponse<List<CustomerTypeResponse>>.Success(data));
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _service.GetByIdAsync(id);
+        return Ok(ApiResponse<CustomerTypeResponse>.Success(data));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateCustomerTypeRequest request)
+    {
+        var data = await _service.CreateAsync(request);
+        return Ok(ApiResponse<CustomerTypeResponse>.Created(data));
+    }
+
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateCustomerTypeRequest request)
+    {
+        await _service.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Müşteri türü başarıyla güncellendi."));
+    }
+
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _service.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Müşteri türü başarıyla silindi."));
+    }
+}

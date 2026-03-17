@@ -48,6 +48,8 @@ namespace Persistance
             services.AddScoped<IIntegrationConnectionTypeService, IntegrationConnectionTypeService>();
             services.AddScoped<IIntegrationConnectionRepository, IntegrationConnectionRepository>();
             services.AddScoped<IIntegrationConnectionService, IntegrationConnectionService>();
+            services.AddScoped<IIntegrationSocialMediaAccountRepository, IntegrationSocialMediaAccountRepository>();
+            services.AddScoped<IIntegrationSocialMediaAccountService, IntegrationSocialMediaAccountService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
@@ -60,6 +62,18 @@ namespace Persistance
             services.AddScoped<ITeamInvitationRepository, TeamInvitationRepository>();
             services.AddScoped<ITeamSettingRepository, TeamSettingRepository>();
             services.AddScoped<ITeamService, TeamService>();
+            services.AddScoped<ICustomerTypeRepository, CustomerTypeRepository>();
+            services.AddScoped<ICustomerTypeService, CustomerTypeService>();
+            services.AddScoped<IContactTypeRepository, ContactTypeRepository>();
+            services.AddScoped<IContactTypeService, ContactTypeService>();
+            services.AddScoped<IAddressTypeRepository, AddressTypeRepository>();
+            services.AddScoped<IAddressTypeService, AddressTypeService>();
+            services.AddScoped<ICustomerDescriptionRepository, CustomerDescriptionRepository>();
+            services.AddScoped<ICustomerDescriptionService, CustomerDescriptionService>();
+            services.AddScoped<ICustomerAddressRepository, CustomerAddressRepository>();
+            services.AddScoped<ICustomerAddressService, CustomerAddressService>();
+            services.AddScoped<ICustomerContactRepository, CustomerContactRepository>();
+            services.AddScoped<ICustomerContactService, CustomerContactService>();
             services.AddScoped<ISocialMediaAccountRepository, SocialMediaAccountRepository>();
             services.AddScoped<IUserSocialMediaAccountPropertyRepository, UserSocialMediaAccountPropertyRepository>();
             services.AddScoped<IUserSocialMediaAccountRepository, UserSocialMediaAccountRepository>();

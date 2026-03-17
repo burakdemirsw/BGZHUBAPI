@@ -62,6 +62,13 @@ namespace Persistance.Context
         public DbSet<IntegrationType> IntegrationTypes { get; set; }
         public DbSet<IntegrationConnectionType> IntegrationConnectionTypes { get; set; }
         public DbSet<IntegrationConnection> IntegrationConnections { get; set; }
+        public DbSet<IntegrationSocialMediaAccount> IntegrationSocialMediaAccounts { get; set; }
+        public DbSet<CustomerType> CustomerTypes { get; set; }
+        public DbSet<ContactType> ContactTypes { get; set; }
+        public DbSet<AddressType> AddressTypes { get; set; }
+        public DbSet<CustomerDescription> CustomerDescriptions { get; set; }
+        public DbSet<CustomerAddress> CustomerAddresses { get; set; }
+        public DbSet<CustomerContact> CustomerContacts { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -221,6 +228,169 @@ namespace Persistance.Context
 
                 entity.HasIndex(c => c.ConnectionTypeId)
                     .HasDatabaseName("idx_IntegrationConnections_ConnectionTypeId");
+            });
+
+            // IntegrationSocialMediaAccount configuration
+            modelBuilder.Entity<IntegrationSocialMediaAccount>(entity =>
+            {
+                entity.ToTable("IntegrationSocialMediaAccounts");
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.IntegrationId).IsRequired();
+                entity.Property(x => x.SocialMediaAccountId).IsRequired();
+                entity.Property(x => x.UserId).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+
+                entity.HasIndex(x => new { x.IntegrationId, x.SocialMediaAccountId, x.UserId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_IntegrationSocialMediaAccounts");
+
+                entity.HasOne(x => x.Integration)
+                    .WithMany()
+                    .HasForeignKey(x => x.IntegrationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.SocialMediaAccount)
+                    .WithMany()
+                    .HasForeignKey(x => x.SocialMediaAccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.User)
+                    .WithMany()
+                    .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // CustomerType configuration
+            modelBuilder.Entity<CustomerType>(entity =>
+            {
+                entity.ToTable("CustomerTypes");
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.Name).IsRequired().HasMaxLength(100);
+                entity.Property(x => x.Description).HasMaxLength(500);
+                entity.Property(x => x.IsBlocked).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+            });
+
+            // ContactType configuration
+            modelBuilder.Entity<ContactType>(entity =>
+            {
+                entity.ToTable("ContactTypes");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.Name).IsRequired().HasMaxLength(100);
+                entity.Property(x => x.Description).HasMaxLength(500);
+                entity.Property(x => x.IsBlocked).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+            });
+
+            // AddressType configuration
+            modelBuilder.Entity<AddressType>(entity =>
+            {
+                entity.ToTable("AddressTypes");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.Name).IsRequired().HasMaxLength(100);
+                entity.Property(x => x.Description).HasMaxLength(500);
+                entity.Property(x => x.IsBlocked).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+            });
+
+            // CustomerDescription configuration
+            modelBuilder.Entity<CustomerDescription>(entity =>
+            {
+                entity.ToTable("CustomerDescriptions");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.CustomerId).IsRequired();
+                entity.Property(x => x.LangCode).IsRequired().HasMaxLength(10);
+                entity.Property(x => x.FirstName).IsRequired().HasMaxLength(100);
+                entity.Property(x => x.LastName).HasMaxLength(100);
+                entity.Property(x => x.Description).HasColumnName("CustomerDescription");
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+
+                entity.HasOne(x => x.Customer)
+                    .WithMany()
+                    .HasForeignKey(x => x.CustomerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => x.CustomerId)
+                    .HasDatabaseName("idx_CustomerDescriptions_CustomerId");
+            });
+
+            // CustomerAddress configuration
+            modelBuilder.Entity<CustomerAddress>(entity =>
+            {
+                entity.ToTable("CustomerAddresses");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.CustomerId).IsRequired();
+                entity.Property(x => x.AddressTypeId).IsRequired();
+                entity.Property(x => x.CountryId).IsRequired();
+                entity.Property(x => x.CityId).IsRequired();
+                entity.Property(x => x.AddressLine).IsRequired().HasMaxLength(500);
+                entity.Property(x => x.PostalCode).HasMaxLength(20);
+                entity.Property(x => x.IsDefault).IsRequired();
+                entity.Property(x => x.IsBlocked).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+
+                entity.HasOne(x => x.Customer)
+                    .WithMany()
+                    .HasForeignKey(x => x.CustomerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.AddressType)
+                    .WithMany(t => t.CustomerAddresses)
+                    .HasForeignKey(x => x.AddressTypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.Country)
+                    .WithMany()
+                    .HasForeignKey(x => x.CountryId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.City)
+                    .WithMany()
+                    .HasForeignKey(x => x.CityId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.District)
+                    .WithMany()
+                    .HasForeignKey(x => x.DistrictId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => x.CustomerId)
+                    .HasDatabaseName("idx_CustomerAddresses_CustomerId");
+            });
+
+            // CustomerContact configuration
+            modelBuilder.Entity<CustomerContact>(entity =>
+            {
+                entity.ToTable("CustomerContacts");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.CustomerId).IsRequired();
+                entity.Property(x => x.ContactTypeId).IsRequired();
+                entity.Property(x => x.Value).IsRequired().HasMaxLength(250);
+                entity.Property(x => x.IsDefault).IsRequired();
+                entity.Property(x => x.IsBlocked).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+
+                entity.HasOne(x => x.Customer)
+                    .WithMany()
+                    .HasForeignKey(x => x.CustomerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.ContactType)
+                    .WithMany(t => t.CustomerContacts)
+                    .HasForeignKey(x => x.ContactTypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => x.CustomerId)
+                    .HasDatabaseName("idx_CustomerContacts_CustomerId");
             });
 
             // IntegrationUser relationships
