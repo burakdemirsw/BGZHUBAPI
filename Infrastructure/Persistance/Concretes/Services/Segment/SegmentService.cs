@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Application.DTOs.Segment;
+using Application.Repositories;
+using Application.Services;
+using Domain.Entities;
+using Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Persistance.Concretes.Services
+{
+    public class SegmentService : ISegmentService
+    {
+        private readonly ISegmentRepository _segmentRepository;
+        private readonly ICustomerSegmentRepository _customerSegmentRepository;
+
+        public SegmentService(
+            ISegmentRepository segmentRepository,
+            ICustomerSegmentRepository customerSegmentRepository)
+        {
+            _segmentRepository = segmentRepository;
+            _customerSegmentRepository = customerSegmentRepository;
+        }
+
+        public async Task<List<SegmentResponse>> GetAllAsync()
+        {
+            var items = await _segmentRepository
+                .GetAll(tracking: false)
+                .ToListAsync();
+
+            var result = new List<SegmentResponse>();
+            foreach (var item in items)
+            {
+                var customerCount = await _customerSegmentRepository
+                    .GetWhere(cs => cs.SegmentId == item.Id, tracking: false)
+                    .CountAsync();
+                result.Add(MapToResponse(item, customerCount));
+            }
+
+            return result;
+        }
+
+        public async Task<SegmentResponse> GetByIdAsync(Guid id)
+        {
+            var segment = await _segmentRepository.GetByIdAsync(id);
+            if (segment is null)
+                throw AppErrors.SegmentNotFound;
+
+            var customerCount = await _customerSegmentRepository
+                .GetWhere(cs => cs.SegmentId == id, tracking: false)
+                .CountAsync();
+
+            return MapToResponse(segment, customerCount);
+        }
+
+        public async Task<List<SegmentResponse>> GetByUserIdAsync(Guid userId)
+        {
+            var items = await _segmentRepository
+                .GetWhere(s => s.UserId == userId, tracking: false)
+                .ToListAsync();
+
+            var result = new List<SegmentResponse>();
+            foreach (var item in items)
+            {
+                var customerCount = await _customerSegmentRepository
+                    .GetWhere(cs => cs.SegmentId == item.Id, tracking: false)
+                    .CountAsync();
+                result.Add(MapToResponse(item, customerCount));
+            }
+
+            return result;
+        }
+
+        public async Task<SegmentResponse> CreateAsync(CreateSegmentRequest request)
+        {
+            // Aynı kullanıcı için aynı isimde segment var mı kontrol et
+            var existing = await _segmentRepository
+                .GetSingleAsync(s => s.UserId == request.UserId && s.Name == request.Name, tracking: false);
+
+            if (existing is not null)
+                throw AppErrors.SegmentAlreadyExists;
+
+            var segment = new Segment
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                Name = request.Name,
+                Description = request.Description,
+                ColorCode = request.ColorCode,
+                IsBlocked = false,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
+            await _segmentRepository.AddAsync(segment);
+            await _segmentRepository.SaveChangesAsync();
+
+            return MapToResponse(segment, 0);
+        }
+
+        public async Task UpdateAsync(Guid id, UpdateSegmentRequest request)
+        {
+            var segment = await _segmentRepository.GetByIdAsync(id);
+            if (segment is null)
+                throw AppErrors.SegmentNotFound;
+
+            // Aynı kullanıcı için aynı isimde başka segment var mı kontrol et
+            var existing = await _segmentRepository
+                .GetSingleAsync(s => s.UserId == segment.UserId && s.Name == request.Name && s.Id != id, tracking: false);
+
+            if (existing is not null)
+                throw AppErrors.SegmentAlreadyExists;
+
+            segment.Name = request.Name;
+            segment.Description = request.Description;
+            segment.ColorCode = request.ColorCode;
+            segment.IsBlocked = request.IsBlocked;
+            segment.UpdatedDate = DateTime.UtcNow;
+
+            _segmentRepository.Update(segment);
+            await _segmentRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(Guid id)
+        {
+            var segment = await _segmentRepository.GetByIdAsync(id);
+            if (segment is null)
+                throw AppErrors.SegmentNotFound;
+
+            // Önce ilişkili CustomerSegment kayıtlarını sil
+            var customerSegments = await _customerSegmentRepository
+                .GetWhere(cs => cs.SegmentId == id)
+                .ToListAsync();
+
+            if (customerSegments.Count > 0)
+            {
+                _customerSegmentRepository.RemoveRange(customerSegments);
+            }
+
+            _segmentRepository.Remove(segment);
+            await _segmentRepository.SaveChangesAsync();
+        }
+
+        private static SegmentResponse MapToResponse(Segment segment, int customerCount)
+        {
+            return new SegmentResponse(
+                segment.Id,
+                segment.UserId,
+                segment.Name,
+                segment.Description,
+                segment.ColorCode,
+                segment.IsBlocked,
+                segment.CreatedDate,
+                segment.UpdatedDate,
+                customerCount
+            );
+        }
+    }
+}

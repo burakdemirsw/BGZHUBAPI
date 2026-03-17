@@ -1,0 +1,84 @@
+using Application.DTOs.Segment;
+using Api.Common.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+/// <summary>
+/// Segment (Müşteri Segmenti) CRUD işlemleri.
+/// </summary>
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class SegmentsController : ControllerBase
+{
+    private readonly ISegmentService _segmentService;
+
+    public SegmentsController(ISegmentService segmentService)
+    {
+        _segmentService = segmentService;
+    }
+
+    /// <summary>
+    /// Tüm segmentleri getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _segmentService.GetAllAsync();
+        return Ok(ApiResponse<List<SegmentResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Id'ye göre segment getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _segmentService.GetByIdAsync(id);
+        return Ok(ApiResponse<SegmentResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcıya ait segmentleri getirir.
+    /// </summary>
+    [HttpGet("by-user/{userId:guid}")]
+    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    {
+        var data = await _segmentService.GetByUserIdAsync(userId);
+        return Ok(ApiResponse<List<SegmentResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni segment oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateSegmentRequest request)
+    {
+        var data = await _segmentService.CreateAsync(request);
+        var response = ApiResponse<SegmentResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
+    }
+
+    /// <summary>
+    /// Segmenti günceller.
+    /// </summary>
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateSegmentRequest request)
+    {
+        await _segmentService.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Segment başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Segmenti siler.
+    /// </summary>
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _segmentService.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Segment başarıyla silindi."));
+    }
+}

@@ -155,6 +155,15 @@ namespace Persistance
             services.AddScoped<ICompanyService, CompanyService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
+            // SEGMENT SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<ISegmentRepository, SegmentRepository>();
+            services.AddScoped<ICustomerSegmentRepository, CustomerSegmentRepository>();
+            services.AddScoped<ISegmentService, SegmentService>();
+            services.AddScoped<ICustomerSegmentService, CustomerSegmentService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
             // IMAGE SEARCH & ONNX SERVICES
             // ══════════════════════════════════════════════════════════════════════════════
 

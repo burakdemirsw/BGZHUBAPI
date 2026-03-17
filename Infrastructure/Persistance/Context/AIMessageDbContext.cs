@@ -87,6 +87,10 @@ namespace Persistance.Context
         // Company
         public DbSet<Company> Companies { get; set; }
 
+        // Segment
+        public DbSet<Segment> Segments { get; set; }
+        public DbSet<CustomerSegment> CustomerSegments { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -1446,6 +1450,52 @@ modelBuilder.Entity<AiMessage>()
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.CompanyId)
                 .HasDatabaseName("idx_Users_CompanyId");
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // SEGMENT CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<Segment>(entity =>
+            {
+                entity.ToTable("Segments");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.ColorCode).HasMaxLength(20);
+
+                entity.HasOne(e => e.User)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Segments_UserId");
+                entity.HasIndex(e => new { e.UserId, e.Name })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_Segments_UserId_Name");
+            });
+
+            modelBuilder.Entity<CustomerSegment>(entity =>
+            {
+                entity.ToTable("CustomerSegments");
+                entity.HasKey(e => e.Id);
+
+                entity.HasOne(e => e.Customer)
+                    .WithMany(c => c.CustomerSegments)
+                    .HasForeignKey(e => e.CustomerId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Segment)
+                    .WithMany(s => s.CustomerSegments)
+                    .HasForeignKey(e => e.SegmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.CustomerId).HasDatabaseName("idx_CustomerSegments_CustomerId");
+                entity.HasIndex(e => e.SegmentId).HasDatabaseName("idx_CustomerSegments_SegmentId");
+                entity.HasIndex(e => new { e.CustomerId, e.SegmentId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CustomerSegments_CustomerId_SegmentId");
+            });
 
             base.OnModelCreating(modelBuilder);
         }

@@ -1,0 +1,22 @@
+using System;
+using System.Collections.Generic;
+using Domain.Entities.Common;
+
+namespace Domain.Entities
+{
+    /// <summary>
+    /// Müşteri segmenti
+    /// </summary>
+    public class Segment : BaseEntity
+    {
+        public Guid UserId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public string? ColorCode { get; set; }
+        public bool IsBlocked { get; set; }
+
+        // Navigation
+        public virtual User? User { get; set; }
+        public virtual ICollection<CustomerSegment>? CustomerSegments { get; set; }
+    }
+}

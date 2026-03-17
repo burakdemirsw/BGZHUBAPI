@@ -151,5 +151,11 @@ namespace Domain.Exceptions
         public static AppException RequestPriorityNotFound => new("REQUEST_PRIORITY_001", "Talep önceliği bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException RequestStatusNotFound => new("REQUEST_STATUS_001", "Talep durumu bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserRequestNotFound => new("USER_REQUEST_001", "Kullanıcı talebi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Segment ──
+        public static AppException SegmentNotFound => new("SEGMENT_001", "Segment bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException SegmentAlreadyExists => new("SEGMENT_002", "Bu isimde bir segment zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException CustomerSegmentNotFound => new("SEGMENT_003", "Müşteri-Segment ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException CustomerSegmentAlreadyExists => new("SEGMENT_004", "Müşteri zaten bu segmentte.", (int)HttpStatusCode.Conflict);
     }
 }
