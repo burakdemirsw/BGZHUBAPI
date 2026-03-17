@@ -4,6 +4,7 @@
     <Project Path="Core/Domain/Domain.csproj" />
   </Folder>
   <Folder Name="/Infrastructure/">
+    <Project Path="Infrastructure/ExternalServices/ExternalServices.csproj" />
     <Project Path="Infrastructure/Persistance/Persistance.csproj" />
   </Folder>
   <Folder Name="/Presentation/">

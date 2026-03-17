@@ -124,6 +124,30 @@ namespace Persistance
             services.AddScoped<IPromptAiAssistantService, PromptAiAssistantService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
+            // ORDER MANAGEMENT SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            // Repositories
+            services.AddScoped<IOrderStatusRepository, OrderStatusRepository>();
+            services.AddScoped<IPaymentTypeRepository, PaymentTypeRepository>();
+            services.AddScoped<IPaymentStatusRepository, PaymentStatusRepository>();
+            services.AddScoped<ICartRepository, CartRepository>();
+            services.AddScoped<ICartItemRepository, CartItemRepository>();
+            services.AddScoped<IOrderRepository, OrderRepository>();
+            services.AddScoped<IOrderItemRepository, OrderItemRepository>();
+            services.AddScoped<IOrderPaymentRepository, OrderPaymentRepository>();
+
+            // Services
+            services.AddScoped<IOrderStatusService, OrderStatusService>();
+            services.AddScoped<IPaymentTypeService, PaymentTypeService>();
+            services.AddScoped<IPaymentStatusService, PaymentStatusService>();
+            services.AddScoped<ICartService, CartService>();
+            services.AddScoped<ICartItemService, CartItemService>();
+            services.AddScoped<IOrderService, OrderService>();
+            services.AddScoped<IOrderItemService, OrderItemService>();
+            services.AddScoped<IOrderPaymentService, OrderPaymentService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
             // IMAGE SEARCH & ONNX SERVICES
             // ══════════════════════════════════════════════════════════════════════════════
 
