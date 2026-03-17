@@ -148,6 +148,13 @@ namespace Persistance
             services.AddScoped<IOrderPaymentService, OrderPaymentService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
+            // COMPANY SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<ICompanyRepository, CompanyRepository>();
+            services.AddScoped<ICompanyService, CompanyService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
             // IMAGE SEARCH & ONNX SERVICES
             // ══════════════════════════════════════════════════════════════════════════════
 

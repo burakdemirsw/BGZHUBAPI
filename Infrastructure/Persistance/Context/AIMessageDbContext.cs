@@ -84,6 +84,9 @@ namespace Persistance.Context
         public DbSet<OrderItem> OrderItems { get; set; }
         public DbSet<OrderPayment> OrderPayments { get; set; }
 
+        // Company
+        public DbSet<Company> Companies { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -1392,6 +1395,57 @@ modelBuilder.Entity<AiMessage>()
                 entity.HasIndex(e => e.PaymentStatusId).HasDatabaseName("idx_OrderPayments_StatusId");
                 entity.HasIndex(e => e.PaymentDate).HasDatabaseName("idx_OrderPayments_PaymentDate");
             });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // COMPANY CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<Company>(entity =>
+            {
+                entity.ToTable("Companies");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(250);
+                entity.Property(e => e.TaxNumber).HasMaxLength(50);
+                entity.Property(e => e.TaxOffice).HasMaxLength(150);
+                entity.Property(e => e.TradeRegisterNo).HasMaxLength(100);
+                entity.Property(e => e.MersisNo).HasMaxLength(100);
+                entity.Property(e => e.Phone).HasMaxLength(20);
+                entity.Property(e => e.Email).HasMaxLength(100);
+                entity.Property(e => e.Website).HasMaxLength(250);
+                entity.Property(e => e.LogoUrl).HasMaxLength(500);
+                entity.Property(e => e.Address).HasMaxLength(500);
+                entity.Property(e => e.PostalCode).HasMaxLength(20);
+
+                entity.HasOne(e => e.Country)
+                    .WithMany()
+                    .HasForeignKey(e => e.CountryId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.City)
+                    .WithMany()
+                    .HasForeignKey(e => e.CityId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.District)
+                    .WithMany()
+                    .HasForeignKey(e => e.DistrictId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.Name).HasDatabaseName("idx_Companies_Name");
+                entity.HasIndex(e => e.TaxNumber).HasDatabaseName("idx_Companies_TaxNumber");
+            });
+
+            // User -> Company relationship
+            modelBuilder.Entity<User>()
+                .HasOne(u => u.Company)
+                .WithMany()
+                .HasForeignKey(u => u.CompanyId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.CompanyId)
+                .HasDatabaseName("idx_Users_CompanyId");
 
             base.OnModelCreating(modelBuilder);
         }
