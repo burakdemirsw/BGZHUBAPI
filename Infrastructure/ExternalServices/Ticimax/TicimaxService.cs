@@ -17,8 +17,8 @@ public class TicimaxService : ITicimaxService
 
     public TicimaxService(IConfiguration configuration, ILogger<TicimaxService> logger)
     {
-        _settings = configuration.GetSection(TicimaxSettings.SectionName).Get<TicimaxSettings>() 
-            ?? new TicimaxSettings();
+        _settings = new TicimaxSettings();
+        configuration.GetSection(TicimaxSettings.SectionName).Bind(_settings);
         _logger = logger;
     }
 
