@@ -14,14 +14,14 @@ namespace Persistance.Concretes.Services
     public class SegmentService : ISegmentService
     {
         private readonly ISegmentRepository _segmentRepository;
-        private readonly ICustomerSegmentRepository _customerSegmentRepository;
+        private readonly IConversationSegmentRepository _conversationSegmentRepository;
 
         public SegmentService(
             ISegmentRepository segmentRepository,
-            ICustomerSegmentRepository customerSegmentRepository)
+            IConversationSegmentRepository conversationSegmentRepository)
         {
             _segmentRepository = segmentRepository;
-            _customerSegmentRepository = customerSegmentRepository;
+            _conversationSegmentRepository = conversationSegmentRepository;
         }
 
         public async Task<List<SegmentResponse>> GetAllAsync()
@@ -33,10 +33,10 @@ namespace Persistance.Concretes.Services
             var result = new List<SegmentResponse>();
             foreach (var item in items)
             {
-                var customerCount = await _customerSegmentRepository
+                var conversationCount = await _conversationSegmentRepository
                     .GetWhere(cs => cs.SegmentId == item.Id, tracking: false)
                     .CountAsync();
-                result.Add(MapToResponse(item, customerCount));
+                result.Add(MapToResponse(item, conversationCount));
             }
 
             return result;
@@ -48,11 +48,11 @@ namespace Persistance.Concretes.Services
             if (segment is null)
                 throw AppErrors.SegmentNotFound;
 
-            var customerCount = await _customerSegmentRepository
+            var conversationCount = await _conversationSegmentRepository
                 .GetWhere(cs => cs.SegmentId == id, tracking: false)
                 .CountAsync();
 
-            return MapToResponse(segment, customerCount);
+            return MapToResponse(segment, conversationCount);
         }
 
         public async Task<List<SegmentResponse>> GetByUserIdAsync(Guid userId)
@@ -64,10 +64,10 @@ namespace Persistance.Concretes.Services
             var result = new List<SegmentResponse>();
             foreach (var item in items)
             {
-                var customerCount = await _customerSegmentRepository
+                var conversationCount = await _conversationSegmentRepository
                     .GetWhere(cs => cs.SegmentId == item.Id, tracking: false)
                     .CountAsync();
-                result.Add(MapToResponse(item, customerCount));
+                result.Add(MapToResponse(item, conversationCount));
             }
 
             return result;
@@ -129,21 +129,21 @@ namespace Persistance.Concretes.Services
             if (segment is null)
                 throw AppErrors.SegmentNotFound;
 
-            // Önce ilişkili CustomerSegment kayıtlarını sil
-            var customerSegments = await _customerSegmentRepository
+            // Önce ilişkili ConversationSegment kayıtlarını sil
+            var conversationSegments = await _conversationSegmentRepository
                 .GetWhere(cs => cs.SegmentId == id)
                 .ToListAsync();
 
-            if (customerSegments.Count > 0)
+            if (conversationSegments.Count > 0)
             {
-                _customerSegmentRepository.RemoveRange(customerSegments);
+                _conversationSegmentRepository.RemoveRange(conversationSegments);
             }
 
             _segmentRepository.Remove(segment);
             await _segmentRepository.SaveChangesAsync();
         }
 
-        private static SegmentResponse MapToResponse(Segment segment, int customerCount)
+        private static SegmentResponse MapToResponse(Segment segment, int conversationCount)
         {
             return new SegmentResponse(
                 segment.Id,
@@ -154,7 +154,7 @@ namespace Persistance.Concretes.Services
                 segment.IsBlocked,
                 segment.CreatedDate,
                 segment.UpdatedDate,
-                customerCount
+                conversationCount
             );
         }
     }

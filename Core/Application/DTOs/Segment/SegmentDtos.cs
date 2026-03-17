@@ -11,7 +11,7 @@ namespace Application.DTOs.Segment
         bool IsBlocked,
         DateTime CreatedDate,
         DateTime UpdatedDate,
-        int CustomerCount
+        int ConversationCount
     );
 
     public record CreateSegmentRequest(

@@ -155,7 +155,7 @@ namespace Domain.Exceptions
         // ── Segment ──
         public static AppException SegmentNotFound => new("SEGMENT_001", "Segment bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException SegmentAlreadyExists => new("SEGMENT_002", "Bu isimde bir segment zaten mevcut.", (int)HttpStatusCode.Conflict);
-        public static AppException CustomerSegmentNotFound => new("SEGMENT_003", "Müşteri-Segment ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException CustomerSegmentAlreadyExists => new("SEGMENT_004", "Müşteri zaten bu segmentte.", (int)HttpStatusCode.Conflict);
+        public static AppException ConversationSegmentNotFound => new("SEGMENT_003", "Konuşma-Segment ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ConversationSegmentAlreadyExists => new("SEGMENT_004", "Konuşma zaten bu segmentte.", (int)HttpStatusCode.Conflict);
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Domain.Entities.Common;
 
 namespace Domain.Entities
@@ -15,8 +16,10 @@ namespace Domain.Entities
         public bool IsRead { get; set; }
         public bool IsBlocked { get; set; }
 
-        public virtual SocialMediaAccount SocialMediaAccount { get; set; }
-        public virtual Customer Customer { get; set; }
-        public virtual User User { get; set; }
+        // Navigation
+        public virtual SocialMediaAccount? SocialMediaAccount { get; set; }
+        public virtual Customer? Customer { get; set; }
+        public virtual User? User { get; set; }
+        public virtual ICollection<ConversationSegment>? ConversationSegments { get; set; }
     }
 }

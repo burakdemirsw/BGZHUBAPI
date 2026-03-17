@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Domain.Entities.Common;
 
 namespace Domain.Entities
@@ -15,6 +14,5 @@ namespace Domain.Entities
         // Navigation
         public virtual User? User { get; set; }
         public virtual SocialMediaAccount? SocialMediaAccount { get; set; }
-        public virtual ICollection<CustomerSegment>? CustomerSegments { get; set; }
     }
 }

@@ -5,7 +5,7 @@ using Domain.Entities.Common;
 namespace Domain.Entities
 {
     /// <summary>
-    /// Müşteri segmenti
+    /// Konuşma segmenti
     /// </summary>
     public class Segment : BaseEntity
     {
@@ -17,6 +17,6 @@ namespace Domain.Entities
 
         // Navigation
         public virtual User? User { get; set; }
-        public virtual ICollection<CustomerSegment>? CustomerSegments { get; set; }
+        public virtual ICollection<ConversationSegment>? ConversationSegments { get; set; }
     }
 }

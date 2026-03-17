@@ -89,7 +89,7 @@ namespace Persistance.Context
 
         // Segment
         public DbSet<Segment> Segments { get; set; }
-        public DbSet<CustomerSegment> CustomerSegments { get; set; }
+        public DbSet<ConversationSegment> ConversationSegments { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -1475,26 +1475,26 @@ modelBuilder.Entity<AiMessage>()
                     .HasDatabaseName("UQ_Segments_UserId_Name");
             });
 
-            modelBuilder.Entity<CustomerSegment>(entity =>
+            modelBuilder.Entity<ConversationSegment>(entity =>
             {
-                entity.ToTable("CustomerSegments");
+                entity.ToTable("ConversationSegments");
                 entity.HasKey(e => e.Id);
 
-                entity.HasOne(e => e.Customer)
-                    .WithMany(c => c.CustomerSegments)
-                    .HasForeignKey(e => e.CustomerId)
+                entity.HasOne(e => e.Conversation)
+                    .WithMany(c => c.ConversationSegments)
+                    .HasForeignKey(e => e.ConversationId)
                     .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasOne(e => e.Segment)
-                    .WithMany(s => s.CustomerSegments)
+                    .WithMany(s => s.ConversationSegments)
                     .HasForeignKey(e => e.SegmentId)
                     .OnDelete(DeleteBehavior.Cascade);
 
-                entity.HasIndex(e => e.CustomerId).HasDatabaseName("idx_CustomerSegments_CustomerId");
-                entity.HasIndex(e => e.SegmentId).HasDatabaseName("idx_CustomerSegments_SegmentId");
-                entity.HasIndex(e => new { e.CustomerId, e.SegmentId })
+                entity.HasIndex(e => e.ConversationId).HasDatabaseName("idx_ConversationSegments_ConversationId");
+                entity.HasIndex(e => e.SegmentId).HasDatabaseName("idx_ConversationSegments_SegmentId");
+                entity.HasIndex(e => new { e.ConversationId, e.SegmentId })
                     .IsUnique()
-                    .HasDatabaseName("UQ_CustomerSegments_CustomerId_SegmentId");
+                    .HasDatabaseName("UQ_ConversationSegments_ConversationId_SegmentId");
             });
 
             base.OnModelCreating(modelBuilder);
