@@ -170,37 +170,41 @@ namespace Persistance.Context
             modelBuilder.Entity<Customer>().ToTable("Customers");
 
                         // Conversation configuration
-                        modelBuilder.Entity<Conversation>(entity =>
-                        {
-                            entity.ToTable("Conversations");
-                            entity.HasKey(c => c.Id);
+                                    modelBuilder.Entity<Conversation>(entity =>
+                                    {
+                                        entity.ToTable("Conversations");
+                                        entity.HasKey(c => c.Id);
 
-                            entity.Property(c => c.SocialMediaAccountId).IsRequired();
-                            entity.Property(c => c.CustomerPlatformAccountId).IsRequired().HasMaxLength(64);
-                            entity.Property(c => c.CustomerPlatformUsername).HasMaxLength(255);
-                            entity.Property(c => c.CustomerPlatformName).HasMaxLength(255);
-                            entity.Property(c => c.IsBlocked).IsRequired();
-                            entity.Property(c => c.IsArchived).IsRequired();
-                            entity.Property(c => c.IsLocked).IsRequired();
-                            entity.Property(c => c.CreatedDate).IsRequired();
-                            entity.Property(c => c.UpdatedDate).IsRequired();
+                                        entity.Property(c => c.SocialMediaAccountId).IsRequired();
+                                        entity.Property(c => c.CustomerPlatformAccountId).IsRequired().HasMaxLength(64);
+                                        entity.Property(c => c.CustomerPlatformUsername).HasMaxLength(255);
+                                        entity.Property(c => c.CustomerPlatformName).HasMaxLength(255);
+                                        entity.Property(c => c.LastMessageDate);
+                                        entity.Property(c => c.IsBlocked).IsRequired();
+                                        entity.Property(c => c.IsArchived).IsRequired();
+                                        entity.Property(c => c.IsLocked).IsRequired();
+                                        entity.Property(c => c.CreatedDate).IsRequired();
+                                        entity.Property(c => c.UpdatedDate).IsRequired();
 
-                            entity.HasOne(c => c.SocialMediaAccount)
-                                .WithMany()
-                                .HasForeignKey(c => c.SocialMediaAccountId)
-                                .OnDelete(DeleteBehavior.Restrict);
+                                        entity.HasOne(c => c.SocialMediaAccount)
+                                            .WithMany()
+                                            .HasForeignKey(c => c.SocialMediaAccountId)
+                                            .OnDelete(DeleteBehavior.Restrict);
 
-                            entity.HasOne(c => c.Customer)
-                                .WithMany()
-                                .HasForeignKey(c => c.CustomerId)
-                                .OnDelete(DeleteBehavior.Restrict);
+                                        entity.HasOne(c => c.Customer)
+                                            .WithMany()
+                                            .HasForeignKey(c => c.CustomerId)
+                                            .OnDelete(DeleteBehavior.Restrict);
 
-                            entity.HasIndex(c => c.SocialMediaAccountId)
-                                .HasDatabaseName("idx_Conversations_SocialMediaAccountId");
+                                        entity.HasIndex(c => c.SocialMediaAccountId)
+                                            .HasDatabaseName("idx_Conversations_SocialMediaAccountId");
 
-                            entity.HasIndex(c => c.CustomerId)
-                                .HasDatabaseName("idx_Conversations_CustomerId");
-                        });
+                                        entity.HasIndex(c => c.CustomerId)
+                                            .HasDatabaseName("idx_Conversations_CustomerId");
+
+                                        entity.HasIndex(c => c.LastMessageDate)
+                                            .HasDatabaseName("idx_Conversations_LastMessageDate");
+                                    });
 
             // IntegrationType configuration
             modelBuilder.Entity<IntegrationType>(entity =>
@@ -849,18 +853,11 @@ modelBuilder.Entity<AiMessage>()
                 .HasForeignKey(c => c.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Conversation -> User
+            // Conversation unique constraint: SocialMediaAccountId + CustomerPlatformAccountId
             modelBuilder.Entity<Conversation>()
-                .HasOne(c => c.User)
-                .WithMany()
-                .HasForeignKey(c => c.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // Conversation unique constraint: PlatformAccountId + CustomerAccountId
-            modelBuilder.Entity<Conversation>()
-                .HasIndex(c => new { c.PlatformAccountId, c.CustomerAccountId })
+                .HasIndex(c => new { c.SocialMediaAccountId, c.CustomerPlatformAccountId })
                 .IsUnique()
-                .HasDatabaseName("UQ_Conversations_PlatformAccountId_CustomerAccountId");
+                .HasDatabaseName("UQ_Conversations_SocialMediaAccountId_CustomerPlatformAccountId");
 
             // City -> Country
             modelBuilder.Entity<City>()
@@ -1519,7 +1516,7 @@ modelBuilder.Entity<AiMessage>()
                 entity.HasKey(e => e.Id);
 
                 entity.HasOne(e => e.Conversation)
-                    .WithMany(c => c.ConversationSegments)
+                    .WithMany()
                     .HasForeignKey(e => e.ConversationId)
                     .OnDelete(DeleteBehavior.Cascade);
 

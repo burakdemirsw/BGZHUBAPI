@@ -23,7 +23,7 @@ namespace Persistance.Concretes.Services
         public async Task<List<MessageResponse>> GetAllAsync()
         {
             var items = await _messageRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(m => MapToResponse(m)).ToList();
+            return items.Select(MapToResponse).ToList();
         }
 
         public async Task<MessageResponse> GetByIdAsync(Guid id)
@@ -35,30 +35,22 @@ namespace Persistance.Concretes.Services
             return MapToResponse(message);
         }
 
-        public async Task<List<MessageResponse>> GetByAssignedUserIdAsync(Guid assignedUserId)
+        public async Task<List<MessageResponse>> GetByConversationIdAsync(Guid conversationId)
         {
             var items = await _messageRepository
-                .GetWhere(m => m.AssignedUserId == assignedUserId, tracking: false)
-                .ToListAsync();
-            return items.Select(m => MapToResponse(m)).ToList();
-        }
-
-        public async Task<List<MessageResponse>> GetByFromIdAsync(string fromId)
-        {
-            var items = await _messageRepository
-                .GetWhere(m => m.FromId == fromId, tracking: false)
+                .GetWhere(m => m.ConversationId == conversationId, tracking: false)
                 .OrderByDescending(m => m.CreatedDate)
                 .ToListAsync();
-            return items.Select(m => MapToResponse(m)).ToList();
+            return items.Select(MapToResponse).ToList();
         }
 
-        public async Task<List<MessageResponse>> GetUnreadMessagesByFromIdAsync(string fromId)
+        public async Task<List<MessageResponse>> GetUnreadByConversationIdAsync(Guid conversationId)
         {
             var items = await _messageRepository
-                .GetWhere(m => m.FromId == fromId && !m.IsRead, tracking: false)
+                .GetWhere(m => m.ConversationId == conversationId && !m.IsRead, tracking: false)
                 .OrderByDescending(m => m.CreatedDate)
                 .ToListAsync();
-            return items.Select(m => MapToResponse(m)).ToList();
+            return items.Select(MapToResponse).ToList();
         }
 
         public async Task<MessageResponse> CreateAsync(CreateMessageRequest request)
@@ -66,24 +58,15 @@ namespace Persistance.Concretes.Services
             var message = new Message
             {
                 Id = Guid.NewGuid(),
-AssignedUserId = request.AssignedUserId,
-                ReplyUserId = request.ReplyUserId,
-                SocialMediaId = request.SocialMediaId,
-                MessageId = request.MessageId,
                 ConversationId = request.ConversationId,
-                ThreadId = request.ThreadId,
+                PlatformMessageId = request.PlatformMessageId,
                 MessageContent = request.MessageContent,
-                FromId = request.FromId,
-                FromUsername = request.FromUsername,
-                FromName = request.FromName,
-                ToId = request.ToId,
-                ToName = request.ToName,
                 File = request.File,
                 FileType = request.FileType,
                 StoryUrl = request.StoryUrl,
-                MessageType = request.MessageType,
+                Source = request.Source,
                 IsRead = false,
-                IsBlocked = false,
+                CreatedUserId = request.CreatedUserId,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -100,24 +83,15 @@ AssignedUserId = request.AssignedUserId,
             if (message is null)
                 throw AppErrors.MessageNotFound;
 
-            message.AssignedUserId = request.AssignedUserId;
-            message.ReplyUserId = request.ReplyUserId;
-            message.SocialMediaId = request.SocialMediaId;
-            message.MessageId = request.MessageId;
             message.ConversationId = request.ConversationId;
-            message.ThreadId = request.ThreadId;
+            message.PlatformMessageId = request.PlatformMessageId;
             message.MessageContent = request.MessageContent;
-            message.FromId = request.FromId;
-            message.FromUsername = request.FromUsername;
-            message.FromName = request.FromName;
-            message.ToId = request.ToId;
-            message.ToName = request.ToName;
             message.File = request.File;
             message.FileType = request.FileType;
             message.StoryUrl = request.StoryUrl;
-            message.MessageType = request.MessageType;
+            message.Source = request.Source;
             message.IsRead = request.IsRead;
-            message.IsBlocked = request.IsBlocked;
+            message.CreatedUserId = request.CreatedUserId;
             message.UpdatedDate = DateTime.UtcNow;
 
             _messageRepository.Update(message);
@@ -150,11 +124,18 @@ AssignedUserId = request.AssignedUserId,
         private static MessageResponse MapToResponse(Message m)
         {
             return new MessageResponse(
-                m.Id, m.AssignedUserId, m.ReplyUserId,
-                m.SocialMediaId, m.MessageId, m.ConversationId, m.ThreadId,
-                m.MessageContent, m.FromId, m.FromUsername, m.FromName,
-                m.ToId, m.ToName, m.File, m.FileType, m.StoryUrl,
-                m.MessageType, m.IsRead, m.IsBlocked, m.CreatedDate, m.UpdatedDate);
+                m.Id,
+                m.ConversationId,
+                m.PlatformMessageId,
+                m.MessageContent,
+                m.File,
+                m.FileType,
+                m.StoryUrl,
+                m.Source,
+                m.IsRead,
+                m.CreatedUserId,
+                m.CreatedDate,
+                m.UpdatedDate);
         }
     }
 }

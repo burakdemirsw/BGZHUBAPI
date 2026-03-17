@@ -1,8 +1,10 @@
 using Application.DTOs.Customer;
+using Application.DTOs.Chat;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Api.Controllers;
 
@@ -17,6 +19,48 @@ public class ConversationsController : ControllerBase
     {
         _conversationService = conversationService;
     }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // CHAT UI ENDPOİNTLERİ
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Sidebar için conversation tiplerinin sayılarını getirir.
+    /// (Gelen Mesajlar, Arşivlenenler, Kilitlenenler)
+    /// </summary>
+    [HttpGet("sidebar")]
+    public async Task<IActionResult> GetSidebarAsync()
+    {
+        var userId = GetUserIdFromClaims();
+        var data = await _conversationService.GetSidebarCountsAsync(userId);
+        return Ok(ApiResponse<ConversationSidebarResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcının sohbet listesini getirir.
+    /// </summary>
+    [HttpGet("list")]
+    public async Task<IActionResult> GetConversationListAsync([FromQuery] GetConversationsRequest request)
+    {
+        var userId = GetUserIdFromClaims();
+        var data = await _conversationService.GetUserConversationsAsync(userId, request);
+        return Ok(ApiResponse<ConversationListResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Conversation'a ait mesajları getirir.
+    /// </summary>
+    [HttpGet("{conversationId:guid}/messages")]
+    public async Task<IActionResult> GetConversationMessagesAsync(Guid conversationId)
+    {
+        var userId = GetUserIdFromClaims();
+        var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
+        return Ok(ApiResponse<ConversationMessagesResponse>.Success(data));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // CRUD ENDPOİNTLERİ
+    // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
     /// Tüm konuşmaları getirir.
@@ -39,22 +83,12 @@ public class ConversationsController : ControllerBase
     }
 
     /// <summary>
-    /// Kullanıcıya ait konuşmaları getirir.
+    /// Sosyal medya hesabına ait konuşmaları getirir.
     /// </summary>
-    [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    [HttpGet("by-social-media-account/{socialMediaAccountId:guid}")]
+    public async Task<IActionResult> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId)
     {
-        var data = await _conversationService.GetByUserIdAsync(userId);
-        return Ok(ApiResponse<List<ConversationResponse>>.Success(data));
-    }
-
-    /// <summary>
-    /// Kullanıcıya ait okunmamış konuşmaları getirir.
-    /// </summary>
-    [HttpGet("unread/by-user/{userId:guid}")]
-    public async Task<IActionResult> GetUnreadByUserIdAsync(Guid userId)
-    {
-        var data = await _conversationService.GetUnreadByUserIdAsync(userId);
+        var data = await _conversationService.GetBySocialMediaAccountIdAsync(socialMediaAccountId);
         return Ok(ApiResponse<List<ConversationResponse>>.Success(data));
     }
 
@@ -90,12 +124,60 @@ public class ConversationsController : ControllerBase
     }
 
     /// <summary>
-    /// Konuşmayı okundu olarak işaretler.
+    /// Konuşmayı arşivler.
     /// </summary>
-    [HttpPost("{id:guid}/mark-read")]
-    public async Task<IActionResult> MarkAsReadAsync(Guid id)
+    [HttpPost("{id:guid}/archive")]
+    public async Task<IActionResult> ArchiveAsync(Guid id)
     {
-        await _conversationService.MarkAsReadAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Konuşma okundu olarak işaretlendi."));
+        await _conversationService.ArchiveAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma arşivlendi."));
+    }
+
+    /// <summary>
+    /// Konuşmayı arşivden çıkarır.
+    /// </summary>
+    [HttpPost("{id:guid}/unarchive")]
+    public async Task<IActionResult> UnarchiveAsync(Guid id)
+    {
+        await _conversationService.UnarchiveAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma arşivden çıkarıldı."));
+    }
+
+    /// <summary>
+    /// Konuşmayı engeller.
+    /// </summary>
+    [HttpPost("{id:guid}/block")]
+    public async Task<IActionResult> BlockAsync(Guid id)
+    {
+        await _conversationService.BlockAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma engellendi."));
+    }
+
+    /// <summary>
+    /// Konuşma engelini kaldırır.
+    /// </summary>
+    [HttpPost("{id:guid}/unblock")]
+    public async Task<IActionResult> UnblockAsync(Guid id)
+    {
+        await _conversationService.UnblockAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma engeli kaldırıldı."));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // PRİVATE HELPER METHODS
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    private Guid GetUserIdFromClaims()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value
+            ?? User.FindFirst("userId")?.Value;
+
+        if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
+        {
+            throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
+        }
+
+        return userId;
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Chat;
 using Application.DTOs.Customer;
 
 namespace Application.Services
@@ -20,5 +21,10 @@ namespace Application.Services
         Task UnarchiveAsync(Guid id);
         Task BlockAsync(Guid id);
         Task UnblockAsync(Guid id);
+
+        // Chat UI için metodlar
+        Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId);
+        Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request);
+        Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId);
     }
 }

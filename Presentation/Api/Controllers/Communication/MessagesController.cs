@@ -39,32 +39,22 @@ public class MessagesController : ControllerBase
     }
 
     /// <summary>
-    /// Atanan kullanıcıya ait mesajları getirir.
+    /// Konuşmaya ait mesajları getirir.
     /// </summary>
-    [HttpGet("by-assigned-user/{assignedUserId:guid}")]
-    public async Task<IActionResult> GetByAssignedUserIdAsync(Guid assignedUserId)
+    [HttpGet("by-conversation/{conversationId:guid}")]
+    public async Task<IActionResult> GetByConversationIdAsync(Guid conversationId)
     {
-        var data = await _messageService.GetByAssignedUserIdAsync(assignedUserId);
+        var data = await _messageService.GetByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<MessageResponse>>.Success(data));
     }
 
     /// <summary>
-    /// Gönderene (FromId) göre mesajları getirir.
+    /// Konuşmaya ait okunmamış mesajları getirir.
     /// </summary>
-    [HttpGet("by-from/{fromId}")]
-    public async Task<IActionResult> GetByFromIdAsync(string fromId)
+    [HttpGet("unread/by-conversation/{conversationId:guid}")]
+    public async Task<IActionResult> GetUnreadByConversationIdAsync(Guid conversationId)
     {
-        var data = await _messageService.GetByFromIdAsync(fromId);
-        return Ok(ApiResponse<List<MessageResponse>>.Success(data));
-    }
-
-    /// <summary>
-    /// Gönderene ait okunmamış mesajları getirir.
-    /// </summary>
-    [HttpGet("unread/by-from/{fromId}")]
-    public async Task<IActionResult> GetUnreadMessagesByFromIdAsync(string fromId)
-    {
-        var data = await _messageService.GetUnreadMessagesByFromIdAsync(fromId);
+        var data = await _messageService.GetUnreadByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<MessageResponse>>.Success(data));
     }
 

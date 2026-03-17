@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Chat;
 using Application.DTOs.Customer;
 using Application.Repositories;
 using Application.Services;
@@ -14,10 +15,17 @@ namespace Persistance.Concretes.Services
     public class ConversationService : IConversationService
     {
         private readonly IConversationRepository _conversationRepository;
+        private readonly IUserSocialMediaAccountRepository _userSocialMediaAccountRepository;
+        private readonly IMessageRepository _messageRepository;
 
-        public ConversationService(IConversationRepository conversationRepository)
+        public ConversationService(
+            IConversationRepository conversationRepository,
+            IUserSocialMediaAccountRepository userSocialMediaAccountRepository,
+            IMessageRepository messageRepository)
         {
             _conversationRepository = conversationRepository;
+            _userSocialMediaAccountRepository = userSocialMediaAccountRepository;
+            _messageRepository = messageRepository;
         }
 
         public async Task<List<ConversationResponse>> GetAllAsync()
@@ -39,7 +47,7 @@ namespace Persistance.Concretes.Services
         {
             var items = await _conversationRepository
                 .GetWhere(c => c.SocialMediaAccountId == socialMediaAccountId, tracking: false)
-                .OrderByDescending(c => c.UpdatedDate)
+                .OrderByDescending(c => c.LastMessageDate ?? c.UpdatedDate)
                 .ToListAsync();
             return items.Select(MapToResponse).ToList();
         }
@@ -78,6 +86,7 @@ namespace Persistance.Concretes.Services
             conversation.CustomerPlatformAccountId = request.CustomerPlatformAccountId;
             conversation.CustomerPlatformUsername = request.CustomerPlatformUsername;
             conversation.CustomerPlatformName = request.CustomerPlatformName;
+            conversation.LastMessageDate = request.LastMessageDate;
             conversation.IsBlocked = request.IsBlocked;
             conversation.IsArchived = request.IsArchived;
             conversation.IsLocked = request.IsLocked;
@@ -149,6 +158,180 @@ namespace Persistance.Concretes.Services
             await _conversationRepository.SaveChangesAsync();
         }
 
+        // ══════════════════════════════════════════════════════════════════════════════
+        // CHAT UI METODLARİ
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Kullanıcının sidebar için conversation tip sayılarını getirir.
+        /// </summary>
+        public async Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId)
+        {
+            var socialMediaAccountIds = await GetUserSocialMediaAccountIdsAsync(userId);
+
+            if (socialMediaAccountIds.Count == 0)
+            {
+                return new ConversationSidebarResponse([
+                    new ConversationTypeSidebarItem("messages", "Gelen Mesajlar", 0),
+                    new ConversationTypeSidebarItem("archived-messages", "Arşivlenenler", 0),
+                    new ConversationTypeSidebarItem("locked-messages", "Kilitlenenler", 0)
+                ]);
+            }
+
+            var conversations = await _conversationRepository
+                .GetWhere(c => socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+                .ToListAsync();
+
+            var messagesCount = conversations.Count(c => !c.IsArchived && !c.IsLocked);
+            var archivedCount = conversations.Count(c => c.IsArchived);
+            var lockedCount = conversations.Count(c => c.IsLocked);
+
+            return new ConversationSidebarResponse([
+                new ConversationTypeSidebarItem("messages", "Gelen Mesajlar", messagesCount),
+                new ConversationTypeSidebarItem("archived-messages", "Arşivlenenler", archivedCount),
+                new ConversationTypeSidebarItem("locked-messages", "Kilitlenenler", lockedCount)
+            ]);
+        }
+
+        /// <summary>
+        /// Kullanıcının sohbet listesini getirir.
+        /// </summary>
+        public async Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request)
+        {
+            var socialMediaAccountIds = await GetUserSocialMediaAccountIdsAsync(userId);
+
+            if (socialMediaAccountIds.Count == 0)
+            {
+                return new ConversationListResponse([], 0);
+            }
+
+            var query = _conversationRepository
+                .GetWhere(c => socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+                .Include(c => c.Messages!.OrderByDescending(m => m.CreatedDate).Take(1))
+                .Include(c => c.SocialMediaAccount)
+                .AsQueryable();
+
+            // Tip filtreleme
+            query = request.Type switch
+            {
+                "archived-messages" => query.Where(c => c.IsArchived),
+                "locked-messages" => query.Where(c => c.IsLocked),
+                _ => query.Where(c => !c.IsArchived && !c.IsLocked) // messages (default)
+            };
+
+            // Arama
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLower();
+                query = query.Where(c =>
+                    (c.CustomerPlatformName != null && c.CustomerPlatformName.ToLower().Contains(searchTerm)) ||
+                    (c.CustomerPlatformUsername != null && c.CustomerPlatformUsername.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            var conversations = await query
+                .OrderByDescending(c => c.LastMessageDate ?? c.UpdatedDate)
+                .Skip((request.Page - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .ToListAsync();
+
+            var headers = conversations.Select(c =>
+            {
+                var customerName = c.CustomerPlatformName ?? c.CustomerPlatformUsername ?? "Bilinmeyen";
+                var lastMessage = c.Messages?.FirstOrDefault();
+                var unreadCount = c.Messages?.Count(m => !m.IsRead) ?? 0;
+
+                return new ConversationHeader(
+                    Id: c.Id,
+                    CustomerName: customerName,
+                    CustomerInitials: GetInitials(customerName),
+                    CustomerAvatarColor: GetAvatarColor(customerName),
+                    SocialMediaPhotoUrl: c.SocialMediaAccount?.PhotoUrl,
+                    LastMessage: lastMessage?.MessageContent,
+                    LastMessageDate: c.LastMessageDate,
+                    UnreadCount: unreadCount
+                );
+            }).ToList();
+
+            return new ConversationListResponse(headers, totalCount);
+        }
+
+        /// <summary>
+        /// Conversation'a ait mesajları getirir.
+        /// </summary>
+        public async Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId)
+        {
+            // Kullanıcının bu conversation'a erişim yetkisi var mı kontrol et
+            var socialMediaAccountIds = await GetUserSocialMediaAccountIdsAsync(userId);
+
+            var conversation = await _conversationRepository
+                .GetWhere(c => c.Id == conversationId && socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (conversation is null)
+                throw AppErrors.ConversationNotFound;
+
+            var messages = await _messageRepository
+                .GetWhere(m => m.ConversationId == conversationId, tracking: false)
+                .OrderBy(m => m.CreatedDate)
+                .ToListAsync();
+
+            var chatMessages = messages.Select(m => new ChatMessage(
+                Id: m.Id,
+                ConversationId: conversationId,
+                Text: m.MessageContent,
+                ImageUrl: m.File,
+                Source: m.Source,
+                IsRead: m.IsRead,
+                CreatedDate: m.CreatedDate
+            )).ToList();
+
+            return new ConversationMessagesResponse(
+                ConversationId: conversationId,
+                CustomerName: conversation.CustomerPlatformName ?? conversation.CustomerPlatformUsername ?? "Bilinmeyen",
+                CustomerPlatformUsername: conversation.CustomerPlatformUsername,
+                Messages: chatMessages,
+                TotalCount: chatMessages.Count
+            );
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // PRİVATE HELPER METHODS
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        private async Task<List<Guid>> GetUserSocialMediaAccountIdsAsync(Guid userId)
+        {
+            return await _userSocialMediaAccountRepository
+                .GetWhere(usma => usma.UserId == userId && !usma.IsBlocked, tracking: false)
+                .Select(usma => usma.SocialMediaAccountId)
+                .ToListAsync();
+        }
+
+        private static string GetInitials(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return "?";
+
+            var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 1)
+                return parts[0][..Math.Min(2, parts[0].Length)].ToUpper();
+
+            return $"{parts[0][0]}{parts[^1][0]}".ToUpper();
+        }
+
+        private static string GetAvatarColor(string name)
+        {
+            var colors = new[]
+            {
+                "#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", "#FFEAA7",
+                "#DDA0DD", "#98D8C8", "#F7DC6F", "#BB8FCE", "#85C1E9"
+            };
+
+            var hash = name.GetHashCode();
+            return colors[Math.Abs(hash) % colors.Length];
+        }
+
         private static ConversationResponse MapToResponse(Conversation c)
         {
             return new ConversationResponse(
@@ -158,6 +341,7 @@ namespace Persistance.Concretes.Services
                 c.CustomerPlatformAccountId,
                 c.CustomerPlatformUsername,
                 c.CustomerPlatformName,
+                c.LastMessageDate,
                 c.IsBlocked,
                 c.IsArchived,
                 c.IsLocked,

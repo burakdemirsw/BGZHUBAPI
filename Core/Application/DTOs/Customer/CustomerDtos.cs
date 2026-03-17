@@ -39,6 +39,7 @@ public record ConversationResponse(
     string CustomerPlatformAccountId,
     string? CustomerPlatformUsername,
     string? CustomerPlatformName,
+    DateTime? LastMessageDate,
     bool IsBlocked,
     bool IsArchived,
     bool IsLocked,
@@ -58,6 +59,7 @@ public record UpdateConversationRequest(
     string CustomerPlatformAccountId,
     string? CustomerPlatformUsername,
     string? CustomerPlatformName,
+    DateTime? LastMessageDate,
     bool IsBlocked,
     bool IsArchived,
     bool IsLocked);

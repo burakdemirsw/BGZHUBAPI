@@ -11,6 +11,7 @@ namespace Domain.Entities
         public string CustomerPlatformAccountId { get; set; } = string.Empty;
         public string? CustomerPlatformUsername { get; set; }
         public string? CustomerPlatformName { get; set; }
+        public DateTime? LastMessageDate { get; set; }
         public bool IsBlocked { get; set; }
         public bool IsArchived { get; set; }
         public bool IsLocked { get; set; }
