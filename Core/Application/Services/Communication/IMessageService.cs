@@ -12,9 +12,8 @@ namespace Application.Services
     {
         Task<List<MessageResponse>> GetAllAsync();
         Task<MessageResponse> GetByIdAsync(Guid id);
-        Task<List<MessageResponse>> GetByAssignedUserIdAsync(Guid assignedUserId);
-        Task<List<MessageResponse>> GetByFromIdAsync(string fromId);
-        Task<List<MessageResponse>> GetUnreadMessagesByFromIdAsync(string fromId);
+        Task<List<MessageResponse>> GetByConversationIdAsync(Guid conversationId);
+        Task<List<MessageResponse>> GetUnreadByConversationIdAsync(Guid conversationId);
         Task<MessageResponse> CreateAsync(CreateMessageRequest request);
         Task UpdateAsync(Guid id, UpdateMessageRequest request);
         Task DeleteAsync(Guid id);

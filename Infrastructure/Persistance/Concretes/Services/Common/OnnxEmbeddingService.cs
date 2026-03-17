@@ -52,8 +52,12 @@ namespace Persistance.Concretes.Services
             _httpClient = httpClientFactory.CreateClient("ImageDownloader");
             _httpClient.Timeout = TimeSpan.FromSeconds(30);
 
-            _modelPath = config["Onnx:ModelPath"]
-                ?? Path.Combine(AppContext.BaseDirectory, "models", "clip_visual.onnx");
+            var configPath = config["Onnx:ModelPath"];
+                        _modelPath = string.IsNullOrEmpty(configPath)
+                            ? Path.Combine(AppContext.BaseDirectory, "models", "clip_visual.onnx")
+                            : Path.IsPathRooted(configPath)
+                                ? configPath
+                                : Path.Combine(AppContext.BaseDirectory, configPath);
 
             _modelVersion = config["Onnx:ModelVersion"] ?? "clip-vit-b-32";
 

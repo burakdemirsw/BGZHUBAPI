@@ -36,34 +36,28 @@ public record ConversationResponse(
     Guid Id,
     Guid SocialMediaAccountId,
     Guid? CustomerId,
-    Guid? UserId,
-    string? PlatformAccountId,
-    string? CustomerAccountId,
-    Guid? LastMessageId,
-    DateTime LastMessageDate,
-    bool IsRead,
+    string CustomerPlatformAccountId,
+    string? CustomerPlatformUsername,
+    string? CustomerPlatformName,
     bool IsBlocked,
-    bool? IsArchived,
-    bool? IsLocked,
+    bool IsArchived,
+    bool IsLocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateConversationRequest(
     Guid SocialMediaAccountId,
     Guid? CustomerId,
-    Guid? UserId,
-    string? PlatformAccountId,
-    string? CustomerAccountId);
+    string CustomerPlatformAccountId,
+    string? CustomerPlatformUsername,
+    string? CustomerPlatformName);
 
 public record UpdateConversationRequest(
     Guid SocialMediaAccountId,
     Guid? CustomerId,
-    Guid? UserId,
-    string? PlatformAccountId,
-    string? CustomerAccountId,
-    Guid? LastMessageId,
-    DateTime LastMessageDate,
-    bool IsRead,
+    string CustomerPlatformAccountId,
+    string? CustomerPlatformUsername,
+    string? CustomerPlatformName,
     bool IsBlocked,
-    bool? IsArchived,
-    bool? IsLocked);
+    bool IsArchived,
+    bool IsLocked);

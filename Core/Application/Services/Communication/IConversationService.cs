@@ -12,11 +12,13 @@ namespace Application.Services
     {
         Task<List<ConversationResponse>> GetAllAsync();
         Task<ConversationResponse> GetByIdAsync(Guid id);
-        Task<List<ConversationResponse>> GetByUserIdAsync(Guid userId);
-        Task<List<ConversationResponse>> GetUnreadByUserIdAsync(Guid userId);
+        Task<List<ConversationResponse>> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId);
         Task<ConversationResponse> CreateAsync(CreateConversationRequest request);
         Task UpdateAsync(Guid id, UpdateConversationRequest request);
         Task DeleteAsync(Guid id);
-        Task MarkAsReadAsync(Guid id);
+        Task ArchiveAsync(Guid id);
+        Task UnarchiveAsync(Guid id);
+        Task BlockAsync(Guid id);
+        Task UnblockAsync(Guid id);
     }
 }

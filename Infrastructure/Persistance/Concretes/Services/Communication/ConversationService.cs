@@ -23,7 +23,7 @@ namespace Persistance.Concretes.Services
         public async Task<List<ConversationResponse>> GetAllAsync()
         {
             var items = await _conversationRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(c => MapToResponse(c)).ToList();
+            return items.Select(MapToResponse).ToList();
         }
 
         public async Task<ConversationResponse> GetByIdAsync(Guid id)
@@ -35,22 +35,13 @@ namespace Persistance.Concretes.Services
             return MapToResponse(conversation);
         }
 
-        public async Task<List<ConversationResponse>> GetByUserIdAsync(Guid userId)
+        public async Task<List<ConversationResponse>> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId)
         {
             var items = await _conversationRepository
-                .GetWhere(c => c.UserId == userId, tracking: false)
-                .OrderByDescending(c => c.LastMessageDate)
+                .GetWhere(c => c.SocialMediaAccountId == socialMediaAccountId, tracking: false)
+                .OrderByDescending(c => c.UpdatedDate)
                 .ToListAsync();
-            return items.Select(c => MapToResponse(c)).ToList();
-        }
-
-        public async Task<List<ConversationResponse>> GetUnreadByUserIdAsync(Guid userId)
-        {
-            var items = await _conversationRepository
-                .GetWhere(c => c.UserId == userId && !c.IsRead, tracking: false)
-                .OrderByDescending(c => c.LastMessageDate)
-                .ToListAsync();
-            return items.Select(c => MapToResponse(c)).ToList();
+            return items.Select(MapToResponse).ToList();
         }
 
         public async Task<ConversationResponse> CreateAsync(CreateConversationRequest request)
@@ -60,12 +51,9 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 CustomerId = request.CustomerId,
-                UserId = request.UserId,
-                PlatformAccountId = request.PlatformAccountId,
-                CustomerAccountId = request.CustomerAccountId,
-                LastMessageId = null,
-                LastMessageDate = DateTime.UtcNow,
-                IsRead = false,
+                CustomerPlatformAccountId = request.CustomerPlatformAccountId,
+                CustomerPlatformUsername = request.CustomerPlatformUsername,
+                CustomerPlatformName = request.CustomerPlatformName,
                 IsBlocked = false,
                 IsArchived = false,
                 IsLocked = false,
@@ -87,12 +75,9 @@ namespace Persistance.Concretes.Services
 
             conversation.SocialMediaAccountId = request.SocialMediaAccountId;
             conversation.CustomerId = request.CustomerId;
-            conversation.UserId = request.UserId;
-            conversation.PlatformAccountId = request.PlatformAccountId;
-            conversation.CustomerAccountId = request.CustomerAccountId;
-            conversation.LastMessageId = request.LastMessageId;
-            conversation.LastMessageDate = request.LastMessageDate;
-            conversation.IsRead = request.IsRead;
+            conversation.CustomerPlatformAccountId = request.CustomerPlatformAccountId;
+            conversation.CustomerPlatformUsername = request.CustomerPlatformUsername;
+            conversation.CustomerPlatformName = request.CustomerPlatformName;
             conversation.IsBlocked = request.IsBlocked;
             conversation.IsArchived = request.IsArchived;
             conversation.IsLocked = request.IsLocked;
@@ -112,13 +97,52 @@ namespace Persistance.Concretes.Services
             await _conversationRepository.SaveChangesAsync();
         }
 
-        public async Task MarkAsReadAsync(Guid id)
+        public async Task ArchiveAsync(Guid id)
         {
             var conversation = await _conversationRepository.GetByIdAsync(id);
             if (conversation is null)
                 throw AppErrors.ConversationNotFound;
 
-            conversation.IsRead = true;
+            conversation.IsArchived = true;
+            conversation.UpdatedDate = DateTime.UtcNow;
+
+            _conversationRepository.Update(conversation);
+            await _conversationRepository.SaveChangesAsync();
+        }
+
+        public async Task UnarchiveAsync(Guid id)
+        {
+            var conversation = await _conversationRepository.GetByIdAsync(id);
+            if (conversation is null)
+                throw AppErrors.ConversationNotFound;
+
+            conversation.IsArchived = false;
+            conversation.UpdatedDate = DateTime.UtcNow;
+
+            _conversationRepository.Update(conversation);
+            await _conversationRepository.SaveChangesAsync();
+        }
+
+        public async Task BlockAsync(Guid id)
+        {
+            var conversation = await _conversationRepository.GetByIdAsync(id);
+            if (conversation is null)
+                throw AppErrors.ConversationNotFound;
+
+            conversation.IsBlocked = true;
+            conversation.UpdatedDate = DateTime.UtcNow;
+
+            _conversationRepository.Update(conversation);
+            await _conversationRepository.SaveChangesAsync();
+        }
+
+        public async Task UnblockAsync(Guid id)
+        {
+            var conversation = await _conversationRepository.GetByIdAsync(id);
+            if (conversation is null)
+                throw AppErrors.ConversationNotFound;
+
+            conversation.IsBlocked = false;
             conversation.UpdatedDate = DateTime.UtcNow;
 
             _conversationRepository.Update(conversation);
@@ -128,10 +152,17 @@ namespace Persistance.Concretes.Services
         private static ConversationResponse MapToResponse(Conversation c)
         {
             return new ConversationResponse(
-                c.Id, c.SocialMediaAccountId, c.CustomerId, c.UserId,
-                c.PlatformAccountId, c.CustomerAccountId, c.LastMessageId,
-                c.LastMessageDate, c.IsRead, c.IsBlocked, c.IsArchived, c.IsLocked,
-                c.CreatedDate, c.UpdatedDate);
+                c.Id,
+                c.SocialMediaAccountId,
+                c.CustomerId,
+                c.CustomerPlatformAccountId,
+                c.CustomerPlatformUsername,
+                c.CustomerPlatformName,
+                c.IsBlocked,
+                c.IsArchived,
+                c.IsLocked,
+                c.CreatedDate,
+                c.UpdatedDate);
         }
     }
 }

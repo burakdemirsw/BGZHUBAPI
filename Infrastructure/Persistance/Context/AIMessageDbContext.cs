@@ -168,7 +168,39 @@ namespace Persistance.Context
             modelBuilder.Entity<AiSetting>().ToTable("AiSettings");
             modelBuilder.Entity<AiProviderSetting>().ToTable("AiProviderSettings");
             modelBuilder.Entity<Customer>().ToTable("Customers");
-            modelBuilder.Entity<Conversation>().ToTable("Conversations");
+
+                        // Conversation configuration
+                        modelBuilder.Entity<Conversation>(entity =>
+                        {
+                            entity.ToTable("Conversations");
+                            entity.HasKey(c => c.Id);
+
+                            entity.Property(c => c.SocialMediaAccountId).IsRequired();
+                            entity.Property(c => c.CustomerPlatformAccountId).IsRequired().HasMaxLength(64);
+                            entity.Property(c => c.CustomerPlatformUsername).HasMaxLength(255);
+                            entity.Property(c => c.CustomerPlatformName).HasMaxLength(255);
+                            entity.Property(c => c.IsBlocked).IsRequired();
+                            entity.Property(c => c.IsArchived).IsRequired();
+                            entity.Property(c => c.IsLocked).IsRequired();
+                            entity.Property(c => c.CreatedDate).IsRequired();
+                            entity.Property(c => c.UpdatedDate).IsRequired();
+
+                            entity.HasOne(c => c.SocialMediaAccount)
+                                .WithMany()
+                                .HasForeignKey(c => c.SocialMediaAccountId)
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            entity.HasOne(c => c.Customer)
+                                .WithMany()
+                                .HasForeignKey(c => c.CustomerId)
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            entity.HasIndex(c => c.SocialMediaAccountId)
+                                .HasDatabaseName("idx_Conversations_SocialMediaAccountId");
+
+                            entity.HasIndex(c => c.CustomerId)
+                                .HasDatabaseName("idx_Conversations_CustomerId");
+                        });
 
             // IntegrationType configuration
             modelBuilder.Entity<IntegrationType>(entity =>
@@ -597,32 +629,33 @@ namespace Persistance.Context
                 .WithMany(usma => usma.UserSocialMediaAccountProperties)
                 .HasForeignKey(smap => smap.UserSocialMediaAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
-// Message -> AssignedUser
-            modelBuilder.Entity<Message>()
-                .HasOne(m => m.AssignedUser)
-                .WithMany()
-                .HasForeignKey(m => m.AssignedUserId)
-                .OnDelete(DeleteBehavior.Restrict);
+// Message configuration
+            modelBuilder.Entity<Message>(entity =>
+            {
+                entity.ToTable("Messages");
+                entity.HasKey(m => m.Id);
 
-            // Message -> ReplyUser
-            modelBuilder.Entity<Message>()
-                .HasOne(m => m.ReplyUser)
-                .WithMany()
-                .HasForeignKey(m => m.ReplyUserId)
-                .OnDelete(DeleteBehavior.Restrict);
+                entity.Property(m => m.PlatformMessageId).HasMaxLength(500);
+                entity.Property(m => m.MessageContent).HasColumnName("Message");
+                entity.Property(m => m.Source).HasMaxLength(255);
+                entity.Property(m => m.FileType).HasMaxLength(255);
+                entity.Property(m => m.IsRead).IsRequired();
+                entity.Property(m => m.CreatedDate).IsRequired();
+                entity.Property(m => m.UpdatedDate).IsRequired();
 
-            // Message indexes for performance
-            modelBuilder.Entity<Message>()
-                .HasIndex(m => new { m.FromId, m.IsRead, m.CreatedDate, m.Id })
-                .HasDatabaseName("IDX_Messages_FromId_IsRead");
+                entity.HasOne(m => m.Conversation)
+                    .WithMany(c => c.Messages)
+                    .HasForeignKey(m => m.ConversationId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<Message>()
-                .HasIndex(m => new { m.FromId, m.ToId, m.IsRead, m.CreatedDate, m.Id })
-                .HasDatabaseName("IDX_Messages_FromId_ToId");
+                entity.HasOne(m => m.CreatedUser)
+                    .WithMany()
+                    .HasForeignKey(m => m.CreatedUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<Message>()
-                .HasIndex(m => new { m.AssignedUserId, m.FromId })
-                .HasDatabaseName("IDX_Messages_AssignedUserId");
+                entity.HasIndex(m => m.ConversationId)
+                    .HasDatabaseName("idx_Messages_ConversationId");
+            });
 
             // AiAssistant configuration
             modelBuilder.Entity<AiAssistant>(entity =>
