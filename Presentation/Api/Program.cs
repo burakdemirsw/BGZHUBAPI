@@ -41,7 +41,11 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 
 // JWT Authentication
 builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = "Admin";
+        options.DefaultChallengeScheme = "Admin";
+    })
     .AddJwtBearer("Admin", options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
