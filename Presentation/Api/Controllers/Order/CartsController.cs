@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Api.Common.Models;
 using Application.DTOs.Order;
 using Application.Services;
 using Domain.Entities;
@@ -27,8 +28,8 @@ namespace Api.Controllers.Business
         public async Task<IActionResult> GetAll()
         {
             var items = await _cartService.GetAllAsync();
-            var result = items.Select(MapToDto);
-            return Ok(new { statusCode = 200, data = result });
+            var result = items.Select(MapToDto).ToList();
+            return Ok(ApiResponse<List<CartDto>>.Success(result));
         }
 
         [HttpGet("{id:guid}")]
@@ -36,9 +37,9 @@ namespace Api.Controllers.Business
         {
             var item = await _cartService.GetByIdAsync(id);
             if (item == null)
-                return NotFound(new { statusCode = 404, message = "Bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Bulunamadı", 404));
 
-            return Ok(new { statusCode = 200, data = MapToDto(item) });
+            return Ok(ApiResponse<CartDto>.Success(MapToDto(item)));
         }
 
         [HttpGet("user/{userId:guid}")]
@@ -46,9 +47,9 @@ namespace Api.Controllers.Business
         {
             var item = await _cartService.GetByUserIdAsync(userId);
             if (item == null)
-                return NotFound(new { statusCode = 404, message = "Sepet bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Sepet bulunamadı", 404));
 
-            return Ok(new { statusCode = 200, data = MapToDto(item) });
+            return Ok(ApiResponse<CartDto>.Success(MapToDto(item)));
         }
 
         [HttpGet("customer/{customerId:guid}")]
@@ -56,9 +57,9 @@ namespace Api.Controllers.Business
         {
             var item = await _cartService.GetByCustomerIdAsync(customerId);
             if (item == null)
-                return NotFound(new { statusCode = 404, message = "Sepet bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Sepet bulunamadı", 404));
 
-            return Ok(new { statusCode = 200, data = MapToDto(item) });
+            return Ok(ApiResponse<CartDto>.Success(MapToDto(item)));
         }
 
         [HttpPost]
@@ -71,7 +72,7 @@ namespace Api.Controllers.Business
                 CurrencyCode = request.CurrencyCode
             };
             var created = await _cartService.CreateAsync(entity);
-            return Ok(new { statusCode = 200, data = MapToDto(created) });
+            return Ok(ApiResponse<CartDto>.Created(MapToDto(created)));
         }
 
         [HttpPost("{cartId:guid}/items")]
@@ -79,7 +80,7 @@ namespace Api.Controllers.Business
         {
             var cart = await _cartService.GetByIdAsync(cartId);
             if (cart == null)
-                return NotFound(new { statusCode = 404, message = "Sepet bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Sepet bulunamadı", 404));
 
             var entity = new CartItem
             {
@@ -91,7 +92,7 @@ namespace Api.Controllers.Business
             await _cartItemService.CreateAsync(entity);
 
             var updatedCart = await _cartService.GetByIdAsync(cartId);
-            return Ok(new { statusCode = 200, data = MapToDto(updatedCart!) });
+            return Ok(ApiResponse<CartDto>.Success(MapToDto(updatedCart!)));
         }
 
         [HttpPost("{cartId:guid}/items/update/{itemId:guid}")]
@@ -99,13 +100,13 @@ namespace Api.Controllers.Business
         {
             var item = await _cartItemService.GetByIdAsync(itemId);
             if (item == null || item.CartId != cartId)
-                return NotFound(new { statusCode = 404, message = "Ürün bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Ürün bulunamadı", 404));
 
             item.Quantity = request.Quantity;
             await _cartItemService.UpdateAsync(item);
 
             var updatedCart = await _cartService.GetByIdAsync(cartId);
-            return Ok(new { statusCode = 200, data = MapToDto(updatedCart!) });
+            return Ok(ApiResponse<CartDto>.Success(MapToDto(updatedCart!)));
         }
 
         [HttpPost("{cartId:guid}/items/delete/{itemId:guid}")]
@@ -113,12 +114,12 @@ namespace Api.Controllers.Business
         {
             var item = await _cartItemService.GetByIdAsync(itemId);
             if (item == null || item.CartId != cartId)
-                return NotFound(new { statusCode = 404, message = "Ürün bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Ürün bulunamadı", 404));
 
             await _cartItemService.DeleteAsync(itemId);
 
             var updatedCart = await _cartService.GetByIdAsync(cartId);
-            return Ok(new { statusCode = 200, data = MapToDto(updatedCart!) });
+            return Ok(ApiResponse<CartDto>.Success(MapToDto(updatedCart!)));
         }
 
         [HttpPost("delete/{id:guid}")]
@@ -126,14 +127,14 @@ namespace Api.Controllers.Business
         {
             await _cartItemService.DeleteByCartIdAsync(id);
             await _cartService.DeleteAsync(id);
-            return Ok(new { statusCode = 200, message = "Silindi" });
+            return Ok(ApiResponse<object>.NoContent("Sepet başarıyla silindi."));
         }
 
         [HttpPost("{cartId:guid}/clear")]
         public async Task<IActionResult> ClearCart(Guid cartId)
         {
             await _cartItemService.DeleteByCartIdAsync(cartId);
-            return Ok(new { statusCode = 200, message = "Sepet temizlendi" });
+            return Ok(ApiResponse<object>.NoContent("Sepet temizlendi."));
         }
 
         private static CartDto MapToDto(Cart cart)

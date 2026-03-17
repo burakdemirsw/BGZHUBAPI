@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Api.Common.Models;
 using Application.DTOs.Order;
 using Application.Services;
 using Domain.Entities;
@@ -28,8 +29,8 @@ namespace Api.Controllers.Business
         public async Task<IActionResult> GetAll()
         {
             var items = await _orderService.GetAllAsync();
-            var result = items.Select(MapToListDto);
-            return Ok(new { statusCode = 200, data = result });
+            var result = items.Select(MapToListDto).ToList();
+            return Ok(ApiResponse<List<OrderListDto>>.Success(result));
         }
 
         [HttpGet("{id:guid}")]
@@ -37,9 +38,9 @@ namespace Api.Controllers.Business
         {
             var item = await _orderService.GetByIdAsync(id);
             if (item == null)
-                return NotFound(new { statusCode = 404, message = "Bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Bulunamadı", 404));
 
-            return Ok(new { statusCode = 200, data = MapToDto(item) });
+            return Ok(ApiResponse<OrderDto>.Success(MapToDto(item)));
         }
 
         [HttpGet("orderNo/{orderNo}")]
@@ -47,33 +48,33 @@ namespace Api.Controllers.Business
         {
             var item = await _orderService.GetByOrderNoAsync(orderNo);
             if (item == null)
-                return NotFound(new { statusCode = 404, message = "Bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Bulunamadı", 404));
 
-            return Ok(new { statusCode = 200, data = MapToDto(item) });
+            return Ok(ApiResponse<OrderDto>.Success(MapToDto(item)));
         }
 
         [HttpGet("user/{userId:guid}")]
         public async Task<IActionResult> GetByUserId(Guid userId)
         {
             var items = await _orderService.GetByUserIdAsync(userId);
-            var result = items.Select(MapToListDto);
-            return Ok(new { statusCode = 200, data = result });
+            var result = items.Select(MapToListDto).ToList();
+            return Ok(ApiResponse<List<OrderListDto>>.Success(result));
         }
 
         [HttpGet("customer/{customerId:guid}")]
         public async Task<IActionResult> GetByCustomerId(Guid customerId)
         {
             var items = await _orderService.GetByCustomerIdAsync(customerId);
-            var result = items.Select(MapToListDto);
-            return Ok(new { statusCode = 200, data = result });
+            var result = items.Select(MapToListDto).ToList();
+            return Ok(ApiResponse<List<OrderListDto>>.Success(result));
         }
 
         [HttpGet("status/{statusId:guid}")]
         public async Task<IActionResult> GetByStatus(Guid statusId)
         {
             var items = await _orderService.GetByStatusAsync(statusId);
-            var result = items.Select(MapToListDto);
-            return Ok(new { statusCode = 200, data = result });
+            var result = items.Select(MapToListDto).ToList();
+            return Ok(ApiResponse<List<OrderListDto>>.Success(result));
         }
 
         [HttpPost]
@@ -125,7 +126,7 @@ namespace Api.Controllers.Business
             await _orderService.UpdateAsync(createdOrder);
 
             var result = await _orderService.GetByIdAsync(createdOrder.Id);
-            return Ok(new { statusCode = 200, data = MapToDto(result!) });
+            return Ok(ApiResponse<OrderDto>.Created(MapToDto(result!)));
         }
 
         [HttpPost("update/{id:guid}")]
@@ -133,7 +134,7 @@ namespace Api.Controllers.Business
         {
             var entity = await _orderService.GetByIdAsync(id);
             if (entity == null)
-                return NotFound(new { statusCode = 404, message = "Bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Bulunamadı", 404));
 
             entity.OrderStatusId = request.OrderStatusId;
             entity.Note = request.Note;
@@ -144,14 +145,14 @@ namespace Api.Controllers.Business
             await _orderService.UpdateAsync(entity);
 
             var result = await _orderService.GetByIdAsync(id);
-            return Ok(new { statusCode = 200, data = MapToDto(result!) });
+            return Ok(ApiResponse<OrderDto>.Success(MapToDto(result!)));
         }
 
         [HttpPost("delete/{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
         {
             await _orderService.DeleteAsync(id);
-            return Ok(new { statusCode = 200, message = "Silindi" });
+            return Ok(ApiResponse<object>.NoContent("Sipariş başarıyla silindi."));
         }
 
         private static OrderDto MapToDto(Order order)

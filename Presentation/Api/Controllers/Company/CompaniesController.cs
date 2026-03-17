@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Api.Common.Models;
 using Application.DTOs.Company;
 using Application.Services;
 using Domain.Entities;
@@ -25,8 +26,8 @@ namespace Api.Controllers.Company
         public async Task<IActionResult> GetAll()
         {
             var items = await _service.GetAllAsync();
-            var result = items.Select(MapToListDto);
-            return Ok(new { statusCode = 200, data = result });
+            var result = items.Select(MapToListDto).ToList();
+            return Ok(ApiResponse<List<CompanyListDto>>.Success(result));
         }
 
         [HttpGet("{id:guid}")]
@@ -34,9 +35,9 @@ namespace Api.Controllers.Company
         {
             var item = await _service.GetByIdAsync(id);
             if (item == null)
-                return NotFound(new { statusCode = 404, message = "Şirket bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Şirket bulunamadı", 404));
 
-            return Ok(new { statusCode = 200, data = MapToDto(item) });
+            return Ok(ApiResponse<CompanyDto>.Success(MapToDto(item)));
         }
 
         [HttpGet("tax/{taxNumber}")]
@@ -44,9 +45,9 @@ namespace Api.Controllers.Company
         {
             var item = await _service.GetByTaxNumberAsync(taxNumber);
             if (item == null)
-                return NotFound(new { statusCode = 404, message = "Şirket bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Şirket bulunamadı", 404));
 
-            return Ok(new { statusCode = 200, data = MapToDto(item) });
+            return Ok(ApiResponse<CompanyDto>.Success(MapToDto(item)));
         }
 
         [HttpPost]
@@ -72,7 +73,7 @@ namespace Api.Controllers.Company
 
             var created = await _service.CreateAsync(entity);
             var result = await _service.GetByIdAsync(created.Id);
-            return Ok(new { statusCode = 200, data = MapToDto(result!) });
+            return Ok(ApiResponse<CompanyDto>.Created(MapToDto(result!)));
         }
 
         [HttpPost("update/{id:guid}")]
@@ -80,7 +81,7 @@ namespace Api.Controllers.Company
         {
             var entity = await _service.GetByIdAsync(id);
             if (entity == null)
-                return NotFound(new { statusCode = 404, message = "Şirket bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Şirket bulunamadı", 404));
 
             entity.Name = request.Name;
             entity.TaxNumber = request.TaxNumber;
@@ -100,14 +101,14 @@ namespace Api.Controllers.Company
 
             await _service.UpdateAsync(entity);
             var result = await _service.GetByIdAsync(id);
-            return Ok(new { statusCode = 200, data = MapToDto(result!) });
+            return Ok(ApiResponse<CompanyDto>.Success(MapToDto(result!)));
         }
 
         [HttpPost("delete/{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
         {
             await _service.DeleteAsync(id);
-            return Ok(new { statusCode = 200, message = "Silindi" });
+            return Ok(ApiResponse<object>.NoContent("Şirket başarıyla silindi."));
         }
 
         private static CompanyDto MapToDto(Domain.Entities.Company company)

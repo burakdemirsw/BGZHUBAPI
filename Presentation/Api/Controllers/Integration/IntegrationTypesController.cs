@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Api.Common.Models;
 using Application.DTOs.IntegrationType;
 using Application.Services;
 using Domain.Entities;
@@ -25,42 +26,42 @@ namespace Api.Controllers.Integration
         public async Task<IActionResult> GetAll()
         {
             var result = await _service.GetAllAsync();
-            return Ok(new { statusCode = 200, data = result });
+            return Ok(ApiResponse<List<IntegrationTypeResponse>>.Success(result));
         }
 
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(Guid id)
         {
             var result = await _service.GetByIdAsync(id);
-            return Ok(new { statusCode = 200, data = result });
+            return Ok(ApiResponse<IntegrationTypeResponse>.Success(result));
         }
 
         [HttpGet("code/{code}")]
         public async Task<IActionResult> GetByCode(string code)
         {
             var result = await _service.GetByCodeAsync(code);
-            return Ok(new { statusCode = 200, data = result });
+            return Ok(ApiResponse<IntegrationTypeResponse>.Success(result));
         }
 
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateIntegrationTypeRequest request)
         {
             var result = await _service.CreateAsync(request);
-            return Ok(new { statusCode = 200, data = result });
+            return Ok(ApiResponse<IntegrationTypeResponse>.Created(result));
         }
 
         [HttpPost("update/{id:guid}")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateIntegrationTypeRequest request)
         {
             await _service.UpdateAsync(id, request);
-            return Ok(new { statusCode = 200, message = "Guncellendi" });
+            return Ok(ApiResponse<object>.NoContent("Entegrasyon tipi başarıyla güncellendi."));
         }
 
         [HttpPost("delete/{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
         {
             await _service.DeleteAsync(id);
-            return Ok(new { statusCode = 200, message = "Silindi" });
+            return Ok(ApiResponse<object>.NoContent("Entegrasyon tipi başarıyla silindi."));
         }
     }
 }

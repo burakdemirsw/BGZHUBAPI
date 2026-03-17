@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Api.Common.Models;
 using Application.DTOs.Order;
 using Application.Services;
 using Domain.Entities;
@@ -26,8 +27,8 @@ namespace Api.Controllers.Business
         {
             var items = await _service.GetAllAsync();
             var result = items.Select(x => new OrderStatusDto(
-                x.Id, x.Name, x.Description, x.IsBlocked));
-            return Ok(new { statusCode = 200, data = result });
+                x.Id, x.Name, x.Description, x.IsBlocked)).ToList();
+            return Ok(ApiResponse<List<OrderStatusDto>>.Success(result));
         }
 
         [HttpGet("{id:guid}")]
@@ -35,10 +36,10 @@ namespace Api.Controllers.Business
         {
             var item = await _service.GetByIdAsync(id);
             if (item == null)
-                return NotFound(new { statusCode = 404, message = "Bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Bulunamadı", 404));
 
-            return Ok(new { statusCode = 200, data = new OrderStatusDto(
-                item.Id, item.Name, item.Description, item.IsBlocked) });
+            return Ok(ApiResponse<OrderStatusDto>.Success(new OrderStatusDto(
+                item.Id, item.Name, item.Description, item.IsBlocked)));
         }
 
         [HttpPost]
@@ -50,8 +51,8 @@ namespace Api.Controllers.Business
                 Description = request.Description
             };
             var created = await _service.CreateAsync(entity);
-            return Ok(new { statusCode = 200, data = new OrderStatusDto(
-                created.Id, created.Name, created.Description, created.IsBlocked) });
+            return Ok(ApiResponse<OrderStatusDto>.Created(new OrderStatusDto(
+                created.Id, created.Name, created.Description, created.IsBlocked)));
         }
 
         [HttpPost("update/{id:guid}")]
@@ -59,22 +60,22 @@ namespace Api.Controllers.Business
         {
             var entity = await _service.GetByIdAsync(id);
             if (entity == null)
-                return NotFound(new { statusCode = 404, message = "Bulunamadı" });
+                return NotFound(ApiResponse<object>.Fail("Bulunamadı", 404));
 
             entity.Name = request.Name;
             entity.Description = request.Description;
             entity.IsBlocked = request.IsBlocked;
 
             var updated = await _service.UpdateAsync(entity);
-            return Ok(new { statusCode = 200, data = new OrderStatusDto(
-                updated.Id, updated.Name, updated.Description, updated.IsBlocked) });
+            return Ok(ApiResponse<OrderStatusDto>.Success(new OrderStatusDto(
+                updated.Id, updated.Name, updated.Description, updated.IsBlocked)));
         }
 
         [HttpPost("delete/{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
         {
             await _service.DeleteAsync(id);
-            return Ok(new { statusCode = 200, message = "Silindi" });
+            return Ok(ApiResponse<object>.NoContent("Sipariş durumu başarıyla silindi."));
         }
     }
 }
