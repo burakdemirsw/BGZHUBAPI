@@ -67,6 +67,8 @@ namespace Persistance.Concretes.Services
                 LastMessageDate = DateTime.UtcNow,
                 IsRead = false,
                 IsBlocked = false,
+                IsArchived = false,
+                IsLocked = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -92,6 +94,8 @@ namespace Persistance.Concretes.Services
             conversation.LastMessageDate = request.LastMessageDate;
             conversation.IsRead = request.IsRead;
             conversation.IsBlocked = request.IsBlocked;
+            conversation.IsArchived = request.IsArchived;
+            conversation.IsLocked = request.IsLocked;
             conversation.UpdatedDate = DateTime.UtcNow;
 
             _conversationRepository.Update(conversation);
@@ -126,7 +130,8 @@ namespace Persistance.Concretes.Services
             return new ConversationResponse(
                 c.Id, c.SocialMediaAccountId, c.CustomerId, c.UserId,
                 c.PlatformAccountId, c.CustomerAccountId, c.LastMessageId,
-                c.LastMessageDate, c.IsRead, c.IsBlocked, c.CreatedDate, c.UpdatedDate);
+                c.LastMessageDate, c.IsRead, c.IsBlocked, c.IsArchived, c.IsLocked,
+                c.CreatedDate, c.UpdatedDate);
         }
     }
 }

@@ -43,6 +43,8 @@ public record ConversationResponse(
     DateTime LastMessageDate,
     bool IsRead,
     bool IsBlocked,
+    bool? IsArchived,
+    bool? IsLocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
@@ -62,4 +64,6 @@ public record UpdateConversationRequest(
     Guid? LastMessageId,
     DateTime LastMessageDate,
     bool IsRead,
-    bool IsBlocked);
+    bool IsBlocked,
+    bool? IsArchived,
+    bool? IsLocked);

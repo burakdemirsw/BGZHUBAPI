@@ -164,6 +164,16 @@ namespace Persistance
             services.AddScoped<IConversationSegmentService, ConversationSegmentService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
+            // CONVERSATION LIST & FAVORITE SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<IConversationListDescriptionRepository, ConversationListDescriptionRepository>();
+            services.AddScoped<IConversationListRepository, ConversationListRepository>();
+            services.AddScoped<IConversationFavoriteRepository, ConversationFavoriteRepository>();
+            services.AddScoped<IConversationListService, ConversationListService>();
+            services.AddScoped<IConversationFavoriteService, ConversationFavoriteService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
             // IMAGE SEARCH & ONNX SERVICES
             // ══════════════════════════════════════════════════════════════════════════════
 

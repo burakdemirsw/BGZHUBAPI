@@ -15,6 +15,8 @@ namespace Domain.Entities
         public DateTime LastMessageDate { get; set; }
         public bool IsRead { get; set; }
         public bool IsBlocked { get; set; }
+        public bool? IsArchived { get; set; }
+        public bool? IsLocked { get; set; }
 
         // Navigation
         public virtual SocialMediaAccount? SocialMediaAccount { get; set; }

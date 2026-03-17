@@ -157,5 +157,17 @@ namespace Domain.Exceptions
         public static AppException SegmentAlreadyExists => new("SEGMENT_002", "Bu isimde bir segment zaten mevcut.", (int)HttpStatusCode.Conflict);
         public static AppException ConversationSegmentNotFound => new("SEGMENT_003", "Konuşma-Segment ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ConversationSegmentAlreadyExists => new("SEGMENT_004", "Konuşma zaten bu segmentte.", (int)HttpStatusCode.Conflict);
+
+        // ── ConversationListDescription ──
+        public static AppException ConversationListDescriptionNotFound => new("LIST_DESC_001", "Liste tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ConversationListDescriptionAlreadyExists => new("LIST_DESC_002", "Bu isimde bir liste zaten mevcut.", (int)HttpStatusCode.Conflict);
+
+        // ── ConversationList ──
+        public static AppException ConversationListNotFound => new("CONV_LIST_001", "Konuşma-Liste ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ConversationListAlreadyExists => new("CONV_LIST_002", "Konuşma zaten bu listede.", (int)HttpStatusCode.Conflict);
+
+        // ── ConversationFavorite ──
+        public static AppException ConversationFavoriteNotFound => new("CONV_FAV_001", "Favori bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ConversationFavoriteAlreadyExists => new("CONV_FAV_002", "Konuşma zaten favorilerde.", (int)HttpStatusCode.Conflict);
     }
 }

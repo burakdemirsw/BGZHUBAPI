@@ -91,6 +91,11 @@ namespace Persistance.Context
         public DbSet<Segment> Segments { get; set; }
         public DbSet<ConversationSegment> ConversationSegments { get; set; }
 
+        // Conversation Lists & Favorites
+        public DbSet<ConversationListDescription> ConversationListDescriptions { get; set; }
+        public DbSet<ConversationList> ConversationLists { get; set; }
+        public DbSet<ConversationFavorite> ConversationFavorites { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -1495,6 +1500,78 @@ modelBuilder.Entity<AiMessage>()
                 entity.HasIndex(e => new { e.ConversationId, e.SegmentId })
                     .IsUnique()
                     .HasDatabaseName("UQ_ConversationSegments_ConversationId_SegmentId");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // CONVERSATION LIST CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<ConversationListDescription>(entity =>
+            {
+                entity.ToTable("ConversationListDescriptions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.ColorCode).HasMaxLength(20);
+
+                entity.HasOne(e => e.User)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_ConversationListDescriptions_UserId");
+                entity.HasIndex(e => new { e.UserId, e.Name })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ConversationListDescriptions_UserId_Name");
+            });
+
+            modelBuilder.Entity<ConversationList>(entity =>
+            {
+                entity.ToTable("ConversationLists");
+                entity.HasKey(e => e.Id);
+
+                entity.HasOne(e => e.Conversation)
+                    .WithMany()
+                    .HasForeignKey(e => e.ConversationId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.ListDescription)
+                    .WithMany(ld => ld.ConversationLists)
+                    .HasForeignKey(e => e.ListId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.ConversationId).HasDatabaseName("idx_ConversationLists_ConversationId");
+                entity.HasIndex(e => e.ListId).HasDatabaseName("idx_ConversationLists_ListId");
+                entity.HasIndex(e => new { e.ConversationId, e.ListId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ConversationLists_ConversationId_ListId");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // CONVERSATION FAVORITE CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<ConversationFavorite>(entity =>
+            {
+                entity.ToTable("ConversationFavorites");
+                entity.HasKey(e => e.Id);
+
+                entity.HasOne(e => e.User)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Conversation)
+                    .WithMany()
+                    .HasForeignKey(e => e.ConversationId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_ConversationFavorites_UserId");
+                entity.HasIndex(e => e.ConversationId).HasDatabaseName("idx_ConversationFavorites_ConversationId");
+                entity.HasIndex(e => new { e.UserId, e.ConversationId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ConversationFavorites_UserId_ConversationId");
             });
 
             base.OnModelCreating(modelBuilder);

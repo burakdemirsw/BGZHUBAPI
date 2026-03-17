@@ -1,0 +1,30 @@
+using System;
+
+namespace Application.DTOs.ConversationListDescription
+{
+    public record ConversationListDescriptionResponse(
+        Guid Id,
+        Guid UserId,
+        string Name,
+        string? Description,
+        string? ColorCode,
+        bool IsBlocked,
+        DateTime CreatedDate,
+        DateTime UpdatedDate,
+        int ConversationCount
+    );
+
+    public record CreateConversationListDescriptionRequest(
+        Guid UserId,
+        string Name,
+        string? Description,
+        string? ColorCode
+    );
+
+    public record UpdateConversationListDescriptionRequest(
+        string Name,
+        string? Description,
+        string? ColorCode,
+        bool IsBlocked
+    );
+}
