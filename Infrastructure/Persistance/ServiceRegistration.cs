@@ -78,6 +78,14 @@ namespace Persistance
             services.AddScoped<IUserSocialMediaAccountPropertyRepository, UserSocialMediaAccountPropertyRepository>();
             services.AddScoped<IUserSocialMediaAccountRepository, UserSocialMediaAccountRepository>();
             services.AddScoped<ISocialMediaService, SocialMediaService>();
+            services.AddScoped<ITagRepository, TagRepository>();
+            services.AddScoped<ITagService, TagService>();
+            services.AddScoped<INoteRepository, NoteRepository>();
+            services.AddScoped<INoteService, NoteService>();
+            services.AddScoped<IConversationTagRepository, ConversationTagRepository>();
+            services.AddScoped<IConversationTagService, ConversationTagService>();
+            services.AddScoped<IConversationNoteRepository, ConversationNoteRepository>();
+            services.AddScoped<IConversationNoteService, ConversationNoteService>();
             services.AddScoped<IMessageRepository, MessageRepository>();
             services.AddScoped<IMessageService, MessageService>();
             services.AddScoped<IAiAssistantRepository, AiAssistantRepository>();

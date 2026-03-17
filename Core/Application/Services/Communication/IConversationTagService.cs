@@ -1,0 +1,17 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Application.DTOs.ConversationTag;
+
+namespace Application.Services
+{
+    public interface IConversationTagService
+    {
+        Task<List<ConversationTagResponse>> GetAllAsync();
+        Task<ConversationTagResponse> GetByIdAsync(Guid id);
+        Task<List<ConversationTagResponse>> GetByConversationIdAsync(Guid conversationId);
+        Task<List<ConversationTagResponse>> GetByTagIdAsync(Guid tagId);
+        Task<ConversationTagResponse> CreateAsync(CreateConversationTagRequest request);
+        Task DeleteAsync(Guid id);
+    }
+}

@@ -1,0 +1,62 @@
+using Application.DTOs.ConversationTag;
+using Api.Common.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class ConversationTagsController : ControllerBase
+{
+    private readonly IConversationTagService _service;
+
+    public ConversationTagsController(IConversationTagService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _service.GetAllAsync();
+        return Ok(ApiResponse<List<ConversationTagResponse>>.Success(data));
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _service.GetByIdAsync(id);
+        return Ok(ApiResponse<ConversationTagResponse>.Success(data));
+    }
+
+    [HttpGet("by-conversation/{conversationId:guid}")]
+    public async Task<IActionResult> GetByConversationIdAsync(Guid conversationId)
+    {
+        var data = await _service.GetByConversationIdAsync(conversationId);
+        return Ok(ApiResponse<List<ConversationTagResponse>>.Success(data));
+    }
+
+    [HttpGet("by-tag/{tagId:guid}")]
+    public async Task<IActionResult> GetByTagIdAsync(Guid tagId)
+    {
+        var data = await _service.GetByTagIdAsync(tagId);
+        return Ok(ApiResponse<List<ConversationTagResponse>>.Success(data));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateConversationTagRequest request)
+    {
+        var data = await _service.CreateAsync(request);
+        return Ok(ApiResponse<ConversationTagResponse>.Created(data));
+    }
+
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _service.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma etiketi başarıyla silindi."));
+    }
+}

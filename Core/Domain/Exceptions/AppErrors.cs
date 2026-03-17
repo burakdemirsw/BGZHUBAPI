@@ -125,6 +125,18 @@ namespace Domain.Exceptions
         // ── CustomerContact ──
         public static AppException CustomerContactNotFound => new("CUSTOMER_CONTACT_001", "Müşteri iletişim bilgisi bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── Tag ──
+        public static AppException TagNotFound => new("TAG_001", "Etiket bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Note ──
+        public static AppException NoteNotFound => new("NOTE_001", "Not bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── ConversationTag ──
+        public static AppException ConversationTagNotFound => new("CONV_TAG_001", "Konuşma etiketi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── ConversationNote ──
+        public static AppException ConversationNoteNotFound => new("CONV_NOTE_001", "Konuşma notu bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── Product ──
         public static AppException ProductNotFound => new("PRODUCT_001", "Ürün bulunamadı.", (int)HttpStatusCode.NotFound);
 

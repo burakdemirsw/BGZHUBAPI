@@ -69,6 +69,10 @@ namespace Persistance.Context
         public DbSet<CustomerDescription> CustomerDescriptions { get; set; }
         public DbSet<CustomerAddress> CustomerAddresses { get; set; }
         public DbSet<CustomerContact> CustomerContacts { get; set; }
+        public DbSet<Tag> Tags { get; set; }
+        public DbSet<Note> Notes { get; set; }
+        public DbSet<ConversationTag> ConversationTags { get; set; }
+        public DbSet<ConversationNote> ConversationNotes { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -391,6 +395,111 @@ namespace Persistance.Context
 
                 entity.HasIndex(x => x.CustomerId)
                     .HasDatabaseName("idx_CustomerContacts_CustomerId");
+            });
+
+            // Tag configuration
+            modelBuilder.Entity<Tag>(entity =>
+            {
+                entity.ToTable("Tags");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.UserId).IsRequired();
+                entity.Property(x => x.Name).IsRequired().HasMaxLength(100);
+                entity.Property(x => x.ColorCode).HasMaxLength(20);
+                entity.Property(x => x.IsBlocked).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+
+                entity.HasOne(x => x.User)
+                    .WithMany()
+                    .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => new { x.UserId, x.Name })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_Tags_UserId_Name");
+
+                entity.HasIndex(x => x.UserId)
+                    .HasDatabaseName("idx_Tags_UserId");
+            });
+
+            // Note configuration
+            modelBuilder.Entity<Note>(entity =>
+            {
+                entity.ToTable("Notes");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.UserId).IsRequired();
+                entity.Property(x => x.NoteText).IsRequired();
+                entity.Property(x => x.IsBlocked).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+
+                entity.HasOne(x => x.User)
+                    .WithMany()
+                    .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => x.UserId)
+                    .HasDatabaseName("idx_Notes_UserId");
+            });
+
+            // ConversationTag configuration
+            modelBuilder.Entity<ConversationTag>(entity =>
+            {
+                entity.ToTable("ConversationTags");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.ConversationId).IsRequired();
+                entity.Property(x => x.TagId).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+
+                entity.HasOne(x => x.Conversation)
+                    .WithMany()
+                    .HasForeignKey(x => x.ConversationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.Tag)
+                    .WithMany(t => t.ConversationTags)
+                    .HasForeignKey(x => x.TagId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => new { x.ConversationId, x.TagId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ConversationTags_ConversationId_TagId");
+
+                entity.HasIndex(x => x.ConversationId)
+                    .HasDatabaseName("idx_ConversationTags_ConversationId");
+
+                entity.HasIndex(x => x.TagId)
+                    .HasDatabaseName("idx_ConversationTags_TagId");
+            });
+
+            // ConversationNote configuration
+            modelBuilder.Entity<ConversationNote>(entity =>
+            {
+                entity.ToTable("ConversationNotes");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.ConversationId).IsRequired();
+                entity.Property(x => x.NoteId).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+
+                entity.HasOne(x => x.Conversation)
+                    .WithMany()
+                    .HasForeignKey(x => x.ConversationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.Note)
+                    .WithMany(n => n.ConversationNotes)
+                    .HasForeignKey(x => x.NoteId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => new { x.ConversationId, x.NoteId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ConversationNotes_ConversationId_NoteId");
+
+                entity.HasIndex(x => x.ConversationId)
+                    .HasDatabaseName("idx_ConversationNotes_ConversationId");
+
+                entity.HasIndex(x => x.NoteId)
+                    .HasDatabaseName("idx_ConversationNotes_NoteId");
             });
 
             // IntegrationUser relationships

@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.EntityFrameworkCore;
+using System.Threading.Tasks;
+using Application.DTOs.Tag;
+using Application.Repositories;
+using Application.Services;
+using Domain.Entities;
+using Domain.Exceptions;
+
+namespace Persistance.Concretes.Services
+{
+    public class TagService : ITagService
+    {
+        private readonly ITagRepository _repository;
+
+        public TagService(ITagRepository repository)
+        {
+            _repository = repository;
+        }
+
+        public async Task<List<TagResponse>> GetAllAsync()
+        {
+            var items = await _repository.GetAll(tracking: false).ToListAsync();
+            return items.Select(x => MapToResponse(x)).ToList();
+        }
+
+        public async Task<TagResponse> GetByIdAsync(Guid id)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.TagNotFound;
+
+            return MapToResponse(entity);
+        }
+
+        public async Task<List<TagResponse>> GetByUserIdAsync(Guid userId)
+        {
+            var items = await _repository
+                .GetWhere(x => x.UserId == userId, tracking: false)
+                .ToListAsync();
+            return items.Select(x => MapToResponse(x)).ToList();
+        }
+
+        public async Task<TagResponse> CreateAsync(CreateTagRequest request)
+        {
+            var entity = new Tag
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                Name = request.Name,
+                ColorCode = request.ColorCode,
+                IsBlocked = false,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
+            await _repository.AddAsync(entity);
+            await _repository.SaveChangesAsync();
+
+            return MapToResponse(entity);
+        }
+
+        public async Task UpdateAsync(Guid id, UpdateTagRequest request)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.TagNotFound;
+
+            entity.UserId = request.UserId;
+            entity.Name = request.Name;
+            entity.ColorCode = request.ColorCode;
+            entity.IsBlocked = request.IsBlocked;
+            entity.UpdatedDate = DateTime.UtcNow;
+
+            _repository.Update(entity);
+            await _repository.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(Guid id)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.TagNotFound;
+
+            _repository.Remove(entity);
+            await _repository.SaveChangesAsync();
+        }
+
+        private static TagResponse MapToResponse(Tag x)
+        {
+            return new TagResponse(
+                x.Id, x.UserId, x.Name, x.ColorCode, x.IsBlocked,
+                x.CreatedDate, x.UpdatedDate);
+        }
+    }
+}
