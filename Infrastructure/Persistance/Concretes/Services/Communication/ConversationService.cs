@@ -177,7 +177,7 @@ namespace Persistance.Concretes.Services
                     new ConversationTypeSidebarItem("locked-messages", "Kilitlenenler", 0)
                 ]);
             }
-
+            //deneme
             var conversations = await _conversationRepository
                 .GetWhere(c => socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
                 .ToListAsync();
