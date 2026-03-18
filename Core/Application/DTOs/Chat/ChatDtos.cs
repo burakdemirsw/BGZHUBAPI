@@ -26,6 +26,22 @@ public record ConversationSidebarResponse(
 // ══════════════════════════════════════
 
 /// <summary>
+/// Conversation'a ait etiket özeti
+/// </summary>
+public record ConversationTagItem(
+    Guid Id,
+    string Name,
+    string? ColorCode);
+
+/// <summary>
+/// Conversation'a ait not özeti
+/// </summary>
+public record ConversationNoteItem(
+    Guid Id,
+    string NoteText,
+    DateTime CreatedDate);
+
+/// <summary>
 /// Sohbet listesindeki conversation başlığı
 /// </summary>
 public record ConversationHeader(
@@ -36,7 +52,10 @@ public record ConversationHeader(
     string? SocialMediaPhotoUrl,
     string? LastMessage,
     DateTime? LastMessageDate,
-    int UnreadCount);
+    int UnreadCount,
+    bool IsBlocked,
+    List<ConversationTagItem> Tags,
+    List<ConversationNoteItem> Notes);
 
 /// <summary>
 /// Kullanıcının sohbet listesi için response

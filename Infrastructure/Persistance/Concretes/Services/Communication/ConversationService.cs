@@ -17,15 +17,21 @@ namespace Persistance.Concretes.Services
         private readonly IConversationRepository _conversationRepository;
         private readonly IUserSocialMediaAccountRepository _userSocialMediaAccountRepository;
         private readonly IMessageRepository _messageRepository;
+        private readonly IConversationTagRepository _conversationTagRepository;
+        private readonly IConversationNoteRepository _conversationNoteRepository;
 
         public ConversationService(
             IConversationRepository conversationRepository,
             IUserSocialMediaAccountRepository userSocialMediaAccountRepository,
-            IMessageRepository messageRepository)
+            IMessageRepository messageRepository,
+            IConversationTagRepository conversationTagRepository,
+            IConversationNoteRepository conversationNoteRepository)
         {
             _conversationRepository = conversationRepository;
             _userSocialMediaAccountRepository = userSocialMediaAccountRepository;
             _messageRepository = messageRepository;
+            _conversationTagRepository = conversationTagRepository;
+            _conversationNoteRepository = conversationNoteRepository;
         }
 
         public async Task<List<ConversationResponse>> GetAllAsync()
@@ -236,11 +242,49 @@ namespace Persistance.Concretes.Services
                 .Take(request.PageSize)
                 .ToListAsync();
 
+            // Conversation ID'lerini al
+            var conversationIds = conversations.Select(c => c.Id).ToList();
+
+            // Tags'leri toplu olarak çek
+            var conversationTags = await _conversationTagRepository
+                .GetWhere(ct => conversationIds.Contains(ct.ConversationId), tracking: false)
+                .Include(ct => ct.Tag)
+                .ToListAsync();
+
+            // Notes'ları toplu olarak çek
+            var conversationNotes = await _conversationNoteRepository
+                .GetWhere(cn => conversationIds.Contains(cn.ConversationId), tracking: false)
+                .Include(cn => cn.Note)
+                .ToListAsync();
+
+            // Dictionary'lere dönüştür (hızlı erişim için)
+            var tagsLookup = conversationTags
+                .GroupBy(ct => ct.ConversationId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(ct => new ConversationTagItem(
+                        ct.Tag.Id,
+                        ct.Tag.Name,
+                        ct.Tag.ColorCode)).ToList());
+
+            var notesLookup = conversationNotes
+                .GroupBy(cn => cn.ConversationId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(cn => new ConversationNoteItem(
+                        cn.Note.Id,
+                        cn.Note.NoteText,
+                        cn.Note.CreatedDate)).ToList());
+
             var headers = conversations.Select(c =>
             {
                 var customerName = c.CustomerPlatformName ?? c.CustomerPlatformUsername ?? "Bilinmeyen";
                 var lastMessage = c.Messages?.FirstOrDefault();
                 var unreadCount = c.Messages?.Count(m => !m.IsRead) ?? 0;
+
+                // Tags ve Notes'ları al
+                var tags = tagsLookup.TryGetValue(c.Id, out var tagList) ? tagList : [];
+                var notes = notesLookup.TryGetValue(c.Id, out var noteList) ? noteList : [];
 
                 return new ConversationHeader(
                     Id: c.Id,
@@ -250,7 +294,10 @@ namespace Persistance.Concretes.Services
                     SocialMediaPhotoUrl: c.SocialMediaAccount?.PhotoUrl,
                     LastMessage: lastMessage?.MessageContent,
                     LastMessageDate: c.LastMessageDate,
-                    UnreadCount: unreadCount
+                    UnreadCount: unreadCount,
+                    IsBlocked: c.IsBlocked,
+                    Tags: tags,
+                    Notes: notes
                 );
             }).ToList();
 

@@ -96,6 +96,10 @@ namespace Persistance.Context
         public DbSet<ConversationList> ConversationLists { get; set; }
         public DbSet<ConversationFavorite> ConversationFavorites { get; set; }
 
+        // Shortcuts
+        public DbSet<ShortcutType> ShortcutTypes { get; set; }
+        public DbSet<Shortcut> Shortcuts { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -1602,6 +1606,67 @@ modelBuilder.Entity<AiMessage>()
                 entity.HasIndex(e => new { e.UserId, e.ConversationId })
                     .IsUnique()
                     .HasDatabaseName("UQ_ConversationFavorites_UserId_ConversationId");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // SHORTCUT CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<ShortcutType>(entity =>
+            {
+                entity.ToTable("ShortcutTypes");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.UserId).IsRequired();
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.ColorCode).HasMaxLength(20);
+                entity.Property(e => e.IsBlocked).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.User)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_ShortcutTypes_UserId");
+                entity.HasIndex(e => new { e.UserId, e.Name })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ShortcutTypes_UserId_Name");
+            });
+
+            modelBuilder.Entity<Shortcut>(entity =>
+            {
+                entity.ToTable("Shortcuts");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.UserId).IsRequired();
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ShortCode).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Content).IsRequired();
+                entity.Property(e => e.IsShared).IsRequired();
+                entity.Property(e => e.IsBlocked).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.User)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.ShortcutType)
+                    .WithMany(t => t.Shortcuts)
+                    .HasForeignKey(e => e.ShortcutTypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Shortcuts_UserId");
+                entity.HasIndex(e => e.ShortcutTypeId).HasDatabaseName("idx_Shortcuts_ShortcutTypeId");
+                entity.HasIndex(e => e.ShortCode).HasDatabaseName("idx_Shortcuts_ShortCode");
+                entity.HasIndex(e => e.IsShared).HasDatabaseName("idx_Shortcuts_IsShared");
+                entity.HasIndex(e => new { e.UserId, e.ShortCode })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_Shortcuts_UserId_ShortCode");
             });
 
             base.OnModelCreating(modelBuilder);

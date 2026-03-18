@@ -200,6 +200,14 @@ namespace Persistance
                 client.Timeout = TimeSpan.FromMinutes(5);
                 client.DefaultRequestHeaders.Add("User-Agent", "AIMessage-FeedParser/1.0");
             });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // SHORTCUT SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<IShortcutTypeRepository, ShortcutTypeRepository>();
+            services.AddScoped<IShortcutRepository, ShortcutRepository>();
+            services.AddScoped<IShortcutService, ShortcutService>();
         }
     }
 }
