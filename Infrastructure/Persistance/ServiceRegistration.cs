@@ -120,6 +120,9 @@ namespace Persistance
             services.AddScoped<IPromptService, PromptService>();
             services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();
             services.AddScoped<IPromptAiAssistantService, PromptAiAssistantService>();
+            services.AddScoped<IPromptTypeRepository, PromptTypeRepository>();
+            services.AddScoped<IPromptTypeService, PromptTypeService>();
+            services.AddScoped<IAiChatService, AiChatService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
             // ORDER MANAGEMENT SERVICES
@@ -204,6 +207,12 @@ namespace Persistance
             services.AddScoped<IShortcutTypeRepository, ShortcutTypeRepository>();
             services.AddScoped<IShortcutRepository, ShortcutRepository>();
             services.AddScoped<IShortcutService, ShortcutService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // WEBHOOK SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<IWebhookService, WebhookService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
             // PRESENCE (SIGNALR) SERVICES

@@ -104,6 +104,27 @@ namespace Domain.Entities
         public bool IsActive { get; set; } = true;
 
         /// <summary>
+        /// Barkod numarası.
+        /// </summary>
+        public string? Barcode { get; set; }
+
+        /// <summary>
+        /// Ürün stok kodu.
+        /// </summary>
+        public string? ItemCode { get; set; }
+
+        /// <summary>
+        /// Varyasyon/Entegrasyon ID'si (dış sistemdeki varyant ID).
+        /// </summary>
+        public string? ItemIntegrationId { get; set; }
+
+        /// <summary>
+        /// Hangi şirkete ait?
+        /// </summary>
+        public Guid? CompanyId { get; set; }
+        public virtual Company? Company { get; set; }
+
+        /// <summary>
         /// Hangi entegrasyona ait?
         /// </summary>
         public Guid? IntegrationId { get; set; }

@@ -60,10 +60,9 @@ public class ChatNotificationService : IChatNotificationService
     public async Task NotifyNewConversationAsync(Guid socialMediaAccountId, NewConversationNotification conversation)
     {
         // Sosyal medya hesabını dinleyen kullanıcılara bildir
-        // Bu durumda kullanıcılar OnConnectedAsync'de zaten gruplara katılıyor
-        // Yeni conversation geldiğinde sidebar güncellenmeli
+        // Kullanıcılar OnConnectedAsync'de sma_{socialMediaAccountId} grubuna katılıyor
         await _chatHub.Clients
-            .All // veya belirli kullanıcı gruplarına
+            .Group($"sma_{socialMediaAccountId}")
             .SendAsync("NewConversation", conversation);
     }
 }

@@ -21,11 +21,9 @@ namespace Application.Services
         // AiMessage
         Task<List<AiMessageResponse>> GetAllMessagesAsync();
         Task<AiMessageResponse> GetMessageByIdAsync(Guid id);
-        Task<List<AiMessageResponse>> GetMessagesByUserIdAsync(Guid userId);
         Task<List<AiMessageResponse>> GetMessagesByConversationIdAsync(Guid conversationId);
         Task<AiMessageResponse> CreateMessageAsync(CreateAiMessageRequest request);
         Task UpdateMessageAsync(Guid id, UpdateAiMessageRequest request);
         Task DeleteMessageAsync(Guid id);
-        Task MarkMessageAsReadAsync(Guid id);
     }
 }

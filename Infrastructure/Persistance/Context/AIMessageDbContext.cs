@@ -98,6 +98,9 @@ namespace Persistance.Context
         public DbSet<ShortcutType> ShortcutTypes { get; set; }
         public DbSet<Shortcut> Shortcuts { get; set; }
 
+        // Prompt Types
+        public DbSet<PromptType> PromptTypes { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -178,9 +181,7 @@ namespace Persistance.Context
                                         entity.HasKey(c => c.Id);
 
                                         entity.Property(c => c.SocialMediaAccountId).IsRequired();
-                                        entity.Property(c => c.CustomerPlatformAccountId).IsRequired().HasMaxLength(64);
-                                        entity.Property(c => c.CustomerPlatformUsername).HasMaxLength(255);
-                                        entity.Property(c => c.CustomerPlatformName).HasMaxLength(255);
+                                        entity.Property(c => c.CustomerId).IsRequired();
                                         entity.Property(c => c.LastMessageDate);
                                         entity.Property(c => c.IsFavorite).IsRequired();
                                         entity.Property(c => c.IsBlocked).IsRequired();
@@ -349,6 +350,9 @@ namespace Persistance.Context
                 entity.Property(x => x.IsBlocked).IsRequired();
                 entity.Property(x => x.CreatedDate).IsRequired();
                 entity.Property(x => x.UpdatedDate).IsRequired();
+
+                // Customer entity'sinde CustomerTypeId yok, ilişkiyi ignore et
+                entity.Ignore(x => x.Customers);
             });
 
             // ContactType configuration
@@ -773,63 +777,81 @@ namespace Persistance.Context
                 entity.ToTable("AiMessages");
                 entity.HasKey(m => m.Id);
 
-                entity.Property(m => m.UserId).IsRequired();
+                entity.Property(m => m.MessageId).IsRequired();
                 entity.Property(m => m.AssistantId);
                 entity.Property(m => m.ConversationId).IsRequired();
                 entity.Property(m => m.Role).IsRequired().HasMaxLength(50);
-                entity.Property(m => m.Message).IsRequired().HasMaxLength(int.MaxValue);
-                entity.Property(m => m.ToolCallId).HasMaxLength(int.MaxValue);
                 entity.Property(m => m.ToolName).HasMaxLength(int.MaxValue);
                 entity.Property(m => m.ToolArgs).HasMaxLength(int.MaxValue);
-                entity.Property(m => m.MessageContent).HasMaxLength(int.MaxValue);
-                entity.Property(m => m.Model).IsRequired().HasMaxLength(64);
-                entity.Property(m => m.ResponseId).HasMaxLength(191);
+                entity.Property(m => m.ResponseId).HasMaxLength(255);
                 entity.Property(m => m.InputTokens);
                 entity.Property(m => m.OutputTokens);
                 entity.Property(m => m.TotalTokens);
                 entity.Property(m => m.CostUsd).HasPrecision(10, 6);
                 entity.Property(m => m.Source).HasMaxLength(255);
-                entity.Property(m => m.IsRead).IsRequired();
-                entity.Property(m => m.IsBlocked).IsRequired();
                 entity.Property(m => m.CreatedDate).IsRequired();
                 entity.Property(m => m.UpdatedDate).IsRequired();
+
+                // AiMessage -> Message
+                entity.HasOne(m => m.Message)
+                    .WithMany()
+                    .HasForeignKey(m => m.MessageId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // AiMessage -> AiAssistant
+                entity.HasOne(m => m.Assistant)
+                    .WithMany(a => a.AiMessages)
+                    .HasForeignKey(m => m.AssistantId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // AiMessage -> Conversation
+                entity.HasOne(m => m.Conversation)
+                    .WithMany()
+                    .HasForeignKey(m => m.ConversationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(m => m.MessageId)
+                    .HasDatabaseName("idx_AiMessages_MessageId");
+
+                entity.HasIndex(m => m.ConversationId)
+                    .HasDatabaseName("idx_AiMessages_ConversationId");
             });
-// AiMessage -> User
-modelBuilder.Entity<AiMessage>()
-    .HasOne(m => m.User)
-    .WithMany()
-    .HasForeignKey(m => m.UserId)
-    .OnDelete(DeleteBehavior.Restrict);
 
-// AiMessage -> AiAssistant
-modelBuilder.Entity<AiMessage>()
-    .HasOne(m => m.Assistant)
-    .WithMany(a => a.AiMessages)
-    .HasForeignKey(m => m.AssistantId)
-    .OnDelete(DeleteBehavior.Restrict);
+            // Customer configuration
+            modelBuilder.Entity<Customer>(entity =>
+            {
+                entity.ToTable("Customers");
+                entity.HasKey(c => c.Id);
 
-// AiMessage indexes
-modelBuilder.Entity<AiMessage>()
-    .HasIndex(m => new { m.UserId, m.CreatedDate })
-    .HasDatabaseName("IDX_AiMessages_UserId_CreatedDate");
+                entity.Property(c => c.UserId).IsRequired();
+                entity.Property(c => c.SocialMediaAccountId).IsRequired();
+                entity.Property(c => c.PlatformAccountId).IsRequired().HasMaxLength(255);
+                entity.Property(c => c.PlatformUsername).IsRequired().HasMaxLength(255);
+                entity.Property(c => c.PlatformName).IsRequired().HasMaxLength(255);
+                entity.Property(c => c.Status).IsRequired();
+                entity.Property(c => c.IsBlocked).IsRequired();
+                entity.Property(c => c.CreatedDate).IsRequired();
+                entity.Property(c => c.UpdatedDate).IsRequired();
 
-modelBuilder.Entity<AiMessage>()
-    .HasIndex(m => m.ConversationId)
-    .HasDatabaseName("IDX_AiMessages_ConversationId");
+                entity.HasOne(c => c.User)
+                    .WithMany()
+                    .HasForeignKey(c => c.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
-            // Customer -> User
-            modelBuilder.Entity<Customer>()
-                .HasOne(c => c.User)
-                .WithMany()
-                .HasForeignKey(c => c.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(c => c.SocialMediaAccount)
+                    .WithMany()
+                    .HasForeignKey(c => c.SocialMediaAccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
-            // Customer -> SocialMediaAccount
-            modelBuilder.Entity<Customer>()
-                .HasOne(c => c.SocialMediaAccount)
-                .WithMany()
-                .HasForeignKey(c => c.SocialMediaAccountId)
-                .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(c => c.UserId)
+                    .HasDatabaseName("idx_Customers_UserId");
+
+                entity.HasIndex(c => c.SocialMediaAccountId)
+                    .HasDatabaseName("idx_Customers_SocialMediaAccountId");
+
+                entity.HasIndex(c => c.PlatformAccountId)
+                    .HasDatabaseName("idx_Customers_PlatformAccountId");
+            });
 
             // Conversation -> SocialMediaAccount
             modelBuilder.Entity<Conversation>()
@@ -845,11 +867,11 @@ modelBuilder.Entity<AiMessage>()
                 .HasForeignKey(c => c.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Conversation unique constraint: SocialMediaAccountId + CustomerPlatformAccountId
+            // Conversation unique constraint: SocialMediaAccountId + CustomerId
             modelBuilder.Entity<Conversation>()
-                .HasIndex(c => new { c.SocialMediaAccountId, c.CustomerPlatformAccountId })
+                .HasIndex(c => new { c.SocialMediaAccountId, c.CustomerId })
                 .IsUnique()
-                .HasDatabaseName("UQ_Conversations_SocialMediaAccountId_CustomerPlatformAccountId");
+                .HasDatabaseName("UQ_Conversations_SocialMediaAccountId_CustomerId");
 
             // City -> Country
             modelBuilder.Entity<City>()
@@ -1132,6 +1154,15 @@ modelBuilder.Entity<AiMessage>()
                 entity.Property(p => p.Size)
                     .HasMaxLength(50);
 
+                entity.Property(p => p.Barcode)
+                    .HasMaxLength(100);
+
+                entity.Property(p => p.ItemCode)
+                    .HasMaxLength(100);
+
+                entity.Property(p => p.ItemIntegrationId)
+                    .HasMaxLength(100);
+
                 entity.Property(p => p.AdditionalImages);
 
                 entity.Property(p => p.ContentHash)
@@ -1152,6 +1183,34 @@ modelBuilder.Entity<AiMessage>()
                 entity.HasIndex(p => p.IntegrationId)
                     .HasDatabaseName("IDX_Products_IntegrationId");
 
+                // Index on CompanyId for filtering
+                entity.HasIndex(p => p.CompanyId)
+                    .HasDatabaseName("IDX_Products_CompanyId");
+
+                // Index on Barcode for lookup
+                entity.HasIndex(p => p.Barcode)
+                    .HasDatabaseName("IDX_Products_Barcode");
+
+                // Index on ItemCode for lookup
+                entity.HasIndex(p => p.ItemCode)
+                    .HasDatabaseName("IDX_Products_ItemCode");
+
+                // Index on ItemIntegrationId for lookup
+                entity.HasIndex(p => p.ItemIntegrationId)
+                    .HasDatabaseName("IDX_Products_ItemIntegrationId");
+
+                // Unique index: CompanyId + Barcode
+                entity.HasIndex(p => new { p.CompanyId, p.Barcode })
+                    .IsUnique()
+                    .HasFilter("[Barcode] IS NOT NULL")
+                    .HasDatabaseName("IX_Products_CompanyId_Barcode");
+
+                // Unique index: CompanyId + ItemIntegrationId
+                entity.HasIndex(p => new { p.CompanyId, p.ItemIntegrationId })
+                    .IsUnique()
+                    .HasFilter("[ItemIntegrationId] IS NOT NULL")
+                    .HasDatabaseName("IX_Products_CompanyId_ItemIntegrationId");
+
                 // Index on ItemGroupId
                 entity.HasIndex(p => p.ItemGroupId)
                     .HasDatabaseName("IDX_Products_ItemGroupId");
@@ -1160,6 +1219,12 @@ modelBuilder.Entity<AiMessage>()
                 entity.HasOne(p => p.Integration)
                     .WithMany()
                     .HasForeignKey(p => p.IntegrationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Relationship with Company
+                entity.HasOne(p => p.Company)
+                    .WithMany()
+                    .HasForeignKey(p => p.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
@@ -1205,11 +1270,24 @@ modelBuilder.Entity<AiMessage>()
                 entity.ToTable("Prompts");
                 entity.HasKey(p => p.Id);
 
+                entity.Property(p => p.PromtTypeId);
                 entity.Property(p => p.PromptText).IsRequired();
                 entity.Property(p => p.Order).IsRequired();
                 entity.Property(p => p.IsFirst).IsRequired();
+                entity.Property(p => p.UserId);
+                entity.Property(p => p.CompanyId);
                 entity.Property(p => p.CreatedDate).IsRequired();
                 entity.Property(p => p.UpdatedDate).IsRequired();
+
+                entity.HasOne(p => p.User)
+                    .WithMany()
+                    .HasForeignKey(p => p.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(p => p.Company)
+                    .WithMany()
+                    .HasForeignKey(p => p.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             // ══════════════════════════════════════════════════════════════════════════════
@@ -1225,6 +1303,8 @@ modelBuilder.Entity<AiMessage>()
                 entity.Property(pa => pa.AiAssistantId).IsRequired();
                 entity.Property(pa => pa.Order).IsRequired();
                 entity.Property(pa => pa.IsFirst).IsRequired();
+                entity.Property(pa => pa.UserId);
+                entity.Property(pa => pa.CompanyId);
                 entity.Property(pa => pa.CreatedDate).IsRequired();
                 entity.Property(pa => pa.UpdatedDate).IsRequired();
 
@@ -1245,12 +1325,45 @@ modelBuilder.Entity<AiMessage>()
                     .HasForeignKey(pa => pa.AiAssistantId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                // Relationship with User
+                entity.HasOne(pa => pa.User)
+                    .WithMany()
+                    .HasForeignKey(pa => pa.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Relationship with Company
+                entity.HasOne(pa => pa.Company)
+                    .WithMany()
+                    .HasForeignKey(pa => pa.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 // Indexes
                 entity.HasIndex(pa => pa.PromptId)
                     .HasDatabaseName("idx_PromptAiAssistants_PromptId");
 
                 entity.HasIndex(pa => pa.AiAssistantId)
                     .HasDatabaseName("idx_PromptAiAssistants_AiAssistantId");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // PROMPT TYPE CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<PromptType>(entity =>
+            {
+                entity.ToTable("PromptTypes");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Type).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.IsBlocked).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => e.Type)
+                    .HasDatabaseName("idx_PromptTypes_Type");
+
+                entity.HasIndex(e => e.IsBlocked)
+                    .HasDatabaseName("idx_PromptTypes_IsBlocked");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

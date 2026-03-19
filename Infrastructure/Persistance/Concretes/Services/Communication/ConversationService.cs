@@ -65,9 +65,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 CustomerId = request.CustomerId,
-                CustomerPlatformAccountId = request.CustomerPlatformAccountId,
-                CustomerPlatformUsername = request.CustomerPlatformUsername,
-                CustomerPlatformName = request.CustomerPlatformName,
+                IsFavorite = false,
                 IsBlocked = false,
                 IsArchived = false,
                 IsLocked = false,
@@ -89,10 +87,8 @@ namespace Persistance.Concretes.Services
 
             conversation.SocialMediaAccountId = request.SocialMediaAccountId;
             conversation.CustomerId = request.CustomerId;
-            conversation.CustomerPlatformAccountId = request.CustomerPlatformAccountId;
-            conversation.CustomerPlatformUsername = request.CustomerPlatformUsername;
-            conversation.CustomerPlatformName = request.CustomerPlatformName;
             conversation.LastMessageDate = request.LastMessageDate;
+            conversation.IsFavorite = request.IsFavorite;
             conversation.IsBlocked = request.IsBlocked;
             conversation.IsArchived = request.IsArchived;
             conversation.IsLocked = request.IsLocked;
@@ -213,6 +209,7 @@ namespace Persistance.Concretes.Services
 
             var query = _conversationRepository
                 .GetWhere(c => socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+                .Include(c => c.Customer)
                 .Include(c => c.Messages!.OrderByDescending(m => m.CreatedDate).Take(1))
                 .Include(c => c.SocialMediaAccount)
                 .AsQueryable();
@@ -230,8 +227,9 @@ namespace Persistance.Concretes.Services
             {
                 var searchTerm = request.SearchTerm.ToLower();
                 query = query.Where(c =>
-                    (c.CustomerPlatformName != null && c.CustomerPlatformName.ToLower().Contains(searchTerm)) ||
-                    (c.CustomerPlatformUsername != null && c.CustomerPlatformUsername.ToLower().Contains(searchTerm)));
+                    c.Customer != null && (
+                        c.Customer.PlatformName.ToLower().Contains(searchTerm) ||
+                        c.Customer.PlatformUsername.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync();
@@ -277,7 +275,7 @@ namespace Persistance.Concretes.Services
 
             var headers = conversations.Select(c =>
             {
-                var customerName = c.CustomerPlatformName ?? c.CustomerPlatformUsername ?? "Bilinmeyen";
+                var customerName = c.Customer?.PlatformName ?? c.Customer?.PlatformUsername ?? "Bilinmeyen";
                 var lastMessage = c.Messages?.FirstOrDefault();
                 var unreadCount = c.Messages?.Count(m => !m.IsRead) ?? 0;
 
@@ -315,6 +313,7 @@ namespace Persistance.Concretes.Services
 
             var conversation = await _conversationRepository
                 .GetWhere(c => c.Id == conversationId && socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+                .Include(c => c.Customer)
                 .FirstOrDefaultAsync();
 
             if (conversation is null)
@@ -335,10 +334,12 @@ namespace Persistance.Concretes.Services
                 CreatedDate: m.CreatedDate
             )).ToList();
 
+            var customerName = conversation.Customer?.PlatformName ?? conversation.Customer?.PlatformUsername ?? "Bilinmeyen";
+
             return new ConversationMessagesResponse(
                 ConversationId: conversationId,
-                CustomerName: conversation.CustomerPlatformName ?? conversation.CustomerPlatformUsername ?? "Bilinmeyen",
-                CustomerPlatformUsername: conversation.CustomerPlatformUsername,
+                CustomerName: customerName,
+                CustomerPlatformUsername: conversation.Customer?.PlatformUsername,
                 Messages: chatMessages,
                 TotalCount: chatMessages.Count
             );
@@ -382,14 +383,17 @@ namespace Persistance.Concretes.Services
 
         private static ConversationResponse MapToResponse(Conversation c)
         {
+            var customerName = c.Customer != null
+                ? c.Customer.PlatformName ?? c.Customer.PlatformUsername
+                : null;
+
             return new ConversationResponse(
                 c.Id,
                 c.SocialMediaAccountId,
                 c.CustomerId,
-                c.CustomerPlatformAccountId,
-                c.CustomerPlatformUsername,
-                c.CustomerPlatformName,
+                customerName,
                 c.LastMessageDate,
+                c.IsFavorite,
                 c.IsBlocked,
                 c.IsArchived,
                 c.IsLocked,

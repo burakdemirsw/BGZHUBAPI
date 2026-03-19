@@ -294,11 +294,12 @@ namespace Persistance.Concretes.Services
         /// <inheritdoc />
         public async Task<SyncFeedResponse> SyncAndIndexFeedAsync(
             string feedUrl,
+            Guid companyId,
             Guid? integrationId = null,
             CancellationToken ct = default)
         {
             // 1. Feed'i sync et
-            var syncResult = await _xmlFeedService.SyncFeedAsync(feedUrl, integrationId, ct);
+            var syncResult = await _xmlFeedService.SyncFeedAsync(feedUrl, companyId, integrationId, ct);
 
             // 2. Tüm bekleyen ürünleri indexle
             var indexResult = await IndexAllPendingAsync(50, ct);

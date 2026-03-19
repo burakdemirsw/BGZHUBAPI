@@ -30,36 +30,28 @@ public record UpdateAiKnowledgeRequest(
 
 public record AiMessageResponse(
     Guid Id,
-    Guid UserId,
+    Guid MessageId,
     Guid? AssistantId,
     Guid ConversationId,
     string Role,
-    string MessageContent,
-    string? ToolCallId,
     string? ToolName,
     string? ToolArgs,
-    string Model,
     string? ResponseId,
     int? InputTokens,
     int? OutputTokens,
     int? TotalTokens,
     decimal? CostUsd,
     string? Source,
-    bool IsRead,
-    bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateAiMessageRequest(
-    Guid UserId,
+    Guid MessageId,
     Guid? AssistantId,
     Guid ConversationId,
     string Role,
-    string MessageContent,
-    string? ToolCallId,
     string? ToolName,
     string? ToolArgs,
-    string Model,
     string? ResponseId,
     int? InputTokens,
     int? OutputTokens,
@@ -68,20 +60,15 @@ public record CreateAiMessageRequest(
     string? Source);
 
 public record UpdateAiMessageRequest(
-    Guid UserId,
+    Guid MessageId,
     Guid? AssistantId,
     Guid ConversationId,
     string Role,
-    string MessageContent,
-    string? ToolCallId,
     string? ToolName,
     string? ToolArgs,
-    string Model,
     string? ResponseId,
     int? InputTokens,
     int? OutputTokens,
     int? TotalTokens,
     decimal? CostUsd,
-    string? Source,
-    bool IsRead,
-    bool IsBlocked);
+    string? Source);

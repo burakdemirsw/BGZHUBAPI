@@ -7,11 +7,8 @@ namespace Domain.Entities
     public class Conversation : BaseEntity
     {
         public Guid SocialMediaAccountId { get; set; }
-        public Guid? CustomerId { get; set; }
+        public Guid CustomerId { get; set; }
         public Guid? LastMessageId { get; set; }
-        public string CustomerPlatformAccountId { get; set; } = string.Empty;
-        public string? CustomerPlatformUsername { get; set; }
-        public string? CustomerPlatformName { get; set; }
         public DateTime? LastMessageDate { get; set; }
         public bool IsFavorite { get; set; }
         public bool IsBlocked { get; set; }

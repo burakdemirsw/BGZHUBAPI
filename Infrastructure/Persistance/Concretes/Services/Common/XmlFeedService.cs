@@ -64,30 +64,32 @@ namespace Persistance.Concretes.Services
         /// <inheritdoc />
         public async Task<IEnumerable<XmlProductDto>> GetChangedProductsAsync(
             string feedUrl,
+            Guid companyId,
             Guid? integrationId = null,
             CancellationToken ct = default)
         {
             var feedProducts = (await ParseFeedAsync(feedUrl, ct)).ToList();
 
-            var existingQuery = _productRepo.GetAll(tracking: false);
+            var existingQuery = _productRepo.GetWhere(p => p.CompanyId == companyId, tracking: false);
 
             if (integrationId.HasValue)
             {
                 existingQuery = existingQuery.Where(p => p.IntegrationId == integrationId);
             }
 
-            // Aynı ProductCode farklı Brand'de olabilir, key = ProductCode + Brand
             var existingList = await existingQuery.ToListAsync(ct);
-            var existingHashes = existingList
-                .GroupBy(p => GetProductKey(p.ProductCode, p.Brand))
-                .ToDictionary(g => g.Key, g => g.First().ContentHash);
+
+            // Unique key: CompanyId + ItemIntegrationId (öncelikli) veya CompanyId + Barcode
+            var existingByIntegrationId = existingList
+                .Where(p => !string.IsNullOrEmpty(p.ItemIntegrationId))
+                .ToDictionary(p => p.ItemIntegrationId!, p => p.ContentHash);
+
+            var existingByBarcode = existingList
+                .Where(p => !string.IsNullOrEmpty(p.Barcode))
+                .ToDictionary(p => p.Barcode!, p => p.ContentHash);
 
             var changedProducts = feedProducts
-                .GroupBy(fp => GetProductKey(fp.ProductCode, fp.Brand))
-                .Select(g => g.First()) // Duplicate'leri temizle
-                .Where(fp =>
-                    !existingHashes.TryGetValue(GetProductKey(fp.ProductCode, fp.Brand), out var hash) ||
-                    hash != fp.ContentHash)
+                .Where(fp => IsProductChanged(fp, existingByIntegrationId, existingByBarcode))
                 .ToList();
 
             _logger.LogInformation(
@@ -100,6 +102,7 @@ namespace Persistance.Concretes.Services
         /// <inheritdoc />
         public async Task<SyncFeedResponse> SyncFeedAsync(
             string feedUrl,
+            Guid companyId,
             Guid? integrationId = null,
             CancellationToken ct = default)
         {
@@ -108,35 +111,64 @@ namespace Persistance.Concretes.Services
             int newCount = 0;
             int updatedCount = 0;
 
-            var existingQuery = _productRepo.GetAll(tracking: true);
+            var existingQuery = _productRepo.GetWhere(p => p.CompanyId == companyId, tracking: true);
 
             if (integrationId.HasValue)
             {
                 existingQuery = existingQuery.Where(p => p.IntegrationId == integrationId);
             }
 
-            // Aynı ProductCode farklı Brand'de olabilir, key = ProductCode + Brand
             var existingList = await existingQuery.ToListAsync(ct);
-            var existingProducts = existingList
-                .GroupBy(p => GetProductKey(p.ProductCode, p.Brand))
-                .ToDictionary(g => g.Key, g => g.First());
+
+            // Unique key lookup: CompanyId + ItemIntegrationId veya CompanyId + Barcode
+            var existingByIntegrationId = existingList
+                .Where(p => !string.IsNullOrEmpty(p.ItemIntegrationId))
+                .ToDictionary(p => p.ItemIntegrationId!, p => p);
+
+            var existingByBarcode = existingList
+                .Where(p => !string.IsNullOrEmpty(p.Barcode))
+                .ToDictionary(p => p.Barcode!, p => p);
 
             // Feed'den gelen ürünlerde de duplicate olabilir
             var processedKeys = new HashSet<string>();
 
             foreach (var feedProduct in feedProducts)
             {
-                var key = GetProductKey(feedProduct.ProductCode, feedProduct.Brand);
+                // Unique key: önce ItemIntegrationId, sonra Barcode
+                var uniqueKey = !string.IsNullOrEmpty(feedProduct.ItemIntegrationId) 
+                    ? $"INT:{feedProduct.ItemIntegrationId}" 
+                    : !string.IsNullOrEmpty(feedProduct.Barcode) 
+                        ? $"BAR:{feedProduct.Barcode}" 
+                        : null;
+
+                if (string.IsNullOrEmpty(uniqueKey))
+                {
+                    errors.Add($"Ürün atlandı - ItemIntegrationId veya Barcode gerekli: {feedProduct.ProductCode}");
+                    continue;
+                }
 
                 // Aynı key'i tekrar işleme
-                if (!processedKeys.Add(key))
+                if (!processedKeys.Add(uniqueKey))
                     continue;
 
                 try
                 {
                     ct.ThrowIfCancellationRequested();
 
-                    if (existingProducts.TryGetValue(key, out var existing))
+                    // Önce ItemIntegrationId ile ara, yoksa Barcode ile ara
+                    Product? existing = null;
+                    if (!string.IsNullOrEmpty(feedProduct.ItemIntegrationId) && 
+                        existingByIntegrationId.TryGetValue(feedProduct.ItemIntegrationId, out var byIntId))
+                    {
+                        existing = byIntId;
+                    }
+                    else if (!string.IsNullOrEmpty(feedProduct.Barcode) && 
+                             existingByBarcode.TryGetValue(feedProduct.Barcode, out var byBarcode))
+                    {
+                        existing = byBarcode;
+                    }
+
+                    if (existing != null)
                     {
                         if (existing.ContentHash != feedProduct.ContentHash)
                         {
@@ -147,7 +179,7 @@ namespace Persistance.Concretes.Services
                     }
                     else
                     {
-                        var newProduct = CreateProductFromFeed(feedProduct, integrationId);
+                        var newProduct = CreateProductFromFeed(feedProduct, companyId, integrationId);
                         await _productRepo.AddAsync(newProduct);
                         newCount++;
                     }
@@ -174,42 +206,63 @@ namespace Persistance.Concretes.Services
         }
 
         // ══════════════════════════════════════════════════════════════════════════════
-        // GOOGLE SHOPPING FEED PARSER
+        // XML FEED PARSER
         // ══════════════════════════════════════════════════════════════════════════════
 
         private static IEnumerable<XmlProductDto> ParseGoogleShoppingFeed(XDocument doc)
         {
-            // entry veya item elementlerini bul
+            // Urun, entry veya item elementlerini bul
             var entries = doc.Descendants()
-                .Where(e => e.Name.LocalName == "entry" || e.Name.LocalName == "item");
+                .Where(e => e.Name.LocalName == "Urun" || 
+                           e.Name.LocalName == "entry" || 
+                           e.Name.LocalName == "item");
 
             return entries.Select(ParseEntry).Where(p => !string.IsNullOrEmpty(p.ProductCode));
         }
 
         private static XmlProductDto ParseEntry(XElement entry)
         {
-            // g: prefix'li veya prefix'siz elementleri ara
-            var productCode = GetGoogleElement(entry, "id");
-            var name = GetGoogleElement(entry, "title");
-            var description = GetElementValue(entry, "description");
-            var imageUrl = GetGoogleElement(entry, "image_link");
-            var productUrl = GetGoogleElement(entry, "link");
-            var brand = GetGoogleElement(entry, "brand");
-            var category = GetGoogleElement(entry, "google_product_category");
-            var availability = GetGoogleElement(entry, "availability");
-            var condition = GetGoogleElement(entry, "condition");
-            var itemGroupId = GetGoogleElement(entry, "item_group_id");
+            // Önce Türkçe element isimlerini dene, sonra Google Shopping formatını
+            var productCode = GetElementValueMultiple(entry, "UrunKodu", "id");
+            var name = GetElementValueMultiple(entry, "UrunAdi", "title");
+            var description = GetElementValueMultiple(entry, "Aciklama", "description");
+            var imageUrl = GetElementValueMultiple(entry, "GorselUrl", "image_link");
+            var productUrl = GetElementValueMultiple(entry, "UrunUrl", "link");
+            var brand = GetElementValueMultiple(entry, "Marka", "brand");
+            var category = GetElementValueMultiple(entry, "Kategori", "google_product_category");
+            var availability = GetElementValueMultiple(entry, "StokDurumu", "availability");
+            var condition = GetElementValueMultiple(entry, "UrunDurumu", "condition");
+            var itemGroupId = GetElementValueMultiple(entry, "VaryantGrupId", "item_group_id");
+            var barcode = GetElementValueMultiple(entry, "Barkod", "barcode", "gtin");
 
             // Fiyat parse
-            var (price, currency) = ParsePrice(GetGoogleElement(entry, "price"));
-            var (salePrice, _) = ParsePrice(GetGoogleElement(entry, "sale_price"));
+            var priceStr = GetElementValueMultiple(entry, "Fiyat", "price");
+            var salePriceStr = GetElementValueMultiple(entry, "IndirimliFiyat", "sale_price");
+            var (price, currency) = ParsePrice(priceStr);
+            var (salePrice, _) = ParsePrice(salePriceStr);
 
-            // Variant attributes (Renk, Beden)
-            var (color, size) = ParseVariantAttributes(entry);
+            // Renk ve Beden
+            var color = GetElementValueMultiple(entry, "Renk", "color");
+            var size = GetElementValueMultiple(entry, "Beden", "size");
+
+            // Variant attributes'tan da dene (Google Shopping formatı için)
+            if (string.IsNullOrEmpty(color) || string.IsNullOrEmpty(size))
+            {
+                var (variantColor, variantSize) = ParseVariantAttributes(entry);
+                color ??= variantColor;
+                size ??= variantSize;
+            }
+
+            // ItemCode (Stok kodu)
+            var itemCode = GetElementValueMultiple(entry, "StokKodu", "ItemCode", "sku");
+
+            // ItemIntegrationId (Varyasyon ID)
+            var itemIntegrationId = GetElementValueMultiple(entry, "VaryasyonId", "VaryasyonID", "ItemIntegrationId", "variant_id");
 
             // Additional images
             var additionalImages = entry.Elements()
-                .Where(e => e.Name.LocalName == "additional_image_link")
+                .Where(e => e.Name.LocalName == "EkGorsel" || 
+                           e.Name.LocalName == "additional_image_link")
                 .Select(e => e.Value.Trim())
                 .Where(v => !string.IsNullOrEmpty(v))
                 .ToList();
@@ -230,9 +283,32 @@ namespace Persistance.Concretes.Services
                 ItemGroupId: itemGroupId,
                 Color: color,
                 Size: size,
+                Barcode: barcode,
+                ItemCode: itemCode,
+                ItemIntegrationId: itemIntegrationId,
                 AdditionalImages: additionalImages.Count > 0 ? additionalImages : null,
                 ContentHash: ComputeHash(entry.ToString())
             );
+        }
+
+        private static string GetElementValueMultiple(XElement parent, params string[] localNames)
+        {
+            foreach (var localName in localNames)
+            {
+                // Önce g: namespace ile dene
+                var element = parent.Element(GNs + localName);
+                if (element != null && !string.IsNullOrWhiteSpace(element.Value))
+                    return element.Value.Trim();
+
+                // Sonra namespace'siz dene
+                element = parent.Elements()
+                    .FirstOrDefault(e => e.Name.LocalName.Equals(localName, StringComparison.OrdinalIgnoreCase));
+
+                if (element != null && !string.IsNullOrWhiteSpace(element.Value))
+                    return element.Value.Trim();
+            }
+
+            return string.Empty;
         }
 
         private static string GetGoogleElement(XElement parent, string localName)
@@ -312,7 +388,7 @@ namespace Persistance.Concretes.Services
         // HELPER METHODS
         // ══════════════════════════════════════════════════════════════════════════════
 
-        private static Product CreateProductFromFeed(XmlProductDto dto, Guid? integrationId)
+        private static Product CreateProductFromFeed(XmlProductDto dto, Guid companyId, Guid? integrationId)
         {
             return new Product
             {
@@ -332,10 +408,14 @@ namespace Persistance.Concretes.Services
                 ItemGroupId = dto.ItemGroupId,
                 Color = dto.Color,
                 Size = dto.Size,
+                Barcode = dto.Barcode,
+                ItemCode = dto.ItemCode,
+                ItemIntegrationId = dto.ItemIntegrationId,
                 AdditionalImages = dto.AdditionalImages != null
                     ? JsonSerializer.Serialize(dto.AdditionalImages)
                     : null,
                 ContentHash = dto.ContentHash,
+                CompanyId = companyId,
                 IntegrationId = integrationId,
                 IsActive = true,
                 LastSyncedAt = DateTime.UtcNow,
@@ -360,6 +440,9 @@ namespace Persistance.Concretes.Services
             existing.ItemGroupId = dto.ItemGroupId;
             existing.Color = dto.Color;
             existing.Size = dto.Size;
+            existing.Barcode = dto.Barcode;
+            existing.ItemCode = dto.ItemCode;
+            existing.ItemIntegrationId = dto.ItemIntegrationId;
             existing.AdditionalImages = dto.AdditionalImages != null
                 ? JsonSerializer.Serialize(dto.AdditionalImages)
                 : null;
@@ -369,11 +452,36 @@ namespace Persistance.Concretes.Services
         }
 
         /// <summary>
-        /// ProductCode + Brand kombinasyonundan unique key oluşturur.
+        /// Ürünün değişip değişmediğini kontrol eder.
+        /// Unique key: ItemIntegrationId (öncelikli) veya Barcode
         /// </summary>
-        private static string GetProductKey(string productCode, string? brand)
+        private static bool IsProductChanged(
+            XmlProductDto feedProduct,
+            Dictionary<string, string?> existingByIntegrationId,
+            Dictionary<string, string?> existingByBarcode)
         {
-            return $"{productCode}|{brand ?? ""}".ToUpperInvariant();
+            // Önce ItemIntegrationId ile kontrol
+            if (!string.IsNullOrEmpty(feedProduct.ItemIntegrationId))
+            {
+                if (existingByIntegrationId.TryGetValue(feedProduct.ItemIntegrationId, out var hash))
+                {
+                    return hash != feedProduct.ContentHash;
+                }
+                return true; // Yeni ürün
+            }
+
+            // Sonra Barcode ile kontrol
+            if (!string.IsNullOrEmpty(feedProduct.Barcode))
+            {
+                if (existingByBarcode.TryGetValue(feedProduct.Barcode, out var hash))
+                {
+                    return hash != feedProduct.ContentHash;
+                }
+                return true; // Yeni ürün
+            }
+
+            // Ne ItemIntegrationId ne Barcode var - yeni ürün olarak kabul et
+            return true;
         }
 
         private static string ComputeHash(string content)

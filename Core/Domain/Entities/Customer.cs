@@ -7,7 +7,9 @@ namespace Domain.Entities
     {
         public Guid UserId { get; set; }
         public Guid SocialMediaAccountId { get; set; }
-        public string? PlatformAccountId { get; set; }
+        public string PlatformAccountId { get; set; } = string.Empty;
+        public string PlatformUsername { get; set; } = string.Empty;
+        public string PlatformName { get; set; } = string.Empty;
         public byte Status { get; set; } // 1: Active, 2: Deleted
         public bool IsBlocked { get; set; }
 

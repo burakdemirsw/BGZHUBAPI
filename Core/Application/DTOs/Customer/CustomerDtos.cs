@@ -10,7 +10,9 @@ public record CustomerResponse(
     Guid Id,
     Guid UserId,
     Guid SocialMediaAccountId,
-    string? PlatformAccountId,
+    string PlatformAccountId,
+    string PlatformUsername,
+    string PlatformName,
     byte Status,
     bool IsBlocked,
     DateTime CreatedDate,
@@ -19,12 +21,16 @@ public record CustomerResponse(
 public record CreateCustomerRequest(
     Guid UserId,
     Guid SocialMediaAccountId,
-    string? PlatformAccountId);
+    string PlatformAccountId,
+    string PlatformUsername,
+    string PlatformName);
 
 public record UpdateCustomerRequest(
     Guid UserId,
     Guid SocialMediaAccountId,
-    string? PlatformAccountId,
+    string PlatformAccountId,
+    string PlatformUsername,
+    string PlatformName,
     byte Status,
     bool IsBlocked);
 
@@ -35,11 +41,10 @@ public record UpdateCustomerRequest(
 public record ConversationResponse(
     Guid Id,
     Guid SocialMediaAccountId,
-    Guid? CustomerId,
-    string CustomerPlatformAccountId,
-    string? CustomerPlatformUsername,
-    string? CustomerPlatformName,
+    Guid CustomerId,
+    string? CustomerName,
     DateTime? LastMessageDate,
+    bool IsFavorite,
     bool IsBlocked,
     bool IsArchived,
     bool IsLocked,
@@ -48,18 +53,13 @@ public record ConversationResponse(
 
 public record CreateConversationRequest(
     Guid SocialMediaAccountId,
-    Guid? CustomerId,
-    string CustomerPlatformAccountId,
-    string? CustomerPlatformUsername,
-    string? CustomerPlatformName);
+    Guid CustomerId);
 
 public record UpdateConversationRequest(
     Guid SocialMediaAccountId,
-    Guid? CustomerId,
-    string CustomerPlatformAccountId,
-    string? CustomerPlatformUsername,
-    string? CustomerPlatformName,
+    Guid CustomerId,
     DateTime? LastMessageDate,
+    bool IsFavorite,
     bool IsBlocked,
     bool IsArchived,
     bool IsLocked);

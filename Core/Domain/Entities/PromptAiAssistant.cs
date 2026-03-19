@@ -12,7 +12,12 @@ namespace Domain.Entities
         public Guid AiAssistantId { get; set; }
         public int Order { get; set; }
         public bool IsFirst { get; set; }
+        public Guid? UserId { get; set; }
+        public Guid? CompanyId { get; set; }
+
         public virtual Prompt Prompt { get; set; }
         public virtual AiAssistant AiAssistant { get; set; }
+        public virtual User User { get; set; }
+        public virtual Company Company { get; set; }
     }
 }

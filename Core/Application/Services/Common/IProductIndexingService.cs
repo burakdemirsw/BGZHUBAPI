@@ -48,13 +48,16 @@ namespace Application.Services
 
         /// <summary>
         /// Feed'den sync + indexleme yapar (tam pipeline).
+        /// Unique key: CompanyId + Barcode veya CompanyId + ItemIntegrationId
         /// </summary>
         /// <param name="feedUrl">Feed URL.</param>
+        /// <param name="companyId">Şirket ID.</param>
         /// <param name="integrationId">Entegrasyon ID.</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>Sync sonucu.</returns>
         Task<SyncFeedResponse> SyncAndIndexFeedAsync(
             string feedUrl,
+            Guid companyId,
             Guid? integrationId = null,
             CancellationToken ct = default);
     }

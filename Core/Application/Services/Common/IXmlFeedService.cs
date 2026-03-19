@@ -23,23 +23,28 @@ namespace Application.Services
         /// Delta tespiti - yeni veya değişen ürünleri bulur.
         /// </summary>
         /// <param name="feedUrl">Feed URL'i.</param>
+        /// <param name="companyId">Şirket ID.</param>
         /// <param name="integrationId">Entegrasyon ID (opsiyonel).</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>Yeni/değişen ürün listesi.</returns>
         Task<IEnumerable<XmlProductDto>> GetChangedProductsAsync(
             string feedUrl,
+            Guid companyId,
             Guid? integrationId = null,
             CancellationToken ct = default);
 
         /// <summary>
         /// Feed'i senkronize eder ve DB'ye kaydeder.
+        /// Unique key: CompanyId + Barcode veya CompanyId + ItemIntegrationId
         /// </summary>
         /// <param name="feedUrl">Feed URL'i.</param>
+        /// <param name="companyId">Şirket ID.</param>
         /// <param name="integrationId">Entegrasyon ID (opsiyonel).</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>Sync sonucu.</returns>
         Task<SyncFeedResponse> SyncFeedAsync(
             string feedUrl,
+            Guid companyId,
             Guid? integrationId = null,
             CancellationToken ct = default);
     }

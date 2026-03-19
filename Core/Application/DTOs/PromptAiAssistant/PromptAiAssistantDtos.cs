@@ -8,6 +8,8 @@ public record PromptAiAssistantResponse(
     Guid AiAssistantId,
     int Order,
     bool IsFirst,
+    Guid? UserId,
+    Guid? CompanyId,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
@@ -15,10 +17,14 @@ public record CreatePromptAiAssistantRequest(
     Guid PromptId,
     Guid AiAssistantId,
     int Order,
-    bool IsFirst);
+    bool IsFirst,
+    Guid? UserId,
+    Guid? CompanyId);
 
 public record UpdatePromptAiAssistantRequest(
     Guid PromptId,
     Guid AiAssistantId,
     int Order,
-    bool IsFirst);
+    bool IsFirst,
+    Guid? UserId,
+    Guid? CompanyId);

@@ -23,7 +23,8 @@ builder.Services.AddCors(options =>
                 "http://localhost:4200",
                 "https://localhost:4200",
                 "http://localhost:5000",
-                "https://localhost:5001")
+                "https://localhost:5001",
+                "https://sellenticai.com")
               .AllowAnyMethod()
               .AllowAnyHeader()
               .AllowCredentials();

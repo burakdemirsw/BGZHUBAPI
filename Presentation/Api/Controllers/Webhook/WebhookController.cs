@@ -12,23 +12,78 @@ namespace Api.Controllers;
 [Route("api/[controller]")]
 public class WebhookController : ControllerBase
 {
-    private readonly IMessageService _messageService;
-    private readonly IConversationService _conversationService;
+    private readonly IWebhookService _webhookService;
     private readonly IChatNotificationService _chatNotificationService;
+    private readonly IAiChatService _aiChatService;
 
     public WebhookController(
-        IMessageService messageService,
-        IConversationService conversationService,
-        IChatNotificationService chatNotificationService)
+        IWebhookService webhookService,
+        IChatNotificationService chatNotificationService,
+        IAiChatService aiChatService)
     {
-        _messageService = messageService;
-        _conversationService = conversationService;
+        _webhookService = webhookService;
         _chatNotificationService = chatNotificationService;
+        _aiChatService = aiChatService;
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
     // TEST ENDPOINT'LERİ
     // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// AI Chat testi - OpenAI'a mesaj gönderir ve yanıt alır.
+    /// Promptları companyId'ye göre çeker, chat geçmişini conversationId'ye göre alır.
+    /// </summary>
+    [HttpPost("test/ai-chat")]
+    [Authorize(AuthenticationSchemes = "Admin")]
+    public async Task<IActionResult> TestAiChatAsync([FromBody] TestAiChatRequest request)
+    {
+        var response = await _aiChatService.SendMessageAsync(new AiChatRequest(
+            request.ConversationId,
+            request.CompanyId,
+            request.Message,
+            request.UserId
+        ));
+
+        if (!response.Success)
+        {
+            return Ok(ApiResponse<AiChatResponse>.Fail(response.Error ?? "AI Chat hatası", 400));
+        }
+
+        // Kullanıcı mesajı için SignalR push
+        if (response.UserMessageId.HasValue)
+        {
+            await _chatNotificationService.NotifyNewMessageAsync(
+                request.ConversationId,
+                new ChatMessageNotification(
+                    response.UserMessageId.Value,
+                    request.ConversationId,
+                    request.Message,
+                    null,
+                    "user",
+                    false,
+                    DateTime.UtcNow
+                ));
+        }
+
+        // AI yanıtı için SignalR push
+        if (response.AssistantMessageId.HasValue)
+        {
+            await _chatNotificationService.NotifyNewMessageAsync(
+                request.ConversationId,
+                new ChatMessageNotification(
+                    response.AssistantMessageId.Value,
+                    request.ConversationId,
+                    response.Response,
+                    null,
+                    "assistant",
+                    false,
+                    DateTime.UtcNow
+                ));
+        }
+
+        return Ok(ApiResponse<AiChatResponse>.Success(response));
+    }
 
     /// <summary>
     /// SignalR push testi - Sadece bildirim gönderir, DB'ye kaydetmez.
@@ -53,54 +108,146 @@ public class WebhookController : ControllerBase
     }
 
     /// <summary>
-    /// Tam akış testi - DB'ye kaydeder ve SignalR push gönderir.
+    /// Tam akış testi - Customer, Conversation, Message oluşturur ve SignalR push gönderir.
     /// </summary>
     [HttpPost("test/full")]
     [Authorize(AuthenticationSchemes = "Admin")]
-    public async Task<IActionResult> TestFullAsync([FromBody] TestFullRequest request)
+    public async Task<IActionResult> TestFullAsync([FromBody] TestIncomingMessageRequest request)
     {
-        // 1. Mesajı DB'ye kaydet
-        var message = await _messageService.CreateAsync(new Application.DTOs.Message.CreateMessageRequest(
-            request.ConversationId,
-            null, // PlatformMessageId
-            request.Text,
-            null, // File
-            null, // FileType
-            null, // StoryUrl
-            "customer",
-            null  // CreatedUserId
+        // Mesajları dönüştür
+        var messages = request.Messages?.Select(m => new IncomingMessageItem(
+            PlatformMessageId: Guid.NewGuid().ToString(),
+            MessageText: m.MessageText,
+            FileUrl: m.FileUrl,
+            FileType: m.FileType,
+            StoryUrl: m.StoryUrl
+        )).ToList();
+
+        // İletişim bilgilerini dönüştür
+        var contacts = request.Contacts?.Select(c => new IncomingContactItem(
+            ContactTypeId: c.ContactTypeId,
+            Value: c.Value,
+            IsDefault: c.IsDefault
+        )).ToList();
+
+        // Adresi dönüştür
+        IncomingAddressItem? address = request.Address is not null
+            ? new IncomingAddressItem(
+                AddressLine: request.Address.AddressLine,
+                CityName: request.Address.CityName,
+                DistrictName: request.Address.DistrictName,
+                CountryName: request.Address.CountryName,
+                PostalCode: request.Address.PostalCode,
+                IsDefault: request.Address.IsDefault)
+            : null;
+
+        // 1. Mesajları işle (Customer, Conversation, Messages oluştur)
+        var result = await _webhookService.ProcessIncomingMessageAsync(new IncomingMessageRequest(
+            SocialMediaAccountId: request.SocialMediaAccountId,
+            CustomerPlatformAccountId: request.CustomerPlatformAccountId,
+            CustomerPlatformUsername: request.CustomerPlatformUsername,
+            CustomerPlatformName: request.CustomerPlatformName,
+            FirstName: request.FirstName,
+            LastName: request.LastName,
+            Description: request.Description,
+            LangCode: request.LangCode ?? "tr",
+            Messages: messages,
+            Contacts: contacts,
+            Address: address,
+            UserId: request.UserId
         ));
 
-        // 2. SignalR push
-        await _chatNotificationService.NotifyNewMessageAsync(
-            request.ConversationId,
-            new ChatMessageNotification(
-                message.Id,
-                request.ConversationId,
-                message.MessageContent,
-                message.File,
-                message.Source,
-                false,
-                message.CreatedDate
-            ));
-
-        // 3. Conversation güncelleme bildirimi
-        await _chatNotificationService.NotifyConversationUpdatedAsync(
-            request.ConversationId,
-            new ConversationUpdateNotification(
-                request.ConversationId,
-                request.Text,
-                message.Id,
-                message.CreatedDate,
-                1
-            ));
-
-        return Ok(ApiResponse<object>.Success(new
+        // 2. Her mesaj için SignalR push
+        if (request.Messages is { Count: > 0 })
         {
-            Message = "Message saved and pushed!",
-            MessageId = message.Id,
-            ConversationId = request.ConversationId
-        }));
+            for (var i = 0; i < result.MessageIds.Count; i++)
+            {
+                var messageId = result.MessageIds[i];
+                var messageItem = request.Messages[i];
+
+                await _chatNotificationService.NotifyNewMessageAsync(
+                    result.ConversationId,
+                    new ChatMessageNotification(
+                        messageId,
+                        result.ConversationId,
+                        messageItem.MessageText,
+                        messageItem.FileUrl,
+                        "customer",
+                        false,
+                        result.CreatedDate
+                    ));
+            }
+        }
+
+        // 3. Yeni conversation ise bildir
+        if (result.IsNewConversation)
+        {
+            await _chatNotificationService.NotifyNewConversationAsync(
+                request.SocialMediaAccountId,
+                new NewConversationNotification(
+                    result.ConversationId,
+                    request.SocialMediaAccountId,
+                    request.CustomerPlatformName,
+                    request.CustomerPlatformUsername,
+                    result.CreatedDate
+                ));
+        }
+
+        return Ok(ApiResponse<IncomingMessageResult>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // GENERIC INCOMING MESSAGE (Tüm platformlar için)
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Platform bağımsız gelen mesaj endpoint'i.
+    /// Customer, Conversation, Message, CustomerDescription, CustomerContact, CustomerAddress oluşturur.
+    /// </summary>
+    [HttpPost("incoming")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ProcessIncomingAsync([FromBody] IncomingMessageRequest request)
+    {
+        // 1. Mesajları işle
+        var result = await _webhookService.ProcessIncomingMessageAsync(request);
+
+        // 2. Her mesaj için SignalR push
+        if (request.Messages is { Count: > 0 })
+        {
+            for (var i = 0; i < result.MessageIds.Count; i++)
+            {
+                var messageId = result.MessageIds[i];
+                var messageItem = request.Messages[i];
+
+                await _chatNotificationService.NotifyNewMessageAsync(
+                    result.ConversationId,
+                    new ChatMessageNotification(
+                        messageId,
+                        result.ConversationId,
+                        messageItem.MessageText,
+                        messageItem.FileUrl,
+                        "customer",
+                        false,
+                        result.CreatedDate
+                    ));
+            }
+        }
+
+        // 3. Yeni conversation ise bildir
+        if (result.IsNewConversation)
+        {
+            await _chatNotificationService.NotifyNewConversationAsync(
+                request.SocialMediaAccountId,
+                new NewConversationNotification(
+                    result.ConversationId,
+                    request.SocialMediaAccountId,
+                    request.CustomerPlatformName,
+                    request.CustomerPlatformUsername,
+                    result.CreatedDate
+                ));
+        }
+
+        return Ok(ApiResponse<IncomingMessageResult>.Success(result));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
@@ -135,46 +282,7 @@ public class WebhookController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> ReceiveFacebookAsync([FromBody] FacebookWebhookPayload payload)
     {
-        if (payload?.Entry == null) return Ok();
-
-        foreach (var entry in payload.Entry)
-        {
-            foreach (var messaging in entry.Messaging ?? [])
-            {
-                if (messaging.Message == null) continue;
-
-                // TODO: SocialMediaAccountId'yi Facebook Page ID'den bul
-                // TODO: Conversation'ı bul veya oluştur
-
-                var conversationId = Guid.Parse("72c17566-f4bb-4c88-bb00-0dcd86e41bee"); // Test için sabit
-
-                // 1. Mesajı kaydet
-                var message = await _messageService.CreateAsync(new Application.DTOs.Message.CreateMessageRequest(
-                    conversationId,
-                    messaging.Message.Mid, // PlatformMessageId
-                    messaging.Message.Text,
-                    null, // File
-                    null, // FileType
-                    null, // StoryUrl
-                    "customer",
-                    null  // CreatedUserId
-                ));
-
-                // 2. SignalR push
-                await _chatNotificationService.NotifyNewMessageAsync(
-                    conversationId,
-                    new ChatMessageNotification(
-                        message.Id,
-                        conversationId,
-                        message.MessageContent,
-                        null,
-                        "customer",
-                        false,
-                        message.CreatedDate
-                    ));
-            }
-        }
-
+        // TODO: Facebook payload'ı IncomingMessageRequest'e dönüştür ve ProcessIncomingAsync çağır
         return Ok();
     }
 
@@ -209,7 +317,7 @@ public class WebhookController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> ReceiveWhatsAppAsync([FromBody] WhatsAppWebhookPayload payload)
     {
-        // TODO: WhatsApp payload parsing ve mesaj kaydetme
+        // TODO: WhatsApp payload'ı IncomingMessageRequest'e dönüştür
         return Ok();
     }
 
@@ -233,8 +341,66 @@ public class WebhookController : ControllerBase
 // REQUEST/RESPONSE DTOs
 // ══════════════════════════════════════════════════════════════════════════════
 
+/// <summary>
+/// AI Chat test isteği.
+/// </summary>
+public record TestAiChatRequest(
+    Guid ConversationId,
+    Guid CompanyId,
+    string Message,
+    Guid? UserId = null
+);
+
 public record TestPushRequest(Guid ConversationId, string Text);
-public record TestFullRequest(Guid ConversationId, string Text);
+
+/// <summary>
+/// Test için gelen mesaj isteği.
+/// </summary>
+public record TestIncomingMessageRequest(
+    Guid SocialMediaAccountId,
+    string CustomerPlatformAccountId,
+    string CustomerPlatformUsername,
+    string CustomerPlatformName,
+    string? FirstName,
+    string? LastName,
+    string? Description,
+    string? LangCode,
+    List<TestMessageItem>? Messages,
+    List<TestContactItem>? Contacts,
+    TestAddressItem? Address,
+    Guid UserId
+);
+
+/// <summary>
+/// Test mesaj bilgisi.
+/// </summary>
+public record TestMessageItem(
+    string? MessageText,
+    string? FileUrl,
+    string? FileType,
+    string? StoryUrl
+);
+
+/// <summary>
+/// Test iletişim bilgisi.
+/// </summary>
+public record TestContactItem(
+    Guid ContactTypeId,
+    string Value,
+    bool IsDefault = false
+);
+
+/// <summary>
+/// Test adres bilgisi.
+/// </summary>
+public record TestAddressItem(
+    string? AddressLine,
+    string? CityName,
+    string? DistrictName,
+    string? CountryName,
+    string? PostalCode,
+    bool IsDefault = true
+);
 
 // Facebook Webhook Payload
 public class FacebookWebhookPayload

@@ -43,25 +43,28 @@ namespace Application.DTOs.ImageSearch
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// XML feed'den parse edilen ürün (Google Shopping formatı).
+    /// XML feed'den parse edilen ürün.
     /// </summary>
     public record XmlProductDto(
-        string ProductCode,           // g:id
-        string Name,                  // g:title
-        string? Description,          // description
-        string? ImageUrl,             // g:image_link
-        string? ProductUrl,           // g:link
-        string? Brand,                // g:brand
-        string? Category,             // g:google_product_category
-        decimal? Price,               // g:price
-        decimal? SalePrice,           // g:sale_price
-        string? Currency,             // Para birimi (price'tan parse)
-        string? Availability,         // g:availability
-        string? Condition,            // g:condition
-        string? ItemGroupId,          // g:item_group_id
-        string? Color,                // additional_variant_attribute (Renk)
-        string? Size,                 // additional_variant_attribute (Beden)
-        List<string>? AdditionalImages, // g:additional_image_link
+        string ProductCode,           // Urun kodu
+        string Name,                  // Urun adi
+        string? Description,          // Aciklama
+        string? ImageUrl,             // Gorsel URL
+        string? ProductUrl,           // Urun sayfasi URL
+        string? Brand,                // Marka
+        string? Category,             // Kategori
+        decimal? Price,               // Fiyat
+        decimal? SalePrice,           // Indirimli fiyat
+        string? Currency,             // Para birimi
+        string? Availability,         // Stok durumu
+        string? Condition,            // Urun durumu
+        string? ItemGroupId,          // Varyant grup ID
+        string? Color,                // Renk
+        string? Size,                 // Beden
+        string? Barcode,              // Barkod
+        string? ItemCode,             // Stok kodu
+        string? ItemIntegrationId,    // Varyasyon/Entegrasyon ID
+        List<string>? AdditionalImages, // Ek gorseller
         string ContentHash);
 
     /// <summary>
@@ -69,6 +72,7 @@ namespace Application.DTOs.ImageSearch
     /// </summary>
     public record SyncFeedRequest(
         string FeedUrl,
+        Guid CompanyId,
         Guid? IntegrationId = null);
 
     /// <summary>

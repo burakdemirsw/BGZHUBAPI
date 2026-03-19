@@ -59,6 +59,8 @@ namespace Persistance.Concretes.Services
                 UserId = request.UserId,
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 PlatformAccountId = request.PlatformAccountId,
+                PlatformUsername = request.PlatformUsername,
+                PlatformName = request.PlatformName,
                 Status = 1, // Active
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
@@ -80,6 +82,8 @@ namespace Persistance.Concretes.Services
             customer.UserId = request.UserId;
             customer.SocialMediaAccountId = request.SocialMediaAccountId;
             customer.PlatformAccountId = request.PlatformAccountId;
+            customer.PlatformUsername = request.PlatformUsername;
+            customer.PlatformName = request.PlatformName;
             customer.Status = request.Status;
             customer.IsBlocked = request.IsBlocked;
             customer.UpdatedDate = DateTime.UtcNow;
@@ -100,8 +104,17 @@ namespace Persistance.Concretes.Services
 
         private static CustomerResponse MapToResponse(Customer c)
         {
-            return new CustomerResponse(c.Id, c.UserId, c.SocialMediaAccountId,
-                c.PlatformAccountId, c.Status, c.IsBlocked, c.CreatedDate, c.UpdatedDate);
+            return new CustomerResponse(
+                c.Id,
+                c.UserId,
+                c.SocialMediaAccountId,
+                c.PlatformAccountId,
+                c.PlatformUsername,
+                c.PlatformName,
+                c.Status,
+                c.IsBlocked,
+                c.CreatedDate,
+                c.UpdatedDate);
         }
     }
 }

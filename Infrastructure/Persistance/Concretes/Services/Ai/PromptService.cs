@@ -40,9 +40,12 @@ namespace Persistance.Concretes.Services
             var prompt = new Prompt
             {
                 Id = Guid.NewGuid(),
+                PromtTypeId = request.PromtTypeId,
                 PromptText = request.PromptText,
                 Order = request.Order,
                 IsFirst = request.IsFirst,
+                UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -59,9 +62,12 @@ namespace Persistance.Concretes.Services
             if (prompt is null)
                 throw AppErrors.PromptNotFound;
 
+            prompt.PromtTypeId = request.PromtTypeId;
             prompt.PromptText = request.PromptText;
             prompt.Order = request.Order;
             prompt.IsFirst = request.IsFirst;
+            prompt.UserId = request.UserId;
+            prompt.CompanyId = request.CompanyId;
             prompt.UpdatedDate = DateTime.UtcNow;
 
             _promptRepository.Update(prompt);
@@ -80,7 +86,16 @@ namespace Persistance.Concretes.Services
 
         private static PromptResponse MapToResponse(Prompt p)
         {
-            return new PromptResponse(p.Id, p.PromptText, p.Order, p.IsFirst, p.CreatedDate, p.UpdatedDate);
+            return new PromptResponse(
+                p.Id,
+                p.PromtTypeId,
+                p.PromptText,
+                p.Order,
+                p.IsFirst,
+                p.UserId,
+                p.CompanyId,
+                p.CreatedDate,
+                p.UpdatedDate);
         }
     }
 }

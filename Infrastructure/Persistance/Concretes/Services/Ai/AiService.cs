@@ -113,15 +113,6 @@ namespace Persistance.Concretes.Services
             return MapToMessageResponse(message);
         }
 
-        public async Task<List<AiMessageResponse>> GetMessagesByUserIdAsync(Guid userId)
-        {
-            var items = await _messageRepository
-                .GetWhere(m => m.UserId == userId, tracking: false)
-                .OrderByDescending(m => m.CreatedDate)
-                .ToListAsync();
-            return items.Select(m => MapToMessageResponse(m)).ToList();
-        }
-
         public async Task<List<AiMessageResponse>> GetMessagesByConversationIdAsync(Guid conversationId)
         {
             var items = await _messageRepository
@@ -136,23 +127,18 @@ namespace Persistance.Concretes.Services
             var message = new AiMessage
             {
                 Id = Guid.NewGuid(),
-UserId = request.UserId,
+                MessageId = request.MessageId,
                 AssistantId = request.AssistantId,
                 ConversationId = request.ConversationId,
                 Role = request.Role,
-                MessageContent = request.MessageContent,
-                ToolCallId = request.ToolCallId,
                 ToolName = request.ToolName,
                 ToolArgs = request.ToolArgs,
-                Model = request.Model,
                 ResponseId = request.ResponseId,
                 InputTokens = request.InputTokens,
                 OutputTokens = request.OutputTokens,
                 TotalTokens = request.TotalTokens,
                 CostUsd = request.CostUsd,
                 Source = request.Source,
-                IsRead = false,
-                IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -169,23 +155,18 @@ UserId = request.UserId,
             if (message is null)
                 throw AppErrors.AiMessageNotFound;
 
-            message.UserId = request.UserId;
+            message.MessageId = request.MessageId;
             message.AssistantId = request.AssistantId;
             message.ConversationId = request.ConversationId;
             message.Role = request.Role;
-            message.MessageContent = request.MessageContent;
-            message.ToolCallId = request.ToolCallId;
             message.ToolName = request.ToolName;
             message.ToolArgs = request.ToolArgs;
-            message.Model = request.Model;
             message.ResponseId = request.ResponseId;
             message.InputTokens = request.InputTokens;
             message.OutputTokens = request.OutputTokens;
             message.TotalTokens = request.TotalTokens;
             message.CostUsd = request.CostUsd;
             message.Source = request.Source;
-            message.IsRead = request.IsRead;
-            message.IsBlocked = request.IsBlocked;
             message.UpdatedDate = DateTime.UtcNow;
 
             _messageRepository.Update(message);
@@ -202,19 +183,6 @@ UserId = request.UserId,
             await _messageRepository.SaveChangesAsync();
         }
 
-        public async Task MarkMessageAsReadAsync(Guid id)
-        {
-            var message = await _messageRepository.GetByIdAsync(id);
-            if (message is null)
-                throw AppErrors.AiMessageNotFound;
-
-            message.IsRead = true;
-            message.UpdatedDate = DateTime.UtcNow;
-
-            _messageRepository.Update(message);
-            await _messageRepository.SaveChangesAsync();
-        }
-
         // ══════════════════════════════════════
         //  MAPPING
         // ══════════════════════════════════════
@@ -227,10 +195,10 @@ UserId = request.UserId,
         private static AiMessageResponse MapToMessageResponse(AiMessage m)
         {
             return new AiMessageResponse(
-                m.Id, m.UserId, m.AssistantId, m.ConversationId,
-                m.Role, m.MessageContent, m.ToolCallId, m.ToolName, m.ToolArgs,
-                m.Model, m.ResponseId, m.InputTokens, m.OutputTokens, m.TotalTokens,
-                m.CostUsd, m.Source, m.IsRead, m.IsBlocked, m.CreatedDate, m.UpdatedDate);
+                m.Id, m.MessageId, m.AssistantId, m.ConversationId,
+                m.Role, m.ToolName, m.ToolArgs, m.ResponseId,
+                m.InputTokens, m.OutputTokens, m.TotalTokens,
+                m.CostUsd, m.Source, m.CreatedDate, m.UpdatedDate);
         }
     }
 }

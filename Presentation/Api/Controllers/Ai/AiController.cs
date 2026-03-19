@@ -83,13 +83,6 @@ public class AiController : ControllerBase
         return Ok(ApiResponse<AiMessageResponse>.Success(data));
     }
 
-    [HttpGet("messages/by-user/{userId:guid}")]
-    public async Task<IActionResult> GetMessagesByUserIdAsync(Guid userId)
-    {
-        var data = await _aiService.GetMessagesByUserIdAsync(userId);
-        return Ok(ApiResponse<List<AiMessageResponse>>.Success(data));
-    }
-
     [HttpGet("messages/by-conversation/{conversationId:guid}")]
     public async Task<IActionResult> GetMessagesByConversationIdAsync(Guid conversationId)
     {
@@ -117,12 +110,5 @@ public class AiController : ControllerBase
     {
         await _aiService.DeleteMessageAsync(id);
         return Ok(ApiResponse<object>.NoContent("AI mesajı başarıyla silindi."));
-    }
-
-    [HttpPost("messages/{id:guid}/mark-read")]
-    public async Task<IActionResult> MarkMessageAsReadAsync(Guid id)
-    {
-        await _aiService.MarkMessageAsReadAsync(id);
-        return Ok(ApiResponse<object>.NoContent("AI mesajı okundu olarak işaretlendi."));
     }
 }

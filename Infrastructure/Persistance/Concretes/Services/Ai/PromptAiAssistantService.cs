@@ -62,6 +62,8 @@ namespace Persistance.Concretes.Services
                 AiAssistantId = request.AiAssistantId,
                 Order = request.Order,
                 IsFirst = request.IsFirst,
+                UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -82,6 +84,8 @@ namespace Persistance.Concretes.Services
             promptAiAssistant.AiAssistantId = request.AiAssistantId;
             promptAiAssistant.Order = request.Order;
             promptAiAssistant.IsFirst = request.IsFirst;
+            promptAiAssistant.UserId = request.UserId;
+            promptAiAssistant.CompanyId = request.CompanyId;
             promptAiAssistant.UpdatedDate = DateTime.UtcNow;
 
             _promptAiAssistantRepository.Update(promptAiAssistant);
@@ -102,7 +106,7 @@ namespace Persistance.Concretes.Services
         {
             return new PromptAiAssistantResponse(
                 pa.Id, pa.PromptId, pa.AiAssistantId, pa.Order, pa.IsFirst,
-                pa.CreatedDate, pa.UpdatedDate);
+                pa.UserId, pa.CompanyId, pa.CreatedDate, pa.UpdatedDate);
         }
     }
 }

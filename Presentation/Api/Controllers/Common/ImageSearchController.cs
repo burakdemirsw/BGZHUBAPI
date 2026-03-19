@@ -173,6 +173,7 @@ public class ImageSearchController : ControllerBase
 
     /// <summary>
     /// XML feed'den ürünleri senkronize eder.
+    /// Unique key: CompanyId + Barcode veya CompanyId + ItemIntegrationId
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("sync-feed")]
@@ -183,7 +184,12 @@ public class ImageSearchController : ControllerBase
             return BadRequest(ApiResponse<object>.Fail("Feed URL'i gerekli."));
         }
 
-        var result = await _xmlFeedService.SyncFeedAsync(request.FeedUrl, request.IntegrationId);
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        var result = await _xmlFeedService.SyncFeedAsync(request.FeedUrl, request.CompanyId, request.IntegrationId);
 
         return Ok(ApiResponse<SyncFeedResponse>.Success(result));
     }
@@ -200,7 +206,12 @@ public class ImageSearchController : ControllerBase
             return BadRequest(ApiResponse<object>.Fail("Feed URL'i gerekli."));
         }
 
-        var result = await _indexingService.SyncAndIndexFeedAsync(request.FeedUrl, request.IntegrationId);
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        var result = await _indexingService.SyncAndIndexFeedAsync(request.FeedUrl, request.CompanyId, request.IntegrationId);
 
         return Ok(ApiResponse<SyncFeedResponse>.Success(result));
     }

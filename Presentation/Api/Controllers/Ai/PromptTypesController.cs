@@ -1,0 +1,55 @@
+using Application.DTOs.PromptType;
+using Api.Common.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class PromptTypesController : ControllerBase
+{
+    private readonly IPromptTypeService _service;
+
+    public PromptTypesController(IPromptTypeService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAllAsync()
+    {
+        var data = await _service.GetAllAsync();
+        return Ok(ApiResponse<List<PromptTypeResponse>>.Success(data));
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _service.GetByIdAsync(id);
+        return Ok(ApiResponse<PromptTypeResponse>.Success(data));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreatePromptTypeRequest request)
+    {
+        var data = await _service.CreateAsync(request);
+        return Ok(ApiResponse<PromptTypeResponse>.Created(data));
+    }
+
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdatePromptTypeRequest request)
+    {
+        await _service.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Prompt türü başarıyla güncellendi."));
+    }
+
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _service.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Prompt türü başarıyla silindi."));
+    }
+}

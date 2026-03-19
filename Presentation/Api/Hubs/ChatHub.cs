@@ -44,6 +44,12 @@ public class ChatHub : Hub
             .Select(x => x.SocialMediaAccountId)
             .ToListAsync();
 
+        // Her sosyal medya hesabı için gruba katıl (yeni conversation bildirimleri için)
+        foreach (var socialMediaAccountId in socialMediaAccountIds)
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, $"sma_{socialMediaAccountId}");
+        }
+
         // Bu hesaplara ait tüm conversation'ları al
         var conversationIds = await _conversationRepository
             .GetWhere(c => socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
@@ -63,14 +69,13 @@ public class ChatHub : Hub
     }
 
     /// <summary>
-    /// Belirli bir conversation'a katıl (conversation açıldığında).
+    /// Belirli bir conversation'a katıl (conversation açıldığında veya yeni conversation geldiğinde).
     /// </summary>
     public async Task JoinConversation(Guid conversationId)
     {
         var userId = GetUserId();
         if (userId == null) return;
 
-        // Yetki kontrolü yapılabilir
         await Groups.AddToGroupAsync(Context.ConnectionId, $"conv_{conversationId}");
     }
 
