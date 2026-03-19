@@ -22,13 +22,20 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<ConversationNoteResponse>> GetAllAsync()
         {
-            var items = await _repository.GetAll(tracking: false).ToListAsync();
-            return items.Select(x => MapToResponse(x)).ToList();
+            var items = await _repository
+                .GetAll(tracking: false)
+                .Include(x => x.User)
+                .ToListAsync();
+            return items.Select(MapToResponse).ToList();
         }
 
         public async Task<ConversationNoteResponse> GetByIdAsync(Guid id)
         {
-            var entity = await _repository.GetByIdAsync(id);
+            var entity = await _repository
+                .GetWhere(x => x.Id == id, tracking: false)
+                .Include(x => x.User)
+                .FirstOrDefaultAsync();
+
             if (entity is null)
                 throw AppErrors.ConversationNoteNotFound;
 
@@ -39,16 +46,20 @@ namespace Persistance.Concretes.Services
         {
             var items = await _repository
                 .GetWhere(x => x.ConversationId == conversationId, tracking: false)
+                .Include(x => x.User)
+                .OrderByDescending(x => x.CreatedDate)
                 .ToListAsync();
-            return items.Select(x => MapToResponse(x)).ToList();
+            return items.Select(MapToResponse).ToList();
         }
 
-        public async Task<List<ConversationNoteResponse>> GetByNoteIdAsync(Guid noteId)
+        public async Task<List<ConversationNoteResponse>> GetByUserIdAsync(Guid userId)
         {
             var items = await _repository
-                .GetWhere(x => x.NoteId == noteId, tracking: false)
+                .GetWhere(x => x.UserId == userId, tracking: false)
+                .Include(x => x.User)
+                .OrderByDescending(x => x.CreatedDate)
                 .ToListAsync();
-            return items.Select(x => MapToResponse(x)).ToList();
+            return items.Select(MapToResponse).ToList();
         }
 
         public async Task<ConversationNoteResponse> CreateAsync(CreateConversationNoteRequest request)
@@ -57,7 +68,8 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 ConversationId = request.ConversationId,
-                NoteId = request.NoteId,
+                UserId = request.UserId,
+                NoteText = request.NoteText,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -66,6 +78,19 @@ namespace Persistance.Concretes.Services
             await _repository.SaveChangesAsync();
 
             return MapToResponse(entity);
+        }
+
+        public async Task UpdateAsync(Guid id, UpdateConversationNoteRequest request)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ConversationNoteNotFound;
+
+            entity.NoteText = request.NoteText;
+            entity.UpdatedDate = DateTime.UtcNow;
+
+            _repository.Update(entity);
+            await _repository.SaveChangesAsync();
         }
 
         public async Task DeleteAsync(Guid id)
@@ -80,8 +105,15 @@ namespace Persistance.Concretes.Services
 
         private static ConversationNoteResponse MapToResponse(ConversationNote x)
         {
+            var userName = x.User != null ? $"{x.User.Name} {x.User.LastName}" : string.Empty;
             return new ConversationNoteResponse(
-                x.Id, x.ConversationId, x.NoteId, x.CreatedDate);
+                x.Id,
+                x.ConversationId,
+                x.UserId,
+                userName,
+                x.NoteText,
+                x.CreatedDate,
+                x.UpdatedDate);
         }
     }
 }

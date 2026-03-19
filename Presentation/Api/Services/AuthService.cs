@@ -17,6 +17,7 @@ public class AuthService : IAuthService
     private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IRoleUserRepository _roleUserRepository;
+    private readonly ICompanyRepository _companyRepository;
     private readonly ITokenService _tokenService;
     private readonly IMailSettingService _mailSettingService;
     private readonly IConfiguration _configuration;
@@ -25,6 +26,7 @@ public class AuthService : IAuthService
         IUserRepository userRepository,
         IRoleRepository roleRepository,
         IRoleUserRepository roleUserRepository,
+        ICompanyRepository companyRepository,
         ITokenService tokenService,
         IMailSettingService mailSettingService,
         IConfiguration configuration)
@@ -32,6 +34,7 @@ public class AuthService : IAuthService
         _userRepository = userRepository;
         _roleRepository = roleRepository;
         _roleUserRepository = roleUserRepository;
+        _companyRepository = companyRepository;
         _tokenService = tokenService;
         _mailSettingService = mailSettingService;
         _configuration = configuration;
@@ -65,7 +68,7 @@ public class AuthService : IAuthService
 
     /// <summary>
     /// Yeni kullanıcı kaydı yapar, AccessToken ve RefreshToken döner.
-    /// Otomatik olarak "Customer" rolü atanır.
+    /// Otomatik olarak "Customer" rolü ve yeni bir şirket atanır.
     /// </summary>
     public async Task<(Token token, User user)> RegisterAsync(User user, string password)
     {
@@ -73,7 +76,11 @@ public class AuthService : IAuthService
         if (existingUser is not null)
             throw AppErrors.EmailAlreadyExists;
 
+        // Kullanıcı için otomatik şirket oluştur
+        var company = await CreateCompanyForUserAsync(user);
+
         user.Id = Guid.NewGuid();
+        user.CompanyId = company.Id;
         user.PasswordHashed = HashPassword(password);
         user.Password = string.Empty;
         user.CreatedDate = DateTime.UtcNow;
@@ -96,6 +103,39 @@ public class AuthService : IAuthService
         await SendWelcomeMailAsync(user);
 
         return (token, user);
+    }
+
+    /// <summary>
+    /// Kullanıcı için otomatik şirket oluşturur.
+    /// </summary>
+    private async Task<Company> CreateCompanyForUserAsync(User user)
+    {
+        var company = new Company
+        {
+            Id = Guid.NewGuid(),
+            Name = $"{user.Name} {user.LastName}",
+            Email = user.Email,
+            TaxNumber = string.Empty,
+            TaxOffice = string.Empty,
+            TradeRegisterNo = string.Empty,
+            MersisNo = string.Empty,
+            Phone = string.Empty,
+            Website = string.Empty,
+            LogoUrl = string.Empty,
+            Address = string.Empty,
+            PostalCode = string.Empty,
+            CountryId = null,
+            CityId = null,
+            DistrictId = null,
+            IsBlocked = false,
+            CreatedDate = DateTime.UtcNow,
+            UpdatedDate = DateTime.UtcNow
+        };
+
+        await _companyRepository.AddAsync(company);
+        await _companyRepository.SaveChangesAsync();
+
+        return company;
     }
 
     /// <summary>

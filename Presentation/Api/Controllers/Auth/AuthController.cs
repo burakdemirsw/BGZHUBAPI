@@ -25,12 +25,13 @@ public class AuthController : ControllerBase
         var (token, user) = await _authService.LoginAsync(request.Email, request.Password);
 
         var data = new AuthResponse(
-            token.AccessToken,
-            token.RefreshToken,
-            token.Expiration,
-            user.Name,
-            user.LastName,
-            user.LastLoginDate);
+           user.Id,
+    token.AccessToken,
+    token.RefreshToken,
+    token.Expiration,
+    user.Name,
+    user.LastName,
+    user.LastLoginDate);
 
         return Ok(ApiResponse<AuthResponse>.Success(data));
     }
@@ -51,6 +52,7 @@ public class AuthController : ControllerBase
         var (token, registeredUser) = await _authService.RegisterAsync(user, request.Password);
 
         var data = new AuthResponse(
+              user.Id,
             token.AccessToken,
             token.RefreshToken,
             token.Expiration,
@@ -70,6 +72,7 @@ public class AuthController : ControllerBase
         var (token, user) = await _authService.RefreshTokenLoginAsync(request.RefreshToken);
 
         var data = new AuthResponse(
+              user.Id,
             token.AccessToken,
             token.RefreshToken,
             token.Expiration,

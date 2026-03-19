@@ -166,13 +166,10 @@ namespace Domain.Exceptions
         public static AppException ConversationListNotFound => new("CONV_LIST_001", "Konuşma-Liste ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ConversationListAlreadyExists => new("CONV_LIST_002", "Konuşma zaten bu listede.", (int)HttpStatusCode.Conflict);
 
-        // ── ConversationFavorite ──
-        public static AppException ConversationFavoriteNotFound => new("CONV_FAV_001", "Favori bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException ConversationFavoriteAlreadyExists => new("CONV_FAV_002", "Konuşma zaten favorilerde.", (int)HttpStatusCode.Conflict);
-
         // ── Shortcut ──
         public static AppException ShortcutTypeNotFound => new("SHORTCUT_001", "Kısayol tipi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ShortcutNotFound => new("SHORTCUT_002", "Kısayol bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ShortcutShortCodeAlreadyExists => new("SHORTCUT_003", "Bu kısa kod zaten kullanılıyor.", (int)HttpStatusCode.Conflict);
+        public static AppException ShortcutTypeNameAlreadyExists => new("SHORTCUT_004", "Bu isimde bir kısayol tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
     }
 }

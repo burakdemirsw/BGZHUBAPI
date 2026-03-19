@@ -7,4 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Domain\Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Folder Include="DTOs\Note\" />
+  </ItemGroup>
 </Project>

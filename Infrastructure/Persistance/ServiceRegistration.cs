@@ -80,8 +80,6 @@ namespace Persistance
             services.AddScoped<ISocialMediaService, SocialMediaService>();
             services.AddScoped<ITagRepository, TagRepository>();
             services.AddScoped<ITagService, TagService>();
-            services.AddScoped<INoteRepository, NoteRepository>();
-            services.AddScoped<INoteService, NoteService>();
             services.AddScoped<IConversationTagRepository, ConversationTagRepository>();
             services.AddScoped<IConversationTagService, ConversationTagService>();
             services.AddScoped<IConversationNoteRepository, ConversationNoteRepository>();
@@ -164,14 +162,12 @@ namespace Persistance
             services.AddScoped<IConversationSegmentService, ConversationSegmentService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
-            // CONVERSATION LIST & FAVORITE SERVICES
+            // CONVERSATION LIST SERVICES
             // ══════════════════════════════════════════════════════════════════════════════
 
             services.AddScoped<IConversationListDescriptionRepository, ConversationListDescriptionRepository>();
             services.AddScoped<IConversationListRepository, ConversationListRepository>();
-            services.AddScoped<IConversationFavoriteRepository, ConversationFavoriteRepository>();
             services.AddScoped<IConversationListService, ConversationListService>();
-            services.AddScoped<IConversationFavoriteService, ConversationFavoriteService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
             // IMAGE SEARCH & ONNX SERVICES
@@ -208,6 +204,12 @@ namespace Persistance
             services.AddScoped<IShortcutTypeRepository, ShortcutTypeRepository>();
             services.AddScoped<IShortcutRepository, ShortcutRepository>();
             services.AddScoped<IShortcutService, ShortcutService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // PRESENCE (SIGNALR) SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddSingleton<IPresenceTracker, PresenceTracker>();
         }
     }
 }

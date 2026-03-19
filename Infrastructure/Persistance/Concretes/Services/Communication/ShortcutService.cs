@@ -53,6 +53,14 @@ namespace Persistance.Concretes.Services
 
         public async Task<ShortcutTypeResponse> CreateShortcutTypeAsync(CreateShortcutTypeRequest request)
         {
+            // Aynı kullanıcı için aynı isimde ShortcutType kontrolü (UQ_ShortcutTypes_UserId_Name)
+            var existing = await _shortcutTypeRepository
+                .GetWhere(x => x.UserId == request.UserId && x.Name == request.Name, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (existing is not null)
+                throw AppErrors.ShortcutTypeNameAlreadyExists;
+
             var entity = new ShortcutType
             {
                 Id = Guid.NewGuid(),

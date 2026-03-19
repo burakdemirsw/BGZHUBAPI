@@ -39,10 +39,10 @@ public class ConversationNotesController : ControllerBase
         return Ok(ApiResponse<List<ConversationNoteResponse>>.Success(data));
     }
 
-    [HttpGet("by-note/{noteId:guid}")]
-    public async Task<IActionResult> GetByNoteIdAsync(Guid noteId)
+    [HttpGet("by-user/{userId:guid}")]
+    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
     {
-        var data = await _service.GetByNoteIdAsync(noteId);
+        var data = await _service.GetByUserIdAsync(userId);
         return Ok(ApiResponse<List<ConversationNoteResponse>>.Success(data));
     }
 
@@ -53,10 +53,17 @@ public class ConversationNotesController : ControllerBase
         return Ok(ApiResponse<ConversationNoteResponse>.Created(data));
     }
 
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateConversationNoteRequest request)
+    {
+        await _service.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Not başarıyla güncellendi."));
+    }
+
     [HttpPost("delete/{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Konuşma notu başarıyla silindi."));
+        return Ok(ApiResponse<object>.NoContent("Not başarıyla silindi."));
     }
 }

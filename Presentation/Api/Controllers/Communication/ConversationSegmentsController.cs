@@ -4,7 +4,7 @@ using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Api.Controllers;
+namespace Api.Controllers.Communication;
 
 /// <summary>
 /// Konuşma-Segment ilişki yönetimi.

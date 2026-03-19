@@ -70,7 +70,6 @@ namespace Persistance.Context
         public DbSet<CustomerAddress> CustomerAddresses { get; set; }
         public DbSet<CustomerContact> CustomerContacts { get; set; }
         public DbSet<Tag> Tags { get; set; }
-        public DbSet<Note> Notes { get; set; }
         public DbSet<ConversationTag> ConversationTags { get; set; }
         public DbSet<ConversationNote> ConversationNotes { get; set; }
 
@@ -91,10 +90,9 @@ namespace Persistance.Context
         public DbSet<Segment> Segments { get; set; }
         public DbSet<ConversationSegment> ConversationSegments { get; set; }
 
-        // Conversation Lists & Favorites
+        // Conversation Lists
         public DbSet<ConversationListDescription> ConversationListDescriptions { get; set; }
         public DbSet<ConversationList> ConversationLists { get; set; }
-        public DbSet<ConversationFavorite> ConversationFavorites { get; set; }
 
         // Shortcuts
         public DbSet<ShortcutType> ShortcutTypes { get; set; }
@@ -184,6 +182,7 @@ namespace Persistance.Context
                                         entity.Property(c => c.CustomerPlatformUsername).HasMaxLength(255);
                                         entity.Property(c => c.CustomerPlatformName).HasMaxLength(255);
                                         entity.Property(c => c.LastMessageDate);
+                                        entity.Property(c => c.IsFavorite).IsRequired();
                                         entity.Property(c => c.IsBlocked).IsRequired();
                                         entity.Property(c => c.IsArchived).IsRequired();
                                         entity.Property(c => c.IsLocked).IsRequired();
@@ -200,6 +199,11 @@ namespace Persistance.Context
                                             .HasForeignKey(c => c.CustomerId)
                                             .OnDelete(DeleteBehavior.Restrict);
 
+                                        entity.HasOne(c => c.LastMessage)
+                                            .WithMany()
+                                            .HasForeignKey(c => c.LastMessageId)
+                                            .OnDelete(DeleteBehavior.SetNull);
+
                                         entity.HasIndex(c => c.SocialMediaAccountId)
                                             .HasDatabaseName("idx_Conversations_SocialMediaAccountId");
 
@@ -208,6 +212,12 @@ namespace Persistance.Context
 
                                         entity.HasIndex(c => c.LastMessageDate)
                                             .HasDatabaseName("idx_Conversations_LastMessageDate");
+
+                                        entity.HasIndex(c => c.IsFavorite)
+                                            .HasDatabaseName("idx_Conversations_IsFavorite");
+
+                                        entity.HasIndex(c => c.LastMessageId)
+                                            .HasDatabaseName("idx_Conversations_LastMessageId");
                                     });
 
             // IntegrationType configuration
@@ -484,26 +494,6 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_Tags_UserId");
             });
 
-            // Note configuration
-            modelBuilder.Entity<Note>(entity =>
-            {
-                entity.ToTable("Notes");
-                entity.HasKey(x => x.Id);
-                entity.Property(x => x.UserId).IsRequired();
-                entity.Property(x => x.NoteText).IsRequired();
-                entity.Property(x => x.IsBlocked).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-
-                entity.HasOne(x => x.User)
-                    .WithMany()
-                    .HasForeignKey(x => x.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(x => x.UserId)
-                    .HasDatabaseName("idx_Notes_UserId");
-            });
-
             // ConversationTag configuration
             modelBuilder.Entity<ConversationTag>(entity =>
             {
@@ -540,28 +530,26 @@ namespace Persistance.Context
                 entity.ToTable("ConversationNotes");
                 entity.HasKey(x => x.Id);
                 entity.Property(x => x.ConversationId).IsRequired();
-                entity.Property(x => x.NoteId).IsRequired();
+                entity.Property(x => x.UserId).IsRequired();
+                entity.Property(x => x.NoteText).IsRequired();
                 entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
 
                 entity.HasOne(x => x.Conversation)
                     .WithMany()
                     .HasForeignKey(x => x.ConversationId)
-                    .OnDelete(DeleteBehavior.Restrict);
+                    .OnDelete(DeleteBehavior.Cascade);
 
-                entity.HasOne(x => x.Note)
-                    .WithMany(n => n.ConversationNotes)
-                    .HasForeignKey(x => x.NoteId)
+                entity.HasOne(x => x.User)
+                    .WithMany()
+                    .HasForeignKey(x => x.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(x => new { x.ConversationId, x.NoteId })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_ConversationNotes_ConversationId_NoteId");
 
                 entity.HasIndex(x => x.ConversationId)
                     .HasDatabaseName("idx_ConversationNotes_ConversationId");
 
-                entity.HasIndex(x => x.NoteId)
-                    .HasDatabaseName("idx_ConversationNotes_NoteId");
+                entity.HasIndex(x => x.UserId)
+                    .HasDatabaseName("idx_ConversationNotes_UserId");
             });
 
             // IntegrationUser relationships
@@ -1580,32 +1568,6 @@ modelBuilder.Entity<AiMessage>()
                 entity.HasIndex(e => new { e.ConversationId, e.ListId })
                     .IsUnique()
                     .HasDatabaseName("UQ_ConversationLists_ConversationId_ListId");
-            });
-
-            // ══════════════════════════════════════════════════════════════════════════════
-            // CONVERSATION FAVORITE CONFIGURATION
-            // ══════════════════════════════════════════════════════════════════════════════
-
-            modelBuilder.Entity<ConversationFavorite>(entity =>
-            {
-                entity.ToTable("ConversationFavorites");
-                entity.HasKey(e => e.Id);
-
-                entity.HasOne(e => e.User)
-                    .WithMany()
-                    .HasForeignKey(e => e.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Conversation)
-                    .WithMany()
-                    .HasForeignKey(e => e.ConversationId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_ConversationFavorites_UserId");
-                entity.HasIndex(e => e.ConversationId).HasDatabaseName("idx_ConversationFavorites_ConversationId");
-                entity.HasIndex(e => new { e.UserId, e.ConversationId })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_ConversationFavorites_UserId_ConversationId");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

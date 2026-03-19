@@ -254,7 +254,6 @@ namespace Persistance.Concretes.Services
             // Notes'ları toplu olarak çek
             var conversationNotes = await _conversationNoteRepository
                 .GetWhere(cn => conversationIds.Contains(cn.ConversationId), tracking: false)
-                .Include(cn => cn.Note)
                 .ToListAsync();
 
             // Dictionary'lere dönüştür (hızlı erişim için)
@@ -272,9 +271,9 @@ namespace Persistance.Concretes.Services
                 .ToDictionary(
                     g => g.Key,
                     g => g.Select(cn => new ConversationNoteItem(
-                        cn.Note.Id,
-                        cn.Note.NoteText,
-                        cn.Note.CreatedDate)).ToList());
+                        cn.Id,
+                        cn.NoteText,
+                        cn.CreatedDate)).ToList());
 
             var headers = conversations.Select(c =>
             {
@@ -293,8 +292,10 @@ namespace Persistance.Concretes.Services
                     CustomerAvatarColor: GetAvatarColor(customerName),
                     SocialMediaPhotoUrl: c.SocialMediaAccount?.PhotoUrl,
                     LastMessage: lastMessage?.MessageContent,
+                    LastMessageId: c.LastMessageId,
                     LastMessageDate: c.LastMessageDate,
                     UnreadCount: unreadCount,
+                    IsFavorite: c.IsFavorite,
                     IsBlocked: c.IsBlocked,
                     Tags: tags,
                     Notes: notes

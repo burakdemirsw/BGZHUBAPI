@@ -51,8 +51,10 @@ public record ConversationHeader(
     string CustomerAvatarColor,
     string? SocialMediaPhotoUrl,
     string? LastMessage,
+    Guid? LastMessageId,
     DateTime? LastMessageDate,
     int UnreadCount,
+    bool IsFavorite,
     bool IsBlocked,
     List<ConversationTagItem> Tags,
     List<ConversationNoteItem> Notes);

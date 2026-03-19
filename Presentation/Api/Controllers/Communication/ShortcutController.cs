@@ -47,8 +47,7 @@ public class ShortcutController : ControllerBase
     public async Task<IActionResult> CreateShortcutTypeAsync([FromBody] CreateShortcutTypeRequest request)
     {
         var data = await _shortcutService.CreateShortcutTypeAsync(request);
-        var response = ApiResponse<ShortcutTypeResponse>.Created(data);
-        return CreatedAtAction(nameof(GetShortcutTypeByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<ShortcutTypeResponse>.Created(data));
     }
 
     [HttpPost("types/update/{id:guid}")]
@@ -118,8 +117,7 @@ public class ShortcutController : ControllerBase
     public async Task<IActionResult> CreateShortcutAsync([FromBody] CreateShortcutRequest request)
     {
         var data = await _shortcutService.CreateShortcutAsync(request);
-        var response = ApiResponse<ShortcutResponse>.Created(data);
-        return CreatedAtAction(nameof(GetShortcutByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<ShortcutResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]

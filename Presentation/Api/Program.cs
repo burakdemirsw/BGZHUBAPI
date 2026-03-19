@@ -1,4 +1,5 @@
 using System.Text;
+using Api.Hubs;
 using Api.Middlewares;
 using Api.Services;
 using Application.Services;
@@ -13,16 +14,24 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-// CORS policy
+// CORS policy (SignalR için credentials gerekli)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.AllowAnyOrigin()
+        policy.WithOrigins(
+                "http://localhost:4200",
+                "https://localhost:4200",
+                "http://localhost:5000",
+                "https://localhost:5001")
               .AllowAnyMethod()
-              .AllowAnyHeader();
+              .AllowAnyHeader()
+              .AllowCredentials();
     });
 });
+
+// SignalR
+builder.Services.AddSignalR();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi(options =>
@@ -38,6 +47,9 @@ builder.Services.AddPersistanceServices(connectionString);
 // Auth services
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+
+// Chat notification service (SignalR push)
+builder.Services.AddScoped<IChatNotificationService, ChatNotificationService>();
 
 // JWT Authentication
 builder.Services
@@ -61,6 +73,22 @@ builder.Services
             LifetimeValidator = (notBefore, expires, securityToken, validationParameters) =>
                 expires != null && expires > DateTime.UtcNow,
             NameClaimType = System.Security.Claims.ClaimTypes.Name
+        };
+
+        // SignalR için JWT'yi query string'den al
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            }
         };
     });
 
@@ -93,6 +121,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// SignalR Hub endpoints
+app.MapHub<PresenceHub>("/hubs/presence");
+app.MapHub<ChatHub>("/hubs/chat");
 
 // Root (/) yönlendirmesi -> Scalar UI
 app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
