@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Domain.Exceptions;
 
 namespace Persistance.Concretes.Services
 {
@@ -25,12 +26,14 @@ namespace Persistance.Concretes.Services
         private readonly IPromptRepository _promptRepository;
         private readonly IMessageRepository _messageRepository;
         private readonly IAiMessageRepository _aiMessageRepository;
+        private readonly IProductRepository _productRepository;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<AiChatService> _logger;
 
         private const string OpenAiApiUrl = "https://api.openai.com/v1/chat/completions";
         private const string DefaultModel = "gpt-4o-mini";
         private const int MaxChatHistory = 20;
+        private const string ProductSearchToolName = "search_products";
 
         public AiChatService(
             IAiProviderRepository providerRepository,
@@ -38,6 +41,7 @@ namespace Persistance.Concretes.Services
             IPromptRepository promptRepository,
             IMessageRepository messageRepository,
             IAiMessageRepository aiMessageRepository,
+            IProductRepository productRepository,
             IHttpClientFactory httpClientFactory,
             ILogger<AiChatService> logger)
         {
@@ -46,6 +50,7 @@ namespace Persistance.Concretes.Services
             _promptRepository = promptRepository;
             _messageRepository = messageRepository;
             _aiMessageRepository = aiMessageRepository;
+            _productRepository = productRepository;
             _httpClientFactory = httpClientFactory;
             _logger = logger;
         }
@@ -104,7 +109,7 @@ namespace Persistance.Concretes.Services
                 // 6. OpenAI mesajlarını hazırla
                 var openAiMessages = BuildOpenAiMessages(prompts, chatHistory, request.Message);
 
-                // 7. OpenAI'a gönder
+                // 7. OpenAI'a gönder (tool call desteği ile)
                 var openAiResult = await CallOpenAiAsync(settings.ApiKey, openAiMessages, settings.Temperature, settings.TopP);
 
                 if (!openAiResult.Success)
@@ -112,12 +117,60 @@ namespace Persistance.Concretes.Services
                     return new AiChatResponse(false, null, openAiResult.Error, null, null, null, null, null, userMessage.Id);
                 }
 
-                // 8. AI yanıtını Messages tablosuna kaydet
+                // 8. Tool call varsa işle
+                int totalInputTokens = openAiResult.InputTokens ?? 0;
+                int totalOutputTokens = openAiResult.OutputTokens ?? 0;
+                decimal totalCost = openAiResult.CostUsd ?? 0;
+                string? finalResponse = openAiResult.Response;
+
+                if (openAiResult.ToolCalls is { Count: > 0 })
+                {
+                    _logger.LogInformation("Tool call tespit edildi: {Count} adet", openAiResult.ToolCalls.Count);
+
+                    // Assistant mesajını tool_calls ile ekle
+                    openAiMessages.Add(new OpenAiChatMessage
+                    {
+                        Role = "assistant",
+                        Content = openAiResult.Response,
+                        ToolCalls = openAiResult.ToolCalls
+                    });
+
+                    // Her tool call için sonucu al ve mesajlara ekle
+                    foreach (var toolCall in openAiResult.ToolCalls)
+                    {
+                        var toolResult = await HandleToolCallAsync(toolCall, request.CompanyId);
+
+                        openAiMessages.Add(new OpenAiChatMessage
+                        {
+                            Role = "tool",
+                            Content = toolResult,
+                            ToolCallId = toolCall.Id
+                        });
+
+                        _logger.LogInformation("Tool call işlendi: {ToolName}, CallId={CallId}",
+                            toolCall.Function?.Name, toolCall.Id);
+                    }
+
+                    // OpenAI'a tekrar gönder (tool sonuçları ile)
+                    var followUpResult = await CallOpenAiAsync(settings.ApiKey, openAiMessages, settings.Temperature, settings.TopP, includeTools: false);
+
+                    if (!followUpResult.Success)
+                    {
+                        return new AiChatResponse(false, null, followUpResult.Error, null, null, null, null, null, userMessage.Id);
+                    }
+
+                    finalResponse = followUpResult.Response;
+                    totalInputTokens += followUpResult.InputTokens ?? 0;
+                    totalOutputTokens += followUpResult.OutputTokens ?? 0;
+                    totalCost += followUpResult.CostUsd ?? 0;
+                }
+
+                // 9. AI yanıtını Messages tablosuna kaydet
                 var assistantMessage = new Message
                 {
                     Id = Guid.NewGuid(),
                     ConversationId = request.ConversationId,
-                    MessageContent = openAiResult.Response,
+                    MessageContent = finalResponse,
                     Source = "assistant",
                     IsRead = false,
                     CreatedUserId = request.UserId,
@@ -127,7 +180,7 @@ namespace Persistance.Concretes.Services
                 await _messageRepository.AddAsync(assistantMessage);
                 await _messageRepository.SaveChangesAsync();
 
-                // 9. AiMessages tablosuna kaydet (token bilgileri ile)
+                // 10. AiMessages tablosuna kaydet (toplam token bilgileri ile)
                 var aiMessage = new AiMessage
                 {
                     Id = Guid.NewGuid(),
@@ -136,10 +189,10 @@ namespace Persistance.Concretes.Services
                     ConversationId = request.ConversationId,
                     Role = "assistant",
                     ResponseId = openAiResult.ResponseId,
-                    InputTokens = openAiResult.InputTokens,
-                    OutputTokens = openAiResult.OutputTokens,
-                    TotalTokens = openAiResult.TotalTokens,
-                    CostUsd = openAiResult.CostUsd,
+                    InputTokens = totalInputTokens,
+                    OutputTokens = totalOutputTokens,
+                    TotalTokens = totalInputTokens + totalOutputTokens,
+                    CostUsd = totalCost,
                     Source = "openai",
                     CreatedDate = DateTime.UtcNow,
                     UpdatedDate = DateTime.UtcNow
@@ -148,17 +201,17 @@ namespace Persistance.Concretes.Services
                 await _aiMessageRepository.SaveChangesAsync();
 
                 _logger.LogInformation("AI Chat tamamlandı: ConversationId={ConversationId}, InputTokens={InputTokens}, OutputTokens={OutputTokens}",
-                    request.ConversationId, openAiResult.InputTokens, openAiResult.OutputTokens);
+                    request.ConversationId, totalInputTokens, totalOutputTokens);
 
                 return new AiChatResponse(
                     true,
-                    openAiResult.Response,
+                    finalResponse,
                     null,
                     openAiResult.Model,
-                    openAiResult.InputTokens,
-                    openAiResult.OutputTokens,
-                    openAiResult.TotalTokens,
-                    openAiResult.CostUsd,
+                    totalInputTokens,
+                    totalOutputTokens,
+                    totalInputTokens + totalOutputTokens,
+                    totalCost,
                     userMessage.Id,
                     assistantMessage.Id,
                     aiMessage.Id
@@ -168,6 +221,80 @@ namespace Persistance.Concretes.Services
             {
                 _logger.LogError(ex, "AI Chat hatası: {Message}", ex.Message);
                 return new AiChatResponse(false, null, $"Hata: {ex.Message}", null, null, null, null, null);
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<ProductSearchResult> SearchProductsAsync(ProductSearchRequest request)
+        {
+            // Validation: En az bir kriter gerekli
+            if (string.IsNullOrWhiteSpace(request.ItemCode) &&
+                string.IsNullOrWhiteSpace(request.Barcode) &&
+                string.IsNullOrWhiteSpace(request.Name))
+            {
+                throw AppErrors.ProductSearchCriteriaRequired;
+            }
+
+            try
+            {
+                var query = _productRepository
+                    .GetWhere(p => p.CompanyId == request.CompanyId && p.IsActive, tracking: false);
+
+                // ItemCode ile exact match
+                if (!string.IsNullOrWhiteSpace(request.ItemCode))
+                {
+                    query = query.Where(p => p.ItemCode == request.ItemCode);
+                }
+
+                // Barcode ile exact match
+                if (!string.IsNullOrWhiteSpace(request.Barcode))
+                {
+                    query = query.Where(p => p.Barcode == request.Barcode);
+                }
+
+                // Name ile LIKE (contains)
+                if (!string.IsNullOrWhiteSpace(request.Name))
+                {
+                    var searchTerm = request.Name.ToLowerInvariant();
+                    query = query.Where(p => p.Name.ToLower().Contains(searchTerm));
+                }
+                //stoklu stoksuz hepsini çek
+
+                var products = await query 
+                    .Take(request.MaxResults)
+                    .Select(p => new ProductSearchItem(
+                        p.Id,
+                        p.ProductCode,
+                        p.Name,
+                        p.ItemCode,
+                        p.Barcode,
+                        p.Brand,
+                        p.Category,
+                        p.Color,
+                        p.Size,
+                        p.Price,
+                        p.SalePrice,
+                        p.Currency,
+                        p.Availability,
+                        p.ImageUrl,
+                        p.ProductUrl
+                    ))
+                    .ToListAsync();
+
+                _logger.LogInformation(
+                    "Ürün araması tamamlandı: CompanyId={CompanyId}, ItemCode={ItemCode}, Barcode={Barcode}, Name={Name}, Sonuç={Count}",
+                    request.CompanyId, request.ItemCode, request.Barcode, request.Name, products.Count);
+
+                return new ProductSearchResult(true, null, products);
+            }
+            catch (AppException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Ürün arama hatası: {Message}", ex.Message);
+                return new ProductSearchResult(false, $"Arama hatası: {ex.Message}", null);
             }
         }
 
@@ -204,48 +331,12 @@ namespace Persistance.Concretes.Services
             return settings;
         }
 
-        private List<OpenAiMessage> BuildOpenAiMessages(
-            List<Prompt> prompts,
-            List<Message> chatHistory,
-            string newMessage)
-        {
-            var messages = new List<OpenAiMessage>();
-
-            // System promptları ekle
-            foreach (var prompt in prompts.Where(p => p.IsFirst))
-            {
-                messages.Add(new OpenAiMessage("system", prompt.PromptText));
-            }
-
-            // Diğer promptları ekle
-            foreach (var prompt in prompts.Where(p => !p.IsFirst))
-            {
-                messages.Add(new OpenAiMessage("system", prompt.PromptText));
-            }
-
-            // Chat geçmişini ekle
-            foreach (var msg in chatHistory)
-            {
-                var role = msg.Source?.ToLowerInvariant() switch
-                {
-                    "assistant" => "assistant",
-                    "system" => "system",
-                    _ => "user"
-                };
-                messages.Add(new OpenAiMessage(role, msg.MessageContent ?? ""));
-            }
-
-            // Yeni kullanıcı mesajını ekle
-            messages.Add(new OpenAiMessage("user", newMessage));
-
-            return messages;
-        }
-
         private async Task<OpenAiCallResult> CallOpenAiAsync(
             string apiKey,
-            List<OpenAiMessage> messages,
+            List<OpenAiChatMessage> messages,
             decimal? temperature,
-            decimal? topP)
+            decimal? topP,
+            bool includeTools = true)
         {
             using var client = _httpClientFactory.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
@@ -256,7 +347,8 @@ namespace Persistance.Concretes.Services
                 Model = DefaultModel,
                 Messages = messages,
                 Temperature = temperature ?? 0.7m,
-                TopP = topP ?? 1.0m
+                TopP = topP ?? 1.0m,
+                Tools = includeTools ? GetToolDefinitions() : null
             };
 
             var json = JsonSerializer.Serialize(requestBody, new JsonSerializerOptions
@@ -267,7 +359,7 @@ namespace Persistance.Concretes.Services
 
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            _logger.LogInformation("OpenAI isteği gönderiliyor: {MessageCount} mesaj", messages.Count);
+            _logger.LogInformation("OpenAI isteği gönderiliyor: {MessageCount} mesaj, Tools={IncludeTools}", messages.Count, includeTools);
 
             var response = await client.PostAsync(OpenAiApiUrl, content);
             var responseJson = await response.Content.ReadAsStringAsync();
@@ -275,7 +367,7 @@ namespace Persistance.Concretes.Services
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogError("OpenAI hatası: {StatusCode} - {Response}", response.StatusCode, responseJson);
-                return new OpenAiCallResult(false, null, $"OpenAI API hatası: {response.StatusCode}", null, null, null, null, null, null);
+                return new OpenAiCallResult(false, null, $"OpenAI API hatası: {response.StatusCode}", null, null, null, null, null, null, null);
             }
 
             var openAiResponse = JsonSerializer.Deserialize<OpenAiResponse>(responseJson, new JsonSerializerOptions
@@ -283,7 +375,10 @@ namespace Persistance.Concretes.Services
                 PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
             });
 
-            var assistantMessage = openAiResponse?.Choices?.FirstOrDefault()?.Message?.Content;
+            var choice = openAiResponse?.Choices?.FirstOrDefault();
+            var assistantMessage = choice?.Message?.Content;
+            var toolCalls = choice?.Message?.ToolCalls;
+            var finishReason = choice?.FinishReason;
             var usage = openAiResponse?.Usage;
 
             // Token maliyeti hesapla (gpt-4o-mini fiyatları)
@@ -296,8 +391,8 @@ namespace Persistance.Concretes.Services
                 costUsd = inputCost + outputCost;
             }
 
-            _logger.LogInformation("OpenAI yanıtı alındı: {InputTokens} input, {OutputTokens} output",
-                usage?.PromptTokens, usage?.CompletionTokens);
+            _logger.LogInformation("OpenAI yanıtı alındı: {InputTokens} input, {OutputTokens} output, FinishReason={FinishReason}",
+                usage?.PromptTokens, usage?.CompletionTokens, finishReason);
 
             return new OpenAiCallResult(
                 true,
@@ -308,8 +403,131 @@ namespace Persistance.Concretes.Services
                 usage?.PromptTokens,
                 usage?.CompletionTokens,
                 usage?.TotalTokens,
-                costUsd
+                costUsd,
+                toolCalls
             );
+        }
+
+        private async Task<string> HandleToolCallAsync(OpenAiToolCall toolCall, Guid companyId)
+        {
+            if (toolCall.Function?.Name != ProductSearchToolName)
+            {
+                return JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolCall.Function?.Name}" });
+            }
+
+            try
+            {
+                var args = JsonSerializer.Deserialize<ProductSearchToolArgs>(
+                    toolCall.Function?.Arguments ?? "{}",
+                    new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }
+                );
+
+                var searchRequest = new ProductSearchRequest(
+                    CompanyId: companyId,
+                    ItemCode: args?.ItemCode,
+                    Barcode: args?.Barcode,
+                    Name: args?.Name,
+                    MaxResults: args?.MaxResults ?? 10
+                );
+
+                var result = await SearchProductsAsync(searchRequest);
+
+                return JsonSerializer.Serialize(result, new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+                    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+                });
+            }
+            catch (AppException ex)
+            {
+                return JsonSerializer.Serialize(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Tool call hatası: {ToolName}", toolCall.Function?.Name);
+                return JsonSerializer.Serialize(new { error = $"Tool çalıştırma hatası: {ex.Message}" });
+            }
+        }
+
+        private static List<OpenAiTool> GetToolDefinitions()
+        {
+            return
+            [
+                new OpenAiTool
+                {
+                    Type = "function",
+                    Function = new OpenAiFunction
+                    {
+                        Name = ProductSearchToolName,
+                        Description = "Ürün kataloğunda arama yapar. ItemCode veya Barcode ile birebir eşleşme, Name ile içerik araması yapılır. En az bir arama kriteri gereklidir.",
+                        Parameters = new OpenAiFunctionParameters
+                        {
+                            Type = "object",
+                            Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                            {
+                                ["item_code"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "string",
+                                    Description = "Ürün stok kodu (tam eşleşme)"
+                                },
+                                ["barcode"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "string",
+                                    Description = "Ürün barkodu (tam eşleşme)"
+                                },
+                                ["name"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "string",
+                                    Description = "Ürün adı (içerik araması - LIKE)"
+                                },
+                                ["max_results"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "integer",
+                                    Description = "Maksimum sonuç sayısı (varsayılan: 10)"
+                                }
+                            },
+                            Required = []
+                        }
+                    }
+                }
+            ];
+        }
+
+        private List<OpenAiChatMessage> BuildOpenAiMessages(
+            List<Prompt> prompts,
+            List<Message> chatHistory,
+            string newMessage)
+        {
+            var messages = new List<OpenAiChatMessage>();
+
+            // System promptları ekle
+            foreach (var prompt in prompts.Where(p => p.IsFirst))
+            {
+                messages.Add(new OpenAiChatMessage { Role = "system", Content = prompt.PromptText });
+            }
+
+            // Diğer promptları ekle
+            foreach (var prompt in prompts.Where(p => !p.IsFirst))
+            {
+                messages.Add(new OpenAiChatMessage { Role = "system", Content = prompt.PromptText });
+            }
+
+            // Chat geçmişini ekle
+            foreach (var msg in chatHistory)
+            {
+                var role = msg.Source?.ToLowerInvariant() switch
+                {
+                    "assistant" => "assistant",
+                    "system" => "system",
+                    _ => "user"
+                };
+                messages.Add(new OpenAiChatMessage { Role = role, Content = msg.MessageContent ?? "" });
+            }
+
+            // Yeni kullanıcı mesajını ekle
+            messages.Add(new OpenAiChatMessage { Role = "user", Content = newMessage });
+
+            return messages;
         }
 
         // ══════════════════════════════════════════════════════════════════════════════
@@ -323,7 +541,13 @@ namespace Persistance.Concretes.Services
             public decimal? TopP { get; set; }
         }
 
-        private record OpenAiMessage(string Role, string Content);
+        private class ProductSearchToolArgs
+        {
+            public string? ItemCode { get; set; }
+            public string? Barcode { get; set; }
+            public string? Name { get; set; }
+            public int? MaxResults { get; set; }
+        }
 
         private record OpenAiCallResult(
             bool Success,
@@ -334,15 +558,51 @@ namespace Persistance.Concretes.Services
             int? InputTokens,
             int? OutputTokens,
             int? TotalTokens,
-            decimal? CostUsd
+            decimal? CostUsd,
+            List<OpenAiToolCall>? ToolCalls
         );
+
+        private class OpenAiChatMessage
+        {
+            public string Role { get; set; } = "";
+            public string? Content { get; set; }
+            public List<OpenAiToolCall>? ToolCalls { get; set; }
+            public string? ToolCallId { get; set; }
+        }
 
         private class OpenAiRequest
         {
             public string Model { get; set; } = DefaultModel;
-            public List<OpenAiMessage> Messages { get; set; } = new();
+            public List<OpenAiChatMessage> Messages { get; set; } = [];
             public decimal Temperature { get; set; } = 0.7m;
             public decimal TopP { get; set; } = 1.0m;
+            public List<OpenAiTool>? Tools { get; set; }
+        }
+
+        private class OpenAiTool
+        {
+            public string Type { get; set; } = "function";
+            public OpenAiFunction? Function { get; set; }
+        }
+
+        private class OpenAiFunction
+        {
+            public string Name { get; set; } = "";
+            public string? Description { get; set; }
+            public OpenAiFunctionParameters? Parameters { get; set; }
+        }
+
+        private class OpenAiFunctionParameters
+        {
+            public string Type { get; set; } = "object";
+            public Dictionary<string, OpenAiPropertyDefinition>? Properties { get; set; }
+            public List<string>? Required { get; set; }
+        }
+
+        private class OpenAiPropertyDefinition
+        {
+            public string Type { get; set; } = "string";
+            public string? Description { get; set; }
         }
 
         private class OpenAiResponse
@@ -364,6 +624,20 @@ namespace Persistance.Concretes.Services
         {
             public string? Role { get; set; }
             public string? Content { get; set; }
+            public List<OpenAiToolCall>? ToolCalls { get; set; }
+        }
+
+        private class OpenAiToolCall
+        {
+            public string? Id { get; set; }
+            public string? Type { get; set; }
+            public OpenAiFunctionCall? Function { get; set; }
+        }
+
+        private class OpenAiFunctionCall
+        {
+            public string? Name { get; set; }
+            public string? Arguments { get; set; }
         }
 
         private class OpenAiUsage

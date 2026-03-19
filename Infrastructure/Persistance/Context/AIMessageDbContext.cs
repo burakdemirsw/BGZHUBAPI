@@ -1161,7 +1161,13 @@ namespace Persistance.Context
                     .HasMaxLength(100);
 
                 entity.Property(p => p.ItemIntegrationId)
-                    .HasMaxLength(100);
+                    .IsRequired();
+
+                entity.Property(p => p.Stock)
+                    .HasColumnName("Stock")
+                    .HasColumnType("int")
+                    .IsRequired()
+                    .HasDefaultValue(0);
 
                 entity.Property(p => p.AdditionalImages);
 
@@ -1208,7 +1214,7 @@ namespace Persistance.Context
                 // Unique index: CompanyId + ItemIntegrationId
                 entity.HasIndex(p => new { p.CompanyId, p.ItemIntegrationId })
                     .IsUnique()
-                    .HasFilter("[ItemIntegrationId] IS NOT NULL")
+                    .HasFilter("[ItemIntegrationId] <> 0")
                     .HasDatabaseName("IX_Products_CompanyId_ItemIntegrationId");
 
                 // Index on ItemGroupId

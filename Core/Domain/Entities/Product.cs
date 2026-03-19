@@ -116,7 +116,12 @@ namespace Domain.Entities
         /// <summary>
         /// Varyasyon/Entegrasyon ID'si (dış sistemdeki varyant ID).
         /// </summary>
-        public string? ItemIntegrationId { get; set; }
+        public int ItemIntegrationId { get; set; }
+
+        /// <summary>
+        /// Stok adedi.
+        /// </summary>
+        public int Stock { get; set; } = 0;
 
         /// <summary>
         /// Hangi şirkete ait?

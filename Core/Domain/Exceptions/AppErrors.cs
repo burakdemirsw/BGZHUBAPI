@@ -142,6 +142,7 @@ namespace Domain.Exceptions
 
         // ── Product ──
         public static AppException ProductNotFound => new("PRODUCT_001", "Ürün bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ProductSearchCriteriaRequired => new("PRODUCT_002", "Ürün araması için en az bir kriter (ItemCode, Barcode veya Name) gereklidir.", (int)HttpStatusCode.BadRequest);
 
         // ── Conversation ──
         public static AppException ConversationNotFound => new("CONVERSATION_001", "Konuşma bulunamadı.", (int)HttpStatusCode.NotFound);

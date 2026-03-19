@@ -15,9 +15,15 @@ namespace Application.Services
         /// XML feed'den ürünleri parse eder.
         /// </summary>
         /// <param name="feedUrl">Feed URL'i.</param>
+        /// <param name="companyId">Şirket ID.</param>
+        /// <param name="integrationId">Entegrasyon ID (opsiyonel).</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>Parse edilen ürün listesi.</returns>
-        Task<IEnumerable<XmlProductDto>> ParseFeedAsync(string feedUrl, CancellationToken ct = default);
+        Task<IEnumerable<XmlProductDto>> ParseFeedAsync(
+            string feedUrl,
+            Guid companyId,
+            Guid? integrationId = null,
+            CancellationToken ct = default);
 
         /// <summary>
         /// Delta tespiti - yeni veya değişen ürünleri bulur.

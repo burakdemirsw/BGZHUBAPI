@@ -63,7 +63,10 @@ namespace Application.DTOs.ImageSearch
         string? Size,                 // Beden
         string? Barcode,              // Barkod
         string? ItemCode,             // Stok kodu
-        string? ItemIntegrationId,    // Varyasyon/Entegrasyon ID
+        int ItemIntegrationId,        // Varyasyon/Entegrasyon ID
+        int Stock,                    // Stok adedi
+        Guid? CompanyId,              // Sirket ID
+        Guid? IntegrationId,          // Entegrasyon ID
         List<string>? AdditionalImages, // Ek gorseller
         string ContentHash);
 
@@ -82,6 +85,7 @@ namespace Application.DTOs.ImageSearch
         int TotalInFeed,
         int NewProducts,
         int UpdatedProducts,
+        int StockChangedProducts,
         int IndexedProducts,
         List<string> Errors);
 
