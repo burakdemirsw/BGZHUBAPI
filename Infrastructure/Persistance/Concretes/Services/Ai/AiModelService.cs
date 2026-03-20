@@ -30,17 +30,17 @@ namespace Persistance.Concretes.Services
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
                 query = query.Where(m =>
                     m.ModelCode.ToLower().Contains(searchTerm) ||
-                    m.ModelName.ToLower().Contains(searchTerm));
+                    m.Name.ToLower().Contains(searchTerm));
             }
 
             var totalCount = await query.CountAsync();
 
             query = request.SortBy?.ToLowerInvariant() switch
             {
-                "modelname" => request.SortDescending ? query.OrderByDescending(m => m.ModelName) : query.OrderBy(m => m.ModelName),
+                "name" => request.SortDescending ? query.OrderByDescending(m => m.Name) : query.OrderBy(m => m.Name),
                 "modelcode" => request.SortDescending ? query.OrderByDescending(m => m.ModelCode) : query.OrderBy(m => m.ModelCode),
                 "createddate" => request.SortDescending ? query.OrderByDescending(m => m.CreatedDate) : query.OrderBy(m => m.CreatedDate),
-                _ => query.OrderBy(m => m.ModelName)
+                _ => query.OrderBy(m => m.Name)
             };
 
             var items = await query

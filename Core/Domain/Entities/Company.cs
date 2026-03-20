@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Domain.Entities.Common;
 
 namespace Domain.Entities
@@ -30,5 +31,8 @@ namespace Domain.Entities
         public virtual Country? Country { get; set; }
         public virtual City? City { get; set; }
         public virtual District? District { get; set; }
+        public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; } = [];
+        public virtual ICollection<IntegrationProperty> IntegrationProperties { get; set; } = [];
+        public virtual ICollection<IntegrationConnection> IntegrationConnections { get; set; } = [];
     }
 }

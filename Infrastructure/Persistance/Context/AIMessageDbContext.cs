@@ -112,8 +112,70 @@ namespace Persistance.Context
                 entity.ToTable("Integrations");
                 entity.Property(i => i.PhotoUrl).HasMaxLength(500);
             });
-            modelBuilder.Entity<IntegrationUser>().ToTable("IntegrationUsers");
-            modelBuilder.Entity<IntegrationProperty>().ToTable("IntegrationProperties");
+
+            // IntegrationUser configuration
+            modelBuilder.Entity<IntegrationUser>(entity =>
+            {
+                entity.ToTable("IntegrationUsers");
+                entity.HasKey(iu => iu.Id);
+
+                entity.Property(iu => iu.IntegrationId).IsRequired();
+                entity.Property(iu => iu.UserId).IsRequired();
+                entity.Property(iu => iu.IsBlocked).IsRequired();
+
+                entity.HasOne(iu => iu.Integration)
+                    .WithMany(i => i.IntegrationUsers)
+                    .HasForeignKey(iu => iu.IntegrationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(iu => iu.User)
+                    .WithMany(u => u.IntegrationUsers)
+                    .HasForeignKey(iu => iu.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(iu => iu.Company)
+                    .WithMany(c => c.IntegrationUsers)
+                    .HasForeignKey(iu => iu.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(iu => iu.IntegrationId)
+                    .HasDatabaseName("idx_IntegrationUsers_IntegrationId");
+
+                entity.HasIndex(iu => iu.UserId)
+                    .HasDatabaseName("idx_IntegrationUsers_UserId");
+
+                entity.HasIndex(iu => iu.CompanyId)
+                    .HasDatabaseName("idx_IntegrationUsers_CompanyId");
+            });
+
+            // IntegrationProperty configuration
+            modelBuilder.Entity<IntegrationProperty>(entity =>
+            {
+                entity.ToTable("IntegrationProperties");
+                entity.HasKey(ip => ip.Id);
+
+                entity.Property(ip => ip.IntegrationUserId).IsRequired();
+                entity.Property(ip => ip.Key).IsRequired();
+                entity.Property(ip => ip.Value).IsRequired();
+                entity.Property(ip => ip.IsBlocked).IsRequired();
+
+                entity.HasOne(ip => ip.IntegrationUser)
+                    .WithMany(iu => iu.IntegrationProperties)
+                    .HasForeignKey(ip => ip.IntegrationUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(ip => ip.Company)
+                    .WithMany(c => c.IntegrationProperties)
+                    .HasForeignKey(ip => ip.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(ip => ip.IntegrationUserId)
+                    .HasDatabaseName("idx_IntegrationProperties_IntegrationUserId");
+
+                entity.HasIndex(ip => ip.CompanyId)
+                    .HasDatabaseName("idx_IntegrationProperties_CompanyId");
+            });
+
             modelBuilder.Entity<City>().ToTable("Cities");
             modelBuilder.Entity<Country>().ToTable("Countries");
             modelBuilder.Entity<District>().ToTable("Districts");
@@ -301,11 +363,19 @@ namespace Persistance.Context
                     .HasForeignKey(c => c.ConnectionTypeId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(c => c.Company)
+                    .WithMany(c => c.IntegrationConnections)
+                    .HasForeignKey(c => c.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(c => c.IntegrationId)
                     .HasDatabaseName("idx_IntegrationConnections_IntegrationId");
 
                 entity.HasIndex(c => c.ConnectionTypeId)
                     .HasDatabaseName("idx_IntegrationConnections_ConnectionTypeId");
+
+                entity.HasIndex(c => c.CompanyId)
+                    .HasDatabaseName("idx_IntegrationConnections_CompanyId");
             });
 
             // IntegrationSocialMediaAccount configuration
@@ -1588,6 +1658,19 @@ namespace Persistance.Context
                 .HasIndex(u => u.CompanyId)
                 .HasDatabaseName("idx_Users_CompanyId");
 
+            // User -> UserType relationship (FK on Code)
+            modelBuilder.Entity<User>()
+                .Property(u => u.UserTypeCode)
+                .IsRequired()
+                .HasMaxLength(50);
+
+            modelBuilder.Entity<User>()
+                .HasOne(u => u.UserType)
+                .WithMany()
+                .HasForeignKey(u => u.UserTypeCode)
+                .HasPrincipalKey(ut => ut.Code)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // ══════════════════════════════════════════════════════════════════════════════
             // SEGMENT CONFIGURATION
             // ══════════════════════════════════════════════════════════════════════════════
@@ -1754,10 +1837,6 @@ namespace Persistance.Context
                 entity.Property(e => e.Code).IsRequired().HasMaxLength(50);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasIndex(e => e.Name)
-                    .IsUnique()
-                    .HasDatabaseName("UQ_UserTypes_Name");
 
                 entity.HasIndex(e => e.Code)
                     .IsUnique()

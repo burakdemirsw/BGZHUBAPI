@@ -28,14 +28,14 @@ namespace Persistance.Concretes.Services
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
-                query = query.Where(p => p.Name.ToLower().Contains(searchTerm));
+                query = query.Where(p => p.PromptText.ToLower().Contains(searchTerm));
             }
 
             var totalCount = await query.CountAsync();
 
             query = request.SortBy?.ToLowerInvariant() switch
             {
-                "name" => request.SortDescending ? query.OrderByDescending(p => p.Name) : query.OrderBy(p => p.Name),
+                "order" => request.SortDescending ? query.OrderByDescending(p => p.Order) : query.OrderBy(p => p.Order),
                 "createddate" => request.SortDescending ? query.OrderByDescending(p => p.CreatedDate) : query.OrderBy(p => p.CreatedDate),
                 _ => query.OrderByDescending(p => p.CreatedDate)
             };

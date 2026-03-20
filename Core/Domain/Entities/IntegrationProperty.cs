@@ -5,13 +5,14 @@ namespace Domain.Entities
 {
     public class IntegrationProperty : BaseEntity
     {
-        public Guid IntegrationId { get; set; }
-        public Guid UserId { get; set; }
+        public Guid IntegrationUserId { get; set; }
+        public Guid? CompanyId { get; set; }
         public string Key { get; set; }
         public string Value { get; set; }
         public bool IsBlocked { get; set; }
 
-        public virtual Integration Integration { get; set; }
-        public virtual User User { get; set; }
+        // Navigation
+        public virtual IntegrationUser IntegrationUser { get; set; }
+        public virtual Company? Company { get; set; }
     }
 }

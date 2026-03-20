@@ -18,9 +18,11 @@ namespace Domain.Entities
         public bool IsBlocked { get; set; }
 
         public Guid? CompanyId { get; set; }
+        public string UserTypeCode { get; set; }
 
         // Navigation
         public virtual Company? Company { get; set; }
+        public virtual UserType UserType { get; set; }
         public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; }
         public virtual ICollection<RoleUser> RoleUsers { get; set; }
         public virtual ICollection<UserCompany> UserCompanies { get; set; }

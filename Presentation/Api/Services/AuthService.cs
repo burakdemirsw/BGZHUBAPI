@@ -69,6 +69,7 @@ public class AuthService : IAuthService
     /// <summary>
     /// Yeni kullanıcı kaydı yapar, AccessToken ve RefreshToken döner.
     /// Otomatik olarak "Customer" rolü ve yeni bir şirket atanır.
+    /// UserTypeCode olarak "M" (Manager) atanır.
     /// </summary>
     public async Task<(Token token, User user)> RegisterAsync(User user, string password)
     {
@@ -81,6 +82,7 @@ public class AuthService : IAuthService
 
         user.Id = Guid.NewGuid();
         user.CompanyId = company.Id;
+        user.UserTypeCode = "M"; // Manager olarak ata
         user.PasswordHashed = HashPassword(password);
         user.Password = string.Empty;
         user.CreatedDate = DateTime.UtcNow;
