@@ -1,4 +1,5 @@
 using Application.DTOs.RequestCategory;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,13 +20,13 @@ public class RequestCategoriesController : ControllerBase
     }
 
     /// <summary>
-    /// Tüm talep kategorilerini getirir.
+    /// Talep kategorilerini sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _requestCategoryService.GetAllAsync();
-        return Ok(ApiResponse<List<RequestCategoryResponse>>.Success(data));
+        var data = await _requestCategoryService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<RequestCategoryResponse>>.Success(data));
     }
 
     /// <summary>

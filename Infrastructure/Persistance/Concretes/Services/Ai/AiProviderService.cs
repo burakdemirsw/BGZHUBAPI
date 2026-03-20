@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.AiProvider;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,32 @@ namespace Persistance.Concretes.Services
             _aiProviderRepository = aiProviderRepository;
         }
 
-        public async Task<List<AiProviderResponse>> GetAllAsync()
+        public async Task<PagedResult<AiProviderResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var providers = await _aiProviderRepository.GetAll(tracking: false).ToListAsync();
-            return providers.Select(MapToResponse).ToList();
+            var query = _aiProviderRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(p => p.ProviderName.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "providername" => request.SortDescending ? query.OrderByDescending(p => p.ProviderName) : query.OrderBy(p => p.ProviderName),
+                "createddate" => request.SortDescending ? query.OrderByDescending(p => p.CreatedDate) : query.OrderBy(p => p.CreatedDate),
+                _ => query.OrderBy(p => p.ProviderName)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(p => MapToResponse(p))
+                .ToListAsync();
+
+            return PagedResult<AiProviderResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<AiProviderResponse> GetByIdAsync(Guid id)

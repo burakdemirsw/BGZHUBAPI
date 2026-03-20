@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.AiProviderSetting;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,25 @@ namespace Persistance.Concretes.Services
             _aiProviderSettingRepository = aiProviderSettingRepository;
         }
 
-        public async Task<List<AiProviderSettingResponse>> GetAllAsync()
+        public async Task<PagedResult<AiProviderSettingResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var providerSettings = await _aiProviderSettingRepository.GetAll(tracking: false).ToListAsync();
-            return providerSettings.Select(MapToResponse).ToList();
+            var query = _aiProviderSettingRepository.GetAll(tracking: false).AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "createddate" => request.SortDescending ? query.OrderByDescending(ps => ps.CreatedDate) : query.OrderBy(ps => ps.CreatedDate),
+                _ => query.OrderByDescending(ps => ps.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(ps => MapToResponse(ps))
+                .ToListAsync();
+
+            return PagedResult<AiProviderSettingResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<AiProviderSettingResponse> GetByIdAsync(Guid id)

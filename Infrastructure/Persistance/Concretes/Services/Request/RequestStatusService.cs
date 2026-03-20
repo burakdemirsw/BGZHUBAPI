@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.RequestStatus;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,32 @@ namespace Persistance.Concretes.Services
             _requestStatusRepository = requestStatusRepository;
         }
 
-        public async Task<List<RequestStatusResponse>> GetAllAsync()
+        public async Task<PagedResult<RequestStatusResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var statuses = await _requestStatusRepository.GetAll(tracking: false).ToListAsync();
-            return statuses.Select(s => MapToResponse(s)).ToList();
+            var query = _requestStatusRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(s => s.Name.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "name" => request.SortDescending ? query.OrderByDescending(s => s.Name) : query.OrderBy(s => s.Name),
+                "createddate" => request.SortDescending ? query.OrderByDescending(s => s.CreatedDate) : query.OrderBy(s => s.CreatedDate),
+                _ => query.OrderBy(s => s.Name)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(s => MapToResponse(s))
+                .ToListAsync();
+
+            return PagedResult<RequestStatusResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<RequestStatusResponse> GetByIdAsync(Guid id)

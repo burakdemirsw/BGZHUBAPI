@@ -1,4 +1,5 @@
 using Application.DTOs.AiAssistant;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,10 +20,10 @@ public class AiAssistantsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _aiAssistantService.GetAllAsync();
-        return Ok(ApiResponse<List<AiAssistantResponse>>.Success(data));
+        var data = await _aiAssistantService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<AiAssistantResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

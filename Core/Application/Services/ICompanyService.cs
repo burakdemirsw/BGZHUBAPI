@@ -1,17 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Domain.Entities;
+using Application.DTOs.Common;
+using Application.DTOs.Company;
 
 namespace Application.Services
 {
     public interface ICompanyService
     {
-        Task<IEnumerable<Company>> GetAllAsync();
-        Task<Company?> GetByIdAsync(Guid id);
-        Task<Company?> GetByTaxNumberAsync(string taxNumber);
-        Task<Company> CreateAsync(Company entity);
-        Task<Company> UpdateAsync(Company entity);
+        Task<PagedResult<CompanyResponse>> GetPagedAsync(PaginationRequest request);
+        Task<CompanyResponse> GetByIdAsync(Guid id);
+        Task<CompanyResponse> GetByTaxNumberAsync(string taxNumber);
+        Task<CompanyResponse> CreateAsync(CreateCompanyRequest request);
+        Task UpdateAsync(Guid id, UpdateCompanyRequest request);
         Task DeleteAsync(Guid id);
     }
 }

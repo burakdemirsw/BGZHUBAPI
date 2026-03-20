@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.RequestPriority;
 
 namespace Application.Services
@@ -10,7 +11,7 @@ namespace Application.Services
     /// </summary>
     public interface IRequestPriorityService
     {
-        Task<List<RequestPriorityResponse>> GetAllAsync();
+        Task<PagedResult<RequestPriorityResponse>> GetPagedAsync(PaginationRequest request);
         Task<RequestPriorityResponse> GetByIdAsync(Guid id);
         Task<RequestPriorityResponse> CreateAsync(CreateRequestPriorityRequest request);
         Task UpdateAsync(Guid id, UpdateRequestPriorityRequest request);

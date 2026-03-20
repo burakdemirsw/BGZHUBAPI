@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
+using Application.DTOs.Company;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Persistance.Concretes.Services
@@ -18,59 +21,148 @@ namespace Persistance.Concretes.Services
             _repository = repository;
         }
 
-        public async Task<IEnumerable<Company>> GetAllAsync()
+        public async Task<PagedResult<CompanyResponse>> GetPagedAsync(PaginationRequest request)
         {
-            return await _repository.GetAll(tracking: false)
+            var query = _repository.GetAll(tracking: false)
                 .Include(c => c.Country)
                 .Include(c => c.City)
                 .Include(c => c.District)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(c =>
+                    c.Name.ToLower().Contains(searchTerm) ||
+                    (c.TaxNumber != null && c.TaxNumber.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "name" => request.SortDescending ? query.OrderByDescending(c => c.Name) : query.OrderBy(c => c.Name),
+                "createddate" => request.SortDescending ? query.OrderByDescending(c => c.CreatedDate) : query.OrderBy(c => c.CreatedDate),
+                _ => query.OrderBy(c => c.Name)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
                 .ToListAsync();
+
+            return PagedResult<CompanyResponse>.Create(
+                items.Select(c => MapToResponse(c)).ToList(),
+                request.PageNumber,
+                request.PageSize,
+                totalCount);
         }
 
-        public async Task<Company?> GetByIdAsync(Guid id)
+        public async Task<CompanyResponse> GetByIdAsync(Guid id)
         {
-            return await _repository.GetWhere(x => x.Id == id, tracking: false)
+            var entity = await _repository.GetWhere(x => x.Id == id, tracking: false)
                 .Include(c => c.Country)
                 .Include(c => c.City)
                 .Include(c => c.District)
                 .FirstOrDefaultAsync();
+
+            if (entity is null)
+                throw AppErrors.CompanyNotFound;
+
+            return MapToResponse(entity);
         }
 
-        public async Task<Company?> GetByTaxNumberAsync(string taxNumber)
+        public async Task<CompanyResponse> GetByTaxNumberAsync(string taxNumber)
         {
-            return await _repository.GetWhere(x => x.TaxNumber == taxNumber, tracking: false)
+            var entity = await _repository.GetWhere(x => x.TaxNumber == taxNumber, tracking: false)
                 .Include(c => c.Country)
                 .Include(c => c.City)
                 .Include(c => c.District)
                 .FirstOrDefaultAsync();
+
+            if (entity is null)
+                throw AppErrors.CompanyNotFound;
+
+            return MapToResponse(entity);
         }
 
-        public async Task<Company> CreateAsync(Company entity)
+        public async Task<CompanyResponse> CreateAsync(CreateCompanyRequest request)
         {
-            entity.Id = Guid.NewGuid();
-            entity.CreatedDate = DateTime.UtcNow;
-            entity.UpdatedDate = DateTime.UtcNow;
+            var entity = new Company
+            {
+                Id = Guid.NewGuid(),
+                Name = request.Name,
+                TaxNumber = request.TaxNumber,
+                TaxOffice = request.TaxOffice,
+                TradeRegisterNo = request.TradeRegisterNo,
+                MersisNo = request.MersisNo,
+                Phone = request.Phone,
+                Email = request.Email,
+                Website = request.Website,
+                LogoUrl = request.LogoUrl,
+                CountryId = request.CountryId,
+                CityId = request.CityId,
+                DistrictId = request.DistrictId,
+                Address = request.Address,
+                PostalCode = request.PostalCode,
+                IsBlocked = false,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
             await _repository.AddAsync(entity);
             await _repository.SaveChangesAsync();
-            return entity;
+
+            return MapToResponse(entity);
         }
 
-        public async Task<Company> UpdateAsync(Company entity)
+        public async Task UpdateAsync(Guid id, UpdateCompanyRequest request)
         {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.CompanyNotFound;
+
+            entity.Name = request.Name;
+            entity.TaxNumber = request.TaxNumber;
+            entity.TaxOffice = request.TaxOffice;
+            entity.TradeRegisterNo = request.TradeRegisterNo;
+            entity.MersisNo = request.MersisNo;
+            entity.Phone = request.Phone;
+            entity.Email = request.Email;
+            entity.Website = request.Website;
+            entity.LogoUrl = request.LogoUrl;
+            entity.CountryId = request.CountryId;
+            entity.CityId = request.CityId;
+            entity.DistrictId = request.DistrictId;
+            entity.Address = request.Address;
+            entity.PostalCode = request.PostalCode;
+            entity.IsBlocked = request.IsBlocked;
             entity.UpdatedDate = DateTime.UtcNow;
+
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
-            return entity;
         }
 
         public async Task DeleteAsync(Guid id)
         {
-            var entity = await _repository.GetSingleAsync(x => x.Id == id);
-            if (entity != null)
-            {
-                _repository.Remove(entity);
-                await _repository.SaveChangesAsync();
-            }
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.CompanyNotFound;
+
+            _repository.Remove(entity);
+            await _repository.SaveChangesAsync();
+        }
+
+        private static CompanyResponse MapToResponse(Company c)
+        {
+            return new CompanyResponse(
+                c.Id, c.Name, c.TaxNumber, c.TaxOffice, c.TradeRegisterNo, c.MersisNo,
+                c.Phone, c.Email, c.Website, c.LogoUrl,
+                c.CountryId, c.Country?.Name,
+                c.CityId, c.City?.Name,
+                c.DistrictId, c.District?.Name,
+                c.Address, c.PostalCode, c.IsBlocked,
+                c.CreatedDate, c.UpdatedDate);
         }
     }
 }

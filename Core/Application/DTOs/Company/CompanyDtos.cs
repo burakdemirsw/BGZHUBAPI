@@ -2,6 +2,29 @@ using System;
 
 namespace Application.DTOs.Company
 {
+    public record CompanyResponse(
+        Guid Id,
+        string Name,
+        string? TaxNumber,
+        string? TaxOffice,
+        string? TradeRegisterNo,
+        string? MersisNo,
+        string? Phone,
+        string? Email,
+        string? Website,
+        string? LogoUrl,
+        Guid? CountryId,
+        string? CountryName,
+        Guid? CityId,
+        string? CityName,
+        Guid? DistrictId,
+        string? DistrictName,
+        string? Address,
+        string? PostalCode,
+        bool IsBlocked,
+        DateTime CreatedDate,
+        DateTime UpdatedDate);
+
     public record CompanyDto(
         Guid Id,
         string Name,

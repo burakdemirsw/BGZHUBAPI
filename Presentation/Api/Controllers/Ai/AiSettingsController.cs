@@ -1,7 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using Application.DTOs.AiSetting;
+using Application.DTOs.Common;
 using Application.Services;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -22,10 +20,10 @@ public class AiSettingsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _aiSettingService.GetAllAsync();
-        return Ok(ApiResponse<List<AiSettingResponse>>.Success(data));
+        var data = await _aiSettingService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<AiSettingResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

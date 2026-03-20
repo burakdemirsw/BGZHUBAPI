@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Team;
 
 namespace Application.Services
@@ -11,7 +12,7 @@ namespace Application.Services
     public interface ITeamService
     {
         // Team
-        Task<List<TeamResponse>> GetAllTeamsAsync();
+        Task<PagedResult<TeamResponse>> GetPagedTeamsAsync(PaginationRequest request);
         Task<TeamResponse> GetTeamByIdAsync(Guid id);
         Task<List<TeamResponse>> GetTeamsByCreatorIdAsync(Guid creatorId);
         Task<TeamResponse> CreateTeamAsync(CreateTeamRequest request);
@@ -19,7 +20,7 @@ namespace Application.Services
         Task DeleteTeamAsync(Guid id);
 
         // TeamInvitation
-        Task<List<TeamInvitationResponse>> GetAllTeamInvitationsAsync();
+        Task<PagedResult<TeamInvitationResponse>> GetPagedTeamInvitationsAsync(PaginationRequest request);
         Task<TeamInvitationResponse> GetTeamInvitationByIdAsync(Guid id);
         Task<List<TeamInvitationResponse>> GetTeamInvitationsByTeamIdAsync(Guid teamId);
         Task<List<TeamInvitationResponse>> GetTeamInvitationsByInvitedUserIdAsync(Guid invitedUserId);
@@ -28,7 +29,7 @@ namespace Application.Services
         Task DeleteTeamInvitationAsync(Guid id);
 
         // TeamSetting
-        Task<List<TeamSettingResponse>> GetAllTeamSettingsAsync();
+        Task<PagedResult<TeamSettingResponse>> GetPagedTeamSettingsAsync(PaginationRequest request);
         Task<TeamSettingResponse> GetTeamSettingByIdAsync(Guid id);
         Task<List<TeamSettingResponse>> GetTeamSettingsByTeamIdAsync(Guid teamId);
         Task<TeamSettingResponse> CreateTeamSettingAsync(CreateTeamSettingRequest request);

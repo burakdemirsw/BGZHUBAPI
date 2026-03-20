@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.AiModel;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,35 @@ namespace Persistance.Concretes.Services
             _aiModelRepository = aiModelRepository;
         }
 
-        public async Task<List<AiModelResponse>> GetAllAsync()
+        public async Task<PagedResult<AiModelResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var models = await _aiModelRepository.GetAll(tracking: false).ToListAsync();
-            return models.Select(MapToResponse).ToList();
+            var query = _aiModelRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(m =>
+                    m.ModelCode.ToLower().Contains(searchTerm) ||
+                    m.ModelName.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "modelname" => request.SortDescending ? query.OrderByDescending(m => m.ModelName) : query.OrderBy(m => m.ModelName),
+                "modelcode" => request.SortDescending ? query.OrderByDescending(m => m.ModelCode) : query.OrderBy(m => m.ModelCode),
+                "createddate" => request.SortDescending ? query.OrderByDescending(m => m.CreatedDate) : query.OrderBy(m => m.CreatedDate),
+                _ => query.OrderBy(m => m.ModelName)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(m => MapToResponse(m))
+                .ToListAsync();
+
+            return PagedResult<AiModelResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<AiModelResponse> GetByIdAsync(Guid id)

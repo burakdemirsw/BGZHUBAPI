@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Ai;
+using Application.DTOs.Common;
 
 namespace Application.Services
 {
@@ -11,7 +12,7 @@ namespace Application.Services
     public interface IAiService
     {
         // AiKnowledge
-        Task<List<AiKnowledgeResponse>> GetAllKnowledgeAsync();
+        Task<PagedResult<AiKnowledgeResponse>> GetPagedKnowledgeAsync(PaginationRequest request);
         Task<AiKnowledgeResponse> GetKnowledgeByIdAsync(Guid id);
         Task<List<AiKnowledgeResponse>> GetKnowledgeByAssistantIdAsync(Guid assistantId);
         Task<AiKnowledgeResponse> CreateKnowledgeAsync(CreateAiKnowledgeRequest request);
@@ -19,7 +20,7 @@ namespace Application.Services
         Task DeleteKnowledgeAsync(Guid id);
 
         // AiMessage
-        Task<List<AiMessageResponse>> GetAllMessagesAsync();
+        Task<PagedResult<AiMessageResponse>> GetPagedMessagesAsync(PaginationRequest request);
         Task<AiMessageResponse> GetMessageByIdAsync(Guid id);
         Task<List<AiMessageResponse>> GetMessagesByConversationIdAsync(Guid conversationId);
         Task<AiMessageResponse> CreateMessageAsync(CreateAiMessageRequest request);

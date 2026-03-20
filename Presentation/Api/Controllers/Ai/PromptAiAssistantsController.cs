@@ -1,4 +1,5 @@
 using Application.DTOs.PromptAiAssistant;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,10 +20,10 @@ public class PromptAiAssistantsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _promptAiAssistantService.GetAllAsync();
-        return Ok(ApiResponse<List<PromptAiAssistantResponse>>.Success(data));
+        var data = await _promptAiAssistantService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<PromptAiAssistantResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

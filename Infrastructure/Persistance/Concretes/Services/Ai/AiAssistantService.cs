@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.AiAssistant;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,32 @@ namespace Persistance.Concretes.Services
             _aiAssistantRepository = aiAssistantRepository;
         }
 
-        public async Task<List<AiAssistantResponse>> GetAllAsync()
+        public async Task<PagedResult<AiAssistantResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var items = await _aiAssistantRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(a => MapToResponse(a)).ToList();
+            var query = _aiAssistantRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(a => a.Name.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "name" => request.SortDescending ? query.OrderByDescending(a => a.Name) : query.OrderBy(a => a.Name),
+                "createddate" => request.SortDescending ? query.OrderByDescending(a => a.CreatedDate) : query.OrderBy(a => a.CreatedDate),
+                _ => query.OrderByDescending(a => a.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(a => MapToResponse(a))
+                .ToListAsync();
+
+            return PagedResult<AiAssistantResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<AiAssistantResponse> GetByIdAsync(Guid id)

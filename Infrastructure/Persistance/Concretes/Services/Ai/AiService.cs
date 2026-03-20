@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Ai;
+using Application.DTOs.Common;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -28,10 +29,32 @@ namespace Persistance.Concretes.Services
         //  AI KNOWLEDGE
         // ══════════════════════════════════════
 
-        public async Task<List<AiKnowledgeResponse>> GetAllKnowledgeAsync()
+        public async Task<PagedResult<AiKnowledgeResponse>> GetPagedKnowledgeAsync(PaginationRequest request)
         {
-            var items = await _knowledgeRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(k => MapToKnowledgeResponse(k)).ToList();
+            var query = _knowledgeRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(k => k.Prop.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "prop" => request.SortDescending ? query.OrderByDescending(k => k.Prop) : query.OrderBy(k => k.Prop),
+                "createddate" => request.SortDescending ? query.OrderByDescending(k => k.CreatedDate) : query.OrderBy(k => k.CreatedDate),
+                _ => query.OrderByDescending(k => k.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(k => MapToKnowledgeResponse(k))
+                .ToListAsync();
+
+            return PagedResult<AiKnowledgeResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<AiKnowledgeResponse> GetKnowledgeByIdAsync(Guid id)
@@ -98,10 +121,25 @@ namespace Persistance.Concretes.Services
         //  AI MESSAGE
         // ══════════════════════════════════════
 
-        public async Task<List<AiMessageResponse>> GetAllMessagesAsync()
+        public async Task<PagedResult<AiMessageResponse>> GetPagedMessagesAsync(PaginationRequest request)
         {
-            var items = await _messageRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(m => MapToMessageResponse(m)).ToList();
+            var query = _messageRepository.GetAll(tracking: false).AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "createddate" => request.SortDescending ? query.OrderByDescending(m => m.CreatedDate) : query.OrderBy(m => m.CreatedDate),
+                _ => query.OrderByDescending(m => m.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(m => MapToMessageResponse(m))
+                .ToListAsync();
+
+            return PagedResult<AiMessageResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<AiMessageResponse> GetMessageByIdAsync(Guid id)

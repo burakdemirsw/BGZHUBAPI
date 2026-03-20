@@ -1,7 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using Application.DTOs.AiProvider;
+using Application.DTOs.Common;
 using Application.Services;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -22,10 +20,10 @@ public class AiProvidersController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _aiProviderService.GetAllAsync();
-        return Ok(ApiResponse<List<AiProviderResponse>>.Success(data));
+        var data = await _aiProviderService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<AiProviderResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

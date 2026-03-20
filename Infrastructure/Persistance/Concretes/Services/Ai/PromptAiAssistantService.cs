@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.PromptAiAssistant;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,26 @@ namespace Persistance.Concretes.Services
             _promptAiAssistantRepository = promptAiAssistantRepository;
         }
 
-        public async Task<List<PromptAiAssistantResponse>> GetAllAsync()
+        public async Task<PagedResult<PromptAiAssistantResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var items = await _promptAiAssistantRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(pa => MapToResponse(pa)).ToList();
+            var query = _promptAiAssistantRepository.GetAll(tracking: false).AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "order" => request.SortDescending ? query.OrderByDescending(pa => pa.Order) : query.OrderBy(pa => pa.Order),
+                "createddate" => request.SortDescending ? query.OrderByDescending(pa => pa.CreatedDate) : query.OrderBy(pa => pa.CreatedDate),
+                _ => query.OrderBy(pa => pa.Order)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(pa => MapToResponse(pa))
+                .ToListAsync();
+
+            return PagedResult<PromptAiAssistantResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<PromptAiAssistantResponse> GetByIdAsync(Guid id)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.UserRequest;
 using Application.DTOs.UserRequestMessage;
 
@@ -11,7 +12,7 @@ namespace Application.Services
     /// </summary>
     public interface IUserRequestService
     {
-        Task<List<UserRequestResponse>> GetAllAsync();
+        Task<PagedResult<UserRequestResponse>> GetPagedAsync(PaginationRequest request);
         Task<UserRequestResponse> GetByIdAsync(Guid id);
         Task<List<UserRequestResponse>> GetByUserIdAsync(Guid userId);
         Task<List<UserRequestResponse>> GetByAssignedUserIdAsync(Guid assignedUserId);

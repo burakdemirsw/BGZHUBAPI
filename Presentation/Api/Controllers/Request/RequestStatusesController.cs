@@ -1,4 +1,5 @@
 using Application.DTOs.RequestStatus;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,10 +20,10 @@ public class RequestStatusesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _requestStatusService.GetAllAsync();
-        return Ok(ApiResponse<List<RequestStatusResponse>>.Success(data));
+        var data = await _requestStatusService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<RequestStatusResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

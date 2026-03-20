@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.RequestCategory;
 
 namespace Application.Services
@@ -10,7 +11,7 @@ namespace Application.Services
     /// </summary>
     public interface IRequestCategoryService
     {
-        Task<List<RequestCategoryResponse>> GetAllAsync();
+        Task<PagedResult<RequestCategoryResponse>> GetPagedAsync(PaginationRequest request);
         Task<RequestCategoryResponse> GetByIdAsync(Guid id);
         Task<RequestCategoryResponse> CreateAsync(CreateRequestCategoryRequest request);
         Task UpdateAsync(Guid id, UpdateRequestCategoryRequest request);

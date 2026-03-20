@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.AiSetting;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,32 @@ namespace Persistance.Concretes.Services
             _aiSettingRepository = aiSettingRepository;
         }
 
-        public async Task<List<AiSettingResponse>> GetAllAsync()
+        public async Task<PagedResult<AiSettingResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var settings = await _aiSettingRepository.GetAll(tracking: false).ToListAsync();
-            return settings.Select(MapToResponse).ToList();
+            var query = _aiSettingRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(s => s.SettingKey.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "settingkey" => request.SortDescending ? query.OrderByDescending(s => s.SettingKey) : query.OrderBy(s => s.SettingKey),
+                "createddate" => request.SortDescending ? query.OrderByDescending(s => s.CreatedDate) : query.OrderBy(s => s.CreatedDate),
+                _ => query.OrderBy(s => s.SettingKey)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(s => MapToResponse(s))
+                .ToListAsync();
+
+            return PagedResult<AiSettingResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<AiSettingResponse> GetByIdAsync(Guid id)

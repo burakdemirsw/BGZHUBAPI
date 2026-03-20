@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.PromptAiAssistant;
 
 namespace Application.Services
 {
     public interface IPromptAiAssistantService
     {
-        Task<List<PromptAiAssistantResponse>> GetAllAsync();
+        Task<PagedResult<PromptAiAssistantResponse>> GetPagedAsync(PaginationRequest request);
         Task<PromptAiAssistantResponse> GetByIdAsync(Guid id);
         Task<List<PromptAiAssistantResponse>> GetByPromptIdAsync(Guid promptId);
         Task<List<PromptAiAssistantResponse>> GetByAiAssistantIdAsync(Guid aiAssistantId);

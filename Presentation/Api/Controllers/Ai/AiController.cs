@@ -1,4 +1,5 @@
 using Application.DTOs.Ai;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -23,10 +24,10 @@ public class AiController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("knowledge")]
-    public async Task<IActionResult> GetAllKnowledgeAsync()
+    public async Task<IActionResult> GetPagedKnowledgeAsync([FromQuery] PaginationRequest request)
     {
-        var data = await _aiService.GetAllKnowledgeAsync();
-        return Ok(ApiResponse<List<AiKnowledgeResponse>>.Success(data));
+        var data = await _aiService.GetPagedKnowledgeAsync(request);
+        return Ok(ApiResponse<PagedResult<AiKnowledgeResponse>>.Success(data));
     }
 
     [HttpGet("knowledge/{id:guid}")]
@@ -70,10 +71,10 @@ public class AiController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("messages")]
-    public async Task<IActionResult> GetAllMessagesAsync()
+    public async Task<IActionResult> GetPagedMessagesAsync([FromQuery] PaginationRequest request)
     {
-        var data = await _aiService.GetAllMessagesAsync();
-        return Ok(ApiResponse<List<AiMessageResponse>>.Success(data));
+        var data = await _aiService.GetPagedMessagesAsync(request);
+        return Ok(ApiResponse<PagedResult<AiMessageResponse>>.Success(data));
     }
 
     [HttpGet("messages/{id:guid}")]

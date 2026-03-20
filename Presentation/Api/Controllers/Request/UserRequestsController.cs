@@ -1,5 +1,6 @@
 using Application.DTOs.UserRequest;
 using Application.DTOs.UserRequestMessage;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -20,13 +21,13 @@ public class UserRequestsController : ControllerBase
     }
 
     /// <summary>
-    /// Tüm talepleri getirir.
+    /// Talepleri sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _userRequestService.GetAllAsync();
-        return Ok(ApiResponse<List<UserRequestResponse>>.Success(data));
+        var data = await _userRequestService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<UserRequestResponse>>.Success(data));
     }
 
     /// <summary>

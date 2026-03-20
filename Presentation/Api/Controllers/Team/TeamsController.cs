@@ -1,4 +1,5 @@
 using Application.DTOs.Team;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -23,10 +24,10 @@ public class TeamsController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet]
-    public async Task<IActionResult> GetAllTeamsAsync()
+    public async Task<IActionResult> GetPagedTeamsAsync([FromQuery] PaginationRequest request)
     {
-        var data = await _teamService.GetAllTeamsAsync();
-        return Ok(ApiResponse<List<TeamResponse>>.Success(data));
+        var data = await _teamService.GetPagedTeamsAsync(request);
+        return Ok(ApiResponse<PagedResult<TeamResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]
@@ -70,10 +71,10 @@ public class TeamsController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("invitations")]
-    public async Task<IActionResult> GetAllTeamInvitationsAsync()
+    public async Task<IActionResult> GetPagedTeamInvitationsAsync([FromQuery] PaginationRequest request)
     {
-        var data = await _teamService.GetAllTeamInvitationsAsync();
-        return Ok(ApiResponse<List<TeamInvitationResponse>>.Success(data));
+        var data = await _teamService.GetPagedTeamInvitationsAsync(request);
+        return Ok(ApiResponse<PagedResult<TeamInvitationResponse>>.Success(data));
     }
 
     [HttpGet("invitations/{id:guid}")]
@@ -124,10 +125,10 @@ public class TeamsController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("settings")]
-    public async Task<IActionResult> GetAllTeamSettingsAsync()
+    public async Task<IActionResult> GetPagedTeamSettingsAsync([FromQuery] PaginationRequest request)
     {
-        var data = await _teamService.GetAllTeamSettingsAsync();
-        return Ok(ApiResponse<List<TeamSettingResponse>>.Success(data));
+        var data = await _teamService.GetPagedTeamSettingsAsync(request);
+        return Ok(ApiResponse<PagedResult<TeamSettingResponse>>.Success(data));
     }
 
     [HttpGet("settings/{id:guid}")]

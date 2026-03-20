@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Team;
 using Application.Repositories;
 using Application.Services;
@@ -31,10 +32,32 @@ namespace Persistance.Concretes.Services
         //  TEAM
         // ══════════════════════════════════════
 
-        public async Task<List<TeamResponse>> GetAllTeamsAsync()
+        public async Task<PagedResult<TeamResponse>> GetPagedTeamsAsync(PaginationRequest request)
         {
-            var items = await _teamRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(t => MapToTeamResponse(t)).ToList();
+            var query = _teamRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(t => t.TeamName.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "teamname" => request.SortDescending ? query.OrderByDescending(t => t.TeamName) : query.OrderBy(t => t.TeamName),
+                "createddate" => request.SortDescending ? query.OrderByDescending(t => t.CreatedDate) : query.OrderBy(t => t.CreatedDate),
+                _ => query.OrderByDescending(t => t.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(t => MapToTeamResponse(t))
+                .ToListAsync();
+
+            return PagedResult<TeamResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<TeamResponse> GetTeamByIdAsync(Guid id)
@@ -103,10 +126,26 @@ namespace Persistance.Concretes.Services
         //  TEAM INVITATION
         // ══════════════════════════════════════
 
-        public async Task<List<TeamInvitationResponse>> GetAllTeamInvitationsAsync()
+        public async Task<PagedResult<TeamInvitationResponse>> GetPagedTeamInvitationsAsync(PaginationRequest request)
         {
-            var items = await _teamInvitationRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(ti => MapToTeamInvitationResponse(ti)).ToList();
+            var query = _teamInvitationRepository.GetAll(tracking: false).AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "createddate" => request.SortDescending ? query.OrderByDescending(ti => ti.CreatedDate) : query.OrderBy(ti => ti.CreatedDate),
+                "status" => request.SortDescending ? query.OrderByDescending(ti => ti.Status) : query.OrderBy(ti => ti.Status),
+                _ => query.OrderByDescending(ti => ti.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(ti => MapToTeamInvitationResponse(ti))
+                .ToListAsync();
+
+            return PagedResult<TeamInvitationResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<TeamInvitationResponse> GetTeamInvitationByIdAsync(Guid id)
@@ -189,10 +228,32 @@ namespace Persistance.Concretes.Services
         //  TEAM SETTING
         // ══════════════════════════════════════
 
-        public async Task<List<TeamSettingResponse>> GetAllTeamSettingsAsync()
+        public async Task<PagedResult<TeamSettingResponse>> GetPagedTeamSettingsAsync(PaginationRequest request)
         {
-            var items = await _teamSettingRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(ts => MapToTeamSettingResponse(ts)).ToList();
+            var query = _teamSettingRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(ts => ts.Prop.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "prop" => request.SortDescending ? query.OrderByDescending(ts => ts.Prop) : query.OrderBy(ts => ts.Prop),
+                "createddate" => request.SortDescending ? query.OrderByDescending(ts => ts.CreatedDate) : query.OrderBy(ts => ts.CreatedDate),
+                _ => query.OrderByDescending(ts => ts.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(ts => MapToTeamSettingResponse(ts))
+                .ToListAsync();
+
+            return PagedResult<TeamSettingResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<TeamSettingResponse> GetTeamSettingByIdAsync(Guid id)

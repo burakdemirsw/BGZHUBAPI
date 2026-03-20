@@ -1,4 +1,5 @@
 using Application.DTOs.Prompt;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,10 +20,10 @@ public class PromptsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _promptService.GetAllAsync();
-        return Ok(ApiResponse<List<PromptResponse>>.Success(data));
+        var data = await _promptService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<PromptResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

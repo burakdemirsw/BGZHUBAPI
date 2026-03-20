@@ -1,9 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using Application.DTOs.RequestPriority;
-using Application.Services;
+using Application.DTOs.Common;
 using Api.Common.Models;
+using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,10 +20,10 @@ public class RequestPrioritiesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _requestPriorityService.GetAllAsync();
-        return Ok(ApiResponse<List<RequestPriorityResponse>>.Success(data));
+        var data = await _requestPriorityService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<RequestPriorityResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

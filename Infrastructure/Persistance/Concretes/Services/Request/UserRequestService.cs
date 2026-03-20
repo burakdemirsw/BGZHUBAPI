@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.UserRequest;
 using Application.DTOs.UserRequestMessage;
 using Application.Repositories;
@@ -32,19 +33,45 @@ namespace Persistance.Concretes.Services
         // UserRequest CRUD
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<List<UserRequestResponse>> GetAllAsync()
+        public async Task<PagedResult<UserRequestResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var requests = await _userRequestRepository
-                .GetAll(tracking: false)
+            var query = _userRequestRepository.GetAll(tracking: false)
                 .Include(r => r.Category)
                 .Include(r => r.Status)
                 .Include(r => r.Priority)
                 .Include(r => r.User)
                 .Include(r => r.AssignedUser)
-                .OrderByDescending(r => r.CreatedDate)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(r =>
+                    r.Subject.ToLower().Contains(searchTerm) ||
+                    (r.Description != null && r.Description.ToLower().Contains(searchTerm)) ||
+                    r.RequestNo.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "subject" => request.SortDescending ? query.OrderByDescending(r => r.Subject) : query.OrderBy(r => r.Subject),
+                "requestno" => request.SortDescending ? query.OrderByDescending(r => r.RequestNo) : query.OrderBy(r => r.RequestNo),
+                "createddate" => request.SortDescending ? query.OrderByDescending(r => r.CreatedDate) : query.OrderBy(r => r.CreatedDate),
+                _ => query.OrderByDescending(r => r.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
                 .ToListAsync();
 
-            return requests.Select(r => MapToResponse(r)).ToList();
+            return PagedResult<UserRequestResponse>.Create(
+                items.Select(r => MapToResponse(r)).ToList(),
+                request.PageNumber,
+                request.PageSize,
+                totalCount);
         }
 
         public async Task<UserRequestResponse> GetByIdAsync(Guid id)
