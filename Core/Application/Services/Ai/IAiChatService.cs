@@ -60,6 +60,9 @@ namespace Application.Services
         string? ItemCode = null,
         string? Barcode = null,
         string? Name = null,
+        string? Color = null,
+        string? Size = null,
+        string? ProductUrl = null,
         int MaxResults = 10
     );
 

@@ -1240,6 +1240,7 @@ namespace Persistance.Context
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.ProductId).IsRequired();
+                entity.Property(e => e.CompanyId).IsRequired();
 
                 entity.Property(e => e.QdrantPointId).IsRequired();
 
@@ -1261,10 +1262,20 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.ProductId)
                     .OnDelete(DeleteBehavior.Cascade);
 
+                // Relationship with Company
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 // Unique constraint on ProductId
                 entity.HasIndex(e => e.ProductId)
                     .IsUnique()
                     .HasDatabaseName("UQ_ProductEmbeddings_ProductId");
+
+                // Index on CompanyId for filtering
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("IDX_ProductEmbeddings_CompanyId");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

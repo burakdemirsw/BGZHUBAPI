@@ -86,6 +86,7 @@ namespace Persistance.Concretes.Services
                     {
                         Id = Guid.NewGuid(),
                         ProductId = productId,
+                        CompanyId = product.CompanyId ?? Guid.Empty,
                         QdrantPointId = pointId,
                         EmbeddingDimension = _embeddingService.EmbeddingDimension,
                         ModelVersion = _embeddingService.ModelVersion,
@@ -186,6 +187,7 @@ namespace Persistance.Concretes.Services
                             {
                                 Id = Guid.NewGuid(),
                                 ProductId = product.Id,
+                                CompanyId = product.CompanyId ?? Guid.Empty,
                                 QdrantPointId = pointId,
                                 EmbeddingDimension = _embeddingService.EmbeddingDimension,
                                 ModelVersion = _embeddingService.ModelVersion,

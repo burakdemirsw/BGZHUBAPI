@@ -12,6 +12,12 @@ namespace Domain.Entities
         public virtual Product Product { get; set; } = null!;
 
         /// <summary>
+        /// Hangi şirkete ait?
+        /// </summary>
+        public Guid CompanyId { get; set; }
+        public virtual Company? Company { get; set; }
+
+        /// <summary>
         /// Qdrant'taki point ID.
         /// </summary>
         public Guid QdrantPointId { get; set; }

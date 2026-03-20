@@ -230,7 +230,10 @@ namespace Persistance.Concretes.Services
             // Validation: En az bir kriter gerekli
             if (string.IsNullOrWhiteSpace(request.ItemCode) &&
                 string.IsNullOrWhiteSpace(request.Barcode) &&
-                string.IsNullOrWhiteSpace(request.Name))
+                string.IsNullOrWhiteSpace(request.Name) &&
+                string.IsNullOrWhiteSpace(request.Color) &&
+                string.IsNullOrWhiteSpace(request.Size) &&
+                string.IsNullOrWhiteSpace(request.ProductUrl))
             {
                 throw AppErrors.ProductSearchCriteriaRequired;
             }
@@ -258,7 +261,28 @@ namespace Persistance.Concretes.Services
                     var searchTerm = request.Name.ToLowerInvariant();
                     query = query.Where(p => p.Name.ToLower().Contains(searchTerm));
                 }
-                //stoklu stoksuz hepsini çek
+
+                // Color ile LIKE (contains)
+                if (!string.IsNullOrWhiteSpace(request.Color))
+                {
+                    var colorTerm = request.Color.ToLowerInvariant();
+                    query = query.Where(p => p.Color != null && p.Color.ToLower().Contains(colorTerm));
+                }
+
+                // Size ile exact match
+                if (!string.IsNullOrWhiteSpace(request.Size))
+                {
+                    query = query.Where(p => p.Size == request.Size);
+                }
+
+                // ProductUrl ile LIKE (contains)
+                if (!string.IsNullOrWhiteSpace(request.ProductUrl))
+                {
+                    var urlTerm = request.ProductUrl.ToLowerInvariant();
+                    query = query.Where(p => p.ProductUrl != null && p.ProductUrl.ToLower().Contains(urlTerm));
+                }
+
+                // Stoklu stoksuz hepsini çek
 
                 var products = await query 
                     .Take(request.MaxResults)
@@ -282,8 +306,8 @@ namespace Persistance.Concretes.Services
                     .ToListAsync();
 
                 _logger.LogInformation(
-                    "Ürün araması tamamlandı: CompanyId={CompanyId}, ItemCode={ItemCode}, Barcode={Barcode}, Name={Name}, Sonuç={Count}",
-                    request.CompanyId, request.ItemCode, request.Barcode, request.Name, products.Count);
+                    "Ürün araması tamamlandı: CompanyId={CompanyId}, ItemCode={ItemCode}, Barcode={Barcode}, Name={Name}, Color={Color}, Size={Size}, ProductUrl={ProductUrl}, Sonuç={Count}",
+                    request.CompanyId, request.ItemCode, request.Barcode, request.Name, request.Color, request.Size, request.ProductUrl, products.Count);
 
                 return new ProductSearchResult(true, null, products);
             }
@@ -427,6 +451,9 @@ namespace Persistance.Concretes.Services
                     ItemCode: args?.ItemCode,
                     Barcode: args?.Barcode,
                     Name: args?.Name,
+                    Color: args?.Color,
+                    Size: args?.Size,
+                    ProductUrl: args?.ProductUrl,
                     MaxResults: args?.MaxResults ?? 10
                 );
 
@@ -459,7 +486,7 @@ namespace Persistance.Concretes.Services
                     Function = new OpenAiFunction
                     {
                         Name = ProductSearchToolName,
-                        Description = "Ürün kataloğunda arama yapar. ItemCode veya Barcode ile birebir eşleşme, Name ile içerik araması yapılır. En az bir arama kriteri gereklidir.",
+                        Description = "Ürün kataloğunda arama yapar. ItemCode veya Barcode ile birebir eşleşme, Name, Color ve ProductUrl ile içerik araması, Size ile tam eşleşme yapılır. En az bir arama kriteri gereklidir.",
                         Parameters = new OpenAiFunctionParameters
                         {
                             Type = "object",
@@ -479,6 +506,21 @@ namespace Persistance.Concretes.Services
                                 {
                                     Type = "string",
                                     Description = "Ürün adı (içerik araması - LIKE)"
+                                },
+                                ["color"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "string",
+                                    Description = "Ürün rengi (içerik araması - LIKE). Örn: Kırmızı, Mavi, Siyah"
+                                },
+                                ["size"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "string",
+                                    Description = "Ürün bedeni (tam eşleşme). Örn: S, M, L, XL, 38, 40, 42"
+                                },
+                                ["product_url"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "string",
+                                    Description = "Ürün URL'i (içerik araması - LIKE). Müşteri link paylaştığında kullanılır."
                                 },
                                 ["max_results"] = new OpenAiPropertyDefinition
                                 {
@@ -546,6 +588,9 @@ namespace Persistance.Concretes.Services
             public string? ItemCode { get; set; }
             public string? Barcode { get; set; }
             public string? Name { get; set; }
+            public string? Color { get; set; }
+            public string? Size { get; set; }
+            public string? ProductUrl { get; set; }
             public int? MaxResults { get; set; }
         }
 
