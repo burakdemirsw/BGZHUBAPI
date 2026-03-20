@@ -61,97 +61,67 @@ namespace Application.DTOs.Order
         bool IsBlocked);
 
     // ══════════════════════════════════════════════════════════════════════════════
-    // CART DTOs
-    // ══════════════════════════════════════════════════════════════════════════════
-
-    public record CartDto(
-        Guid Id,
-        Guid UserId,
-        Guid? CustomerId,
-        string CurrencyCode,
-        List<CartItemDto> Items,
-        decimal TotalAmount);
-
-    public record CreateCartRequest(
-        Guid UserId,
-        Guid? CustomerId,
-        string CurrencyCode = "TRY");
-
-    public record CartItemDto(
-        Guid Id,
-        Guid ProductId,
-        string? ProductName,
-        string? ProductImageUrl,
-        int Quantity,
-        decimal UnitPrice,
-        decimal TotalPrice);
-
-    public record AddCartItemRequest(
-        Guid CartId,
-        Guid ProductId,
-        int Quantity,
-        decimal UnitPrice);
-
-    public record UpdateCartItemRequest(
-        int Quantity);
-
-    // ══════════════════════════════════════════════════════════════════════════════
     // ORDER DTOs
     // ══════════════════════════════════════════════════════════════════════════════
 
     public record OrderDto(
         Guid Id,
-        string OrderNo,
+        Guid IntegrationId,
+        Guid CompanyId,
         Guid UserId,
-        Guid? CustomerId,
+        Guid CustomerId,
         string? CustomerName,
         Guid OrderStatusId,
         string? OrderStatusName,
-        Guid PaymentTypeId,
+        Guid? PaymentTypeId,
         string? PaymentTypeName,
-        Guid AddressId,
+        Guid? AddressId,
+        string? IntegrationOrderNo,
+        string? IntegrationOrderId,
+        DateOnly OrderDate,
+        TimeOnly OrderTime,
+        string? Description,
         string CurrencyCode,
-        decimal SubTotal,
-        decimal DiscountTotal,
-        decimal TaxTotal,
-        decimal ShippingTotal,
-        decimal GrandTotal,
-        string? Note,
         bool IsCompleted,
-        DateTime OrderDate,
-        DateTime? ShippingDate,
-        DateTime? DeliveryDate,
+        bool IsCancel,
+        bool IsCreatedByAgent,
         List<OrderItemDto>? Items);
 
     public record OrderListDto(
         Guid Id,
-        string OrderNo,
+        string? IntegrationOrderNo,
         string? CustomerName,
         string? OrderStatusName,
-        decimal GrandTotal,
         string CurrencyCode,
         bool IsCompleted,
-        DateTime OrderDate,
+        bool IsCancel,
+        DateOnly OrderDate,
         int ItemCount);
 
     public record CreateOrderRequest(
+        Guid IntegrationId,
+        Guid CompanyId,
         Guid UserId,
-        Guid? CustomerId,
-        Guid? CartId,
+        Guid CustomerId,
         Guid OrderStatusId,
-        Guid PaymentTypeId,
-        Guid AddressId,
-        string CurrencyCode,
-        decimal ShippingTotal,
-        string? Note,
-        List<CreateOrderItemRequest> Items);
+        Guid? PaymentTypeId,
+        Guid? AddressId,
+        string? IntegrationOrderNo,
+        string? IntegrationOrderId,
+        DateOnly OrderDate,
+        TimeOnly OrderTime,
+        string? Description,
+        string CurrencyCode = "TRY",
+        bool IsCreatedByAgent = false,
+        List<CreateOrderItemRequest>? Items = null);
 
     public record UpdateOrderRequest(
         Guid OrderStatusId,
-        string? Note,
-        DateTime? ShippingDate,
-        DateTime? DeliveryDate,
-        bool IsCompleted);
+        Guid? PaymentTypeId,
+        Guid? AddressId,
+        string? Description,
+        bool IsCompleted,
+        bool IsCancel);
 
     // ══════════════════════════════════════════════════════════════════════════════
     // ORDER ITEM DTOs

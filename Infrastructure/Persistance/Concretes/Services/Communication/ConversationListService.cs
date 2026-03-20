@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.ConversationListDescription;
 using Application.DTOs.ConversationList;
 using Application.Repositories;
@@ -27,10 +28,29 @@ namespace Persistance.Concretes.Services
 
         #region Liste Tanımları (ConversationListDescription)
 
-        public async Task<List<ConversationListDescriptionResponse>> GetAllListDescriptionsAsync()
+        public async Task<PagedResult<ConversationListDescriptionResponse>> GetListDescriptionsPagedAsync(PaginationRequest request)
         {
-            var items = await _listDescriptionRepository
-                .GetAll(tracking: false)
+            var query = _listDescriptionRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(ld => ld.Name.ToLower().Contains(searchTerm) ||
+                    (ld.Description != null && ld.Description.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "name" => request.SortDescending ? query.OrderByDescending(ld => ld.Name) : query.OrderBy(ld => ld.Name),
+                "createddate" => request.SortDescending ? query.OrderByDescending(ld => ld.CreatedDate) : query.OrderBy(ld => ld.CreatedDate),
+                _ => query.OrderBy(ld => ld.Name)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
                 .ToListAsync();
 
             var result = new List<ConversationListDescriptionResponse>();
@@ -42,7 +62,7 @@ namespace Persistance.Concretes.Services
                 result.Add(MapToDescriptionResponse(item, conversationCount));
             }
 
-            return result;
+            return PagedResult<ConversationListDescriptionResponse>.Create(result, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<ConversationListDescriptionResponse> GetListDescriptionByIdAsync(Guid id)

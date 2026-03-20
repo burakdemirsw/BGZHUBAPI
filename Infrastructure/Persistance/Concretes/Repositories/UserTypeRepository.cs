@@ -4,9 +4,9 @@ using Persistance.Context;
 
 namespace Persistance.Concretes.Repositories
 {
-    public class CartRepository : Repository<Cart>, ICartRepository
+    public class UserTypeRepository : Repository<UserType>, IUserTypeRepository
     {
-        public CartRepository(AIMessageDbContext context) : base(context)
+        public UserTypeRepository(AIMessageDbContext context) : base(context)
         {
         }
     }

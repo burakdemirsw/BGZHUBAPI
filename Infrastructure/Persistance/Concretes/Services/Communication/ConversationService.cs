@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Chat;
+using Application.DTOs.Common;
 using Application.DTOs.Customer;
 using Application.Repositories;
 using Application.Services;
@@ -34,10 +35,26 @@ namespace Persistance.Concretes.Services
             _conversationNoteRepository = conversationNoteRepository;
         }
 
-        public async Task<List<ConversationResponse>> GetAllAsync()
+        public async Task<PagedResult<ConversationResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var items = await _conversationRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(MapToResponse).ToList();
+            var query = _conversationRepository.GetAll(tracking: false).AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "createddate" => request.SortDescending ? query.OrderByDescending(c => c.CreatedDate) : query.OrderBy(c => c.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(c => c.UpdatedDate) : query.OrderBy(c => c.UpdatedDate),
+                _ => query.OrderByDescending(c => c.UpdatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(c => MapToResponse(c))
+                .ToListAsync();
+
+            return PagedResult<ConversationResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<ConversationResponse> GetByIdAsync(Guid id)

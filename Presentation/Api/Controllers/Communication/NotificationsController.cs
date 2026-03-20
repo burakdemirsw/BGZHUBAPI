@@ -1,5 +1,6 @@
 using Application.DTOs.Notification;
 using Application.DTOs.NotificationUser;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -24,13 +25,13 @@ public class NotificationsController : ControllerBase
     // ══════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Tüm bildirimleri getirir.
+    /// Bildirimleri sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _notificationService.GetAllAsync();
-        return Ok(ApiResponse<List<NotificationResponse>>.Success(data));
+        var data = await _notificationService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<NotificationResponse>>.Success(data));
     }
 
     /// <summary>

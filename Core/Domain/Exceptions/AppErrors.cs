@@ -175,5 +175,10 @@ namespace Domain.Exceptions
         public static AppException ShortcutNotFound => new("SHORTCUT_002", "Kısayol bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ShortcutShortCodeAlreadyExists => new("SHORTCUT_003", "Bu kısa kod zaten kullanılıyor.", (int)HttpStatusCode.Conflict);
         public static AppException ShortcutTypeNameAlreadyExists => new("SHORTCUT_004", "Bu isimde bir kısayol tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
+
+        // ── UserType ──
+        public static AppException UserTypeNotFound => new("USERTYPE_001", "Kullanıcı tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException UserTypeCodeAlreadyExists => new("USERTYPE_002", "Bu kodda bir kullanıcı tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException UserTypeNameAlreadyExists => new("USERTYPE_003", "Bu isimde bir kullanıcı tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Segment;
 using Application.Repositories;
 using Application.Services;
@@ -22,6 +23,29 @@ namespace Persistance.Concretes.Services
         {
             _conversationSegmentRepository = conversationSegmentRepository;
             _segmentRepository = segmentRepository;
+        }
+
+        public async Task<PagedResult<ConversationSegmentResponse>> GetPagedAsync(PaginationRequest request)
+        {
+            var query = _conversationSegmentRepository.GetAll(tracking: false)
+                .Include(cs => cs.Segment)
+                .AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "createddate" => request.SortDescending ? query.OrderByDescending(cs => cs.CreatedDate) : query.OrderBy(cs => cs.CreatedDate),
+                _ => query.OrderByDescending(cs => cs.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(cs => MapToResponse(cs))
+                .ToListAsync();
+
+            return PagedResult<ConversationSegmentResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<List<ConversationSegmentResponse>> GetByConversationIdAsync(Guid conversationId)

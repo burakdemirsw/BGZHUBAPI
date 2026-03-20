@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Segment;
 using Application.Repositories;
 using Application.Services;
@@ -24,10 +25,29 @@ namespace Persistance.Concretes.Services
             _conversationSegmentRepository = conversationSegmentRepository;
         }
 
-        public async Task<List<SegmentResponse>> GetAllAsync()
+        public async Task<PagedResult<SegmentResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var items = await _segmentRepository
-                .GetAll(tracking: false)
+            var query = _segmentRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(s => s.Name.ToLower().Contains(searchTerm) ||
+                    (s.Description != null && s.Description.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "name" => request.SortDescending ? query.OrderByDescending(s => s.Name) : query.OrderBy(s => s.Name),
+                "createddate" => request.SortDescending ? query.OrderByDescending(s => s.CreatedDate) : query.OrderBy(s => s.CreatedDate),
+                _ => query.OrderBy(s => s.Name)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
                 .ToListAsync();
 
             var result = new List<SegmentResponse>();
@@ -39,7 +59,7 @@ namespace Persistance.Concretes.Services
                 result.Add(MapToResponse(item, conversationCount));
             }
 
-            return result;
+            return PagedResult<SegmentResponse>.Create(result, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<SegmentResponse> GetByIdAsync(Guid id)

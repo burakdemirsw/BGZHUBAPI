@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Tag;
 
 namespace Application.Services
 {
     public interface ITagService
     {
-        Task<List<TagResponse>> GetAllAsync();
+        Task<PagedResult<TagResponse>> GetPagedAsync(PaginationRequest request);
         Task<TagResponse> GetByIdAsync(Guid id);
         Task<List<TagResponse>> GetByUserIdAsync(Guid userId);
         Task<TagResponse> CreateAsync(CreateTagRequest request);

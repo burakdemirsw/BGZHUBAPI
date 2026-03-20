@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.SocialMedia;
 using Application.Repositories;
 using Application.Services;
@@ -31,10 +32,36 @@ namespace Persistance.Concretes.Services
         //  SOCIAL MEDIA ACCOUNT
         // ══════════════════════════════════════
 
-        public async Task<List<SocialMediaAccountResponse>> GetAllAccountsAsync()
+        public async Task<PagedResult<SocialMediaAccountResponse>> GetAccountsPagedAsync(PaginationRequest request)
         {
-            var items = await _accountRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(a => MapToAccountResponse(a)).ToList();
+            var query = _accountRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(a => a.Name.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "name" => request.SortDescending
+                    ? query.OrderByDescending(a => a.Name)
+                    : query.OrderBy(a => a.Name),
+                "createddate" => request.SortDescending
+                    ? query.OrderByDescending(a => a.CreatedDate)
+                    : query.OrderBy(a => a.CreatedDate),
+                _ => query.OrderBy(a => a.Name)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(a => MapToAccountResponse(a))
+                .ToListAsync();
+
+            return PagedResult<SocialMediaAccountResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<SocialMediaAccountResponse> GetAccountByIdAsync(Guid id)
@@ -99,10 +126,38 @@ namespace Persistance.Concretes.Services
         //  SOCIAL MEDIA ACCOUNT PROPERTY (UserSocialMediaAccountProperty)
         // ══════════════════════════════════════
 
-        public async Task<List<SocialMediaAccountPropertyResponse>> GetAllPropertiesAsync()
+        public async Task<PagedResult<SocialMediaAccountPropertyResponse>> GetPropertiesPagedAsync(PaginationRequest request)
         {
-            var items = await _propertyRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(p => MapToPropertyResponse(p)).ToList();
+            var query = _propertyRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(p => 
+                    p.Key.ToLower().Contains(searchTerm) || 
+                    p.Value.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "key" => request.SortDescending
+                    ? query.OrderByDescending(p => p.Key)
+                    : query.OrderBy(p => p.Key),
+                "createddate" => request.SortDescending
+                    ? query.OrderByDescending(p => p.CreatedDate)
+                    : query.OrderBy(p => p.CreatedDate),
+                _ => query.OrderBy(p => p.Key)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(p => MapToPropertyResponse(p))
+                .ToListAsync();
+
+            return PagedResult<SocialMediaAccountPropertyResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<SocialMediaAccountPropertyResponse> GetPropertyByIdAsync(Guid id)
@@ -191,10 +246,27 @@ namespace Persistance.Concretes.Services
         //  USER SOCIAL MEDIA ACCOUNT
         // ======================================
 
-        public async Task<List<UserSocialMediaAccountResponse>> GetAllUserAccountsAsync()
+        public async Task<PagedResult<UserSocialMediaAccountResponse>> GetUserAccountsPagedAsync(PaginationRequest request)
         {
-            var items = await _userAccountRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(u => MapToUserAccountResponse(u)).ToList();
+            var query = _userAccountRepository.GetAll(tracking: false).AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "createddate" => request.SortDescending
+                    ? query.OrderByDescending(u => u.CreatedDate)
+                    : query.OrderBy(u => u.CreatedDate),
+                _ => query.OrderByDescending(u => u.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(u => MapToUserAccountResponse(u))
+                .ToListAsync();
+
+            return PagedResult<UserSocialMediaAccountResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<UserSocialMediaAccountResponse> GetUserAccountByIdAsync(Guid id)

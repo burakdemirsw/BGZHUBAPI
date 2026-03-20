@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.IntegrationConnectionType;
 using Application.Repositories;
 using Application.Services;
@@ -24,6 +25,46 @@ namespace Persistance.Concretes.Services
         {
             var items = await _repository.GetAll(tracking: false).ToListAsync();
             return items.Select(t => MapToResponse(t)).ToList();
+        }
+
+        public async Task<PagedResult<IntegrationConnectionTypeResponse>> GetPagedAsync(PaginationRequest request)
+        {
+            var query = _repository.GetAll(tracking: false).AsQueryable();
+
+            // Arama filtresi
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(t =>
+                    t.ConnectionTypeCode.ToLower().Contains(searchTerm) ||
+                    t.Name.ToLower().Contains(searchTerm) ||
+                    (t.Description != null && t.Description.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            // Sıralama
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "code" => request.SortDescending
+                    ? query.OrderByDescending(t => t.ConnectionTypeCode)
+                    : query.OrderBy(t => t.ConnectionTypeCode),
+                "name" => request.SortDescending
+                    ? query.OrderByDescending(t => t.Name)
+                    : query.OrderBy(t => t.Name),
+                "createddate" => request.SortDescending
+                    ? query.OrderByDescending(t => t.CreatedDate)
+                    : query.OrderBy(t => t.CreatedDate),
+                _ => query.OrderBy(t => t.Name)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(t => MapToResponse(t))
+                .ToListAsync();
+
+            return PagedResult<IntegrationConnectionTypeResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<IntegrationConnectionTypeResponse> GetByIdAsync(Guid id)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.ConversationTag;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,25 @@ namespace Persistance.Concretes.Services
             _repository = repository;
         }
 
-        public async Task<List<ConversationTagResponse>> GetAllAsync()
+        public async Task<PagedResult<ConversationTagResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var items = await _repository.GetAll(tracking: false).ToListAsync();
-            return items.Select(x => MapToResponse(x)).ToList();
+            var query = _repository.GetAll(tracking: false).AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "createddate" => request.SortDescending ? query.OrderByDescending(ct => ct.CreatedDate) : query.OrderBy(ct => ct.CreatedDate),
+                _ => query.OrderByDescending(ct => ct.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(x => MapToResponse(x))
+                .ToListAsync();
+
+            return PagedResult<ConversationTagResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<ConversationTagResponse> GetByIdAsync(Guid id)

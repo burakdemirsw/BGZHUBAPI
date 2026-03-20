@@ -1,4 +1,5 @@
 using Application.DTOs.Customer;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,13 +20,13 @@ public class CustomersController : ControllerBase
     }
 
     /// <summary>
-    /// Tüm müşterileri getirir.
+    /// Müşterileri sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _customerService.GetAllAsync();
-        return Ok(ApiResponse<List<CustomerResponse>>.Success(data));
+        var data = await _customerService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<CustomerResponse>>.Success(data));
     }
 
     /// <summary>

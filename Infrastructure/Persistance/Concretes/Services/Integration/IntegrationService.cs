@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Integration;
 using Application.Repositories;
 using Application.Services;
@@ -35,6 +36,58 @@ namespace Persistance.Concretes.Services
         {
             var items = await _integrationRepository.GetAll(tracking: false).ToListAsync();
             return items.Select(a => MapToIntegrationResponse(a)).ToList();
+        }
+
+        public async Task<PagedResult<IntegrationDetailResponse>> GetIntegrationsPagedAsync(PaginationRequest request)
+        {
+            var query = _integrationRepository.GetAll(tracking: false)
+                .Include(i => i.IntegrationType)
+                .AsQueryable();
+
+            // Arama filtresi (integration açıklaması veya type adı)
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(i =>
+                    i.IntegrationDescription.ToLower().Contains(searchTerm) ||
+                    (i.IntegrationType != null && i.IntegrationType.Name.ToLower().Contains(searchTerm)) ||
+                    (i.IntegrationType != null && i.IntegrationType.IntegrationTypeCode.ToLower().Contains(searchTerm)));
+            }
+
+            // Toplam kayıt sayısı
+            var totalCount = await query.CountAsync();
+
+            // Sıralama
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "description" => request.SortDescending
+                    ? query.OrderByDescending(i => i.IntegrationDescription)
+                    : query.OrderBy(i => i.IntegrationDescription),
+                "type" => request.SortDescending
+                    ? query.OrderByDescending(i => i.IntegrationType != null ? i.IntegrationType.Name : "")
+                    : query.OrderBy(i => i.IntegrationType != null ? i.IntegrationType.Name : ""),
+                "createddate" => request.SortDescending
+                    ? query.OrderByDescending(i => i.CreatedDate)
+                    : query.OrderBy(i => i.CreatedDate),
+                _ => query.OrderByDescending(i => i.CreatedDate)
+            };
+
+            // Sayfalama
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(i => new IntegrationDetailResponse(
+                    i.Id,
+                    i.IntegrationDescription,
+                    i.PhotoUrl,
+                    i.IntegrationTypeId,
+                    i.IntegrationType != null ? i.IntegrationType.IntegrationTypeCode : null,
+                    i.IntegrationType != null ? i.IntegrationType.Name : null,
+                    i.CreatedDate,
+                    i.UpdatedDate))
+                .ToListAsync();
+
+            return PagedResult<IntegrationDetailResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<IntegrationResponse> GetIntegrationByIdAsync(Guid id)
@@ -97,6 +150,66 @@ namespace Persistance.Concretes.Services
         {
             var items = await _integrationUserRepository.GetAll(tracking: false).ToListAsync();
             return items.Select(au => MapToIntegrationUserResponse(au)).ToList();
+        }
+
+        public async Task<PagedResult<IntegrationUserDetailResponse>> GetIntegrationUsersPagedAsync(PaginationRequest request)
+        {
+            var query = _integrationUserRepository.GetAll(tracking: false)
+                .Include(au => au.User)
+                .Include(au => au.Integration)
+                .AsQueryable();
+
+            // Arama filtresi (kullanıcı adı, soyadı, email veya integration açıklaması)
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(au =>
+                    (au.User != null && au.User.Name != null && au.User.Name.ToLower().Contains(searchTerm)) ||
+                    (au.User != null && au.User.LastName != null && au.User.LastName.ToLower().Contains(searchTerm)) ||
+                    (au.User != null && au.User.Email != null && au.User.Email.ToLower().Contains(searchTerm)) ||
+                    (au.Integration != null && au.Integration.IntegrationDescription.ToLower().Contains(searchTerm)));
+            }
+
+            // Toplam kayıt sayısı
+            var totalCount = await query.CountAsync();
+
+            // Sıralama
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "username" => request.SortDescending
+                    ? query.OrderByDescending(au => au.User != null ? au.User.Name : "")
+                    : query.OrderBy(au => au.User != null ? au.User.Name : ""),
+                "email" => request.SortDescending
+                    ? query.OrderByDescending(au => au.User != null ? au.User.Email : "")
+                    : query.OrderBy(au => au.User != null ? au.User.Email : ""),
+                "integration" => request.SortDescending
+                    ? query.OrderByDescending(au => au.Integration != null ? au.Integration.IntegrationDescription : "")
+                    : query.OrderBy(au => au.Integration != null ? au.Integration.IntegrationDescription : ""),
+                "createddate" => request.SortDescending
+                    ? query.OrderByDescending(au => au.CreatedDate)
+                    : query.OrderBy(au => au.CreatedDate),
+                _ => query.OrderByDescending(au => au.CreatedDate)
+            };
+
+            // Sayfalama
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(au => new IntegrationUserDetailResponse(
+                    au.Id,
+                    au.IntegrationId,
+                    au.Integration != null ? au.Integration.IntegrationDescription : null,
+                    au.Integration != null ? au.Integration.PhotoUrl : null,
+                    au.UserId,
+                    au.User != null ? au.User.Name : null,
+                    au.User != null ? au.User.LastName : null,
+                    au.User != null ? au.User.Email : null,
+                    au.IsBlocked,
+                    au.CreatedDate,
+                    au.UpdatedDate))
+                .ToListAsync();
+
+            return PagedResult<IntegrationUserDetailResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<IntegrationUserResponse> GetIntegrationUserByIdAsync(Guid id)

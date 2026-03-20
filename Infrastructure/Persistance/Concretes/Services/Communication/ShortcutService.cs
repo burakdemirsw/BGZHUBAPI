@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Shortcut;
 using Application.Repositories;
 using Application.Services;
@@ -28,10 +29,32 @@ namespace Persistance.Concretes.Services
         //  SHORTCUT TYPE
         // ══════════════════════════════════════
 
-        public async Task<List<ShortcutTypeResponse>> GetAllShortcutTypesAsync()
+        public async Task<PagedResult<ShortcutTypeResponse>> GetShortcutTypesPagedAsync(PaginationRequest request)
         {
-            var items = await _shortcutTypeRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(MapToShortcutTypeResponse).ToList();
+            var query = _shortcutTypeRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(st => st.Name.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "name" => request.SortDescending ? query.OrderByDescending(st => st.Name) : query.OrderBy(st => st.Name),
+                "createddate" => request.SortDescending ? query.OrderByDescending(st => st.CreatedDate) : query.OrderBy(st => st.CreatedDate),
+                _ => query.OrderBy(st => st.Name)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(x => MapToShortcutTypeResponse(x))
+                .ToListAsync();
+
+            return PagedResult<ShortcutTypeResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<ShortcutTypeResponse> GetShortcutTypeByIdAsync(Guid id)
@@ -109,13 +132,36 @@ namespace Persistance.Concretes.Services
         //  SHORTCUT
         // ══════════════════════════════════════
 
-        public async Task<List<ShortcutResponse>> GetAllShortcutsAsync()
+        public async Task<PagedResult<ShortcutResponse>> GetShortcutsPagedAsync(PaginationRequest request)
         {
-            var items = await _shortcutRepository
-                .GetAll(tracking: false)
+            var query = _shortcutRepository.GetAll(tracking: false)
                 .Include(x => x.ShortcutType)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(s => 
+                    s.ShortCode.ToLower().Contains(searchTerm) ||
+                    s.Content.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "shortcode" => request.SortDescending ? query.OrderByDescending(s => s.ShortCode) : query.OrderBy(s => s.ShortCode),
+                "createddate" => request.SortDescending ? query.OrderByDescending(s => s.CreatedDate) : query.OrderBy(s => s.CreatedDate),
+                _ => query.OrderBy(s => s.ShortCode)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(x => MapToShortcutResponse(x))
                 .ToListAsync();
-            return items.Select(MapToShortcutResponse).ToList();
+
+            return PagedResult<ShortcutResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<ShortcutResponse> GetShortcutByIdAsync(Guid id)

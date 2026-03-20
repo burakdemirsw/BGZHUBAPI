@@ -43,14 +43,20 @@ namespace Api.Controllers.Business
             return Ok(ApiResponse<OrderDto>.Success(MapToDto(item)));
         }
 
-        [HttpGet("orderNo/{orderNo}")]
-        public async Task<IActionResult> GetByOrderNo(string orderNo)
+        [HttpGet("integration/{integrationId:guid}")]
+        public async Task<IActionResult> GetByIntegrationId(Guid integrationId)
         {
-            var item = await _orderService.GetByOrderNoAsync(orderNo);
-            if (item == null)
-                return NotFound(ApiResponse<object>.Fail("Bulunamadı", 404));
+            var items = await _orderService.GetByIntegrationIdAsync(integrationId);
+            var result = items.Select(MapToListDto).ToList();
+            return Ok(ApiResponse<List<OrderListDto>>.Success(result));
+        }
 
-            return Ok(ApiResponse<OrderDto>.Success(MapToDto(item)));
+        [HttpGet("company/{companyId:guid}")]
+        public async Task<IActionResult> GetByCompanyId(Guid companyId)
+        {
+            var items = await _orderService.GetByCompanyIdAsync(companyId);
+            var result = items.Select(MapToListDto).ToList();
+            return Ok(ApiResponse<List<OrderListDto>>.Success(result));
         }
 
         [HttpGet("user/{userId:guid}")]
@@ -82,48 +88,41 @@ namespace Api.Controllers.Business
         {
             var order = new Order
             {
+                IntegrationId = request.IntegrationId,
+                CompanyId = request.CompanyId,
                 UserId = request.UserId,
                 CustomerId = request.CustomerId,
-                CartId = request.CartId,
                 OrderStatusId = request.OrderStatusId,
                 PaymentTypeId = request.PaymentTypeId,
                 AddressId = request.AddressId,
+                IntegrationOrderNo = request.IntegrationOrderNo,
+                IntegrationOrderId = request.IntegrationOrderId,
+                OrderDate = request.OrderDate,
+                OrderTime = request.OrderTime,
+                Description = request.Description,
                 CurrencyCode = request.CurrencyCode,
-                ShippingTotal = request.ShippingTotal,
-                Note = request.Note
+                IsCreatedByAgent = request.IsCreatedByAgent
             };
 
             var createdOrder = await _orderService.CreateAsync(order);
 
             // Sipariş kalemlerini ekle
-            decimal subTotal = 0;
-            decimal discountTotal = 0;
-            decimal taxTotal = 0;
-
-            foreach (var itemRequest in request.Items)
+            if (request.Items is { Count: > 0 })
             {
-                var orderItem = new OrderItem
+                foreach (var itemRequest in request.Items)
                 {
-                    OrderId = createdOrder.Id,
-                    ProductId = itemRequest.ProductId,
-                    Quantity = itemRequest.Quantity,
-                    UnitPrice = itemRequest.UnitPrice,
-                    DiscountRate = itemRequest.DiscountRate,
-                    TaxRate = itemRequest.TaxRate
-                };
-                var created = await _orderItemService.CreateAsync(orderItem);
-
-                subTotal += itemRequest.UnitPrice * itemRequest.Quantity;
-                discountTotal += created.DiscountTotal;
-                taxTotal += created.TaxTotal;
+                    var orderItem = new OrderItem
+                    {
+                        OrderId = createdOrder.Id,
+                        ProductId = itemRequest.ProductId,
+                        Quantity = itemRequest.Quantity,
+                        UnitPrice = itemRequest.UnitPrice,
+                        DiscountRate = itemRequest.DiscountRate,
+                        TaxRate = itemRequest.TaxRate
+                    };
+                    await _orderItemService.CreateAsync(orderItem);
+                }
             }
-
-            // Sipariş toplamlarını güncelle
-            createdOrder.SubTotal = subTotal;
-            createdOrder.DiscountTotal = discountTotal;
-            createdOrder.TaxTotal = taxTotal;
-            createdOrder.GrandTotal = subTotal - discountTotal + taxTotal + createdOrder.ShippingTotal;
-            await _orderService.UpdateAsync(createdOrder);
 
             var result = await _orderService.GetByIdAsync(createdOrder.Id);
             return Ok(ApiResponse<OrderDto>.Created(MapToDto(result!)));
@@ -137,10 +136,11 @@ namespace Api.Controllers.Business
                 return NotFound(ApiResponse<object>.Fail("Bulunamadı", 404));
 
             entity.OrderStatusId = request.OrderStatusId;
-            entity.Note = request.Note;
-            entity.ShippingDate = request.ShippingDate;
-            entity.DeliveryDate = request.DeliveryDate;
+            entity.PaymentTypeId = request.PaymentTypeId;
+            entity.AddressId = request.AddressId;
+            entity.Description = request.Description;
             entity.IsCompleted = request.IsCompleted;
+            entity.IsCancel = request.IsCancel;
 
             await _orderService.UpdateAsync(entity);
 
@@ -173,26 +173,25 @@ namespace Api.Controllers.Business
 
             return new OrderDto(
                 order.Id,
-                order.OrderNo,
+                order.IntegrationId,
+                order.CompanyId,
                 order.UserId,
                 order.CustomerId,
-                order.CustomerId?.ToString(),
+                order.Customer?.PlatformUsername,
                 order.OrderStatusId,
                 order.OrderStatus?.Name,
                 order.PaymentTypeId,
                 order.PaymentType?.Name,
                 order.AddressId,
-                order.CurrencyCode,
-                order.SubTotal,
-                order.DiscountTotal,
-                order.TaxTotal,
-                order.ShippingTotal,
-                order.GrandTotal,
-                order.Note,
-                order.IsCompleted,
+                order.IntegrationOrderNo,
+                order.IntegrationOrderId,
                 order.OrderDate,
-                order.ShippingDate,
-                order.DeliveryDate,
+                order.OrderTime,
+                order.Description,
+                order.CurrencyCode,
+                order.IsCompleted,
+                order.IsCancel,
+                order.IsCreatedByAgent,
                 items
             );
         }
@@ -201,12 +200,12 @@ namespace Api.Controllers.Business
         {
             return new OrderListDto(
                 order.Id,
-                order.OrderNo,
-                order.CustomerId?.ToString(),
+                order.IntegrationOrderNo,
+                order.Customer?.PlatformUsername,
                 order.OrderStatus?.Name,
-                order.GrandTotal,
                 order.CurrencyCode,
                 order.IsCompleted,
+                order.IsCancel,
                 order.OrderDate,
                 order.OrderItems?.Count ?? 0
             );

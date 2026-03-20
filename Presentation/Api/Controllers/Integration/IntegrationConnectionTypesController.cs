@@ -1,4 +1,5 @@
 using Application.DTOs.IntegrationConnectionType;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -23,6 +24,13 @@ public class IntegrationConnectionTypesController : ControllerBase
     {
         var data = await _service.GetAllAsync();
         return Ok(ApiResponse<List<IntegrationConnectionTypeResponse>>.Success(data));
+    }
+
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPagedAsync([FromQuery] PaginationRequest request)
+    {
+        var data = await _service.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<IntegrationConnectionTypeResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

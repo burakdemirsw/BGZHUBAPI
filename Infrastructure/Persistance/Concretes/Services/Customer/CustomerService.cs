@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Customer;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,36 @@ namespace Persistance.Concretes.Services
             _customerRepository = customerRepository;
         }
 
-        public async Task<List<CustomerResponse>> GetAllAsync()
+        public async Task<PagedResult<CustomerResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var items = await _customerRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(c => MapToResponse(c)).ToList();
+            var query = _customerRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(c =>
+                    c.PlatformUsername.ToLower().Contains(searchTerm) ||
+                    c.PlatformName.ToLower().Contains(searchTerm) ||
+                    c.PlatformAccountId.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "platformusername" => request.SortDescending ? query.OrderByDescending(c => c.PlatformUsername) : query.OrderBy(c => c.PlatformUsername),
+                "platformname" => request.SortDescending ? query.OrderByDescending(c => c.PlatformName) : query.OrderBy(c => c.PlatformName),
+                "createddate" => request.SortDescending ? query.OrderByDescending(c => c.CreatedDate) : query.OrderBy(c => c.CreatedDate),
+                _ => query.OrderByDescending(c => c.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(c => MapToResponse(c))
+                .ToListAsync();
+
+            return PagedResult<CustomerResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<CustomerResponse> GetByIdAsync(Guid id)

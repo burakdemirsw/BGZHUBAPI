@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Customer;
 
 namespace Application.Services
@@ -10,7 +11,7 @@ namespace Application.Services
     /// </summary>
     public interface ICustomerService
     {
-        Task<List<CustomerResponse>> GetAllAsync();
+        Task<PagedResult<CustomerResponse>> GetPagedAsync(PaginationRequest request);
         Task<CustomerResponse> GetByIdAsync(Guid id);
         Task<List<CustomerResponse>> GetByUserIdAsync(Guid userId);
         Task<List<CustomerResponse>> GetBySocialMediaAccountIdAsync(Guid accountId);

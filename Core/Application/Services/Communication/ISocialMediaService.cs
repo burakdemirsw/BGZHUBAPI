@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.SocialMedia;
 
 namespace Application.Services
@@ -8,7 +9,7 @@ namespace Application.Services
     public interface ISocialMediaService
     {
         // SocialMediaAccount
-        Task<List<SocialMediaAccountResponse>> GetAllAccountsAsync();
+        Task<PagedResult<SocialMediaAccountResponse>> GetAccountsPagedAsync(PaginationRequest request);
         Task<SocialMediaAccountResponse> GetAccountByIdAsync(Guid id);
         Task<List<SocialMediaAccountResponse>> GetAccountsByUserIdAsync(Guid userId);
         Task<SocialMediaAccountResponse> CreateAccountAsync(CreateSocialMediaAccountRequest request);
@@ -16,7 +17,7 @@ namespace Application.Services
         Task DeleteAccountAsync(Guid id);
 
         // UserSocialMediaAccountProperty
-        Task<List<SocialMediaAccountPropertyResponse>> GetAllPropertiesAsync();
+        Task<PagedResult<SocialMediaAccountPropertyResponse>> GetPropertiesPagedAsync(PaginationRequest request);
         Task<SocialMediaAccountPropertyResponse> GetPropertyByIdAsync(Guid id);
         Task<List<SocialMediaAccountPropertyResponse>> GetPropertiesByAccountIdAsync(Guid accountId);
         Task<SocialMediaAccountPropertyResponse> CreatePropertyAsync(CreateSocialMediaAccountPropertyRequest request);
@@ -24,7 +25,7 @@ namespace Application.Services
         Task DeletePropertyAsync(Guid id);
 
         // UserSocialMediaAccount
-        Task<List<UserSocialMediaAccountResponse>> GetAllUserAccountsAsync();
+        Task<PagedResult<UserSocialMediaAccountResponse>> GetUserAccountsPagedAsync(PaginationRequest request);
         Task<UserSocialMediaAccountResponse> GetUserAccountByIdAsync(Guid id);
         Task<List<UserSocialMediaAccountResponse>> GetUserAccountsByUserIdAsync(Guid userId);
         Task<List<UserSocialMediaAccountResponse>> GetUserAccountsByAccountIdAsync(Guid accountId);

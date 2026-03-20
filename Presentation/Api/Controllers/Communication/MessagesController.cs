@@ -1,4 +1,5 @@
 using Application.DTOs.Message;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -39,13 +40,13 @@ public class MessagesController : ControllerBase
     }
 
     /// <summary>
-    /// Tüm mesajları getirir.
+    /// Mesajları sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _messageService.GetAllAsync();
-        return Ok(ApiResponse<List<MessageResponse>>.Success(data));
+        var data = await _messageService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<MessageResponse>>.Success(data));
     }
 
     /// <summary>

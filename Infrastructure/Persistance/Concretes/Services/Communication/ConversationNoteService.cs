@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.ConversationNote;
 using Application.Repositories;
 using Application.Services;
@@ -20,13 +21,33 @@ namespace Persistance.Concretes.Services
             _repository = repository;
         }
 
-        public async Task<List<ConversationNoteResponse>> GetAllAsync()
+        public async Task<PagedResult<ConversationNoteResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var items = await _repository
-                .GetAll(tracking: false)
+            var query = _repository.GetAll(tracking: false)
                 .Include(x => x.User)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x => x.NoteText.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(x => MapToResponse(x))
                 .ToListAsync();
-            return items.Select(MapToResponse).ToList();
+
+            return PagedResult<ConversationNoteResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<ConversationNoteResponse> GetByIdAsync(Guid id)

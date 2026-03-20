@@ -132,8 +132,6 @@ namespace Persistance
             services.AddScoped<IOrderStatusRepository, OrderStatusRepository>();
             services.AddScoped<IPaymentTypeRepository, PaymentTypeRepository>();
             services.AddScoped<IPaymentStatusRepository, PaymentStatusRepository>();
-            services.AddScoped<ICartRepository, CartRepository>();
-            services.AddScoped<ICartItemRepository, CartItemRepository>();
             services.AddScoped<IOrderRepository, OrderRepository>();
             services.AddScoped<IOrderItemRepository, OrderItemRepository>();
             services.AddScoped<IOrderPaymentRepository, OrderPaymentRepository>();
@@ -142,8 +140,6 @@ namespace Persistance
             services.AddScoped<IOrderStatusService, OrderStatusService>();
             services.AddScoped<IPaymentTypeService, PaymentTypeService>();
             services.AddScoped<IPaymentStatusService, PaymentStatusService>();
-            services.AddScoped<ICartService, CartService>();
-            services.AddScoped<ICartItemService, CartItemService>();
             services.AddScoped<IOrderService, OrderService>();
             services.AddScoped<IOrderItemService, OrderItemService>();
             services.AddScoped<IOrderPaymentService, OrderPaymentService>();
@@ -219,6 +215,13 @@ namespace Persistance
             // ══════════════════════════════════════════════════════════════════════════════
 
             services.AddSingleton<IPresenceTracker, PresenceTracker>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // USER TYPE SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<IUserTypeRepository, UserTypeRepository>();
+            services.AddScoped<IUserTypeService, UserTypeService>();
 
                         // ══════════════════════════════════════════════════════════════════════════════
                         // FILE UPLOAD SERVICES (Cloudinary)

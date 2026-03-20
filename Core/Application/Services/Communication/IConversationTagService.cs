@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.ConversationTag;
 
 namespace Application.Services
 {
     public interface IConversationTagService
     {
-        Task<List<ConversationTagResponse>> GetAllAsync();
+        Task<PagedResult<ConversationTagResponse>> GetPagedAsync(PaginationRequest request);
         Task<ConversationTagResponse> GetByIdAsync(Guid id);
         Task<List<ConversationTagResponse>> GetByConversationIdAsync(Guid conversationId);
         Task<List<ConversationTagResponse>> GetByTagIdAsync(Guid tagId);

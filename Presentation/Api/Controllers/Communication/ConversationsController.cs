@@ -1,5 +1,6 @@
 using Application.DTOs.Customer;
 using Application.DTOs.Chat;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -63,13 +64,13 @@ public class ConversationsController : ControllerBase
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Tüm konuşmaları getirir.
+    /// Konuşmaları sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _conversationService.GetAllAsync();
-        return Ok(ApiResponse<List<ConversationResponse>>.Success(data));
+        var data = await _conversationService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<ConversationResponse>>.Success(data));
     }
 
     /// <summary>

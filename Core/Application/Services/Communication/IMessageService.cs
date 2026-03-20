@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Message;
 
 namespace Application.Services
@@ -10,7 +11,7 @@ namespace Application.Services
     /// </summary>
     public interface IMessageService
     {
-        Task<List<MessageResponse>> GetAllAsync();
+        Task<PagedResult<MessageResponse>> GetPagedAsync(PaginationRequest request);
         Task<MessageResponse> GetByIdAsync(Guid id);
         Task<List<MessageResponse>> GetByConversationIdAsync(Guid conversationId);
         Task<List<MessageResponse>> GetUnreadByConversationIdAsync(Guid conversationId);

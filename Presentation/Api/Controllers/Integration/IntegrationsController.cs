@@ -1,4 +1,5 @@
 using Application.DTOs.Integration;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -30,6 +31,16 @@ public class IntegrationsController : ControllerBase
     {
         var data = await _integrationService.GetAllIntegrationsAsync();
         return Ok(ApiResponse<List<IntegrationResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Integration'ları sayfalanmış ve detaylı (IntegrationType bilgileri dahil) getirir.
+    /// </summary>
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPagedAsync([FromQuery] PaginationRequest request)
+    {
+        var data = await _integrationService.GetIntegrationsPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<IntegrationDetailResponse>>.Success(data));
     }
 
     /// <summary>
@@ -85,6 +96,16 @@ public class IntegrationsController : ControllerBase
     {
         var data = await _integrationService.GetAllIntegrationUsersAsync();
         return Ok(ApiResponse<List<IntegrationUserResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Integration user'ları sayfalanmış ve detaylı (kullanıcı ve integration bilgileri dahil) getirir.
+    /// </summary>
+    [HttpGet("users/paged")]
+    public async Task<IActionResult> GetUsersPagedAsync([FromQuery] PaginationRequest request)
+    {
+        var data = await _integrationService.GetIntegrationUsersPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<IntegrationUserDetailResponse>>.Success(data));
     }
 
     /// <summary>

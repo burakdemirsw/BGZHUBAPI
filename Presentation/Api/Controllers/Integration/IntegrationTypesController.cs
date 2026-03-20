@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Application.DTOs.IntegrationType;
 using Application.Services;
 using Domain.Entities;
@@ -23,10 +24,10 @@ namespace Api.Controllers.Integration
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
         {
-            var result = await _service.GetAllAsync();
-            return Ok(ApiResponse<List<IntegrationTypeResponse>>.Success(result));
+            var result = await _service.GetPagedAsync(request);
+            return Ok(ApiResponse<PagedResult<IntegrationTypeResponse>>.Success(result));
         }
 
         [HttpGet("{id:guid}")]

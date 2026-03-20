@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Notification;
 using Application.DTOs.NotificationUser;
 using Application.Repositories;
@@ -32,10 +33,34 @@ namespace Persistance.Concretes.Services
         // Notification CRUD
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<List<NotificationResponse>> GetAllAsync()
+        public async Task<PagedResult<NotificationResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var notifications = await _notificationRepository.GetAll(tracking: false).ToListAsync();
-            return notifications.Select(n => MapToResponse(n)).ToList();
+            var query = _notificationRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(n =>
+                    n.Title.ToLower().Contains(searchTerm) ||
+                    (n.Message != null && n.Message.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "title" => request.SortDescending ? query.OrderByDescending(n => n.Title) : query.OrderBy(n => n.Title),
+                "createddate" => request.SortDescending ? query.OrderByDescending(n => n.CreatedDate) : query.OrderBy(n => n.CreatedDate),
+                _ => query.OrderByDescending(n => n.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(n => MapToResponse(n))
+                .ToListAsync();
+
+            return PagedResult<NotificationResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<NotificationResponse> GetByIdAsync(Guid id)

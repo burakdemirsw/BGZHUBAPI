@@ -77,8 +77,6 @@ namespace Persistance.Context
         public DbSet<OrderStatus> OrderStatuses { get; set; }
         public DbSet<PaymentType> PaymentTypes { get; set; }
         public DbSet<PaymentStatus> PaymentStatuses { get; set; }
-        public DbSet<Cart> Carts { get; set; }
-        public DbSet<CartItem> CartItems { get; set; }
         public DbSet<Order> Orders { get; set; }
         public DbSet<OrderItem> OrderItems { get; set; }
         public DbSet<OrderPayment> OrderPayments { get; set; }
@@ -100,6 +98,9 @@ namespace Persistance.Context
 
         // Prompt Types
         public DbSet<PromptType> PromptTypes { get; set; }
+
+        // User Types
+        public DbSet<UserType> UserTypes { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -1411,61 +1412,39 @@ namespace Persistance.Context
                 entity.Property(e => e.Description).HasMaxLength(500);
             });
 
-            modelBuilder.Entity<Cart>(entity =>
-            {
-                entity.ToTable("Carts");
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10).HasDefaultValue("TRY");
-
-                entity.HasOne(e => e.User)
-                    .WithMany()
-                    .HasForeignKey(e => e.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Customer)
-                    .WithMany()
-                    .HasForeignKey(e => e.CustomerId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Carts_UserId");
-                entity.HasIndex(e => e.CustomerId).HasDatabaseName("idx_Carts_CustomerId");
-            });
-
-            modelBuilder.Entity<CartItem>(entity =>
-            {
-                entity.ToTable("CartItems");
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.UnitPrice).HasPrecision(18, 4);
-                entity.Property(e => e.TotalPrice).HasPrecision(18, 4);
-
-                entity.HasOne(e => e.Cart)
-                    .WithMany(c => c.CartItems)
-                    .HasForeignKey(e => e.CartId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasOne(e => e.Product)
-                    .WithMany()
-                    .HasForeignKey(e => e.ProductId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => new { e.CartId, e.ProductId })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_CartItems_CartId_ProductId");
-            });
-
             modelBuilder.Entity<Order>(entity =>
             {
                 entity.ToTable("Orders");
                 entity.HasKey(e => e.Id);
-                entity.Property(e => e.OrderNo).IsRequired().HasMaxLength(50);
-                entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10).HasDefaultValue("TRY");
-                entity.Property(e => e.SubTotal).HasPrecision(18, 4);
-                entity.Property(e => e.DiscountTotal).HasPrecision(18, 4);
-                entity.Property(e => e.TaxTotal).HasPrecision(18, 4);
-                entity.Property(e => e.ShippingTotal).HasPrecision(18, 4);
-                entity.Property(e => e.GrandTotal).HasPrecision(18, 4);
 
-                entity.HasIndex(e => e.OrderNo).IsUnique().HasDatabaseName("UQ_Orders_OrderNo");
+                entity.Property(e => e.IntegrationId).IsRequired();
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.UserId).IsRequired();
+                entity.Property(e => e.CustomerId).IsRequired();
+                entity.Property(e => e.OrderStatusId).IsRequired();
+
+                entity.Property(e => e.IntegrationOrderNo).HasMaxLength(100);
+                entity.Property(e => e.IntegrationOrderId).HasMaxLength(100);
+                entity.Property(e => e.OrderDate).IsRequired();
+                entity.Property(e => e.OrderTime).IsRequired();
+                entity.Property(e => e.Description).HasMaxLength(200);
+                entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10).HasDefaultValue("TRY");
+
+                entity.Property(e => e.IsCompleted).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.IsCancel).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.IsCreatedByAgent).IsRequired().HasDefaultValue(false);
+
+                entity.HasIndex(e => e.IntegrationOrderNo).IsUnique().HasDatabaseName("UQ_Orders_OrderNo");
+
+                entity.HasOne(e => e.Integration)
+                    .WithMany()
+                    .HasForeignKey(e => e.IntegrationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(e => e.User)
                     .WithMany()
@@ -1475,11 +1454,6 @@ namespace Persistance.Context
                 entity.HasOne(e => e.Customer)
                     .WithMany()
                     .HasForeignKey(e => e.CustomerId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Cart)
-                    .WithMany(c => c.Orders)
-                    .HasForeignKey(e => e.CartId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(e => e.OrderStatus)
@@ -1497,6 +1471,8 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.AddressId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasIndex(e => e.IntegrationId).HasDatabaseName("idx_Orders_IntegrationId");
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_Orders_CompanyId");
                 entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Orders_UserId");
                 entity.HasIndex(e => e.CustomerId).HasDatabaseName("idx_Orders_CustomerId");
                 entity.HasIndex(e => e.OrderStatusId).HasDatabaseName("idx_Orders_OrderStatusId");
@@ -1507,12 +1483,16 @@ namespace Persistance.Context
             {
                 entity.ToTable("OrderItems");
                 entity.HasKey(e => e.Id);
-                entity.Property(e => e.UnitPrice).HasPrecision(18, 4);
-                entity.Property(e => e.DiscountRate).HasPrecision(5, 2);
-                entity.Property(e => e.DiscountTotal).HasPrecision(18, 4);
-                entity.Property(e => e.TaxRate).HasPrecision(5, 2);
-                entity.Property(e => e.TaxTotal).HasPrecision(18, 4);
-                entity.Property(e => e.TotalPrice).HasPrecision(18, 4);
+
+                entity.Property(e => e.OrderId).IsRequired();
+                entity.Property(e => e.ProductId).IsRequired();
+                entity.Property(e => e.Quantity).IsRequired().HasDefaultValue(1);
+                entity.Property(e => e.UnitPrice).IsRequired().HasPrecision(18, 4);
+                entity.Property(e => e.DiscountRate).IsRequired().HasPrecision(5, 2).HasDefaultValue(0m);
+                entity.Property(e => e.DiscountTotal).IsRequired().HasPrecision(18, 4).HasDefaultValue(0m);
+                entity.Property(e => e.TaxRate).IsRequired().HasPrecision(5, 2).HasDefaultValue(0m);
+                entity.Property(e => e.TaxTotal).IsRequired().HasPrecision(18, 4).HasDefaultValue(0m);
+                entity.Property(e => e.TotalPrice).IsRequired().HasPrecision(18, 4);
 
                 entity.HasOne(e => e.Order)
                     .WithMany(o => o.OrderItems)
@@ -1759,6 +1739,29 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.UserId, e.ShortCode })
                     .IsUnique()
                     .HasDatabaseName("UQ_Shortcuts_UserId_ShortCode");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // USER TYPE CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<UserType>(entity =>
+            {
+                entity.ToTable("UserTypes");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => e.Name)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_UserTypes_Name");
+
+                entity.HasIndex(e => e.Code)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_UserTypes_Code");
             });
 
             base.OnModelCreating(modelBuilder);

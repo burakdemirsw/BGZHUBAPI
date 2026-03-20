@@ -1,4 +1,5 @@
 using Application.DTOs.AddressType;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,10 +20,10 @@ public class AddressTypesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _service.GetAllAsync();
-        return Ok(ApiResponse<List<AddressTypeResponse>>.Success(data));
+        var data = await _service.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<AddressTypeResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

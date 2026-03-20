@@ -23,13 +23,18 @@ namespace Persistance.Concretes.Services
             return await _repository.GetAll(tracking: false)
                 .Include(o => o.OrderStatus)
                 .Include(o => o.PaymentType)
+                .Include(o => o.Customer)
                 .Include(o => o.OrderItems)
+                .OrderByDescending(o => o.OrderDate)
+                .ThenByDescending(o => o.OrderTime)
                 .ToListAsync();
         }
 
         public async Task<Order?> GetByIdAsync(Guid id)
         {
             return await _repository.GetWhere(x => x.Id == id, tracking: false)
+                .Include(o => o.Integration)
+                .Include(o => o.Company)
                 .Include(o => o.OrderStatus)
                 .Include(o => o.PaymentType)
                 .Include(o => o.OrderItems)
@@ -40,20 +45,36 @@ namespace Persistance.Concretes.Services
                 .FirstOrDefaultAsync();
         }
 
-        public async Task<Order?> GetByOrderNoAsync(string orderNo)
+        public async Task<IEnumerable<Order>> GetByIntegrationIdAsync(Guid integrationId)
         {
-            return await _repository.GetWhere(x => x.OrderNo == orderNo, tracking: false)
+            return await _repository.GetWhere(x => x.IntegrationId == integrationId, tracking: false)
                 .Include(o => o.OrderStatus)
+                .Include(o => o.Customer)
                 .Include(o => o.OrderItems)
-                .FirstOrDefaultAsync();
+                .OrderByDescending(o => o.OrderDate)
+                .ThenByDescending(o => o.OrderTime)
+                .ToListAsync();
+        }
+
+        public async Task<IEnumerable<Order>> GetByCompanyIdAsync(Guid companyId)
+        {
+            return await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false)
+                .Include(o => o.OrderStatus)
+                .Include(o => o.Customer)
+                .Include(o => o.OrderItems)
+                .OrderByDescending(o => o.OrderDate)
+                .ThenByDescending(o => o.OrderTime)
+                .ToListAsync();
         }
 
         public async Task<IEnumerable<Order>> GetByUserIdAsync(Guid userId)
         {
             return await _repository.GetWhere(x => x.UserId == userId, tracking: false)
                 .Include(o => o.OrderStatus)
+                .Include(o => o.Customer)
                 .Include(o => o.OrderItems)
                 .OrderByDescending(o => o.OrderDate)
+                .ThenByDescending(o => o.OrderTime)
                 .ToListAsync();
         }
 
@@ -63,6 +84,7 @@ namespace Persistance.Concretes.Services
                 .Include(o => o.OrderStatus)
                 .Include(o => o.OrderItems)
                 .OrderByDescending(o => o.OrderDate)
+                .ThenByDescending(o => o.OrderTime)
                 .ToListAsync();
         }
 
@@ -70,16 +92,16 @@ namespace Persistance.Concretes.Services
         {
             return await _repository.GetWhere(x => x.OrderStatusId == statusId, tracking: false)
                 .Include(o => o.OrderStatus)
+                .Include(o => o.Customer)
                 .Include(o => o.OrderItems)
                 .OrderByDescending(o => o.OrderDate)
+                .ThenByDescending(o => o.OrderTime)
                 .ToListAsync();
         }
 
         public async Task<Order> CreateAsync(Order entity)
         {
             entity.Id = Guid.NewGuid();
-            entity.OrderNo = await GenerateOrderNoAsync();
-            entity.OrderDate = DateTime.UtcNow;
             entity.CreatedDate = DateTime.UtcNow;
             entity.UpdatedDate = DateTime.UtcNow;
             await _repository.AddAsync(entity);
@@ -103,18 +125,6 @@ namespace Persistance.Concretes.Services
                 _repository.Remove(entity);
                 await _repository.SaveChangesAsync();
             }
-        }
-
-        public async Task<string> GenerateOrderNoAsync()
-        {
-            var date = DateTime.UtcNow;
-            var prefix = $"ORD-{date:yyyyMMdd}";
-
-            var todayOrders = await _repository
-                .GetWhere(x => x.OrderNo.StartsWith(prefix), tracking: false)
-                .CountAsync();
-
-            return $"{prefix}-{(todayOrders + 1):D4}";
         }
     }
 }

@@ -1,4 +1,5 @@
 using Application.DTOs.Segment;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -22,13 +23,13 @@ public class SegmentsController : ControllerBase
     }
 
     /// <summary>
-    /// Tüm segmentleri getirir.
+    /// Segmentleri sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _segmentService.GetAllAsync();
-        return Ok(ApiResponse<List<SegmentResponse>>.Success(data));
+        var data = await _segmentService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<SegmentResponse>>.Success(data));
     }
 
     /// <summary>

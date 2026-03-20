@@ -1,4 +1,5 @@
 using Application.DTOs.Shortcut;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -23,10 +24,10 @@ public class ShortcutController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("types")]
-    public async Task<IActionResult> GetAllShortcutTypesAsync()
+    public async Task<IActionResult> GetShortcutTypesPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _shortcutService.GetAllShortcutTypesAsync();
-        return Ok(ApiResponse<List<ShortcutTypeResponse>>.Success(data));
+        var data = await _shortcutService.GetShortcutTypesPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<ShortcutTypeResponse>>.Success(data));
     }
 
     [HttpGet("types/{id:guid}")]
@@ -69,10 +70,10 @@ public class ShortcutController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet]
-    public async Task<IActionResult> GetAllShortcutsAsync()
+    public async Task<IActionResult> GetShortcutsPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _shortcutService.GetAllShortcutsAsync();
-        return Ok(ApiResponse<List<ShortcutResponse>>.Success(data));
+        var data = await _shortcutService.GetShortcutsPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<ShortcutResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Segment;
 
 namespace Application.Services
@@ -10,6 +11,7 @@ namespace Application.Services
     /// </summary>
     public interface IConversationSegmentService
     {
+        Task<PagedResult<ConversationSegmentResponse>> GetPagedAsync(PaginationRequest request);
         Task<List<ConversationSegmentResponse>> GetByConversationIdAsync(Guid conversationId);
         Task<List<ConversationSegmentResponse>> GetBySegmentIdAsync(Guid segmentId);
         Task<ConversationSegmentResponse> AddConversationToSegmentAsync(AddConversationToSegmentRequest request);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Shortcut;
 
 namespace Application.Services
@@ -11,7 +12,7 @@ namespace Application.Services
         //  SHORTCUT TYPE
         // ══════════════════════════════════════
 
-        Task<List<ShortcutTypeResponse>> GetAllShortcutTypesAsync();
+        Task<PagedResult<ShortcutTypeResponse>> GetShortcutTypesPagedAsync(PaginationRequest request);
         Task<ShortcutTypeResponse> GetShortcutTypeByIdAsync(Guid id);
         Task<List<ShortcutTypeResponse>> GetShortcutTypesByUserIdAsync(Guid userId);
         Task<ShortcutTypeResponse> CreateShortcutTypeAsync(CreateShortcutTypeRequest request);
@@ -22,7 +23,7 @@ namespace Application.Services
         //  SHORTCUT
         // ══════════════════════════════════════
 
-        Task<List<ShortcutResponse>> GetAllShortcutsAsync();
+        Task<PagedResult<ShortcutResponse>> GetShortcutsPagedAsync(PaginationRequest request);
         Task<ShortcutResponse> GetShortcutByIdAsync(Guid id);
         Task<List<ShortcutResponse>> GetShortcutsByUserIdAsync(Guid userId);
         Task<List<ShortcutResponse>> GetShortcutsByTypeIdAsync(Guid typeId);

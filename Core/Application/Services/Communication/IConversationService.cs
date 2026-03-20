@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Chat;
+using Application.DTOs.Common;
 using Application.DTOs.Customer;
 
 namespace Application.Services
@@ -11,7 +12,7 @@ namespace Application.Services
     /// </summary>
     public interface IConversationService
     {
-        Task<List<ConversationResponse>> GetAllAsync();
+        Task<PagedResult<ConversationResponse>> GetPagedAsync(PaginationRequest request);
         Task<ConversationResponse> GetByIdAsync(Guid id);
         Task<List<ConversationResponse>> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId);
         Task<ConversationResponse> CreateAsync(CreateConversationRequest request);

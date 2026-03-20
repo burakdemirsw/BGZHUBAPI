@@ -14,6 +14,19 @@ public record IntegrationResponse(
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
+/// <summary>
+/// Integration detaylı response - IntegrationType bilgileri dahil.
+/// </summary>
+public record IntegrationDetailResponse(
+    Guid Id,
+    string IntegrationDescription,
+    string? PhotoUrl,
+    Guid? IntegrationTypeId,
+    string? IntegrationTypeCode,
+    string? IntegrationTypeName,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);
+
 public record CreateIntegrationRequest(
     string IntegrationDescription,
     string? PhotoUrl,
@@ -32,6 +45,22 @@ public record IntegrationUserResponse(
     Guid Id,
     Guid IntegrationId,
     Guid UserId,
+    bool IsBlocked,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);
+
+/// <summary>
+/// Integration User detaylı response - kullanıcı ve integration bilgileri dahil.
+/// </summary>
+public record IntegrationUserDetailResponse(
+    Guid Id,
+    Guid IntegrationId,
+    string? IntegrationDescription,
+    string? IntegrationPhotoUrl,
+    Guid UserId,
+    string? UserName,
+    string? UserLastName,
+    string? UserEmail,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);

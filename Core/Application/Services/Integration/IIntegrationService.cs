@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Integration;
 
 namespace Application.Services
@@ -12,6 +13,7 @@ namespace Application.Services
     {
         // Application
         Task<List<IntegrationResponse>> GetAllIntegrationsAsync();
+        Task<PagedResult<IntegrationDetailResponse>> GetIntegrationsPagedAsync(PaginationRequest request);
         Task<IntegrationResponse> GetIntegrationByIdAsync(Guid id);
         Task<IntegrationResponse> CreateIntegrationAsync(CreateIntegrationRequest request);
         Task UpdateIntegrationAsync(Guid id, UpdateIntegrationRequest request);
@@ -19,6 +21,7 @@ namespace Application.Services
 
         // ApplicationUser
         Task<List<IntegrationUserResponse>> GetAllIntegrationUsersAsync();
+        Task<PagedResult<IntegrationUserDetailResponse>> GetIntegrationUsersPagedAsync(PaginationRequest request);
         Task<IntegrationUserResponse> GetIntegrationUserByIdAsync(Guid id);
         Task<List<IntegrationUserResponse>> GetIntegrationUsersByIntegrationIdAsync(Guid IntegrationId);
         Task<List<IntegrationUserResponse>> GetIntegrationUsersByUserIdAsync(Guid userId);

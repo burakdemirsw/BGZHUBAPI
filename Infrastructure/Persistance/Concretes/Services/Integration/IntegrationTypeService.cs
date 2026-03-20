@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.IntegrationType;
 using Application.Repositories;
 using Application.Services;
@@ -20,10 +21,42 @@ namespace Persistance.Concretes.Services
             _integrationTypeRepository = integrationTypeRepository;
         }
 
-        public async Task<List<IntegrationTypeResponse>> GetAllAsync()
+        public async Task<PagedResult<IntegrationTypeResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var items = await _integrationTypeRepository.GetAll(tracking: false).ToListAsync();
-            return items.Select(t => MapToResponse(t)).ToList();
+            var query = _integrationTypeRepository.GetAll(tracking: false).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(t =>
+                    t.IntegrationTypeCode.ToLower().Contains(searchTerm) ||
+                    t.Name.ToLower().Contains(searchTerm) ||
+                    (t.Description != null && t.Description.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "code" => request.SortDescending
+                    ? query.OrderByDescending(t => t.IntegrationTypeCode)
+                    : query.OrderBy(t => t.IntegrationTypeCode),
+                "name" => request.SortDescending
+                    ? query.OrderByDescending(t => t.Name)
+                    : query.OrderBy(t => t.Name),
+                "createddate" => request.SortDescending
+                    ? query.OrderByDescending(t => t.CreatedDate)
+                    : query.OrderBy(t => t.CreatedDate),
+                _ => query.OrderBy(t => t.Name)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(t => MapToResponse(t))
+                .ToListAsync();
+
+            return PagedResult<IntegrationTypeResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<IntegrationTypeResponse> GetByIdAsync(Guid id)

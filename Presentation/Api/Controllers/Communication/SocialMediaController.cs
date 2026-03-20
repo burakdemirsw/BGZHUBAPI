@@ -1,4 +1,5 @@
 using Application.DTOs.SocialMedia;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -23,10 +24,10 @@ public class SocialMediaController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("accounts")]
-    public async Task<IActionResult> GetAllAccountsAsync()
+    public async Task<IActionResult> GetAccountsPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _socialMediaService.GetAllAccountsAsync();
-        return Ok(ApiResponse<List<SocialMediaAccountResponse>>.Success(data));
+        var data = await _socialMediaService.GetAccountsPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<SocialMediaAccountResponse>>.Success(data));
     }
 
     [HttpGet("accounts/{id:guid}")]
@@ -70,10 +71,10 @@ public class SocialMediaController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("properties")]
-    public async Task<IActionResult> GetAllPropertiesAsync()
+    public async Task<IActionResult> GetPropertiesPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _socialMediaService.GetAllPropertiesAsync();
-        return Ok(ApiResponse<List<SocialMediaAccountPropertyResponse>>.Success(data));
+        var data = await _socialMediaService.GetPropertiesPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<SocialMediaAccountPropertyResponse>>.Success(data));
     }
 
     [HttpGet("properties/{id:guid}")]
@@ -117,10 +118,10 @@ public class SocialMediaController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("user-accounts")]
-    public async Task<IActionResult> GetAllUserAccountsAsync()
+    public async Task<IActionResult> GetUserAccountsPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _socialMediaService.GetAllUserAccountsAsync();
-        return Ok(ApiResponse<List<UserSocialMediaAccountResponse>>.Success(data));
+        var data = await _socialMediaService.GetUserAccountsPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<UserSocialMediaAccountResponse>>.Success(data));
     }
 
     [HttpGet("user-accounts/{id:guid}")]

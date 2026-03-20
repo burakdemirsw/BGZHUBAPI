@@ -1,4 +1,5 @@
 using Application.DTOs.Segment;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,6 +20,16 @@ public class ConversationSegmentsController : ControllerBase
     public ConversationSegmentsController(IConversationSegmentService conversationSegmentService)
     {
         _conversationSegmentService = conversationSegmentService;
+    }
+
+    /// <summary>
+    /// Konuşma-Segment ilişkilerini sayfalanmış olarak getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    {
+        var data = await _conversationSegmentService.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<ConversationSegmentResponse>>.Success(data));
     }
 
     /// <summary>

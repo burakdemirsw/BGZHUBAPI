@@ -9,35 +9,30 @@ namespace Domain.Entities
     /// </summary>
     public class Order : BaseEntity
     {
+        public Guid IntegrationId { get; set; }
+        public Guid CompanyId { get; set; }
         public Guid UserId { get; set; }
-        public Guid? CustomerId { get; set; }
-        public Guid? CartId { get; set; }
+        public Guid CustomerId { get; set; }
         public Guid OrderStatusId { get; set; }
-        public Guid PaymentTypeId { get; set; }
-        public Guid AddressId { get; set; }
+        public Guid? PaymentTypeId { get; set; }
+        public Guid? AddressId { get; set; }
 
-        public string OrderNo { get; set; } = string.Empty;
+        public string? IntegrationOrderNo { get; set; }
+        public string? IntegrationOrderId { get; set; }
+        public DateOnly OrderDate { get; set; }
+        public TimeOnly OrderTime { get; set; }
+        public string? Description { get; set; }
         public string CurrencyCode { get; set; } = "TRY";
 
-        public decimal SubTotal { get; set; }
-        public decimal DiscountTotal { get; set; }
-        public decimal TaxTotal { get; set; }
-        public decimal ShippingTotal { get; set; }
-        public decimal GrandTotal { get; set; }
-
-        public string? Note { get; set; }
         public bool IsCompleted { get; set; }
-
-        public DateTime OrderDate { get; set; }
-        public DateTime? ShippingDate { get; set; }
-        public DateTime? DeliveryDate { get; set; }
-
-        public bool IsBlocked { get; set; }
+        public bool IsCancel { get; set; }
+        public bool IsCreatedByAgent { get; set; }
 
         // Navigation
+        public virtual Integration? Integration { get; set; }
+        public virtual Company? Company { get; set; }
         public virtual User? User { get; set; }
         public virtual Customer? Customer { get; set; }
-        public virtual Cart? Cart { get; set; }
         public virtual OrderStatus? OrderStatus { get; set; }
         public virtual PaymentType? PaymentType { get; set; }
         public virtual CustomerAddress? Address { get; set; }

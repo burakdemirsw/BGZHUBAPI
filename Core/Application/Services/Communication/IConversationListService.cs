@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.ConversationListDescription;
 using Application.DTOs.ConversationList;
 
@@ -12,7 +13,7 @@ namespace Application.Services
     public interface IConversationListService
     {
         // Liste tanımları (ConversationListDescription)
-        Task<List<ConversationListDescriptionResponse>> GetAllListDescriptionsAsync();
+        Task<PagedResult<ConversationListDescriptionResponse>> GetListDescriptionsPagedAsync(PaginationRequest request);
         Task<ConversationListDescriptionResponse> GetListDescriptionByIdAsync(Guid id);
         Task<List<ConversationListDescriptionResponse>> GetListDescriptionsByUserIdAsync(Guid userId);
         Task<ConversationListDescriptionResponse> CreateListDescriptionAsync(CreateConversationListDescriptionRequest request);

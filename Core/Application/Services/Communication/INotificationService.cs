@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Notification;
 using Application.DTOs.NotificationUser;
 
@@ -11,7 +12,7 @@ namespace Application.Services
     /// </summary>
     public interface INotificationService
     {
-        Task<List<NotificationResponse>> GetAllAsync();
+        Task<PagedResult<NotificationResponse>> GetPagedAsync(PaginationRequest request);
         Task<NotificationResponse> GetByIdAsync(Guid id);
         Task<NotificationResponse> CreateAsync(CreateNotificationRequest request);
         Task UpdateAsync(Guid id, UpdateNotificationRequest request);

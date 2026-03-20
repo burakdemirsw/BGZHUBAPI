@@ -19,8 +19,6 @@ namespace Domain.Entities
         public decimal TaxTotal { get; set; }
         public decimal TotalPrice { get; set; }
 
-        public bool IsBlocked { get; set; }
-
         // Navigation
         public virtual Order? Order { get; set; }
         public virtual Product? Product { get; set; }

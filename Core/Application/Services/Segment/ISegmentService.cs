@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Segment;
 
 namespace Application.Services
@@ -10,7 +11,7 @@ namespace Application.Services
     /// </summary>
     public interface ISegmentService
     {
-        Task<List<SegmentResponse>> GetAllAsync();
+        Task<PagedResult<SegmentResponse>> GetPagedAsync(PaginationRequest request);
         Task<SegmentResponse> GetByIdAsync(Guid id);
         Task<List<SegmentResponse>> GetByUserIdAsync(Guid userId);
         Task<SegmentResponse> CreateAsync(CreateSegmentRequest request);

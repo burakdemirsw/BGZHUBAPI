@@ -1,5 +1,6 @@
 using Application.DTOs.ConversationListDescription;
 using Application.DTOs.ConversationList;
+using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -27,13 +28,13 @@ public class ConversationListsController : ControllerBase
     // ══════════════════════════════════════
 
     /// <summary>
-    /// Tüm liste tanımlarını getirir.
+    /// Liste tanımlarını sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet("descriptions")]
-    public async Task<IActionResult> GetAllListDescriptionsAsync()
+    public async Task<IActionResult> GetListDescriptionsPaged([FromQuery] PaginationRequest request)
     {
-        var data = await _service.GetAllListDescriptionsAsync();
-        return Ok(ApiResponse<List<ConversationListDescriptionResponse>>.Success(data));
+        var data = await _service.GetListDescriptionsPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<ConversationListDescriptionResponse>>.Success(data));
     }
 
     /// <summary>

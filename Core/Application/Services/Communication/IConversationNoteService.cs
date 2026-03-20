@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.ConversationNote;
 
 namespace Application.Services
 {
     public interface IConversationNoteService
     {
-        Task<List<ConversationNoteResponse>> GetAllAsync();
+        Task<PagedResult<ConversationNoteResponse>> GetPagedAsync(PaginationRequest request);
         Task<ConversationNoteResponse> GetByIdAsync(Guid id);
         Task<List<ConversationNoteResponse>> GetByConversationIdAsync(Guid conversationId);
         Task<List<ConversationNoteResponse>> GetByUserIdAsync(Guid userId);
