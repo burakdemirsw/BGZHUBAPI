@@ -233,6 +233,7 @@ namespace Persistance.Concretes.Services
                 string.IsNullOrWhiteSpace(request.Name) &&
                 string.IsNullOrWhiteSpace(request.Color) &&
                 string.IsNullOrWhiteSpace(request.Size) &&
+                string.IsNullOrWhiteSpace(request.Category) &&
                 string.IsNullOrWhiteSpace(request.ProductUrl))
             {
                 throw AppErrors.ProductSearchCriteriaRequired;
@@ -275,6 +276,13 @@ namespace Persistance.Concretes.Services
                     query = query.Where(p => p.Size == request.Size);
                 }
 
+                // Category ile LIKE (contains)
+                if (!string.IsNullOrWhiteSpace(request.Category))
+                {
+                    var categoryTerm = request.Category.ToLowerInvariant();
+                    query = query.Where(p => p.Category != null && p.Category.ToLower().Contains(categoryTerm));
+                }
+
                 // ProductUrl ile LIKE (contains)
                 if (!string.IsNullOrWhiteSpace(request.ProductUrl))
                 {
@@ -306,8 +314,8 @@ namespace Persistance.Concretes.Services
                     .ToListAsync();
 
                 _logger.LogInformation(
-                    "Ürün araması tamamlandı: CompanyId={CompanyId}, ItemCode={ItemCode}, Barcode={Barcode}, Name={Name}, Color={Color}, Size={Size}, ProductUrl={ProductUrl}, Sonuç={Count}",
-                    request.CompanyId, request.ItemCode, request.Barcode, request.Name, request.Color, request.Size, request.ProductUrl, products.Count);
+                    "Ürün araması tamamlandı: CompanyId={CompanyId}, ItemCode={ItemCode}, Barcode={Barcode}, Name={Name}, Color={Color}, Size={Size}, Category={Category}, ProductUrl={ProductUrl}, Sonuç={Count}",
+                    request.CompanyId, request.ItemCode, request.Barcode, request.Name, request.Color, request.Size, request.Category, request.ProductUrl, products.Count);
 
                 return new ProductSearchResult(true, null, products);
             }
@@ -453,6 +461,7 @@ namespace Persistance.Concretes.Services
                     Name: args?.Name,
                     Color: args?.Color,
                     Size: args?.Size,
+                    Category: args?.Category,
                     ProductUrl: args?.ProductUrl,
                     MaxResults: args?.MaxResults ?? 10
                 );
@@ -486,7 +495,7 @@ namespace Persistance.Concretes.Services
                     Function = new OpenAiFunction
                     {
                         Name = ProductSearchToolName,
-                        Description = "Ürün kataloğunda arama yapar. ItemCode veya Barcode ile birebir eşleşme, Name, Color ve ProductUrl ile içerik araması, Size ile tam eşleşme yapılır. En az bir arama kriteri gereklidir.",
+                        Description = "Ürün kataloğunda arama yapar. ItemCode veya Barcode ile birebir eşleşme, Name, Color, Category ve ProductUrl ile içerik araması, Size ile tam eşleşme yapılır. En az bir arama kriteri gereklidir.",
                         Parameters = new OpenAiFunctionParameters
                         {
                             Type = "object",
@@ -516,6 +525,11 @@ namespace Persistance.Concretes.Services
                                 {
                                     Type = "string",
                                     Description = "Ürün bedeni (tam eşleşme). Örn: S, M, L, XL, 38, 40, 42"
+                                },
+                                ["category"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "string",
+                                    Description = "Ürün kategorisi (içerik araması - LIKE). Örn: Elbise, Ayakkabı, Çanta,T-Shirt,Gömlek"
                                 },
                                 ["product_url"] = new OpenAiPropertyDefinition
                                 {
@@ -590,6 +604,7 @@ namespace Persistance.Concretes.Services
             public string? Name { get; set; }
             public string? Color { get; set; }
             public string? Size { get; set; }
+            public string? Category { get; set; }
             public string? ProductUrl { get; set; }
             public int? MaxResults { get; set; }
         }

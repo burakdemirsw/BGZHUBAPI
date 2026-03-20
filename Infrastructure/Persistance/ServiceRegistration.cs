@@ -219,6 +219,12 @@ namespace Persistance
             // ══════════════════════════════════════════════════════════════════════════════
 
             services.AddSingleton<IPresenceTracker, PresenceTracker>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // FILE UPLOAD SERVICES (Google Drive)
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<IFileUploadService, FileUploadService>();
         }
     }
 }

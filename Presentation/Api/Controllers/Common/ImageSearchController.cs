@@ -151,7 +151,6 @@ public class ImageSearchController : ControllerBase
     public async Task<IActionResult> IndexAllPendingAsync([FromQuery] int batchSize = 50)
     {
         var result = await _indexingService.IndexAllPendingAsync(batchSize);
-
         return Ok(ApiResponse<IndexingResultResponse>.Success(result));
     }
 

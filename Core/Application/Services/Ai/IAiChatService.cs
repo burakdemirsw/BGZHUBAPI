@@ -62,6 +62,7 @@ namespace Application.Services
         string? Name = null,
         string? Color = null,
         string? Size = null,
+        string? Category = null,
         string? ProductUrl = null,
         int MaxResults = 10
     );
