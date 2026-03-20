@@ -27,6 +27,8 @@ namespace Persistance.Concretes.Services
         private readonly IMessageRepository _messageRepository;
         private readonly IAiMessageRepository _aiMessageRepository;
         private readonly IProductRepository _productRepository;
+        private readonly IEmbeddingService _embeddingService;
+        private readonly IVectorSearchService _vectorSearchService;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<AiChatService> _logger;
 
@@ -34,6 +36,7 @@ namespace Persistance.Concretes.Services
         private const string DefaultModel = "gpt-4o-mini";
         private const int MaxChatHistory = 20;
         private const string ProductSearchToolName = "search_products";
+        private const string ImageSearchToolName = "search_products_by_image";
 
         public AiChatService(
             IAiProviderRepository providerRepository,
@@ -42,6 +45,8 @@ namespace Persistance.Concretes.Services
             IMessageRepository messageRepository,
             IAiMessageRepository aiMessageRepository,
             IProductRepository productRepository,
+            IEmbeddingService embeddingService,
+            IVectorSearchService vectorSearchService,
             IHttpClientFactory httpClientFactory,
             ILogger<AiChatService> logger)
         {
@@ -51,6 +56,8 @@ namespace Persistance.Concretes.Services
             _messageRepository = messageRepository;
             _aiMessageRepository = aiMessageRepository;
             _productRepository = productRepository;
+            _embeddingService = embeddingService;
+            _vectorSearchService = vectorSearchService;
             _httpClientFactory = httpClientFactory;
             _logger = logger;
         }
@@ -91,12 +98,14 @@ namespace Persistance.Concretes.Services
                     .OrderBy(m => m.CreatedDate)
                     .ToListAsync();
 
-                // 5. Kullanıcı mesajını Messages tablosuna kaydet
+                // 5. Kullanıcı mesajını Messages tablosuna kaydet (File ve FileType dahil)
                 var userMessage = new Message
                 {
                     Id = Guid.NewGuid(),
                     ConversationId = request.ConversationId,
                     MessageContent = request.Message,
+                    File = request.File,
+                    FileType = request.FileType,
                     Source = "user",
                     IsRead = false,
                     CreatedUserId = request.UserId,
@@ -106,8 +115,8 @@ namespace Persistance.Concretes.Services
                 await _messageRepository.AddAsync(userMessage);
                 await _messageRepository.SaveChangesAsync();
 
-                // 6. OpenAI mesajlarını hazırla
-                var openAiMessages = BuildOpenAiMessages(prompts, chatHistory, request.Message);
+                // 6. OpenAI mesajlarını hazırla (File ve FileType dahil)
+                var openAiMessages = BuildOpenAiMessages(prompts, chatHistory, request.Message, request.File, request.FileType);
 
                 // 7. OpenAI'a gönder (tool call desteği ile)
                 var openAiResult = await CallOpenAiAsync(settings.ApiKey, openAiMessages, settings.Temperature, settings.TopP);
@@ -442,37 +451,16 @@ namespace Persistance.Concretes.Services
 
         private async Task<string> HandleToolCallAsync(OpenAiToolCall toolCall, Guid companyId)
         {
-            if (toolCall.Function?.Name != ProductSearchToolName)
-            {
-                return JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolCall.Function?.Name}" });
-            }
+            var toolName = toolCall.Function?.Name;
 
             try
             {
-                var args = JsonSerializer.Deserialize<ProductSearchToolArgs>(
-                    toolCall.Function?.Arguments ?? "{}",
-                    new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }
-                );
-
-                var searchRequest = new ProductSearchRequest(
-                    CompanyId: companyId,
-                    ItemCode: args?.ItemCode,
-                    Barcode: args?.Barcode,
-                    Name: args?.Name,
-                    Color: args?.Color,
-                    Size: args?.Size,
-                    Category: args?.Category,
-                    ProductUrl: args?.ProductUrl,
-                    MaxResults: args?.MaxResults ?? 10
-                );
-
-                var result = await SearchProductsAsync(searchRequest);
-
-                return JsonSerializer.Serialize(result, new JsonSerializerOptions
+                return toolName switch
                 {
-                    PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-                    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-                });
+                    ProductSearchToolName => await HandleProductSearchAsync(toolCall, companyId),
+                    ImageSearchToolName => await HandleImageSearchAsync(toolCall, companyId),
+                    _ => JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolName}" })
+                };
             }
             catch (AppException ex)
             {
@@ -480,9 +468,125 @@ namespace Persistance.Concretes.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Tool call hatası: {ToolName}", toolCall.Function?.Name);
+                _logger.LogError(ex, "Tool call hatası: {ToolName}", toolName);
                 return JsonSerializer.Serialize(new { error = $"Tool çalıştırma hatası: {ex.Message}" });
             }
+        }
+
+        private async Task<string> HandleProductSearchAsync(OpenAiToolCall toolCall, Guid companyId)
+        {
+            var args = JsonSerializer.Deserialize<ProductSearchToolArgs>(
+                toolCall.Function?.Arguments ?? "{}",
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }
+            );
+
+            var searchRequest = new ProductSearchRequest(
+                CompanyId: companyId,
+                ItemCode: args?.ItemCode,
+                Barcode: args?.Barcode,
+                Name: args?.Name,
+                Color: args?.Color,
+                Size: args?.Size,
+                Category: args?.Category,
+                ProductUrl: args?.ProductUrl,
+                MaxResults: args?.MaxResults ?? 10
+            );
+
+            var result = await SearchProductsAsync(searchRequest);
+
+            return JsonSerializer.Serialize(result, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+            });
+        }
+
+        private async Task<string> HandleImageSearchAsync(OpenAiToolCall toolCall, Guid companyId)
+        {
+            var args = JsonSerializer.Deserialize<ImageSearchToolArgs>(
+                toolCall.Function?.Arguments ?? "{}",
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }
+            );
+
+            if (string.IsNullOrWhiteSpace(args?.ImageUrl))
+            {
+                return JsonSerializer.Serialize(new { error = "Resim URL'i gerekli." });
+            }
+
+            _logger.LogInformation("Görsel arama başlatılıyor: {ImageUrl}", args.ImageUrl);
+
+            // 1. Resimden embedding üret
+            float[] embedding;
+            try
+            {
+                embedding = await _embeddingService.GenerateEmbeddingFromUrlAsync(args.ImageUrl);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Embedding üretme hatası: {ImageUrl}", args.ImageUrl);
+                return JsonSerializer.Serialize(new { error = $"Resim işlenemedi: {ex.Message}" });
+            }
+
+            // 2. Qdrant'ta benzer ürünleri ara
+            var topK = args?.MaxResults ?? 10;
+            var minSimilarity = args?.MinSimilarity ?? 0.7f;
+
+            var similarProducts = await _vectorSearchService.SearchSimilarAsync(
+                embedding,
+                topK,
+                minSimilarity);
+
+            var productIds = similarProducts.Select(sp => sp.ProductId).ToList();
+
+            if (productIds.Count == 0)
+            {
+                _logger.LogInformation("Benzer ürün bulunamadı: {ImageUrl}", args.ImageUrl);
+                return JsonSerializer.Serialize(new ImageSearchResult(true, null, [], "Benzer ürün bulunamadı."));
+            }
+
+            // 3. Ürün detaylarını veritabanından al
+            var products = await _productRepository
+                .GetWhere(p => productIds.Contains(p.Id) && p.CompanyId == companyId && p.IsActive, tracking: false)
+                .Select(p => new ProductSearchItem(
+                    p.Id,
+                    p.ProductCode,
+                    p.Name,
+                    p.ItemCode,
+                    p.Barcode,
+                    p.Brand,
+                    p.Category,
+                    p.Color,
+                    p.Size,
+                    p.Price,
+                    p.SalePrice,
+                    p.Currency,
+                    p.Availability,
+                    p.ImageUrl,
+                    p.ProductUrl
+                ))
+                .ToListAsync();
+
+            // Benzerlik skorlarını eşleştir
+            var scoredProducts = products
+                .Select(p =>
+                {
+                    var similarity = similarProducts.FirstOrDefault(sp => sp.ProductId == p.Id)?.SimilarityScore ?? 0;
+                    return new ScoredProductItem(p, similarity);
+                })
+                .OrderByDescending(sp => sp.Similarity)
+                .ToList();
+
+            _logger.LogInformation(
+                "Görsel arama tamamlandı: {ImageUrl}, Bulunan: {Count}",
+                args.ImageUrl, scoredProducts.Count);
+
+            return JsonSerializer.Serialize(
+                new ImageSearchResult(true, null, scoredProducts, null),
+                new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+                    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+                });
         }
 
         private static List<OpenAiTool> GetToolDefinitions()
@@ -545,6 +649,38 @@ namespace Persistance.Concretes.Services
                             Required = []
                         }
                     }
+                },
+                new OpenAiTool
+                {
+                    Type = "function",
+                    Function = new OpenAiFunction
+                    {
+                        Name = ImageSearchToolName,
+                        Description = "Resim URL'i kullanarak görsel benzerlik ile ürün arar. Müşteri bir ürün resmi paylaştığında bu tool kullanılır. AI görsel embedding teknolojisi ile benzer ürünleri bulur.",
+                        Parameters = new OpenAiFunctionParameters
+                        {
+                            Type = "object",
+                            Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                            {
+                                ["image_url"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "string",
+                                    Description = "Aranacak ürünün resim URL'i. Müşterinin paylaştığı görsel linki."
+                                },
+                                ["max_results"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "integer",
+                                    Description = "Maksimum sonuç sayısı (varsayılan: 10)"
+                                },
+                                ["min_similarity"] = new OpenAiPropertyDefinition
+                                {
+                                    Type = "number",
+                                    Description = "Minimum benzerlik skoru 0-1 arası (varsayılan: 0.7). Daha yüksek değer daha az ama daha benzer sonuçlar döner."
+                                }
+                            },
+                            Required = ["image_url"]
+                        }
+                    }
                 }
             ];
         }
@@ -552,7 +688,9 @@ namespace Persistance.Concretes.Services
         private List<OpenAiChatMessage> BuildOpenAiMessages(
             List<Prompt> prompts,
             List<Message> chatHistory,
-            string newMessage)
+            string newMessage,
+            string? newMessageFile = null,
+            string? newMessageFileType = null)
         {
             var messages = new List<OpenAiChatMessage>();
 
@@ -568,7 +706,7 @@ namespace Persistance.Concretes.Services
                 messages.Add(new OpenAiChatMessage { Role = "system", Content = prompt.PromptText });
             }
 
-            // Chat geçmişini ekle
+            // Chat geçmişini ekle (File ve FileType dahil)
             foreach (var msg in chatHistory)
             {
                 var role = msg.Source?.ToLowerInvariant() switch
@@ -577,13 +715,83 @@ namespace Persistance.Concretes.Services
                     "system" => "system",
                     _ => "user"
                 };
-                messages.Add(new OpenAiChatMessage { Role = role, Content = msg.MessageContent ?? "" });
+
+                // Dosya varsa multimodal content oluştur
+                if (!string.IsNullOrEmpty(msg.File) && IsImageFile(msg.FileType))
+                {
+                    var contentParts = new List<OpenAiContentPart>();
+
+                    // Metin varsa ekle
+                    if (!string.IsNullOrEmpty(msg.MessageContent))
+                    {
+                        contentParts.Add(new OpenAiContentPart
+                        {
+                            Type = "text",
+                            Text = msg.MessageContent
+                        });
+                    }
+
+                    // Resim ekle
+                    contentParts.Add(new OpenAiContentPart
+                    {
+                        Type = "image_url",
+                        ImageUrl = new OpenAiImageUrl
+                        {
+                            Url = msg.File,
+                            Detail = "auto"
+                        }
+                    });
+
+                    messages.Add(new OpenAiChatMessage { Role = role, Content = contentParts });
+                }
+                else
+                {
+                    // Sadece metin
+                    messages.Add(new OpenAiChatMessage { Role = role, Content = msg.MessageContent ?? "" });
+                }
             }
 
-            // Yeni kullanıcı mesajını ekle
-            messages.Add(new OpenAiChatMessage { Role = "user", Content = newMessage });
+            // Yeni kullanıcı mesajını ekle (dosya ile birlikte)
+            if (!string.IsNullOrEmpty(newMessageFile) && IsImageFile(newMessageFileType))
+            {
+                var contentParts = new List<OpenAiContentPart>();
+
+                if (!string.IsNullOrEmpty(newMessage))
+                {
+                    contentParts.Add(new OpenAiContentPart
+                    {
+                        Type = "text",
+                        Text = newMessage
+                    });
+                }
+
+                contentParts.Add(new OpenAiContentPart
+                {
+                    Type = "image_url",
+                    ImageUrl = new OpenAiImageUrl
+                    {
+                        Url = newMessageFile,
+                        Detail = "auto"
+                    }
+                });
+
+                messages.Add(new OpenAiChatMessage { Role = "user", Content = contentParts });
+            }
+            else
+            {
+                messages.Add(new OpenAiChatMessage { Role = "user", Content = newMessage });
+            }
 
             return messages;
+        }
+
+        /// <summary>
+        /// FileType'a göre resim dosyası olup olmadığını kontrol eder.
+        /// </summary>
+        private static bool IsImageFile(string? fileType)
+        {
+            if (string.IsNullOrEmpty(fileType)) return false;
+            return fileType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
         }
 
         // ══════════════════════════════════════════════════════════════════════════════
@@ -609,6 +817,25 @@ namespace Persistance.Concretes.Services
             public int? MaxResults { get; set; }
         }
 
+        private class ImageSearchToolArgs
+        {
+            public string? ImageUrl { get; set; }
+            public int? MaxResults { get; set; }
+            public float? MinSimilarity { get; set; }
+        }
+
+        private record ImageSearchResult(
+            bool Success,
+            string? Error,
+            List<ScoredProductItem>? Products,
+            string? Message
+        );
+
+        private record ScoredProductItem(
+            ProductSearchItem Product,
+            float Similarity
+        );
+
         private record OpenAiCallResult(
             bool Success,
             string? Response,
@@ -625,9 +852,36 @@ namespace Persistance.Concretes.Services
         private class OpenAiChatMessage
         {
             public string Role { get; set; } = "";
-            public string? Content { get; set; }
+
+            /// <summary>
+            /// String content veya multimodal content array.
+            /// OpenAI Vision API için content array olabilir.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public object? Content { get; set; }
+
             public List<OpenAiToolCall>? ToolCalls { get; set; }
             public string? ToolCallId { get; set; }
+        }
+
+        /// <summary>
+        /// OpenAI Vision API için content part.
+        /// </summary>
+        private class OpenAiContentPart
+        {
+            public string Type { get; set; } = "text";
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string? Text { get; set; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public OpenAiImageUrl? ImageUrl { get; set; }
+        }
+
+        private class OpenAiImageUrl
+        {
+            public string Url { get; set; } = "";
+            public string Detail { get; set; } = "auto";
         }
 
         private class OpenAiRequest

@@ -45,6 +45,10 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 builder.Services.AddPersistanceServices(connectionString);
 
+// FileUpload settings (Cloudinary)
+builder.Services.Configure<Persistance.Concretes.Services.CloudinarySettings>(
+    builder.Configuration.GetSection("Cloudinary"));
+
 // Auth services
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -115,6 +119,9 @@ app.MapScalarApiReference(options =>
 });
 
 app.UseHttpsRedirection();
+
+// Static files (uploads için)
+app.UseStaticFiles();
 
 app.UseCors("AllowAll");
 

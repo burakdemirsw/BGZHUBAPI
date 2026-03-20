@@ -5,29 +5,36 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.Services;
-using Google.Apis.Auth.OAuth2;
-using Google.Apis.Drive.v3;
-using Google.Apis.Services;
+using CloudinaryDotNet;
+using CloudinaryDotNet.Actions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Persistance.Concretes.Services;
 
 /// <summary>
-/// Google Drive dosya yükleme servisi.
+/// Cloudinary dosya yükleme servisi.
 /// </summary>
 public sealed class FileUploadService : IFileUploadService
 {
-    private readonly FileUploadSettings _settings;
+    private readonly CloudinarySettings _settings;
     private readonly ILogger<FileUploadService> _logger;
-    private DriveService? _driveService;
+    private readonly Cloudinary _cloudinary;
 
     public FileUploadService(
-        IOptions<FileUploadSettings> settings,
+        IOptions<CloudinarySettings> settings,
         ILogger<FileUploadService> logger)
     {
         _settings = settings.Value;
         _logger = logger;
+
+        var account = new Account(
+            _settings.CloudName ?? "djs5jtcbh",
+            _settings.ApiKey ?? "148342486413643",
+            _settings.ApiSecret ?? "JS8A5VtgLkQfKiufRy1kN2U--7k"
+        );
+        _cloudinary = new Cloudinary(account);
+        _cloudinary.Api.Secure = true;
     }
 
     /// <inheritdoc />
@@ -40,53 +47,75 @@ public sealed class FileUploadService : IFileUploadService
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
 
         try
         {
-            var service = await GetDriveServiceAsync(ct);
-            var targetFolderId = folderId ?? _settings.DefaultFolderId;
+            var publicId = $"{folderId ?? "uploads"}/{Path.GetFileNameWithoutExtension(fileName)}_{Guid.NewGuid():N}";
 
-            var driveFile = new Google.Apis.Drive.v3.Data.File
+            ImageUploadResult? imageResult = null;
+            VideoUploadResult? videoResult = null;
+            RawUploadResult? rawResult = null;
+
+            // Content type'a göre upload parametreleri
+            if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             {
-                Name = fileName,
-                Parents = string.IsNullOrEmpty(targetFolderId) ? null : [targetFolderId]
-            };
-
-            var request = service.Files.Create(driveFile, stream, contentType);
-            request.Fields = "id, name, webViewLink, webContentLink, size, mimeType";
-
-            var uploadResult = await request.UploadAsync(ct);
-            if (uploadResult.Status != Google.Apis.Upload.UploadStatus.Completed)
+                var uploadParams = new ImageUploadParams
+                {
+                    File = new FileDescription(fileName, stream),
+                    PublicId = publicId,
+                    Folder = folderId ?? "uploads"
+                };
+                imageResult = await _cloudinary.UploadAsync(uploadParams, ct);
+            }
+            else if (contentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
             {
-                _logger.LogError("Dosya yükleme başarısız: {FileName}, Status: {Status}",
-                    fileName, uploadResult.Status);
-                return CreateFailResult(fileName, "Dosya yükleme başarısız oldu.");
+                var uploadParams = new VideoUploadParams
+                {
+                    File = new FileDescription(fileName, stream),
+                    PublicId = publicId,
+                    Folder = folderId ?? "uploads"
+                };
+                videoResult = await _cloudinary.UploadAsync(uploadParams, ct);
+            }
+            else
+            {
+                var uploadParams = new RawUploadParams
+                {
+                    File = new FileDescription(fileName, stream),
+                    PublicId = publicId,
+                    Folder = folderId ?? "uploads"
+                };
+                rawResult = await _cloudinary.UploadLargeRawAsync(uploadParams);
             }
 
-            var uploadedFile = request.ResponseBody;
-            if (uploadedFile == null)
+            // Sonucu al
+            var error = imageResult?.Error ?? videoResult?.Error ?? rawResult?.Error;
+            if (error != null)
             {
-                return CreateFailResult(fileName, "Yanıt alınamadı.");
+                _logger.LogError("Cloudinary yükleme hatası: {FileName}, Error: {Error}",
+                    fileName, error.Message);
+                return CreateFailResult(fileName, error.Message);
             }
 
-            // Dosyayı herkese açık yap
-            await MakeFilePublicAsync(service, uploadedFile.Id, ct);
+            var resultPublicId = imageResult?.PublicId ?? videoResult?.PublicId ?? rawResult?.PublicId;
+            var secureUrl = imageResult?.SecureUrl ?? videoResult?.SecureUrl ?? rawResult?.SecureUrl;
+            var resultUrl = imageResult?.Url ?? videoResult?.Url ?? rawResult?.Url;
+            var bytes = imageResult?.Bytes ?? videoResult?.Bytes ?? rawResult?.Bytes ?? 0;
 
-            var url = GetPublicUrl(uploadedFile.Id, contentType);
+            var url = secureUrl?.ToString() ?? resultUrl?.ToString();
 
-            _logger.LogInformation("Dosya yüklendi: {FileName}, FileId: {FileId}",
-                fileName, uploadedFile.Id);
+            _logger.LogInformation("Dosya yüklendi: {FileName}, PublicId: {PublicId}, Url: {Url}",
+                fileName, resultPublicId, url);
 
             return new FileUploadResult(
                 Success: true,
-                FileId: uploadedFile.Id,
+                FileId: resultPublicId,
                 Url: url,
-                ViewUrl: uploadedFile.WebViewLink,
-                DownloadUrl: uploadedFile.WebContentLink,
-                FileName: uploadedFile.Name,
-                ContentType: uploadedFile.MimeType,
-                FileSize: uploadedFile.Size,
+                ViewUrl: url,
+                DownloadUrl: url,
+                FileName: fileName,
+                ContentType: contentType,
+                FileSize: bytes,
                 Error: null
             );
         }
@@ -153,8 +182,14 @@ public sealed class FileUploadService : IFileUploadService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
 
-        var service = await GetDriveServiceAsync(ct);
-        await service.Files.Delete(fileId).ExecuteAsync(ct);
+        var deleteParams = new DeletionParams(fileId);
+        var result = await _cloudinary.DestroyAsync(deleteParams);
+
+        if (result.Error != null)
+        {
+            _logger.LogError("Cloudinary silme hatası: {FileId}, Error: {Error}", fileId, result.Error.Message);
+            throw new InvalidOperationException(result.Error.Message);
+        }
 
         _logger.LogInformation("Dosya silindi: {FileId}", fileId);
     }
@@ -164,88 +199,13 @@ public sealed class FileUploadService : IFileUploadService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folderId);
 
-        var service = await GetDriveServiceAsync(ct);
+        var result = await _cloudinary.Search()
+            .Expression($"folder:{folderId}")
+            .MaxResults(100)
+            .ExecuteAsync();
 
-        var request = service.Files.List();
-        request.Q = $"'{folderId}' in parents and trashed = false";
-        request.Fields = "files(id, mimeType)";
-
-        var response = await request.ExecuteAsync(ct);
-
-        return response.Files
-            .Select(f => GetPublicUrl(f.Id, f.MimeType))
-            .ToList();
-    }
-
-    // ══════════════════════════════════════════════════════════════════════════════
-    // PRIVATE METHODS
-    // ══════════════════════════════════════════════════════════════════════════════
-
-    private async Task<DriveService> GetDriveServiceAsync(CancellationToken ct)
-    {
-        if (_driveService != null)
-        {
-            return _driveService;
-        }
-
-        GoogleCredential credential;
-
-        if (!string.IsNullOrEmpty(_settings.CredentialJson))
-        {
-            // JSON string'den credential oluştur
-            credential = GoogleCredential
-                .FromJson(_settings.CredentialJson)
-                .CreateScoped(DriveService.ScopeConstants.DriveFile);
-        }
-        else if (!string.IsNullOrEmpty(_settings.CredentialFilePath) && File.Exists(_settings.CredentialFilePath))
-        {
-            // Dosyadan credential oluştur
-            await using var stream = new FileStream(_settings.CredentialFilePath, FileMode.Open, FileAccess.Read);
-            credential = GoogleCredential
-                .FromStream(stream)
-                .CreateScoped(DriveService.ScopeConstants.DriveFile);
-        }
-        else
-        {
-            throw new InvalidOperationException("Google Drive credential yapılandırması bulunamadı.");
-        }
-
-        _driveService = new DriveService(new BaseClientService.Initializer
-        {
-            HttpClientInitializer = credential,
-            ApplicationName = _settings.ApplicationName ?? "AI Message File Upload"
-        });
-
-        return _driveService;
-    }
-
-    private async Task MakeFilePublicAsync(DriveService service, string fileId, CancellationToken ct)
-    {
-        var permission = new Google.Apis.Drive.v3.Data.Permission
-        {
-            Type = "anyone",
-            Role = "reader"
-        };
-
-        await service.Permissions.Create(permission, fileId).ExecuteAsync(ct);
-    }
-
-    private static string GetPublicUrl(string fileId, string? contentType)
-    {
-        // Görsel dosyalar için direkt embed URL
-        if (contentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true)
-        {
-            return $"https://lh3.googleusercontent.com/d/{fileId}";
-        }
-
-        // Video dosyalar için
-        if (contentType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true)
-        {
-            return $"https://drive.google.com/file/d/{fileId}/preview";
-        }
-
-        // Diğer dosyalar için view linki
-        return $"https://drive.google.com/file/d/{fileId}/view";
+        return result.Resources?.Select(r => r.SecureUrl?.ToString() ?? r.Url?.ToString() ?? "").ToList()
+               ?? [];
     }
 
     private static FileUploadResult CreateFailResult(string fileName, string error)
@@ -294,30 +254,22 @@ public sealed class FileUploadService : IFileUploadService
 }
 
 /// <summary>
-/// Google Drive dosya yükleme ayarları.
+/// Cloudinary ayarları.
 /// </summary>
-public class FileUploadSettings
+public class CloudinarySettings
 {
     /// <summary>
-    /// Google Drive credential JSON string'i.
-    /// Environment variable veya appsettings'ten alınabilir.
+    /// Cloudinary Cloud Name.
     /// </summary>
-    public string? CredentialJson { get; set; }
+    public string? CloudName { get; set; }
 
     /// <summary>
-    /// Google Drive credential dosya yolu.
-    /// CredentialJson yoksa bu kullanılır.
+    /// Cloudinary API Key.
     /// </summary>
-    public string? CredentialFilePath { get; set; }
+    public string? ApiKey { get; set; }
 
     /// <summary>
-    /// Varsayılan klasör ID'si.
-    /// Yükleme sırasında folderId belirtilmezse bu klasör kullanılır.
+    /// Cloudinary API Secret.
     /// </summary>
-    public string? DefaultFolderId { get; set; }
-
-    /// <summary>
-    /// Uygulama adı (Google API için).
-    /// </summary>
-    public string? ApplicationName { get; set; }
+    public string? ApiSecret { get; set; }
 }

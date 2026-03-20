@@ -12,10 +12,30 @@ namespace Api.Controllers;
 public class MessagesController : ControllerBase
 {
     private readonly IMessageService _messageService;
+    private readonly IFileUploadService _fileUploadService;
 
-    public MessagesController(IMessageService messageService)
+    // Güvenli dosya uzantıları
+    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Görseller
+        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".bmp",
+        // Belgeler
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv",
+        // Video
+        ".mp4", ".webm", ".mov", ".avi",
+        // Ses
+        ".mp3", ".wav", ".ogg"
+    };
+
+    // Maksimum dosya boyutu (50 MB)
+    private const long MaxFileSize = 50 * 1024 * 1024;
+
+    public MessagesController(
+        IMessageService messageService,
+        IFileUploadService fileUploadService)
     {
         _messageService = messageService;
+        _fileUploadService = fileUploadService;
     }
 
     /// <summary>
@@ -59,12 +79,133 @@ public class MessagesController : ControllerBase
     }
 
     /// <summary>
-    /// Yeni mesaj oluşturur.
+    /// Yeni mesaj oluşturur (metin veya dosya ile).
+    /// Desteklenen uzantılar: jpg, jpeg, png, gif, webp, svg, bmp, pdf, doc, docx, xls, xlsx, ppt, pptx, txt, csv, mp4, webm, mov, avi, mp3, wav, ogg
+    /// Maksimum dosya boyutu: 50 MB
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateMessageRequest request)
+    [RequestSizeLimit(MaxFileSize)]
+    public async Task<IActionResult> CreateAsync(
+        [FromForm] CreateMessageFormRequest request,
+        CancellationToken ct = default)
     {
-        var data = await _messageService.CreateAsync(request);
+        string? fileUrl = null;
+        string? fileType = null;
+
+        // Dosya varsa yükle
+        if (request.File is { Length: > 0 })
+        {
+            // Dosya boyutu kontrolü
+            if (request.File.Length > MaxFileSize)
+            {
+                return Ok(ApiResponse<MessageResponse>.Fail(
+                    $"Dosya boyutu maksimum {MaxFileSize / (1024 * 1024)} MB olabilir.", 400));
+            }
+
+            // Uzantı kontrolü
+            var extension = Path.GetExtension(request.File.FileName);
+            if (string.IsNullOrEmpty(extension) || !AllowedExtensions.Contains(extension))
+            {
+                return Ok(ApiResponse<MessageResponse>.Fail(
+                    $"Desteklenmeyen dosya uzantısı: {extension}. İzin verilen: {string.Join(", ", AllowedExtensions)}", 400));
+            }
+
+            // Dosyayı yükle
+            await using var stream = request.File.OpenReadStream();
+            var uploadResult = await _fileUploadService.UploadFileAsync(
+                stream,
+                request.File.FileName,
+                request.File.ContentType,
+                ct: ct);
+
+            if (!uploadResult.Success)
+            {
+                return Ok(ApiResponse<MessageResponse>.Fail(
+                    uploadResult.Error ?? "Dosya yüklenirken hata oluştu.", 400));
+            }
+
+            fileUrl = uploadResult.Url;
+            fileType = request.File.ContentType;
+        }
+
+        // Mesaj oluştur
+        var messageRequest = new CreateMessageRequest(
+            ConversationId: request.ConversationId,
+            PlatformMessageId: request.PlatformMessageId,
+            MessageContent: request.MessageContent,
+            File: fileUrl,
+            FileType: fileType,
+            StoryUrl: request.StoryUrl,
+            Source: request.Source,
+            CreatedUserId: request.CreatedUserId
+        );
+
+        var data = await _messageService.CreateAsync(messageRequest);
+        var response = ApiResponse<MessageResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
+    }
+
+    /// <summary>
+    /// Yeni mesaj oluşturur (dosya ile birlikte).
+    /// Desteklenen uzantılar: jpg, jpeg, png, gif, webp, svg, bmp, pdf, doc, docx, xls, xlsx, ppt, pptx, txt, csv, mp4, webm, mov, avi, mp3, wav, ogg
+    /// Maksimum dosya boyutu: 50 MB
+    /// </summary>
+    [HttpPost("with-file")]
+    [RequestSizeLimit(MaxFileSize)]
+    public async Task<IActionResult> CreateWithFileAsync(
+        [FromForm] CreateMessageWithFileRequest request,
+        CancellationToken ct = default)
+    {
+        string? fileUrl = null;
+
+        // Dosya varsa yükle
+        if (request.File is { Length: > 0 })
+        {
+            // Dosya boyutu kontrolü
+            if (request.File.Length > MaxFileSize)
+            {
+                return Ok(ApiResponse<MessageResponse>.Fail(
+                    $"Dosya boyutu maksimum {MaxFileSize / (1024 * 1024)} MB olabilir.", 400));
+            }
+
+            // Uzantı kontrolü
+            var extension = Path.GetExtension(request.File.FileName);
+            if (string.IsNullOrEmpty(extension) || !AllowedExtensions.Contains(extension))
+            {
+                return Ok(ApiResponse<MessageResponse>.Fail(
+                    $"Desteklenmeyen dosya uzantısı: {extension}. İzin verilen: {string.Join(", ", AllowedExtensions)}", 400));
+            }
+
+            // Dosyayı yükle
+            await using var stream = request.File.OpenReadStream();
+            var uploadResult = await _fileUploadService.UploadFileAsync(
+                stream,
+                request.File.FileName,
+                request.File.ContentType,
+                ct: ct);
+
+            if (!uploadResult.Success)
+            {
+                return Ok(ApiResponse<MessageResponse>.Fail(
+                    uploadResult.Error ?? "Dosya yüklenirken hata oluştu.", 400));
+            }
+
+            fileUrl = uploadResult.Url;
+        }
+
+        // Mesaj oluştur
+        var messageRequest = new CreateMessageRequest(
+            ConversationId: request.ConversationId,
+            PlatformMessageId: null,
+            MessageContent: request.MessageContent,
+            File: fileUrl,
+            FileType: request.File?.ContentType,
+            StoryUrl: null,
+            Source: request.Source,
+            CreatedUserId: request.CreatedUserId
+        );
+
+        var data = await _messageService.CreateAsync(messageRequest);
         var response = ApiResponse<MessageResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -98,4 +239,80 @@ public class MessagesController : ControllerBase
         await _messageService.MarkAsReadAsync(id);
         return Ok(ApiResponse<object>.NoContent("Mesaj okundu olarak işaretlendi."));
     }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// REQUEST DTOs
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Form üzerinden mesaj oluşturma isteği (dosya destekli).
+/// </summary>
+public class CreateMessageFormRequest
+{
+    /// <summary>
+    /// Konuşma ID'si.
+    /// </summary>
+    public Guid? ConversationId { get; set; }
+
+    /// <summary>
+    /// Platform mesaj ID'si.
+    /// </summary>
+    public string? PlatformMessageId { get; set; }
+
+    /// <summary>
+    /// Mesaj içeriği.
+    /// </summary>
+    public string? MessageContent { get; set; }
+
+    /// <summary>
+    /// Yüklenecek dosya.
+    /// </summary>
+    public IFormFile? File { get; set; }
+
+    /// <summary>
+    /// Story URL'i.
+    /// </summary>
+    public string? StoryUrl { get; set; }
+
+    /// <summary>
+    /// Mesaj kaynağı (user, assistant, system vb.).
+    /// </summary>
+    public string? Source { get; set; }
+
+    /// <summary>
+    /// Oluşturan kullanıcı ID'si.
+    /// </summary>
+    public Guid? CreatedUserId { get; set; }
+}
+
+/// <summary>
+/// Dosya ile mesaj oluşturma isteği.
+/// </summary>
+public class CreateMessageWithFileRequest
+{
+    /// <summary>
+    /// Konuşma ID'si.
+    /// </summary>
+    public Guid? ConversationId { get; set; }
+
+    /// <summary>
+    /// Mesaj içeriği.
+    /// </summary>
+    public string? MessageContent { get; set; }
+
+    /// <summary>
+    /// Yüklenecek dosya.
+    /// </summary>
+    public IFormFile? File { get; set; }
+
+    /// <summary>
+    /// Mesaj kaynağı (user, assistant, system vb.).
+    /// </summary>
+    public string? Source { get; set; }
+
+    /// <summary>
+    /// Oluşturan kullanıcı ID'si.
+    /// </summary>
+    public Guid? CreatedUserId { get; set; }
 }

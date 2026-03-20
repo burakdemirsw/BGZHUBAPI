@@ -220,11 +220,11 @@ namespace Persistance
 
             services.AddSingleton<IPresenceTracker, PresenceTracker>();
 
-            // ══════════════════════════════════════════════════════════════════════════════
-            // FILE UPLOAD SERVICES (Google Drive)
-            // ══════════════════════════════════════════════════════════════════════════════
+                        // ══════════════════════════════════════════════════════════════════════════════
+                        // FILE UPLOAD SERVICES (Cloudinary)
+                        // ══════════════════════════════════════════════════════════════════════════════
 
-            services.AddScoped<IFileUploadService, FileUploadService>();
-        }
-    }
-}
+                        services.AddScoped<IFileUploadService, FileUploadService>();
+                    }
+                }
+            }
