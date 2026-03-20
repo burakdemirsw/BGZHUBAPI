@@ -66,7 +66,7 @@ namespace Application.DTOs.Order
 
     public record OrderDto(
         Guid Id,
-        Guid IntegrationId,
+        Guid IntegrationUserId,
         Guid CompanyId,
         Guid UserId,
         Guid CustomerId,
@@ -99,7 +99,7 @@ namespace Application.DTOs.Order
         int ItemCount);
 
     public record CreateOrderRequest(
-        Guid IntegrationId,
+        Guid IntegrationUserId,
         Guid CompanyId,
         Guid UserId,
         Guid CustomerId,
@@ -177,4 +177,61 @@ namespace Application.DTOs.Order
         Guid PaymentStatusId,
         string? ReferenceNo,
         string? Note);
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // ORDER FILTER & PAGED RESPONSE DTOs
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Sipariş filtreleme parametreleri.
+    /// </summary>
+    public record OrderFilterRequest(
+        int PageNumber = 1,
+        int PageSize = 20,
+        string? SearchTerm = null,
+        Guid? OrderStatusId = null,
+        Guid? PaymentTypeId = null,
+        Guid? CustomerId = null,
+        Guid? UserId = null,
+        DateOnly? StartDate = null,
+        DateOnly? EndDate = null,
+        bool? IsCompleted = null,
+        bool? IsCancel = null,
+        string? SortBy = null,
+        bool SortDescending = true);
+
+    /// <summary>
+    /// Müşteri detaylarıyla birlikte sipariş response'u.
+    /// </summary>
+    public record OrderWithCustomerResponse(
+        Guid Id,
+        string? IntegrationOrderNo,
+        string? IntegrationOrderId,
+        DateOnly OrderDate,
+        TimeOnly OrderTime,
+        string? Description,
+        string CurrencyCode,
+        bool IsCompleted,
+        bool IsCancel,
+        bool IsCreatedByAgent,
+        int ItemCount,
+        decimal TotalAmount,
+        OrderStatusSummary? OrderStatus,
+        PaymentTypeSummary? PaymentType,
+        OrderCustomerSummary? Customer);
+
+    public record OrderStatusSummary(
+        Guid Id,
+        string? Name);
+
+    public record PaymentTypeSummary(
+        Guid Id,
+        string? Name);
+
+    public record OrderCustomerSummary(
+        Guid Id,
+        string PlatformAccountId,
+        string PlatformUsername,
+        string PlatformName,
+        bool IsBlocked);
 }

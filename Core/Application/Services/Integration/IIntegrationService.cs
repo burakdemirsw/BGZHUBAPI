@@ -25,6 +25,7 @@ namespace Application.Services
         Task<IntegrationUserResponse> GetIntegrationUserByIdAsync(Guid id);
         Task<List<IntegrationUserResponse>> GetIntegrationUsersByIntegrationIdAsync(Guid IntegrationId);
         Task<List<IntegrationUserResponse>> GetIntegrationUsersByUserIdAsync(Guid userId);
+        Task<List<IntegrationUserSummaryResponse>> GetIntegrationUsersByCompanyIdAsync(Guid companyId);
         Task<IntegrationUserResponse> CreateIntegrationUserAsync(CreateIntegrationUserRequest request);
         Task UpdateIntegrationUserAsync(Guid id, UpdateIntegrationUserRequest request);
         Task DeleteIntegrationUserAsync(Guid id);

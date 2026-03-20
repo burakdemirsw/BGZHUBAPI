@@ -95,9 +95,9 @@ namespace Persistance.Concretes.Services
 
         public async Task<SegmentResponse> CreateAsync(CreateSegmentRequest request)
         {
-            // Aynı kullanıcı için aynı isimde segment var mı kontrol et
+            // Aynı şirket için aynı isimde segment var mı kontrol et
             var existing = await _segmentRepository
-                .GetSingleAsync(s => s.UserId == request.UserId && s.Name == request.Name, tracking: false);
+                .GetSingleAsync(s => s.CompanyId == request.CompanyId && s.Name == request.Name, tracking: false);
 
             if (existing is not null)
                 throw AppErrors.SegmentAlreadyExists;
@@ -106,6 +106,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 Name = request.Name,
                 Description = request.Description,
                 ColorCode = request.ColorCode,
@@ -126,9 +127,9 @@ namespace Persistance.Concretes.Services
             if (segment is null)
                 throw AppErrors.SegmentNotFound;
 
-            // Aynı kullanıcı için aynı isimde başka segment var mı kontrol et
+            // Aynı şirket için aynı isimde başka segment var mı kontrol et
             var existing = await _segmentRepository
-                .GetSingleAsync(s => s.UserId == segment.UserId && s.Name == request.Name && s.Id != id, tracking: false);
+                .GetSingleAsync(s => s.CompanyId == segment.CompanyId && s.Name == request.Name && s.Id != id, tracking: false);
 
             if (existing is not null)
                 throw AppErrors.SegmentAlreadyExists;
@@ -168,6 +169,7 @@ namespace Persistance.Concretes.Services
             return new SegmentResponse(
                 segment.Id,
                 segment.UserId,
+                segment.CompanyId,
                 segment.Name,
                 segment.Description,
                 segment.ColorCode,
@@ -176,6 +178,24 @@ namespace Persistance.Concretes.Services
                 segment.UpdatedDate,
                 conversationCount
             );
+        }
+
+        public async Task<List<SegmentResponse>> GetByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _segmentRepository
+                .GetWhere(s => s.CompanyId == companyId, tracking: false)
+                .ToListAsync();
+
+            var result = new List<SegmentResponse>();
+            foreach (var item in items)
+            {
+                var conversationCount = await _conversationSegmentRepository
+                    .GetWhere(cs => cs.SegmentId == item.Id, tracking: false)
+                    .CountAsync();
+                result.Add(MapToResponse(item, conversationCount));
+            }
+
+            return result;
         }
     }
 }

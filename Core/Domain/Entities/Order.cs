@@ -9,7 +9,7 @@ namespace Domain.Entities
     /// </summary>
     public class Order : BaseEntity
     {
-        public Guid IntegrationId { get; set; }
+        public Guid IntegrationUserId { get; set; }
         public Guid CompanyId { get; set; }
         public Guid UserId { get; set; }
         public Guid CustomerId { get; set; }
@@ -29,7 +29,7 @@ namespace Domain.Entities
         public bool IsCreatedByAgent { get; set; }
 
         // Navigation
-        public virtual Integration? Integration { get; set; }
+        public virtual IntegrationUser? IntegrationUser { get; set; }
         public virtual Company? Company { get; set; }
         public virtual User? User { get; set; }
         public virtual Customer? Customer { get; set; }

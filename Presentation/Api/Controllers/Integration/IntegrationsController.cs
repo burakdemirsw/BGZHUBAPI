@@ -139,6 +139,16 @@ public class IntegrationsController : ControllerBase
     }
 
     /// <summary>
+    /// Company'ye göre integration user'ları özet bilgilerle getirir.
+    /// </summary>
+    [HttpGet("users/by-company/{companyId:guid}")]
+    public async Task<IActionResult> GetUsersByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _integrationService.GetIntegrationUsersByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<IntegrationUserSummaryResponse>>.Success(data));
+    }
+
+    /// <summary>
     /// Yeni integration user oluşturur.
     /// </summary>
     [HttpPost("users")]

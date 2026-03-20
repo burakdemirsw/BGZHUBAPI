@@ -72,6 +72,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 Name = request.Name,
                 ColorCode = request.ColorCode,
                 IsBlocked = false,
@@ -91,7 +92,6 @@ namespace Persistance.Concretes.Services
             if (entity is null)
                 throw AppErrors.TagNotFound;
 
-            entity.UserId = request.UserId;
             entity.Name = request.Name;
             entity.ColorCode = request.ColorCode;
             entity.IsBlocked = request.IsBlocked;
@@ -114,8 +114,16 @@ namespace Persistance.Concretes.Services
         private static TagResponse MapToResponse(Tag x)
         {
             return new TagResponse(
-                x.Id, x.UserId, x.Name, x.ColorCode, x.IsBlocked,
+                x.Id, x.UserId, x.CompanyId, x.Name, x.ColorCode, x.IsBlocked,
                 x.CreatedDate, x.UpdatedDate);
+        }
+
+        public async Task<List<TagResponse>> GetByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _repository
+                .GetWhere(x => x.CompanyId == companyId, tracking: false)
+                .ToListAsync();
+            return items.Select(x => MapToResponse(x)).ToList();
         }
     }
 }

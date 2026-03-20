@@ -15,6 +15,7 @@ namespace Application.Services
         Task<CustomerResponse> GetByIdAsync(Guid id);
         Task<List<CustomerResponse>> GetByUserIdAsync(Guid userId);
         Task<List<CustomerResponse>> GetBySocialMediaAccountIdAsync(Guid accountId);
+        Task<PagedResult<CustomerDetailResponse>> GetByCompanyIdAsync(Guid companyId, CustomerFilterRequest filter);
         Task<CustomerResponse> CreateAsync(CreateCustomerRequest request);
         Task UpdateAsync(Guid id, UpdateCustomerRequest request);
         Task DeleteAsync(Guid id);

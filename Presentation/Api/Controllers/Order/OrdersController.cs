@@ -43,10 +43,10 @@ namespace Api.Controllers.Business
             return Ok(ApiResponse<OrderDto>.Success(MapToDto(item)));
         }
 
-        [HttpGet("integration/{integrationId:guid}")]
-        public async Task<IActionResult> GetByIntegrationId(Guid integrationId)
+        [HttpGet("integration-user/{integrationUserId:guid}")]
+        public async Task<IActionResult> GetByIntegrationUserId(Guid integrationUserId)
         {
-            var items = await _orderService.GetByIntegrationIdAsync(integrationId);
+            var items = await _orderService.GetByIntegrationUserIdAsync(integrationUserId);
             var result = items.Select(MapToListDto).ToList();
             return Ok(ApiResponse<List<OrderListDto>>.Success(result));
         }
@@ -57,6 +57,17 @@ namespace Api.Controllers.Business
             var items = await _orderService.GetByCompanyIdAsync(companyId);
             var result = items.Select(MapToListDto).ToList();
             return Ok(ApiResponse<List<OrderListDto>>.Success(result));
+        }
+
+        /// <summary>
+        /// Şirkete ait siparişleri sayfalanmış ve filtrelenmiş olarak getirir.
+        /// Müşteri bilgileri dahildir.
+        /// </summary>
+        [HttpGet("company/{companyId:guid}/paged")]
+        public async Task<IActionResult> GetByCompanyIdPaged(Guid companyId, [FromQuery] OrderFilterRequest filter)
+        {
+            var data = await _orderService.GetByCompanyIdPagedAsync(companyId, filter);
+            return Ok(ApiResponse<Application.DTOs.Common.PagedResult<OrderWithCustomerResponse>>.Success(data));
         }
 
         [HttpGet("user/{userId:guid}")]
@@ -88,7 +99,7 @@ namespace Api.Controllers.Business
         {
             var order = new Order
             {
-                IntegrationId = request.IntegrationId,
+                IntegrationUserId = request.IntegrationUserId,
                 CompanyId = request.CompanyId,
                 UserId = request.UserId,
                 CustomerId = request.CustomerId,
@@ -173,7 +184,7 @@ namespace Api.Controllers.Business
 
             return new OrderDto(
                 order.Id,
-                order.IntegrationId,
+                order.IntegrationUserId,
                 order.CompanyId,
                 order.UserId,
                 order.CustomerId,

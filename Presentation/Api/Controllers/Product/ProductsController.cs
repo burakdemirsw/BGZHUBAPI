@@ -50,13 +50,23 @@ public class ProductsController : ControllerBase
     }
 
     /// <summary>
-    /// Entegrasyona göre ürünleri listeler.
+    /// Entegrasyon kullanıcısına göre ürünleri listeler.
     /// </summary>
-    [HttpGet("by-integration/{integrationId:guid}")]
-    public async Task<IActionResult> GetByIntegrationIdAsync(Guid integrationId)
+    [HttpGet("by-integration-user/{integrationUserId:guid}")]
+    public async Task<IActionResult> GetByIntegrationUserIdAsync(Guid integrationUserId)
     {
-        var data = await _productService.GetByIntegrationIdAsync(integrationId);
+        var data = await _productService.GetByIntegrationUserIdAsync(integrationUserId);
         return Ok(ApiResponse<List<ProductResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Şirkete göre ürünleri sayfalı olarak listeler.
+    /// </summary>
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId, [FromQuery] ProductFilterRequest filter)
+    {
+        var data = await _productService.GetByCompanyIdAsync(companyId, filter);
+        return Ok(ApiResponse<PagedResult<ProductResponse>>.Success(data));
     }
 
     /// <summary>

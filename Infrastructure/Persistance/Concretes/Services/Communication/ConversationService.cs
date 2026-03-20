@@ -82,6 +82,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 CustomerId = request.CustomerId,
+                CompanyId = request.CompanyId,
                 IsFavorite = false,
                 IsBlocked = false,
                 IsArchived = false,
@@ -104,6 +105,7 @@ namespace Persistance.Concretes.Services
 
             conversation.SocialMediaAccountId = request.SocialMediaAccountId;
             conversation.CustomerId = request.CustomerId;
+            conversation.CompanyId = request.CompanyId;
             conversation.LastMessageDate = request.LastMessageDate;
             conversation.IsFavorite = request.IsFavorite;
             conversation.IsBlocked = request.IsBlocked;
@@ -408,6 +410,7 @@ namespace Persistance.Concretes.Services
                 c.Id,
                 c.SocialMediaAccountId,
                 c.CustomerId,
+                c.CompanyId,
                 customerName,
                 c.LastMessageDate,
                 c.IsFavorite,

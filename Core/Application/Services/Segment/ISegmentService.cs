@@ -14,6 +14,7 @@ namespace Application.Services
         Task<PagedResult<SegmentResponse>> GetPagedAsync(PaginationRequest request);
         Task<SegmentResponse> GetByIdAsync(Guid id);
         Task<List<SegmentResponse>> GetByUserIdAsync(Guid userId);
+        Task<List<SegmentResponse>> GetByCompanyIdAsync(Guid companyId);
         Task<SegmentResponse> CreateAsync(CreateSegmentRequest request);
         Task UpdateAsync(Guid id, UpdateSegmentRequest request);
         Task DeleteAsync(Guid id);

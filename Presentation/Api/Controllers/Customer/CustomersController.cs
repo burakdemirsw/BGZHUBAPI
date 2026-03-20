@@ -60,6 +60,17 @@ public class CustomersController : ControllerBase
     }
 
     /// <summary>
+    /// Şirkete ait müşterileri sayfalanmış ve filtrelenmiş olarak getirir.
+    /// İlişkili User, SocialMediaAccount ve Company bilgileri dahildir.
+    /// </summary>
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId, [FromQuery] CustomerFilterRequest filter)
+    {
+        var data = await _customerService.GetByCompanyIdAsync(companyId, filter);
+        return Ok(ApiResponse<PagedResult<CustomerDetailResponse>>.Success(data));
+    }
+
+    /// <summary>
     /// Yeni müşteri oluşturur.
     /// </summary>
     [HttpPost]

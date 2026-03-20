@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Domain.Entities.Common;
 
@@ -10,6 +10,7 @@ namespace Domain.Entities
     public class Segment : BaseEntity
     {
         public Guid UserId { get; set; }
+        public Guid CompanyId { get; set; }
         public string Name { get; set; } = string.Empty;
         public string? Description { get; set; }
         public string? ColorCode { get; set; }
@@ -17,6 +18,7 @@ namespace Domain.Entities
 
         // Navigation
         public virtual User? User { get; set; }
+        public virtual Company? Company { get; set; }
         public virtual ICollection<ConversationSegment>? ConversationSegments { get; set; }
     }
 }

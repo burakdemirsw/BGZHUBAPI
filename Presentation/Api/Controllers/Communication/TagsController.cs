@@ -40,6 +40,13 @@ public class TagsController : ControllerBase
         return Ok(ApiResponse<List<TagResponse>>.Success(data));
     }
 
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _service.GetByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<TagResponse>>.Success(data));
+    }
+
     [HttpPost]
     public async Task<IActionResult> CreateAsync([FromBody] CreateTagRequest request)
     {

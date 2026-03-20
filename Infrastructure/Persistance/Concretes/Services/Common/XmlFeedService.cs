@@ -76,7 +76,7 @@ namespace Persistance.Concretes.Services
 
             if (integrationId.HasValue)
             {
-                existingQuery = existingQuery.Where(p => p.IntegrationId == integrationId);
+                existingQuery = existingQuery.Where(p => p.IntegrationUserId == integrationId);
             }
 
             var existingList = await existingQuery.ToListAsync(ct);
@@ -118,7 +118,7 @@ namespace Persistance.Concretes.Services
 
             if (integrationId.HasValue)
             {
-                existingQuery = existingQuery.Where(p => p.IntegrationId == integrationId);
+                existingQuery = existingQuery.Where(p => p.IntegrationUserId == integrationId);
             }
 
             var existingList = await existingQuery.ToListAsync(ct);
@@ -678,7 +678,7 @@ namespace Persistance.Concretes.Services
                     : null,
                 ContentHash = dto.ContentHash,
                 CompanyId = companyId,
-                IntegrationId = integrationId,
+                IntegrationUserId = integrationId,
                 IsActive = true,
                 LastSyncedAt = DateTime.UtcNow,
                 CreatedDate = DateTime.UtcNow,

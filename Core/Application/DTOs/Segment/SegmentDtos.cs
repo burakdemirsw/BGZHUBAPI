@@ -5,6 +5,7 @@ namespace Application.DTOs.Segment
     public record SegmentResponse(
         Guid Id,
         Guid UserId,
+        Guid CompanyId,
         string Name,
         string? Description,
         string? ColorCode,
@@ -16,6 +17,7 @@ namespace Application.DTOs.Segment
 
     public record CreateSegmentRequest(
         Guid UserId,
+        Guid CompanyId,
         string Name,
         string? Description,
         string? ColorCode

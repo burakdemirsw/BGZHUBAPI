@@ -239,6 +239,19 @@ namespace Persistance.Concretes.Services
             return items.Select(au => MapToIntegrationUserResponse(au)).ToList();
         }
 
+        public async Task<List<IntegrationUserSummaryResponse>> GetIntegrationUsersByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _integrationUserRepository
+                .GetWhere(au => au.CompanyId == companyId, tracking: false)
+                .Include(au => au.Integration)
+                .Select(au => new IntegrationUserSummaryResponse(
+                    au.Id,
+                    au.Integration != null ? au.Integration.PhotoUrl : null,
+                    au.Integration != null ? au.Integration.IntegrationDescription : null))
+                .ToListAsync();
+            return items;
+        }
+
         public async Task<IntegrationUserResponse> CreateIntegrationUserAsync(CreateIntegrationUserRequest request)
         {
             var au = new IntegrationUser

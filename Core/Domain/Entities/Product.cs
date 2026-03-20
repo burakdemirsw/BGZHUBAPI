@@ -130,9 +130,9 @@ namespace Domain.Entities
         public virtual Company? Company { get; set; }
 
         /// <summary>
-        /// Hangi entegrasyona ait?
+        /// Hangi entegrasyon kullanıcısına ait?
         /// </summary>
-        public Guid? IntegrationId { get; set; }
-        public virtual Integration? Integration { get; set; }
+        public Guid? IntegrationUserId { get; set; }
+        public virtual IntegrationUser? IntegrationUser { get; set; }
     }
 }

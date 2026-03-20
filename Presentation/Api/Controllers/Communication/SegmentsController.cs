@@ -53,6 +53,16 @@ public class SegmentsController : ControllerBase
     }
 
     /// <summary>
+    /// Şirkete ait segmentleri getirir.
+    /// </summary>
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _segmentService.GetByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<SegmentResponse>>.Success(data));
+    }
+
+    /// <summary>
     /// Yeni segment oluşturur.
     /// </summary>
     [HttpPost]

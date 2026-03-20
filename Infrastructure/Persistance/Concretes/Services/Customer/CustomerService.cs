@@ -78,6 +78,63 @@ namespace Persistance.Concretes.Services
             return items.Select(c => MapToResponse(c)).ToList();
         }
 
+        public async Task<PagedResult<CustomerDetailResponse>> GetByCompanyIdAsync(Guid companyId, CustomerFilterRequest filter)
+        {
+            var query = _customerRepository
+                .GetWhere(c => c.CompanyId == companyId, tracking: false)
+                .Include(c => c.User)
+                .Include(c => c.SocialMediaAccount)
+                .Include(c => c.Company)
+                .AsQueryable();
+
+            // Filtreleme
+            if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+            {
+                var searchTerm = filter.SearchTerm.ToLowerInvariant();
+                query = query.Where(c =>
+                    c.PlatformUsername.ToLower().Contains(searchTerm) ||
+                    c.PlatformName.ToLower().Contains(searchTerm) ||
+                    c.PlatformAccountId.ToLower().Contains(searchTerm));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.PlatformName))
+                query = query.Where(c => c.PlatformName == filter.PlatformName);
+
+            if (filter.Status.HasValue)
+                query = query.Where(c => c.Status == filter.Status.Value);
+
+            if (filter.IsBlocked.HasValue)
+                query = query.Where(c => c.IsBlocked == filter.IsBlocked.Value);
+
+            if (filter.UserId.HasValue)
+                query = query.Where(c => c.UserId == filter.UserId.Value);
+
+            if (filter.SocialMediaAccountId.HasValue)
+                query = query.Where(c => c.SocialMediaAccountId == filter.SocialMediaAccountId.Value);
+
+            // Toplam sayı
+            var totalCount = await query.CountAsync();
+
+            // Sıralama
+            query = filter.SortBy?.ToLowerInvariant() switch
+            {
+                "platformusername" => filter.SortDescending ? query.OrderByDescending(c => c.PlatformUsername) : query.OrderBy(c => c.PlatformUsername),
+                "platformname" => filter.SortDescending ? query.OrderByDescending(c => c.PlatformName) : query.OrderBy(c => c.PlatformName),
+                "createddate" => filter.SortDescending ? query.OrderByDescending(c => c.CreatedDate) : query.OrderBy(c => c.CreatedDate),
+                _ => query.OrderByDescending(c => c.CreatedDate)
+            };
+
+            // Sayfalama
+            var items = await query
+                .Skip((filter.PageNumber - 1) * filter.PageSize)
+                .Take(filter.PageSize)
+                .ToListAsync();
+
+            var responses = items.Select(c => MapToDetailResponse(c)).ToList();
+
+            return PagedResult<CustomerDetailResponse>.Create(responses, filter.PageNumber, filter.PageSize, totalCount);
+        }
+
         public async Task<CustomerResponse> CreateAsync(CreateCustomerRequest request)
         {
             var customer = new Customer
@@ -145,6 +202,25 @@ namespace Persistance.Concretes.Services
                 c.IsBlocked,
                 c.CreatedDate,
                 c.UpdatedDate);
+        }
+
+        private static CustomerDetailResponse MapToDetailResponse(Customer c)
+        {
+            return new CustomerDetailResponse(
+                c.Id,
+                c.UserId,
+                c.SocialMediaAccountId,
+                c.CompanyId,
+                c.PlatformAccountId,
+                c.PlatformUsername,
+                c.PlatformName,
+                c.Status,
+                c.IsBlocked,
+                c.CreatedDate,
+                c.UpdatedDate,
+                c.User is not null ? new UserSummary(c.User.Id, c.User.Name, c.User.LastName, c.User.Email) : null,
+                c.SocialMediaAccount is not null ? new SocialMediaAccountSummary(c.SocialMediaAccount.Id, c.SocialMediaAccount.Name, null) : null,
+                c.Company is not null ? new CompanySummary(c.Company.Id, c.Company.Name) : null);
         }
     }
 }

@@ -591,6 +591,7 @@ namespace Persistance.Context
                 entity.ToTable("Tags");
                 entity.HasKey(x => x.Id);
                 entity.Property(x => x.UserId).IsRequired();
+                entity.Property(x => x.CompanyId).IsRequired();
                 entity.Property(x => x.Name).IsRequired().HasMaxLength(100);
                 entity.Property(x => x.ColorCode).HasMaxLength(20);
                 entity.Property(x => x.IsBlocked).IsRequired();
@@ -602,12 +603,20 @@ namespace Persistance.Context
                     .HasForeignKey(x => x.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasIndex(x => new { x.UserId, x.Name })
+                entity.HasOne(x => x.Company)
+                    .WithMany()
+                    .HasForeignKey(x => x.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => new { x.CompanyId, x.Name })
                     .IsUnique()
-                    .HasDatabaseName("UQ_Tags_UserId_Name");
+                    .HasDatabaseName("UQ_Tags_CompanyId_Name");
 
                 entity.HasIndex(x => x.UserId)
                     .HasDatabaseName("idx_Tags_UserId");
+
+                entity.HasIndex(x => x.CompanyId)
+                    .HasDatabaseName("idx_Tags_CompanyId");
             });
 
             // ConversationTag configuration
@@ -617,6 +626,7 @@ namespace Persistance.Context
                 entity.HasKey(x => x.Id);
                 entity.Property(x => x.ConversationId).IsRequired();
                 entity.Property(x => x.TagId).IsRequired();
+                entity.Property(x => x.CompanyId).IsRequired();
                 entity.Property(x => x.CreatedDate).IsRequired();
 
                 entity.HasOne(x => x.Conversation)
@@ -629,6 +639,11 @@ namespace Persistance.Context
                     .HasForeignKey(x => x.TagId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(x => x.Company)
+                    .WithMany(c => c.ConversationTags)
+                    .HasForeignKey(x => x.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(x => new { x.ConversationId, x.TagId })
                     .IsUnique()
                     .HasDatabaseName("UQ_ConversationTags_ConversationId_TagId");
@@ -638,6 +653,9 @@ namespace Persistance.Context
 
                 entity.HasIndex(x => x.TagId)
                     .HasDatabaseName("idx_ConversationTags_TagId");
+
+                entity.HasIndex(x => x.CompanyId)
+                    .HasDatabaseName("idx_ConversationTags_CompanyId");
             });
 
             // ConversationNote configuration
@@ -647,6 +665,7 @@ namespace Persistance.Context
                 entity.HasKey(x => x.Id);
                 entity.Property(x => x.ConversationId).IsRequired();
                 entity.Property(x => x.UserId).IsRequired();
+                entity.Property(x => x.CompanyId).IsRequired();
                 entity.Property(x => x.NoteText).IsRequired();
                 entity.Property(x => x.CreatedDate).IsRequired();
                 entity.Property(x => x.UpdatedDate).IsRequired();
@@ -661,11 +680,19 @@ namespace Persistance.Context
                     .HasForeignKey(x => x.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(x => x.Company)
+                    .WithMany(c => c.ConversationNotes)
+                    .HasForeignKey(x => x.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(x => x.ConversationId)
                     .HasDatabaseName("idx_ConversationNotes_ConversationId");
 
                 entity.HasIndex(x => x.UserId)
                     .HasDatabaseName("idx_ConversationNotes_UserId");
+
+                entity.HasIndex(x => x.CompanyId)
+                    .HasDatabaseName("idx_ConversationNotes_CompanyId");
             });
 
             // IntegrationUser relationships
@@ -1285,9 +1312,9 @@ namespace Persistance.Context
                 entity.HasIndex(p => p.ProductCode)
                     .HasDatabaseName("IDX_Products_ProductCode");
 
-                // Index on IntegrationId for filtering
-                entity.HasIndex(p => p.IntegrationId)
-                    .HasDatabaseName("IDX_Products_IntegrationId");
+                // Index on IntegrationUserId for filtering
+                entity.HasIndex(p => p.IntegrationUserId)
+                    .HasDatabaseName("IDX_Products_IntegrationUserId");
 
                 // Index on CompanyId for filtering
                 entity.HasIndex(p => p.CompanyId)
@@ -1321,10 +1348,10 @@ namespace Persistance.Context
                 entity.HasIndex(p => p.ItemGroupId)
                     .HasDatabaseName("IDX_Products_ItemGroupId");
 
-                // Relationship with Integration
-                entity.HasOne(p => p.Integration)
+                // Relationship with IntegrationUser
+                entity.HasOne(p => p.IntegrationUser)
                     .WithMany()
-                    .HasForeignKey(p => p.IntegrationId)
+                    .HasForeignKey(p => p.IntegrationUserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 // Relationship with Company
@@ -1516,7 +1543,7 @@ namespace Persistance.Context
                 entity.ToTable("Orders");
                 entity.HasKey(e => e.Id);
 
-                entity.Property(e => e.IntegrationId).IsRequired();
+                entity.Property(e => e.IntegrationUserId).IsRequired();
                 entity.Property(e => e.CompanyId).IsRequired();
                 entity.Property(e => e.UserId).IsRequired();
                 entity.Property(e => e.CustomerId).IsRequired();
@@ -1535,9 +1562,9 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.IntegrationOrderNo).IsUnique().HasDatabaseName("UQ_Orders_OrderNo");
 
-                entity.HasOne(e => e.Integration)
+                entity.HasOne(e => e.IntegrationUser)
                     .WithMany()
-                    .HasForeignKey(e => e.IntegrationId)
+                    .HasForeignKey(e => e.IntegrationUserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(e => e.Company)
@@ -1570,7 +1597,7 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.AddressId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasIndex(e => e.IntegrationId).HasDatabaseName("idx_Orders_IntegrationId");
+                entity.HasIndex(e => e.IntegrationUserId).HasDatabaseName("idx_Orders_IntegrationUserId");
                 entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_Orders_CompanyId");
                 entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Orders_UserId");
                 entity.HasIndex(e => e.CustomerId).HasDatabaseName("idx_Orders_CustomerId");
@@ -1709,25 +1736,39 @@ namespace Persistance.Context
                 entity.ToTable("Segments");
                 entity.HasKey(e => e.Id);
 
+                entity.Property(e => e.UserId).IsRequired();
+                entity.Property(e => e.CompanyId).IsRequired();
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.Description).HasMaxLength(500);
                 entity.Property(e => e.ColorCode).HasMaxLength(20);
+                entity.Property(e => e.IsBlocked).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
 
                 entity.HasOne(e => e.User)
                     .WithMany()
                     .HasForeignKey(e => e.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Segments_UserId");
-                entity.HasIndex(e => new { e.UserId, e.Name })
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyId, e.Name })
                     .IsUnique()
-                    .HasDatabaseName("UQ_Segments_UserId_Name");
+                    .HasDatabaseName("UQ_Segments_CompanyId_Name");
+
+                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Segments_UserId");
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_Segments_CompanyId");
             });
 
             modelBuilder.Entity<ConversationSegment>(entity =>
             {
                 entity.ToTable("ConversationSegments");
                 entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
 
                 entity.HasOne(e => e.Conversation)
                     .WithMany()
@@ -1739,8 +1780,14 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.SegmentId)
                     .OnDelete(DeleteBehavior.Cascade);
 
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.ConversationSegments)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(e => e.ConversationId).HasDatabaseName("idx_ConversationSegments_ConversationId");
                 entity.HasIndex(e => e.SegmentId).HasDatabaseName("idx_ConversationSegments_SegmentId");
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_ConversationSegments_CompanyId");
                 entity.HasIndex(e => new { e.ConversationId, e.SegmentId })
                     .IsUnique()
                     .HasDatabaseName("UQ_ConversationSegments_ConversationId_SegmentId");
@@ -1758,13 +1805,20 @@ namespace Persistance.Context
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.Description).HasMaxLength(500);
                 entity.Property(e => e.ColorCode).HasMaxLength(20);
+                entity.Property(e => e.CompanyId).IsRequired();
 
                 entity.HasOne(e => e.User)
                     .WithMany()
                     .HasForeignKey(e => e.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.ConversationListDescriptions)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(e => e.UserId).HasDatabaseName("idx_ConversationListDescriptions_UserId");
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_ConversationListDescriptions_CompanyId");
                 entity.HasIndex(e => new { e.UserId, e.Name })
                     .IsUnique()
                     .HasDatabaseName("UQ_ConversationListDescriptions_UserId_Name");
@@ -1876,3 +1930,5 @@ namespace Persistance.Context
         }
     }
 }
+
+

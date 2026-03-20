@@ -79,6 +79,14 @@ public record UpdateIntegrationUserRequest(
     Guid? CompanyId,
     bool IsBlocked);
 
+/// <summary>
+/// CompanyId'ye göre IntegrationUser özet bilgisi - Integration bilgileri dahil.
+/// </summary>
+public record IntegrationUserSummaryResponse(
+    Guid Id,
+    string? PhotoUrl,
+    string? IntegrationDescription);
+
 // ══════════════════════════════════════
 //  INTEGRATION PROPERTY
 // ══════════════════════════════════════
