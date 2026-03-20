@@ -34,5 +34,11 @@ namespace Domain.Entities
         public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; } = [];
         public virtual ICollection<IntegrationProperty> IntegrationProperties { get; set; } = [];
         public virtual ICollection<IntegrationConnection> IntegrationConnections { get; set; } = [];
+        public virtual ICollection<Customer> Customers { get; set; } = [];
+        public virtual ICollection<Conversation> Conversations { get; set; } = [];
+        public virtual ICollection<ConversationNote> ConversationNotes { get; set; } = [];
+        public virtual ICollection<ConversationSegment> ConversationSegments { get; set; } = [];
+        public virtual ICollection<ConversationTag> ConversationTags { get; set; } = [];
+        public virtual ICollection<ConversationListDescription> ConversationListDescriptions { get; set; } = [];
     }
 }

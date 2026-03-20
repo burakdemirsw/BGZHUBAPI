@@ -85,6 +85,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
                 SocialMediaAccountId = request.SocialMediaAccountId,
+                CompanyId = request.CompanyId,
                 PlatformAccountId = request.PlatformAccountId,
                 PlatformUsername = request.PlatformUsername,
                 PlatformName = request.PlatformName,
@@ -108,6 +109,7 @@ namespace Persistance.Concretes.Services
 
             customer.UserId = request.UserId;
             customer.SocialMediaAccountId = request.SocialMediaAccountId;
+            customer.CompanyId = request.CompanyId;
             customer.PlatformAccountId = request.PlatformAccountId;
             customer.PlatformUsername = request.PlatformUsername;
             customer.PlatformName = request.PlatformName;
@@ -135,6 +137,7 @@ namespace Persistance.Concretes.Services
                 c.Id,
                 c.UserId,
                 c.SocialMediaAccountId,
+                c.CompanyId,
                 c.PlatformAccountId,
                 c.PlatformUsername,
                 c.PlatformName,

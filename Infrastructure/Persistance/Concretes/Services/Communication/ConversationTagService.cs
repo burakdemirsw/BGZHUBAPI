@@ -74,6 +74,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 ConversationId = request.ConversationId,
                 TagId = request.TagId,
+                CompanyId = request.CompanyId,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -97,7 +98,7 @@ namespace Persistance.Concretes.Services
         private static ConversationTagResponse MapToResponse(ConversationTag x)
         {
             return new ConversationTagResponse(
-                x.Id, x.ConversationId, x.TagId, x.CreatedDate);
+                x.Id, x.ConversationId, x.TagId, x.CompanyId, x.CreatedDate);
         }
     }
 }

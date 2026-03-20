@@ -154,10 +154,16 @@ namespace Persistance.Context
                 entity.ToTable("IntegrationProperties");
                 entity.HasKey(ip => ip.Id);
 
-                entity.Property(ip => ip.IntegrationUserId).IsRequired();
-                entity.Property(ip => ip.Key).IsRequired();
-                entity.Property(ip => ip.Value).IsRequired();
+                entity.Property(ip => ip.UserId).IsRequired();
+                entity.Property(ip => ip.CompanyId).IsRequired();
+                entity.Property(ip => ip.Key).IsRequired().HasMaxLength(100);
+                entity.Property(ip => ip.Value).IsRequired().HasMaxLength(500);
                 entity.Property(ip => ip.IsBlocked).IsRequired();
+
+                entity.HasOne(ip => ip.User)
+                    .WithMany(u => u.IntegrationProperties)
+                    .HasForeignKey(ip => ip.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(ip => ip.IntegrationUser)
                     .WithMany(iu => iu.IntegrationProperties)
@@ -168,6 +174,9 @@ namespace Persistance.Context
                     .WithMany(c => c.IntegrationProperties)
                     .HasForeignKey(ip => ip.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(ip => ip.UserId)
+                    .HasDatabaseName("idx_IntegrationProperties_UserId");
 
                 entity.HasIndex(ip => ip.IntegrationUserId)
                     .HasDatabaseName("idx_IntegrationProperties_IntegrationUserId");
@@ -235,7 +244,30 @@ namespace Persistance.Context
             modelBuilder.Entity<AiProvider>().ToTable("AiProviders");
             modelBuilder.Entity<AiSetting>().ToTable("AiSettings");
             modelBuilder.Entity<AiProviderSetting>().ToTable("AiProviderSettings");
-            modelBuilder.Entity<Customer>().ToTable("Customers");
+
+            // Customer configuration
+            modelBuilder.Entity<Customer>(entity =>
+            {
+                entity.ToTable("Customers");
+                entity.HasKey(c => c.Id);
+
+                entity.Property(c => c.UserId).IsRequired();
+                entity.Property(c => c.SocialMediaAccountId).IsRequired();
+                entity.Property(c => c.CompanyId).IsRequired();
+                entity.Property(c => c.PlatformAccountId).IsRequired();
+                entity.Property(c => c.PlatformUsername).IsRequired();
+                entity.Property(c => c.PlatformName).IsRequired();
+                entity.Property(c => c.Status).IsRequired();
+                entity.Property(c => c.IsBlocked).IsRequired();
+
+                entity.HasOne(c => c.Company)
+                    .WithMany(co => co.Customers)
+                    .HasForeignKey(c => c.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(c => c.CompanyId)
+                    .HasDatabaseName("idx_Customers_CompanyId");
+            });
 
                         // Conversation configuration
                                     modelBuilder.Entity<Conversation>(entity =>
@@ -268,11 +300,19 @@ namespace Persistance.Context
                                             .HasForeignKey(c => c.LastMessageId)
                                             .OnDelete(DeleteBehavior.SetNull);
 
+                                        entity.HasOne(c => c.Company)
+                                            .WithMany(co => co.Conversations)
+                                            .HasForeignKey(c => c.CompanyId)
+                                            .OnDelete(DeleteBehavior.Restrict);
+
                                         entity.HasIndex(c => c.SocialMediaAccountId)
                                             .HasDatabaseName("idx_Conversations_SocialMediaAccountId");
 
                                         entity.HasIndex(c => c.CustomerId)
                                             .HasDatabaseName("idx_Conversations_CustomerId");
+
+                                        entity.HasIndex(c => c.CompanyId)
+                                            .HasDatabaseName("idx_Conversations_CompanyId");
 
                                         entity.HasIndex(c => c.LastMessageDate)
                                             .HasDatabaseName("idx_Conversations_LastMessageDate");
@@ -347,6 +387,7 @@ namespace Persistance.Context
 
                 entity.Property(c => c.IntegrationId).IsRequired();
                 entity.Property(c => c.ConnectionTypeId).IsRequired();
+                entity.Property(c => c.CompanyId).IsRequired();
                 entity.Property(c => c.Name).IsRequired().HasMaxLength(100);
                 entity.Property(c => c.Url).IsRequired().HasMaxLength(2000);
                 entity.Property(c => c.IsBlocked).IsRequired();
@@ -640,18 +681,6 @@ namespace Persistance.Context
                 .HasForeignKey(au => au.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // IntegrationProperty relationships
-            modelBuilder.Entity<IntegrationProperty>()
-                .HasOne(ap => ap.Integration)
-                .WithMany()
-                .HasForeignKey(ap => ap.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<IntegrationProperty>()
-                .HasOne(ap => ap.User)
-                .WithMany()
-                .HasForeignKey(ap => ap.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
 // Team -> User (Creator)
             modelBuilder.Entity<Team>()
                 .HasOne(t => t.Creator)

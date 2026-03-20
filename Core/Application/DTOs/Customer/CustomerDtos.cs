@@ -10,6 +10,7 @@ public record CustomerResponse(
     Guid Id,
     Guid UserId,
     Guid SocialMediaAccountId,
+    Guid CompanyId,
     string PlatformAccountId,
     string PlatformUsername,
     string PlatformName,
@@ -21,6 +22,7 @@ public record CustomerResponse(
 public record CreateCustomerRequest(
     Guid UserId,
     Guid SocialMediaAccountId,
+    Guid CompanyId,
     string PlatformAccountId,
     string PlatformUsername,
     string PlatformName);
@@ -28,6 +30,7 @@ public record CreateCustomerRequest(
 public record UpdateCustomerRequest(
     Guid UserId,
     Guid SocialMediaAccountId,
+    Guid CompanyId,
     string PlatformAccountId,
     string PlatformUsername,
     string PlatformName,
@@ -42,6 +45,7 @@ public record ConversationResponse(
     Guid Id,
     Guid SocialMediaAccountId,
     Guid CustomerId,
+    Guid CompanyId,
     string? CustomerName,
     DateTime? LastMessageDate,
     bool IsFavorite,
@@ -53,11 +57,13 @@ public record ConversationResponse(
 
 public record CreateConversationRequest(
     Guid SocialMediaAccountId,
-    Guid CustomerId);
+    Guid CustomerId,
+    Guid CompanyId);
 
 public record UpdateConversationRequest(
     Guid SocialMediaAccountId,
     Guid CustomerId,
+    Guid CompanyId,
     DateTime? LastMessageDate,
     bool IsFavorite,
     bool IsBlocked,

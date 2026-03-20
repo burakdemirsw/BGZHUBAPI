@@ -10,7 +10,11 @@ namespace Domain.Entities
     {
         public Guid ConversationId { get; set; }
         public Guid TagId { get; set; }
+        public Guid CompanyId { get; set; }
+
+        // Navigation
         public virtual Conversation Conversation { get; set; }
         public virtual Tag Tag { get; set; }
+        public virtual Company Company { get; set; }
     }
 }

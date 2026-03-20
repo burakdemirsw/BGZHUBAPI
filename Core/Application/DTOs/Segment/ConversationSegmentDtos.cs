@@ -6,6 +6,7 @@ namespace Application.DTOs.Segment
         Guid Id,
         Guid ConversationId,
         Guid SegmentId,
+        Guid CompanyId,
         string? SegmentName,
         string? SegmentColorCode,
         DateTime CreatedDate
@@ -13,11 +14,13 @@ namespace Application.DTOs.Segment
 
     public record AddConversationToSegmentRequest(
         Guid ConversationId,
-        Guid SegmentId
+        Guid SegmentId,
+        Guid CompanyId
     );
 
     public record AddConversationsToSegmentRequest(
         Guid SegmentId,
+        Guid CompanyId,
         Guid[] ConversationIds
     );
 

@@ -87,6 +87,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 ConversationId = request.ConversationId,
                 SegmentId = request.SegmentId,
+                CompanyId = request.CompanyId,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -123,6 +124,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 ConversationId = conversationId,
                 SegmentId = request.SegmentId,
+                CompanyId = request.CompanyId,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             }).ToList();
@@ -175,6 +177,7 @@ namespace Persistance.Concretes.Services
                 cs.Id,
                 cs.ConversationId,
                 cs.SegmentId,
+                cs.CompanyId,
                 cs.Segment?.Name,
                 cs.Segment?.ColorCode,
                 cs.CreatedDate

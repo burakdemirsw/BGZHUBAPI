@@ -24,6 +24,7 @@ namespace Domain.Entities
         public virtual Company? Company { get; set; }
         public virtual UserType UserType { get; set; }
         public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; }
+        public virtual ICollection<IntegrationProperty> IntegrationProperties { get; set; }
         public virtual ICollection<RoleUser> RoleUsers { get; set; }
         public virtual ICollection<UserCompany> UserCompanies { get; set; }
         public virtual ICollection<UserInvoice> UserInvoices { get; set; }

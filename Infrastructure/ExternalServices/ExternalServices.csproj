@@ -19,4 +19,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Core\Application\Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Ikas\" />
+    <Folder Include="Ideasoft\" />
+    <Folder Include="Shopify\" />
+  </ItemGroup>
 </Project>

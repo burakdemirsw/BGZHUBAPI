@@ -90,6 +90,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 ConversationId = request.ConversationId,
                 UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 NoteText = request.NoteText,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
@@ -131,6 +132,7 @@ namespace Persistance.Concretes.Services
                 x.Id,
                 x.ConversationId,
                 x.UserId,
+                x.CompanyId,
                 userName,
                 x.NoteText,
                 x.CreatedDate,

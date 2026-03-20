@@ -7,6 +7,7 @@ namespace Domain.Entities
     {
         public Guid UserId { get; set; }
         public Guid SocialMediaAccountId { get; set; }
+        public Guid CompanyId { get; set; }
         public string PlatformAccountId { get; set; } = string.Empty;
         public string PlatformUsername { get; set; } = string.Empty;
         public string PlatformName { get; set; } = string.Empty;
@@ -16,5 +17,6 @@ namespace Domain.Entities
         // Navigation
         public virtual User? User { get; set; }
         public virtual SocialMediaAccount? SocialMediaAccount { get; set; }
+        public virtual Company Company { get; set; }
     }
 }

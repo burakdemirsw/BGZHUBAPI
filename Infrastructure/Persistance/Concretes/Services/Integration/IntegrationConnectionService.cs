@@ -98,6 +98,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 IntegrationId = request.IntegrationId,
                 ConnectionTypeId = request.ConnectionTypeId,
+                CompanyId = request.CompanyId,
                 Name = request.Name,
                 Url = request.Url,
                 IsBlocked = false,
@@ -119,6 +120,7 @@ namespace Persistance.Concretes.Services
 
             entity.IntegrationId = request.IntegrationId;
             entity.ConnectionTypeId = request.ConnectionTypeId;
+            entity.CompanyId = request.CompanyId;
             entity.Name = request.Name;
             entity.Url = request.Url;
             entity.IsBlocked = request.IsBlocked;
@@ -141,7 +143,7 @@ namespace Persistance.Concretes.Services
         private static IntegrationConnectionResponse MapToResponse(IntegrationConnection c)
         {
             return new IntegrationConnectionResponse(
-                c.Id, c.IntegrationId, c.ConnectionTypeId, c.Name, c.Url,
+                c.Id, c.IntegrationId, c.ConnectionTypeId, c.CompanyId, c.Name, c.Url,
                 c.IsBlocked, c.CreatedDate, c.UpdatedDate);
         }
     }

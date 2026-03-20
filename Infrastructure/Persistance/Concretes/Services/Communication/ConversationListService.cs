@@ -109,6 +109,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 Name = request.Name,
                 Description = request.Description,
                 ColorCode = request.ColorCode,
@@ -291,6 +292,7 @@ namespace Persistance.Concretes.Services
             return new ConversationListDescriptionResponse(
                 entity.Id,
                 entity.UserId,
+                entity.CompanyId,
                 entity.Name,
                 entity.Description,
                 entity.ColorCode,

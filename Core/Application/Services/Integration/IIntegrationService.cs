@@ -32,8 +32,9 @@ namespace Application.Services
         // ApplicationProperty
         Task<List<IntegrationPropertyResponse>> GetAllIntegrationPropertiesAsync();
         Task<IntegrationPropertyResponse> GetIntegrationPropertyByIdAsync(Guid id);
-        Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByIntegrationIdAsync(Guid IntegrationId);
+        Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByIntegrationUserIdAsync(Guid integrationUserId);
         Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByUserIdAsync(Guid userId);
+        Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByCompanyIdAsync(Guid companyId);
         Task<IntegrationPropertyResponse> CreateIntegrationPropertyAsync(CreateIntegrationPropertyRequest request);
         Task UpdateIntegrationPropertyAsync(Guid id, UpdateIntegrationPropertyRequest request);
         Task DeleteIntegrationPropertyAsync(Guid id);

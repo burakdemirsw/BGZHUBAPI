@@ -204,6 +204,8 @@ namespace Persistance.Concretes.Services
                     au.User != null ? au.User.Name : null,
                     au.User != null ? au.User.LastName : null,
                     au.User != null ? au.User.Email : null,
+                    au.CompanyId,
+                    au.Company != null ? au.Company.Name : null,
                     au.IsBlocked,
                     au.CreatedDate,
                     au.UpdatedDate))
@@ -244,6 +246,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 IntegrationId = request.IntegrationId,
                 UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 IsBlocked = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
@@ -263,6 +266,7 @@ namespace Persistance.Concretes.Services
 
             au.IntegrationId = request.IntegrationId;
             au.UserId = request.UserId;
+            au.CompanyId = request.CompanyId;
             au.IsBlocked = request.IsBlocked;
             au.UpdatedDate = DateTime.UtcNow;
 
@@ -299,10 +303,10 @@ namespace Persistance.Concretes.Services
             return MapToIntegrationPropertyResponse(ap);
         }
 
-        public async Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByIntegrationIdAsync(Guid IntegrationId)
+        public async Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByIntegrationUserIdAsync(Guid integrationUserId)
         {
             var items = await _integrationPropertyRepository
-                .GetWhere(ap => ap.IntegrationId == IntegrationId, tracking: false)
+                .GetWhere(ap => ap.IntegrationUserId == integrationUserId, tracking: false)
                 .ToListAsync();
             return items.Select(ap => MapToIntegrationPropertyResponse(ap)).ToList();
         }
@@ -315,13 +319,22 @@ namespace Persistance.Concretes.Services
             return items.Select(ap => MapToIntegrationPropertyResponse(ap)).ToList();
         }
 
+        public async Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _integrationPropertyRepository
+                .GetWhere(ap => ap.CompanyId == companyId, tracking: false)
+                .ToListAsync();
+            return items.Select(ap => MapToIntegrationPropertyResponse(ap)).ToList();
+        }
+
         public async Task<IntegrationPropertyResponse> CreateIntegrationPropertyAsync(CreateIntegrationPropertyRequest request)
         {
             var ap = new IntegrationProperty
             {
                 Id = Guid.NewGuid(),
-                IntegrationId = request.IntegrationId,
                 UserId = request.UserId,
+                IntegrationUserId = request.IntegrationUserId,
+                CompanyId = request.CompanyId,
                 Key = request.Key,
                 Value = request.Value,
                 IsBlocked = false,
@@ -341,8 +354,9 @@ namespace Persistance.Concretes.Services
             if (ap is null)
                 throw AppErrors.ApplicationPropertyNotFound;
 
-            ap.IntegrationId = request.IntegrationId;
             ap.UserId = request.UserId;
+            ap.IntegrationUserId = request.IntegrationUserId;
+            ap.CompanyId = request.CompanyId;
             ap.Key = request.Key;
             ap.Value = request.Value;
             ap.IsBlocked = request.IsBlocked;
@@ -373,12 +387,12 @@ namespace Persistance.Concretes.Services
 
         private static IntegrationUserResponse MapToIntegrationUserResponse(IntegrationUser au)
         {
-            return new IntegrationUserResponse(au.Id, au.IntegrationId, au.UserId, au.IsBlocked, au.CreatedDate, au.UpdatedDate);
+            return new IntegrationUserResponse(au.Id, au.IntegrationId, au.UserId, au.CompanyId, au.IsBlocked, au.CreatedDate, au.UpdatedDate);
         }
 
         private static IntegrationPropertyResponse MapToIntegrationPropertyResponse(IntegrationProperty ap)
         {
-            return new IntegrationPropertyResponse(ap.Id, ap.IntegrationId, ap.UserId, ap.Key, ap.Value, ap.IsBlocked, ap.CreatedDate, ap.UpdatedDate);
+            return new IntegrationPropertyResponse(ap.Id, ap.UserId, ap.IntegrationUserId, ap.CompanyId, ap.Key, ap.Value, ap.IsBlocked, ap.CreatedDate, ap.UpdatedDate);
         }
     }
 }

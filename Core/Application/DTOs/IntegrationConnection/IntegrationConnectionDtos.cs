@@ -6,6 +6,7 @@ public record IntegrationConnectionResponse(
     Guid Id,
     Guid IntegrationId,
     Guid ConnectionTypeId,
+    Guid CompanyId,
     string Name,
     string Url,
     bool IsBlocked,
@@ -15,12 +16,14 @@ public record IntegrationConnectionResponse(
 public record CreateIntegrationConnectionRequest(
     Guid IntegrationId,
     Guid ConnectionTypeId,
+    Guid CompanyId,
     string Name,
     string Url);
 
 public record UpdateIntegrationConnectionRequest(
     Guid IntegrationId,
     Guid ConnectionTypeId,
+    Guid CompanyId,
     string Name,
     string Url,
     bool IsBlocked);

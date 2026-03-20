@@ -45,6 +45,7 @@ public record IntegrationUserResponse(
     Guid Id,
     Guid IntegrationId,
     Guid UserId,
+    Guid? CompanyId,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
@@ -61,17 +62,21 @@ public record IntegrationUserDetailResponse(
     string? UserName,
     string? UserLastName,
     string? UserEmail,
+    Guid? CompanyId,
+    string? CompanyName,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateIntegrationUserRequest(
     Guid IntegrationId,
-    Guid UserId);
+    Guid UserId,
+    Guid? CompanyId);
 
 public record UpdateIntegrationUserRequest(
     Guid IntegrationId,
     Guid UserId,
+    Guid? CompanyId,
     bool IsBlocked);
 
 // ══════════════════════════════════════
@@ -80,8 +85,9 @@ public record UpdateIntegrationUserRequest(
 
 public record IntegrationPropertyResponse(
     Guid Id,
-    Guid IntegrationId,
     Guid UserId,
+    Guid? IntegrationUserId,
+    Guid CompanyId,
     string Key,
     string Value,
     bool IsBlocked,
@@ -89,14 +95,16 @@ public record IntegrationPropertyResponse(
     DateTime UpdatedDate);
 
 public record CreateIntegrationPropertyRequest(
-    Guid IntegrationId,
     Guid UserId,
+    Guid? IntegrationUserId,
+    Guid CompanyId,
     string Key,
     string Value);
 
 public record UpdateIntegrationPropertyRequest(
-    Guid IntegrationId,
     Guid UserId,
+    Guid? IntegrationUserId,
+    Guid CompanyId,
     string Key,
     string Value,
     bool IsBlocked);
