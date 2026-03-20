@@ -180,5 +180,9 @@ namespace Domain.Exceptions
         public static AppException UserTypeNotFound => new("USERTYPE_001", "Kullanıcı tipi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserTypeCodeAlreadyExists => new("USERTYPE_002", "Bu kodda bir kullanıcı tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
         public static AppException UserTypeNameAlreadyExists => new("USERTYPE_003", "Bu isimde bir kullanıcı tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
+
+        // ── IntegrationCustomer ──
+        public static AppException IntegrationCustomerNotFound => new("INTEGRATION_CUSTOMER_001", "Entegrasyon müşteri ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException IntegrationCustomerAlreadyExists => new("INTEGRATION_CUSTOMER_002", "Bu entegrasyon kullanıcısı ile müşteri ilişkisi zaten mevcut.", (int)HttpStatusCode.Conflict);
     }
 }

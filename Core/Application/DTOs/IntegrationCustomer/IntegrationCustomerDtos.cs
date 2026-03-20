@@ -1,0 +1,52 @@
+using System;
+using System.Collections.Generic;
+
+namespace Application.DTOs.IntegrationCustomer;
+
+/// <summary>
+/// IntegrationCustomer response DTO.
+/// </summary>
+public record IntegrationCustomerResponse(
+    Guid Id,
+    Guid CompanyId,
+    Guid IntegrationUserId,
+    Guid CustomerId,
+    Guid? CreatedUserId,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);
+
+/// <summary>
+/// IntegrationCustomer oluşturma isteği.
+/// </summary>
+public record CreateIntegrationCustomerRequest(
+    Guid CompanyId,
+    Guid IntegrationUserId,
+    Guid CustomerId,
+    Guid? CreatedUserId);
+
+/// <summary>
+/// IntegrationCustomer güncelleme isteği.
+/// </summary>
+public record UpdateIntegrationCustomerRequest(
+    Guid CompanyId,
+    Guid IntegrationUserId,
+    Guid CustomerId);
+
+/// <summary>
+/// IntegrationCustomer toplu oluşturma isteği.
+/// </summary>
+public record BulkCreateIntegrationCustomerRequest(
+    Guid CompanyId,
+    Guid IntegrationUserId,
+    List<Guid> CustomerIds,
+    Guid? CreatedUserId);
+
+/// <summary>
+/// IntegrationCustomer filtreleme parametreleri.
+/// </summary>
+public record IntegrationCustomerFilterRequest(
+    int PageNumber = 1,
+    int PageSize = 20,
+    Guid? CompanyId = null,
+    Guid? IntegrationUserId = null,
+    Guid? CustomerId = null);

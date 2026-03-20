@@ -50,6 +50,8 @@ namespace Persistance
             services.AddScoped<IIntegrationConnectionService, IntegrationConnectionService>();
             services.AddScoped<IIntegrationSocialMediaAccountRepository, IntegrationSocialMediaAccountRepository>();
             services.AddScoped<IIntegrationSocialMediaAccountService, IntegrationSocialMediaAccountService>();
+            services.AddScoped<IIntegrationCustomerRepository, IntegrationCustomerRepository>();
+            services.AddScoped<IIntegrationCustomerService, IntegrationCustomerService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();

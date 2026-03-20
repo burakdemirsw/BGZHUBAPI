@@ -102,6 +102,9 @@ namespace Persistance.Context
         // User Types
         public DbSet<UserType> UserTypes { get; set; }
 
+        // Integration Customers
+        public DbSet<IntegrationCustomer> IntegrationCustomers { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -1924,6 +1927,55 @@ namespace Persistance.Context
                 entity.HasIndex(e => e.Code)
                     .IsUnique()
                     .HasDatabaseName("UQ_UserTypes_Code");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // INTEGRATION CUSTOMER CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<IntegrationCustomer>(entity =>
+            {
+                entity.ToTable("IntegrationCustomers");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.IntegrationUserId).IsRequired();
+                entity.Property(e => e.CustomerId).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.IntegrationUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.IntegrationUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Customer)
+                    .WithMany()
+                    .HasForeignKey(e => e.CustomerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.CreatedUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.CreatedUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.IntegrationUserId, e.CustomerId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_IntegrationCustomers");
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("idx_IntegrationCustomers_CompanyId");
+
+                entity.HasIndex(e => e.IntegrationUserId)
+                    .HasDatabaseName("idx_IntegrationCustomers_IntegrationUserId");
+
+                entity.HasIndex(e => e.CustomerId)
+                    .HasDatabaseName("idx_IntegrationCustomers_CustomerId");
             });
 
             base.OnModelCreating(modelBuilder);
