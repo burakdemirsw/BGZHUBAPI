@@ -1,13 +1,14 @@
+using Application.Repositories;
+using Application.Services;
+using Domain.Entities;
+using Domain.Enums;
+using Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Application.Repositories;
-using Application.Services;
-using Domain.Entities;
-using Domain.Exceptions;
-using Microsoft.EntityFrameworkCore;
 
 namespace Persistance.Concretes.Services;
 
@@ -79,6 +80,7 @@ public class WebhookService : IWebhookService
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
                 SocialMediaAccountId = request.SocialMediaAccountId,
+                CompanyId = request.CompanyId,
                 PlatformAccountId = request.CustomerPlatformAccountId,
                 PlatformUsername = request.CustomerPlatformUsername,
                 PlatformName = request.CustomerPlatformName,
@@ -116,16 +118,6 @@ public class WebhookService : IWebhookService
             // CustomerAddress oluştur (adres eşleştirmesi ile)
             await CreateCustomerAddressAsync(customer.Id, request.Address);
         }
-        else
-        {
-            // Mevcut customer bilgilerini güncelle
-            customer.PlatformUsername = request.CustomerPlatformUsername;
-            customer.PlatformName = request.CustomerPlatformName;
-            customer.UpdatedDate = DateTime.UtcNow;
-
-            _customerRepository.Update(customer);
-            await _customerRepository.SaveChangesAsync();
-        }
 
         // 2. Conversation'ı bul veya oluştur
         var conversation = await _conversationRepository
@@ -140,6 +132,7 @@ public class WebhookService : IWebhookService
             conversation = new Conversation
             {
                 Id = Guid.NewGuid(),
+                CompanyId = request.CompanyId,
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 CustomerId = customer.Id,
                 IsFavorite = false,
@@ -300,7 +293,7 @@ public class WebhookService : IWebhookService
             File = m.FileUrl,
             FileType = m.FileType,
             StoryUrl = m.StoryUrl,
-            Source = "customer",
+            Source = nameof(AiMessageSource.user),
             IsRead = false,
             CreatedDate = DateTime.UtcNow,
             UpdatedDate = DateTime.UtcNow

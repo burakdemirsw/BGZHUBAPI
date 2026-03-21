@@ -3,6 +3,7 @@ using Api.Hubs;
 using Api.Middlewares;
 using Api.Services;
 using Application.Services;
+using ExternalServices;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.IdentityModel.Tokens;
@@ -44,6 +45,8 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddPersistanceServices(connectionString);
+
+
 
 // FileUpload settings (Cloudinary)
 builder.Services.Configure<Persistance.Concretes.Services.CloudinarySettings>(

@@ -7,6 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Persistance.Concretes.Repositories;
 using Persistance.Concretes.Services;
 using Persistance.Context;
+using ExternalServices.Ticimax.Customer;
+using ExternalServices.Ticimax.Order;
 
 namespace Persistance
 {
@@ -52,6 +54,8 @@ namespace Persistance
             services.AddScoped<IIntegrationSocialMediaAccountService, IntegrationSocialMediaAccountService>();
             services.AddScoped<IIntegrationCustomerRepository, IntegrationCustomerRepository>();
             services.AddScoped<IIntegrationCustomerService, IntegrationCustomerService>();
+            services.AddScoped<ITicimaxCustomerService, ExternalServices.Ticimax.Customer.TicimaxCustomerService>();
+            services.AddScoped<ITicimaxOrderService, TicimaxOrderIntegrationService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
@@ -92,6 +96,7 @@ namespace Persistance
             services.AddScoped<IAiAssistantService, AiAssistantService>();
             services.AddScoped<IAiKnowledgeRepository, AiKnowledgeRepository>();
             services.AddScoped<IAiMessageRepository, AiMessageRepository>();
+            services.AddScoped<IAiMessageService, AiMessageService>();
             services.AddScoped<IAiService, AiService>();
             services.AddScoped<IAiModelRepository, AiModelRepository>();
             services.AddScoped<IAiModelService, AiModelService>();
@@ -125,6 +130,10 @@ namespace Persistance
             services.AddScoped<IPromptTypeRepository, PromptTypeRepository>();
             services.AddScoped<IPromptTypeService, PromptTypeService>();
             services.AddScoped<IAiChatService, AiChatService>();
+            services.AddScoped<IOpenAiClientService, OpenAiClientService>();
+            services.AddScoped<IChatHistoryService, ChatHistoryService>();
+            services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
+            services.AddScoped<IAiRequestLogService, AiRequestLogService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
             // ORDER MANAGEMENT SERVICES

@@ -27,4 +27,15 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Customer\" />
+    <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Order\" />
+    <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Product\" />
+    <Folder Include="Concretes\Services\E-Commerce\Ikas\Customer\" />
+    <Folder Include="Concretes\Services\E-Commerce\Ikas\Order\" />
+    <Folder Include="Concretes\Services\E-Commerce\Ikas\Product\" />
+    <Folder Include="Concretes\Services\E-Commerce\Shopify\Customer\" />
+    <Folder Include="Concretes\Services\E-Commerce\Shopify\Order\" />
+    <Folder Include="Concretes\Services\E-Commerce\Shopify\Product\" />
+  </ItemGroup>
 </Project>

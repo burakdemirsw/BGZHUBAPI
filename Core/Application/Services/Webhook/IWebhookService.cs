@@ -23,6 +23,9 @@ public record IncomingMessageRequest(
     // Platform bilgileri
     Guid SocialMediaAccountId,
 
+    // Firma bilgisi
+    Guid CompanyId,
+
     // Müşteri bilgileri (Customer)
     string CustomerPlatformAccountId,
     string CustomerPlatformUsername,

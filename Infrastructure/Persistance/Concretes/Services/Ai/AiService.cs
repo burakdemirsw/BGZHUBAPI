@@ -234,7 +234,7 @@ namespace Persistance.Concretes.Services
         {
             return new AiMessageResponse(
                 m.Id, m.MessageId, m.AssistantId, m.ConversationId,
-                m.Role, m.ToolName, m.ToolArgs, m.ResponseId,
+                m.Role, m.MessageText, m.ToolName, m.ToolArgs, m.ResponseId,
                 m.InputTokens, m.OutputTokens, m.TotalTokens,
                 m.CostUsd, m.Source, m.CreatedDate, m.UpdatedDate);
         }

@@ -8,10 +8,11 @@ namespace Domain.Entities
     /// </summary>
     public class AiMessage : BaseEntity
     {
-        public Guid MessageId { get; set; }
+        public Guid? MessageId { get; set; }
         public Guid? AssistantId { get; set; }
         public Guid ConversationId { get; set; }
         public string Role { get; set; }
+        public string? MessageText { get; set; }
         public string? ToolName { get; set; }
         public string? ToolArgs { get; set; }
         public string? ResponseId { get; set; }

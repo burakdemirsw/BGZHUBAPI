@@ -5,9 +5,25 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.ServiceModel.Duplex" Version="6.0.*" />
+    <PackageReference Include="System.ServiceModel.Http" Version="6.0.*" />
+    <PackageReference Include="System.ServiceModel.NetTcp" Version="6.0.*" />
+    <PackageReference Include="System.ServiceModel.Security" Version="6.0.*" />
+    <PackageReference Include="System.ServiceModel.Primitives" Version="6.0.*" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Domain\Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="DTOs\Note\" />
+    <Folder Include="Repositories\E-Commerce\Ideasoft\Customer\" />
+    <Folder Include="Repositories\E-Commerce\Ideasoft\Order\" />
+    <Folder Include="Repositories\E-Commerce\Ideasoft\Product\" />
+    <Folder Include="Repositories\E-Commerce\Ikas\Customer\" />
+    <Folder Include="Repositories\E-Commerce\Ikas\Order\" />
+    <Folder Include="Repositories\E-Commerce\Ikas\Product\" />
+    <Folder Include="Repositories\E-Commerce\Shopify\Customer\" />
+    <Folder Include="Repositories\E-Commerce\Shopify\Order\" />
+    <Folder Include="Repositories\E-Commerce\Shopify\Product\" />
   </ItemGroup>
 </Project>

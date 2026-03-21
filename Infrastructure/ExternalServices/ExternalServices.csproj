@@ -20,8 +20,14 @@
     <ProjectReference Include="..\..\Core\Application\Application.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="Ikas\" />
-    <Folder Include="Ideasoft\" />
-    <Folder Include="Shopify\" />
+    <Folder Include="Ideasoft\Customer\" />
+    <Folder Include="Ideasoft\Product\" />
+    <Folder Include="Ideasoft\Order\" />
+    <Folder Include="Ikas\Customer\" />
+    <Folder Include="Ikas\Order\" />
+    <Folder Include="Ikas\Product\" />
+    <Folder Include="Shopify\Customer\" />
+    <Folder Include="Shopify\Order\" />
+    <Folder Include="Shopify\Product\" />
   </ItemGroup>
 </Project>

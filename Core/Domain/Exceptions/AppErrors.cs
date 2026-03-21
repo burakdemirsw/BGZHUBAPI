@@ -98,6 +98,9 @@ namespace Domain.Exceptions
         // ── AiProviderSetting ──
         public static AppException AiProviderSettingNotFound => new("AI_007", "AI sağlayıcı ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── AiRequestLog ──
+        public static AppException AiRequestLogNotFound => new("AI_011", "AI istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── Prompt ──
         public static AppException PromptNotFound => new("AI_008", "Prompt bulunamadı.", (int)HttpStatusCode.NotFound);
 

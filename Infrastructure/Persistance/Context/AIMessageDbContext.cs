@@ -105,6 +105,9 @@ namespace Persistance.Context
         // Integration Customers
         public DbSet<IntegrationCustomer> IntegrationCustomers { get; set; }
 
+        // AI Request Logs
+        public DbSet<AiRequestLog> AiRequestLogs { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -508,7 +511,7 @@ namespace Persistance.Context
                 entity.Property(x => x.UpdatedDate).IsRequired();
 
                 entity.HasOne(x => x.Customer)
-                    .WithMany()
+                    .WithMany(c => c.Descriptions)
                     .HasForeignKey(x => x.CustomerId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -575,7 +578,7 @@ namespace Persistance.Context
                 entity.Property(x => x.UpdatedDate).IsRequired();
 
                 entity.HasOne(x => x.Customer)
-                    .WithMany()
+                    .WithMany(c => c.Contacts)
                     .HasForeignKey(x => x.CustomerId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -907,10 +910,11 @@ namespace Persistance.Context
                 entity.ToTable("AiMessages");
                 entity.HasKey(m => m.Id);
 
-                entity.Property(m => m.MessageId).IsRequired();
+                entity.Property(m => m.MessageId);
                 entity.Property(m => m.AssistantId);
                 entity.Property(m => m.ConversationId).IsRequired();
                 entity.Property(m => m.Role).IsRequired().HasMaxLength(50);
+                entity.Property(m => m.MessageText).HasMaxLength(int.MaxValue);
                 entity.Property(m => m.ToolName).HasMaxLength(int.MaxValue);
                 entity.Property(m => m.ToolArgs).HasMaxLength(int.MaxValue);
                 entity.Property(m => m.ResponseId).HasMaxLength(255);
@@ -922,11 +926,11 @@ namespace Persistance.Context
                 entity.Property(m => m.CreatedDate).IsRequired();
                 entity.Property(m => m.UpdatedDate).IsRequired();
 
-                // AiMessage -> Message
+                // AiMessage -> Message (nullable FK)
                 entity.HasOne(m => m.Message)
                     .WithMany()
                     .HasForeignKey(m => m.MessageId)
-                    .OnDelete(DeleteBehavior.Restrict);
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 // AiMessage -> AiAssistant
                 entity.HasOne(m => m.Assistant)
@@ -1941,6 +1945,8 @@ namespace Persistance.Context
                 entity.Property(e => e.CompanyId).IsRequired();
                 entity.Property(e => e.IntegrationUserId).IsRequired();
                 entity.Property(e => e.CustomerId).IsRequired();
+                entity.Property(e => e.CreatedUserId).HasMaxLength(100);
+                entity.Property(e => e.CreatedAddressId).HasMaxLength(100);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
@@ -1959,11 +1965,6 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.CustomerId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasOne(e => e.CreatedUser)
-                    .WithMany()
-                    .HasForeignKey(e => e.CreatedUserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
                 entity.HasIndex(e => new { e.IntegrationUserId, e.CustomerId })
                     .IsUnique()
                     .HasDatabaseName("UQ_IntegrationCustomers");
@@ -1976,6 +1977,67 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.CustomerId)
                     .HasDatabaseName("idx_IntegrationCustomers_CustomerId");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // AI REQUEST LOG CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<AiRequestLog>(entity =>
+            {
+                entity.ToTable("AiRequestLogs");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.Endpoint).HasMaxLength(500);
+                entity.Property(e => e.Model).HasMaxLength(100);
+                entity.Property(e => e.IsSuccess).IsRequired();
+                entity.Property(e => e.ErrorMessage).HasMaxLength(500);
+                entity.Property(e => e.CostUsd).HasPrecision(18, 8);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.User)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Conversation)
+                    .WithMany()
+                    .HasForeignKey(e => e.ConversationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Assistant)
+                    .WithMany()
+                    .HasForeignKey(e => e.AssistantId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("idx_AiRequestLogs_CompanyId");
+
+                entity.HasIndex(e => e.UserId)
+                    .HasDatabaseName("idx_AiRequestLogs_UserId");
+
+                entity.HasIndex(e => e.ConversationId)
+                    .HasDatabaseName("idx_AiRequestLogs_ConversationId");
+
+                entity.HasIndex(e => e.AssistantId)
+                    .HasDatabaseName("idx_AiRequestLogs_AssistantId");
+
+                entity.HasIndex(e => e.Model)
+                    .HasDatabaseName("idx_AiRequestLogs_Model");
+
+                entity.HasIndex(e => e.CreatedDate)
+                    .IsDescending()
+                    .HasDatabaseName("idx_AiRequestLogs_CreatedDate");
+
+                entity.HasIndex(e => e.IsSuccess)
+                    .HasDatabaseName("idx_AiRequestLogs_IsSuccess");
             });
 
             base.OnModelCreating(modelBuilder);

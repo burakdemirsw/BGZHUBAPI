@@ -11,7 +11,7 @@ public record IntegrationCustomerResponse(
     Guid CompanyId,
     Guid IntegrationUserId,
     Guid CustomerId,
-    Guid? CreatedUserId,
+    string CreatedUserId,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
@@ -22,7 +22,7 @@ public record CreateIntegrationCustomerRequest(
     Guid CompanyId,
     Guid IntegrationUserId,
     Guid CustomerId,
-    Guid? CreatedUserId);
+    string CreatedUserId);
 
 /// <summary>
 /// IntegrationCustomer güncelleme isteği.
@@ -39,7 +39,7 @@ public record BulkCreateIntegrationCustomerRequest(
     Guid CompanyId,
     Guid IntegrationUserId,
     List<Guid> CustomerIds,
-    Guid? CreatedUserId);
+    String CreatedUserId);
 
 /// <summary>
 /// IntegrationCustomer filtreleme parametreleri.

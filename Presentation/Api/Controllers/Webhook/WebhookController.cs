@@ -50,21 +50,21 @@ public class WebhookController : ControllerBase
             return Ok(ApiResponse<AiChatResponse>.Fail(response.Error ?? "AI Chat hatası", 400));
         }
 
-        // Kullanıcı mesajı için SignalR push
-        if (response.UserMessageId.HasValue)
-        {
-            await _chatNotificationService.NotifyNewMessageAsync(
-                request.ConversationId,
-                new ChatMessageNotification(
-                    response.UserMessageId.Value,
-                    request.ConversationId,
-                    request.Message,
-                    null,
-                    "user",
-                    false,
-                    DateTime.UtcNow
-                ));
-        }
+        //// Kullanıcı mesajı için SignalR push
+        //if (response.UserMessageId.HasValue)
+        //{
+        //    await _chatNotificationService.NotifyNewMessageAsync(
+        //        request.ConversationId,
+        //        new ChatMessageNotification(
+        //            response.UserMessageId.Value,
+        //            request.ConversationId,
+        //            request.Message,
+        //            null,
+        //            "user",
+        //            false,
+        //            DateTime.UtcNow
+        //        ));
+        //}
 
         // AI yanıtı için SignalR push
         if (response.AssistantMessageId.HasValue)
@@ -144,6 +144,7 @@ public class WebhookController : ControllerBase
         // 1. Mesajları işle (Customer, Conversation, Messages oluştur)
         var result = await _webhookService.ProcessIncomingMessageAsync(new IncomingMessageRequest(
             SocialMediaAccountId: request.SocialMediaAccountId,
+            CompanyId: request.CompanyId,
             CustomerPlatformAccountId: request.CustomerPlatformAccountId,
             CustomerPlatformUsername: request.CustomerPlatformUsername,
             CustomerPlatformName: request.CustomerPlatformName,
@@ -358,6 +359,7 @@ public record TestPushRequest(Guid ConversationId, string Text);
 /// </summary>
 public record TestIncomingMessageRequest(
     Guid SocialMediaAccountId,
+    Guid CompanyId,
     string CustomerPlatformAccountId,
     string CustomerPlatformUsername,
     string CustomerPlatformName,
