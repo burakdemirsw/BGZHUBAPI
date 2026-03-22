@@ -38,6 +38,8 @@ namespace Persistance.Concretes.Services
         {
             var query = _repository
                 .GetWhere(x => x.CompanyId == request.CompanyId, tracking: false)
+                .Include(x => x.Company)
+                .Include(x => x.User)
                 .Include(x => x.IntegrationUser)
                     .ThenInclude(iu => iu.Integration)
                 .Include(x => x.UserSocialMediaAccount)
@@ -65,7 +67,16 @@ namespace Persistance.Concretes.Services
 
         public async Task<UserIntegrationUserSocialMediaAccountResponse> GetByIdAsync(Guid id)
         {
-            var entity = await _repository.GetByIdAsync(id);
+            var entity = await _repository
+                .GetWhere(x => x.Id == id, tracking: false)
+                .Include(x => x.Company)
+                .Include(x => x.User)
+                .Include(x => x.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(x => x.UserSocialMediaAccount)
+                    .ThenInclude(usma => usma.SocialMediaAccount)
+                .FirstOrDefaultAsync();
+
             if (entity is null)
                 throw AppErrors.UserIntegrationUserSocialMediaAccountNotFound;
 
@@ -76,6 +87,12 @@ namespace Persistance.Concretes.Services
         {
             var items = await _repository
                 .GetWhere(x => x.IntegrationUserId == integrationUserId, tracking: false)
+                .Include(x => x.Company)
+                .Include(x => x.User)
+                .Include(x => x.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(x => x.UserSocialMediaAccount)
+                    .ThenInclude(usma => usma.SocialMediaAccount)
                 .ToListAsync();
             return items.Select(x => MapToResponse(x)).ToList();
         }
@@ -84,6 +101,12 @@ namespace Persistance.Concretes.Services
         {
             var items = await _repository
                 .GetWhere(x => x.UserSocialMediaAccountId == userSocialMediaAccountId, tracking: false)
+                .Include(x => x.Company)
+                .Include(x => x.User)
+                .Include(x => x.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(x => x.UserSocialMediaAccount)
+                    .ThenInclude(usma => usma.SocialMediaAccount)
                 .ToListAsync();
             return items.Select(x => MapToResponse(x)).ToList();
         }
@@ -92,6 +115,12 @@ namespace Persistance.Concretes.Services
         {
             var items = await _repository
                 .GetWhere(x => x.UserId == userId, tracking: false)
+                .Include(x => x.Company)
+                .Include(x => x.User)
+                .Include(x => x.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(x => x.UserSocialMediaAccount)
+                    .ThenInclude(usma => usma.SocialMediaAccount)
                 .ToListAsync();
             return items.Select(x => MapToResponse(x)).ToList();
         }
@@ -100,6 +129,8 @@ namespace Persistance.Concretes.Services
         {
             var query = _repository
                 .GetWhere(x => x.CompanyId == companyId, tracking: false)
+                .Include(x => x.Company)
+                .Include(x => x.User)
                 .Include(x => x.IntegrationUser)
                     .ThenInclude(iu => iu.Integration)
                 .Include(x => x.UserSocialMediaAccount)
@@ -187,11 +218,14 @@ namespace Persistance.Concretes.Services
             return new UserIntegrationUserSocialMediaAccountResponse(
                 x.Id,
                 x.CompanyId,
+                x.Company?.Name,
                 x.IntegrationUserId,
                 x.IntegrationUser?.Integration?.IntegrationDescription,
                 x.UserSocialMediaAccountId,
                 x.UserSocialMediaAccount?.SocialMediaAccount?.Name,
                 x.UserId,
+                x.User?.Name,
+                x.User?.LastName,
                 x.CreatedDate,
                 x.UpdatedDate);
         }

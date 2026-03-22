@@ -9,8 +9,14 @@ namespace Application.DTOs.IntegrationCustomer;
 public record IntegrationCustomerResponse(
     Guid Id,
     Guid CompanyId,
+    string? CompanyName,
     Guid IntegrationUserId,
+    string? IntegrationDescription,
+    string? IntegrationUserName,
+    string? IntegrationUserLastName,
     Guid CustomerId,
+    string? CustomerPlatformUsername,
+    string? CustomerPlatformName,
     string CreatedUserId,
     DateTime CreatedDate,
     DateTime UpdatedDate);

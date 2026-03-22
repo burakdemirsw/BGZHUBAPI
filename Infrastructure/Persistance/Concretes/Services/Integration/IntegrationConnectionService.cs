@@ -23,60 +23,78 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<IntegrationConnectionResponse>> GetAllAsync()
         {
-            var items = await _repository.GetAll(tracking: false).ToListAsync();
+            var items = await _repository
+                .GetAll(tracking: false)
+                .Include(c => c.User)
+                .Include(c => c.Company)
+                .Include(c => c.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(c => c.ConnectionType)
+                .ToListAsync();
             return items.Select(c => MapToResponse(c)).ToList();
         }
 
         public async Task<PagedResult<IntegrationConnectionResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _repository.GetAll(tracking: false).AsQueryable();
+            var pageNumber = request.PageNumber < 1 ? 1 : request.PageNumber;
+            var pageSize = request.PageSize < 1 ? 20 : request.PageSize;
 
-            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
-            {
-                var searchTerm = request.SearchTerm.ToLowerInvariant();
-                query = query.Where(c =>
-                    c.Name.ToLower().Contains(searchTerm) ||
-                    c.Url.ToLower().Contains(searchTerm));
-            }
+            var query = _repository
+                .GetWhere(c => c.CompanyId == request.CompanyId, tracking: false)
+                .Include(c => c.User)
+                .Include(c => c.Company)
+                .Include(c => c.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(c => c.ConnectionType)
+                .AsQueryable();
 
             var totalCount = await query.CountAsync();
 
-            query = request.SortBy?.ToLowerInvariant() switch
-            {
-                "name" => request.SortDescending
-                    ? query.OrderByDescending(c => c.Name)
-                    : query.OrderBy(c => c.Name),
-                "url" => request.SortDescending
-                    ? query.OrderByDescending(c => c.Url)
-                    : query.OrderBy(c => c.Url),
-                "createddate" => request.SortDescending
-                    ? query.OrderByDescending(c => c.CreatedDate)
-                    : query.OrderBy(c => c.CreatedDate),
-                _ => query.OrderBy(c => c.Name)
-            };
+            // DEBUG: SQL sorgusunu logla
+            var debugQuery = query
+                .OrderByDescending(c => c.CreatedDate)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize);
+            var sql = debugQuery.ToQueryString();
+            System.Diagnostics.Debug.WriteLine("=== IntegrationConnection SQL ===");
+            System.Diagnostics.Debug.WriteLine(sql);
+            System.Diagnostics.Debug.WriteLine($"=== CompanyId: {request.CompanyId}, PageNumber: {request.PageNumber}, PageSize: {request.PageSize} ===");
 
-            var items = await query
-                .Skip((request.PageNumber - 1) * request.PageSize)
-                .Take(request.PageSize)
-                .Select(c => MapToResponse(c))
-                .ToListAsync();
+            var items = await debugQuery.ToListAsync();
 
-            return PagedResult<IntegrationConnectionResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
+            return PagedResult<IntegrationConnectionResponse>.Create(
+                items.Select(MapToResponse).ToList(),
+                pageNumber,
+                pageSize,
+                totalCount);
         }
 
         public async Task<IntegrationConnectionResponse> GetByIdAsync(Guid id)
         {
-            var entity = await _repository.GetByIdAsync(id);
+            var entity = await _repository
+                .GetWhere(c => c.Id == id, tracking: false)
+                .Include(c => c.User)
+                .Include(c => c.Company)
+                .Include(c => c.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(c => c.ConnectionType)
+                .FirstOrDefaultAsync();
+
             if (entity is null)
                 throw AppErrors.IntegrationConnectionNotFound;
 
             return MapToResponse(entity);
         }
 
-        public async Task<List<IntegrationConnectionResponse>> GetByIntegrationIdAsync(Guid integrationId)
+        public async Task<List<IntegrationConnectionResponse>> GetByIntegrationUserIdAsync(Guid integrationUserId)
         {
             var items = await _repository
-                .GetWhere(c => c.IntegrationId == integrationId, tracking: false)
+                .GetWhere(c => c.IntegrationUserId == integrationUserId, tracking: false)
+                .Include(c => c.User)
+                .Include(c => c.Company)
+                .Include(c => c.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(c => c.ConnectionType)
                 .OrderBy(c => c.Name)
                 .ToListAsync();
             return items.Select(c => MapToResponse(c)).ToList();
@@ -86,6 +104,25 @@ namespace Persistance.Concretes.Services
         {
             var items = await _repository
                 .GetWhere(c => c.ConnectionTypeId == connectionTypeId, tracking: false)
+                .Include(c => c.User)
+                .Include(c => c.Company)
+                .Include(c => c.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(c => c.ConnectionType)
+                .OrderBy(c => c.Name)
+                .ToListAsync();
+            return items.Select(c => MapToResponse(c)).ToList();
+        }
+
+        public async Task<List<IntegrationConnectionResponse>> GetByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _repository
+                .GetWhere(c => c.CompanyId == companyId, tracking: false)
+                .Include(c => c.User)
+                .Include(c => c.Company)
+                .Include(c => c.IntegrationUser)
+                    .ThenInclude(iu => iu.Integration)
+                .Include(c => c.ConnectionType)
                 .OrderBy(c => c.Name)
                 .ToListAsync();
             return items.Select(c => MapToResponse(c)).ToList();
@@ -96,9 +133,10 @@ namespace Persistance.Concretes.Services
             var entity = new IntegrationConnection
             {
                 Id = Guid.NewGuid(),
-                IntegrationId = request.IntegrationId,
-                ConnectionTypeId = request.ConnectionTypeId,
+                UserId = request.UserId,
                 CompanyId = request.CompanyId,
+                IntegrationUserId = request.IntegrationUserId,
+                ConnectionTypeId = request.ConnectionTypeId,
                 Name = request.Name,
                 Url = request.Url,
                 IsBlocked = false,
@@ -118,9 +156,10 @@ namespace Persistance.Concretes.Services
             if (entity is null)
                 throw AppErrors.IntegrationConnectionNotFound;
 
-            entity.IntegrationId = request.IntegrationId;
-            entity.ConnectionTypeId = request.ConnectionTypeId;
+            entity.UserId = request.UserId;
             entity.CompanyId = request.CompanyId;
+            entity.IntegrationUserId = request.IntegrationUserId;
+            entity.ConnectionTypeId = request.ConnectionTypeId;
             entity.Name = request.Name;
             entity.Url = request.Url;
             entity.IsBlocked = request.IsBlocked;
@@ -143,8 +182,22 @@ namespace Persistance.Concretes.Services
         private static IntegrationConnectionResponse MapToResponse(IntegrationConnection c)
         {
             return new IntegrationConnectionResponse(
-                c.Id, c.IntegrationId, c.ConnectionTypeId, c.CompanyId, c.Name, c.Url,
-                c.IsBlocked, c.CreatedDate, c.UpdatedDate);
+                c.Id,
+                c.UserId,
+                c.User?.Name,
+                c.User?.LastName,
+                c.CompanyId,
+                c.Company?.Name,
+                c.IntegrationUserId,
+                c.IntegrationUser?.Integration?.IntegrationDescription,
+                c.ConnectionTypeId,
+                c.ConnectionType?.Name,
+                c.ConnectionType?.ConnectionTypeCode,
+                c.Name,
+                c.Url,
+                c.IsBlocked,
+                c.CreatedDate,
+                c.UpdatedDate);
         }
     }
 }

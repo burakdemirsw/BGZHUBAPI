@@ -5,11 +5,14 @@ namespace Application.DTOs.UserIntegrationUserSocialMediaAccount;
 public record UserIntegrationUserSocialMediaAccountResponse(
     Guid Id,
     Guid CompanyId,
+    string? CompanyName,
     Guid IntegrationUserId,
     string? IntegrationDescription,
     Guid UserSocialMediaAccountId,
     string? SocialMediaAccountName,
     Guid UserId,
+    string? UserName,
+    string? UserLastName,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 

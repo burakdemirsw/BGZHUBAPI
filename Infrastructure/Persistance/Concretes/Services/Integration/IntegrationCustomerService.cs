@@ -23,7 +23,15 @@ public class IntegrationCustomerService : IIntegrationCustomerService
 
     public async Task<PagedResult<IntegrationCustomerResponse>> GetAllAsync(IntegrationCustomerFilterRequest filter)
     {
-        var query = _repository.GetAll(tracking: false);
+        var query = _repository
+            .GetAll(tracking: false)
+            .Include(x => x.Company)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.Integration)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.User)
+            .Include(x => x.Customer)
+            .AsQueryable();
 
         if (filter.CompanyId.HasValue)
             query = query.Where(x => x.CompanyId == filter.CompanyId.Value);
@@ -49,7 +57,16 @@ public class IntegrationCustomerService : IIntegrationCustomerService
 
     public async Task<IntegrationCustomerResponse> GetByIdAsync(Guid id)
     {
-        var entity = await _repository.GetByIdAsync(id);
+        var entity = await _repository
+            .GetWhere(x => x.Id == id, tracking: false)
+            .Include(x => x.Company)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.Integration)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.User)
+            .Include(x => x.Customer)
+            .FirstOrDefaultAsync();
+
         if (entity is null)
             throw AppErrors.IntegrationCustomerNotFound;
 
@@ -60,6 +77,12 @@ public class IntegrationCustomerService : IIntegrationCustomerService
     {
         var items = await _repository
             .GetWhere(x => x.IntegrationUserId == integrationUserId, tracking: false)
+            .Include(x => x.Company)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.Integration)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.User)
+            .Include(x => x.Customer)
             .OrderByDescending(x => x.CreatedDate)
             .ToListAsync();
 
@@ -70,6 +93,12 @@ public class IntegrationCustomerService : IIntegrationCustomerService
     {
         var items = await _repository
             .GetWhere(x => x.CustomerId == customerId, tracking: false)
+            .Include(x => x.Company)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.Integration)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.User)
+            .Include(x => x.Customer)
             .OrderByDescending(x => x.CreatedDate)
             .ToListAsync();
 
@@ -80,6 +109,12 @@ public class IntegrationCustomerService : IIntegrationCustomerService
     {
         var items = await _repository
             .GetWhere(x => x.CompanyId == companyId, tracking: false)
+            .Include(x => x.Company)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.Integration)
+            .Include(x => x.IntegrationUser)
+                .ThenInclude(iu => iu.User)
+            .Include(x => x.Customer)
             .OrderByDescending(x => x.CreatedDate)
             .ToListAsync();
 
@@ -201,8 +236,14 @@ public class IntegrationCustomerService : IIntegrationCustomerService
         return new IntegrationCustomerResponse(
             entity.Id,
             entity.CompanyId,
+            entity.Company?.Name,
             entity.IntegrationUserId,
+            entity.IntegrationUser?.Integration?.IntegrationDescription,
+            entity.IntegrationUser?.User?.Name,
+            entity.IntegrationUser?.User?.LastName,
             entity.CustomerId,
+            entity.Customer?.PlatformUsername,
+            entity.Customer?.PlatformName,
             entity.CreatedUserId,
             entity.CreatedDate,
             entity.UpdatedDate);

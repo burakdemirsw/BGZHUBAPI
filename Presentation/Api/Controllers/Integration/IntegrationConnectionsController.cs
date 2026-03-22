@@ -26,6 +26,13 @@ public class IntegrationConnectionsController : ControllerBase
         return Ok(ApiResponse<PagedResult<IntegrationConnectionResponse>>.Success(data));
     }
 
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<IntegrationConnectionResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _service.GetByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<IntegrationConnectionResponse>>.Success(data));
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<IntegrationConnectionResponse>>> GetByIdAsync(Guid id)
     {
@@ -33,10 +40,10 @@ public class IntegrationConnectionsController : ControllerBase
         return Ok(ApiResponse<IntegrationConnectionResponse>.Success(data));
     }
 
-    [HttpGet("by-integration/{integrationId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<IntegrationConnectionResponse>>>> GetByIntegrationIdAsync(Guid integrationId)
+    [HttpGet("by-integration-user/{integrationUserId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<IntegrationConnectionResponse>>>> GetByIntegrationUserIdAsync(Guid integrationUserId)
     {
-        var data = await _service.GetByIntegrationIdAsync(integrationId);
+        var data = await _service.GetByIntegrationUserIdAsync(integrationUserId);
         return Ok(ApiResponse<List<IntegrationConnectionResponse>>.Success(data));
     }
 

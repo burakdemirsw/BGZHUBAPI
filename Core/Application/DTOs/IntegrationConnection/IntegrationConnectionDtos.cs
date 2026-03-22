@@ -4,9 +4,16 @@ namespace Application.DTOs.IntegrationConnection;
 
 public record IntegrationConnectionResponse(
     Guid Id,
-    Guid IntegrationId,
-    Guid ConnectionTypeId,
+    Guid? UserId,
+    string? UserName,
+    string? UserLastName,
     Guid CompanyId,
+    string? CompanyName,
+    Guid IntegrationUserId,
+    string? IntegrationDescription,
+    Guid ConnectionTypeId,
+    string? ConnectionTypeName,
+    string? ConnectionTypeCode,
     string Name,
     string Url,
     bool IsBlocked,
@@ -14,16 +21,18 @@ public record IntegrationConnectionResponse(
     DateTime UpdatedDate);
 
 public record CreateIntegrationConnectionRequest(
-    Guid IntegrationId,
-    Guid ConnectionTypeId,
+    Guid UserId,
     Guid CompanyId,
+    Guid IntegrationUserId,
+    Guid ConnectionTypeId,
     string Name,
     string Url);
 
 public record UpdateIntegrationConnectionRequest(
-    Guid IntegrationId,
-    Guid ConnectionTypeId,
+    Guid? UserId,
     Guid CompanyId,
+    Guid IntegrationUserId,
+    Guid ConnectionTypeId,
     string Name,
     string Url,
     bool IsBlocked);

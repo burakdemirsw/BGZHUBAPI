@@ -391,23 +391,19 @@ namespace Persistance.Context
                 entity.ToTable("IntegrationConnections");
                 entity.HasKey(c => c.Id);
 
-                entity.Property(c => c.IntegrationId).IsRequired();
-                entity.Property(c => c.ConnectionTypeId).IsRequired();
+                entity.Property(c => c.UserId).IsRequired(false);
                 entity.Property(c => c.CompanyId).IsRequired();
+                entity.Property(c => c.IntegrationUserId).IsRequired();
+                entity.Property(c => c.ConnectionTypeId).IsRequired();
                 entity.Property(c => c.Name).IsRequired().HasMaxLength(100);
                 entity.Property(c => c.Url).IsRequired().HasMaxLength(2000);
                 entity.Property(c => c.IsBlocked).IsRequired();
                 entity.Property(c => c.CreatedDate).IsRequired();
                 entity.Property(c => c.UpdatedDate).IsRequired();
 
-                entity.HasOne(c => c.Integration)
-                    .WithMany(i => i.IntegrationConnections)
-                    .HasForeignKey(c => c.IntegrationId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(c => c.ConnectionType)
-                    .WithMany(t => t.IntegrationConnections)
-                    .HasForeignKey(c => c.ConnectionTypeId)
+                entity.HasOne(c => c.User)
+                    .WithMany()
+                    .HasForeignKey(c => c.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(c => c.Company)
@@ -415,14 +411,24 @@ namespace Persistance.Context
                     .HasForeignKey(c => c.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasIndex(c => c.IntegrationId)
-                    .HasDatabaseName("idx_IntegrationConnections_IntegrationId");
+                entity.HasOne(c => c.IntegrationUser)
+                    .WithMany()
+                    .HasForeignKey(c => c.IntegrationUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasIndex(c => c.ConnectionTypeId)
-                    .HasDatabaseName("idx_IntegrationConnections_ConnectionTypeId");
+                entity.HasOne(c => c.ConnectionType)
+                    .WithMany(t => t.IntegrationConnections)
+                    .HasForeignKey(c => c.ConnectionTypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(c => c.CompanyId)
                     .HasDatabaseName("idx_IntegrationConnections_CompanyId");
+
+                entity.HasIndex(c => c.IntegrationUserId)
+                    .HasDatabaseName("idx_IntegrationConnections_IntegrationUserId");
+
+                entity.HasIndex(c => c.ConnectionTypeId)
+                    .HasDatabaseName("idx_IntegrationConnections_ConnectionTypeId");
             });
 
             // UserIntegrationUserSocialMediaAccount configuration
