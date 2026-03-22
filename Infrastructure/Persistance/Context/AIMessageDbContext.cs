@@ -114,6 +114,9 @@ namespace Persistance.Context
         // AI Request Logs
         public DbSet<AiRequestLog> AiRequestLogs { get; set; }
 
+        // Neighbourhoods
+        public DbSet<Neighbourhood> Neighbourhoods { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -2211,6 +2214,26 @@ namespace Persistance.Context
                 entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_SubscriptionUsages_CompanyId");
                 entity.HasIndex(e => e.SubscriptionId).HasDatabaseName("idx_SubscriptionUsages_SubscriptionId");
                 entity.HasIndex(e => e.PeriodStart).HasDatabaseName("idx_SubscriptionUsages_PeriodStart");
+            });
+
+            modelBuilder.Entity<Neighbourhood>(entity =>
+            {
+                entity.ToTable("Neighbourhoods");
+                entity.HasKey(n => n.Id);
+
+                entity.Property(n => n.Name).IsRequired().HasMaxLength(100);
+                entity.Property(n => n.IsActive).IsRequired();
+
+                entity.HasOne(n => n.District)
+                    .WithMany(d => d.Neighbourhoods)
+                    .HasForeignKey(n => n.DistrictId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(n => n.DistrictId)
+                    .HasDatabaseName("idx_Neighbourhoods_DistrictId");
+
+                entity.HasIndex(n => n.Name)
+                    .HasDatabaseName("idx_Neighbourhoods_Name");
             });
 
             base.OnModelCreating(modelBuilder);

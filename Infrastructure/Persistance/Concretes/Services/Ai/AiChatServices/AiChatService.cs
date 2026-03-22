@@ -54,6 +54,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         private readonly ICustomerContactService _customerContactService;
         private readonly IConversationRepository _conversationRepository;
         private readonly IAiChatValidationService _aiChatValidationService;
+        private readonly ILocationCacheService _locationCacheService;
 
         private const int MaxChatHistory = 100000;
         private const int MaxToolCalls = 5;
@@ -99,7 +100,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             IDistrictRepository districtRepository,
             ICustomerContactService customerContactService,
             IConversationRepository conversationRepository,
-            IAiChatValidationService aiChatValidationService)
+            IAiChatValidationService aiChatValidationService,
+            ILocationCacheService locationCacheService)
         {
             _promptRepository = promptRepository;
             _chatHistoryService = chatHistoryService;
@@ -127,6 +129,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _customerContactService = customerContactService;
             _conversationRepository = conversationRepository;
             _aiChatValidationService = aiChatValidationService;
+            _locationCacheService = locationCacheService;
         }
 
         public async Task<AiChatResponse> SendMessageAsync(AiChatRequest request)
@@ -627,42 +630,58 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
 
             if (args is null)
-            {
                 return JsonSerializer.Serialize(new ToolResult(false, "Parametreler okunamadı."), JsonOptions);
-            }
 
             if (string.IsNullOrWhiteSpace(args.City) || string.IsNullOrWhiteSpace(args.AddressLine))
-            {
                 return JsonSerializer.Serialize(new ToolResult(false, "city ve address_line zorunludur."), JsonOptions);
-            }
 
-            // Şehri bul (Türkiye'ye bağlı)
-            var cityName = args.City.ToLowerInvariant();
-            var city = await _cityRepository
-                .GetWhere(c => !c.IsBlocked && c.CountryId == CountryTurkiye && c.Name.ToLower().Contains(cityName), tracking: false)
-                .FirstOrDefaultAsync();
+            // Fuzzy matching ile şehir bul (cache'li + Türkçe normalize + Levenshtein)
+            var city = await _locationCacheService.FindCityAsync(args.City);
 
             if (city is null)
             {
-                return JsonSerializer.Serialize(new ToolResult(false, $"'{args.City}' adlı şehir Türkiye'de bulunamadı."), JsonOptions);
+                var allCities = await _locationCacheService.GetCitiesAsync();
+                var cityNames = allCities.Select(c => c.Name).ToList();
+
+                _logger.LogWarning("Şehir bulunamadı (fuzzy dahil): Input='{Input}'", args.City);
+                return JsonSerializer.Serialize(new
+                {
+                    success = false,
+                    message = $"'{args.City}' adlı şehir Türkiye'de bulunamadı. Lütfen aşağıdaki illerden doğru olanını seçerek tekrar deneyin.",
+                    available_cities = cityNames
+                }, JsonOptions);
             }
 
-            // İlçeyi bul (opsiyonel)
+            _logger.LogInformation("Şehir eşleştirildi: Girdi='{Input}' → '{Match}'", args.City, city.Name);
+
+            // İlçe çözümleme: Fuzzy match → başarısızsa ilçe listesini AI'a dön
             Guid? districtId = null;
             if (!string.IsNullOrWhiteSpace(args.District))
             {
-                var districtName = args.District.ToLowerInvariant();
-                var district = await _districtRepository
-                    .GetWhere(d => !d.IsBlocked && d.CityId == city.Id && d.Name.ToLower().Contains(districtName), tracking: false)
-                    .FirstOrDefaultAsync();
+                var district = await _locationCacheService.FindDistrictAsync(city.Id, args.District);
 
                 if (district is not null)
                 {
                     districtId = district.Id;
+                    _logger.LogInformation("İlçe eşleştirildi: Girdi='{Input}' → '{Match}'", args.District, district.Name);
                 }
                 else
                 {
-                    _logger.LogWarning("İlçe bulunamadı: District={District}, City={City}", args.District, args.City);
+                    // İlçe bulunamadı → şehrin ilçe listesini AI'a gönder, doğrusunu seçsin
+                    var allDistricts = await _locationCacheService.GetDistrictsByCityIdAsync(city.Id);
+                    var districtNames = allDistricts.Select(d => d.Name).ToList();
+
+                    _logger.LogWarning("İlçe bulunamadı, AI'a ilçe listesi gönderiliyor: Input='{Input}', City='{City}'",
+                        args.District, city.Name);
+
+                    return JsonSerializer.Serialize(new
+                    {
+                        success = false,
+                        message = $"'{args.District}' adında bir ilçe bulunamadı. " +
+                                  $"Bu bir mahalle adı olabilir. " +
+                                  $"Lütfen aşağıdaki {city.Name} ilçelerinden doğru olanını seçerek tekrar deneyin.",
+                        available_districts = districtNames
+                    }, JsonOptions);
                 }
             }
 
