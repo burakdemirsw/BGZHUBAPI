@@ -22,6 +22,12 @@ namespace Application.Services
         Task UnarchiveAsync(Guid id);
         Task BlockAsync(Guid id);
         Task UnblockAsync(Guid id);
+        Task FavoriteAsync(Guid id);
+        Task UnfavoriteAsync(Guid id);
+        Task LockAsync(Guid id);
+        Task UnlockAsync(Guid id);
+        Task EscalateToHumanAsync(Guid id);
+        Task UnescalateToHumanAsync(Guid id);
 
         // Chat UI için metodlar
         Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId);

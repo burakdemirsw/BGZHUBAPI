@@ -134,6 +134,8 @@ namespace Persistance
             services.AddScoped<IAiChatService, AiChatService>();
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
+            services.AddScoped<IAiChatValidationService, Persistance.Concretes.Services.Ai.AiChatServices.Validators.AiChatValidationService>();
+            services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.EscalateToHumanValidator>();
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
             services.AddScoped<IAiRequestLogService, AiRequestLogService>();
 

@@ -43,6 +43,11 @@ public record ProcessOrderToolResult(bool Success, string Message, Guid? OrderId
 /// </summary>
 public record AddConversationNoteToolResult(bool Success, string Message, Guid? NoteId, Guid? CustomerDescriptionId);
 
+/// <summary>
+/// Konuşmayı insana devretme sonucu.
+/// </summary>
+public record EscalateToHumanToolResult(bool Success, string Message);
+
 // ══════════════════════════════════════════════════════════════════════════════
 // CUSTOMER DATA ITEMS - get_customer tool sonuç modelleri
 // ══════════════════════════════════════════════════════════════════════════════

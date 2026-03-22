@@ -185,3 +185,11 @@ public sealed class AddConversationNoteToolArgs
     public string? NoteText { get; set; }
     public string? CustomerId { get; set; }
 }
+
+/// <summary>
+/// escalate_to_human tool argümanları.
+/// </summary>
+public sealed class EscalateToHumanToolArgs
+{
+    public string? Reason { get; set; }
+}

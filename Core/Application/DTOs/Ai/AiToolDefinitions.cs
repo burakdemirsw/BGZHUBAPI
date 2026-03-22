@@ -27,6 +27,7 @@ public static class AiToolDefinitions
     public const string UpdateOrderItemQuantity = "update_order_item_quantity";
     public const string ProcessOrder = "process_order";
     public const string GetOrderDetails = "get_order_details";
+    public const string EscalateToHuman = "escalate_to_human";
 
     // ══════════════════════════════════════════════════════════════════════════════
     // TOOL DEFINITIONS
@@ -308,6 +309,21 @@ public static class AiToolDefinitions
                         ["note_text"] = new OpenAiPropertyDefinition { Type = "string", Description = "Kaydedilecek bilgi" }
                     },
                     Required = ["note_type", "note_text"]
+                }
+            },
+            new OpenAiTool
+            {
+                Type = "function",
+                Name = EscalateToHuman,
+                Description = "Müşteri bir satış temsilcisiyle görüşmek istediğinde veya AI'ın çözemeyeceği bir durum olduğunda konuşmayı insana devreder. Müşteriye konuşmanın aktarıldığı bilgisi verilir.",
+                Parameters = new OpenAiFunctionParameters
+                {
+                    Type = "object",
+                    Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                    {
+                        ["reason"] = new OpenAiPropertyDefinition { Type = "string", Description = "Devir sebebi (opsiyonel). Neden insana devredildiğini açıklar." }
+                    },
+                    Required = []
                 }
             }
         ];

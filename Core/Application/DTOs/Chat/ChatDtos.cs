@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Domain.Enums;
 
 namespace Application.DTOs.Chat;
 
@@ -8,11 +9,11 @@ namespace Application.DTOs.Chat;
 // ══════════════════════════════════════
 
 /// <summary>
-/// Sidebar'daki conversation tipi öğesi (Gelen Mesajlar, Arşivlenenler, Kilitlenenler)
+/// Sidebar'daki conversation tipi öğesi (Gelen Mesajlar, Arşivlenenler, Kilitlenenler, Temsilciye Aktarılanlar)
 /// </summary>
 public record ConversationTypeSidebarItem(
-    string Type,            // messages | archived-messages | locked-messages
-    string Label,           // Gelen Mesajlar, Arşivlenenler, Kilitlenenler
+    ConversationFilterType Type,
+    string Label,           // Gelen Mesajlar, Arşivlenenler, Kilitlenenler, Temsilciye Aktarılanlar
     int Count);             // Badge sayısı
 
 /// <summary>
@@ -57,8 +58,8 @@ public record ConversationHeader(
     int UnreadCount,
     bool IsFavorite,
     bool IsBlocked,
-    List<ConversationTagItem> Tags,
-    List<ConversationNoteItem> Notes);
+    bool IsArchived,
+    bool IsEscalateToHuman);
 
 /// <summary>
 /// Kullanıcının sohbet listesi için response
@@ -84,14 +85,65 @@ public record ChatMessage(
     DateTime CreatedDate);
 
 /// <summary>
-/// Conversation mesajları için response
+/// Conversation detay bilgileri (mesajlar, etiketler, notlar, müşteri detayı, siparişler)
 /// </summary>
 public record ConversationMessagesResponse(
     Guid ConversationId,
-    string CustomerName,
-    string? CustomerPlatformUsername,
+    ConversationCustomerDetail? CustomerDetail,
     List<ChatMessage> Messages,
+    List<ConversationTagItem> Tags,
+    List<ConversationNoteItem> Notes,
+    List<ConversationOrderSummary> Orders,
     int TotalCount);
+
+/// <summary>
+/// Conversation detayındaki müşteri bilgisi
+/// </summary>
+public record ConversationCustomerDetail(
+    Guid CustomerId,
+    string? FirstName,
+    string? LastName,
+    string PlatformUsername,
+    string PlatformName,
+    byte Status,
+    bool IsBlocked,
+    List<ConversationCustomerContact> Contacts,
+    List<ConversationCustomerAddress> Addresses);
+
+/// <summary>
+/// Müşteri iletişim bilgisi özeti
+/// </summary>
+public record ConversationCustomerContact(
+    Guid Id,
+    string ContactTypeName,
+    string Value,
+    bool IsDefault);
+
+/// <summary>
+/// Müşteri adres özeti
+/// </summary>
+public record ConversationCustomerAddress(
+    Guid Id,
+    string? CityName,
+    string? DistrictName,
+    string AddressLine,
+    bool IsDefault);
+
+/// <summary>
+/// Conversation detayındaki sipariş özeti
+/// </summary>
+public record ConversationOrderSummary(
+    Guid OrderId,
+    string? IntegrationOrderNo,
+    string? OrderStatusName,
+    string? PaymentTypeName,
+    DateOnly OrderDate,
+    string CurrencyCode,
+    decimal TotalAmount,
+    int ItemCount,
+    bool IsCompleted,
+    bool IsCancel,
+    DateTime CreatedDate);
 
 // ══════════════════════════════════════
 //  REQUEST DTOs
@@ -101,7 +153,7 @@ public record ConversationMessagesResponse(
 /// Sohbet listesi için filtre parametreleri
 /// </summary>
 public record GetConversationsRequest(
-    string? Type = "messages",     // messages | archived-messages | locked-messages
+    ConversationFilterType Type = ConversationFilterType.Messages,
     int Page = 1,
     int PageSize = 50,
     string? SearchTerm = null);

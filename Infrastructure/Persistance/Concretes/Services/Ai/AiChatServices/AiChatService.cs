@@ -53,6 +53,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         private readonly IDistrictRepository _districtRepository;
         private readonly ICustomerContactService _customerContactService;
         private readonly IConversationRepository _conversationRepository;
+        private readonly IAiChatValidationService _aiChatValidationService;
 
         private const int MaxChatHistory = 100000;
         private const int MaxToolCalls = 5;
@@ -97,7 +98,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             ICityRepository cityRepository,
             IDistrictRepository districtRepository,
             ICustomerContactService customerContactService,
-            IConversationRepository conversationRepository)
+            IConversationRepository conversationRepository,
+            IAiChatValidationService aiChatValidationService)
         {
             _promptRepository = promptRepository;
             _chatHistoryService = chatHistoryService;
@@ -124,12 +126,22 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _districtRepository = districtRepository;
             _customerContactService = customerContactService;
             _conversationRepository = conversationRepository;
+            _aiChatValidationService = aiChatValidationService;
         }
 
         public async Task<AiChatResponse> SendMessageAsync(AiChatRequest request)
         {
             try
             {
+                // 1. Validasyonları çalıştır
+                var validationResult = await _aiChatValidationService.ValidateAsync(request);
+                if (validationResult is not null)
+                {
+                    _logger.LogInformation("AI Chat validasyon engeli: ConversationId={ConversationId}, Mesaj={Message}",
+                        request.ConversationId, validationResult.Message);
+                    return validationResult.Response!;
+                }
+
                 // 2. Promptları al (companyId'ye göre, order'a göre sıralı)
                 var prompts = await _promptRepository
                     .GetWhere(p => p.CompanyId == request.CompanyId, tracking: false)
@@ -138,11 +150,11 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
 
                 // 3. Chat geçmişini al (Messages + AiMessages + ConversationNotes birleşik)
                 var chatHistory = await _chatHistoryService.GetChatHistoryAsync(request.ConversationId, MaxChatHistory);
-
-                // 4. Son kullanıcı mesajının ID'sini al
+        // 4. Son kullanıcı mesajının ID'sini al
                 var userMessageId = chatHistory
                     .LastOrDefault(h => h.ItemType == ChatHistoryItemType.Message && h.Source?.ToLowerInvariant() == nameof(AiMessageSource.user))
                     ?.Id;
+        
 
                 // 5. OpenAI input'unu hazırla (instructions ayrı, input listesi)
                 var (instructions, openAiInput) = _openAiClientService.BuildOpenAiMessages(prompts, chatHistory, request.Message, request.File, request.FileType);
@@ -425,7 +437,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     AiToolDefinitions.AddCustomerAddress => await HandleAddCustomerAddressAsync(toolCall, customerId),
                     AiToolDefinitions.AddCustomerContact => await HandleAddCustomerContactAsync(toolCall, companyId, customerId),
                     AiToolDefinitions.GetCustomer => await HandleGetCustomerAsync(toolCall, companyId, customerId),
-                    AiToolDefinitions.CreateOrder => await HandleCreateOrderAsync(toolCall, companyId, customerId, integrationUserId),
+                    AiToolDefinitions.CreateOrder => await HandleCreateOrderAsync(toolCall, companyId, customerId, conversationId, integrationUserId),
                     AiToolDefinitions.AddOrderItem => await HandleAddOrderItemAsync(toolCall),
                     AiToolDefinitions.CompleteOrder => await HandleCompleteOrderAsync(toolCall, companyId),
                     AiToolDefinitions.RemoveOrderItem => await HandleRemoveOrderItemAsync(toolCall),
@@ -434,6 +446,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     AiToolDefinitions.TicimaxSendOrder => await HandleTicimaxSendOrderAsync(toolCall, companyId, conversationId, userId, integrationUserId),
                     AiToolDefinitions.GetOrderDetails => await HandleGetOrderDetailsAsync(toolCall, companyId, integrationUserId),
                     AiToolDefinitions.AddConversationNote => await HandleAddConversationNoteAsync(toolCall, companyId, conversationId, userId, customerId),
+                    AiToolDefinitions.EscalateToHuman => await HandleEscalateToHumanAsync(toolCall, conversationId, companyId, userId),
                     _ => JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolName}" })
                 };
             }
@@ -818,7 +831,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             return JsonSerializer.Serialize(new GetCustomerToolResult(true, "Müşteri bilgileri başarıyla alındı.", customerData), JsonOptions);
         }
 
-        private async Task<string> HandleCreateOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId, Guid? conversationIntegrationUserId)
+        private async Task<string> HandleCreateOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId, Guid conversationId, Guid? conversationIntegrationUserId)
         {
             var args = JsonSerializer.Deserialize<CreateOrderToolArgs>(
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
@@ -889,6 +902,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 CompanyId = companyId,
                 UserId = userId,
                 CustomerId = customerId,
+                ConversationId = conversationId,
                 OrderStatusId = OrderStatusSiparisAlindi,
                 PaymentTypeId = paymentTypeId.Value,
                 AddressId = addressId,
@@ -1141,6 +1155,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 CompanyId = companyId,
                 UserId = integrationUser?.UserId ?? Guid.Empty,
                 CustomerId = customerId,
+                ConversationId = conversationId,
                 OrderStatusId = OrderStatusSiparisAlindi,
                 PaymentTypeId = paymentTypeId.Value,
                 AddressId = addressId,
@@ -1496,6 +1511,54 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             }
 
             return JsonSerializer.Serialize(new AddConversationNoteToolResult(true, "Not başarıyla kaydedildi.", noteResult.Id, customerDescriptionId), JsonOptions);
+        }
+
+        private async Task<string> HandleEscalateToHumanAsync(OpenAiToolCall toolCall, Guid conversationId, Guid companyId, Guid userId)
+        {
+            var args = JsonSerializer.Deserialize<EscalateToHumanToolArgs>(
+                toolCall.Function?.Arguments ?? "{}", JsonOptions);
+
+            var conversation = await _conversationRepository
+                .GetWhere(c => c.Id == conversationId, tracking: true)
+                .FirstOrDefaultAsync();
+
+            if (conversation is null)
+            {
+                return JsonSerializer.Serialize(new EscalateToHumanToolResult(false, "Konuşma bulunamadı."), JsonOptions);
+            }
+
+            if (conversation.IsEscalateToHuman)
+            {
+                return JsonSerializer.Serialize(new EscalateToHumanToolResult(true, "Konuşma zaten bir satış temsilcisine aktarılmıştır."), JsonOptions);
+            }
+
+            conversation.IsEscalateToHuman = true;
+            conversation.UpdatedDate = DateTime.UtcNow;
+            _conversationRepository.Update(conversation);
+            await _conversationRepository.SaveChangesAsync();
+
+            // Devir sebebini konuşma notuna kaydet
+            var reasonText = !string.IsNullOrWhiteSpace(args?.Reason) ? args.Reason : "Müşteri talebi";
+            try
+            {
+                await _conversationNoteService.CreateAsync(new CreateConversationNoteRequest(
+                    ConversationId: conversationId,
+                    UserId: userId,
+                    CompanyId: companyId,
+                    NoteText: $"[İNSANA DEVİR] {reasonText}"));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Devir notu kaydedilemedi: ConversationId={ConversationId}", conversationId);
+            }
+
+            _logger.LogInformation(
+                "Konuşma insana devredildi: ConversationId={ConversationId}, Reason={Reason}",
+                conversationId, reasonText);
+
+            return JsonSerializer.Serialize(
+                new EscalateToHumanToolResult(true, "Konuşma bir başka satış temsilcimize aktarılıyor, lütfen bekleyiniz."),
+                JsonOptions);
         }
 
             }

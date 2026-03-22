@@ -164,6 +164,66 @@ public class ConversationsController : ControllerBase
         return Ok(ApiResponse<object>.NoContent("Konuşma engeli kaldırıldı."));
     }
 
+    /// <summary>
+    /// Konuşmayı favorilere ekler.
+    /// </summary>
+    [HttpPost("{id:guid}/favorite")]
+    public async Task<ActionResult<ApiResponse<object>>> FavoriteAsync(Guid id)
+    {
+        await _conversationService.FavoriteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma favorilere eklendi."));
+    }
+
+    /// <summary>
+    /// Konuşmayı favorilerden çıkarır.
+    /// </summary>
+    [HttpPost("{id:guid}/unfavorite")]
+    public async Task<ActionResult<ApiResponse<object>>> UnfavoriteAsync(Guid id)
+    {
+        await _conversationService.UnfavoriteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma favorilerden çıkarıldı."));
+    }
+
+    /// <summary>
+    /// Konuşmayı kilitler.
+    /// </summary>
+    [HttpPost("{id:guid}/lock")]
+    public async Task<ActionResult<ApiResponse<object>>> LockAsync(Guid id)
+    {
+        await _conversationService.LockAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma kilitlendi."));
+    }
+
+    /// <summary>
+    /// Konuşma kilidini kaldırır.
+    /// </summary>
+    [HttpPost("{id:guid}/unlock")]
+    public async Task<ActionResult<ApiResponse<object>>> UnlockAsync(Guid id)
+    {
+        await _conversationService.UnlockAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma kilidi kaldırıldı."));
+    }
+
+    /// <summary>
+    /// Konuşmayı satış temsilcisine aktarır.
+    /// </summary>
+    [HttpPost("{id:guid}/escalate")]
+    public async Task<ActionResult<ApiResponse<object>>> EscalateToHumanAsync(Guid id)
+    {
+        await _conversationService.EscalateToHumanAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma satış temsilcisine aktarıldı."));
+    }
+
+    /// <summary>
+    /// Konuşmayı satış temsilcisinden geri alır (AI'a devreder).
+    /// </summary>
+    [HttpPost("{id:guid}/unescalate")]
+    public async Task<ActionResult<ApiResponse<object>>> UnescalateToHumanAsync(Guid id)
+    {
+        await _conversationService.UnescalateToHumanAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Konuşma AI'a geri devredildi."));
+    }
+
     // ══════════════════════════════════════════════════════════════════════════════
     // PRİVATE HELPER METHODS
     // ══════════════════════════════════════════════════════════════════════════════

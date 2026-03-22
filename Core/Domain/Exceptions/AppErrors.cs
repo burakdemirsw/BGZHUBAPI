@@ -190,5 +190,18 @@ namespace Domain.Exceptions
         // ── IntegrationCustomer ──
         public static AppException IntegrationCustomerNotFound => new("INTEGRATION_CUSTOMER_001", "Entegrasyon müşteri ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException IntegrationCustomerAlreadyExists => new("INTEGRATION_CUSTOMER_002", "Bu entegrasyon kullanıcısı ile müşteri ilişkisi zaten mevcut.", (int)HttpStatusCode.Conflict);
+
+        // ── Plan ──
+        public static AppException PlanNotFound => new("PLAN_001", "Plan bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Subscription ──
+        public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException SubscriptionAlreadyActive => new("SUBSCRIPTION_002", "Şirketin zaten aktif bir aboneliği var.", (int)HttpStatusCode.Conflict);
+
+        // ── SubscriptionPayment ──
+        public static AppException SubscriptionPaymentNotFound => new("SUBSCRIPTION_PAYMENT_001", "Abonelik ödemesi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── SubscriptionUsage ──
+        public static AppException SubscriptionUsageNotFound => new("SUBSCRIPTION_USAGE_001", "Abonelik kullanım kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
     }
 }
