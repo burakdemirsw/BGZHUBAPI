@@ -243,6 +243,19 @@ namespace Persistance
                         // ══════════════════════════════════════════════════════════════════════════════
 
                         services.AddScoped<IFileUploadService, FileUploadService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // SUBSCRIPTION MANAGEMENT SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<IPlanRepository, PlanRepository>();
+            services.AddScoped<IPlanService, Persistance.Concretes.Services.Subscription.PlanService>();
+            services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+            services.AddScoped<ISubscriptionService, Persistance.Concretes.Services.Subscription.SubscriptionService>();
+            services.AddScoped<ISubscriptionPaymentRepository, SubscriptionPaymentRepository>();
+            services.AddScoped<ISubscriptionPaymentService, Persistance.Concretes.Services.Subscription.SubscriptionPaymentService>();
+            services.AddScoped<ISubscriptionUsageRepository, SubscriptionUsageRepository>();
+            services.AddScoped<ISubscriptionUsageService, Persistance.Concretes.Services.Subscription.SubscriptionUsageService>();
                     }
                 }
             }

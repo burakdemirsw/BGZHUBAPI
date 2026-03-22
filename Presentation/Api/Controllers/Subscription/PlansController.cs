@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Api.Common.Models;
+using Application.DTOs.Common;
+using Application.DTOs.Plan;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers.Subscription
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    [Authorize]
+    public class PlansController : ControllerBase
+    {
+        private readonly IPlanService _service;
+
+        public PlansController(IPlanService service)
+        {
+            _service = service;
+        }
+
+        [HttpGet]
+        public async Task<ActionResult<ApiResponse<PagedResult<PlanResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+        {
+            var data = await _service.GetPagedAsync(request);
+            return Ok(ApiResponse<PagedResult<PlanResponse>>.Success(data));
+        }
+
+        [HttpGet("active")]
+        public async Task<ActionResult<ApiResponse<List<PlanResponse>>>> GetActivePlans()
+        {
+            var data = await _service.GetActivePlansAsync();
+            return Ok(ApiResponse<List<PlanResponse>>.Success(data));
+        }
+
+        [HttpGet("{id:guid}")]
+        public async Task<ActionResult<ApiResponse<PlanResponse>>> GetById(Guid id)
+        {
+            var data = await _service.GetByIdAsync(id);
+            return Ok(ApiResponse<PlanResponse>.Success(data));
+        }
+
+        [HttpPost]
+        public async Task<ActionResult<ApiResponse<PlanResponse>>> Create([FromBody] CreatePlanRequest request)
+        {
+            var data = await _service.CreateAsync(request);
+            var response = ApiResponse<PlanResponse>.Created(data);
+            return CreatedAtAction(nameof(GetById), new { id = data.Id }, response);
+        }
+
+        [HttpPost("update/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> Update(Guid id, [FromBody] UpdatePlanRequest request)
+        {
+            await _service.UpdateAsync(id, request);
+            return Ok(ApiResponse<object>.NoContent("Plan başarıyla güncellendi."));
+        }
+
+        [HttpPost("delete/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
+        {
+            await _service.DeleteAsync(id);
+            return Ok(ApiResponse<object>.NoContent("Plan başarıyla silindi."));
+        }
+    }
+}

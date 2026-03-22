@@ -105,6 +105,12 @@ namespace Persistance.Context
         // Integration Customers
         public DbSet<IntegrationCustomer> IntegrationCustomers { get; set; }
 
+        // Subscription Management
+        public DbSet<Plan> Plans { get; set; }
+        public DbSet<Subscription> Subscriptions { get; set; }
+        public DbSet<SubscriptionPayment> SubscriptionPayments { get; set; }
+        public DbSet<SubscriptionUsage> SubscriptionUsages { get; set; }
+
         // AI Request Logs
         public DbSet<AiRequestLog> AiRequestLogs { get; set; }
 
@@ -2085,6 +2091,126 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.IsSuccess)
                     .HasDatabaseName("idx_AiRequestLogs_IsSuccess");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // SUBSCRIPTION MANAGEMENT CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<Plan>(entity =>
+            {
+                entity.ToTable("Plans");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.PriceMonthly).IsRequired().HasPrecision(18, 2);
+                entity.Property(e => e.PriceYearly).HasPrecision(18, 2);
+                entity.Property(e => e.MarketplaceReplyRatio).IsRequired().HasDefaultValue(3);
+                entity.Property(e => e.HasAllIntegrations).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.HasAllCommunicationChannels).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+            });
+
+            modelBuilder.Entity<Subscription>(entity =>
+            {
+                entity.ToTable("Subscriptions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.PlanId).IsRequired();
+                entity.Property(e => e.StartDate).IsRequired();
+                entity.Property(e => e.EndDate).IsRequired();
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.IsCancelled).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Plan)
+                    .WithMany(p => p.Subscriptions)
+                    .HasForeignKey(e => e.PlanId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.CancelledUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.CancelledUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_Subscriptions_CompanyId");
+                entity.HasIndex(e => e.PlanId).HasDatabaseName("idx_Subscriptions_PlanId");
+                entity.HasIndex(e => e.IsActive).HasDatabaseName("idx_Subscriptions_IsActive");
+                entity.HasIndex(e => e.EndDate).HasDatabaseName("idx_Subscriptions_EndDate");
+            });
+
+            modelBuilder.Entity<SubscriptionPayment>(entity =>
+            {
+                entity.ToTable("SubscriptionPayments");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.SubscriptionId).IsRequired();
+                entity.Property(e => e.Amount).IsRequired().HasPrecision(18, 2);
+                entity.Property(e => e.Currency).IsRequired().HasMaxLength(10).HasDefaultValue("USD");
+                entity.Property(e => e.PaymentMethod).HasMaxLength(50);
+                entity.Property(e => e.PaymentDate).IsRequired();
+                entity.Property(e => e.IsSuccess).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.ErrorMessage).HasMaxLength(500);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Subscription)
+                    .WithMany(s => s.SubscriptionPayments)
+                    .HasForeignKey(e => e.SubscriptionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_SubscriptionPayments_CompanyId");
+                entity.HasIndex(e => e.SubscriptionId).HasDatabaseName("idx_SubscriptionPayments_SubscriptionId");
+                entity.HasIndex(e => e.IsSuccess).HasDatabaseName("idx_SubscriptionPayments_IsSuccess");
+            });
+
+            modelBuilder.Entity<SubscriptionUsage>(entity =>
+            {
+                entity.ToTable("SubscriptionUsages");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.SubscriptionId).IsRequired();
+                entity.Property(e => e.PeriodStart).IsRequired();
+                entity.Property(e => e.PeriodEnd).IsRequired();
+                entity.Property(e => e.UsedChatCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.UsedMarketplaceReplyCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.UsedChannelCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.UsedUserCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.UsedProductCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Subscription)
+                    .WithMany(s => s.SubscriptionUsages)
+                    .HasForeignKey(e => e.SubscriptionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_SubscriptionUsages_CompanyId");
+                entity.HasIndex(e => e.SubscriptionId).HasDatabaseName("idx_SubscriptionUsages_SubscriptionId");
+                entity.HasIndex(e => e.PeriodStart).HasDatabaseName("idx_SubscriptionUsages_PeriodStart");
             });
 
             base.OnModelCreating(modelBuilder);
