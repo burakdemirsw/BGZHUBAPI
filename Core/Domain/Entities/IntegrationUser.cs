@@ -16,5 +16,6 @@ namespace Domain.Entities
         public virtual User User { get; set; }
         public virtual Company? Company { get; set; }
         public virtual ICollection<IntegrationProperty> IntegrationProperties { get; set; } = [];
+        public virtual ICollection<UserIntegrationUserSocialMediaAccount> UserIntegrationUserSocialMediaAccounts { get; set; } = [];
     }
 }

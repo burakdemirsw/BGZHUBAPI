@@ -11,7 +11,8 @@ public record PaginationRequest(
     int PageSize = 20,
     string? SearchTerm = null,
     string? SortBy = null,
-    bool SortDescending = false);
+    bool SortDescending = false,
+    Guid? CompanyId = null);
 
 /// <summary>
 /// Sayfalanmış sonuç wrapper'ı.

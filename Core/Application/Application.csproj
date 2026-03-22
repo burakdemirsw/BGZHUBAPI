@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Domain\Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="DTOs\IntegrationSocialMediaAccount\" />
     <Folder Include="DTOs\Note\" />
     <Folder Include="Repositories\E-Commerce\Ideasoft\Customer\" />
     <Folder Include="Repositories\E-Commerce\Ideasoft\Order\" />

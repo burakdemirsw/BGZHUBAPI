@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Text.Json.Serialization;
 
 namespace Application.Services;
 
@@ -10,11 +11,12 @@ namespace Application.Services;
 public interface IOpenAiClientService
 {
     /// <summary>
-    /// OpenAI Chat Completions API'sine istek gönderir ve sonucu loglar.
+    /// OpenAI Responses API'sine istek gönderir ve sonucu loglar.
     /// </summary>
     Task<OpenAiCallResult> SendChatCompletionAsync(
         string apiKey,
-        List<OpenAiChatMessage> messages,
+        string? instructions,
+        List<OpenAiInputItem> input,
         decimal? temperature = null,
         decimal? topP = null,
         List<OpenAiTool>? tools = null,
@@ -46,49 +48,73 @@ public record OpenAiCallResult(
     List<OpenAiToolCall>? ToolCalls);
 
 /// <summary>
-/// OpenAI mesaj modeli. String content veya multimodal content array destekler.
+/// OpenAI Responses API input item.
+/// Regular mesaj (role + content), function_call ve function_call_output için kullanılır.
 /// </summary>
-public class OpenAiChatMessage
+public class OpenAiInputItem
 {
-    public string Role { get; set; } = "";
+    /// <summary>Mesaj rolü: "user", "assistant", "system", "developer"</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Role { get; set; }
 
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    /// <summary>Mesaj içeriği: string veya OpenAiContentPart listesi</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public object? Content { get; set; }
 
-    public List<OpenAiToolCall>? ToolCalls { get; set; }
-    public string? ToolCallId { get; set; }
+    /// <summary>Item tipi: "function_call" veya "function_call_output"</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Type { get; set; }
+
+    /// <summary>Function call ID — function_call ve function_call_output arasında eşleşme sağlar</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CallId { get; set; }
+
+    /// <summary>Fonksiyon adı (function_call için)</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; set; }
+
+    /// <summary>Fonksiyon argümanları JSON string (function_call için)</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Arguments { get; set; }
+
+    /// <summary>Fonksiyon çıktısı JSON string (function_call_output için)</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Output { get; set; }
 }
 
 /// <summary>
-/// OpenAI Vision API için content part.
+/// Responses API content part — metin veya görsel için.
 /// </summary>
 public class OpenAiContentPart
 {
-    public string Type { get; set; } = "text";
+    /// <summary>"input_text" veya "input_image"</summary>
+    public string Type { get; set; } = "input_text";
 
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    /// <summary>Metin içeriği (input_text için)</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Text { get; set; }
 
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public OpenAiImageUrl? ImageUrl { get; set; }
+    /// <summary>Resim URL'i (input_image için)</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ImageUrl { get; set; }
+
+    /// <summary>Resim detay seviyesi: "low", "high", "auto", "original"</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Detail { get; set; }
 }
 
-public class OpenAiImageUrl
-{
-    public string Url { get; set; } = "";
-    public string Detail { get; set; } = "auto";
-}
-
+/// <summary>
+/// Responses API tool tanımı. name/description/parameters doğrudan tool objesinde yer alır.
+/// </summary>
 public class OpenAiTool
 {
     public string Type { get; set; } = "function";
-    public OpenAiFunction? Function { get; set; }
-}
-
-public class OpenAiFunction
-{
     public string Name { get; set; } = "";
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Description { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OpenAiFunctionParameters? Parameters { get; set; }
 }
 
@@ -103,6 +129,20 @@ public class OpenAiPropertyDefinition
 {
     public string Type { get; set; } = "string";
     public string? Description { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Enum { get; set; }
+
+    /// <summary>array type için eleman şemAsı</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OpenAiPropertyDefinition? Items { get; set; }
+
+    /// <summary>object type için iç property'ler</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, OpenAiPropertyDefinition>? Properties { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Required { get; set; }
 }
 
 public class OpenAiToolCall

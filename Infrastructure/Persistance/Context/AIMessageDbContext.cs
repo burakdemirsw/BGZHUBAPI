@@ -62,7 +62,7 @@ namespace Persistance.Context
         public DbSet<IntegrationType> IntegrationTypes { get; set; }
         public DbSet<IntegrationConnectionType> IntegrationConnectionTypes { get; set; }
         public DbSet<IntegrationConnection> IntegrationConnections { get; set; }
-        public DbSet<IntegrationSocialMediaAccount> IntegrationSocialMediaAccounts { get; set; }
+        public DbSet<UserIntegrationUserSocialMediaAccount> UserIntegrationUserSocialMediaAccounts { get; set; }
         public DbSet<CustomerType> CustomerTypes { get; set; }
         public DbSet<ContactType> ContactTypes { get; set; }
         public DbSet<AddressType> AddressTypes { get; set; }
@@ -425,30 +425,48 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_IntegrationConnections_CompanyId");
             });
 
-            // IntegrationSocialMediaAccount configuration
-            modelBuilder.Entity<IntegrationSocialMediaAccount>(entity =>
+            // UserIntegrationUserSocialMediaAccount configuration
+            modelBuilder.Entity<UserIntegrationUserSocialMediaAccount>(entity =>
             {
-                entity.ToTable("IntegrationSocialMediaAccounts");
+                entity.ToTable("UserIntegrationUserSocialMediaAccounts");
                 entity.HasKey(x => x.Id);
 
-                entity.Property(x => x.IntegrationId).IsRequired();
-                entity.Property(x => x.SocialMediaAccountId).IsRequired();
+                entity.Property(x => x.CompanyId).IsRequired();
+                entity.Property(x => x.UserIntegrationUserId).IsRequired();
+                entity.Property(x => x.UserSocialMediaAccountId).IsRequired();
                 entity.Property(x => x.UserId).IsRequired();
                 entity.Property(x => x.CreatedDate).IsRequired();
                 entity.Property(x => x.UpdatedDate).IsRequired();
 
-                entity.HasIndex(x => new { x.IntegrationId, x.SocialMediaAccountId, x.UserId })
+                entity.HasIndex(x => new { x.UserIntegrationUserId, x.UserSocialMediaAccountId, x.UserId })
                     .IsUnique()
-                    .HasDatabaseName("UQ_IntegrationSocialMediaAccounts");
+                    .HasDatabaseName("UQ_UserIntegrationUserSocialMediaAccounts");
 
-                entity.HasOne(x => x.Integration)
-                    .WithMany()
-                    .HasForeignKey(x => x.IntegrationId)
+                entity.HasIndex(x => x.CompanyId)
+                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_CompanyId");
+
+                entity.HasIndex(x => x.UserIntegrationUserId)
+                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_UserIntegrationUserId");
+
+                entity.HasIndex(x => x.UserSocialMediaAccountId)
+                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_UserSocialMediaAccountId");
+
+                entity.HasIndex(x => x.UserId)
+                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_UserId");
+
+                entity.HasOne(x => x.Company)
+                    .WithMany(c => c.UserIntegrationUserSocialMediaAccounts)
+                    .HasForeignKey(x => x.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasOne(x => x.SocialMediaAccount)
-                    .WithMany()
-                    .HasForeignKey(x => x.SocialMediaAccountId)
+                entity.HasOne(x => x.UserIntegrationUser)
+                    .WithMany(iu => iu.UserIntegrationUserSocialMediaAccounts)
+                    .HasForeignKey(x => x.UserIntegrationUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.UserSocialMediaAccount)
+                    .WithMany(usma => usma.UserIntegrationUserSocialMediaAccounts)
+                    .HasForeignKey(x => x.UserSocialMediaAccountId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(x => x.User)

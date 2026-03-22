@@ -1,0 +1,111 @@
+using Application.DTOs.UserIntegrationUserSocialMediaAccount;
+using Application.DTOs.Common;
+using Api.Common.Models;
+using Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
+{
+    private readonly IUserIntegrationUserSocialMediaAccountService _service;
+
+    public UserIntegrationUserSocialMediaAccountsController(IUserIntegrationUserSocialMediaAccountService service)
+    {
+        _service = service;
+    }
+
+    /// <summary>
+    /// Kayıtları sayfalanmış olarak getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    {
+        var data = await _service.GetPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Id'ye göre kayıt getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetByIdAsync(Guid id)
+    {
+        var data = await _service.GetByIdAsync(id);
+        return Ok(ApiResponse<UserIntegrationUserSocialMediaAccountResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// IntegrationUser Id'sine göre kayıtları getirir.
+    /// </summary>
+    [HttpGet("by-integration-user/{userIntegrationUserId:guid}")]
+    public async Task<IActionResult> GetByUserIntegrationUserIdAsync(Guid userIntegrationUserId)
+    {
+        var data = await _service.GetByUserIntegrationUserIdAsync(userIntegrationUserId);
+        return Ok(ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// UserSocialMediaAccount Id'sine göre kayıtları getirir.
+    /// </summary>
+    [HttpGet("by-social-media-account/{userSocialMediaAccountId:guid}")]
+    public async Task<IActionResult> GetByUserSocialMediaAccountIdAsync(Guid userSocialMediaAccountId)
+    {
+        var data = await _service.GetByUserSocialMediaAccountIdAsync(userSocialMediaAccountId);
+        return Ok(ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcı Id'sine göre kayıtları getirir.
+    /// </summary>
+    [HttpGet("by-user/{userId:guid}")]
+    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    {
+        var data = await _service.GetByUserIdAsync(userId);
+        return Ok(ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Şirket Id'sine göre kayıtları getirir.
+    /// </summary>
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _service.GetByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni kayıt oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateAsync([FromBody] CreateUserIntegrationUserSocialMediaAccountRequest request)
+    {
+        var data = await _service.CreateAsync(request);
+        return Ok(ApiResponse<UserIntegrationUserSocialMediaAccountResponse>.Created(data));
+    }
+
+    /// <summary>
+    /// Mevcut kaydı günceller.
+    /// </summary>
+    [HttpPost("update/{id:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserIntegrationUserSocialMediaAccountRequest request)
+    {
+        await _service.UpdateAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Kayıt başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Kaydı siler.
+    /// </summary>
+    [HttpPost("delete/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await _service.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Kayıt başarıyla silindi."));
+    }
+}

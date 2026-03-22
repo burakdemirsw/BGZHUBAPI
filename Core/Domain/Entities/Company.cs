@@ -40,5 +40,6 @@ namespace Domain.Entities
         public virtual ICollection<ConversationSegment> ConversationSegments { get; set; } = [];
         public virtual ICollection<ConversationTag> ConversationTags { get; set; } = [];
         public virtual ICollection<ConversationListDescription> ConversationListDescriptions { get; set; } = [];
+        public virtual ICollection<UserIntegrationUserSocialMediaAccount> UserIntegrationUserSocialMediaAccounts { get; set; } = [];
     }
 }

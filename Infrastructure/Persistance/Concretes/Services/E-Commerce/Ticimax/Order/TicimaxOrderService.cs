@@ -315,6 +315,209 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
 
         return client;
     }
+
+    /// <inheritdoc/>
+    public async Task<TicimaxGetOrderResult> GetOrderFromTicimaxAsync(
+        Guid integrationUserId,
+        Guid companyId,
+        int? ticimaxOrderId,
+        string? ticimaxOrderNo)
+    {
+        if (ticimaxOrderId is null or <= 0 && string.IsNullOrWhiteSpace(ticimaxOrderNo))
+            return new TicimaxGetOrderResult(false, "Sipariş ID'si veya sipariş numarası zorunludur.", null);
+
+        try
+        {
+            var connectionInfo = await GetConnectionInfoAsync(companyId, integrationUserId);
+            if (connectionInfo is null)
+                return new TicimaxGetOrderResult(false, "Ticimax bağlantı bilgileri bulunamadı.", null);
+
+            var filtre = new WebSiparisFiltre
+            {
+                EntegrasyonAktarildi = -1,
+                EntegrasyonParams = new WebSiparisEntegrasyon
+                {
+                    AlanDeger = "",
+                    Deger = "",
+                    EntegrasyonKodu = "",
+                    EntegrasyonParamsAktif = true,
+                    TabloAlan = "",
+                    Tanim = ""
+                },
+                IptalEdilmisUrunler = true,
+                FaturaNo = "",
+                OdemeDurumu = -1,
+                OdemeTipi = -1,
+                SiparisDurumu = -1,
+                SiparisID = ticimaxOrderId is > 0 ? ticimaxOrderId.Value : 0,
+                SiparisKaynagi = "",
+                SiparisKodu = "",
+                TedarikciID = -1,
+                UyeID = -1,
+                SiparisNo = ticimaxOrderNo ?? "",
+                UyeTelefon = "",
+                UrunGetir = true,
+                OdemeGetir = true
+            };
+
+            var sayfalama = new WebSiparisSayfalama
+            {
+                BaslangicIndex = 0,
+                KayitSayisi = 1,
+                SiralamaDegeri = "id",
+                SiralamaYonu = "Desc"
+            };
+
+            using var client = CreateClient(connectionInfo.BaseUrl);
+            var siparisler = await client.SelectSiparisAsync(connectionInfo.ClientSecret, filtre, sayfalama);
+
+            if (siparisler is null or { Count: 0 })
+                return new TicimaxGetOrderResult(false, "Sipariş bulunamadı.", null);
+
+            var s = siparisler[0];
+
+            var detail = new TicimaxOrderDetail(
+                // Kimlik
+                Id: s.ID,
+                SiparisNo: s.SiparisNo,
+                SiparisKodu: s.SiparisKodu,
+                ReferansNo: s.ReferansNo,
+
+                // Durum
+                Durum: s.Durum,
+                SiparisDurumu: s.SiparisDurumu,
+
+                // Tarihler
+                SiparisTarihi: s.SiparisTarihi,
+                TeslimatGunu: s.TeslimatGunu,
+                TeslimatSaati: s.TeslimatSaati,
+
+                // Müşteri
+                AdSoyad: s.AdiSoyadi,
+                UyeAdi: s.UyeAdi,
+                UyeSoyadi: s.UyeSoyadi,
+                Mail: s.Mail,
+
+                // Tutarlar
+                ToplamTutar: s.ToplamTutar,
+                SiparisToplamTutari: s.SiparisToplamTutari,
+                Tutar: s.Tutar,
+                ToplamKdv: s.ToplamKdv,
+                KargoTutari: s.KargoTutari,
+                IndirimTutari: s.IndirimTutari,
+                OdenenTutar: s.OdenenTutar,
+                Maliyet: s.Maliyet,
+                HediyeCekiTutari: s.HediyeCekiTutari,
+                HediyePaketiTutari: s.HediyePaketiTutari,
+                OzellestirmeTutari: s.OzellestirmeTutari,
+                ParaBirimi: s.ParaBirimi,
+
+                // Kargo
+                KargoTakipNo: s.KargoTakipNo,
+                KargoTakipLink: s.KargoTakipLink,
+                KargoTakipNumaralari: s.KargoTakipNumaralari,
+
+                // Adresler
+                TeslimatAdresi: s.TeslimatAdresi,
+                FaturaAdresi: s.FaturaAdresi,
+
+                // Fatura
+                FaturaTarihi: s.FaturaTarihi,
+                FaturaUUID: s.FaturaUUID,
+                FaturaUrl: s.FaturaUrl,
+                EFaturaUrl: s.EFaturaUrl,
+
+                // Ödeme & Pazaryeri
+                Odemeler: s.Odemeler,
+                OdemeLinki: s.OdemeLinki,
+                IsMarketplace: s.IsMarketplace,
+
+                // Ürünler & Kampanyalar
+                Urunler: s.Urunler,
+                Kampanyalar: s.Kampanyalar,
+
+                // Hediye
+                HediyePaketiVar: s.HediyePaketiVar,
+                HediyePaketiAliciAdi: s.HediyePaketiAliciAdi,
+                HediyePaketiGondericiAdi: s.HediyePaketiGondericiAdi,
+                HediyePaketiNotu: s.HediyePaketiNotu,
+                HediyeCeki: s.HediyeCeki,
+
+                // Diğer
+                SiparisNotu: s.SiparisNotu,
+                SiparisKaynagi: s.SiparisKaynagi,
+                SiparisDili: s.SiparisDili,
+                Kaynak: s.Kaynak);
+
+            return new TicimaxGetOrderResult(true, "Sipariş başarıyla getirildi.", detail);
+        }
+        catch (Exception ex)
+        {
+            return new TicimaxGetOrderResult(false, ex.Message, null);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<TicimaxCreateGiftCertificateResult> CreateGiftCertificateAsync(
+        Guid integrationUserId,
+        Guid companyId,
+        TicimaxCreateGiftCertificateRequest request)
+    {
+        try
+        {
+            var connectionInfo = await GetConnectionInfoAsync(companyId, integrationUserId);
+            if (connectionInfo is null)
+                return new TicimaxCreateGiftCertificateResult(false, "Ticimax bağlantı bilgileri bulunamadı.", null, null);
+
+            var hediyeCekiRequest = new WebHediyeCekiOlusturRequest
+            {
+                Kod = request.Kod ?? string.Empty,
+                IndirimDegeri = request.IndirimDegeri,
+                IndirimTipi = request.IndirimTipi,
+                TarihBaslagic = request.TarihBaslangic,
+                TarihBitis = request.TarihBitis,
+                KullanimSayisi = request.KullanimSayisi,
+                UyeMaksimumKullanimSayisi = request.UyeMaksimumKullanimSayisi,
+                UyeID = request.UyeId ?? 0,
+                UyeAdi = request.UyeAdi ?? string.Empty,
+                GrupAdi = request.GrupAdi ?? string.Empty,
+                MinimumUrunTutari = request.MinimumUrunTutari,
+                KargoUcretsiz = request.KargoUcretsiz,
+                IndirimliUrunleKullanilabilir = request.IndirimliUrunleKullanilabilir,
+                BaskaKampanyalarlaBilestirilebilir = request.BaskaKampanyalarlaBilestirilebilir,
+                WebAktif = request.WebAktif,
+                MobilAktif = request.MobilAktif,
+                AndroidAktif = request.AndroidAktif,
+                IOSAktif = request.IOSAktif,
+                MinTutarKosuldaGecerli = false,
+                MinUrunAdedi = 0,
+                MaxUrunAdedi = 0,
+                KategoriId = 0,
+                MarkaID = 0,
+                HediyeCekiniOdemeOlarakKaydet = false,
+                ParcaliIadeAktif = false,
+                ParcaliIptalAktif = false,
+                TumuIadeAktif = false,
+                TumuIptalAktif = false
+            };
+
+            using var client = CreateClient(connectionInfo.BaseUrl);
+            var response = await client.HediyeCekiOlusturAsync(connectionInfo.ClientSecret, hediyeCekiRequest);
+
+            if (response.IsError)
+                return new TicimaxCreateGiftCertificateResult(false, response.ErrorMessage ?? "Hediye çeki oluşturulamadı.", null, null);
+
+            return new TicimaxCreateGiftCertificateResult(
+                Success: true,
+                Message: "Hediye çeki başarıyla oluşturuldu.",
+                HediyeCekiId: response.HediyeCekiId,
+                HediyeCekiKodu: response.HediyeCekiKodu);
+        }
+        catch (Exception ex)
+        {
+            return new TicimaxCreateGiftCertificateResult(false, ex.Message, null, null);
+        }
+    }
 }
 
 /// <summary>

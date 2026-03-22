@@ -52,6 +52,9 @@ namespace Domain.Exceptions
         // ── IntegrationSocialMediaAccount ──
         public static AppException IntegrationSocialMediaAccountNotFound => new("INTEGRATION_SOCIAL_001", "Entegrasyon sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── UserIntegrationUserSocialMediaAccount ──
+        public static AppException UserIntegrationUserSocialMediaAccountNotFound => new("USER_INTEGRATION_SOCIAL_001", "Kullanıcı entegrasyon sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── Address ──
         public static AppException CountryNotFound => new("ADDRESS_001", "Ülke bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CityNotFound => new("ADDRESS_002", "Şehir bulunamadı.", (int)HttpStatusCode.NotFound);

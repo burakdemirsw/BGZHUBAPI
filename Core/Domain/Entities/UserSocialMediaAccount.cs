@@ -13,5 +13,6 @@ namespace Domain.Entities
         public virtual User User { get; set; }
         public virtual SocialMediaAccount SocialMediaAccount { get; set; }
         public virtual ICollection<UserSocialMediaAccountProperty> UserSocialMediaAccountProperties { get; set; }
+        public virtual ICollection<UserIntegrationUserSocialMediaAccount> UserIntegrationUserSocialMediaAccounts { get; set; } = [];
     }
 }

@@ -39,7 +39,8 @@ public class OpenAiClientService : IOpenAiClientService
     /// <inheritdoc />
     public async Task<OpenAiCallResult> SendChatCompletionAsync(
         string apiKey,
-        List<OpenAiChatMessage> messages,
+        string? instructions,
+        List<OpenAiInputItem> input,
         decimal? temperature = null,
         decimal? topP = null,
         List<OpenAiTool>? tools = null,
@@ -52,9 +53,8 @@ public class OpenAiClientService : IOpenAiClientService
         var requestBody = new OpenAiRequest
         {
             Model = DefaultModel,
-            Messages = messages,
-            Temperature = temperature ?? 0.7m,
-            TopP = topP ?? 1.0m,
+            Instructions = string.IsNullOrEmpty(instructions) ? null : instructions,
+            Input = input,
             Tools = tools
         };
 
@@ -67,8 +67,8 @@ public class OpenAiClientService : IOpenAiClientService
         var json = JsonSerializer.Serialize(requestBody, jsonOptions);
         var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-        _logger.LogInformation("OpenAI isteği gönderiliyor: {MessageCount} mesaj, Tools={HasTools}",
-            messages.Count, tools is not null);
+        _logger.LogInformation("OpenAI Responses API isteği gönderiliyor: {InputCount} item, Tools={HasTools}",
+            input.Count, tools is not null);
 
         var stopwatch = Stopwatch.StartNew();
         var response = await client.PostAsync(OpenAiApiUrl, content);
@@ -77,7 +77,7 @@ public class OpenAiClientService : IOpenAiClientService
 
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError("OpenAI hatası: {StatusCode} - {Response}", response.StatusCode, responseJson);
+           // _logger.LogError("OpenAI hatası: {StatusCode} - {Response}", response.StatusCode, responseJson);
 
             await LogRequestAsync(logContext, json, responseJson, (int)response.StatusCode,
                 isSuccess: false, errorMessage: $"OpenAI API hatası: {response.StatusCode}",
@@ -86,33 +86,53 @@ public class OpenAiClientService : IOpenAiClientService
             return new OpenAiCallResult(false, null, $"OpenAI API hatası: {response.StatusCode}", null, null, null, null, null, null, null);
         }
 
-        var openAiResponse = JsonSerializer.Deserialize<OpenAiResponse>(responseJson, new JsonSerializerOptions
+        var openAiResponse = JsonSerializer.Deserialize<OpenAiResponseBody>(responseJson, new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
         });
 
-        var choice = openAiResponse?.Choices?.FirstOrDefault();
-        var assistantMessage = choice?.Message?.Content;
-        var toolCalls = choice?.Message?.ToolCalls;
-        var finishReason = choice?.FinishReason;
-        var usage = openAiResponse?.Usage;
+        // Tool call'ları output[type=function_call] itemlarından al
+        List<OpenAiToolCall>? toolCalls = null;
+        var functionCallItems = openAiResponse?.Output?.Where(o => o.Type == "function_call").ToList();
+        if (functionCallItems is { Count: > 0 })
+        {
+            toolCalls = functionCallItems.Select(fc => new OpenAiToolCall
+            {
+                Id = fc.CallId,  // call_id, function_call_output ile eşleşmek için kullanılır
+                Type = "function_call",
+                Function = new OpenAiFunctionCall
+                {
+                    Name = fc.Name,
+                    Arguments = fc.Arguments
+                }
+            }).ToList();
+        }
 
-        // Token maliyeti hesapla (gpt-4o-mini fiyatları)
+        // Yanıt metnini al — function_call varsa message'ı yoksay
+        string? assistantMessage = null;
+        if (toolCalls is null or { Count: 0 })
+        {
+            var messageItem = openAiResponse?.Output?.FirstOrDefault(o => o.Type == "message");
+            var textContent = messageItem?.Content?.FirstOrDefault(c => c.Type == "output_text");
+            assistantMessage = textContent?.Text;
+        }
+
+        var usage = openAiResponse?.Usage;
         decimal? costUsd = null;
         if (usage is not null)
         {
-            var inputCost = (usage.PromptTokens ?? 0) * 0.00000015m;
-            var outputCost = (usage.CompletionTokens ?? 0) * 0.0000006m;
+            var inputCost = (usage.InputTokens ?? 0) * 0.00000015m;
+            var outputCost = (usage.OutputTokens ?? 0) * 0.0000006m;
             costUsd = inputCost + outputCost;
         }
 
-        _logger.LogInformation("OpenAI yanıtı alındı: {InputTokens} input, {OutputTokens} output, FinishReason={FinishReason}, Duration={DurationMs}ms",
-            usage?.PromptTokens, usage?.CompletionTokens, finishReason, stopwatch.ElapsedMilliseconds);
+        _logger.LogInformation("OpenAI Responses API yanıtı alındı: {InputTokens} input, {OutputTokens} output, ToolCalls={ToolCallCount}, Duration={DurationMs}ms",
+            usage?.InputTokens, usage?.OutputTokens, toolCalls?.Count ?? 0, stopwatch.ElapsedMilliseconds);
 
         await LogRequestAsync(logContext, json, responseJson, (int)response.StatusCode,
             isSuccess: true, errorMessage: null,
             model: openAiResponse?.Model ?? DefaultModel, durationMs: stopwatch.ElapsedMilliseconds,
-            inputTokens: usage?.PromptTokens, outputTokens: usage?.CompletionTokens,
+            inputTokens: usage?.InputTokens, outputTokens: usage?.OutputTokens,
             totalTokens: usage?.TotalTokens, costUsd: costUsd);
 
         return new OpenAiCallResult(
@@ -121,15 +141,15 @@ public class OpenAiClientService : IOpenAiClientService
             null,
             openAiResponse?.Model ?? DefaultModel,
             openAiResponse?.Id,
-            usage?.PromptTokens,
-            usage?.CompletionTokens,
+            usage?.InputTokens,
+            usage?.OutputTokens,
             usage?.TotalTokens,
             costUsd,
             toolCalls
         );
     }
 
-    private async Task LogRequestAsync(
+        private async Task LogRequestAsync(
         AiRequestLogContext? logContext,
         string? requestBody,
         string? responseBody,
@@ -172,44 +192,46 @@ public class OpenAiClientService : IOpenAiClientService
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
-    // INTERNAL MODELS (OpenAI request/response deserialization)
+    // INTERNAL MODELS (OpenAI Responses API request/response deserialization)
     // ══════════════════════════════════════════════════════════════════════════════
 
     private class OpenAiRequest
     {
         public string Model { get; set; } = DefaultModel;
-        public List<OpenAiChatMessage> Messages { get; set; } = [];
-        public decimal Temperature { get; set; } = 0.7m;
-        public decimal TopP { get; set; } = 1.0m;
+        public string? Instructions { get; set; }
+        public List<OpenAiInputItem> Input { get; set; } = [];
         public List<OpenAiTool>? Tools { get; set; }
     }
 
-    private class OpenAiResponse
+    private class OpenAiResponseBody
     {
         public string? Id { get; set; }
         public string? Model { get; set; }
-        public List<OpenAiChoice>? Choices { get; set; }
+        public List<OpenAiOutputItem>? Output { get; set; }
         public OpenAiUsage? Usage { get; set; }
     }
 
-    private class OpenAiChoice
+    private class OpenAiOutputItem
     {
-        public int Index { get; set; }
-        public OpenAiMessageResponse? Message { get; set; }
-        public string? FinishReason { get; set; }
+        public string? Type { get; set; }   // "message" | "function_call"
+        public string? Id { get; set; }
+        public string? CallId { get; set; }
+        public string? Name { get; set; }
+        public string? Arguments { get; set; }
+        public string? Role { get; set; }
+        public List<OpenAiOutputContent>? Content { get; set; }
     }
 
-    private class OpenAiMessageResponse
+    private class OpenAiOutputContent
     {
-        public string? Role { get; set; }
-        public string? Content { get; set; }
-        public List<OpenAiToolCall>? ToolCalls { get; set; }
+        public string? Type { get; set; }   // "output_text"
+        public string? Text { get; set; }
     }
 
     private class OpenAiUsage
     {
-        public int? PromptTokens { get; set; }
-        public int? CompletionTokens { get; set; }
+        public int? InputTokens { get; set; }
+        public int? OutputTokens { get; set; }
         public int? TotalTokens { get; set; }
     }
 }
