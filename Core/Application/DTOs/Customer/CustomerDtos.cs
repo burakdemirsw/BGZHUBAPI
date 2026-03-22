@@ -101,6 +101,7 @@ public record ConversationResponse(
     bool IsBlocked,
     bool IsArchived,
     bool IsLocked,
+    bool IsEscalateToHuman,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
@@ -117,4 +118,7 @@ public record UpdateConversationRequest(
     bool IsFavorite,
     bool IsBlocked,
     bool IsArchived,
-    bool IsLocked);
+    bool IsLocked,
+    bool IsEscalateToHuman);
+
+

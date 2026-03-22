@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Text.Json.Serialization;
+using Application.DTOs.Ai;
+using Domain.Entities;
 
 namespace Application.Services;
 
@@ -12,15 +14,23 @@ public interface IOpenAiClientService
 {
     /// <summary>
     /// OpenAI Responses API'sine istek gönderir ve sonucu loglar.
+    /// Provider ayarları dahili olarak GetProviderSettingsAsync ile alınır.
     /// </summary>
     Task<OpenAiCallResult> SendChatCompletionAsync(
-        string apiKey,
         string? instructions,
         List<OpenAiInputItem> input,
-        decimal? temperature = null,
-        decimal? topP = null,
         List<OpenAiTool>? tools = null,
         AiRequestLogContext? logContext = null);
+
+    /// <summary>
+    /// Prompt listesi, chat geçmişi ve yeni mesajı OpenAI Responses API formatına dönüştürür.
+    /// </summary>
+    (string? Instructions, List<OpenAiInputItem> Input) BuildOpenAiMessages(
+        List<Prompt> prompts,
+        List<ChatHistoryItem> chatHistory,
+        string newMessage,
+        string? newMessageFile = null,
+        string? newMessageFileType = null);
 }
 
 /// <summary>

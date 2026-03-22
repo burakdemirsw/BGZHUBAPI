@@ -21,15 +21,13 @@ using Domain.Exceptions;
 using ExternalServices.Ticimax.Customer;
 using ExternalServices.Ticimax.Order;
 
-namespace Persistance.Concretes.Services
+namespace Persistance.Concretes.Services.Ai.AiChatServices
 {
     /// <summary>
     /// AI Chat servisi - OpenAI entegrasyonu ile müşteri mesajlarına yanıt üretir.
     /// </summary>
     public class AiChatService : IAiChatService
     {
-        private readonly IAiProviderRepository _providerRepository;
-        private readonly IAiProviderSettingRepository _providerSettingRepository;
         private readonly IPromptRepository _promptRepository;
         private readonly IChatHistoryService _chatHistoryService;
         private readonly IMessageService _messageService;
@@ -58,21 +56,6 @@ namespace Persistance.Concretes.Services
 
         private const int MaxChatHistory = 100000;
         private const int MaxToolCalls = 5;
-        private const string ProductSearchToolName = "search_products";
-        private const string ImageSearchToolName = "search_products_by_image";
-        private const string AddCustomerNameToolName = "add_customer_name";
-        private const string AddCustomerAddressToolName = "add_customer_address";
-        private const string GetCustomerToolName = "get_customer";
-        private const string CreateOrderToolName = "create_order";
-        private const string AddOrderItemToolName = "add_order_item";
-        private const string CompleteOrderToolName = "complete_order";
-        private const string TicimaxSendOrderToolName = "ticimax_send_order";
-        private const string AddConversationNoteToolName = "add_conversation_note";
-        private const string AddCustomerContactToolName = "add_customer_contact";
-        private const string RemoveOrderItemToolName = "remove_order_item";
-        private const string UpdateOrderItemQuantityToolName = "update_order_item_quantity";
-        private const string ProcessOrderToolName = "process_order";
-        private const string GetOrderDetailsToolName = "get_order_details";
 
         // Fixed GUIDs
         private static readonly Guid PaymentTypeHavaleEft = Guid.Parse("03FDFE28-5335-4EE1-98B8-58BC2F7A5A63");
@@ -90,8 +73,6 @@ namespace Persistance.Concretes.Services
         };
 
         public AiChatService(
-            IAiProviderRepository providerRepository,
-            IAiProviderSettingRepository providerSettingRepository,
             IPromptRepository promptRepository,
             IChatHistoryService chatHistoryService,
             IMessageService messageService,
@@ -118,8 +99,6 @@ namespace Persistance.Concretes.Services
             ICustomerContactService customerContactService,
             IConversationRepository conversationRepository)
         {
-            _providerRepository = providerRepository;
-            _providerSettingRepository = providerSettingRepository;
             _promptRepository = promptRepository;
             _chatHistoryService = chatHistoryService;
             _messageService = messageService;
@@ -151,45 +130,27 @@ namespace Persistance.Concretes.Services
         {
             try
             {
-                // 1. OpenAI Provider'ı bul
-                var provider = await _providerRepository
-                    .GetWhere(p => p.FirmDescription.Contains("Open AI") && !p.IsBlocked, tracking: false)
-                    .FirstOrDefaultAsync();
-
-                if (provider is null)
-                {
-                    return new AiChatResponse(false, null, "Open AI provider bulunamadı.", null, null, null, null, null);
-                }
-
-                // 2. Ayarları çek (ApiKey, Temperature, TopP)
-                var settings = await GetProviderSettingsAsync(provider.Id);
-
-                if (string.IsNullOrEmpty(settings.ApiKey))
-                {
-                    return new AiChatResponse(false, null, "Open AI API Key bulunamadı.", null, null, null, null, null);
-                }
-
-                // 3. Promptları al (companyId'ye göre, order'a göre sıralı)
+                // 2. Promptları al (companyId'ye göre, order'a göre sıralı)
                 var prompts = await _promptRepository
                     .GetWhere(p => p.CompanyId == request.CompanyId, tracking: false)
                     .OrderBy(p => p.Order)
                     .ToListAsync();
 
-                // 4. Chat geçmişini al (Messages + AiMessages + ConversationNotes birleşik)
+                // 3. Chat geçmişini al (Messages + AiMessages + ConversationNotes birleşik)
                 var chatHistory = await _chatHistoryService.GetChatHistoryAsync(request.ConversationId, MaxChatHistory);
 
-                // 5. Son kullanıcı mesajının ID'sini al
+                // 4. Son kullanıcı mesajının ID'sini al
                 var userMessageId = chatHistory
                     .LastOrDefault(h => h.ItemType == ChatHistoryItemType.Message && h.Source?.ToLowerInvariant() == nameof(AiMessageSource.user))
                     ?.Id;
 
-                // 6. OpenAI input'unu hazırla (instructions ayrı, input listesi)
-                var (instructions, openAiInput) = BuildOpenAiMessages(prompts, chatHistory, request.Message, request.File, request.FileType);
+                // 5. OpenAI input'unu hazırla (instructions ayrı, input listesi)
+                var (instructions, openAiInput) = _openAiClientService.BuildOpenAiMessages(prompts, chatHistory, request.Message, request.File, request.FileType);
 
-                // 7. OpenAI'a gönder (tool call desteği ile)
-                var toolDefinitions = GetToolDefinitions();
+                // 6. OpenAI'a gönder (tool call desteği ile)
+                var toolDefinitions = AiToolDefinitions.GetAll();
                 var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, request.AssistantId);
-                var openAiResult = await _openAiClientService.SendChatCompletionAsync(settings.ApiKey, instructions, openAiInput, settings.Temperature, settings.TopP, toolDefinitions, logContext);
+                var openAiResult = await _openAiClientService.SendChatCompletionAsync(instructions, openAiInput, toolDefinitions, logContext);
 
                 if (!openAiResult.Success)
                 {
@@ -269,7 +230,7 @@ namespace Persistance.Concretes.Services
                     }
 
                     // OpenAI'a tekrar gönder (tool sonuçları ile)
-                    var followUpResult = await _openAiClientService.SendChatCompletionAsync(settings.ApiKey, instructions, openAiInput, settings.Temperature, settings.TopP, tools: null, logContext);
+                    var followUpResult = await _openAiClientService.SendChatCompletionAsync(instructions, openAiInput, tools: null, logContext);
 
                     if (!followUpResult.Success)
                     {
@@ -439,38 +400,6 @@ namespace Persistance.Concretes.Services
             }
         }
 
-        private async Task<AiProviderSettings> GetProviderSettingsAsync(Guid providerId)
-        {
-            var providerSettings = await _providerSettingRepository
-                .GetWhere(ps => ps.AiProviderId == providerId, tracking: false)
-                .Include(ps => ps.AiSetting)
-                .ToListAsync();
-
-            var settings = new AiProviderSettings();
-
-            foreach (var ps in providerSettings)
-            {
-                var settingName = ps.AiSetting?.SettingDescription?.ToLowerInvariant() ?? "";
-                var value = ps.AiSetting?.Value;
-
-                if (settingName.Contains("apikey") || settingName.Contains("api_key") || settingName.Contains("key"))
-                {
-                    settings.ApiKey = value;
-                }
-                else if (settingName.Contains("temperature"))
-                {
-                    if (decimal.TryParse(value, out var temp))
-                        settings.Temperature = temp;
-                }
-                else if (settingName.Contains("top_p") || settingName.Contains("topp"))
-                {
-                    if (decimal.TryParse(value, out var topP))
-                        settings.TopP = topP;
-                }
-            }
-
-            return settings;
-        }
 
         private async Task<string> HandleToolCallAsync(OpenAiToolCall toolCall, Guid companyId, Guid conversationId, Guid userId)
         {
@@ -490,21 +419,21 @@ namespace Persistance.Concretes.Services
             {
                 return toolName switch
                 {
-                    ProductSearchToolName => await HandleProductSearchAsync(toolCall, companyId),
-                    ImageSearchToolName => await HandleImageSearchAsync(toolCall, companyId),
-                    AddCustomerNameToolName => await HandleAddCustomerNameAsync(toolCall, companyId, customerId),
-                    AddCustomerAddressToolName => await HandleAddCustomerAddressAsync(toolCall, customerId),
-                    AddCustomerContactToolName => await HandleAddCustomerContactAsync(toolCall, companyId, customerId),
-                    GetCustomerToolName => await HandleGetCustomerAsync(toolCall, companyId, customerId),
-                    CreateOrderToolName => await HandleCreateOrderAsync(toolCall, companyId, customerId, integrationUserId),
-                    AddOrderItemToolName => await HandleAddOrderItemAsync(toolCall),
-                    CompleteOrderToolName => await HandleCompleteOrderAsync(toolCall, companyId),
-                    RemoveOrderItemToolName => await HandleRemoveOrderItemAsync(toolCall),
-                    UpdateOrderItemQuantityToolName => await HandleUpdateOrderItemQuantityAsync(toolCall),
-                    ProcessOrderToolName => await HandleProcessOrderAsync(toolCall, companyId, customerId, conversationId, userId, integrationUserId),
-                    TicimaxSendOrderToolName => await HandleTicimaxSendOrderAsync(toolCall, companyId, conversationId, userId, integrationUserId),
-                    GetOrderDetailsToolName => await HandleGetOrderDetailsAsync(toolCall, companyId, integrationUserId),
-                    AddConversationNoteToolName => await HandleAddConversationNoteAsync(toolCall, companyId, conversationId, userId, customerId),
+                    AiToolDefinitions.ProductSearch => await HandleProductSearchAsync(toolCall, companyId),
+                    AiToolDefinitions.ImageSearch => await HandleImageSearchAsync(toolCall, companyId),
+                    AiToolDefinitions.AddCustomerName => await HandleAddCustomerNameAsync(toolCall, companyId, customerId),
+                    AiToolDefinitions.AddCustomerAddress => await HandleAddCustomerAddressAsync(toolCall, customerId),
+                    AiToolDefinitions.AddCustomerContact => await HandleAddCustomerContactAsync(toolCall, companyId, customerId),
+                    AiToolDefinitions.GetCustomer => await HandleGetCustomerAsync(toolCall, companyId, customerId),
+                    AiToolDefinitions.CreateOrder => await HandleCreateOrderAsync(toolCall, companyId, customerId, integrationUserId),
+                    AiToolDefinitions.AddOrderItem => await HandleAddOrderItemAsync(toolCall),
+                    AiToolDefinitions.CompleteOrder => await HandleCompleteOrderAsync(toolCall, companyId),
+                    AiToolDefinitions.RemoveOrderItem => await HandleRemoveOrderItemAsync(toolCall),
+                    AiToolDefinitions.UpdateOrderItemQuantity => await HandleUpdateOrderItemQuantityAsync(toolCall),
+                    AiToolDefinitions.ProcessOrder => await HandleProcessOrderAsync(toolCall, companyId, customerId, conversationId, userId, integrationUserId),
+                    AiToolDefinitions.TicimaxSendOrder => await HandleTicimaxSendOrderAsync(toolCall, companyId, conversationId, userId, integrationUserId),
+                    AiToolDefinitions.GetOrderDetails => await HandleGetOrderDetailsAsync(toolCall, companyId, integrationUserId),
+                    AiToolDefinitions.AddConversationNote => await HandleAddConversationNoteAsync(toolCall, companyId, conversationId, userId, customerId),
                     _ => JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolName}" })
                 };
             }
@@ -587,7 +516,7 @@ namespace Persistance.Concretes.Services
             if (productIds.Count == 0)
             {
                 _logger.LogInformation("Benzer ürün bulunamadı: {ImageUrl}", args.ImageUrl);
-                return JsonSerializer.Serialize(new ImageSearchResult(true, null, [], "Benzer ürün bulunamadı."));
+                return JsonSerializer.Serialize(new ImageSearchToolResult(true, null, [], "Benzer ürün bulunamadı."));
             }
 
             // 3. Ürün detaylarını veritabanından al
@@ -627,7 +556,7 @@ namespace Persistance.Concretes.Services
                 args.ImageUrl, scoredProducts.Count);
 
             return JsonSerializer.Serialize(
-                new ImageSearchResult(true, null, scoredProducts, null),
+                new ImageSearchToolResult(true, null, scoredProducts, null),
                 new JsonSerializerOptions
                 {
                     PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -886,7 +815,7 @@ namespace Persistance.Concretes.Services
                 "Müşteri bilgileri alındı: CustomerId={CustomerId}, Descriptions={DescCount}, Contacts={ContactCount}",
                 customerId, descriptionItems.Count, contactItems.Count);
 
-            return JsonSerializer.Serialize(new GetCustomerResult(true, "Müşteri bilgileri başarıyla alındı.", customerData), JsonOptions);
+            return JsonSerializer.Serialize(new GetCustomerToolResult(true, "Müşteri bilgileri başarıyla alındı.", customerData), JsonOptions);
         }
 
         private async Task<string> HandleCreateOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId, Guid? conversationIntegrationUserId)
@@ -899,7 +828,7 @@ namespace Persistance.Concretes.Services
 
             if (resolvedIntegrationUserId is null)
             {
-                return JsonSerializer.Serialize(new CreateOrderResult(false, "Bu firmaya ait aktif IntegrationUser bulunamadı.", null, null), JsonOptions);
+                return JsonSerializer.Serialize(new CreateOrderToolResult(false, "Bu firmaya ait aktif IntegrationUser bulunamadı.", null, null), JsonOptions);
             }
 
             var integrationUserId = resolvedIntegrationUserId.Value;
@@ -920,7 +849,7 @@ namespace Persistance.Concretes.Services
 
             if (paymentTypeId is null)
             {
-                return JsonSerializer.Serialize(new CreateOrderResult(false, "Geçersiz ödeme tipi. Yalnızca 'havale' veya 'kapida' kabul edilir.", null, null), JsonOptions);
+                return JsonSerializer.Serialize(new CreateOrderToolResult(false, "Geçersiz ödeme tipi. Yalnızca 'havale' veya 'kapida' kabul edilir.", null, null), JsonOptions);
             }
 
             var customer = await _customerRepository
@@ -929,7 +858,7 @@ namespace Persistance.Concretes.Services
 
             if (customer is null)
             {
-                return JsonSerializer.Serialize(new CreateOrderResult(false, "Müşteri bulunamadı veya aktif değil.", null, new[] { "add_customer_name" }), JsonOptions);
+                return JsonSerializer.Serialize(new CreateOrderToolResult(false, "Müşteri bulunamadı veya aktif değil.", null, new[] { "add_customer_name" }), JsonOptions);
             }
 
             var customerAddresses = await _customerAddressRepository
@@ -938,7 +867,7 @@ namespace Persistance.Concretes.Services
 
             if (customerAddresses.Count == 0)
             {
-                return JsonSerializer.Serialize(new CreateOrderResult(false, "Müşterinin en az 1 adresi olmalıdır.", null, new[] { "add_customer_address" }), JsonOptions);
+                return JsonSerializer.Serialize(new CreateOrderToolResult(false, "Müşterinin en az 1 adresi olmalıdır.", null, new[] { "add_customer_address" }), JsonOptions);
             }
 
             Guid? addressId = null;
@@ -977,7 +906,7 @@ namespace Persistance.Concretes.Services
             var result = await _orderService.CreateAsync(order);
 
             _logger.LogInformation("Sipariş oluşturuldu: OrderId={OrderId}, CompanyId={CompanyId}", result.Id, companyId);
-            return JsonSerializer.Serialize(new CreateOrderResult(true, "Sipariş başarıyla oluşturuldu.", result.Id, null), JsonOptions);
+            return JsonSerializer.Serialize(new CreateOrderToolResult(true, "Sipariş başarıyla oluşturuldu.", result.Id, null), JsonOptions);
         }
 
         private async Task<string> HandleAddOrderItemAsync(OpenAiToolCall toolCall)
@@ -1032,28 +961,28 @@ namespace Persistance.Concretes.Services
 
             if (args is null || !Guid.TryParse(args.OrderId, out var orderId))
             {
-                return JsonSerializer.Serialize(new CompleteOrderResult(false, "order_id zorunludur ve geçerli GUID formatında olmalıdır.", null, false), JsonOptions);
+                return JsonSerializer.Serialize(new CompleteOrderToolResult(false, "order_id zorunludur ve geçerli GUID formatında olmalıdır.", null, false), JsonOptions);
             }
 
             var order = await _orderService.GetByIdAsync(orderId);
             if (order is null)
             {
-                return JsonSerializer.Serialize(new CompleteOrderResult(false, "Sipariş bulunamadı.", null, false), JsonOptions);
+                return JsonSerializer.Serialize(new CompleteOrderToolResult(false, "Sipariş bulunamadı.", null, false), JsonOptions);
             }
 
             if (order.CompanyId != companyId)
             {
-                return JsonSerializer.Serialize(new CompleteOrderResult(false, "Bu sipariş bu firmaya ait değil.", null, false), JsonOptions);
+                return JsonSerializer.Serialize(new CompleteOrderToolResult(false, "Bu sipariş bu firmaya ait değil.", null, false), JsonOptions);
             }
 
             if (order.IsCompleted)
             {
-                return JsonSerializer.Serialize(new CompleteOrderResult(true, "Sipariş zaten tamamlanmış.", orderId, true), JsonOptions);
+                return JsonSerializer.Serialize(new CompleteOrderToolResult(true, "Sipariş zaten tamamlanmış.", orderId, true), JsonOptions);
             }
 
             if (order.IsCancel)
             {
-                return JsonSerializer.Serialize(new CompleteOrderResult(false, "İptal edilmiş sipariş tamamlanamaz.", null, false), JsonOptions);
+                return JsonSerializer.Serialize(new CompleteOrderToolResult(false, "İptal edilmiş sipariş tamamlanamaz.", null, false), JsonOptions);
             }
 
             var integrationUser = await _integrationUserRepository
@@ -1062,7 +991,7 @@ namespace Persistance.Concretes.Services
 
             if (integrationUser is null)
             {
-                return JsonSerializer.Serialize(new CompleteOrderResult(false, "IntegrationUser bulunamadı.", null, false), JsonOptions);
+                return JsonSerializer.Serialize(new CompleteOrderToolResult(false, "IntegrationUser bulunamadı.", null, false), JsonOptions);
             }
 
             order.IsCompleted = true;
@@ -1070,7 +999,7 @@ namespace Persistance.Concretes.Services
             await _orderService.UpdateAsync(order);
 
             _logger.LogInformation("Sipariş tamamlandı: OrderId={OrderId}, CompanyId={CompanyId}", orderId, companyId);
-            return JsonSerializer.Serialize(new CompleteOrderResult(true, "Sipariş başarıyla tamamlandı.", orderId, true), JsonOptions);
+            return JsonSerializer.Serialize(new CompleteOrderToolResult(true, "Sipariş başarıyla tamamlandı.", orderId, true), JsonOptions);
         }
 
         private async Task<string> HandleRemoveOrderItemAsync(OpenAiToolCall toolCall)
@@ -1139,10 +1068,10 @@ namespace Persistance.Concretes.Services
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
 
             if (args is null || args.Items is not { Count: > 0 })
-                return JsonSerializer.Serialize(new ProcessOrderResult(false, "items zorunludur ve en az 1 ürün içermelidir.", null, null), JsonOptions);
+                return JsonSerializer.Serialize(new ProcessOrderToolResult(false, "items zorunludur ve en az 1 ürün içermelidir.", null, null), JsonOptions);
 
             if (string.IsNullOrWhiteSpace(args.ConfirmationText))
-                return JsonSerializer.Serialize(new ProcessOrderResult(false, "confirmation_text zorunludur.", null, null), JsonOptions);
+                return JsonSerializer.Serialize(new ProcessOrderToolResult(false, "confirmation_text zorunludur.", null, null), JsonOptions);
 
             var paymentTypeId = args.PaymentType?.ToLowerInvariant() switch
             {
@@ -1152,13 +1081,13 @@ namespace Persistance.Concretes.Services
             };
 
             if (paymentTypeId is null)
-                return JsonSerializer.Serialize(new ProcessOrderResult(false, "Geçersiz ödeme tipi. Yalnızca 'havale' veya 'kapida' kabul edilir.", null, null), JsonOptions);
+                return JsonSerializer.Serialize(new ProcessOrderToolResult(false, "Geçersiz ödeme tipi. Yalnızca 'havale' veya 'kapida' kabul edilir.", null, null), JsonOptions);
 
             // 1. Conversation'dan gelen integrationUserId'yi kullan, yoksa fallback olarak companyId'ye göre bul
             var resolvedIntegrationUserId = await ResolveIntegrationUserIdAsync(companyId, conversationIntegrationUserId);
 
             if (resolvedIntegrationUserId is null)
-                return JsonSerializer.Serialize(new ProcessOrderResult(false, "Aktif IntegrationUser bulunamadı.", null, null), JsonOptions);
+                return JsonSerializer.Serialize(new ProcessOrderToolResult(false, "Aktif IntegrationUser bulunamadı.", null, null), JsonOptions);
 
             var integrationUserId = resolvedIntegrationUserId.Value;
 
@@ -1173,7 +1102,7 @@ namespace Persistance.Concretes.Services
                 .FirstOrDefaultAsync();
 
             if (customer is null)
-                return JsonSerializer.Serialize(new ProcessOrderResult(false, "Müşteri bulunamadı veya aktif değil.", null, null), JsonOptions);
+                return JsonSerializer.Serialize(new ProcessOrderToolResult(false, "Müşteri bulunamadı veya aktif değil.", null, null), JsonOptions);
 
             // 3. Adres belirle
             var customerAddresses = await _customerAddressRepository
@@ -1181,7 +1110,7 @@ namespace Persistance.Concretes.Services
                 .ToListAsync();
 
             if (customerAddresses.Count == 0)
-                return JsonSerializer.Serialize(new ProcessOrderResult(false, "Müşterinin en az 1 adresi olmalıdır.", null, null), JsonOptions);
+                return JsonSerializer.Serialize(new ProcessOrderToolResult(false, "Müşterinin en az 1 adresi olmalıdır.", null, null), JsonOptions);
 
             Guid addressId;
             if (!string.IsNullOrWhiteSpace(args.AddressId) && Guid.TryParse(args.AddressId, out var parsedAddressId))
@@ -1282,7 +1211,7 @@ namespace Persistance.Concretes.Services
                     .SaveCustomerToTicimaxAsync(integrationUserId, companyId, customerId);
 
                 if (!memberResult.Success)
-                    return JsonSerializer.Serialize(new ProcessOrderResult(false, $"Ticimax müşteri oluşturulamadı: {memberResult.Message}", createdOrder.Id, null), JsonOptions);
+                    return JsonSerializer.Serialize(new ProcessOrderToolResult(false, $"Ticimax müşteri oluşturulamadı: {memberResult.Message}", createdOrder.Id, null), JsonOptions);
             }
 
             var ticimaxResult = await _ticimaxOrderService
@@ -1316,7 +1245,7 @@ namespace Persistance.Concretes.Services
                 }
             }
 
-            return JsonSerializer.Serialize(new ProcessOrderResult(
+            return JsonSerializer.Serialize(new ProcessOrderToolResult(
                 ticimaxResult.Success,
                 ticimaxResult.Success
                     ? $"Sipariş başarıyla oluşturuldu ve Ticimax'e gönderildi. Sipariş No: {ticimaxResult.TicimaxOrderNo}"
@@ -1385,7 +1314,7 @@ namespace Persistance.Concretes.Services
 
             if (args is null || !Guid.TryParse(args.OrderId, out var orderId))
             {
-                return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, "order_id zorunludur ve geçerli GUID formatında olmalıdır.", null, null, null), JsonOptions);
+                return JsonSerializer.Serialize(new TicimaxSendOrderToolResult(false, "order_id zorunludur ve geçerli GUID formatında olmalıdır.", null, null, null), JsonOptions);
             }
 
             // Conversation'dan gelen integrationUserId'yi kullan, yoksa fallback olarak companyId'ye göre bul
@@ -1393,7 +1322,7 @@ namespace Persistance.Concretes.Services
 
             if (resolvedIntegrationUserId is null)
             {
-                return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, "Bu firmaya ait aktif IntegrationUser bulunamadı.", null, null, null), JsonOptions);
+                return JsonSerializer.Serialize(new TicimaxSendOrderToolResult(false, "Bu firmaya ait aktif IntegrationUser bulunamadı.", null, null, null), JsonOptions);
             }
 
             var integrationUserId = resolvedIntegrationUserId.Value;
@@ -1401,22 +1330,22 @@ namespace Persistance.Concretes.Services
             var order = await _orderService.GetByIdAsync(orderId);
             if (order is null)
             {
-                return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, "Sipariş bulunamadı.", null, null, null), JsonOptions);
+                return JsonSerializer.Serialize(new TicimaxSendOrderToolResult(false, "Sipariş bulunamadı.", null, null, null), JsonOptions);
             }
 
             if (order.CompanyId != companyId)
             {
-                return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, "Bu sipariş bu firmaya ait değil.", null, null, null), JsonOptions);
+                return JsonSerializer.Serialize(new TicimaxSendOrderToolResult(false, "Bu sipariş bu firmaya ait değil.", null, null, null), JsonOptions);
             }
 
             if (!order.IsCompleted)
             {
-                return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, "Sipariş henüz tamamlanmamış.", null, null, new[] { "complete_order" }), JsonOptions);
+                return JsonSerializer.Serialize(new TicimaxSendOrderToolResult(false, "Sipariş henüz tamamlanmamış.", null, null, new[] { "complete_order" }), JsonOptions);
             }
 
             if (order.IsCancel)
             {
-                return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, "İptal edilmiş sipariş gönderilemez.", null, null, null), JsonOptions);
+                return JsonSerializer.Serialize(new TicimaxSendOrderToolResult(false, "İptal edilmiş sipariş gönderilemez.", null, null, null), JsonOptions);
             }
 
             // IntegrationCustomer kontrolü - yoksa oluştur
@@ -1429,7 +1358,7 @@ namespace Persistance.Concretes.Services
 
                 if (!memberResult.Success)
                 {
-                    return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, $"Ticimax'te müşteri oluşturulamadı: {memberResult.Message}", null, null, null), JsonOptions);
+                    return JsonSerializer.Serialize(new TicimaxSendOrderToolResult(false, $"Ticimax'te müşteri oluşturulamadı: {memberResult.Message}", null, null, null), JsonOptions);
                 }
 
                 _logger.LogInformation("Ticimax'te müşteri oluşturuldu: TicimaxCustomerId={TicimaxCustomerId}", memberResult.TicimaxCustomerId);
@@ -1479,7 +1408,7 @@ namespace Persistance.Concretes.Services
                 }
             }
 
-            return JsonSerializer.Serialize(new TicimaxSendOrderResult(result.Success, result.Message, result.TicimaxOrderId, result.TicimaxOrderNo, null), JsonOptions);
+            return JsonSerializer.Serialize(new TicimaxSendOrderToolResult(result.Success, result.Message, result.TicimaxOrderId, result.TicimaxOrderNo, null), JsonOptions);
         }
 
         private async Task<string> HandleAddConversationNoteAsync(OpenAiToolCall toolCall, Guid companyId, Guid conversationId, Guid userId, Guid customerId)
@@ -1566,579 +1495,8 @@ namespace Persistance.Concretes.Services
                 }
             }
 
-            return JsonSerializer.Serialize(new AddConversationNoteResult(true, "Not başarıyla kaydedildi.", noteResult.Id, customerDescriptionId), JsonOptions);
+            return JsonSerializer.Serialize(new AddConversationNoteToolResult(true, "Not başarıyla kaydedildi.", noteResult.Id, customerDescriptionId), JsonOptions);
         }
 
-        private static List<OpenAiTool> GetToolDefinitions()
-        {
-            return
-            [
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = ProductSearchToolName,
-                    Description = "Ürün kataloğunda arama yapar. ItemCode veya Barcode ile birebir eşleşme, Name, Color, Category ve ProductUrl ile içerik araması, Size ile tam eşleşme yapılır. En az bir arama kriteri gereklidir.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["item_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün stok kodu (tam eşleşme)" },
-                            ["barcode"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün barkodu (tam eşleşme)" },
-                            ["name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün adı (içerik araması - LIKE)" },
-                            ["color"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün rengi (içerik araması - LIKE). Örn: Kırmızı, Mavi, Siyah" },
-                            ["size"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün bedeni (tam eşleşme). Örn: S, M, L, XL, 38, 40, 42" },
-                            ["category"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün kategorisi (içerik araması - LIKE). Örn: Elbise, Ayakkabı, Çanta,T-Shirt,Gömlek" },
-                            ["product_url"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün URL'i (içerik araması - LIKE). Müşteri link paylaştığında kullanılır." },
-                            ["max_results"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Maksimum sonuç sayısı (varsayılan: 10)" }
-                        },
-                        Required = []
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = ImageSearchToolName,
-                    Description = "Resim URL'i kullanarak görsel benzerlik ile ürün arar. Müşteri bir ürün resmi paylaştığında bu tool kullanılır. AI görsel embedding teknolojisi ile benzer ürünleri bulur.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["image_url"] = new OpenAiPropertyDefinition { Type = "string", Description = "Aranacak ürünün resim URL'i. Müşterinin paylaştığı görsel linki." },
-                            ["max_results"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Maksimum sonuç sayısı (varsayılan: 10)" },
-                            ["min_similarity"] = new OpenAiPropertyDefinition { Type = "number", Description = "Minimum benzerlik skoru 0-1 arası (varsayılan: 0.7). Daha yüksek değer daha az ama daha benzer sonuçlar döner." }
-                        },
-                        Required = ["image_url"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = AddCustomerNameToolName,
-                    Description = "Mevcut müşteriye ad-soyad bilgisi ekler. Müşteri zaten sistemde kayıtlı olmalıdır.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["first_name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Müşterinin adı" },
-                            ["last_name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Müşterinin soyadı (opsiyonel)" }
-                        },
-                        Required = ["first_name"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = AddCustomerAddressToolName,
-                    Description = "Müşteriye teslimat adresi ekler. Şehir ve ilçe isimlerini alır ve otomatik olarak ID'lere dönüştürür.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["city"] = new OpenAiPropertyDefinition { Type = "string", Description = "Şehir/İl adı" },
-                            ["district"] = new OpenAiPropertyDefinition { Type = "string", Description = "İlçe adı (opsiyonel)" },
-                            ["address_line"] = new OpenAiPropertyDefinition { Type = "string", Description = "Açık adres" },
-                            ["postal_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Posta kodu (varsayılan: 34000)" },
-                            ["is_default"] = new OpenAiPropertyDefinition { Type = "boolean", Description = "Varsayılan adres mi? (varsayılan: true)" }
-                        },
-                        Required = ["city", "district", "address_line"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = AddCustomerContactToolName,
-                    Description = "Müşteriye iletişim bilgisi (telefon veya e-posta) ekler. Contact tipi otomatik olarak belirlenir.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["value"] = new OpenAiPropertyDefinition { Type = "string", Description = "Telefon numarası veya e-posta adresi" },
-                            ["contact_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "İletişim tipi: 'telefon' veya 'email' (opsiyonel)" },
-                            ["is_default"] = new OpenAiPropertyDefinition { Type = "boolean", Description = "Varsayılan iletişim bilgisi mi? (varsayılan: false)" }
-                        },
-                        Required = ["value"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = GetCustomerToolName,
-                    Description = "Müşteri bilgilerini tüm ilişkili verilerle birlikte getirir. Müşteri ID otomatik olarak konuşmadan alınır.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>(),
-                        Required = []
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = CreateOrderToolName,
-                    Description = "Yeni sipariş başlığı oluşturur. Sipariş durumu otomatik olarak 'Sipariş Alındı' olarak ayarlanır. Bu tool'u çağırmadan önce müşteriden sipariş onayı alınmalı ve add_conversation_note ile ORDER_CONFIRMED tipi not kaydedilmelidir.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["payment_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ödeme tipi (varsayılan: kapida)", Enum = ["havale", "kapida"] },
-                            ["address_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Teslimat adresi ID'si (GUID formatında, opsiyonel)" },
-                            ["description"] = new OpenAiPropertyDefinition { Type = "string", Description = "Sipariş notu (opsiyonel)" },
-                            ["currency_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Para birimi kodu (varsayılan: TRY)" }
-                        },
-                        Required = ["payment_type"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = AddOrderItemToolName,
-                    Description = "Siparişe ürün ekler.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Sipariş ID'si (GUID formatında)" },
-                            ["product_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün ID'si (GUID formatında)" },
-                            ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Adet (varsayılan: 1)" },
-                            ["unit_price"] = new OpenAiPropertyDefinition { Type = "number", Description = "Birim fiyat" },
-                            ["discount_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "İndirim oranı % (varsayılan: 0)" },
-                            ["tax_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "KDV oranı % (varsayılan: 0)" }
-                        },
-                        Required = ["order_id", "product_id", "unit_price"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = CompleteOrderToolName,
-                    Description = "Siparişi tamamlar (IsCompleted = true yapar).",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Tamamlanacak sipariş ID'si (GUID formatında)" }
-                        },
-                        Required = ["order_id"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = RemoveOrderItemToolName,
-                    Description = "Sepetten (siparişten) bir ürün kalemini siler. Müşteri ürünü istemediğini belirttiğinde kullanılır.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["order_item_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Silinecek sipariş kalemi ID'si (GUID formatında)" }
-                        },
-                        Required = ["order_item_id"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = UpdateOrderItemQuantityToolName,
-                    Description = "Sepetteki bir ürünün adedini günceller. Fiyat, indirim ve vergi toplamları otomatik yeniden hesaplanır.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["order_item_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Güncellenecek sipariş kalemi ID'si (GUID formatında)" },
-                            ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Yeni adet (1 veya daha büyük)" }
-                        },
-                        Required = ["order_item_id", "quantity"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = TicimaxSendOrderToolName,
-                    Description = "Siparişi Ticimax e-ticaret sistemine gönderir. Müşteri Ticimax'te yoksa otomatik olarak oluşturulur.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Sipariş ID'si (GUID formatında)" }
-                        },
-                        Required = ["order_id"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = ProcessOrderToolName,
-                    Description = "Müşteri siparişi onayladığında tüm sipariş akışını tek adımda gerçekleştirir: onay notu kaydeder, sipariş oluşturur, ürünleri ekler, tamamlar ve Ticimax'e gönderir. Müşterinin onay verdikten sonra kullan.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["confirmation_text"] = new OpenAiPropertyDefinition { Type = "string", Description = "Müşterinin sipariş onay metni (müşterinin yazdığı onay cümlesi)" },
-                            ["payment_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ödeme tipi", Enum = ["havale", "kapida"] },
-                            ["address_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Teslimat adresi ID'si (opsiyonel, yoksa varsayılan adres kullanılır)" },
-                            ["description"] = new OpenAiPropertyDefinition { Type = "string", Description = "Sipariş notu (opsiyonel)" },
-                            ["currency_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Para birimi (varsayılan: TRY)" },
-                            ["items"] = new OpenAiPropertyDefinition
-                            {
-                                Type = "array",
-                                Description = "Sipariş kalemleri listesi",
-                                Items = new OpenAiPropertyDefinition
-                                {
-                                    Type = "object",
-                                    Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                                    {
-                                        ["product_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün ID'si (GUID formatında)" },
-                                        ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Adet (varsayılan: 1)" },
-                                        ["unit_price"] = new OpenAiPropertyDefinition { Type = "number", Description = "Birim fiyat" },
-                                        ["discount_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "İndirim oranı % (varsayılan: 0)" },
-                                        ["tax_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "KDV oranı % (varsayılan: 0)" }
-                                    },
-                                    Required = ["product_id", "unit_price"]
-                                }
-                            }
-                        },
-                        Required = ["confirmation_text", "payment_type", "items"]
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = GetOrderDetailsToolName,
-                    Description = "Ticimax'te daha önce oluşturulmuş bir siparişin tüm detaylarını getirir. Sipariş durumu, ürün listesi, ödeme bilgileri, kargo takip numarası/linki, teslimat ve fatura adresleri, fatura bilgileri, kampanyalar, hediye paketi/çeki bilgileri, tutarlar (toplam, KDV, indirim, kargo, maliyet), müşteri bilgileri (ad-soyad, e-posta), sipariş kaynağı ve pazaryeri detaylarını döner. Ticimax sipariş ID'si veya sipariş numarasından biriyle sorgulama yapılır.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["ticimax_order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ticimax sipariş ID'si (sayısal)" },
-                            ["ticimax_order_no"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ticimax sipariş numarası (yazı formatında, örn: S-2024-00123)" }
-                        },
-                        Required = []
-                    }
-                },
-                new OpenAiTool
-                {
-                    Type = "function",
-                    Name = AddConversationNoteToolName,
-                    Description = "Müşteriden alınan önemli bilgileri konuşma notlarına kaydeder.",
-                    Parameters = new OpenAiFunctionParameters
-                    {
-                        Type = "object",
-                        Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                        {
-                            ["note_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Not tipi: CUSTOMER_NAME, ADDRESS, CONTACT, PAYMENT, ORDER_CONFIRMED", Enum = ["CUSTOMER_NAME", "ADDRESS", "CONTACT", "PAYMENT", "ORDER_CONFIRMED"] },
-                            ["note_text"] = new OpenAiPropertyDefinition { Type = "string", Description = "Kaydedilecek bilgi" }
-                        },
-                        Required = ["note_type", "note_text"]
-                    }
-                }
-            ];
-        }
-
-        private (string? Instructions, List<OpenAiInputItem> Input) BuildOpenAiMessages(
-            List<Prompt> prompts,
-            List<ChatHistoryItem> chatHistory,
-            string newMessage,
-            string? newMessageFile = null,
-            string? newMessageFileType = null)
-        {
-            var input = new List<OpenAiInputItem>();
-
-            // System promptları ve konuşma notlarını instructions olarak birleştir
-            var systemParts = new List<string>();
-
-            foreach (var prompt in prompts.Where(p => p.IsFirst))
-                systemParts.Add(prompt.PromptText);
-
-            foreach (var prompt in prompts.Where(p => !p.IsFirst))
-                systemParts.Add(prompt.PromptText);
-
-            var conversationNotes = chatHistory
-                .Where(h => h.ItemType == ChatHistoryItemType.ConversationNote && !string.IsNullOrEmpty(h.MessageText))
-                .Select(h => h.MessageText!)
-                .ToList();
-
-            if (conversationNotes.Count > 0)
-                systemParts.Add("ÖNCEKİ KONUŞMALARDAN ALINAN BİLGİLER:\n" + string.Join("\n", conversationNotes));
-
-            var instructions = systemParts.Count > 0 ? string.Join("\n\n", systemParts) : null;
-
-            // Son user mesajını bul (aşağıda newMessage olarak ekleniyor)
-            var lastUserItem = chatHistory
-                .LastOrDefault(h => h.ItemType == ChatHistoryItemType.Message && h.Source?.ToLowerInvariant() == nameof(AiMessageSource.user));
-
-            // function_call/output çiftleri için geçici call_id takibi
-            string? lastFunctionCallId = null;
-
-            foreach (var item in chatHistory)
-            {
-                if (item == lastUserItem)
-                    continue;
-
-                // function_call → Responses API function_call item
-                if (item.ItemType == ChatHistoryItemType.FunctionCall)
-                {
-                    lastFunctionCallId = $"call_{item.Id:N}"[..24];
-                    input.Add(new OpenAiInputItem
-                    {
-                        Type = nameof(AiMessageSource.function_call),
-                        CallId = lastFunctionCallId,
-                        Name = item.ToolName,
-                        Arguments = item.ToolArgs ?? "{}"
-                    });
-                    continue;
-                }
-
-                // function_call_output → Responses API function_call_output item
-                if (item.ItemType == ChatHistoryItemType.FunctionCallOutput)
-                {
-                    input.Add(new OpenAiInputItem
-                    {
-                        Type = nameof(AiMessageSource.function_call_output),
-                        CallId = lastFunctionCallId,
-                        Output = item.MessageText ?? ""
-                    });
-                    lastFunctionCallId = null;
-                    continue;
-                }
-
-                // ConversationNote → instructions'a alındı, burada atla
-                if (item.ItemType == ChatHistoryItemType.ConversationNote)
-                    continue;
-
-                // Normal mesajlar (user, assistant)
-                var role = item.Source?.ToLowerInvariant() switch
-                {
-                    "assistant" => "assistant",
-                    "system" => "system",
-                    _ => "user"
-                };
-
-                if (!string.IsNullOrEmpty(item.File) && IsImageFile(item.FileType))
-                {
-                    var contentParts = new List<OpenAiContentPart>();
-                    if (!string.IsNullOrEmpty(item.MessageText))
-                        contentParts.Add(new OpenAiContentPart { Type = "input_text", Text = item.MessageText });
-                    contentParts.Add(new OpenAiContentPart { Type = "input_image", ImageUrl = item.File, Detail = "auto" });
-                    input.Add(new OpenAiInputItem { Role = role, Content = contentParts });
-                }
-                else
-                {
-                    input.Add(new OpenAiInputItem { Role = role, Content = item.MessageText ?? "" });
-                }
             }
-
-            // Eşleşen function_call_output'u olmayan orphaned function_call'ları kaldır
-            var outputCallIds = input
-                .Where(i => i.Type == "function_call_output")
-                .Select(i => i.CallId)
-                .ToHashSet();
-
-            input.RemoveAll(i => i.Type == "function_call" && !outputCallIds.Contains(i.CallId));
-
-            // Yeni kullanıcı mesajını ekle
-            if (!string.IsNullOrEmpty(newMessageFile) && IsImageFile(newMessageFileType))
-            {
-                var contentParts = new List<OpenAiContentPart>();
-                if (!string.IsNullOrEmpty(newMessage))
-                    contentParts.Add(new OpenAiContentPart { Type = "input_text", Text = newMessage });
-                contentParts.Add(new OpenAiContentPart { Type = "input_image", ImageUrl = newMessageFile, Detail = "auto" });
-                input.Add(new OpenAiInputItem { Role = "user", Content = contentParts });
-            }
-            else
-            {
-                input.Add(new OpenAiInputItem { Role = "user", Content = newMessage });
-            }
-
-            return (instructions, input);
         }
-
-        /// <summary>
-        /// FileType'a göre resim dosyası olup olmadığını kontrol eder.
-        /// </summary>
-        private static bool IsImageFile(string? fileType)
-        {
-            if (string.IsNullOrEmpty(fileType)) return false;
-            return fileType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-        }
-
-        // ══════════════════════════════════════════════════════════════════════════════
-        // HELPER CLASSES
-        // ══════════════════════════════════════════════════════════════════════════════
-
-        private class AiProviderSettings
-        {
-            public string? ApiKey { get; set; }
-            public decimal? Temperature { get; set; }
-            public decimal? TopP { get; set; }
-        }
-
-        private class ProductSearchToolArgs
-        {
-            public string? ItemCode { get; set; }
-            public string? Barcode { get; set; }
-            public string? Name { get; set; }
-            public string? Color { get; set; }
-            public string? Size { get; set; }
-            public string? Category { get; set; }
-            public string? ProductUrl { get; set; }
-            public int? MaxResults { get; set; }
-        }
-
-        private class ImageSearchToolArgs
-        {
-            public string? ImageUrl { get; set; }
-            public int? MaxResults { get; set; }
-            public float? MinSimilarity { get; set; }
-        }
-
-        // Tool Args - Customer, Order, Ticimax
-        private class AddCustomerNameToolArgs
-        {
-            public string? CustomerId { get; set; }
-            public string? FirstName { get; set; }
-            public string? LastName { get; set; }
-        }
-
-        private class AddCustomerAddressToolArgs
-        {
-            public string? CustomerId { get; set; }
-            public string? City { get; set; }
-            public string? District { get; set; }
-            public string? AddressLine { get; set; }
-            public string? PostalCode { get; set; }
-            public bool? IsDefault { get; set; }
-        }
-
-        private class AddCustomerContactToolArgs
-        {
-            public string? CustomerId { get; set; }
-            public string? Value { get; set; }
-            public string? ContactType { get; set; }
-            public bool? IsDefault { get; set; }
-        }
-
-        private class GetCustomerToolArgs
-        {
-            public string? CustomerId { get; set; }
-        }
-
-        private class CreateOrderToolArgs
-        {
-            public string? CustomerId { get; set; }
-            public string? PaymentType { get; set; }
-            public string? AddressId { get; set; }
-            public string? Description { get; set; }
-            public string? CurrencyCode { get; set; }
-        }
-
-        private class AddOrderItemToolArgs
-        {
-            public string? OrderId { get; set; }
-            public string? ProductId { get; set; }
-            public int? Quantity { get; set; }
-            public decimal? UnitPrice { get; set; }
-            public decimal? DiscountRate { get; set; }
-            public decimal? TaxRate { get; set; }
-        }
-
-        private class CompleteOrderToolArgs
-        {
-            public string? OrderId { get; set; }
-        }
-
-        private class RemoveOrderItemToolArgs
-        {
-            public string? OrderItemId { get; set; }
-        }
-
-        private class UpdateOrderItemQuantityToolArgs
-        {
-            public string? OrderItemId { get; set; }
-            public int? Quantity { get; set; }
-        }
-
-        private class TicimaxSendOrderToolArgs
-        {
-            public string? OrderId { get; set; }
-        }
-
-        private class GetOrderDetailsToolArgs
-        {
-            public string? TicimaxOrderId { get; set; }
-            public string? TicimaxOrderNo { get; set; }
-        }
-
-        private class ProcessOrderToolArgs
-        {
-            // Müşteri onay metni
-            public string? ConfirmationText { get; set; }
-            // Ödeme tipi: "havale" | "kapida"
-            public string? PaymentType { get; set; }
-            // Adres ID (opsiyonel, yoksa default adres kullanılır)
-            public string? AddressId { get; set; }
-            // Sipariş notu (opsiyonel)
-            public string? Description { get; set; }
-            // Para birimi (varsayılan: TRY)
-            public string? CurrencyCode { get; set; }
-            // Ürün kalemleri
-            public List<ProcessOrderItem>? Items { get; set; }
-        }
-
-        private class ProcessOrderItem
-        {
-            public string? ProductId { get; set; }
-            public int? Quantity { get; set; }
-            public decimal? UnitPrice { get; set; }
-            public decimal? DiscountRate { get; set; }
-            public decimal? TaxRate { get; set; }
-        }
-        private class AddConversationNoteToolArgs
-        {
-            public string? NoteType { get; set; }
-            public string? NoteText { get; set; }
-            public string? CustomerId { get; set; }
-        }
-
-        // Tool Results
-        private record ToolResult(bool Success, string Message);
-        private record ToolResultWithId(bool Success, string Message, Guid? Id);
-        private record CreateOrderResult(bool Success, string Message, Guid? OrderId, string[]? RequiredTools);
-        private record CompleteOrderResult(bool Success, string Message, Guid? OrderId, bool CanSendToTicimax);
-        private record TicimaxSendOrderResult(bool Success, string Message, int? TicimaxOrderId, string? TicimaxOrderNo, string[]? RequiredTools);
-        private record ProcessOrderResult(bool Success, string Message, Guid? OrderId, string? TicimaxOrderNo);
-        private record AddConversationNoteResult(bool Success, string Message, Guid? NoteId, Guid? CustomerDescriptionId);
-
-        // Customer Data Items
-        private record CustomerDescriptionItem(Guid Id, string LangCode, string FirstName, string? LastName, string? Description);
-        private record CustomerContactItem(Guid Id, Guid ContactTypeId, string ContactTypeName, string Value, bool IsDefault);
-        private record CustomerAddressItem(Guid Id, Guid AddressTypeId, string AddressTypeName, Guid CountryId, string CountryName, Guid CityId, string CityName, Guid? DistrictId, string? DistrictName, string AddressLine, string? PostalCode, bool IsDefault);
-        private record IntegrationCustomerItem(Guid Id, Guid IntegrationUserId, string CreatedUserId);
-        private record GetCustomerData(Guid CustomerId, string PlatformAccountId, string PlatformUsername, string PlatformName, byte Status, bool IsBlocked, List<CustomerDescriptionItem> Descriptions, List<CustomerContactItem> Contacts, List<CustomerAddressItem> Addresses, List<IntegrationCustomerItem> IntegrationCustomers);
-        private record GetCustomerResult(bool Success, string Message, GetCustomerData? Data);
-
-        private record ImageSearchResult(
-            bool Success,
-            string? Error,
-            List<ScoredProductItem>? Products,
-            string? Message
-        );
-
-        private record ScoredProductItem(
-            ProductSearchItem Product,
-            float Similarity
-        );
-    }
-}

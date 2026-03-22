@@ -87,6 +87,7 @@ namespace Persistance.Concretes.Services
                 IsBlocked = false,
                 IsArchived = false,
                 IsLocked = false,
+                IsEscalateToHuman = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -111,6 +112,7 @@ namespace Persistance.Concretes.Services
             conversation.IsBlocked = request.IsBlocked;
             conversation.IsArchived = request.IsArchived;
             conversation.IsLocked = request.IsLocked;
+            conversation.IsEscalateToHuman = request.IsEscalateToHuman;
             conversation.UpdatedDate = DateTime.UtcNow;
 
             _conversationRepository.Update(conversation);
@@ -424,8 +426,12 @@ namespace Persistance.Concretes.Services
                 c.IsBlocked,
                 c.IsArchived,
                 c.IsLocked,
+                c.IsEscalateToHuman,
                 c.CreatedDate,
                 c.UpdatedDate);
         }
     }
 }
+
+
+

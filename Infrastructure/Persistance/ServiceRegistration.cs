@@ -9,6 +9,7 @@ using Persistance.Concretes.Services;
 using Persistance.Context;
 using ExternalServices.Ticimax.Customer;
 using ExternalServices.Ticimax.Order;
+using Persistance.Concretes.Services.Ai.AiChatServices;
 
 namespace Persistance
 {

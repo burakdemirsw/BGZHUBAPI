@@ -7,7 +7,7 @@ using Application.Repositories;
 using Application.Services;
 using Domain.Enums;
 
-namespace Persistance.Concretes.Services;
+namespace Persistance.Concretes.Services.Ai.AiChatServices;
 
 /// <summary>
 /// Messages, AiMessages ve ConversationNotes'u birleştirerek

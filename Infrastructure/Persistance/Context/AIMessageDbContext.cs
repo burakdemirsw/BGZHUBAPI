@@ -287,6 +287,7 @@ namespace Persistance.Context
                                         entity.Property(c => c.IsBlocked).IsRequired();
                                         entity.Property(c => c.IsArchived).IsRequired();
                                         entity.Property(c => c.IsLocked).IsRequired();
+                            entity.Property(c => c.IsEscalateToHuman).IsRequired();
                                         entity.Property(c => c.CreatedDate).IsRequired();
                                         entity.Property(c => c.UpdatedDate).IsRequired();
 
@@ -2090,5 +2091,6 @@ namespace Persistance.Context
         }
     }
 }
+
 
 

@@ -15,6 +15,7 @@ namespace Domain.Entities
         public bool IsBlocked { get; set; }
         public bool IsArchived { get; set; }
         public bool IsLocked { get; set; }
+        public bool IsEscalateToHuman { get; set; }
 
         // Navigation
         public virtual UserIntegrationUserSocialMediaAccount? UserIntegrationUserSocialMediaAccount { get; set; }
