@@ -84,12 +84,12 @@ public class ConversationsController : ControllerBase
     }
 
     /// <summary>
-    /// Sosyal medya hesabına ait konuşmaları getirir.
+    /// UserIntegrationUserSocialMediaAccount'a ait konuşmaları getirir.
     /// </summary>
-    [HttpGet("by-social-media-account/{socialMediaAccountId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<ConversationResponse>>>> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId)
+    [HttpGet("by-user-int-sma/{userIntSmaId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<ConversationResponse>>>> GetByUserIntSmaIdAsync(Guid userIntSmaId)
     {
-        var data = await _conversationService.GetBySocialMediaAccountIdAsync(socialMediaAccountId);
+        var data = await _conversationService.GetByUserIntSmaIdAsync(userIntSmaId);
         return Ok(ApiResponse<List<ConversationResponse>>.Success(data));
     }
 

@@ -32,7 +32,7 @@ public interface IChatNotificationService
     /// <summary>
     /// Yeni conversation oluşturulduğunda bildirim gönderir.
     /// </summary>
-    Task NotifyNewConversationAsync(Guid socialMediaAccountId, NewConversationNotification conversation);
+    Task NotifyNewConversationAsync(Guid userIntSmaId, NewConversationNotification conversation);
 }
 
 /// <summary>
@@ -62,7 +62,7 @@ public record ConversationUpdateNotification(
 /// </summary>
 public record NewConversationNotification(
     Guid Id,
-    Guid SocialMediaAccountId,
+    Guid? UserIntegrationUserSocialMediaAccountId,
     string CustomerName,
     string? CustomerPlatformUsername,
     DateTime CreatedDate);

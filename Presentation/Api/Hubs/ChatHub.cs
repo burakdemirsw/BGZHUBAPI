@@ -2,6 +2,7 @@ using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Application.Repositories;
+using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -15,14 +16,14 @@ namespace Api.Hubs;
 [Authorize(AuthenticationSchemes = "Admin")]
 public class ChatHub : Hub
 {
-    private readonly IUserSocialMediaAccountRepository _userSocialMediaAccountRepository;
+    private readonly IRepository<UserIntegrationUserSocialMediaAccount> _userIntSmaRepository;
     private readonly IConversationRepository _conversationRepository;
 
     public ChatHub(
-        IUserSocialMediaAccountRepository userSocialMediaAccountRepository,
+        IRepository<UserIntegrationUserSocialMediaAccount> userIntSmaRepository,
         IConversationRepository conversationRepository)
     {
-        _userSocialMediaAccountRepository = userSocialMediaAccountRepository;
+        _userIntSmaRepository = userIntSmaRepository;
         _conversationRepository = conversationRepository;
     }
 
@@ -38,21 +39,21 @@ public class ChatHub : Hub
             return;
         }
 
-        // Kullanıcının erişimi olan tüm sosyal medya hesaplarını al
-        var socialMediaAccountIds = await _userSocialMediaAccountRepository
-            .GetWhere(x => x.UserId == userId.Value && !x.IsBlocked, tracking: false)
-            .Select(x => x.SocialMediaAccountId)
+        // Kullanıcının erişimi olan tüm UserIntegrationUserSocialMediaAccount Id'lerini al
+        var userIntSmaIds = await _userIntSmaRepository
+            .GetWhere(x => x.UserId == userId.Value, tracking: false)
+            .Select(x => x.Id)
             .ToListAsync();
 
-        // Her sosyal medya hesabı için gruba katıl (yeni conversation bildirimleri için)
-        foreach (var socialMediaAccountId in socialMediaAccountIds)
+        // Her UserIntSma için gruba katıl (yeni conversation bildirimleri için)
+        foreach (var userIntSmaId in userIntSmaIds)
         {
-            await Groups.AddToGroupAsync(Context.ConnectionId, $"sma_{socialMediaAccountId}");
+            await Groups.AddToGroupAsync(Context.ConnectionId, $"uisma_{userIntSmaId}");
         }
 
         // Bu hesaplara ait tüm conversation'ları al
         var conversationIds = await _conversationRepository
-            .GetWhere(c => socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+            .GetWhere(c => c.UserIntegrationUserSocialMediaAccountId != null && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId.Value), tracking: false)
             .Select(c => c.Id)
             .ToListAsync();
 

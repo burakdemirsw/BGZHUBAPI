@@ -6,7 +6,7 @@ namespace Domain.Entities
 {
     public class Conversation : BaseEntity
     {
-        public Guid SocialMediaAccountId { get; set; }
+        public Guid? UserIntegrationUserSocialMediaAccountId { get; set; }
         public Guid CustomerId { get; set; }
         public Guid CompanyId { get; set; }
         public Guid? LastMessageId { get; set; }
@@ -17,7 +17,7 @@ namespace Domain.Entities
         public bool IsLocked { get; set; }
 
         // Navigation
-        public virtual SocialMediaAccount? SocialMediaAccount { get; set; }
+        public virtual UserIntegrationUserSocialMediaAccount? UserIntegrationUserSocialMediaAccount { get; set; }
         public virtual Customer? Customer { get; set; }
         public virtual Company Company { get; set; }
         public virtual Message? LastMessage { get; set; }

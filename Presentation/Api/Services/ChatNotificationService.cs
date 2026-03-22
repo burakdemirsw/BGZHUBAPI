@@ -57,12 +57,10 @@ public class ChatNotificationService : IChatNotificationService
     }
 
     /// <inheritdoc />
-    public async Task NotifyNewConversationAsync(Guid socialMediaAccountId, NewConversationNotification conversation)
+    public async Task NotifyNewConversationAsync(Guid userIntSmaId, NewConversationNotification conversation)
     {
-        // Sosyal medya hesabını dinleyen kullanıcılara bildir
-        // Kullanıcılar OnConnectedAsync'de sma_{socialMediaAccountId} grubuna katılıyor
         await _chatHub.Clients
-            .Group($"sma_{socialMediaAccountId}")
+            .Group($"uisma_{userIntSmaId}")
             .SendAsync("NewConversation", conversation);
     }
 }

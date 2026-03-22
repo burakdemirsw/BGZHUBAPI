@@ -281,7 +281,7 @@ namespace Persistance.Context
                                         entity.ToTable("Conversations");
                                         entity.HasKey(c => c.Id);
 
-                                        entity.Property(c => c.SocialMediaAccountId).IsRequired();
+                                        entity.Property(c => c.UserIntegrationUserSocialMediaAccountId).IsRequired(false);
                                         entity.Property(c => c.CustomerId).IsRequired();
                                         entity.Property(c => c.LastMessageDate);
                                         entity.Property(c => c.IsFavorite).IsRequired();
@@ -291,9 +291,9 @@ namespace Persistance.Context
                                         entity.Property(c => c.CreatedDate).IsRequired();
                                         entity.Property(c => c.UpdatedDate).IsRequired();
 
-                                        entity.HasOne(c => c.SocialMediaAccount)
+                                        entity.HasOne(c => c.UserIntegrationUserSocialMediaAccount)
                                             .WithMany()
-                                            .HasForeignKey(c => c.SocialMediaAccountId)
+                                            .HasForeignKey(c => c.UserIntegrationUserSocialMediaAccountId)
                                             .OnDelete(DeleteBehavior.Restrict);
 
                                         entity.HasOne(c => c.Customer)
@@ -311,8 +311,8 @@ namespace Persistance.Context
                                             .HasForeignKey(c => c.CompanyId)
                                             .OnDelete(DeleteBehavior.Restrict);
 
-                                        entity.HasIndex(c => c.SocialMediaAccountId)
-                                            .HasDatabaseName("idx_Conversations_SocialMediaAccountId");
+                                        entity.HasIndex(c => c.UserIntegrationUserSocialMediaAccountId)
+                                            .HasDatabaseName("idx_Conversations_UserIntegrationUserSocialMediaAccountId");
 
                                         entity.HasIndex(c => c.CustomerId)
                                             .HasDatabaseName("idx_Conversations_CustomerId");
@@ -1011,25 +1011,12 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_Customers_PlatformAccountId");
             });
 
-            // Conversation -> SocialMediaAccount
-            modelBuilder.Entity<Conversation>()
-                .HasOne(c => c.SocialMediaAccount)
-                .WithMany()
-                .HasForeignKey(c => c.SocialMediaAccountId)
-                .OnDelete(DeleteBehavior.Restrict);
-
             // Conversation -> Customer
             modelBuilder.Entity<Conversation>()
                 .HasOne(c => c.Customer)
                 .WithMany()
                 .HasForeignKey(c => c.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
-
-            // Conversation unique constraint: SocialMediaAccountId + CustomerId
-            modelBuilder.Entity<Conversation>()
-                .HasIndex(c => new { c.SocialMediaAccountId, c.CustomerId })
-                .IsUnique()
-                .HasDatabaseName("UQ_Conversations_SocialMediaAccountId_CustomerId");
 
             // City -> Country
             modelBuilder.Entity<City>()
@@ -1579,6 +1566,7 @@ namespace Persistance.Context
                 entity.Property(e => e.UserId).IsRequired();
                 entity.Property(e => e.CustomerId).IsRequired();
                 entity.Property(e => e.OrderStatusId).IsRequired();
+                entity.Property(e => e.ConversationId).IsRequired();
 
                 entity.Property(e => e.IntegrationOrderNo).HasMaxLength(100);
                 entity.Property(e => e.IntegrationOrderId).HasMaxLength(100);
@@ -1628,12 +1616,18 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.AddressId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(e => e.Conversation)
+                    .WithMany()
+                    .HasForeignKey(e => e.ConversationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(e => e.IntegrationUserId).HasDatabaseName("idx_Orders_IntegrationUserId");
                 entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_Orders_CompanyId");
                 entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Orders_UserId");
                 entity.HasIndex(e => e.CustomerId).HasDatabaseName("idx_Orders_CustomerId");
                 entity.HasIndex(e => e.OrderStatusId).HasDatabaseName("idx_Orders_OrderStatusId");
                 entity.HasIndex(e => e.OrderDate).HasDatabaseName("idx_Orders_OrderDate");
+                entity.HasIndex(e => e.ConversationId).HasDatabaseName("idx_Orders_ConversationId");
             });
 
             modelBuilder.Entity<OrderItem>(entity =>

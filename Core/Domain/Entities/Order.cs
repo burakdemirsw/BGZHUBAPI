@@ -16,6 +16,7 @@ namespace Domain.Entities
         public Guid OrderStatusId { get; set; }
         public Guid? PaymentTypeId { get; set; }
         public Guid? AddressId { get; set; }
+        public Guid ConversationId { get; set; }
 
         public string? IntegrationOrderNo { get; set; }
         public string? IntegrationOrderId { get; set; }
@@ -36,6 +37,7 @@ namespace Domain.Entities
         public virtual OrderStatus? OrderStatus { get; set; }
         public virtual PaymentType? PaymentType { get; set; }
         public virtual CustomerAddress? Address { get; set; }
+        public virtual Conversation Conversation { get; set; } = null!;
         public virtual ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
         public virtual ICollection<OrderPayment> OrderPayments { get; set; } = new List<OrderPayment>();
     }

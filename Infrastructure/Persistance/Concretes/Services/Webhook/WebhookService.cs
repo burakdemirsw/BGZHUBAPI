@@ -121,7 +121,7 @@ public class WebhookService : IWebhookService
 
         // 2. Conversation'ı bul veya oluştur
         var conversation = await _conversationRepository
-            .GetWhere(c => c.SocialMediaAccountId == request.SocialMediaAccountId
+            .GetWhere(c => c.UserIntegrationUserSocialMediaAccountId == request.UserIntegrationUserSocialMediaAccountId
                         && c.CustomerId == customer.Id,
                       tracking: true)
             .FirstOrDefaultAsync();
@@ -133,7 +133,7 @@ public class WebhookService : IWebhookService
             {
                 Id = Guid.NewGuid(),
                 CompanyId = request.CompanyId,
-                SocialMediaAccountId = request.SocialMediaAccountId,
+                UserIntegrationUserSocialMediaAccountId = request.UserIntegrationUserSocialMediaAccountId,
                 CustomerId = customer.Id,
                 IsFavorite = false,
                 IsBlocked = false,
@@ -179,11 +179,6 @@ public class WebhookService : IWebhookService
     /// </summary>
     private static void ValidateRequest(IncomingMessageRequest request)
     {
-        if (request.SocialMediaAccountId == Guid.Empty)
-        {
-            throw new AppException("WEBHOOK_001", "SocialMediaAccountId zorunludur.", 400);
-        }
-
         if (string.IsNullOrWhiteSpace(request.CustomerPlatformAccountId))
         {
             throw new AppException("WEBHOOK_002", "CustomerPlatformAccountId zorunludur.", 400);

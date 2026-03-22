@@ -21,6 +21,9 @@ public interface IWebhookService
 /// </summary>
 public record IncomingMessageRequest(
     // Platform bilgileri
+    Guid? UserIntegrationUserSocialMediaAccountId,
+
+    // Sosyal medya hesap bilgisi (Customer için)
     Guid SocialMediaAccountId,
 
     // Firma bilgisi

@@ -92,7 +92,7 @@ public record CompanySummary(
 
 public record ConversationResponse(
     Guid Id,
-    Guid SocialMediaAccountId,
+    Guid? UserIntegrationUserSocialMediaAccountId,
     Guid CustomerId,
     Guid CompanyId,
     string? CustomerName,
@@ -105,12 +105,12 @@ public record ConversationResponse(
     DateTime UpdatedDate);
 
 public record CreateConversationRequest(
-    Guid SocialMediaAccountId,
+    Guid? UserIntegrationUserSocialMediaAccountId,
     Guid CustomerId,
     Guid CompanyId);
 
 public record UpdateConversationRequest(
-    Guid SocialMediaAccountId,
+    Guid? UserIntegrationUserSocialMediaAccountId,
     Guid CustomerId,
     Guid CompanyId,
     DateTime? LastMessageDate,

@@ -143,6 +143,7 @@ public class WebhookController : ControllerBase
 
         // 1. Mesajları işle (Customer, Conversation, Messages oluştur)
         var result = await _webhookService.ProcessIncomingMessageAsync(new IncomingMessageRequest(
+            UserIntegrationUserSocialMediaAccountId: request.UserIntegrationUserSocialMediaAccountId,
             SocialMediaAccountId: request.SocialMediaAccountId,
             CompanyId: request.CompanyId,
             CustomerPlatformAccountId: request.CustomerPlatformAccountId,
@@ -184,10 +185,10 @@ public class WebhookController : ControllerBase
         if (result.IsNewConversation)
         {
             await _chatNotificationService.NotifyNewConversationAsync(
-                request.SocialMediaAccountId,
+                request.UserIntegrationUserSocialMediaAccountId ?? Guid.Empty,
                 new NewConversationNotification(
                     result.ConversationId,
-                    request.SocialMediaAccountId,
+                    request.UserIntegrationUserSocialMediaAccountId,
                     request.CustomerPlatformName,
                     request.CustomerPlatformUsername,
                     result.CreatedDate
@@ -198,7 +199,7 @@ public class WebhookController : ControllerBase
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
-    // GENERIC INCOMING MESSAGE (Tüm platformlar için)
+    // GENERIC INCOMING MESSAGE
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
@@ -238,10 +239,10 @@ public class WebhookController : ControllerBase
         if (result.IsNewConversation)
         {
             await _chatNotificationService.NotifyNewConversationAsync(
-                request.SocialMediaAccountId,
+                request.UserIntegrationUserSocialMediaAccountId ?? Guid.Empty,
                 new NewConversationNotification(
                     result.ConversationId,
-                    request.SocialMediaAccountId,
+                    request.UserIntegrationUserSocialMediaAccountId,
                     request.CustomerPlatformName,
                     request.CustomerPlatformUsername,
                     result.CreatedDate
@@ -358,6 +359,7 @@ public record TestPushRequest(Guid ConversationId, string Text);
 /// Test için gelen mesaj isteği.
 /// </summary>
 public record TestIncomingMessageRequest(
+    Guid? UserIntegrationUserSocialMediaAccountId,
     Guid SocialMediaAccountId,
     Guid CompanyId,
     string CustomerPlatformAccountId,

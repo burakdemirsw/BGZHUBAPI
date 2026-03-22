@@ -14,7 +14,7 @@ namespace Application.Services
     {
         Task<PagedResult<ConversationResponse>> GetPagedAsync(PaginationRequest request);
         Task<ConversationResponse> GetByIdAsync(Guid id);
-        Task<List<ConversationResponse>> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId);
+        Task<List<ConversationResponse>> GetByUserIntSmaIdAsync(Guid userIntSmaId);
         Task<ConversationResponse> CreateAsync(CreateConversationRequest request);
         Task UpdateAsync(Guid id, UpdateConversationRequest request);
         Task DeleteAsync(Guid id);

@@ -16,20 +16,20 @@ namespace Persistance.Concretes.Services
     public class ConversationService : IConversationService
     {
         private readonly IConversationRepository _conversationRepository;
-        private readonly IUserSocialMediaAccountRepository _userSocialMediaAccountRepository;
+        private readonly IRepository<UserIntegrationUserSocialMediaAccount> _userIntSmaRepository;
         private readonly IMessageRepository _messageRepository;
         private readonly IConversationTagRepository _conversationTagRepository;
         private readonly IConversationNoteRepository _conversationNoteRepository;
 
         public ConversationService(
             IConversationRepository conversationRepository,
-            IUserSocialMediaAccountRepository userSocialMediaAccountRepository,
+            IRepository<UserIntegrationUserSocialMediaAccount> userIntSmaRepository,
             IMessageRepository messageRepository,
             IConversationTagRepository conversationTagRepository,
             IConversationNoteRepository conversationNoteRepository)
         {
             _conversationRepository = conversationRepository;
-            _userSocialMediaAccountRepository = userSocialMediaAccountRepository;
+            _userIntSmaRepository = userIntSmaRepository;
             _messageRepository = messageRepository;
             _conversationTagRepository = conversationTagRepository;
             _conversationNoteRepository = conversationNoteRepository;
@@ -66,10 +66,10 @@ namespace Persistance.Concretes.Services
             return MapToResponse(conversation);
         }
 
-        public async Task<List<ConversationResponse>> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId)
+        public async Task<List<ConversationResponse>> GetByUserIntSmaIdAsync(Guid userIntSmaId)
         {
             var items = await _conversationRepository
-                .GetWhere(c => c.SocialMediaAccountId == socialMediaAccountId, tracking: false)
+                .GetWhere(c => c.UserIntegrationUserSocialMediaAccountId == userIntSmaId, tracking: false)
                 .OrderByDescending(c => c.LastMessageDate ?? c.UpdatedDate)
                 .ToListAsync();
             return items.Select(MapToResponse).ToList();
@@ -80,7 +80,7 @@ namespace Persistance.Concretes.Services
             var conversation = new Conversation
             {
                 Id = Guid.NewGuid(),
-                SocialMediaAccountId = request.SocialMediaAccountId,
+                UserIntegrationUserSocialMediaAccountId = request.UserIntegrationUserSocialMediaAccountId,
                 CustomerId = request.CustomerId,
                 CompanyId = request.CompanyId,
                 IsFavorite = false,
@@ -103,7 +103,7 @@ namespace Persistance.Concretes.Services
             if (conversation is null)
                 throw AppErrors.ConversationNotFound;
 
-            conversation.SocialMediaAccountId = request.SocialMediaAccountId;
+            conversation.UserIntegrationUserSocialMediaAccountId = request.UserIntegrationUserSocialMediaAccountId;
             conversation.CustomerId = request.CustomerId;
             conversation.CompanyId = request.CompanyId;
             conversation.LastMessageDate = request.LastMessageDate;
@@ -188,9 +188,9 @@ namespace Persistance.Concretes.Services
         /// </summary>
         public async Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId)
         {
-            var socialMediaAccountIds = await GetUserSocialMediaAccountIdsAsync(userId);
+            var userIntSmaIds = await GetUserIntSmaIdsAsync(userId);
 
-            if (socialMediaAccountIds.Count == 0)
+            if (userIntSmaIds.Count == 0)
             {
                 return new ConversationSidebarResponse([
                     new ConversationTypeSidebarItem("messages", "Gelen Mesajlar", 0),
@@ -198,9 +198,9 @@ namespace Persistance.Concretes.Services
                     new ConversationTypeSidebarItem("locked-messages", "Kilitlenenler", 0)
                 ]);
             }
-            //deneme
+
             var conversations = await _conversationRepository
-                .GetWhere(c => socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+                .GetWhere(c => c.UserIntegrationUserSocialMediaAccountId != null && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId.Value), tracking: false)
                 .ToListAsync();
 
             var messagesCount = conversations.Count(c => !c.IsArchived && !c.IsLocked);
@@ -219,18 +219,23 @@ namespace Persistance.Concretes.Services
         /// </summary>
         public async Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request)
         {
-            var socialMediaAccountIds = await GetUserSocialMediaAccountIdsAsync(userId);
+            var userIntSmaIds = await GetUserIntSmaIdsAsync(userId);
 
-            if (socialMediaAccountIds.Count == 0)
+            if (userIntSmaIds.Count == 0)
             {
                 return new ConversationListResponse([], 0);
             }
 
             var query = _conversationRepository
-                .GetWhere(c => socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+                .GetWhere(c => c.UserIntegrationUserSocialMediaAccountId != null && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId.Value), tracking: false)
                 .Include(c => c.Customer)
                 .Include(c => c.Messages!.OrderByDescending(m => m.CreatedDate).Take(1))
-                .Include(c => c.SocialMediaAccount)
+                .Include(c => c.UserIntegrationUserSocialMediaAccount)
+                    .ThenInclude(u => u.UserSocialMediaAccount)
+                        .ThenInclude(us => us.SocialMediaAccount)
+                .Include(c => c.UserIntegrationUserSocialMediaAccount)
+                    .ThenInclude(u => u.IntegrationUser)
+                        .ThenInclude(iu => iu.Integration)
                 .AsQueryable();
 
             // Tip filtreleme
@@ -297,6 +302,8 @@ namespace Persistance.Concretes.Services
                 var customerName = c.Customer?.PlatformName ?? c.Customer?.PlatformUsername ?? "Bilinmeyen";
                 var lastMessage = c.Messages?.FirstOrDefault();
                 var unreadCount = c.Messages?.Count(m => !m.IsRead) ?? 0;
+                var socialMediaPhotoUrl = c.UserIntegrationUserSocialMediaAccount?.UserSocialMediaAccount?.SocialMediaAccount?.PhotoUrl;
+                var integrationPhotoUrl = c.UserIntegrationUserSocialMediaAccount?.IntegrationUser?.Integration?.PhotoUrl;
 
                 // Tags ve Notes'ları al
                 var tags = tagsLookup.TryGetValue(c.Id, out var tagList) ? tagList : [];
@@ -307,7 +314,8 @@ namespace Persistance.Concretes.Services
                     CustomerName: customerName,
                     CustomerInitials: GetInitials(customerName),
                     CustomerAvatarColor: GetAvatarColor(customerName),
-                    SocialMediaPhotoUrl: c.SocialMediaAccount?.PhotoUrl,
+                    SocialMediaPhotoUrl: socialMediaPhotoUrl,
+                    IntegrationPhotoUrl: integrationPhotoUrl,
                     LastMessage: lastMessage?.MessageContent,
                     LastMessageId: c.LastMessageId,
                     LastMessageDate: c.LastMessageDate,
@@ -327,11 +335,10 @@ namespace Persistance.Concretes.Services
         /// </summary>
         public async Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId)
         {
-            // Kullanıcının bu conversation'a erişim yetkisi var mı kontrol et
-            var socialMediaAccountIds = await GetUserSocialMediaAccountIdsAsync(userId);
+            var userIntSmaIds = await GetUserIntSmaIdsAsync(userId);
 
             var conversation = await _conversationRepository
-                .GetWhere(c => c.Id == conversationId && socialMediaAccountIds.Contains(c.SocialMediaAccountId), tracking: false)
+                .GetWhere(c => c.Id == conversationId && c.UserIntegrationUserSocialMediaAccountId != null && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId.Value), tracking: false)
                 .Include(c => c.Customer)
                 .FirstOrDefaultAsync();
 
@@ -368,11 +375,11 @@ namespace Persistance.Concretes.Services
         // PRİVATE HELPER METHODS
         // ══════════════════════════════════════════════════════════════════════════════
 
-        private async Task<List<Guid>> GetUserSocialMediaAccountIdsAsync(Guid userId)
+        private async Task<List<Guid>> GetUserIntSmaIdsAsync(Guid userId)
         {
-            return await _userSocialMediaAccountRepository
-                .GetWhere(usma => usma.UserId == userId && !usma.IsBlocked, tracking: false)
-                .Select(usma => usma.SocialMediaAccountId)
+            return await _userIntSmaRepository
+                .GetWhere(x => x.UserId == userId, tracking: false)
+                .Select(x => x.Id)
                 .ToListAsync();
         }
 
@@ -408,7 +415,7 @@ namespace Persistance.Concretes.Services
 
             return new ConversationResponse(
                 c.Id,
-                c.SocialMediaAccountId,
+                c.UserIntegrationUserSocialMediaAccountId,
                 c.CustomerId,
                 c.CompanyId,
                 customerName,

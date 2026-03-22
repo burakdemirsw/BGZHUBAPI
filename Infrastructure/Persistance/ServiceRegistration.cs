@@ -52,6 +52,7 @@ namespace Persistance
             services.AddScoped<IIntegrationConnectionService, IntegrationConnectionService>();
             services.AddScoped<IUserIntegrationUserSocialMediaAccountRepository, UserIntegrationUserSocialMediaAccountRepository>();
             services.AddScoped<IUserIntegrationUserSocialMediaAccountService, UserIntegrationUserSocialMediaAccountService>();
+            services.AddScoped<IRepository<UserIntegrationUserSocialMediaAccount>, UserIntegrationUserSocialMediaAccountRepository>();
             services.AddScoped<IIntegrationCustomerRepository, IntegrationCustomerRepository>();
             services.AddScoped<IIntegrationCustomerService, IntegrationCustomerService>();
             services.AddScoped<ITicimaxCustomerService, ExternalServices.Ticimax.Customer.TicimaxCustomerService>();

@@ -50,6 +50,7 @@ public record ConversationHeader(
     string CustomerInitials,
     string CustomerAvatarColor,
     string? SocialMediaPhotoUrl,
+    string? IntegrationPhotoUrl,
     string? LastMessage,
     Guid? LastMessageId,
     DateTime? LastMessageDate,
