@@ -24,42 +24,42 @@ public class ShortcutController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("types")]
-    public async Task<IActionResult> GetShortcutTypesPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<ShortcutTypeResponse>>>> GetShortcutTypesPaged([FromQuery] PaginationRequest request)
     {
         var data = await _shortcutService.GetShortcutTypesPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ShortcutTypeResponse>>.Success(data));
     }
 
     [HttpGet("types/{id:guid}")]
-    public async Task<IActionResult> GetShortcutTypeByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<ShortcutTypeResponse>>> GetShortcutTypeByIdAsync(Guid id)
     {
         var data = await _shortcutService.GetShortcutTypeByIdAsync(id);
         return Ok(ApiResponse<ShortcutTypeResponse>.Success(data));
     }
 
     [HttpGet("types/by-user/{userId:guid}")]
-    public async Task<IActionResult> GetShortcutTypesByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<ShortcutTypeResponse>>>> GetShortcutTypesByUserIdAsync(Guid userId)
     {
         var data = await _shortcutService.GetShortcutTypesByUserIdAsync(userId);
         return Ok(ApiResponse<List<ShortcutTypeResponse>>.Success(data));
     }
 
     [HttpPost("types")]
-    public async Task<IActionResult> CreateShortcutTypeAsync([FromBody] CreateShortcutTypeRequest request)
+    public async Task<ActionResult<ApiResponse<ShortcutTypeResponse>>> CreateShortcutTypeAsync([FromBody] CreateShortcutTypeRequest request)
     {
         var data = await _shortcutService.CreateShortcutTypeAsync(request);
         return Ok(ApiResponse<ShortcutTypeResponse>.Created(data));
     }
 
     [HttpPost("types/update/{id:guid}")]
-    public async Task<IActionResult> UpdateShortcutTypeAsync(Guid id, [FromBody] UpdateShortcutTypeRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateShortcutTypeAsync(Guid id, [FromBody] UpdateShortcutTypeRequest request)
     {
         await _shortcutService.UpdateShortcutTypeAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Kısayol tipi başarıyla güncellendi."));
     }
 
     [HttpPost("types/delete/{id:guid}")]
-    public async Task<IActionResult> DeleteShortcutTypeAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteShortcutTypeAsync(Guid id)
     {
         await _shortcutService.DeleteShortcutTypeAsync(id);
         return Ok(ApiResponse<object>.NoContent("Kısayol tipi başarıyla silindi."));
@@ -70,42 +70,42 @@ public class ShortcutController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet]
-    public async Task<IActionResult> GetShortcutsPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<ShortcutResponse>>>> GetShortcutsPaged([FromQuery] PaginationRequest request)
     {
         var data = await _shortcutService.GetShortcutsPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ShortcutResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetShortcutByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<ShortcutResponse>>> GetShortcutByIdAsync(Guid id)
     {
         var data = await _shortcutService.GetShortcutByIdAsync(id);
         return Ok(ApiResponse<ShortcutResponse>.Success(data));
     }
 
     [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetShortcutsByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<ShortcutResponse>>>> GetShortcutsByUserIdAsync(Guid userId)
     {
         var data = await _shortcutService.GetShortcutsByUserIdAsync(userId);
         return Ok(ApiResponse<List<ShortcutResponse>>.Success(data));
     }
 
     [HttpGet("by-type/{typeId:guid}")]
-    public async Task<IActionResult> GetShortcutsByTypeIdAsync(Guid typeId)
+    public async Task<ActionResult<ApiResponse<List<ShortcutResponse>>>> GetShortcutsByTypeIdAsync(Guid typeId)
     {
         var data = await _shortcutService.GetShortcutsByTypeIdAsync(typeId);
         return Ok(ApiResponse<List<ShortcutResponse>>.Success(data));
     }
 
     [HttpGet("shared")]
-    public async Task<IActionResult> GetSharedShortcutsAsync()
+    public async Task<ActionResult<ApiResponse<List<ShortcutResponse>>>> GetSharedShortcutsAsync()
     {
         var data = await _shortcutService.GetSharedShortcutsAsync();
         return Ok(ApiResponse<List<ShortcutResponse>>.Success(data));
     }
 
     [HttpGet("by-shortcode/{userId:guid}/{shortCode}")]
-    public async Task<IActionResult> GetShortcutByShortCodeAsync(Guid userId, string shortCode)
+    public async Task<ActionResult<ApiResponse<ShortcutResponse>>> GetShortcutByShortCodeAsync(Guid userId, string shortCode)
     {
         var data = await _shortcutService.GetShortcutByShortCodeAsync(userId, shortCode);
         if (data is null)
@@ -115,21 +115,21 @@ public class ShortcutController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateShortcutAsync([FromBody] CreateShortcutRequest request)
+    public async Task<ActionResult<ApiResponse<ShortcutResponse>>> CreateShortcutAsync([FromBody] CreateShortcutRequest request)
     {
         var data = await _shortcutService.CreateShortcutAsync(request);
         return Ok(ApiResponse<ShortcutResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateShortcutAsync(Guid id, [FromBody] UpdateShortcutRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateShortcutAsync(Guid id, [FromBody] UpdateShortcutRequest request)
     {
         await _shortcutService.UpdateShortcutAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Kısayol başarıyla güncellendi."));
     }
 
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteShortcutAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteShortcutAsync(Guid id)
     {
         await _shortcutService.DeleteShortcutAsync(id);
         return Ok(ApiResponse<object>.NoContent("Kısayol başarıyla silindi."));

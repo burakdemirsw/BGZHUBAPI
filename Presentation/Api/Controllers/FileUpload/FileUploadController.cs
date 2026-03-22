@@ -31,7 +31,7 @@ public class FileUploadController : ControllerBase
     /// <param name="folderId">Opsiyonel: Google Drive klasör ID'si.</param>
     [HttpPost("upload")]
     [RequestSizeLimit(100_000_000)] // 100 MB
-    public async Task<IActionResult> UploadAsync(
+    public async Task<ActionResult<ApiResponse<FileUploadResult>>> UploadAsync(
         IFormFile file,
         [FromQuery] string? folderId = null,
         CancellationToken ct = default)
@@ -64,7 +64,7 @@ public class FileUploadController : ControllerBase
     /// <param name="folderId">Opsiyonel: Google Drive klasör ID'si.</param>
     [HttpPost("upload-multiple")]
     [RequestSizeLimit(500_000_000)] // 500 MB
-    public async Task<IActionResult> UploadMultipleAsync(
+    public async Task<ActionResult<ApiResponse<List<FileUploadResult>>>> UploadMultipleAsync(
         List<IFormFile> files,
         [FromQuery] string? folderId = null,
         CancellationToken ct = default)
@@ -104,7 +104,7 @@ public class FileUploadController : ControllerBase
     /// Base64 encoded dosya yükler.
     /// </summary>
     [HttpPost("upload-base64")]
-    public async Task<IActionResult> UploadBase64Async(
+    public async Task<ActionResult<ApiResponse<FileUploadResult>>> UploadBase64Async(
         [FromBody] Base64UploadRequest request,
         CancellationToken ct = default)
     {
@@ -155,7 +155,7 @@ public class FileUploadController : ControllerBase
     /// </summary>
     /// <param name="fileId">Google Drive dosya ID'si.</param>
     [HttpPost("delete/{fileId}")]
-    public async Task<IActionResult> DeleteAsync(string fileId, CancellationToken ct = default)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(string fileId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(fileId))
         {
@@ -179,7 +179,7 @@ public class FileUploadController : ControllerBase
     /// </summary>
     /// <param name="folderId">Google Drive klasör ID'si.</param>
     [HttpGet("folder/{folderId}/files")]
-    public async Task<IActionResult> GetFolderFilesAsync(string folderId, CancellationToken ct = default)
+    public async Task<ActionResult<ApiResponse<List<string>>>> GetFolderFilesAsync(string folderId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(folderId))
         {

@@ -26,7 +26,7 @@ public class UserTypesController : ControllerBase
     /// Kullanıcı tiplerini sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<UserTypeResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<UserTypeResponse>>.Success(data));
@@ -36,7 +36,7 @@ public class UserTypesController : ControllerBase
     /// Id'ye göre kullanıcı tipi getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<UserTypeResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _service.GetByIdAsync(id);
         return Ok(ApiResponse<UserTypeResponse>.Success(data));
@@ -46,7 +46,7 @@ public class UserTypesController : ControllerBase
     /// Koda göre kullanıcı tipi getirir.
     /// </summary>
     [HttpGet("by-code/{code}")]
-    public async Task<IActionResult> GetByCodeAsync(string code)
+    public async Task<ActionResult<ApiResponse<UserTypeResponse>>> GetByCodeAsync(string code)
     {
         var data = await _service.GetByCodeAsync(code);
         return Ok(ApiResponse<UserTypeResponse>.Success(data));
@@ -56,7 +56,7 @@ public class UserTypesController : ControllerBase
     /// Yeni kullanıcı tipi oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateUserTypeRequest request)
+    public async Task<ActionResult<ApiResponse<UserTypeResponse>>> CreateAsync([FromBody] CreateUserTypeRequest request)
     {
         var data = await _service.CreateAsync(request);
         var response = ApiResponse<UserTypeResponse>.Created(data);
@@ -67,7 +67,7 @@ public class UserTypesController : ControllerBase
     /// Kullanıcı tipini günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserTypeRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateUserTypeRequest request)
     {
         await _service.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Kullanıcı tipi başarıyla güncellendi."));
@@ -77,7 +77,7 @@ public class UserTypesController : ControllerBase
     /// Kullanıcı tipini siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Kullanıcı tipi başarıyla silindi."));

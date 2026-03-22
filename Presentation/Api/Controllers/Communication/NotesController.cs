@@ -26,7 +26,7 @@ public class NotesController : ControllerBase
     /// Notları sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<ConversationNoteResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationNoteResponse>>.Success(data));
@@ -36,7 +36,7 @@ public class NotesController : ControllerBase
     /// Id'ye göre not getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<ConversationNoteResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _service.GetByIdAsync(id);
         return Ok(ApiResponse<ConversationNoteResponse>.Success(data));
@@ -46,7 +46,7 @@ public class NotesController : ControllerBase
     /// Konuşmaya ait notları getirir.
     /// </summary>
     [HttpGet("by-conversation/{conversationId:guid}")]
-    public async Task<IActionResult> GetByConversationIdAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<List<ConversationNoteResponse>>>> GetByConversationIdAsync(Guid conversationId)
     {
         var data = await _service.GetByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<ConversationNoteResponse>>.Success(data));
@@ -56,7 +56,7 @@ public class NotesController : ControllerBase
     /// Kullanıcıya ait notları getirir.
     /// </summary>
     [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<ConversationNoteResponse>>>> GetByUserIdAsync(Guid userId)
     {
         var data = await _service.GetByUserIdAsync(userId);
         return Ok(ApiResponse<List<ConversationNoteResponse>>.Success(data));
@@ -66,7 +66,7 @@ public class NotesController : ControllerBase
     /// Yeni not oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateConversationNoteRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationNoteResponse>>> CreateAsync([FromBody] CreateConversationNoteRequest request)
     {
         var data = await _service.CreateAsync(request);
         var response = ApiResponse<ConversationNoteResponse>.Created(data);
@@ -77,7 +77,7 @@ public class NotesController : ControllerBase
     /// Notu günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateConversationNoteRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateConversationNoteRequest request)
     {
         await _service.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Not başarıyla güncellendi."));
@@ -87,7 +87,7 @@ public class NotesController : ControllerBase
     /// Notu siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Not başarıyla silindi."));

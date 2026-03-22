@@ -45,7 +45,7 @@ public class ImageSearchController : ControllerBase
     /// <param name="topK">Maksimum sonuç sayısı (varsayılan: 10).</param>
     /// <param name="minSimilarity">Minimum benzerlik skoru 0-1 (varsayılan: 0.7).</param>
     [HttpPost("search")]
-    public async Task<IActionResult> SearchByImageAsync(
+    public async Task<ActionResult<ApiResponse<ImageSearchResponse>>> SearchByImageAsync(
         IFormFile image,
         [FromQuery] int topK = 10,
         [FromQuery] float minSimilarity = 0.7f)
@@ -81,7 +81,7 @@ public class ImageSearchController : ControllerBase
     /// URL'deki görsele benzer ürünleri arar.
     /// </summary>
     [HttpPost("search-by-url")]
-    public async Task<IActionResult> SearchByUrlAsync([FromBody] ImageSearchByUrlRequest request)
+    public async Task<ActionResult<ApiResponse<ImageSearchResponse>>> SearchByUrlAsync([FromBody] ImageSearchByUrlRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.ImageUrl))
         {
@@ -114,7 +114,7 @@ public class ImageSearchController : ControllerBase
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("index/{productId:guid}")]
-    public async Task<IActionResult> IndexProductAsync(Guid productId)
+    public async Task<ActionResult<ApiResponse<object>>> IndexProductAsync(Guid productId)
     {
         var success = await _indexingService.IndexProductAsync(productId);
 
@@ -131,7 +131,7 @@ public class ImageSearchController : ControllerBase
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("index-batch")]
-    public async Task<IActionResult> IndexBatchAsync([FromBody] BatchIndexRequest request)
+    public async Task<ActionResult<ApiResponse<IndexingResultResponse>>> IndexBatchAsync([FromBody] BatchIndexRequest request)
     {
         if (request.ProductIds == null || request.ProductIds.Count == 0)
         {
@@ -148,7 +148,7 @@ public class ImageSearchController : ControllerBase
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("index-all-pending")]
-    public async Task<IActionResult> IndexAllPendingAsync([FromQuery] int batchSize = 50)
+    public async Task<ActionResult<ApiResponse<IndexingResultResponse>>> IndexAllPendingAsync([FromQuery] int batchSize = 50)
     {
         var result = await _indexingService.IndexAllPendingAsync(batchSize);
         return Ok(ApiResponse<IndexingResultResponse>.Success(result));
@@ -159,7 +159,7 @@ public class ImageSearchController : ControllerBase
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("remove-index/{productId:guid}")]
-    public async Task<IActionResult> RemoveIndexAsync(Guid productId)
+    public async Task<ActionResult<ApiResponse<object>>> RemoveIndexAsync(Guid productId)
     {
         await _indexingService.RemoveIndexAsync(productId);
 
@@ -176,7 +176,7 @@ public class ImageSearchController : ControllerBase
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("sync-feed")]
-    public async Task<IActionResult> SyncFeedAsync([FromBody] SyncFeedRequest request)
+    public async Task<ActionResult<ApiResponse<SyncFeedResponse>>> SyncFeedAsync([FromBody] SyncFeedRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.FeedUrl))
         {
@@ -198,7 +198,7 @@ public class ImageSearchController : ControllerBase
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("sync-and-index")]
-    public async Task<IActionResult> SyncAndIndexAsync([FromBody] SyncFeedRequest request)
+    public async Task<ActionResult<ApiResponse<SyncFeedResponse>>> SyncAndIndexAsync([FromBody] SyncFeedRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.FeedUrl))
         {
@@ -224,7 +224,7 @@ public class ImageSearchController : ControllerBase
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("setup-collection")]
-    public async Task<IActionResult> SetupCollectionAsync()
+    public async Task<ActionResult<ApiResponse<object>>> SetupCollectionAsync()
     {
         await _vectorSearchService.EnsureCollectionExistsAsync();
 
@@ -235,7 +235,7 @@ public class ImageSearchController : ControllerBase
     /// Sistem durumunu döner.
     /// </summary>
     [HttpGet("status")]
-    public async Task<IActionResult> GetStatusAsync()
+    public async Task<ActionResult<ApiResponse<object>>> GetStatusAsync()
     {
         var vectorCount = await _vectorSearchService.GetVectorCountAsync();
 

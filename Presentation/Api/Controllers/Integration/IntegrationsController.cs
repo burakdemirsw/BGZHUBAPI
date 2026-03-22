@@ -27,7 +27,7 @@ public class IntegrationsController : ControllerBase
     /// Tüm integration'ları getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<ActionResult<ApiResponse<List<IntegrationResponse>>>> GetAllAsync()
     {
         var data = await _integrationService.GetAllIntegrationsAsync();
         return Ok(ApiResponse<List<IntegrationResponse>>.Success(data));
@@ -37,7 +37,7 @@ public class IntegrationsController : ControllerBase
     /// Integration'ları sayfalanmış ve detaylı (IntegrationType bilgileri dahil) getirir.
     /// </summary>
     [HttpGet("paged")]
-    public async Task<IActionResult> GetPagedAsync([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationDetailResponse>>>> GetPagedAsync([FromQuery] PaginationRequest request)
     {
         var data = await _integrationService.GetIntegrationsPagedAsync(request);
         return Ok(ApiResponse<PagedResult<IntegrationDetailResponse>>.Success(data));
@@ -47,7 +47,7 @@ public class IntegrationsController : ControllerBase
     /// Id'ye göre integration getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<IntegrationResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _integrationService.GetIntegrationByIdAsync(id);
         return Ok(ApiResponse<IntegrationResponse>.Success(data));
@@ -57,7 +57,7 @@ public class IntegrationsController : ControllerBase
     /// Yeni integration oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateIntegrationRequest request)
+    public async Task<ActionResult<ApiResponse<IntegrationResponse>>> CreateAsync([FromBody] CreateIntegrationRequest request)
     {
         var data = await _integrationService.CreateIntegrationAsync(request);
         var response = ApiResponse<IntegrationResponse>.Created(data);
@@ -68,7 +68,7 @@ public class IntegrationsController : ControllerBase
     /// Integration günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateIntegrationRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateIntegrationRequest request)
     {
         await _integrationService.UpdateIntegrationAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Integration başarıyla güncellendi."));
@@ -78,7 +78,7 @@ public class IntegrationsController : ControllerBase
     /// Integration siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _integrationService.DeleteIntegrationAsync(id);
         return Ok(ApiResponse<object>.NoContent("Integration başarıyla silindi."));
@@ -91,18 +91,18 @@ public class IntegrationsController : ControllerBase
     /// <summary>
     /// Tüm integration user'ları getirir.
     /// </summary>
-    [HttpGet("users")]
-    public async Task<IActionResult> GetAllUsersAsync()
-    {
-        var data = await _integrationService.GetAllIntegrationUsersAsync();
-        return Ok(ApiResponse<List<IntegrationUserResponse>>.Success(data));
-    }
+    //[HttpGet("users")]
+    //public async Task<ActionResult<ApiResponse<List<IntegrationUserResponse>>>> GetAllUsersAsync()
+    //{
+    //    var data = await _integrationService.GetAllIntegrationUsersAsync();
+    //    return Ok(ApiResponse<List<IntegrationUserResponse>>.Success(data));
+    //}
 
     /// <summary>
     /// Integration user'ları sayfalanmış ve detaylı (kullanıcı ve integration bilgileri dahil) getirir.
     /// </summary>
     [HttpGet("users/paged")]
-    public async Task<IActionResult> GetUsersPagedAsync([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationUserDetailResponse>>>> GetUsersPagedAsync([FromQuery] PaginationRequest request)
     {
         var data = await _integrationService.GetIntegrationUsersPagedAsync(request);
         return Ok(ApiResponse<PagedResult<IntegrationUserDetailResponse>>.Success(data));
@@ -112,7 +112,7 @@ public class IntegrationsController : ControllerBase
     /// Id'ye göre integration user getirir.
     /// </summary>
     [HttpGet("users/{id:guid}")]
-    public async Task<IActionResult> GetUserByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<IntegrationUserResponse>>> GetUserByIdAsync(Guid id)
     {
         var data = await _integrationService.GetIntegrationUserByIdAsync(id);
         return Ok(ApiResponse<IntegrationUserResponse>.Success(data));
@@ -122,7 +122,7 @@ public class IntegrationsController : ControllerBase
     /// Integration'a göre user'ları getirir.
     /// </summary>
     [HttpGet("{integrationId:guid}/users")]
-    public async Task<IActionResult> GetUsersByIntegrationIdAsync(Guid integrationId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationUserResponse>>>> GetUsersByIntegrationIdAsync(Guid integrationId)
     {
         var data = await _integrationService.GetIntegrationUsersByIntegrationIdAsync(integrationId);
         return Ok(ApiResponse<List<IntegrationUserResponse>>.Success(data));
@@ -132,7 +132,7 @@ public class IntegrationsController : ControllerBase
     /// User'a göre integration user'ları getirir.
     /// </summary>
     [HttpGet("users/by-user/{userId:guid}")]
-    public async Task<IActionResult> GetUsersByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationUserResponse>>>> GetUsersByUserIdAsync(Guid userId)
     {
         var data = await _integrationService.GetIntegrationUsersByUserIdAsync(userId);
         return Ok(ApiResponse<List<IntegrationUserResponse>>.Success(data));
@@ -142,7 +142,7 @@ public class IntegrationsController : ControllerBase
     /// Company'ye göre integration user'ları özet bilgilerle getirir.
     /// </summary>
     [HttpGet("users/by-company/{companyId:guid}")]
-    public async Task<IActionResult> GetUsersByCompanyIdAsync(Guid companyId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationUserSummaryResponse>>>> GetUsersByCompanyIdAsync(Guid companyId)
     {
         var data = await _integrationService.GetIntegrationUsersByCompanyIdAsync(companyId);
         return Ok(ApiResponse<List<IntegrationUserSummaryResponse>>.Success(data));
@@ -152,7 +152,7 @@ public class IntegrationsController : ControllerBase
     /// Yeni integration user oluşturur.
     /// </summary>
     [HttpPost("users")]
-    public async Task<IActionResult> CreateUserAsync([FromBody] CreateIntegrationUserRequest request)
+    public async Task<ActionResult<ApiResponse<IntegrationUserResponse>>> CreateUserAsync([FromBody] CreateIntegrationUserRequest request)
     {
         var data = await _integrationService.CreateIntegrationUserAsync(request);
         var response = ApiResponse<IntegrationUserResponse>.Created(data);
@@ -163,7 +163,7 @@ public class IntegrationsController : ControllerBase
     /// Integration user günceller.
     /// </summary>
     [HttpPost("update/users/{id:guid}")]
-    public async Task<IActionResult> UpdateUserAsync(Guid id, [FromBody] UpdateIntegrationUserRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateUserAsync(Guid id, [FromBody] UpdateIntegrationUserRequest request)
     {
         await _integrationService.UpdateIntegrationUserAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Integration user başarıyla güncellendi."));
@@ -173,7 +173,7 @@ public class IntegrationsController : ControllerBase
     /// Integration user siler.
     /// </summary>
     [HttpPost("delete/users/{id:guid}")]
-    public async Task<IActionResult> DeleteUserAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteUserAsync(Guid id)
     {
         await _integrationService.DeleteIntegrationUserAsync(id);
         return Ok(ApiResponse<object>.NoContent("Integration user başarıyla silindi."));
@@ -187,7 +187,7 @@ public class IntegrationsController : ControllerBase
     /// Tüm integration property'leri getirir.
     /// </summary>
     [HttpGet("properties")]
-    public async Task<IActionResult> GetAllPropertiesAsync()
+    public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetAllPropertiesAsync()
     {
         var data = await _integrationService.GetAllIntegrationPropertiesAsync();
         return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
@@ -197,7 +197,7 @@ public class IntegrationsController : ControllerBase
     /// Id'ye göre integration property getirir.
     /// </summary>
     [HttpGet("properties/{id:guid}")]
-    public async Task<IActionResult> GetPropertyByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<IntegrationPropertyResponse>>> GetPropertyByIdAsync(Guid id)
     {
         var data = await _integrationService.GetIntegrationPropertyByIdAsync(id);
         return Ok(ApiResponse<IntegrationPropertyResponse>.Success(data));
@@ -207,7 +207,7 @@ public class IntegrationsController : ControllerBase
     /// IntegrationUser'a göre property'leri getirir.
     /// </summary>
     [HttpGet("properties/by-integration-user/{integrationUserId:guid}")]
-    public async Task<IActionResult> GetPropertiesByIntegrationUserIdAsync(Guid integrationUserId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetPropertiesByIntegrationUserIdAsync(Guid integrationUserId)
     {
         var data = await _integrationService.GetIntegrationPropertiesByIntegrationUserIdAsync(integrationUserId);
         return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
@@ -217,7 +217,7 @@ public class IntegrationsController : ControllerBase
     /// User'a göre integration property'leri getirir.
     /// </summary>
     [HttpGet("properties/by-user/{userId:guid}")]
-    public async Task<IActionResult> GetPropertiesByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetPropertiesByUserIdAsync(Guid userId)
     {
         var data = await _integrationService.GetIntegrationPropertiesByUserIdAsync(userId);
         return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
@@ -227,7 +227,7 @@ public class IntegrationsController : ControllerBase
     /// Company'ye göre integration property'leri getirir.
     /// </summary>
     [HttpGet("properties/by-company/{companyId:guid}")]
-    public async Task<IActionResult> GetPropertiesByCompanyIdAsync(Guid companyId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetPropertiesByCompanyIdAsync(Guid companyId)
     {
         var data = await _integrationService.GetIntegrationPropertiesByCompanyIdAsync(companyId);
         return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
@@ -237,7 +237,7 @@ public class IntegrationsController : ControllerBase
     /// Yeni integration property oluşturur.
     /// </summary>
     [HttpPost("properties")]
-    public async Task<IActionResult> CreatePropertyAsync([FromBody] CreateIntegrationPropertyRequest request)
+    public async Task<ActionResult<ApiResponse<IntegrationPropertyResponse>>> CreatePropertyAsync([FromBody] CreateIntegrationPropertyRequest request)
     {
         var data = await _integrationService.CreateIntegrationPropertyAsync(request);
         var response = ApiResponse<IntegrationPropertyResponse>.Created(data);
@@ -248,7 +248,7 @@ public class IntegrationsController : ControllerBase
     /// Integration property günceller.
     /// </summary>
     [HttpPost("update/properties/{id:guid}")]
-    public async Task<IActionResult> UpdatePropertyAsync(Guid id, [FromBody] UpdateIntegrationPropertyRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdatePropertyAsync(Guid id, [FromBody] UpdateIntegrationPropertyRequest request)
     {
         await _integrationService.UpdateIntegrationPropertyAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Integration property başarıyla güncellendi."));
@@ -258,7 +258,7 @@ public class IntegrationsController : ControllerBase
     /// Integration property siler.
     /// </summary>
     [HttpPost("delete/properties/{id:guid}")]
-    public async Task<IActionResult> DeletePropertyAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeletePropertyAsync(Guid id)
     {
         await _integrationService.DeleteIntegrationPropertyAsync(id);
         return Ok(ApiResponse<object>.NoContent("Integration property başarıyla silindi."));

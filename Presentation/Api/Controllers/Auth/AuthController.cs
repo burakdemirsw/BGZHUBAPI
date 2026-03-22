@@ -20,7 +20,7 @@ public class AuthController : ControllerBase
     /// Kullanıcı girişi yapar, AccessToken ve RefreshToken döner.
     /// </summary>
     [HttpPost("login")]
-    public async Task<IActionResult> LoginAsync([FromBody] LoginRequest request)
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> LoginAsync([FromBody] LoginRequest request)
     {
         var (token, user) = await _authService.LoginAsync(request.Email, request.Password);
 
@@ -41,7 +41,7 @@ public class AuthController : ControllerBase
     /// Yeni kullanıcı kaydı yapar, AccessToken ve RefreshToken döner.
     /// </summary>
     [HttpPost("register")]
-    public async Task<IActionResult> RegisterAsync([FromBody] RegisterRequest request)
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> RegisterAsync([FromBody] RegisterRequest request)
     {
         var user = new Domain.Entities.User
         {
@@ -69,7 +69,7 @@ public class AuthController : ControllerBase
     /// RefreshToken ile yeni AccessToken ve RefreshToken alır.
     /// </summary>
     [HttpPost("refresh-token")]
-    public async Task<IActionResult> RefreshTokenAsync([FromBody] RefreshTokenRequest request)
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> RefreshTokenAsync([FromBody] RefreshTokenRequest request)
     {
         var (token, user) = await _authService.RefreshTokenLoginAsync(request.RefreshToken);
 

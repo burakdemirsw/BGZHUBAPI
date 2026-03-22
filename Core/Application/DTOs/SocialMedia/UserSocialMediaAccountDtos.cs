@@ -6,6 +6,8 @@ public record UserSocialMediaAccountResponse(
     Guid Id,
     Guid UserId,
     Guid SocialMediaAccountId,
+    string? SocialMediaAccountName,
+    string? SocialMediaAccountPhotoUrl,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);

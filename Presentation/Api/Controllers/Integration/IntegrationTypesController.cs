@@ -24,42 +24,42 @@ namespace Api.Controllers.Integration
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+        public async Task<ActionResult<ApiResponse<PagedResult<IntegrationTypeResponse>>>> GetPaged([FromQuery] PaginationRequest request)
         {
             var result = await _service.GetPagedAsync(request);
             return Ok(ApiResponse<PagedResult<IntegrationTypeResponse>>.Success(result));
         }
 
         [HttpGet("{id:guid}")]
-        public async Task<IActionResult> GetById(Guid id)
+        public async Task<ActionResult<ApiResponse<IntegrationTypeResponse>>> GetById(Guid id)
         {
             var result = await _service.GetByIdAsync(id);
             return Ok(ApiResponse<IntegrationTypeResponse>.Success(result));
         }
 
         [HttpGet("code/{code}")]
-        public async Task<IActionResult> GetByCode(string code)
+        public async Task<ActionResult<ApiResponse<IntegrationTypeResponse>>> GetByCode(string code)
         {
             var result = await _service.GetByCodeAsync(code);
             return Ok(ApiResponse<IntegrationTypeResponse>.Success(result));
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateIntegrationTypeRequest request)
+        public async Task<ActionResult<ApiResponse<IntegrationTypeResponse>>> Create([FromBody] CreateIntegrationTypeRequest request)
         {
             var result = await _service.CreateAsync(request);
             return Ok(ApiResponse<IntegrationTypeResponse>.Created(result));
         }
 
         [HttpPost("update/{id:guid}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateIntegrationTypeRequest request)
+        public async Task<ActionResult<ApiResponse<object>>> Update(Guid id, [FromBody] UpdateIntegrationTypeRequest request)
         {
             await _service.UpdateAsync(id, request);
             return Ok(ApiResponse<object>.NoContent("Entegrasyon tipi başarıyla güncellendi."));
         }
 
         [HttpPost("delete/{id:guid}")]
-        public async Task<IActionResult> Delete(Guid id)
+        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
         {
             await _service.DeleteAsync(id);
             return Ok(ApiResponse<object>.NoContent("Entegrasyon tipi başarıyla silindi."));

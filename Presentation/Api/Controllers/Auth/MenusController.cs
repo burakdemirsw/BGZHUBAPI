@@ -22,7 +22,7 @@ public class MenusController : ControllerBase
     /// Tüm menüleri getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<ActionResult<ApiResponse<List<MenuResponse>>>> GetAllAsync()
     {
         var data = await _menuService.GetAllAsync();
         return Ok(ApiResponse<List<MenuResponse>>.Success(data));
@@ -32,7 +32,7 @@ public class MenusController : ControllerBase
     /// Id'ye göre menü getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<MenuResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _menuService.GetByIdAsync(id);
         return Ok(ApiResponse<MenuResponse>.Success(data));
@@ -42,7 +42,7 @@ public class MenusController : ControllerBase
     /// Yeni menü oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateMenuRequest request)
+    public async Task<ActionResult<ApiResponse<MenuResponse>>> CreateAsync([FromBody] CreateMenuRequest request)
     {
         var data = await _menuService.CreateAsync(request);
         var response = ApiResponse<MenuResponse>.Created(data);
@@ -53,7 +53,7 @@ public class MenusController : ControllerBase
     /// Mevcut menüyü günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateMenuRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateMenuRequest request)
     {
         await _menuService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Menü başarıyla güncellendi."));
@@ -63,7 +63,7 @@ public class MenusController : ControllerBase
     /// Menüyü siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _menuService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Menü başarıyla silindi."));

@@ -20,35 +20,35 @@ public class PromptTypesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<PromptTypeResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<PromptTypeResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<PromptTypeResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _service.GetByIdAsync(id);
         return Ok(ApiResponse<PromptTypeResponse>.Success(data));
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreatePromptTypeRequest request)
+    public async Task<ActionResult<ApiResponse<PromptTypeResponse>>> CreateAsync([FromBody] CreatePromptTypeRequest request)
     {
         var data = await _service.CreateAsync(request);
         return Ok(ApiResponse<PromptTypeResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdatePromptTypeRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdatePromptTypeRequest request)
     {
         await _service.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Prompt türü başarıyla güncellendi."));
     }
 
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Prompt türü başarıyla silindi."));

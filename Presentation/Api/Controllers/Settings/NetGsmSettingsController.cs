@@ -22,7 +22,7 @@ public class NetGsmSettingsController : ControllerBase
     /// Tüm NetGSM ayarlarını getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<ActionResult<ApiResponse<List<NetGsmSettingResponse>>>> GetAllAsync()
     {
         var data = await _netGsmSettingService.GetAllAsync();
         return Ok(ApiResponse<List<NetGsmSettingResponse>>.Success(data));
@@ -32,7 +32,7 @@ public class NetGsmSettingsController : ControllerBase
     /// Id'ye göre NetGSM ayarı getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<NetGsmSettingResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _netGsmSettingService.GetByIdAsync(id);
         return Ok(ApiResponse<NetGsmSettingResponse>.Success(data));
@@ -42,7 +42,7 @@ public class NetGsmSettingsController : ControllerBase
     /// Uygulamaya ait NetGSM ayarlarını getirir.
     /// </summary>
     [HttpGet("by-application/{IntegrationId:guid}")]
-    public async Task<IActionResult> GetByApplicationIdAsync(Guid IntegrationId)
+    public async Task<ActionResult<ApiResponse<List<NetGsmSettingResponse>>>> GetByApplicationIdAsync(Guid IntegrationId)
     {
         var data = await _netGsmSettingService.GetByApplicationIdAsync(IntegrationId);
         return Ok(ApiResponse<List<NetGsmSettingResponse>>.Success(data));
@@ -52,7 +52,7 @@ public class NetGsmSettingsController : ControllerBase
     /// Yeni NetGSM ayarı oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateNetGsmSettingRequest request)
+    public async Task<ActionResult<ApiResponse<NetGsmSettingResponse>>> CreateAsync([FromBody] CreateNetGsmSettingRequest request)
     {
         var data = await _netGsmSettingService.CreateAsync(request);
         var response = ApiResponse<NetGsmSettingResponse>.Created(data);
@@ -63,7 +63,7 @@ public class NetGsmSettingsController : ControllerBase
     /// Mevcut NetGSM ayarını günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateNetGsmSettingRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateNetGsmSettingRequest request)
     {
         await _netGsmSettingService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("NetGSM ayarı başarıyla güncellendi."));
@@ -73,7 +73,7 @@ public class NetGsmSettingsController : ControllerBase
     /// NetGSM ayarını siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _netGsmSettingService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("NetGSM ayarı başarıyla silindi."));

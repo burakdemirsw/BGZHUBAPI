@@ -31,7 +31,7 @@ public class ConversationListsController : ControllerBase
     /// Liste tanımlarını sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet("descriptions")]
-    public async Task<IActionResult> GetListDescriptionsPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<ConversationListDescriptionResponse>>>> GetListDescriptionsPaged([FromQuery] PaginationRequest request)
     {
         var data = await _service.GetListDescriptionsPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationListDescriptionResponse>>.Success(data));
@@ -41,7 +41,7 @@ public class ConversationListsController : ControllerBase
     /// Id'ye göre liste tanımı getirir.
     /// </summary>
     [HttpGet("descriptions/{id:guid}")]
-    public async Task<IActionResult> GetListDescriptionByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<ConversationListDescriptionResponse>>> GetListDescriptionByIdAsync(Guid id)
     {
         var data = await _service.GetListDescriptionByIdAsync(id);
         return Ok(ApiResponse<ConversationListDescriptionResponse>.Success(data));
@@ -51,7 +51,7 @@ public class ConversationListsController : ControllerBase
     /// Kullanıcıya ait liste tanımlarını getirir.
     /// </summary>
     [HttpGet("descriptions/by-user/{userId:guid}")]
-    public async Task<IActionResult> GetListDescriptionsByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<ConversationListDescriptionResponse>>>> GetListDescriptionsByUserIdAsync(Guid userId)
     {
         var data = await _service.GetListDescriptionsByUserIdAsync(userId);
         return Ok(ApiResponse<List<ConversationListDescriptionResponse>>.Success(data));
@@ -61,7 +61,7 @@ public class ConversationListsController : ControllerBase
     /// Yeni liste tanımı oluşturur.
     /// </summary>
     [HttpPost("descriptions")]
-    public async Task<IActionResult> CreateListDescriptionAsync([FromBody] CreateConversationListDescriptionRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationListDescriptionResponse>>> CreateListDescriptionAsync([FromBody] CreateConversationListDescriptionRequest request)
     {
         var data = await _service.CreateListDescriptionAsync(request);
         var response = ApiResponse<ConversationListDescriptionResponse>.Created(data);
@@ -72,7 +72,7 @@ public class ConversationListsController : ControllerBase
     /// Liste tanımını günceller.
     /// </summary>
     [HttpPost("descriptions/update/{id:guid}")]
-    public async Task<IActionResult> UpdateListDescriptionAsync(Guid id, [FromBody] UpdateConversationListDescriptionRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateListDescriptionAsync(Guid id, [FromBody] UpdateConversationListDescriptionRequest request)
     {
         await _service.UpdateListDescriptionAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Liste tanımı başarıyla güncellendi."));
@@ -82,7 +82,7 @@ public class ConversationListsController : ControllerBase
     /// Liste tanımını siler.
     /// </summary>
     [HttpPost("descriptions/delete/{id:guid}")]
-    public async Task<IActionResult> DeleteListDescriptionAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteListDescriptionAsync(Guid id)
     {
         await _service.DeleteListDescriptionAsync(id);
         return Ok(ApiResponse<object>.NoContent("Liste tanımı başarıyla silindi."));
@@ -96,7 +96,7 @@ public class ConversationListsController : ControllerBase
     /// Listeye ait konuşmaları getirir.
     /// </summary>
     [HttpGet("by-list/{listId:guid}")]
-    public async Task<IActionResult> GetConversationsByListIdAsync(Guid listId)
+    public async Task<ActionResult<ApiResponse<List<ConversationListResponse>>>> GetConversationsByListIdAsync(Guid listId)
     {
         var data = await _service.GetConversationsByListIdAsync(listId);
         return Ok(ApiResponse<List<ConversationListResponse>>.Success(data));
@@ -106,7 +106,7 @@ public class ConversationListsController : ControllerBase
     /// Konuşmaya ait listeleri getirir.
     /// </summary>
     [HttpGet("by-conversation/{conversationId:guid}")]
-    public async Task<IActionResult> GetListsByConversationIdAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<List<ConversationListResponse>>>> GetListsByConversationIdAsync(Guid conversationId)
     {
         var data = await _service.GetListsByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<ConversationListResponse>>.Success(data));
@@ -116,7 +116,7 @@ public class ConversationListsController : ControllerBase
     /// Konuşmayı listeye ekler.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> AddConversationToListAsync([FromBody] AddConversationToListRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationListResponse>>> AddConversationToListAsync([FromBody] AddConversationToListRequest request)
     {
         var data = await _service.AddConversationToListAsync(request);
         return Ok(ApiResponse<ConversationListResponse>.Created(data));
@@ -126,7 +126,7 @@ public class ConversationListsController : ControllerBase
     /// Birden fazla konuşmayı listeye toplu ekler.
     /// </summary>
     [HttpPost("bulk")]
-    public async Task<IActionResult> AddConversationsToListAsync([FromBody] AddConversationsToListRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> AddConversationsToListAsync([FromBody] AddConversationsToListRequest request)
     {
         await _service.AddConversationsToListAsync(request);
         return Ok(ApiResponse<object>.NoContent("Konuşmalar listeye başarıyla eklendi."));
@@ -136,7 +136,7 @@ public class ConversationListsController : ControllerBase
     /// Konuşmayı listeden çıkarır.
     /// </summary>
     [HttpPost("delete/{conversationId:guid}/{listId:guid}")]
-    public async Task<IActionResult> RemoveConversationFromListAsync(Guid conversationId, Guid listId)
+    public async Task<ActionResult<ApiResponse<object>>> RemoveConversationFromListAsync(Guid conversationId, Guid listId)
     {
         await _service.RemoveConversationFromListAsync(conversationId, listId);
         return Ok(ApiResponse<object>.NoContent("Konuşma listeden başarıyla çıkarıldı."));
@@ -146,7 +146,7 @@ public class ConversationListsController : ControllerBase
     /// Listedeki tüm konuşmaları çıkarır.
     /// </summary>
     [HttpPost("clear-list/{listId:guid}")]
-    public async Task<IActionResult> RemoveAllConversationsFromListAsync(Guid listId)
+    public async Task<ActionResult<ApiResponse<object>>> RemoveAllConversationsFromListAsync(Guid listId)
     {
         await _service.RemoveAllConversationsFromListAsync(listId);
         return Ok(ApiResponse<object>.NoContent("Listedeki tüm konuşmalar başarıyla çıkarıldı."));
@@ -156,7 +156,7 @@ public class ConversationListsController : ControllerBase
     /// Konuşmanın tüm liste ilişkilerini kaldırır.
     /// </summary>
     [HttpPost("clear-conversation/{conversationId:guid}")]
-    public async Task<IActionResult> RemoveAllListsFromConversationAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<object>>> RemoveAllListsFromConversationAsync(Guid conversationId)
     {
         await _service.RemoveAllListsFromConversationAsync(conversationId);
         return Ok(ApiResponse<object>.NoContent("Konuşmanın tüm liste ilişkileri başarıyla kaldırıldı."));

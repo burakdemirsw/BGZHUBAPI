@@ -23,7 +23,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<ActionResult<ApiResponse<List<PaymentStatusDto>>>> GetAll()
         {
             var items = await _service.GetAllAsync();
             var result = items.Select(x => new PaymentStatusDto(
@@ -32,7 +32,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("{id:guid}")]
-        public async Task<IActionResult> GetById(Guid id)
+        public async Task<ActionResult<ApiResponse<PaymentStatusDto>>> GetById(Guid id)
         {
             var item = await _service.GetByIdAsync(id);
             if (item == null)
@@ -43,7 +43,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreatePaymentStatusRequest request)
+        public async Task<ActionResult<ApiResponse<PaymentStatusDto>>> Create([FromBody] CreatePaymentStatusRequest request)
         {
             var entity = new PaymentStatus
             {
@@ -56,7 +56,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost("update/{id:guid}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] UpdatePaymentStatusRequest request)
+        public async Task<ActionResult<ApiResponse<PaymentStatusDto>>> Update(Guid id, [FromBody] UpdatePaymentStatusRequest request)
         {
             var entity = await _service.GetByIdAsync(id);
             if (entity == null)
@@ -72,7 +72,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost("delete/{id:guid}")]
-        public async Task<IActionResult> Delete(Guid id)
+        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
         {
             await _service.DeleteAsync(id);
             return Ok(ApiResponse<object>.NoContent("Ödeme durumu başarıyla silindi."));

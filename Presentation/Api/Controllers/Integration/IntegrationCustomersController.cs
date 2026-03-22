@@ -23,7 +23,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Tüm entegrasyon müşteri ilişkilerini sayfalı olarak listeler.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync([FromQuery] IntegrationCustomerFilterRequest filter)
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationCustomerResponse>>>> GetAllAsync([FromQuery] IntegrationCustomerFilterRequest filter)
     {
         var data = await _service.GetAllAsync(filter);
         return Ok(ApiResponse<PagedResult<IntegrationCustomerResponse>>.Success(data));
@@ -33,7 +33,7 @@ public class IntegrationCustomersController : ControllerBase
     /// ID ile entegrasyon müşteri ilişkisi getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<IntegrationCustomerResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _service.GetByIdAsync(id);
         return Ok(ApiResponse<IntegrationCustomerResponse>.Success(data));
@@ -43,7 +43,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Entegrasyon kullanıcısına göre müşteri ilişkilerini listeler.
     /// </summary>
     [HttpGet("by-integration-user/{integrationUserId:guid}")]
-    public async Task<IActionResult> GetByIntegrationUserIdAsync(Guid integrationUserId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationCustomerResponse>>>> GetByIntegrationUserIdAsync(Guid integrationUserId)
     {
         var data = await _service.GetByIntegrationUserIdAsync(integrationUserId);
         return Ok(ApiResponse<List<IntegrationCustomerResponse>>.Success(data));
@@ -53,7 +53,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Müşteriye göre entegrasyon ilişkilerini listeler.
     /// </summary>
     [HttpGet("by-customer/{customerId:guid}")]
-    public async Task<IActionResult> GetByCustomerIdAsync(Guid customerId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationCustomerResponse>>>> GetByCustomerIdAsync(Guid customerId)
     {
         var data = await _service.GetByCustomerIdAsync(customerId);
         return Ok(ApiResponse<List<IntegrationCustomerResponse>>.Success(data));
@@ -63,7 +63,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Şirkete göre entegrasyon müşteri ilişkilerini listeler.
     /// </summary>
     [HttpGet("by-company/{companyId:guid}")]
-    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId)
+    public async Task<ActionResult<ApiResponse<List<IntegrationCustomerResponse>>>> GetByCompanyIdAsync(Guid companyId)
     {
         var data = await _service.GetByCompanyIdAsync(companyId);
         return Ok(ApiResponse<List<IntegrationCustomerResponse>>.Success(data));
@@ -73,7 +73,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Entegrasyon kullanıcısı ve müşteri ID'sine göre ilişkiyi getirir.
     /// </summary>
     [HttpGet("by-integration-user-and-customer")]
-    public async Task<IActionResult> GetByIntegrationUserAndCustomerAsync(
+    public async Task<ActionResult<ApiResponse<IntegrationCustomerResponse>>> GetByIntegrationUserAndCustomerAsync(
         [FromQuery] Guid integrationUserId,
         [FromQuery] Guid customerId)
     {
@@ -88,7 +88,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Yeni entegrasyon müşteri ilişkisi oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateIntegrationCustomerRequest request)
+    public async Task<ActionResult<ApiResponse<IntegrationCustomerResponse>>> CreateAsync([FromBody] CreateIntegrationCustomerRequest request)
     {
         var data = await _service.CreateAsync(request);
         return Ok(ApiResponse<IntegrationCustomerResponse>.Created(data));
@@ -98,7 +98,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Toplu entegrasyon müşteri ilişkisi oluşturur.
     /// </summary>
     [HttpPost("bulk")]
-    public async Task<IActionResult> BulkCreateAsync([FromBody] BulkCreateIntegrationCustomerRequest request)
+    public async Task<ActionResult<ApiResponse<List<IntegrationCustomerResponse>>>> BulkCreateAsync([FromBody] BulkCreateIntegrationCustomerRequest request)
     {
         var data = await _service.BulkCreateAsync(request);
         return Ok(ApiResponse<List<IntegrationCustomerResponse>>.Created(data));
@@ -108,7 +108,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Entegrasyon müşteri ilişkisini günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateIntegrationCustomerRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateIntegrationCustomerRequest request)
     {
         await _service.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("İlişki başarıyla güncellendi."));
@@ -118,7 +118,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Entegrasyon müşteri ilişkisini siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("İlişki başarıyla silindi."));
@@ -128,7 +128,7 @@ public class IntegrationCustomersController : ControllerBase
     /// Entegrasyon kullanıcısı ve müşteri ID'sine göre ilişkiyi siler.
     /// </summary>
     [HttpPost("delete-by-integration-user-and-customer")]
-    public async Task<IActionResult> DeleteByIntegrationUserAndCustomerAsync(
+    public async Task<ActionResult<ApiResponse<object>>> DeleteByIntegrationUserAndCustomerAsync(
         [FromQuery] Guid integrationUserId,
         [FromQuery] Guid customerId)
     {

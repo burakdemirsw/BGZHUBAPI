@@ -22,7 +22,7 @@ public class RoleUsersController : ControllerBase
     /// Tüm rol-kullanıcı ilişkilerini getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<ActionResult<ApiResponse<List<RoleUserResponse>>>> GetAllAsync()
     {
         var data = await _roleUserService.GetAllAsync();
         return Ok(ApiResponse<List<RoleUserResponse>>.Success(data));
@@ -32,7 +32,7 @@ public class RoleUsersController : ControllerBase
     /// Id'ye göre rol-kullanıcı ilişkisi getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<RoleUserResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _roleUserService.GetByIdAsync(id);
         return Ok(ApiResponse<RoleUserResponse>.Success(data));
@@ -42,7 +42,7 @@ public class RoleUsersController : ControllerBase
     /// Belirli bir role ait tüm kullanıcı ilişkilerini getirir.
     /// </summary>
     [HttpGet("by-role/{roleId:guid}")]
-    public async Task<IActionResult> GetByRoleIdAsync(Guid roleId)
+    public async Task<ActionResult<ApiResponse<List<RoleUserResponse>>>> GetByRoleIdAsync(Guid roleId)
     {
         var data = await _roleUserService.GetByRoleIdAsync(roleId);
         return Ok(ApiResponse<List<RoleUserResponse>>.Success(data));
@@ -52,7 +52,7 @@ public class RoleUsersController : ControllerBase
     /// Belirli bir kullanıcıya ait tüm rol ilişkilerini getirir.
     /// </summary>
     [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<RoleUserResponse>>>> GetByUserIdAsync(Guid userId)
     {
         var data = await _roleUserService.GetByUserIdAsync(userId);
         return Ok(ApiResponse<List<RoleUserResponse>>.Success(data));
@@ -62,7 +62,7 @@ public class RoleUsersController : ControllerBase
     /// Yeni rol-kullanıcı ilişkisi oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateRoleUserRequest request)
+    public async Task<ActionResult<ApiResponse<RoleUserResponse>>> CreateAsync([FromBody] CreateRoleUserRequest request)
     {
         var data = await _roleUserService.CreateAsync(request);
         var response = ApiResponse<RoleUserResponse>.Created(data);
@@ -73,7 +73,7 @@ public class RoleUsersController : ControllerBase
     /// Toplu rol-kullanıcı ilişkisi oluşturur.
     /// </summary>
     [HttpPost("bulk")]
-    public async Task<IActionResult> CreateBulkAsync([FromBody] CreateBulkRoleUserRequest request)
+    public async Task<ActionResult<ApiResponse<BulkRoleUserResponse>>> CreateBulkAsync([FromBody] CreateBulkRoleUserRequest request)
     {
         var data = await _roleUserService.CreateBulkAsync(request);
 
@@ -89,7 +89,7 @@ public class RoleUsersController : ControllerBase
     /// Mevcut rol-kullanıcı ilişkisini günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRoleUserRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateRoleUserRequest request)
     {
         await _roleUserService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent(""));
@@ -99,7 +99,7 @@ public class RoleUsersController : ControllerBase
     /// Rol-kullanıcı ilişkisini siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _roleUserService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent(""));

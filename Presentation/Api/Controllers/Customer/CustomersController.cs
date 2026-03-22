@@ -23,7 +23,7 @@ public class CustomersController : ControllerBase
     /// Müşterileri sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<CustomerResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _customerService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<CustomerResponse>>.Success(data));
@@ -33,7 +33,7 @@ public class CustomersController : ControllerBase
     /// Id'ye göre müşteri getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<CustomerResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _customerService.GetByIdAsync(id);
         return Ok(ApiResponse<CustomerResponse>.Success(data));
@@ -43,7 +43,7 @@ public class CustomersController : ControllerBase
     /// Kullanıcıya ait müşterileri getirir.
     /// </summary>
     [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<CustomerResponse>>>> GetByUserIdAsync(Guid userId)
     {
         var data = await _customerService.GetByUserIdAsync(userId);
         return Ok(ApiResponse<List<CustomerResponse>>.Success(data));
@@ -53,7 +53,7 @@ public class CustomersController : ControllerBase
     /// Sosyal medya hesabına ait müşterileri getirir.
     /// </summary>
     [HttpGet("by-account/{accountId:guid}")]
-    public async Task<IActionResult> GetBySocialMediaAccountIdAsync(Guid accountId)
+    public async Task<ActionResult<ApiResponse<List<CustomerResponse>>>> GetBySocialMediaAccountIdAsync(Guid accountId)
     {
         var data = await _customerService.GetBySocialMediaAccountIdAsync(accountId);
         return Ok(ApiResponse<List<CustomerResponse>>.Success(data));
@@ -64,7 +64,7 @@ public class CustomersController : ControllerBase
     /// İlişkili User, SocialMediaAccount ve Company bilgileri dahildir.
     /// </summary>
     [HttpGet("by-company/{companyId:guid}")]
-    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId, [FromQuery] CustomerFilterRequest filter)
+    public async Task<ActionResult<ApiResponse<PagedResult<CustomerDetailResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromQuery] CustomerFilterRequest filter)
     {
         var data = await _customerService.GetByCompanyIdAsync(companyId, filter);
         return Ok(ApiResponse<PagedResult<CustomerDetailResponse>>.Success(data));
@@ -74,7 +74,7 @@ public class CustomersController : ControllerBase
     /// Yeni müşteri oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateCustomerRequest request)
+    public async Task<ActionResult<ApiResponse<CustomerResponse>>> CreateAsync([FromBody] CreateCustomerRequest request)
     {
         var data = await _customerService.CreateAsync(request);
         var response = ApiResponse<CustomerResponse>.Created(data);
@@ -85,7 +85,7 @@ public class CustomersController : ControllerBase
     /// Müşteriyi günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateCustomerRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateCustomerRequest request)
     {
         await _customerService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Müşteri başarıyla güncellendi."));
@@ -95,7 +95,7 @@ public class CustomersController : ControllerBase
     /// Müşteriyi siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _customerService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Müşteri başarıyla silindi."));

@@ -36,7 +36,7 @@ public class WebhookController : ControllerBase
     /// </summary>
     [HttpPost("test/ai-chat")]
     [Authorize(AuthenticationSchemes = "Admin")]
-    public async Task<IActionResult> TestAiChatAsync([FromBody] TestAiChatRequest request)
+    public async Task<ActionResult<ApiResponse<AiChatResponse>>> TestAiChatAsync([FromBody] TestAiChatRequest request)
     {
         var response = await _aiChatService.SendMessageAsync(new AiChatRequest(
             request.ConversationId,
@@ -90,7 +90,7 @@ public class WebhookController : ControllerBase
     /// </summary>
     [HttpPost("test/push")]
     [Authorize(AuthenticationSchemes = "Admin")]
-    public async Task<IActionResult> TestPushAsync([FromBody] TestPushRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> TestPushAsync([FromBody] TestPushRequest request)
     {
         await _chatNotificationService.NotifyNewMessageAsync(
             request.ConversationId,
@@ -112,7 +112,7 @@ public class WebhookController : ControllerBase
     /// </summary>
     [HttpPost("test/full")]
     [Authorize(AuthenticationSchemes = "Admin")]
-    public async Task<IActionResult> TestFullAsync([FromBody] TestIncomingMessageRequest request)
+    public async Task<ActionResult<ApiResponse<IncomingMessageResult>>> TestFullAsync([FromBody] TestIncomingMessageRequest request)
     {
         // Mesajları dönüştür
         var messages = request.Messages?.Select(m => new IncomingMessageItem(
@@ -207,7 +207,7 @@ public class WebhookController : ControllerBase
     /// </summary>
     [HttpPost("incoming")]
     [AllowAnonymous]
-    public async Task<IActionResult> ProcessIncomingAsync([FromBody] IncomingMessageRequest request)
+    public async Task<ActionResult<ApiResponse<IncomingMessageResult>>> ProcessIncomingAsync([FromBody] IncomingMessageRequest request)
     {
         // 1. Mesajları işle
         var result = await _webhookService.ProcessIncomingMessageAsync(request);
@@ -281,7 +281,7 @@ public class WebhookController : ControllerBase
     /// </summary>
     [HttpPost("facebook")]
     [AllowAnonymous]
-    public async Task<IActionResult> ReceiveFacebookAsync([FromBody] FacebookWebhookPayload payload)
+    public async Task<ActionResult<ApiResponse<object>>> ReceiveFacebookAsync([FromBody] FacebookWebhookPayload payload)
     {
         // TODO: Facebook payload'ı IncomingMessageRequest'e dönüştür ve ProcessIncomingAsync çağır
         return Ok();
@@ -316,7 +316,7 @@ public class WebhookController : ControllerBase
     /// </summary>
     [HttpPost("whatsapp")]
     [AllowAnonymous]
-    public async Task<IActionResult> ReceiveWhatsAppAsync([FromBody] WhatsAppWebhookPayload payload)
+    public async Task<ActionResult<ApiResponse<object>>> ReceiveWhatsAppAsync([FromBody] WhatsAppWebhookPayload payload)
     {
         // TODO: WhatsApp payload'ı IncomingMessageRequest'e dönüştür
         return Ok();
@@ -331,7 +331,7 @@ public class WebhookController : ControllerBase
     /// </summary>
     [HttpPost("instagram")]
     [AllowAnonymous]
-    public async Task<IActionResult> ReceiveInstagramAsync([FromBody] object payload)
+    public async Task<ActionResult<ApiResponse<object>>> ReceiveInstagramAsync([FromBody] object payload)
     {
         // TODO: Instagram payload parsing
         return Ok();

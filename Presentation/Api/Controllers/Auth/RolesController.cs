@@ -22,7 +22,7 @@ public class RolesController : ControllerBase
     /// Tüm rolleri getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<ActionResult<ApiResponse<List<RoleResponse>>>> GetAllAsync()
     {
         var data = await _roleService.GetAllAsync();
         return Ok(ApiResponse<List<RoleResponse>>.Success(data));
@@ -32,7 +32,7 @@ public class RolesController : ControllerBase
     /// Id'ye göre rol getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<RoleResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _roleService.GetByIdAsync(id);
         return Ok(ApiResponse<RoleResponse>.Success(data));
@@ -42,7 +42,7 @@ public class RolesController : ControllerBase
     /// Yeni rol oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateRoleRequest request)
+    public async Task<ActionResult<ApiResponse<RoleResponse>>> CreateAsync([FromBody] CreateRoleRequest request)
     {
         var data = await _roleService.CreateAsync(request);
         var response = ApiResponse<RoleResponse>.Created(data);
@@ -53,7 +53,7 @@ public class RolesController : ControllerBase
     /// Mevcut rolü günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRoleRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateRoleRequest request)
     {
         await _roleService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Rol başarıyla güncellendi."));
@@ -63,7 +63,7 @@ public class RolesController : ControllerBase
     /// Rolü siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _roleService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Rol başarıyla silindi."));

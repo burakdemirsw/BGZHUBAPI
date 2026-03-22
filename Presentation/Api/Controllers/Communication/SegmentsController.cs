@@ -26,7 +26,7 @@ public class SegmentsController : ControllerBase
     /// Segmentleri sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<SegmentResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _segmentService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<SegmentResponse>>.Success(data));
@@ -36,7 +36,7 @@ public class SegmentsController : ControllerBase
     /// Id'ye göre segment getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<SegmentResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _segmentService.GetByIdAsync(id);
         return Ok(ApiResponse<SegmentResponse>.Success(data));
@@ -46,7 +46,7 @@ public class SegmentsController : ControllerBase
     /// Kullanıcıya ait segmentleri getirir.
     /// </summary>
     [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<SegmentResponse>>>> GetByUserIdAsync(Guid userId)
     {
         var data = await _segmentService.GetByUserIdAsync(userId);
         return Ok(ApiResponse<List<SegmentResponse>>.Success(data));
@@ -56,7 +56,7 @@ public class SegmentsController : ControllerBase
     /// Şirkete ait segmentleri getirir.
     /// </summary>
     [HttpGet("by-company/{companyId:guid}")]
-    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId)
+    public async Task<ActionResult<ApiResponse<List<SegmentResponse>>>> GetByCompanyIdAsync(Guid companyId)
     {
         var data = await _segmentService.GetByCompanyIdAsync(companyId);
         return Ok(ApiResponse<List<SegmentResponse>>.Success(data));
@@ -66,7 +66,7 @@ public class SegmentsController : ControllerBase
     /// Yeni segment oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateSegmentRequest request)
+    public async Task<ActionResult<ApiResponse<SegmentResponse>>> CreateAsync([FromBody] CreateSegmentRequest request)
     {
         var data = await _segmentService.CreateAsync(request);
         var response = ApiResponse<SegmentResponse>.Created(data);
@@ -77,7 +77,7 @@ public class SegmentsController : ControllerBase
     /// Segmenti günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateSegmentRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateSegmentRequest request)
     {
         await _segmentService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Segment başarıyla güncellendi."));
@@ -87,7 +87,7 @@ public class SegmentsController : ControllerBase
     /// Segmenti siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _segmentService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Segment başarıyla silindi."));

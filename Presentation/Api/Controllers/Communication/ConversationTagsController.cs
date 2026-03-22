@@ -20,42 +20,42 @@ public class ConversationTagsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<ConversationTagResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationTagResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<ConversationTagResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _service.GetByIdAsync(id);
         return Ok(ApiResponse<ConversationTagResponse>.Success(data));
     }
 
     [HttpGet("by-conversation/{conversationId:guid}")]
-    public async Task<IActionResult> GetByConversationIdAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<List<ConversationTagResponse>>>> GetByConversationIdAsync(Guid conversationId)
     {
         var data = await _service.GetByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<ConversationTagResponse>>.Success(data));
     }
 
     [HttpGet("by-tag/{tagId:guid}")]
-    public async Task<IActionResult> GetByTagIdAsync(Guid tagId)
+    public async Task<ActionResult<ApiResponse<List<ConversationTagResponse>>>> GetByTagIdAsync(Guid tagId)
     {
         var data = await _service.GetByTagIdAsync(tagId);
         return Ok(ApiResponse<List<ConversationTagResponse>>.Success(data));
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateConversationTagRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationTagResponse>>> CreateAsync([FromBody] CreateConversationTagRequest request)
     {
         var data = await _service.CreateAsync(request);
         return Ok(ApiResponse<ConversationTagResponse>.Created(data));
     }
 
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma etiketi başarıyla silindi."));

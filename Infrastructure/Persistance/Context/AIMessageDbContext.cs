@@ -432,21 +432,21 @@ namespace Persistance.Context
                 entity.HasKey(x => x.Id);
 
                 entity.Property(x => x.CompanyId).IsRequired();
-                entity.Property(x => x.UserIntegrationUserId).IsRequired();
+                entity.Property(x => x.IntegrationUserId).IsRequired();
                 entity.Property(x => x.UserSocialMediaAccountId).IsRequired();
                 entity.Property(x => x.UserId).IsRequired();
                 entity.Property(x => x.CreatedDate).IsRequired();
                 entity.Property(x => x.UpdatedDate).IsRequired();
 
-                entity.HasIndex(x => new { x.UserIntegrationUserId, x.UserSocialMediaAccountId, x.UserId })
+                entity.HasIndex(x => new { x.IntegrationUserId, x.UserSocialMediaAccountId, x.UserId })
                     .IsUnique()
                     .HasDatabaseName("UQ_UserIntegrationUserSocialMediaAccounts");
 
                 entity.HasIndex(x => x.CompanyId)
                     .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_CompanyId");
 
-                entity.HasIndex(x => x.UserIntegrationUserId)
-                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_UserIntegrationUserId");
+                entity.HasIndex(x => x.IntegrationUserId)
+                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_IntegrationUserId");
 
                 entity.HasIndex(x => x.UserSocialMediaAccountId)
                     .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_UserSocialMediaAccountId");
@@ -459,9 +459,9 @@ namespace Persistance.Context
                     .HasForeignKey(x => x.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasOne(x => x.UserIntegrationUser)
+                entity.HasOne(x => x.IntegrationUser)
                     .WithMany(iu => iu.UserIntegrationUserSocialMediaAccounts)
-                    .HasForeignKey(x => x.UserIntegrationUserId)
+                    .HasForeignKey(x => x.IntegrationUserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(x => x.UserSocialMediaAccount)

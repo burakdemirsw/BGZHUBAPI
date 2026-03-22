@@ -154,21 +154,11 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<IntegrationUserDetailResponse>> GetIntegrationUsersPagedAsync(PaginationRequest request)
         {
-            var query = _integrationUserRepository.GetAll(tracking: false)
+            var query = _integrationUserRepository
+                .GetWhere(x => x.CompanyId == request.CompanyId, tracking: false)
                 .Include(au => au.User)
                 .Include(au => au.Integration)
                 .AsQueryable();
-
-            // Arama filtresi (kullanıcı adı, soyadı, email veya integration açıklaması)
-            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
-            {
-                var searchTerm = request.SearchTerm.ToLowerInvariant();
-                query = query.Where(au =>
-                    (au.User != null && au.User.Name != null && au.User.Name.ToLower().Contains(searchTerm)) ||
-                    (au.User != null && au.User.LastName != null && au.User.LastName.ToLower().Contains(searchTerm)) ||
-                    (au.User != null && au.User.Email != null && au.User.Email.ToLower().Contains(searchTerm)) ||
-                    (au.Integration != null && au.Integration.IntegrationDescription.ToLower().Contains(searchTerm)));
-            }
 
             // Toplam kayıt sayısı
             var totalCount = await query.CountAsync();
@@ -176,15 +166,7 @@ namespace Persistance.Concretes.Services
             // Sıralama
             query = request.SortBy?.ToLowerInvariant() switch
             {
-                "username" => request.SortDescending
-                    ? query.OrderByDescending(au => au.User != null ? au.User.Name : "")
-                    : query.OrderBy(au => au.User != null ? au.User.Name : ""),
-                "email" => request.SortDescending
-                    ? query.OrderByDescending(au => au.User != null ? au.User.Email : "")
-                    : query.OrderBy(au => au.User != null ? au.User.Email : ""),
-                "integration" => request.SortDescending
-                    ? query.OrderByDescending(au => au.Integration != null ? au.Integration.IntegrationDescription : "")
-                    : query.OrderBy(au => au.Integration != null ? au.Integration.IntegrationDescription : ""),
+
                 "createddate" => request.SortDescending
                     ? query.OrderByDescending(au => au.CreatedDate)
                     : query.OrderBy(au => au.CreatedDate),

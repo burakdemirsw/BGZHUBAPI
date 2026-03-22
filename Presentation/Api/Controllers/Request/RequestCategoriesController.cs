@@ -23,7 +23,7 @@ public class RequestCategoriesController : ControllerBase
     /// Talep kategorilerini sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<RequestCategoryResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _requestCategoryService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<RequestCategoryResponse>>.Success(data));
@@ -33,7 +33,7 @@ public class RequestCategoriesController : ControllerBase
     /// Id'ye göre talep kategorisi getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<RequestCategoryResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _requestCategoryService.GetByIdAsync(id);
         return Ok(ApiResponse<RequestCategoryResponse>.Success(data));
@@ -43,7 +43,7 @@ public class RequestCategoriesController : ControllerBase
     /// Yeni talep kategorisi oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateRequestCategoryRequest request)
+    public async Task<ActionResult<ApiResponse<RequestCategoryResponse>>> CreateAsync([FromBody] CreateRequestCategoryRequest request)
     {
         var data = await _requestCategoryService.CreateAsync(request);
         var response = ApiResponse<RequestCategoryResponse>.Created(data);
@@ -54,7 +54,7 @@ public class RequestCategoriesController : ControllerBase
     /// Mevcut talep kategorisini günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRequestCategoryRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateRequestCategoryRequest request)
     {
         await _requestCategoryService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Talep kategorisi başarıyla güncellendi."));
@@ -64,7 +64,7 @@ public class RequestCategoriesController : ControllerBase
     /// Talep kategorisini siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _requestCategoryService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Talep kategorisi başarıyla silindi."));

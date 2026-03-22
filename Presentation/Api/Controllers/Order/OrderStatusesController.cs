@@ -23,7 +23,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<ActionResult<ApiResponse<List<OrderStatusDto>>>> GetAll()
         {
             var items = await _service.GetAllAsync();
             var result = items.Select(x => new OrderStatusDto(
@@ -32,7 +32,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("{id:guid}")]
-        public async Task<IActionResult> GetById(Guid id)
+        public async Task<ActionResult<ApiResponse<OrderStatusDto>>> GetById(Guid id)
         {
             var item = await _service.GetByIdAsync(id);
             if (item == null)
@@ -43,7 +43,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateOrderStatusRequest request)
+        public async Task<ActionResult<ApiResponse<OrderStatusDto>>> Create([FromBody] CreateOrderStatusRequest request)
         {
             var entity = new OrderStatus
             {
@@ -56,7 +56,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost("update/{id:guid}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateOrderStatusRequest request)
+        public async Task<ActionResult<ApiResponse<OrderStatusDto>>> Update(Guid id, [FromBody] UpdateOrderStatusRequest request)
         {
             var entity = await _service.GetByIdAsync(id);
             if (entity == null)
@@ -72,7 +72,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost("delete/{id:guid}")]
-        public async Task<IActionResult> Delete(Guid id)
+        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
         {
             await _service.DeleteAsync(id);
             return Ok(ApiResponse<object>.NoContent("Sipariş durumu başarıyla silindi."));

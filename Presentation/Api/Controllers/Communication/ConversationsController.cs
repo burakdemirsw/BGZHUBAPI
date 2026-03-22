@@ -30,7 +30,7 @@ public class ConversationsController : ControllerBase
     /// (Gelen Mesajlar, Arşivlenenler, Kilitlenenler)
     /// </summary>
     [HttpGet("sidebar")]
-    public async Task<IActionResult> GetSidebarAsync()
+    public async Task<ActionResult<ApiResponse<ConversationSidebarResponse>>> GetSidebarAsync()
     {
         var userId = GetUserIdFromClaims();
         var data = await _conversationService.GetSidebarCountsAsync(userId);
@@ -41,7 +41,7 @@ public class ConversationsController : ControllerBase
     /// Kullanıcının sohbet listesini getirir.
     /// </summary>
     [HttpGet("list")]
-    public async Task<IActionResult> GetConversationListAsync([FromQuery] GetConversationsRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationListResponse>>> GetConversationListAsync([FromQuery] GetConversationsRequest request)
     {
         var userId = GetUserIdFromClaims();
         var data = await _conversationService.GetUserConversationsAsync(userId, request);
@@ -52,7 +52,7 @@ public class ConversationsController : ControllerBase
     /// Conversation'a ait mesajları getirir.
     /// </summary>
     [HttpGet("{conversationId:guid}/messages")]
-    public async Task<IActionResult> GetConversationMessagesAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> GetConversationMessagesAsync(Guid conversationId)
     {
         var userId = GetUserIdFromClaims();
         var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
@@ -67,7 +67,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmaları sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<ConversationResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _conversationService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationResponse>>.Success(data));
@@ -77,7 +77,7 @@ public class ConversationsController : ControllerBase
     /// Id'ye göre konuşma getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<ConversationResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _conversationService.GetByIdAsync(id);
         return Ok(ApiResponse<ConversationResponse>.Success(data));
@@ -87,7 +87,7 @@ public class ConversationsController : ControllerBase
     /// Sosyal medya hesabına ait konuşmaları getirir.
     /// </summary>
     [HttpGet("by-social-media-account/{socialMediaAccountId:guid}")]
-    public async Task<IActionResult> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId)
+    public async Task<ActionResult<ApiResponse<List<ConversationResponse>>>> GetBySocialMediaAccountIdAsync(Guid socialMediaAccountId)
     {
         var data = await _conversationService.GetBySocialMediaAccountIdAsync(socialMediaAccountId);
         return Ok(ApiResponse<List<ConversationResponse>>.Success(data));
@@ -97,7 +97,7 @@ public class ConversationsController : ControllerBase
     /// Yeni konuşma oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateConversationRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationResponse>>> CreateAsync([FromBody] CreateConversationRequest request)
     {
         var data = await _conversationService.CreateAsync(request);
         var response = ApiResponse<ConversationResponse>.Created(data);
@@ -108,7 +108,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateConversationRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateConversationRequest request)
     {
         await _conversationService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Konuşma başarıyla güncellendi."));
@@ -118,7 +118,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _conversationService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma başarıyla silindi."));
@@ -128,7 +128,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı arşivler.
     /// </summary>
     [HttpPost("{id:guid}/archive")]
-    public async Task<IActionResult> ArchiveAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> ArchiveAsync(Guid id)
     {
         await _conversationService.ArchiveAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma arşivlendi."));
@@ -138,7 +138,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı arşivden çıkarır.
     /// </summary>
     [HttpPost("{id:guid}/unarchive")]
-    public async Task<IActionResult> UnarchiveAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> UnarchiveAsync(Guid id)
     {
         await _conversationService.UnarchiveAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma arşivden çıkarıldı."));
@@ -148,7 +148,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı engeller.
     /// </summary>
     [HttpPost("{id:guid}/block")]
-    public async Task<IActionResult> BlockAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> BlockAsync(Guid id)
     {
         await _conversationService.BlockAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma engellendi."));
@@ -158,7 +158,7 @@ public class ConversationsController : ControllerBase
     /// Konuşma engelini kaldırır.
     /// </summary>
     [HttpPost("{id:guid}/unblock")]
-    public async Task<IActionResult> UnblockAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> UnblockAsync(Guid id)
     {
         await _conversationService.UnblockAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma engeli kaldırıldı."));

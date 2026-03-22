@@ -239,6 +239,7 @@ namespace Persistance.Concretes.Services
         private static UserSocialMediaAccountResponse MapToUserAccountResponse(UserSocialMediaAccount u)
         {
             return new UserSocialMediaAccountResponse(u.Id, u.UserId, u.SocialMediaAccountId,
+                u.SocialMediaAccount?.Name, u.SocialMediaAccount?.PhotoUrl,
                 u.IsBlocked, u.CreatedDate, u.UpdatedDate);
         }
 
@@ -248,7 +249,9 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<UserSocialMediaAccountResponse>> GetUserAccountsPagedAsync(PaginationRequest request)
         {
-            var query = _userAccountRepository.GetAll(tracking: false).AsQueryable();
+            var query = _userAccountRepository.GetAll(tracking: false)
+                .Include(u => u.SocialMediaAccount)
+                .AsQueryable();
 
             var totalCount = await query.CountAsync();
 

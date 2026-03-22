@@ -22,7 +22,7 @@ public class UserCompaniesController : ControllerBase
     /// Tüm şirketleri getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<ActionResult<ApiResponse<List<UserCompanyResponse>>>> GetAllAsync()
     {
         var data = await _userCompanyService.GetAllAsync();
         return Ok(ApiResponse<List<UserCompanyResponse>>.Success(data));
@@ -32,7 +32,7 @@ public class UserCompaniesController : ControllerBase
     /// Id'ye göre şirket getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<UserCompanyResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _userCompanyService.GetByIdAsync(id);
         return Ok(ApiResponse<UserCompanyResponse>.Success(data));
@@ -42,7 +42,7 @@ public class UserCompaniesController : ControllerBase
     /// Kullanıcıya ait şirketleri getirir.
     /// </summary>
     [HttpGet("user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<UserCompanyResponse>>>> GetByUserIdAsync(Guid userId)
     {
         var data = await _userCompanyService.GetByUserIdAsync(userId);
         return Ok(ApiResponse<List<UserCompanyResponse>>.Success(data));
@@ -52,7 +52,7 @@ public class UserCompaniesController : ControllerBase
     /// Yeni şirket oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateUserCompanyRequest request)
+    public async Task<ActionResult<ApiResponse<UserCompanyResponse>>> CreateAsync([FromBody] CreateUserCompanyRequest request)
     {
         var data = await _userCompanyService.CreateAsync(request);
         var response = ApiResponse<UserCompanyResponse>.Created(data);
@@ -63,7 +63,7 @@ public class UserCompaniesController : ControllerBase
     /// Mevcut şirketi günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserCompanyRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateUserCompanyRequest request)
     {
         await _userCompanyService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Şirket başarıyla güncellendi."));
@@ -73,7 +73,7 @@ public class UserCompaniesController : ControllerBase
     /// Şirketi siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _userCompanyService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Şirket başarıyla silindi."));

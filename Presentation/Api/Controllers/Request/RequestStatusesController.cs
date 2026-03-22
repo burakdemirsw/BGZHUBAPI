@@ -20,21 +20,21 @@ public class RequestStatusesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<RequestStatusResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _requestStatusService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<RequestStatusResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<RequestStatusResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _requestStatusService.GetByIdAsync(id);
         return Ok(ApiResponse<RequestStatusResponse>.Success(data));
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateRequestStatusRequest request)
+    public async Task<ActionResult<ApiResponse<RequestStatusResponse>>> CreateAsync([FromBody] CreateRequestStatusRequest request)
     {
         var data = await _requestStatusService.CreateAsync(request);
         var response = ApiResponse<RequestStatusResponse>.Created(data);
@@ -42,14 +42,14 @@ public class RequestStatusesController : ControllerBase
     }
 
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateRequestStatusRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateRequestStatusRequest request)
     {
         await _requestStatusService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Talep durumu başarıyla güncellendi."));
     }
 
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _requestStatusService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Talep durumu başarıyla silindi."));

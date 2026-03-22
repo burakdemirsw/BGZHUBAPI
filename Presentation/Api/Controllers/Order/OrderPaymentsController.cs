@@ -23,7 +23,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<ActionResult<ApiResponse<List<OrderPaymentDto>>>> GetAll()
         {
             var items = await _service.GetAllAsync();
             var result = items.Select(MapToDto).ToList();
@@ -31,7 +31,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("{id:guid}")]
-        public async Task<IActionResult> GetById(Guid id)
+        public async Task<ActionResult<ApiResponse<OrderPaymentDto>>> GetById(Guid id)
         {
             var item = await _service.GetByIdAsync(id);
             if (item == null)
@@ -41,7 +41,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("order/{orderId:guid}")]
-        public async Task<IActionResult> GetByOrderId(Guid orderId)
+        public async Task<ActionResult<ApiResponse<List<OrderPaymentDto>>>> GetByOrderId(Guid orderId)
         {
             var items = await _service.GetByOrderIdAsync(orderId);
             var result = items.Select(MapToDto).ToList();
@@ -49,7 +49,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateOrderPaymentRequest request)
+        public async Task<ActionResult<ApiResponse<OrderPaymentDto>>> Create([FromBody] CreateOrderPaymentRequest request)
         {
             var entity = new OrderPayment
             {
@@ -68,7 +68,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost("update/{id:guid}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateOrderPaymentRequest request)
+        public async Task<ActionResult<ApiResponse<OrderPaymentDto>>> Update(Guid id, [FromBody] UpdateOrderPaymentRequest request)
         {
             var entity = await _service.GetByIdAsync(id);
             if (entity == null)
@@ -85,7 +85,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost("delete/{id:guid}")]
-        public async Task<IActionResult> Delete(Guid id)
+        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
         {
             await _service.DeleteAsync(id);
             return Ok(ApiResponse<object>.NoContent("Ödeme başarıyla silindi."));

@@ -23,7 +23,7 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// Kayıtları sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
@@ -33,7 +33,7 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// Id'ye göre kayıt getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<UserIntegrationUserSocialMediaAccountResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _service.GetByIdAsync(id);
         return Ok(ApiResponse<UserIntegrationUserSocialMediaAccountResponse>.Success(data));
@@ -42,10 +42,10 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// <summary>
     /// IntegrationUser Id'sine göre kayıtları getirir.
     /// </summary>
-    [HttpGet("by-integration-user/{userIntegrationUserId:guid}")]
-    public async Task<IActionResult> GetByUserIntegrationUserIdAsync(Guid userIntegrationUserId)
+    [HttpGet("by-integration-user/{integrationUserId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>>> GetByIntegrationUserIdAsync(Guid integrationUserId)
     {
-        var data = await _service.GetByUserIntegrationUserIdAsync(userIntegrationUserId);
+        var data = await _service.GetByIntegrationUserIdAsync(integrationUserId);
         return Ok(ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
     }
 
@@ -53,7 +53,7 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// UserSocialMediaAccount Id'sine göre kayıtları getirir.
     /// </summary>
     [HttpGet("by-social-media-account/{userSocialMediaAccountId:guid}")]
-    public async Task<IActionResult> GetByUserSocialMediaAccountIdAsync(Guid userSocialMediaAccountId)
+    public async Task<ActionResult<ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>>> GetByUserSocialMediaAccountIdAsync(Guid userSocialMediaAccountId)
     {
         var data = await _service.GetByUserSocialMediaAccountIdAsync(userSocialMediaAccountId);
         return Ok(ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
@@ -63,7 +63,7 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// Kullanıcı Id'sine göre kayıtları getirir.
     /// </summary>
     [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>>> GetByUserIdAsync(Guid userId)
     {
         var data = await _service.GetByUserIdAsync(userId);
         return Ok(ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
@@ -73,17 +73,17 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// Şirket Id'sine göre kayıtları getirir.
     /// </summary>
     [HttpGet("by-company/{companyId:guid}")]
-    public async Task<IActionResult> GetByCompanyIdAsync(Guid companyId)
+    public async Task<ActionResult<ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromQuery] PaginationRequest request)
     {
-        var data = await _service.GetByCompanyIdAsync(companyId);
-        return Ok(ApiResponse<List<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
+        var data = await _service.GetByCompanyIdAsync(companyId, request);
+        return Ok(ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
     }
 
     /// <summary>
     /// Yeni kayıt oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateUserIntegrationUserSocialMediaAccountRequest request)
+    public async Task<ActionResult<ApiResponse<UserIntegrationUserSocialMediaAccountResponse>>> CreateAsync([FromBody] CreateUserIntegrationUserSocialMediaAccountRequest request)
     {
         var data = await _service.CreateAsync(request);
         return Ok(ApiResponse<UserIntegrationUserSocialMediaAccountResponse>.Created(data));
@@ -93,7 +93,7 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// Mevcut kaydı günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserIntegrationUserSocialMediaAccountRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateUserIntegrationUserSocialMediaAccountRequest request)
     {
         await _service.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Kayıt başarıyla güncellendi."));
@@ -103,7 +103,7 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// Kaydı siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Kayıt başarıyla silindi."));

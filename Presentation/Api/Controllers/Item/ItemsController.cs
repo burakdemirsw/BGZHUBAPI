@@ -22,7 +22,7 @@ public class ItemsController : ControllerBase
     /// Tüm ürünleri getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<ActionResult<ApiResponse<List<ItemResponse>>>> GetAllAsync()
     {
         var data = await _itemService.GetAllAsync();
         return Ok(ApiResponse<List<ItemResponse>>.Success(data));
@@ -32,7 +32,7 @@ public class ItemsController : ControllerBase
     /// Id'ye göre ürün getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<ItemResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _itemService.GetByIdAsync(id);
         return Ok(ApiResponse<ItemResponse>.Success(data));
@@ -42,7 +42,7 @@ public class ItemsController : ControllerBase
     /// Yeni ürün oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateItemRequest request)
+    public async Task<ActionResult<ApiResponse<ItemResponse>>> CreateAsync([FromBody] CreateItemRequest request)
     {
         var data = await _itemService.CreateAsync(request);
         var response = ApiResponse<ItemResponse>.Created(data);
@@ -53,7 +53,7 @@ public class ItemsController : ControllerBase
     /// Mevcut ürünü günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateItemRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateItemRequest request)
     {
         await _itemService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Ürün başarıyla güncellendi."));
@@ -63,7 +63,7 @@ public class ItemsController : ControllerBase
     /// Ürünü siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _itemService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Ürün başarıyla silindi."));

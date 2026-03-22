@@ -7,12 +7,12 @@ namespace Application.DTOs.Common;
 /// Sayfalama için istek parametreleri.
 /// </summary>
 public record PaginationRequest(
+    Guid CompanyId,
     int PageNumber = 1,
     int PageSize = 20,
     string? SearchTerm = null,
     string? SortBy = null,
-    bool SortDescending = false,
-    Guid? CompanyId = null);
+    bool SortDescending = false);
 
 /// <summary>
 /// Sayfalanmış sonuç wrapper'ı.

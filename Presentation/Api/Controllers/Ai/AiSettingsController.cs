@@ -20,36 +20,36 @@ public class AiSettingsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<AiSettingResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _aiSettingService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<AiSettingResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<AiSettingResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _aiSettingService.GetByIdAsync(id);
         return Ok(ApiResponse<AiSettingResponse>.Success(data));
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateAiSettingRequest request)
+    public async Task<ActionResult<ApiResponse<AiSettingResponse>>> CreateAsync([FromBody] CreateAiSettingRequest request)
     {
         var data = await _aiSettingService.CreateAsync(request);
         var response = ApiResponse<AiSettingResponse>.Created(data);
         return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
     }
 
-    [HttpPost("{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateAiSettingRequest request)
+    [HttpPost("update/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateAiSettingRequest request)
     {
         await _aiSettingService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("AI ayarı başarıyla güncellendi."));
     }
 
-    [HttpGet("{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    [HttpPost("delete/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _aiSettingService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("AI ayarı başarıyla silindi."));

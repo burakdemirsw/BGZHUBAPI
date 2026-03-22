@@ -22,7 +22,7 @@ public class MailSettingsController : ControllerBase
     /// Tüm mail ayarlarını getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync()
+    public async Task<ActionResult<ApiResponse<List<MailSettingResponse>>>> GetAllAsync()
     {
         var data = await _mailSettingService.GetAllAsync();
         return Ok(ApiResponse<List<MailSettingResponse>>.Success(data));
@@ -32,7 +32,7 @@ public class MailSettingsController : ControllerBase
     /// Id'ye göre mail ayarı getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<MailSettingResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _mailSettingService.GetByIdAsync(id);
         return Ok(ApiResponse<MailSettingResponse>.Success(data));
@@ -42,7 +42,7 @@ public class MailSettingsController : ControllerBase
     /// Yeni mail ayarı oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateMailSettingRequest request)
+    public async Task<ActionResult<ApiResponse<MailSettingResponse>>> CreateAsync([FromBody] CreateMailSettingRequest request)
     {
         var data = await _mailSettingService.CreateAsync(request);
         var response = ApiResponse<MailSettingResponse>.Created(data);
@@ -53,7 +53,7 @@ public class MailSettingsController : ControllerBase
     /// Mevcut mail ayarını günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateMailSettingRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateMailSettingRequest request)
     {
         await _mailSettingService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Mail ayarı başarıyla güncellendi."));
@@ -63,7 +63,7 @@ public class MailSettingsController : ControllerBase
     /// Mail ayarını siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _mailSettingService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Mail ayarı başarıyla silindi."));
@@ -73,7 +73,7 @@ public class MailSettingsController : ControllerBase
     /// Belirtilen mail ayarı üzerinden mail gönderir.
     /// </summary>
     [HttpPost("send")]
-    public async Task<IActionResult> SendMailAsync([FromBody] SendMailRequest request)
+    public async Task<ActionResult<ApiResponse<SendMailResponse>>> SendMailAsync([FromBody] SendMailRequest request)
     {
         var data = await _mailSettingService.SendMailAsync(request);
         return Ok(ApiResponse<SendMailResponse>.Success(data));

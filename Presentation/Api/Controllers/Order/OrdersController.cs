@@ -26,7 +26,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<ActionResult<ApiResponse<List<OrderListDto>>>> GetAll()
         {
             var items = await _orderService.GetAllAsync();
             var result = items.Select(MapToListDto).ToList();
@@ -34,7 +34,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("{id:guid}")]
-        public async Task<IActionResult> GetById(Guid id)
+        public async Task<ActionResult<ApiResponse<OrderDto>>> GetById(Guid id)
         {
             var item = await _orderService.GetByIdAsync(id);
             if (item == null)
@@ -44,7 +44,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("integration-user/{integrationUserId:guid}")]
-        public async Task<IActionResult> GetByIntegrationUserId(Guid integrationUserId)
+        public async Task<ActionResult<ApiResponse<List<OrderListDto>>>> GetByIntegrationUserId(Guid integrationUserId)
         {
             var items = await _orderService.GetByIntegrationUserIdAsync(integrationUserId);
             var result = items.Select(MapToListDto).ToList();
@@ -52,7 +52,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("company/{companyId:guid}")]
-        public async Task<IActionResult> GetByCompanyId(Guid companyId)
+        public async Task<ActionResult<ApiResponse<List<OrderListDto>>>> GetByCompanyId(Guid companyId)
         {
             var items = await _orderService.GetByCompanyIdAsync(companyId);
             var result = items.Select(MapToListDto).ToList();
@@ -64,14 +64,14 @@ namespace Api.Controllers.Business
         /// Müşteri bilgileri dahildir.
         /// </summary>
         [HttpGet("company/{companyId:guid}/paged")]
-        public async Task<IActionResult> GetByCompanyIdPaged(Guid companyId, [FromQuery] OrderFilterRequest filter)
+        public async Task<ActionResult<ApiResponse<Application.DTOs.Common.PagedResult<OrderWithCustomerResponse>>>> GetByCompanyIdPaged(Guid companyId, [FromQuery] OrderFilterRequest filter)
         {
             var data = await _orderService.GetByCompanyIdPagedAsync(companyId, filter);
             return Ok(ApiResponse<Application.DTOs.Common.PagedResult<OrderWithCustomerResponse>>.Success(data));
         }
 
         [HttpGet("user/{userId:guid}")]
-        public async Task<IActionResult> GetByUserId(Guid userId)
+        public async Task<ActionResult<ApiResponse<List<OrderListDto>>>> GetByUserId(Guid userId)
         {
             var items = await _orderService.GetByUserIdAsync(userId);
             var result = items.Select(MapToListDto).ToList();
@@ -79,7 +79,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("customer/{customerId:guid}")]
-        public async Task<IActionResult> GetByCustomerId(Guid customerId)
+        public async Task<ActionResult<ApiResponse<List<OrderListDto>>>> GetByCustomerId(Guid customerId)
         {
             var items = await _orderService.GetByCustomerIdAsync(customerId);
             var result = items.Select(MapToListDto).ToList();
@@ -87,7 +87,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpGet("status/{statusId:guid}")]
-        public async Task<IActionResult> GetByStatus(Guid statusId)
+        public async Task<ActionResult<ApiResponse<List<OrderListDto>>>> GetByStatus(Guid statusId)
         {
             var items = await _orderService.GetByStatusAsync(statusId);
             var result = items.Select(MapToListDto).ToList();
@@ -95,7 +95,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateOrderRequest request)
+        public async Task<ActionResult<ApiResponse<OrderDto>>> Create([FromBody] CreateOrderRequest request)
         {
             var order = new Order
             {
@@ -140,7 +140,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost("update/{id:guid}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateOrderRequest request)
+        public async Task<ActionResult<ApiResponse<OrderDto>>> Update(Guid id, [FromBody] UpdateOrderRequest request)
         {
             var entity = await _orderService.GetByIdAsync(id);
             if (entity == null)
@@ -160,7 +160,7 @@ namespace Api.Controllers.Business
         }
 
         [HttpPost("delete/{id:guid}")]
-        public async Task<IActionResult> Delete(Guid id)
+        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
         {
             await _orderService.DeleteAsync(id);
             return Ok(ApiResponse<object>.NoContent("Sipariş başarıyla silindi."));

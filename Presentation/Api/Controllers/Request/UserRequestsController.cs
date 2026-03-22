@@ -24,7 +24,7 @@ public class UserRequestsController : ControllerBase
     /// Talepleri sayfalanmış olarak getirir.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPaged([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<UserRequestResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
         var data = await _userRequestService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<UserRequestResponse>>.Success(data));
@@ -34,7 +34,7 @@ public class UserRequestsController : ControllerBase
     /// Id'ye göre talep getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<UserRequestResponse>>> GetByIdAsync(Guid id)
     {
         var data = await _userRequestService.GetByIdAsync(id);
         return Ok(ApiResponse<UserRequestResponse>.Success(data));
@@ -44,7 +44,7 @@ public class UserRequestsController : ControllerBase
     /// Kullanıcıya ait tüm talepleri getirir.
     /// </summary>
     [HttpGet("by-user/{userId:guid}")]
-    public async Task<IActionResult> GetByUserIdAsync(Guid userId)
+    public async Task<ActionResult<ApiResponse<List<UserRequestResponse>>>> GetByUserIdAsync(Guid userId)
     {
         var data = await _userRequestService.GetByUserIdAsync(userId);
         return Ok(ApiResponse<List<UserRequestResponse>>.Success(data));
@@ -54,7 +54,7 @@ public class UserRequestsController : ControllerBase
     /// Atanmış kullanıcıya ait tüm talepleri getirir.
     /// </summary>
     [HttpGet("by-assigned-user/{assignedUserId:guid}")]
-    public async Task<IActionResult> GetByAssignedUserIdAsync(Guid assignedUserId)
+    public async Task<ActionResult<ApiResponse<List<UserRequestResponse>>>> GetByAssignedUserIdAsync(Guid assignedUserId)
     {
         var data = await _userRequestService.GetByAssignedUserIdAsync(assignedUserId);
         return Ok(ApiResponse<List<UserRequestResponse>>.Success(data));
@@ -64,7 +64,7 @@ public class UserRequestsController : ControllerBase
     /// Duruma göre talepleri getirir.
     /// </summary>
     [HttpGet("by-status/{statusId:guid}")]
-    public async Task<IActionResult> GetByStatusIdAsync(Guid statusId)
+    public async Task<ActionResult<ApiResponse<List<UserRequestResponse>>>> GetByStatusIdAsync(Guid statusId)
     {
         var data = await _userRequestService.GetByStatusIdAsync(statusId);
         return Ok(ApiResponse<List<UserRequestResponse>>.Success(data));
@@ -74,7 +74,7 @@ public class UserRequestsController : ControllerBase
     /// Yeni talep oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateAsync([FromBody] CreateUserRequestRequest request)
+    public async Task<ActionResult<ApiResponse<UserRequestResponse>>> CreateAsync([FromBody] CreateUserRequestRequest request)
     {
         var data = await _userRequestService.CreateAsync(request);
         var response = ApiResponse<UserRequestResponse>.Created(data);
@@ -85,7 +85,7 @@ public class UserRequestsController : ControllerBase
     /// Mevcut talebi günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateUserRequestRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateUserRequestRequest request)
     {
         await _userRequestService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Talep başarıyla güncellendi."));
@@ -95,7 +95,7 @@ public class UserRequestsController : ControllerBase
     /// Talebi kapatır.
     /// </summary>
     [HttpPost("close/{id:guid}")]
-    public async Task<IActionResult> CloseRequestAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> CloseRequestAsync(Guid id)
     {
         await _userRequestService.CloseRequestAsync(id);
         return Ok(ApiResponse<object>.NoContent("Talep başarıyla kapatıldı."));
@@ -105,7 +105,7 @@ public class UserRequestsController : ControllerBase
     /// Talebi siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _userRequestService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Talep başarıyla silindi."));
@@ -119,7 +119,7 @@ public class UserRequestsController : ControllerBase
     /// Talebe ait tüm mesajları getirir.
     /// </summary>
     [HttpGet("{requestId:guid}/messages")]
-    public async Task<IActionResult> GetMessagesByRequestIdAsync(Guid requestId)
+    public async Task<ActionResult<ApiResponse<List<UserRequestMessageResponse>>>> GetMessagesByRequestIdAsync(Guid requestId)
     {
         var data = await _userRequestService.GetMessagesByRequestIdAsync(requestId);
         return Ok(ApiResponse<List<UserRequestMessageResponse>>.Success(data));
@@ -129,7 +129,7 @@ public class UserRequestsController : ControllerBase
     /// Talebe yeni mesaj ekler.
     /// </summary>
     [HttpPost("messages")]
-    public async Task<IActionResult> AddMessageAsync([FromBody] CreateUserRequestMessageRequest request)
+    public async Task<ActionResult<ApiResponse<UserRequestMessageResponse>>> AddMessageAsync([FromBody] CreateUserRequestMessageRequest request)
     {
         var data = await _userRequestService.AddMessageAsync(request);
         return Ok(ApiResponse<UserRequestMessageResponse>.Created(data));

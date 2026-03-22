@@ -24,28 +24,28 @@ public class TeamsController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet]
-    public async Task<IActionResult> GetPagedTeamsAsync([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<TeamResponse>>>> GetPagedTeamsAsync([FromQuery] PaginationRequest request)
     {
         var data = await _teamService.GetPagedTeamsAsync(request);
         return Ok(ApiResponse<PagedResult<TeamResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetTeamByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<TeamResponse>>> GetTeamByIdAsync(Guid id)
     {
         var data = await _teamService.GetTeamByIdAsync(id);
         return Ok(ApiResponse<TeamResponse>.Success(data));
     }
 
     [HttpGet("by-creator/{creatorId:guid}")]
-    public async Task<IActionResult> GetTeamsByCreatorIdAsync(Guid creatorId)
+    public async Task<ActionResult<ApiResponse<List<TeamResponse>>>> GetTeamsByCreatorIdAsync(Guid creatorId)
     {
         var data = await _teamService.GetTeamsByCreatorIdAsync(creatorId);
         return Ok(ApiResponse<List<TeamResponse>>.Success(data));
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateTeamAsync([FromBody] CreateTeamRequest request)
+    public async Task<ActionResult<ApiResponse<TeamResponse>>> CreateTeamAsync([FromBody] CreateTeamRequest request)
     {
         var data = await _teamService.CreateTeamAsync(request);
         var response = ApiResponse<TeamResponse>.Created(data);
@@ -53,14 +53,14 @@ public class TeamsController : ControllerBase
     }
 
     [HttpPost("update/{id:guid}")]
-    public async Task<IActionResult> UpdateTeamAsync(Guid id, [FromBody] UpdateTeamRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateTeamAsync(Guid id, [FromBody] UpdateTeamRequest request)
     {
         await _teamService.UpdateTeamAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Takım başarıyla güncellendi."));
     }
 
     [HttpPost("delete/{id:guid}")]
-    public async Task<IActionResult> DeleteTeamAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteTeamAsync(Guid id)
     {
         await _teamService.DeleteTeamAsync(id);
         return Ok(ApiResponse<object>.NoContent("Takım başarıyla silindi."));
@@ -71,35 +71,35 @@ public class TeamsController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("invitations")]
-    public async Task<IActionResult> GetPagedTeamInvitationsAsync([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<TeamInvitationResponse>>>> GetPagedTeamInvitationsAsync([FromQuery] PaginationRequest request)
     {
         var data = await _teamService.GetPagedTeamInvitationsAsync(request);
         return Ok(ApiResponse<PagedResult<TeamInvitationResponse>>.Success(data));
     }
 
     [HttpGet("invitations/{id:guid}")]
-    public async Task<IActionResult> GetTeamInvitationByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<TeamInvitationResponse>>> GetTeamInvitationByIdAsync(Guid id)
     {
         var data = await _teamService.GetTeamInvitationByIdAsync(id);
         return Ok(ApiResponse<TeamInvitationResponse>.Success(data));
     }
 
     [HttpGet("{teamId:guid}/invitations")]
-    public async Task<IActionResult> GetTeamInvitationsByTeamIdAsync(Guid teamId)
+    public async Task<ActionResult<ApiResponse<List<TeamInvitationResponse>>>> GetTeamInvitationsByTeamIdAsync(Guid teamId)
     {
         var data = await _teamService.GetTeamInvitationsByTeamIdAsync(teamId);
         return Ok(ApiResponse<List<TeamInvitationResponse>>.Success(data));
     }
 
     [HttpGet("invitations/by-invited-user/{invitedUserId:guid}")]
-    public async Task<IActionResult> GetTeamInvitationsByInvitedUserIdAsync(Guid invitedUserId)
+    public async Task<ActionResult<ApiResponse<List<TeamInvitationResponse>>>> GetTeamInvitationsByInvitedUserIdAsync(Guid invitedUserId)
     {
         var data = await _teamService.GetTeamInvitationsByInvitedUserIdAsync(invitedUserId);
         return Ok(ApiResponse<List<TeamInvitationResponse>>.Success(data));
     }
 
     [HttpPost("invitations")]
-    public async Task<IActionResult> CreateTeamInvitationAsync([FromBody] CreateTeamInvitationRequest request)
+    public async Task<ActionResult<ApiResponse<TeamInvitationResponse>>> CreateTeamInvitationAsync([FromBody] CreateTeamInvitationRequest request)
     {
         var data = await _teamService.CreateTeamInvitationAsync(request);
         var response = ApiResponse<TeamInvitationResponse>.Created(data);
@@ -107,14 +107,14 @@ public class TeamsController : ControllerBase
     }
 
     [HttpPost("update/invitations/{id:guid}")]
-    public async Task<IActionResult> UpdateTeamInvitationAsync(Guid id, [FromBody] UpdateTeamInvitationRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateTeamInvitationAsync(Guid id, [FromBody] UpdateTeamInvitationRequest request)
     {
         await _teamService.UpdateTeamInvitationAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Davet başarıyla güncellendi."));
     }
 
     [HttpPost("delete/invitations/{id:guid}")]
-    public async Task<IActionResult> DeleteTeamInvitationAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteTeamInvitationAsync(Guid id)
     {
         await _teamService.DeleteTeamInvitationAsync(id);
         return Ok(ApiResponse<object>.NoContent("Davet başarıyla silindi."));
@@ -125,28 +125,28 @@ public class TeamsController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("settings")]
-    public async Task<IActionResult> GetPagedTeamSettingsAsync([FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<TeamSettingResponse>>>> GetPagedTeamSettingsAsync([FromQuery] PaginationRequest request)
     {
         var data = await _teamService.GetPagedTeamSettingsAsync(request);
         return Ok(ApiResponse<PagedResult<TeamSettingResponse>>.Success(data));
     }
 
     [HttpGet("settings/{id:guid}")]
-    public async Task<IActionResult> GetTeamSettingByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<TeamSettingResponse>>> GetTeamSettingByIdAsync(Guid id)
     {
         var data = await _teamService.GetTeamSettingByIdAsync(id);
         return Ok(ApiResponse<TeamSettingResponse>.Success(data));
     }
 
     [HttpGet("{teamId:guid}/settings")]
-    public async Task<IActionResult> GetTeamSettingsByTeamIdAsync(Guid teamId)
+    public async Task<ActionResult<ApiResponse<List<TeamSettingResponse>>>> GetTeamSettingsByTeamIdAsync(Guid teamId)
     {
         var data = await _teamService.GetTeamSettingsByTeamIdAsync(teamId);
         return Ok(ApiResponse<List<TeamSettingResponse>>.Success(data));
     }
 
     [HttpPost("settings")]
-    public async Task<IActionResult> CreateTeamSettingAsync([FromBody] CreateTeamSettingRequest request)
+    public async Task<ActionResult<ApiResponse<TeamSettingResponse>>> CreateTeamSettingAsync([FromBody] CreateTeamSettingRequest request)
     {
         var data = await _teamService.CreateTeamSettingAsync(request);
         var response = ApiResponse<TeamSettingResponse>.Created(data);
@@ -154,14 +154,14 @@ public class TeamsController : ControllerBase
     }
 
     [HttpPost("update/settings/{id:guid}")]
-    public async Task<IActionResult> UpdateTeamSettingAsync(Guid id, [FromBody] UpdateTeamSettingRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateTeamSettingAsync(Guid id, [FromBody] UpdateTeamSettingRequest request)
     {
         await _teamService.UpdateTeamSettingAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Takım ayarı başarıyla güncellendi."));
     }
 
     [HttpPost("delete/settings/{id:guid}")]
-    public async Task<IActionResult> DeleteTeamSettingAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteTeamSettingAsync(Guid id)
     {
         await _teamService.DeleteTeamSettingAsync(id);
         return Ok(ApiResponse<object>.NoContent("Takım ayarı başarıyla silindi."));

@@ -33,7 +33,7 @@ public class TicimaxController : ControllerBase
     /// <param name="request">Ticimax müşteri kaydetme isteği</param>
     /// <returns>Ticimax müşteri ID ve adres ID</returns>
     [HttpPost("customers")]
-    public async Task<IActionResult> SaveCustomerAsync([FromBody] SaveCustomerToTicimaxRequest request)
+    public async Task<ActionResult<ApiResponse<TicimaxSaveCustomerResult>>> SaveCustomerAsync([FromBody] SaveCustomerToTicimaxRequest request)
     {
         var result = await _ticimaxCustomerService.SaveCustomerToTicimaxAsync(
             request.IntegrationUserId,
@@ -52,7 +52,7 @@ public class TicimaxController : ControllerBase
     /// <param name="request">Ticimax sipariş kaydetme isteği</param>
     /// <returns>Ticimax sipariş ID ve sipariş numarası</returns>
     [HttpPost("orders")]
-    public async Task<IActionResult> SaveOrderAsync([FromBody] SaveOrderToTicimaxControllerRequest request)
+    public async Task<ActionResult<ApiResponse<TicimaxSaveOrderResult>>> SaveOrderAsync([FromBody] SaveOrderToTicimaxControllerRequest request)
     {
         var result = await _ticimaxOrderService.SaveOrderToTicimaxAsync(
             request.IntegrationUserId,
