@@ -36,7 +36,7 @@ namespace Persistance.Concretes.Services
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
-                query = query.Where(k => k.Prop.ToLower().Contains(searchTerm));
+                query = query.Where(k => k.Prop.ToLower().Contains(searchTerm) || k.Value.ToLower().Contains(searchTerm));
             }
 
             var totalCount = await query.CountAsync();
@@ -74,12 +74,23 @@ namespace Persistance.Concretes.Services
             return items.Select(k => MapToKnowledgeResponse(k)).ToList();
         }
 
+        public async Task<List<AiKnowledgeResponse>> GetKnowledgeByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _knowledgeRepository
+                .GetWhere(k => k.CompanyId == companyId, tracking: false)
+                .OrderByDescending(k => k.CreatedDate)
+                .ToListAsync();
+            return items.Select(k => MapToKnowledgeResponse(k)).ToList();
+        }
+
         public async Task<AiKnowledgeResponse> CreateKnowledgeAsync(CreateAiKnowledgeRequest request)
         {
             var knowledge = new AiKnowledge
             {
                 Id = Guid.NewGuid(),
-                AiAssistantId = request.AssistantId,
+                CompanyId = request.CompanyId,
+                UserId = request.UserId,
+                AiAssistantId = request.AiAssistantId,
                 Prop = request.Prop,
                 Value = request.Value,
                 CreatedDate = DateTime.UtcNow,
@@ -98,7 +109,9 @@ namespace Persistance.Concretes.Services
             if (knowledge is null)
                 throw AppErrors.AiKnowledgeNotFound;
 
-            knowledge.AiAssistantId = request.AssistantId;
+            knowledge.CompanyId = request.CompanyId;
+            knowledge.UserId = request.UserId;
+            knowledge.AiAssistantId = request.AiAssistantId;
             knowledge.Prop = request.Prop;
             knowledge.Value = request.Value;
             knowledge.UpdatedDate = DateTime.UtcNow;
@@ -227,7 +240,7 @@ namespace Persistance.Concretes.Services
 
         private static AiKnowledgeResponse MapToKnowledgeResponse(AiKnowledge k)
         {
-            return new AiKnowledgeResponse(k.Id, k.AiAssistantId, k.Prop, k.Value, k.CreatedDate, k.UpdatedDate);
+            return new AiKnowledgeResponse(k.Id, k.CompanyId, k.UserId, k.AiAssistantId, k.Prop, k.Value, k.CreatedDate, k.UpdatedDate);
         }
 
         private static AiMessageResponse MapToMessageResponse(AiMessage m)

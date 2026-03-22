@@ -244,7 +244,6 @@ namespace Persistance.Context
             modelBuilder.Entity<UserSocialMediaAccountProperty>().ToTable("UserSocialMediaAccountsProperties");
             modelBuilder.Entity<Message>().ToTable("Messages");
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
-            modelBuilder.Entity<AiKnowledge>().ToTable("AiKnowledge");
             modelBuilder.Entity<AiMessage>().ToTable("AiMessages");
             modelBuilder.Entity<AiModel>().ToTable("AiModels");
             modelBuilder.Entity<AiProvider>().ToTable("AiProviders");
@@ -846,12 +845,41 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
-            // AiKnowledge -> AiAssistant
-            modelBuilder.Entity<AiKnowledge>()
-                .HasOne(k => k.Assistant)
-                .WithMany(a => a.AiKnowledges)
-                .HasForeignKey(k => k.AiAssistantId)
-                .OnDelete(DeleteBehavior.Restrict);
+            // AiKnowledge configuration
+            modelBuilder.Entity<AiKnowledge>(entity =>
+            {
+                entity.ToTable("AiKnowledge");
+                entity.HasKey(k => k.Id);
+
+                entity.Property(k => k.CompanyId).IsRequired();
+                entity.Property(k => k.UserId).IsRequired();
+                entity.Property(k => k.AiAssistantId).IsRequired();
+                entity.Property(k => k.Prop).IsRequired();
+                entity.Property(k => k.Value).IsRequired();
+                entity.Property(k => k.CreatedDate).IsRequired();
+                entity.Property(k => k.UpdatedDate).IsRequired();
+
+                entity.HasOne(k => k.Company)
+                    .WithMany()
+                    .HasForeignKey(k => k.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(k => k.User)
+                    .WithMany()
+                    .HasForeignKey(k => k.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(k => k.Assistant)
+                    .WithMany(a => a.AiKnowledges)
+                    .HasForeignKey(k => k.AiAssistantId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(k => k.CompanyId)
+                    .HasDatabaseName("idx_AiKnowledge_CompanyId");
+
+                entity.HasIndex(k => k.AiAssistantId)
+                    .HasDatabaseName("idx_AiKnowledge_AiAssistantId");
+            });
 
             // AiModel configuration
             modelBuilder.Entity<AiModel>(entity =>

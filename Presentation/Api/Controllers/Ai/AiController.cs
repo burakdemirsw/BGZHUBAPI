@@ -44,6 +44,16 @@ public class AiController : ControllerBase
         return Ok(ApiResponse<List<AiKnowledgeResponse>>.Success(data));
     }
 
+    /// <summary>
+    /// Company'ye ait AI bilgilerini getirir.
+    /// </summary>
+    [HttpGet("knowledge/by-company/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<AiKnowledgeResponse>>>> GetKnowledgeByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _aiService.GetKnowledgeByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<AiKnowledgeResponse>>.Success(data));
+    }
+
     [HttpPost("knowledge")]
     public async Task<ActionResult<ApiResponse<AiKnowledgeResponse>>> CreateKnowledgeAsync([FromBody] CreateAiKnowledgeRequest request)
     {

@@ -82,7 +82,6 @@ namespace Persistance.Concretes.Services
         private static readonly Guid CountryTurkiye = Guid.Parse("D7703954-E0CC-43DF-8C1F-6C22278F6708");
         private static readonly Guid ContactTypeTelefon = Guid.Parse("127E2013-772B-4D94-AB26-337E3B263B48");
         private static readonly Guid ContactTypeEposta = Guid.Parse("C2DCA9A4-F60D-4BE5-89C5-6DEBF4202389");
-        private static readonly Guid DefaultIntegrationUserId = Guid.Parse("5B650B70-7D7C-476D-B136-2664DF954B88");
 
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -477,12 +476,15 @@ namespace Persistance.Concretes.Services
         {
             var toolName = toolCall.Function?.Name;
 
-            // ConversationId'den customerId'yi çöz
+            // ConversationId'den customerId ve integrationUserId'yi çöz
             var conversation = await _conversationRepository
                 .GetWhere(c => c.Id == conversationId, tracking: false)
+                .Include(c => c.UserIntegrationUserSocialMediaAccount)
+                    .ThenInclude(u => u!.IntegrationUser)
                 .FirstOrDefaultAsync();
 
             var customerId = conversation?.CustomerId ?? Guid.Empty;
+            var integrationUserId = conversation?.UserIntegrationUserSocialMediaAccount?.IntegrationUserId;
 
             try
             {
@@ -494,14 +496,14 @@ namespace Persistance.Concretes.Services
                     AddCustomerAddressToolName => await HandleAddCustomerAddressAsync(toolCall, customerId),
                     AddCustomerContactToolName => await HandleAddCustomerContactAsync(toolCall, companyId, customerId),
                     GetCustomerToolName => await HandleGetCustomerAsync(toolCall, companyId, customerId),
-                    CreateOrderToolName => await HandleCreateOrderAsync(toolCall, companyId, customerId),
+                    CreateOrderToolName => await HandleCreateOrderAsync(toolCall, companyId, customerId, integrationUserId),
                     AddOrderItemToolName => await HandleAddOrderItemAsync(toolCall),
                     CompleteOrderToolName => await HandleCompleteOrderAsync(toolCall, companyId),
                     RemoveOrderItemToolName => await HandleRemoveOrderItemAsync(toolCall),
                     UpdateOrderItemQuantityToolName => await HandleUpdateOrderItemQuantityAsync(toolCall),
-                    ProcessOrderToolName => await HandleProcessOrderAsync(toolCall, companyId, customerId, conversationId, userId),
-                    TicimaxSendOrderToolName => await HandleTicimaxSendOrderAsync(toolCall, companyId, conversationId, userId),
-                    GetOrderDetailsToolName => await HandleGetOrderDetailsAsync(toolCall, companyId),
+                    ProcessOrderToolName => await HandleProcessOrderAsync(toolCall, companyId, customerId, conversationId, userId, integrationUserId),
+                    TicimaxSendOrderToolName => await HandleTicimaxSendOrderAsync(toolCall, companyId, conversationId, userId, integrationUserId),
+                    GetOrderDetailsToolName => await HandleGetOrderDetailsAsync(toolCall, companyId, integrationUserId),
                     AddConversationNoteToolName => await HandleAddConversationNoteAsync(toolCall, companyId, conversationId, userId, customerId),
                     _ => JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolName}" })
                 };
@@ -887,23 +889,27 @@ namespace Persistance.Concretes.Services
             return JsonSerializer.Serialize(new GetCustomerResult(true, "Müşteri bilgileri başarıyla alındı.", customerData), JsonOptions);
         }
 
-        private async Task<string> HandleCreateOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId)
+        private async Task<string> HandleCreateOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId, Guid? conversationIntegrationUserId)
         {
             var args = JsonSerializer.Deserialize<CreateOrderToolArgs>(
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
 
-            // IntegrationUser'ı companyId'ye göre bul
-            var integrationUser = await _integrationUserRepository
-                .GetWhere(iu => iu.CompanyId == companyId && !iu.IsBlocked, tracking: false)
-                .FirstOrDefaultAsync();
+            // Conversation'dan gelen integrationUserId'yi kullan, yoksa fallback olarak companyId'ye göre bul
+            var resolvedIntegrationUserId = await ResolveIntegrationUserIdAsync(companyId, conversationIntegrationUserId);
 
-            if (integrationUser is null)
+            if (resolvedIntegrationUserId is null)
             {
                 return JsonSerializer.Serialize(new CreateOrderResult(false, "Bu firmaya ait aktif IntegrationUser bulunamadı.", null, null), JsonOptions);
             }
 
-            var integrationUserId = integrationUser.Id;
-            var userId = integrationUser.UserId;
+            var integrationUserId = resolvedIntegrationUserId.Value;
+
+            // IntegrationUser'dan UserId'yi al
+            var integrationUser = await _integrationUserRepository
+                .GetWhere(iu => iu.Id == integrationUserId && !iu.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync();
+
+            var userId = integrationUser?.UserId ?? Guid.Empty;
 
             var paymentTypeId = args?.PaymentType?.ToLowerInvariant() switch
             {
@@ -1127,7 +1133,7 @@ namespace Persistance.Concretes.Services
             return JsonSerializer.Serialize(new ToolResultWithId(true, $"Ürün adedi {args.Quantity} olarak güncellendi.", orderItemId), JsonOptions);
         }
 
-        private async Task<string> HandleProcessOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId, Guid conversationId, Guid userId)
+        private async Task<string> HandleProcessOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId, Guid conversationId, Guid userId, Guid? conversationIntegrationUserId)
         {
             var args = JsonSerializer.Deserialize<ProcessOrderToolArgs>(
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
@@ -1148,13 +1154,18 @@ namespace Persistance.Concretes.Services
             if (paymentTypeId is null)
                 return JsonSerializer.Serialize(new ProcessOrderResult(false, "Geçersiz ödeme tipi. Yalnızca 'havale' veya 'kapida' kabul edilir.", null, null), JsonOptions);
 
-            // 1. IntegrationUser bul
-            var integrationUser = await _integrationUserRepository
-                .GetWhere(iu => iu.CompanyId == companyId && !iu.IsBlocked, tracking: false)
-                .FirstOrDefaultAsync();
+            // 1. Conversation'dan gelen integrationUserId'yi kullan, yoksa fallback olarak companyId'ye göre bul
+            var resolvedIntegrationUserId = await ResolveIntegrationUserIdAsync(companyId, conversationIntegrationUserId);
 
-            if (integrationUser is null)
+            if (resolvedIntegrationUserId is null)
                 return JsonSerializer.Serialize(new ProcessOrderResult(false, "Aktif IntegrationUser bulunamadı.", null, null), JsonOptions);
+
+            var integrationUserId = resolvedIntegrationUserId.Value;
+
+            // IntegrationUser'dan UserId'yi al
+            var integrationUser = await _integrationUserRepository
+                .GetWhere(iu => iu.Id == integrationUserId && !iu.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync();
 
             // 2. Müşteri kontrolü
             var customer = await _customerRepository
@@ -1197,9 +1208,9 @@ namespace Persistance.Concretes.Services
             var order = new Order
             {
                 Id = Guid.NewGuid(),
-                IntegrationUserId = integrationUser.Id,
+                IntegrationUserId = integrationUserId,
                 CompanyId = companyId,
-                UserId = integrationUser.UserId,
+                UserId = integrationUser?.UserId ?? Guid.Empty,
                 CustomerId = customerId,
                 OrderStatusId = OrderStatusSiparisAlindi,
                 PaymentTypeId = paymentTypeId.Value,
@@ -1261,9 +1272,7 @@ namespace Persistance.Concretes.Services
             createdOrder.UpdatedDate = DateTime.UtcNow;
             await _orderService.UpdateAsync(createdOrder);
 
-            // 8. Ticimax'e gönder
-            var integrationUserId = await ResolveIntegrationUserIdAsync(companyId);
-
+            // 8. Ticimax'e gönder (integrationUserId zaten yukarıda çözüldü)
             var integrationCustomer = await _integrationCustomerService
                 .GetByIntegrationUserAndCustomerAsync(integrationUserId, customerId);
 
@@ -1317,22 +1326,30 @@ namespace Persistance.Concretes.Services
         }
 
         /// <summary>
-        /// DefaultIntegrationUserId öncelikli, bulunamazsa companyId'ye göre ilk aktif kullanıcıyı döner.
+        /// Conversation'dan gelen integrationUserId öncelikli, bulunamazsa companyId'ye göre ilk aktif kullanıcıyı döner.
         /// </summary>
-        private async Task<Guid> ResolveIntegrationUserIdAsync(Guid companyId)
+        private async Task<Guid?> ResolveIntegrationUserIdAsync(Guid companyId, Guid? integrationUserId)
         {
-            var user = await _integrationUserRepository
-                .GetWhere(iu => iu.Id == DefaultIntegrationUserId && !iu.IsBlocked, tracking: false)
-                .FirstOrDefaultAsync();
+            // Conversation'dan gelen integrationUserId varsa ve aktifse kullan
+            if (integrationUserId.HasValue)
+            {
+                var user = await _integrationUserRepository
+                    .GetWhere(iu => iu.Id == integrationUserId.Value && !iu.IsBlocked, tracking: false)
+                    .FirstOrDefaultAsync();
 
-            user ??= await _integrationUserRepository
+                if (user is not null)
+                    return user.Id;
+            }
+
+            // Fallback: companyId'ye göre ilk aktif IntegrationUser
+            var fallbackUser = await _integrationUserRepository
                 .GetWhere(iu => iu.CompanyId == companyId && !iu.IsBlocked, tracking: false)
                 .FirstOrDefaultAsync();
 
-            return user?.Id ?? DefaultIntegrationUserId;
+            return fallbackUser?.Id;
         }
 
-        private async Task<string> HandleGetOrderDetailsAsync(OpenAiToolCall toolCall, Guid companyId)
+        private async Task<string> HandleGetOrderDetailsAsync(OpenAiToolCall toolCall, Guid companyId, Guid? conversationIntegrationUserId)
         {
             var args = JsonSerializer.Deserialize<GetOrderDetailsToolArgs>(
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
@@ -1344,10 +1361,13 @@ namespace Persistance.Concretes.Services
             if (ticimaxOrderId is null or <= 0 && string.IsNullOrWhiteSpace(args?.TicimaxOrderNo))
                 return JsonSerializer.Serialize(new ToolResult(false, "ticimax_order_id veya ticimax_order_no zorunludur."), JsonOptions);
 
-            var integrationUserId = await ResolveIntegrationUserIdAsync(companyId);
+            var resolvedIntegrationUserId = await ResolveIntegrationUserIdAsync(companyId, conversationIntegrationUserId);
+
+            if (resolvedIntegrationUserId is null)
+                return JsonSerializer.Serialize(new ToolResult(false, "Bu firmaya ait aktif IntegrationUser bulunamadı."), JsonOptions);
 
             var result = await _ticimaxOrderService.GetOrderFromTicimaxAsync(
-                integrationUserId,
+                resolvedIntegrationUserId.Value,
                 companyId,
                 ticimaxOrderId,
                 args?.TicimaxOrderNo);
@@ -1358,7 +1378,7 @@ namespace Persistance.Concretes.Services
             return JsonSerializer.Serialize(result, JsonOptions);
         }
 
-        private async Task<string> HandleTicimaxSendOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid conversationId, Guid userId)
+        private async Task<string> HandleTicimaxSendOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid conversationId, Guid userId, Guid? conversationIntegrationUserId)
         {
             var args = JsonSerializer.Deserialize<TicimaxSendOrderToolArgs>(
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
@@ -1368,21 +1388,15 @@ namespace Persistance.Concretes.Services
                 return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, "order_id zorunludur ve geçerli GUID formatında olmalıdır.", null, null, null), JsonOptions);
             }
 
-            // Önce sabit default IntegrationUserId'yi kullan; bulunamazsa DB'den al
-            var integrationUser = await _integrationUserRepository
-                .GetWhere(iu => iu.Id == DefaultIntegrationUserId && !iu.IsBlocked, tracking: false)
-                .FirstOrDefaultAsync();
+            // Conversation'dan gelen integrationUserId'yi kullan, yoksa fallback olarak companyId'ye göre bul
+            var resolvedIntegrationUserId = await ResolveIntegrationUserIdAsync(companyId, conversationIntegrationUserId);
 
-            integrationUser ??= await _integrationUserRepository
-                .GetWhere(iu => iu.CompanyId == companyId && !iu.IsBlocked, tracking: false)
-                .FirstOrDefaultAsync();
-
-            if (integrationUser is null)
+            if (resolvedIntegrationUserId is null)
             {
                 return JsonSerializer.Serialize(new TicimaxSendOrderResult(false, "Bu firmaya ait aktif IntegrationUser bulunamadı.", null, null, null), JsonOptions);
             }
 
-            var integrationUserId = integrationUser.Id;
+            var integrationUserId = resolvedIntegrationUserId.Value;
 
             var order = await _orderService.GetByIdAsync(orderId);
             if (order is null)

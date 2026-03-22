@@ -15,6 +15,7 @@ namespace Application.Services
         Task<PagedResult<AiKnowledgeResponse>> GetPagedKnowledgeAsync(PaginationRequest request);
         Task<AiKnowledgeResponse> GetKnowledgeByIdAsync(Guid id);
         Task<List<AiKnowledgeResponse>> GetKnowledgeByAssistantIdAsync(Guid assistantId);
+        Task<List<AiKnowledgeResponse>> GetKnowledgeByCompanyIdAsync(Guid companyId);
         Task<AiKnowledgeResponse> CreateKnowledgeAsync(CreateAiKnowledgeRequest request);
         Task UpdateKnowledgeAsync(Guid id, UpdateAiKnowledgeRequest request);
         Task DeleteKnowledgeAsync(Guid id);

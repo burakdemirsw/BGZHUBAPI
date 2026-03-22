@@ -178,5 +178,160 @@ namespace Persistance.Concretes.Services
                 entity.CostUsd,
                 entity.DurationMs,
                 entity.CreatedDate);
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // RAPOR METODLARI
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        public async Task<AiUsageReportResponse> GetUsageReportAsync(AiReportFilterRequest filter)
+        {
+            var query = BuildFilteredQuery(filter);
+
+            var logs = await query.ToListAsync();
+
+            var totalRequests = logs.Count;
+            var successfulRequests = logs.Count(x => x.IsSuccess);
+            var failedRequests = totalRequests - successfulRequests;
+            var successRate = totalRequests > 0 ? Math.Round((decimal)successfulRequests / totalRequests * 100, 2) : 0;
+
+            var totalInputTokens = logs.Sum(x => x.InputTokens ?? 0);
+            var totalOutputTokens = logs.Sum(x => x.OutputTokens ?? 0);
+            var totalTokens = logs.Sum(x => x.TotalTokens ?? 0);
+            var totalCostUsd = logs.Sum(x => x.CostUsd ?? 0);
+            var averageDurationMs = totalRequests > 0 ? Math.Round((decimal)logs.Average(x => x.DurationMs ?? 0), 2) : 0;
+
+            var usageByModel = logs
+                .Where(x => !string.IsNullOrEmpty(x.Model))
+                .GroupBy(x => x.Model!)
+                .Select(g => new AiUsageByModelResponse(
+                    g.Key,
+                    g.Count(),
+                    g.Sum(x => x.TotalTokens ?? 0),
+                    g.Sum(x => x.CostUsd ?? 0)))
+                .OrderByDescending(x => x.RequestCount)
+                .ToList();
+
+            var usageByDay = logs
+                .GroupBy(x => DateOnly.FromDateTime(x.CreatedDate))
+                .Select(g => new AiUsageByDayResponse(
+                    g.Key,
+                    g.Count(),
+                    g.Sum(x => x.TotalTokens ?? 0),
+                    g.Sum(x => x.CostUsd ?? 0)))
+                .OrderBy(x => x.Date)
+                .ToList();
+
+            return new AiUsageReportResponse(
+                totalRequests,
+                successfulRequests,
+                failedRequests,
+                successRate,
+                totalInputTokens,
+                totalOutputTokens,
+                totalTokens,
+                totalCostUsd,
+                averageDurationMs,
+                usageByModel,
+                usageByDay);
+        }
+
+        public async Task<AiErrorReportResponse> GetErrorReportAsync(AiReportFilterRequest filter)
+        {
+            var query = BuildFilteredQuery(filter).Where(x => !x.IsSuccess);
+
+            var errorLogs = await query.ToListAsync();
+
+            var totalErrors = errorLogs.Count;
+
+            var errorsByStatusCode = errorLogs
+                .GroupBy(x => x.StatusCode)
+                .Select(g => new AiErrorByStatusCodeResponse(
+                    g.Key,
+                    g.Count(),
+                    g.FirstOrDefault()?.ErrorMessage))
+                .OrderByDescending(x => x.Count)
+                .ToList();
+
+            var recentErrors = errorLogs
+                .OrderByDescending(x => x.CreatedDate)
+                .Take(50)
+                .Select(x => new AiErrorDetailResponse(
+                    x.Id,
+                    x.ConversationId,
+                    x.Model,
+                    x.StatusCode,
+                    x.ErrorMessage,
+                    x.CreatedDate))
+                .ToList();
+
+            return new AiErrorReportResponse(totalErrors, errorsByStatusCode, recentErrors);
+        }
+
+        public async Task<AiCostReportResponse> GetCostReportAsync(AiReportFilterRequest filter)
+        {
+            var query = BuildFilteredQuery(filter);
+
+            var logs = await query.ToListAsync();
+
+            var totalCostUsd = logs.Sum(x => x.CostUsd ?? 0);
+            var totalRequests = logs.Count;
+            var totalTokens = logs.Sum(x => x.TotalTokens ?? 0);
+
+            var averageCostPerRequest = totalRequests > 0 ? Math.Round(totalCostUsd / totalRequests, 6) : 0;
+            var averageCostPerThousandTokens = totalTokens > 0 ? Math.Round(totalCostUsd / totalTokens * 1000, 6) : 0;
+
+            var costByModel = logs
+                .Where(x => !string.IsNullOrEmpty(x.Model))
+                .GroupBy(x => x.Model!)
+                .Select(g =>
+                {
+                    var modelTokens = g.Sum(x => x.TotalTokens ?? 0);
+                    var modelCost = g.Sum(x => x.CostUsd ?? 0);
+                    return new AiCostByModelResponse(
+                        g.Key,
+                        g.Count(),
+                        modelTokens,
+                        modelCost,
+                        modelTokens > 0 ? Math.Round(modelCost / modelTokens * 1000, 6) : 0);
+                })
+                .OrderByDescending(x => x.TotalCostUsd)
+                .ToList();
+
+            var costByDay = logs
+                .GroupBy(x => DateOnly.FromDateTime(x.CreatedDate))
+                .Select(g => new AiCostByDayResponse(
+                    g.Key,
+                    g.Count(),
+                    g.Sum(x => x.TotalTokens ?? 0),
+                    g.Sum(x => x.CostUsd ?? 0)))
+                .OrderBy(x => x.Date)
+                .ToList();
+
+            return new AiCostReportResponse(
+                totalCostUsd,
+                averageCostPerRequest,
+                averageCostPerThousandTokens,
+                costByModel,
+                costByDay);
+        }
+
+        private IQueryable<AiRequestLog> BuildFilteredQuery(AiReportFilterRequest filter)
+        {
+            var query = _repository.GetAll(tracking: false);
+
+            if (filter.CompanyId.HasValue)
+                query = query.Where(x => x.CompanyId == filter.CompanyId.Value);
+
+            if (filter.StartDate.HasValue)
+                query = query.Where(x => x.CreatedDate >= filter.StartDate.Value);
+
+            if (filter.EndDate.HasValue)
+                query = query.Where(x => x.CreatedDate <= filter.EndDate.Value);
+
+            if (!string.IsNullOrWhiteSpace(filter.Model))
+                query = query.Where(x => x.Model == filter.Model);
+
+            return query;
+        }
     }
 }

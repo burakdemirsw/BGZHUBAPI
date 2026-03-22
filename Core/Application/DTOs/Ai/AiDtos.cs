@@ -8,19 +8,25 @@ namespace Application.DTOs.Ai;
 
 public record AiKnowledgeResponse(
     Guid Id,
-    Guid AssistantId,
+    Guid CompanyId,
+    Guid UserId,
+    Guid AiAssistantId,
     string Prop,
     string Value,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateAiKnowledgeRequest(
-    Guid AssistantId,
+    Guid CompanyId,
+    Guid UserId,
+    Guid AiAssistantId,
     string Prop,
     string Value);
 
 public record UpdateAiKnowledgeRequest(
-    Guid AssistantId,
+    Guid CompanyId,
+    Guid UserId,
+    Guid AiAssistantId,
     string Prop,
     string Value);
 
