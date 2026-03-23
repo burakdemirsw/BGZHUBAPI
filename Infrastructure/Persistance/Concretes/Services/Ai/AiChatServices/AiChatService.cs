@@ -667,21 +667,33 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 }
                 else
                 {
-                    // İlçe bulunamadı → şehrin ilçe listesini AI'a gönder, doğrusunu seçsin
-                    var allDistricts = await _locationCacheService.GetDistrictsByCityIdAsync(city.Id);
-                    var districtNames = allDistricts.Select(d => d.Name).ToList();
+                    // İlçe bulunamadı → mahalle adından ilçeyi bulmayı dene
+                    var districtFromNeighbourhood = await _locationCacheService.FindDistrictByNeighbourhoodAsync(city.Id, args.District);
 
-                    _logger.LogWarning("İlçe bulunamadı, AI'a ilçe listesi gönderiliyor: Input='{Input}', City='{City}'",
-                        args.District, city.Name);
-
-                    return JsonSerializer.Serialize(new
+                    if (districtFromNeighbourhood is not null)
                     {
-                        success = false,
-                        message = $"'{args.District}' adında bir ilçe bulunamadı. " +
-                                  $"Bu bir mahalle adı olabilir. " +
-                                  $"Lütfen aşağıdaki {city.Name} ilçelerinden doğru olanını seçerek tekrar deneyin.",
-                        available_districts = districtNames
-                    }, JsonOptions);
+                        districtId = districtFromNeighbourhood.Id;
+                        _logger.LogInformation(
+                            "Mahalle üzerinden ilçe eşleştirildi: Girdi='{Input}' → Mahalle → İlçe='{District}'",
+                            args.District, districtFromNeighbourhood.Name);
+                    }
+                    else
+                    {
+                        // Mahallede de bulunamadı → şehrin ilçe listesini AI'a gönder, doğrusunu seçsin
+                        var allDistricts = await _locationCacheService.GetDistrictsByCityIdAsync(city.Id);
+                        var districtNames = allDistricts.Select(d => d.Name).ToList();
+
+                        _logger.LogWarning("İlçe ve mahalle eşleşmesi bulunamadı: Input='{Input}', City='{City}'",
+                            args.District, city.Name);
+
+                        return JsonSerializer.Serialize(new
+                        {
+                            success = false,
+                            message = $"'{args.District}' adında bir ilçe veya mahalle bulunamadı. " +
+                                      $"Lütfen aşağıdaki {city.Name} ilçelerinden doğru olanını seçerek tekrar deneyin.",
+                            available_districts = districtNames
+                        }, JsonOptions);
+                    }
                 }
             }
 

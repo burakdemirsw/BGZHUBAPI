@@ -61,6 +61,8 @@ namespace Persistance
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
+            services.AddScoped<INeighbourhoodRepository, NeighbourhoodRepository>();
+            services.AddScoped<INeighbourhoodService, NeighbourhoodService>();
             services.AddScoped<IAddressService, AddressService>();
             services.AddMemoryCache();
             services.AddSingleton<ILocationCacheService, LocationCacheService>();

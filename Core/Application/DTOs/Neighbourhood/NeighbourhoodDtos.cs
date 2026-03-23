@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Application.DTOs.Neighbourhood;
 
@@ -19,3 +20,13 @@ public record UpdateNeighbourhoodRequest(
     Guid DistrictId,
     string Name,
     bool IsActive);
+
+/// <summary>
+/// CSV/TSV dosyasından toplu mahalle aktarım sonucu.
+/// </summary>
+public record NeighbourhoodImportResult(
+    int TotalRows,
+    int Imported,
+    int Skipped,
+    int Failed,
+    List<string> Errors);

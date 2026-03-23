@@ -27,6 +27,7 @@ public class LocationCacheService : ILocationCacheService
     private static readonly Guid CountryTurkiye = Guid.Parse("D7703954-E0CC-43DF-8C1F-6C22278F6708");
     private const string CitiesCacheKey = "location:cities:tr";
     private static string DistrictsCacheKey(Guid cityId) => $"location:districts:{cityId}";
+    private static string NeighbourhoodsCacheKey(Guid cityId) => $"location:neighbourhoods:{cityId}";
     private static readonly TimeSpan CacheDuration = TimeSpan.FromHours(6);
 
     public LocationCacheService(
@@ -85,5 +86,31 @@ public class LocationCacheService : ILocationCacheService
         var districts = await GetDistrictsByCityIdAsync(cityId);
         var candidates = districts.Select(d => (d, d.Name)).ToList();
         return TurkishTextHelper.FindBestMatch(input, candidates, maxDistance: 3);
+    }
+
+    public async Task<IReadOnlyList<Neighbourhood>> GetNeighbourhoodsByCityIdAsync(Guid cityId)
+    {
+        return await _cache.GetOrCreateAsync(NeighbourhoodsCacheKey(cityId), async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = CacheDuration;
+            using var scope = _scopeFactory.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<INeighbourhoodRepository>();
+
+            var neighbourhoods = await repo
+                .GetWhere(n => n.IsActive && n.District.CityId == cityId, tracking: false)
+                .Include(n => n.District)
+                .ToListAsync();
+
+            _logger.LogInformation("Mahalle cache yüklendi: CityId={CityId}, {Count} kayıt", cityId, neighbourhoods.Count);
+            return (IReadOnlyList<Neighbourhood>)neighbourhoods.AsReadOnly();
+        }) ?? [];
+    }
+
+    public async Task<District?> FindDistrictByNeighbourhoodAsync(Guid cityId, string neighbourhoodInput)
+    {
+        var neighbourhoods = await GetNeighbourhoodsByCityIdAsync(cityId);
+        var candidates = neighbourhoods.Select(n => (n, n.Name)).ToList();
+        var matched = TurkishTextHelper.FindBestMatch(neighbourhoodInput, candidates, maxDistance: 3);
+        return matched?.District;
     }
 }

@@ -60,4 +60,21 @@ public class NeighbourhoodsController : ControllerBase
         await _service.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Mahalle başarıyla silindi."));
     }
+
+    /// <summary>
+    /// TSV dosyasından toplu mahalle aktarımı yapar.
+    /// Dosya formatı: il{tab}ilce{tab}mahalle (başlık satırı opsiyonel).
+    /// Eksik ilçeleri raporlar, mevcut mahalleleri atlar.
+    /// </summary>
+    [HttpPost("import")]
+    public async Task<ActionResult<ApiResponse<NeighbourhoodImportResult>>> Import(IFormFile file)
+    {
+        if (file is null || file.Length == 0)
+            return Ok(ApiResponse<NeighbourhoodImportResult>.Fail("Dosya boş veya gönderilmedi.", 400));
+
+        using var stream = file.OpenReadStream();
+        var result = await _service.ImportFromFileAsync(stream);
+
+        return Ok(ApiResponse<NeighbourhoodImportResult>.Success(result));
+    }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.DTOs.Neighbourhood;
@@ -14,4 +15,11 @@ public interface INeighbourhoodService
     Task<NeighbourhoodResponse> CreateAsync(CreateNeighbourhoodRequest request);
     Task UpdateAsync(Guid id, UpdateNeighbourhoodRequest request);
     Task DeleteAsync(Guid id);
+
+    /// <summary>
+    /// CSV/TSV dosyasından toplu mahalle aktarımı yapar.
+    /// Dosya formatı: il{tab}ilce{tab}mahalle (başlık satırı opsiyonel).
+    /// Eksik ilçeleri raporlar, mevcut mahalleleri atlar.
+    /// </summary>
+    Task<NeighbourhoodImportResult> ImportFromFileAsync(Stream fileStream);
 }

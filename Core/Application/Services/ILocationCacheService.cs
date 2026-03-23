@@ -29,4 +29,15 @@ public interface ILocationCacheService
     /// Fuzzy matching ile ilçe bulur. Yazım hatalarını tolere eder.
     /// </summary>
     Task<District?> FindDistrictAsync(Guid cityId, string input);
+
+    /// <summary>
+    /// Bir şehre ait tüm aktif mahalleleri döner (cache'li, District include).
+    /// </summary>
+    Task<IReadOnlyList<Neighbourhood>> GetNeighbourhoodsByCityIdAsync(Guid cityId);
+
+    /// <summary>
+    /// Mahalle adından ilçeyi bulur. Kullanıcı ilçe yerine mahalle yazdığında fallback olarak kullanılır.
+    /// Fuzzy matching ile mahalle eşleştirir ve bağlı olduğu ilçeyi döner.
+    /// </summary>
+    Task<District?> FindDistrictByNeighbourhoodAsync(Guid cityId, string neighbourhoodInput);
 }

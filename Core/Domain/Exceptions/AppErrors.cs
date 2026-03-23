@@ -203,5 +203,9 @@ namespace Domain.Exceptions
 
         // ── SubscriptionUsage ──
         public static AppException SubscriptionUsageNotFound => new("SUBSCRIPTION_USAGE_001", "Abonelik kullanım kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Neighbourhood ──
+        public static AppException NeighbourhoodNotFound => new("NEIGHBOURHOOD_001", "Mahalle bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException UnsupportedFileFormat => new("NEIGHBOURHOOD_002", "Desteklenmeyen dosya formatı. Lütfen CSV veya TSV (metin tabanlı) dosya yükleyin. Excel (.xls/.xlsx) dosyaları desteklenmemektedir.", (int)HttpStatusCode.BadRequest);
     }
 }
