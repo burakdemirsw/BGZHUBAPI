@@ -66,17 +66,16 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = ImageSearch,
-                Description = "Resim URL'i kullanarak görsel benzerlik ile ürün arar. Müşteri bir ürün resmi paylaştığında bu tool kullanılır. AI görsel embedding teknolojisi ile benzer ürünleri bulur.",
+                Description = "Müşteri bir ürün resmi paylaştığında bu tool kullanılır. Resim otomatik olarak konuşmadan alınır, image_url parametresi gönderme. AI görsel embedding teknolojisi ile benzer ürünleri bulur.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["image_url"] = new OpenAiPropertyDefinition { Type = "string", Description = "Aranacak ürünün resim URL'i. Müşterinin paylaştığı görsel linki." },
                         ["max_results"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Maksimum sonuç sayısı (varsayılan: 10)" },
                         ["min_similarity"] = new OpenAiPropertyDefinition { Type = "number", Description = "Minimum benzerlik skoru 0-1 arası (varsayılan: 0.7). Daha yüksek değer daha az ama daha benzer sonuçlar döner." }
                     },
-                    Required = ["image_url"]
+                    Required = []
                 }
             },
             new OpenAiTool

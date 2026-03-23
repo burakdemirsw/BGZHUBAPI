@@ -257,7 +257,7 @@ public class OpenAiClientService : IOpenAiClientService
         // System promptları ve konuşma notlarını instructions olarak birleştir
         var systemParts = new List<string>();
 
-        foreach (var prompt in prompts.Where(p => p.IsFirst))
+        foreach (var prompt in prompts.Where(p => p.IsFirst ))
             systemParts.Add(prompt.PromptText);
 
         foreach (var prompt in prompts.Where(p => !p.IsFirst))
@@ -346,13 +346,16 @@ public class OpenAiClientService : IOpenAiClientService
 
         input.RemoveAll(i => i.Type == "function_call" && !outputCallIds.Contains(i.CallId));
 
-        // Yeni kullanıcı mesajını ekle
-        if (!string.IsNullOrEmpty(newMessageFile) && IsImageFile(newMessageFileType))
+        // Yeni kullanıcı mesajını ekle (request'te dosya yoksa history'deki son user mesajının dosyasını kullan)
+        var effectiveFile = !string.IsNullOrEmpty(newMessageFile) ? newMessageFile : lastUserItem?.File;
+        var effectiveFileType = !string.IsNullOrEmpty(newMessageFile) ? newMessageFileType : lastUserItem?.FileType;
+
+        if (!string.IsNullOrEmpty(effectiveFile) && IsImageFile(effectiveFileType))
         {
             var contentParts = new List<OpenAiContentPart>();
             if (!string.IsNullOrEmpty(newMessage))
                 contentParts.Add(new OpenAiContentPart { Type = "input_text", Text = newMessage });
-            contentParts.Add(new OpenAiContentPart { Type = "input_image", ImageUrl = newMessageFile, Detail = "auto" });
+            contentParts.Add(new OpenAiContentPart { Type = "input_image", ImageUrl = effectiveFile, Detail = "auto" });
             input.Add(new OpenAiInputItem { Role = "user", Content = contentParts });
         }
         else
@@ -366,7 +369,14 @@ public class OpenAiClientService : IOpenAiClientService
     private static bool IsImageFile(string? fileType)
     {
         if (string.IsNullOrEmpty(fileType)) return false;
-        return fileType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+
+        // MIME type formatı: "image/png", "image/jpeg" vb.
+        if (fileType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Uzantı formatı: "jpg", "jpeg", "png", ".png" vb.
+        var normalized = fileType.TrimStart('.').ToLowerInvariant();
+        return normalized is "jpg" or "jpeg" or "png" or "gif" or "webp" or "bmp" or "svg" or "tiff" or "heic";
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

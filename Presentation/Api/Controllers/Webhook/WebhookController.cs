@@ -42,7 +42,9 @@ public class WebhookController : ControllerBase
             request.ConversationId,
             request.CompanyId,
             request.Message,
-            request.UserId
+            request.UserId,
+            File: request.File,
+            FileType: request.FileType
         ));
 
         if (!response.Success)
@@ -350,7 +352,9 @@ public record TestAiChatRequest(
     Guid ConversationId,
     Guid CompanyId,
     string Message,
-    Guid? UserId = null
+    Guid? UserId = null,
+    string? File = null,
+    string? FileType = null
 );
 
 public record TestPushRequest(Guid ConversationId, string Text);

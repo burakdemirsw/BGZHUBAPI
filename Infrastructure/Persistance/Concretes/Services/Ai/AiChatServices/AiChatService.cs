@@ -31,6 +31,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         private readonly IPromptRepository _promptRepository;
         private readonly IChatHistoryService _chatHistoryService;
         private readonly IMessageService _messageService;
+        private readonly IMessageRepository _messageRepository;
         private readonly IAiMessageService _aiMessageService;
         private readonly IProductRepository _productRepository;
         private readonly IEmbeddingService _embeddingService;
@@ -78,6 +79,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             IPromptRepository promptRepository,
             IChatHistoryService chatHistoryService,
             IMessageService messageService,
+            IMessageRepository messageRepository,
             IAiMessageService aiMessageService,
             IProductRepository productRepository,
             IEmbeddingService embeddingService,
@@ -106,6 +108,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _promptRepository = promptRepository;
             _chatHistoryService = chatHistoryService;
             _messageService = messageService;
+            _messageRepository = messageRepository;
             _aiMessageService = aiMessageService;
             _productRepository = productRepository;
             _embeddingService = embeddingService;
@@ -435,7 +438,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 return toolName switch
                 {
                     AiToolDefinitions.ProductSearch => await HandleProductSearchAsync(toolCall, companyId),
-                    AiToolDefinitions.ImageSearch => await HandleImageSearchAsync(toolCall, companyId),
+                    AiToolDefinitions.ImageSearch => await HandleImageSearchAsync(toolCall, companyId, conversationId),
                     AiToolDefinitions.AddCustomerName => await HandleAddCustomerNameAsync(toolCall, companyId, customerId),
                     AiToolDefinitions.AddCustomerAddress => await HandleAddCustomerAddressAsync(toolCall, customerId),
                     AiToolDefinitions.AddCustomerContact => await HandleAddCustomerContactAsync(toolCall, companyId, customerId),
@@ -492,29 +495,40 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             });
         }
 
-        private async Task<string> HandleImageSearchAsync(OpenAiToolCall toolCall, Guid companyId)
+        private async Task<string> HandleImageSearchAsync(OpenAiToolCall toolCall, Guid companyId, Guid conversationId)
         {
             var args = JsonSerializer.Deserialize<ImageSearchToolArgs>(
                 toolCall.Function?.Arguments ?? "{}",
                 new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }
             );
 
-            if (string.IsNullOrWhiteSpace(args?.ImageUrl))
+            // Model image_url'i hallüsine edebilir, DB'deki gerçek resim URL'ini kullan
+            var imageUrl = await _messageRepository
+                .GetWhere(m => m.ConversationId == conversationId && m.File != null && m.FileType != null, tracking: false)
+                .OrderByDescending(m => m.CreatedDate)
+                .Select(m => m.File)
+                .FirstOrDefaultAsync();
+
+            // DB'de resim yoksa model'in sağladığını dene
+            if (string.IsNullOrWhiteSpace(imageUrl))
+                imageUrl = args?.ImageUrl;
+
+            if (string.IsNullOrWhiteSpace(imageUrl))
             {
-                return JsonSerializer.Serialize(new { error = "Resim URL'i gerekli." });
+                return JsonSerializer.Serialize(new { error = "Konuşmada resim bulunamadı." });
             }
 
-            _logger.LogInformation("Görsel arama başlatılıyor: {ImageUrl}", args.ImageUrl);
+            _logger.LogInformation("Görsel arama başlatılıyor: {ImageUrl}", imageUrl);
 
             // 1. Resimden embedding üret
             float[] embedding;
             try
             {
-                embedding = await _embeddingService.GenerateEmbeddingFromUrlAsync(args.ImageUrl);
+                embedding = await _embeddingService.GenerateEmbeddingFromUrlAsync(imageUrl);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Embedding üretme hatası: {ImageUrl}", args.ImageUrl);
+                _logger.LogError(ex, "Embedding üretme hatası: {ImageUrl}", imageUrl);
                 return JsonSerializer.Serialize(new { error = $"Resim işlenemedi: {ex.Message}" });
             }
 
@@ -531,7 +545,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
 
             if (productIds.Count == 0)
             {
-                _logger.LogInformation("Benzer ürün bulunamadı: {ImageUrl}", args.ImageUrl);
+                _logger.LogInformation("Benzer ürün bulunamadı: {ImageUrl}", imageUrl);
                 return JsonSerializer.Serialize(new ImageSearchToolResult(true, null, [], "Benzer ürün bulunamadı."));
             }
 
@@ -569,7 +583,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
 
             _logger.LogInformation(
                 "Görsel arama tamamlandı: {ImageUrl}, Bulunan: {Count}",
-                args.ImageUrl, scoredProducts.Count);
+                imageUrl, scoredProducts.Count);
 
             return JsonSerializer.Serialize(
                 new ImageSearchToolResult(true, null, scoredProducts, null),
