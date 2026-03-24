@@ -90,8 +90,8 @@ namespace Persistance.Concretes.Services
                 TotalTokens = request.TotalTokens ?? 0,
                 CostUsd = request.CostUsd ?? 0,
                 Source = request.Source ?? "",
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _aiMessageRepository.AddAsync(aiMessage);
@@ -119,7 +119,7 @@ namespace Persistance.Concretes.Services
             aiMessage.TotalTokens = request.TotalTokens;
             aiMessage.CostUsd = request.CostUsd;
             aiMessage.Source = request.Source;
-            aiMessage.UpdatedDate = DateTime.UtcNow;
+            aiMessage.UpdatedDate = DateTime.Now;
 
             _aiMessageRepository.Update(aiMessage);
             await _aiMessageRepository.SaveChangesAsync();

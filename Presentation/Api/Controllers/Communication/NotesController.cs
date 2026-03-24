@@ -23,11 +23,14 @@ public class NotesController : ControllerBase
     }
 
     /// <summary>
-    /// Notları sayfalanmış olarak getirir.
+    /// Notları sayfalanmış olarak getirir. CompanyId zorunludur.
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<ApiResponse<PagedResult<ConversationNoteResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationNoteResponse>>.Success(data));
     }

@@ -19,9 +19,12 @@ public class TagsController : ControllerBase
         _service = service;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<TagResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<TagResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<TagResponse>>.Success(data));
     }

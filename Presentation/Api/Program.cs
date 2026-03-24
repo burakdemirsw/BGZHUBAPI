@@ -79,7 +79,7 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(builder.Configuration["Token:SecurityKey"]!)),
             LifetimeValidator = (notBefore, expires, securityToken, validationParameters) =>
-                expires != null && expires > DateTime.UtcNow,
+                expires != null && expires > DateTime.Now,
             NameClaimType = System.Security.Claims.ClaimTypes.Name
         };
 

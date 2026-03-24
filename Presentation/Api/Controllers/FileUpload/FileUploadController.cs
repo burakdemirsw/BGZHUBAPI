@@ -128,7 +128,7 @@ public class FileUploadController : ControllerBase
             using var stream = new MemoryStream(bytes);
 
             var contentType = request.ContentType ?? "application/octet-stream";
-            var fileName = request.FileName ?? $"file_{DateTime.UtcNow:yyyyMMddHHmmss}";
+            var fileName = request.FileName ?? $"file_{DateTime.Now:yyyyMMddHHmmss}";
 
             var result = await _fileUploadService.UploadFileAsync(
                 stream,

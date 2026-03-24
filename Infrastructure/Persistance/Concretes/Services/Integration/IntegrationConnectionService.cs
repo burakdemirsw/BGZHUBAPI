@@ -47,6 +47,7 @@ namespace Persistance.Concretes.Services
                     .ThenInclude(iu => iu.Integration)
                 .Include(c => c.ConnectionType)
                 .AsQueryable();
+   
 
             var totalCount = await query.CountAsync();
 
@@ -140,8 +141,8 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 Url = request.Url,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -163,7 +164,7 @@ namespace Persistance.Concretes.Services
             entity.Name = request.Name;
             entity.Url = request.Url;
             entity.IsBlocked = request.IsBlocked;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

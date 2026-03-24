@@ -49,8 +49,8 @@ namespace Persistance.Concretes.Services
                 SmtpPort = request.SmtpPort,
                 IsFirst = request.IsFirst,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _mailSettingRepository.AddAsync(ms);
@@ -72,7 +72,7 @@ namespace Persistance.Concretes.Services
             ms.SmtpPort = request.SmtpPort;
             ms.IsFirst = request.IsFirst;
             ms.IsBlocked = request.IsBlocked;
-            ms.UpdatedDate = DateTime.UtcNow;
+            ms.UpdatedDate = DateTime.Now;
 
             _mailSettingRepository.Update(ms);
             await _mailSettingRepository.SaveChangesAsync();

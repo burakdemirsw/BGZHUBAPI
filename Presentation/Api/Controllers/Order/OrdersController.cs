@@ -25,13 +25,13 @@ namespace Api.Controllers.Business
             _orderItemService = orderItemService;
         }
 
-        [HttpGet]
-        public async Task<ActionResult<ApiResponse<List<OrderListDto>>>> GetAll()
-        {
-            var items = await _orderService.GetAllAsync();
-            var result = items.Select(MapToListDto).ToList();
-            return Ok(ApiResponse<List<OrderListDto>>.Success(result));
-        }
+        //[HttpGet]
+        //public async Task<ActionResult<ApiResponse<List<OrderListDto>>>> GetAll()
+        //{
+        //    var items = await _orderService.GetAllAsync();
+        //    var result = items.Select(MapToListDto).ToList();
+        //    return Ok(ApiResponse<List<OrderListDto>>.Success(result));
+        //}
 
         [HttpGet("{id:guid}")]
         public async Task<ActionResult<ApiResponse<OrderDto>>> GetById(Guid id)
@@ -63,10 +63,10 @@ namespace Api.Controllers.Business
         /// Şirkete ait siparişleri sayfalanmış ve filtrelenmiş olarak getirir.
         /// Müşteri bilgileri dahildir.
         /// </summary>
-        [HttpGet("company/{companyId:guid}/paged")]
-        public async Task<ActionResult<ApiResponse<Application.DTOs.Common.PagedResult<OrderWithCustomerResponse>>>> GetByCompanyIdPaged(Guid companyId, [FromQuery] OrderFilterRequest filter)
+        [HttpPost("company/paged")]
+        public async Task<ActionResult<ApiResponse<Application.DTOs.Common.PagedResult<OrderWithCustomerResponse>>>> GetByCompanyIdPaged([FromBody] OrderFilterRequest filter)
         {
-            var data = await _orderService.GetByCompanyIdPagedAsync(companyId, filter);
+            var data = await _orderService.GetByCompanyIdPagedAsync(filter.CompanyId, filter);
             return Ok(ApiResponse<Application.DTOs.Common.PagedResult<OrderWithCustomerResponse>>.Success(data));
         }
 

@@ -53,8 +53,8 @@ UserName = request.UserName,
                 MessageHeader = request.MessageHeader,
                 IsFirst = request.IsFirst,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _netGsmSettingRepository.AddAsync(ns);
@@ -74,7 +74,7 @@ UserName = request.UserName,
             ns.MessageHeader = request.MessageHeader;
             ns.IsFirst = request.IsFirst;
             ns.IsBlocked = request.IsBlocked;
-            ns.UpdatedDate = DateTime.UtcNow;
+            ns.UpdatedDate = DateTime.Now;
 
             _netGsmSettingRepository.Update(ns);
             await _netGsmSettingRepository.SaveChangesAsync();

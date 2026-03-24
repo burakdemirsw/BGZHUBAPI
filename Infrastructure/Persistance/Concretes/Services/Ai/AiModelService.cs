@@ -93,8 +93,8 @@ namespace Persistance.Concretes.Services
                 InputPrice = request.InputPrice,
                 OutputPrice = request.OutputPrice,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _aiModelRepository.AddAsync(model);
@@ -118,7 +118,7 @@ namespace Persistance.Concretes.Services
             model.InputPrice = request.InputPrice;
             model.OutputPrice = request.OutputPrice;
             model.IsBlocked = request.IsBlocked;
-            model.UpdatedDate = DateTime.UtcNow;
+            model.UpdatedDate = DateTime.Now;
 
             _aiModelRepository.Update(model);
             await _aiModelRepository.SaveChangesAsync();

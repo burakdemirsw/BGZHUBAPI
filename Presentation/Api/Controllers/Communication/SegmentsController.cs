@@ -25,9 +25,12 @@ public class SegmentsController : ControllerBase
     /// <summary>
     /// Segmentleri sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<SegmentResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<SegmentResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+
         var data = await _segmentService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<SegmentResponse>>.Success(data));
     }

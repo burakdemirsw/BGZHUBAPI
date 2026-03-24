@@ -26,6 +26,12 @@ namespace Api.Controllers.Integration
         [HttpGet]
         public async Task<ActionResult<ApiResponse<PagedResult<IntegrationTypeResponse>>>> GetPaged([FromQuery] PaginationRequest request)
         {
+            // companyId zorunlu olacak - doğrulama
+            if (request.CompanyId == Guid.Empty)
+            {
+                return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+            }
+
             var result = await _service.GetPagedAsync(request);
             return Ok(ApiResponse<PagedResult<IntegrationTypeResponse>>.Success(result));
         }

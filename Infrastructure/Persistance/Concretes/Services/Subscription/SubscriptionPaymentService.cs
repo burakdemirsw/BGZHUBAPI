@@ -78,8 +78,8 @@ namespace Persistance.Concretes.Services.Subscription
                 PaymentDate = request.PaymentDate,
                 IsSuccess = request.IsSuccess,
                 ErrorMessage = request.ErrorMessage,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);

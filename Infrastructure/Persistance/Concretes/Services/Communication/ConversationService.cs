@@ -95,8 +95,8 @@ namespace Persistance.Concretes.Services
                 IsArchived = false,
                 IsLocked = false,
                 IsEscalateToHuman = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _conversationRepository.AddAsync(conversation);
@@ -120,7 +120,7 @@ namespace Persistance.Concretes.Services
             conversation.IsArchived = request.IsArchived;
             conversation.IsLocked = request.IsLocked;
             conversation.IsEscalateToHuman = request.IsEscalateToHuman;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -143,7 +143,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsArchived = true;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -156,7 +156,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsArchived = false;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -169,7 +169,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsBlocked = true;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -182,7 +182,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsBlocked = false;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -195,7 +195,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsFavorite = true;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -208,7 +208,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsFavorite = false;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -221,7 +221,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsLocked = true;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -234,7 +234,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsLocked = false;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -247,7 +247,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsEscalateToHuman = true;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -260,7 +260,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNotFound;
 
             conversation.IsEscalateToHuman = false;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();

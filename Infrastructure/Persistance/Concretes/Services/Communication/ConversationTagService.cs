@@ -75,8 +75,8 @@ namespace Persistance.Concretes.Services
                 ConversationId = request.ConversationId,
                 TagId = request.TagId,
                 CompanyId = request.CompanyId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);

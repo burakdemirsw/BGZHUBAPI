@@ -76,6 +76,12 @@ namespace Persistance.Concretes.Services
                 .Include(o => o.PaymentType)
                 .Include(o => o.Customer)
                 .Include(o => o.OrderItems)
+                    .ThenInclude(oi => oi.Product)
+                .Include(o => o.OrderPayments)
+                    .ThenInclude(op => op.PaymentType)
+                .Include(o => o.OrderPayments)
+                    .ThenInclude(op => op.PaymentStatus)
+                .Include(o => o.Address)
                 .AsQueryable();
 
             // Filtreleme
@@ -158,7 +164,34 @@ namespace Persistance.Concretes.Services
                     o.Customer.PlatformAccountId,
                     o.Customer.PlatformUsername,
                     o.Customer.PlatformName,
-                    o.Customer.IsBlocked) : null);
+                    o.Customer.IsBlocked) : null,
+                o.OrderItems?.Select(oi => new OrderItemSummary(
+                    oi.Id,
+                    oi.ProductId,
+                    oi.Product?.Name,
+                    oi.Product?.ImageUrl,
+                    oi.Quantity,
+                    oi.UnitPrice,
+                    oi.DiscountRate,
+                    oi.DiscountTotal,
+                    oi.TaxRate,
+                    oi.TaxTotal,
+                    oi.TotalPrice)).ToList() ?? [],
+                o.OrderPayments?.Select(op => new OrderPaymentSummary(
+                    op.Id,
+                    op.PaymentTypeId,
+                    op.PaymentType?.Name,
+                    op.PaymentStatusId,
+                    op.PaymentStatus?.Name,
+                    op.Amount,
+                    op.CurrencyCode,
+                    op.ReferenceNo,
+                    op.PaymentDate)).ToList() ?? [],
+                o.Address is not null ? new OrderAddressSummary(
+                    o.Address.Id,
+                    o.Address.AddressLine,
+                    o.Address.PostalCode,
+                    o.Address.IsDefault) : null);
         }
 
         public async Task<IEnumerable<Order>> GetByUserIdAsync(Guid userId)
@@ -196,8 +229,8 @@ namespace Persistance.Concretes.Services
         public async Task<Order> CreateAsync(Order entity)
         {
             entity.Id = Guid.NewGuid();
-            entity.CreatedDate = DateTime.UtcNow;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.CreatedDate = DateTime.Now;
+            entity.UpdatedDate = DateTime.Now;
             await _repository.AddAsync(entity);
             await _repository.SaveChangesAsync();
             return entity;
@@ -205,7 +238,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<Order> UpdateAsync(Order entity)
         {
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
             return entity;

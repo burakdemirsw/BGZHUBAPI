@@ -21,9 +21,24 @@ namespace Persistance.Concretes.Services
             _customerRepository = customerRepository;
         }
 
-        public async Task<PagedResult<CustomerResponse>> GetPagedAsync(PaginationRequest request)
+        public async Task<PagedResult<CustomerDetailResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _customerRepository.GetAll(tracking: false).AsQueryable();
+            ArgumentNullException.ThrowIfNull(request);
+
+            if (request.CompanyId == Guid.Empty)
+            {
+                throw AppErrors.CompanyNotFound;
+            }
+
+            var query = _customerRepository.GetAll(tracking: false)
+                .Where(c => c.CompanyId == request.CompanyId)
+                .Include(c => c.User)
+                .Include(c => c.SocialMediaAccount)
+                .Include(c => c.Company)
+                .Include(c => c.Addresses)
+                .Include(c => c.Contacts)
+                .Include(c => c.Descriptions)
+                .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
@@ -47,10 +62,11 @@ namespace Persistance.Concretes.Services
             var items = await query
                 .Skip((request.PageNumber - 1) * request.PageSize)
                 .Take(request.PageSize)
-                .Select(c => MapToResponse(c))
                 .ToListAsync();
 
-            return PagedResult<CustomerResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
+            var responses = items.Select(c => MapToDetailResponse(c)).ToList();
+
+            return PagedResult<CustomerDetailResponse>.Create(responses, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<CustomerResponse> GetByIdAsync(Guid id)
@@ -85,6 +101,9 @@ namespace Persistance.Concretes.Services
                 .Include(c => c.User)
                 .Include(c => c.SocialMediaAccount)
                 .Include(c => c.Company)
+                .Include(c => c.Addresses)
+                .Include(c => c.Contacts)
+                .Include(c => c.Descriptions)
                 .AsQueryable();
 
             // Filtreleme
@@ -148,8 +167,8 @@ namespace Persistance.Concretes.Services
                 PlatformName = request.PlatformName,
                 Status = 1, // Active
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _customerRepository.AddAsync(customer);
@@ -172,7 +191,7 @@ namespace Persistance.Concretes.Services
             customer.PlatformName = request.PlatformName;
             customer.Status = request.Status;
             customer.IsBlocked = request.IsBlocked;
-            customer.UpdatedDate = DateTime.UtcNow;
+            customer.UpdatedDate = DateTime.Now;
 
             _customerRepository.Update(customer);
             await _customerRepository.SaveChangesAsync();
@@ -220,7 +239,10 @@ namespace Persistance.Concretes.Services
                 c.UpdatedDate,
                 c.User is not null ? new UserSummary(c.User.Id, c.User.Name, c.User.LastName, c.User.Email) : null,
                 c.SocialMediaAccount is not null ? new SocialMediaAccountSummary(c.SocialMediaAccount.Id, c.SocialMediaAccount.Name, null) : null,
-                c.Company is not null ? new CompanySummary(c.Company.Id, c.Company.Name) : null);
+                c.Company is not null ? new CompanySummary(c.Company.Id, c.Company.Name) : null,
+                c.Addresses.Select(a => new CustomerAddressSummary(a.Id, a.AddressLine, a.PostalCode, a.IsDefault, a.IsBlocked)).ToList(),
+                c.Contacts.Select(ct => new CustomerContactSummary(ct.Id, ct.ContactTypeId, ct.Value, ct.IsDefault, ct.IsBlocked)).ToList(),
+                c.Descriptions.Select(d => new CustomerDescriptionSummary(d.Id, d.LangCode, d.FirstName, d.LastName, d.Description)).ToList());
         }
     }
 }

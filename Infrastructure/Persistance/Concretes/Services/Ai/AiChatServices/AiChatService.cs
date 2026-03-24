@@ -1102,7 +1102,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 addressId = defaultAddress.Id;
             }
 
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var order = new Order
             {
                 Id = Guid.NewGuid(),
@@ -1171,7 +1171,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             var taxTotal = priceAfterDiscount * (taxRate / 100m);
             var totalPrice = priceAfterDiscount + taxTotal;
 
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var orderItem = new OrderItem
             {
                 Id = Guid.NewGuid(),
@@ -1235,7 +1235,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             }
 
             order.IsCompleted = true;
-            order.UpdatedDate = DateTime.UtcNow;
+            order.UpdatedDate = DateTime.Now;
             await _orderService.UpdateAsync(order);
 
             _logger.LogInformation("Sipariş tamamlandı: OrderId={OrderId}, CompanyId={CompanyId}", orderId, companyId);
@@ -1312,7 +1312,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             orderItem.DiscountTotal = discountTotal;
             orderItem.TaxTotal = taxTotal;
             orderItem.TotalPrice = priceAfterDiscount + taxTotal;
-            orderItem.UpdatedDate = DateTime.UtcNow;
+            orderItem.UpdatedDate = DateTime.Now;
 
             await _orderItemService.UpdateAsync(orderItem);
 
@@ -1436,7 +1436,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             }
 
             // 6. Sipariş oluştur
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var order = new Order
             {
                 Id = Guid.NewGuid(),
@@ -1502,7 +1502,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
 
             // 8. Siparişi tamamla
             createdOrder.IsCompleted = true;
-            createdOrder.UpdatedDate = DateTime.UtcNow;
+            createdOrder.UpdatedDate = DateTime.Now;
             await _orderService.UpdateAsync(createdOrder);
 
             // 9. Ticimax'e gönder (integrationUserId zaten yukarıda çözüldü)
@@ -1823,7 +1823,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             }
 
             conversation.IsEscalateToHuman = true;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.UpdatedDate = DateTime.Now;
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
 

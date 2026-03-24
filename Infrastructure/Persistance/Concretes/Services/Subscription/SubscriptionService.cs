@@ -21,15 +21,19 @@ namespace Persistance.Concretes.Services.Subscription
 
         public async Task<PagedResult<SubscriptionResponse>> GetPagedAsync(PaginationRequest request)
         {
+            ArgumentNullException.ThrowIfNull(request);
+
+            if (request.CompanyId == Guid.Empty)
+            {
+                throw AppErrors.CompanyNotFound;
+            }
+
             var query = _repository.GetAll(tracking: false)
                 .Include(s => s.Company)
                 .Include(s => s.Plan)
                 .AsQueryable();
 
-            if (request.CompanyId != Guid.Empty)
-            {
-                query = query.Where(s => s.CompanyId == request.CompanyId);
-            }
+            query = query.Where(s => s.CompanyId == request.CompanyId);
 
             var totalCount = await query.CountAsync();
 
@@ -88,8 +92,8 @@ namespace Persistance.Concretes.Services.Subscription
                 EndDate = request.EndDate,
                 IsActive = true,
                 IsCancelled = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -112,7 +116,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.IsCancelled = request.IsCancelled;
             entity.CancelledDate = request.CancelledDate;
             entity.CancelledUserId = request.CancelledUserId;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
@@ -126,9 +130,9 @@ namespace Persistance.Concretes.Services.Subscription
 
             entity.IsActive = false;
             entity.IsCancelled = true;
-            entity.CancelledDate = DateTime.UtcNow;
+            entity.CancelledDate = DateTime.Now;
             entity.CancelledUserId = cancelledUserId;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

@@ -70,8 +70,8 @@ namespace Persistance.Concretes.Services
                 IsFirst = request.IsFirst,
                 UserId = request.UserId,
                 CompanyId = request.CompanyId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _promptRepository.AddAsync(prompt);
@@ -93,7 +93,7 @@ namespace Persistance.Concretes.Services
             prompt.IsFirst = request.IsFirst;
             prompt.UserId = request.UserId;
             prompt.CompanyId = request.CompanyId;
-            prompt.UpdatedDate = DateTime.UtcNow;
+            prompt.UpdatedDate = DateTime.Now;
 
             _promptRepository.Update(prompt);
             await _promptRepository.SaveChangesAsync();

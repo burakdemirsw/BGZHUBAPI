@@ -23,7 +23,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<ConversationNoteResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _repository.GetAll(tracking: false)
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false)
                 .Include(x => x.User)
                 .AsQueryable();
 
@@ -92,8 +92,8 @@ namespace Persistance.Concretes.Services
                 UserId = request.UserId,
                 CompanyId = request.CompanyId,
                 NoteText = request.NoteText,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -109,7 +109,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.ConversationNoteNotFound;
 
             entity.NoteText = request.NoteText;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

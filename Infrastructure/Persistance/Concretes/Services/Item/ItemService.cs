@@ -43,8 +43,8 @@ namespace Persistance.Concretes.Services
 Name = request.Name,
                 ItemCode = request.ItemCode,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _itemRepository.AddAsync(item);
@@ -62,7 +62,7 @@ Name = request.Name,
             item.Name = request.Name;
             item.ItemCode = request.ItemCode;
             item.IsBlocked = request.IsBlocked;
-            item.UpdatedDate = DateTime.UtcNow;
+            item.UpdatedDate = DateTime.Now;
 
             _itemRepository.Update(item);
             await _itemRepository.SaveChangesAsync();

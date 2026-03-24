@@ -161,8 +161,8 @@ namespace Persistance.Concretes.Services
                 Description = request.Description,
                 ClosedDate = null,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _userRequestRepository.AddAsync(userRequest);
@@ -184,7 +184,7 @@ namespace Persistance.Concretes.Services
             userRequest.Subject = request.Subject;
             userRequest.Description = request.Description;
             userRequest.IsBlocked = request.IsBlocked;
-            userRequest.UpdatedDate = DateTime.UtcNow;
+            userRequest.UpdatedDate = DateTime.Now;
 
             _userRequestRepository.Update(userRequest);
             await _userRequestRepository.SaveChangesAsync();
@@ -206,8 +206,8 @@ namespace Persistance.Concretes.Services
                 userRequest.StatusId = closedStatus.Id;
             }
 
-            userRequest.ClosedDate = DateTime.UtcNow;
-            userRequest.UpdatedDate = DateTime.UtcNow;
+            userRequest.ClosedDate = DateTime.Now;
+            userRequest.UpdatedDate = DateTime.Now;
 
             _userRequestRepository.Update(userRequest);
             await _userRequestRepository.SaveChangesAsync();
@@ -247,8 +247,8 @@ namespace Persistance.Concretes.Services
                 SenderUserId = request.SenderUserId,
                 Message = request.Message,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _userRequestMessageRepository.AddAsync(message);
@@ -268,7 +268,7 @@ namespace Persistance.Concretes.Services
 
         private async Task<string> GenerateRequestNoAsync()
         {
-            var year = DateTime.UtcNow.Year;
+            var year = DateTime.Now.Year;
             var count = await _userRequestRepository
                 .GetAll(tracking: false)
                 .Where(r => r.CreatedDate.Year == year)

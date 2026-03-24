@@ -41,8 +41,8 @@ namespace Persistance.Concretes.Services
         public async Task<OrderItem> CreateAsync(OrderItem entity)
         {
             entity.Id = Guid.NewGuid();
-            entity.CreatedDate = DateTime.UtcNow;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.CreatedDate = DateTime.Now;
+            entity.UpdatedDate = DateTime.Now;
 
             // Hesaplamalar
             entity.DiscountTotal = entity.UnitPrice * entity.Quantity * (entity.DiscountRate / 100);
@@ -57,7 +57,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<OrderItem> UpdateAsync(OrderItem entity)
         {
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             // Hesaplamalar
             entity.DiscountTotal = entity.UnitPrice * entity.Quantity * (entity.DiscountRate / 100);

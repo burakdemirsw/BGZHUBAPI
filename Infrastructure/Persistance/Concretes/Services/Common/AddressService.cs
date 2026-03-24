@@ -53,8 +53,8 @@ namespace Persistance.Concretes.Services
                 Code = request.Code,
                 PhoneCode = request.PhoneCode,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _countryRepository.AddAsync(country);
@@ -73,7 +73,7 @@ namespace Persistance.Concretes.Services
             country.Code = request.Code;
             country.PhoneCode = request.PhoneCode;
             country.IsBlocked = request.IsBlocked;
-            country.UpdatedDate = DateTime.UtcNow;
+            country.UpdatedDate = DateTime.Now;
 
             _countryRepository.Update(country);
             await _countryRepository.SaveChangesAsync();
@@ -123,8 +123,8 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 Code = request.Code,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _cityRepository.AddAsync(city);
@@ -143,7 +143,7 @@ namespace Persistance.Concretes.Services
             city.Name = request.Name;
             city.Code = request.Code;
             city.IsBlocked = request.IsBlocked;
-            city.UpdatedDate = DateTime.UtcNow;
+            city.UpdatedDate = DateTime.Now;
 
             _cityRepository.Update(city);
             await _cityRepository.SaveChangesAsync();
@@ -192,8 +192,8 @@ namespace Persistance.Concretes.Services
                 CityId = request.CityId,
                 Name = request.Name,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _districtRepository.AddAsync(district);
@@ -211,7 +211,7 @@ namespace Persistance.Concretes.Services
             district.CityId = request.CityId;
             district.Name = request.Name;
             district.IsBlocked = request.IsBlocked;
-            district.UpdatedDate = DateTime.UtcNow;
+            district.UpdatedDate = DateTime.Now;
 
             _districtRepository.Update(district);
             await _districtRepository.SaveChangesAsync();

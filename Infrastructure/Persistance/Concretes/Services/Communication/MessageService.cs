@@ -89,8 +89,8 @@ namespace Persistance.Concretes.Services
                 Source = request.Source,
                 IsRead = false,
                 CreatedUserId = request.CreatedUserId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _messageRepository.AddAsync(message);
@@ -114,7 +114,7 @@ namespace Persistance.Concretes.Services
             message.Source = request.Source;
             message.IsRead = request.IsRead;
             message.CreatedUserId = request.CreatedUserId;
-            message.UpdatedDate = DateTime.UtcNow;
+            message.UpdatedDate = DateTime.Now;
 
             _messageRepository.Update(message);
             await _messageRepository.SaveChangesAsync();
@@ -137,7 +137,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.MessageNotFound;
 
             message.IsRead = true;
-            message.UpdatedDate = DateTime.UtcNow;
+            message.UpdatedDate = DateTime.Now;
 
             _messageRepository.Update(message);
             await _messageRepository.SaveChangesAsync();

@@ -94,8 +94,8 @@ namespace Persistance.Concretes.Services.Subscription
                 HasAllCommunicationChannels = request.HasAllCommunicationChannels,
                 SortOrder = request.SortOrder,
                 IsActive = true,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -124,7 +124,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.HasAllCommunicationChannels = request.HasAllCommunicationChannels;
             entity.SortOrder = request.SortOrder;
             entity.IsActive = request.IsActive;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

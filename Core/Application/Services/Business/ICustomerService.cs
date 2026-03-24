@@ -11,7 +11,7 @@ namespace Application.Services
     /// </summary>
     public interface ICustomerService
     {
-        Task<PagedResult<CustomerResponse>> GetPagedAsync(PaginationRequest request);
+        Task<PagedResult<CustomerDetailResponse>> GetPagedAsync(PaginationRequest request);
         Task<CustomerResponse> GetByIdAsync(Guid id);
         Task<List<CustomerResponse>> GetByUserIdAsync(Guid userId);
         Task<List<CustomerResponse>> GetBySocialMediaAccountIdAsync(Guid accountId);

@@ -121,8 +121,8 @@ namespace Persistance.Concretes.Services
                 TotalTokens = request.TotalTokens,
                 CostUsd = request.CostUsd,
                 DurationMs = request.DurationMs,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);

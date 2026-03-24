@@ -41,8 +41,8 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 RoleDescription = request.RoleDescription,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _roleRepository.AddAsync(role);
@@ -58,7 +58,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.RoleNotFound;
 
             role.RoleDescription = request.RoleDescription;
-            role.UpdatedDate = DateTime.UtcNow;
+            role.UpdatedDate = DateTime.Now;
 
             _roleRepository.Update(role);
             await _roleRepository.SaveChangesAsync();

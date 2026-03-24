@@ -1,5 +1,6 @@
-using Application.DTOs.User;
 using Api.Common.Models;
+using Application.DTOs.Common;
+using Application.DTOs.User;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,10 +23,10 @@ public class UsersController : ControllerBase
     /// Tüm kullanıcıları sayfalı getirir.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<ApiResponse<PaginatedResponse<UserResponse>>>> GetAllAsync([FromQuery] PaginatedRequest request)
+    public async Task<ActionResult<ApiResponse<PaginatedResponse<UserResponse>>>> GetAllAsync([FromQuery] PaginationRequest request)
     {
-        var (items, totalCount) = await _userService.GetAllAsync(request.Page, request.PageSize);
-        var data = PaginatedResponse<UserResponse>.Create(items, totalCount, request.Page, request.PageSize);
+        var (items, totalCount) = await _userService.GetAllAsync(request.PageNumber, request.PageSize, request.CompanyId);
+        var data = PaginatedResponse<UserResponse>.Create(items, totalCount, request.PageNumber, request.PageSize);
         return Ok(ApiResponse<PaginatedResponse<UserResponse>>.Success(data));
     }
 

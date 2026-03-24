@@ -117,8 +117,8 @@ namespace Persistance.Concretes.Services
                 MenuId = request.MenuId,
 
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _roleMenuRepository.AddAsync(roleMenu);
@@ -133,7 +133,7 @@ namespace Persistance.Concretes.Services
             if (roleMenu is null)
                 throw AppErrors.RoleMenuNotFound;
             roleMenu.IsBlocked = request.IsBlocked;
-            roleMenu.UpdatedDate = DateTime.UtcNow;
+            roleMenu.UpdatedDate = DateTime.Now;
 
             _roleMenuRepository.Update(roleMenu);
             await _roleMenuRepository.SaveChangesAsync();

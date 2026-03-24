@@ -87,8 +87,8 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 Description = request.Description,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _integrationTypeRepository.AddAsync(integrationType);
@@ -107,7 +107,7 @@ namespace Persistance.Concretes.Services
             integrationType.Name = request.Name;
             integrationType.Description = request.Description;
             integrationType.IsBlocked = request.IsBlocked;
-            integrationType.UpdatedDate = DateTime.UtcNow;
+            integrationType.UpdatedDate = DateTime.Now;
 
             _integrationTypeRepository.Update(integrationType);
             await _integrationTypeRepository.SaveChangesAsync();

@@ -31,7 +31,13 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<ShortcutTypeResponse>> GetShortcutTypesPagedAsync(PaginationRequest request)
         {
-            var query = _shortcutTypeRepository.GetAll(tracking: false).AsQueryable();
+            var query = _shortcutTypeRepository
+                .GetAll(tracking: false)
+                .Include(st => st.User)
+                .AsQueryable();
+
+            // Zorunlu: CompanyId ile filtrele
+            query = query.Where(st => st.User != null && st.User.CompanyId == request.CompanyId);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
@@ -92,8 +98,8 @@ namespace Persistance.Concretes.Services
                 Description = request.Description,
                 ColorCode = request.ColorCode,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _shortcutTypeRepository.AddAsync(entity);
@@ -112,7 +118,7 @@ namespace Persistance.Concretes.Services
             entity.Description = request.Description;
             entity.ColorCode = request.ColorCode;
             entity.IsBlocked = request.IsBlocked;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _shortcutTypeRepository.Update(entity);
             await _shortcutTypeRepository.SaveChangesAsync();
@@ -136,6 +142,7 @@ namespace Persistance.Concretes.Services
         {
             var query = _shortcutRepository.GetAll(tracking: false)
                 .Include(x => x.ShortcutType)
+                .Where(x => x.CompanyId == request.CompanyId)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
@@ -228,14 +235,15 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 ShortcutTypeId = request.ShortcutTypeId,
                 Name = request.Name,
                 ShortCode = request.ShortCode,
                 Content = request.Content,
                 IsShared = request.IsShared,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _shortcutRepository.AddAsync(entity);
@@ -274,7 +282,7 @@ namespace Persistance.Concretes.Services
             entity.Content = request.Content;
             entity.IsShared = request.IsShared;
             entity.IsBlocked = request.IsBlocked;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _shortcutRepository.Update(entity);
             await _shortcutRepository.SaveChangesAsync();
@@ -312,6 +320,7 @@ namespace Persistance.Concretes.Services
             return new ShortcutResponse(
                 entity.Id,
                 entity.UserId,
+                entity.CompanyId,
                 entity.ShortcutTypeId,
                 entity.ShortcutType?.Name,
                 entity.Name,

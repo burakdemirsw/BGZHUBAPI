@@ -114,8 +114,8 @@ namespace Persistance.Concretes.Services
                 Description = request.Description,
                 ColorCode = request.ColorCode,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _listDescriptionRepository.AddAsync(listDescription);
@@ -141,7 +141,7 @@ namespace Persistance.Concretes.Services
             listDescription.Description = request.Description;
             listDescription.ColorCode = request.ColorCode;
             listDescription.IsBlocked = request.IsBlocked;
-            listDescription.UpdatedDate = DateTime.UtcNow;
+            listDescription.UpdatedDate = DateTime.Now;
 
             _listDescriptionRepository.Update(listDescription);
             await _listDescriptionRepository.SaveChangesAsync();
@@ -205,8 +205,8 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 ConversationId = request.ConversationId,
                 ListId = request.ListId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _conversationListRepository.AddAsync(conversationList);
@@ -236,8 +236,8 @@ namespace Persistance.Concretes.Services
                         Id = Guid.NewGuid(),
                         ConversationId = conversationId,
                         ListId = request.ListId,
-                        CreatedDate = DateTime.UtcNow,
-                        UpdatedDate = DateTime.UtcNow
+                        CreatedDate = DateTime.Now,
+                        UpdatedDate = DateTime.Now
                     };
                     await _conversationListRepository.AddAsync(conversationList);
                 }

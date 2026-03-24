@@ -65,9 +65,10 @@ public record UpdateProductRequest(
     Guid? IntegrationUserId);
 
 /// <summary>
-/// ÃœrÃ¼n listeleme iÃ§in filtreleme parametreleri.
+/// Ürün listeleme için filtreleme parametreleri.
 /// </summary>
 public record ProductFilterRequest(
+    Guid CompanyId,
     int PageNumber = 1,
     int PageSize = 20,
     string? SearchTerm = null,
@@ -80,7 +81,6 @@ public record ProductFilterRequest(
     decimal? MaxPrice = null,
     bool? IsActive = null,
     Guid? IntegrationUserId = null,
-    Guid? CompanyId = null,
     string? SortBy = null,
-    bool SortDescending = false);
+    bool? SortDescending = false);
 

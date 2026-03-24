@@ -87,8 +87,8 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 PhotoUrl = request.PhotoUrl,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _accountRepository.AddAsync(account);
@@ -106,7 +106,7 @@ namespace Persistance.Concretes.Services
             account.Name = request.Name;
             account.PhotoUrl = request.PhotoUrl;
             account.IsBlocked = request.IsBlocked;
-            account.UpdatedDate = DateTime.UtcNow;
+            account.UpdatedDate = DateTime.Now;
 
             _accountRepository.Update(account);
             await _accountRepository.SaveChangesAsync();
@@ -186,8 +186,8 @@ namespace Persistance.Concretes.Services
                 Key = request.Key,
                 Value = request.Value,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _propertyRepository.AddAsync(property);
@@ -206,7 +206,7 @@ namespace Persistance.Concretes.Services
             property.Key = request.Key;
             property.Value = request.Value;
             property.IsBlocked = request.IsBlocked;
-            property.UpdatedDate = DateTime.UtcNow;
+            property.UpdatedDate = DateTime.Now;
 
             _propertyRepository.Update(property);
             await _propertyRepository.SaveChangesAsync();
@@ -305,8 +305,8 @@ namespace Persistance.Concretes.Services
                 UserId = request.UserId,
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _userAccountRepository.AddAsync(userAccount);
@@ -324,7 +324,7 @@ namespace Persistance.Concretes.Services
             userAccount.UserId = request.UserId;
             userAccount.SocialMediaAccountId = request.SocialMediaAccountId;
             userAccount.IsBlocked = request.IsBlocked;
-            userAccount.UpdatedDate = DateTime.UtcNow;
+            userAccount.UpdatedDate = DateTime.Now;
 
             _userAccountRepository.Update(userAccount);
             await _userAccountRepository.SaveChangesAsync();

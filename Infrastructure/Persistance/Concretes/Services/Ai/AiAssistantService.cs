@@ -77,8 +77,8 @@ namespace Persistance.Concretes.Services
                 AiProviderId = request.AiProviderId,
                 AiModelId = request.AiModelId,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _aiAssistantRepository.AddAsync(assistant);
@@ -98,7 +98,7 @@ namespace Persistance.Concretes.Services
             assistant.AiProviderId = request.AiProviderId;
             assistant.AiModelId = request.AiModelId;
             assistant.IsBlocked = request.IsBlocked;
-            assistant.UpdatedDate = DateTime.UtcNow;
+            assistant.UpdatedDate = DateTime.Now;
 
             _aiAssistantRepository.Update(assistant);
             await _aiAssistantRepository.SaveChangesAsync();

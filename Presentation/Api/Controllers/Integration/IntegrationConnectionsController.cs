@@ -22,6 +22,11 @@ public class IntegrationConnectionsController : ControllerBase
     [HttpGet("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<IntegrationConnectionResponse>>>> GetPagedAsync([FromQuery] PaginationRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("companyId zorunlu.", 400));
+        }
+
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<IntegrationConnectionResponse>>.Success(data));
     }

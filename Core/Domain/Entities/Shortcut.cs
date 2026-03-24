@@ -9,6 +9,7 @@ namespace Domain.Entities
     public class Shortcut : BaseEntity
     {
         public Guid UserId { get; set; }
+        public Guid CompanyId { get; set; }
         public Guid? ShortcutTypeId { get; set; }
         public string Name { get; set; }
         public string ShortCode { get; set; }
@@ -17,6 +18,7 @@ namespace Domain.Entities
         public bool IsBlocked { get; set; }
 
         public virtual User User { get; set; }
+        public virtual Company Company { get; set; }
         public virtual ShortcutType? ShortcutType { get; set; }
     }
 }

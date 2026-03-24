@@ -75,8 +75,8 @@ namespace Persistance.Concretes.Services
                 {
                     existingEmbedding.QdrantPointId = pointId;
                     existingEmbedding.ModelVersion = _embeddingService.ModelVersion;
-                    existingEmbedding.EmbeddedAt = DateTime.UtcNow;
-                    existingEmbedding.UpdatedDate = DateTime.UtcNow;
+                    existingEmbedding.EmbeddedAt = DateTime.Now;
+                    existingEmbedding.UpdatedDate = DateTime.Now;
 
                     _embeddingRepo.Update(existingEmbedding);
                 }
@@ -90,9 +90,9 @@ namespace Persistance.Concretes.Services
                         QdrantPointId = pointId,
                         EmbeddingDimension = _embeddingService.EmbeddingDimension,
                         ModelVersion = _embeddingService.ModelVersion,
-                        EmbeddedAt = DateTime.UtcNow,
-                        CreatedDate = DateTime.UtcNow,
-                        UpdatedDate = DateTime.UtcNow
+                        EmbeddedAt = DateTime.Now,
+                        CreatedDate = DateTime.Now,
+                        UpdatedDate = DateTime.Now
                     };
 
                     await _embeddingRepo.AddAsync(newEmbedding);
@@ -177,8 +177,8 @@ namespace Persistance.Concretes.Services
                         {
                             existingEmbedding.QdrantPointId = pointId;
                             existingEmbedding.ModelVersion = _embeddingService.ModelVersion;
-                            existingEmbedding.EmbeddedAt = DateTime.UtcNow;
-                            existingEmbedding.UpdatedDate = DateTime.UtcNow;
+                            existingEmbedding.EmbeddedAt = DateTime.Now;
+                            existingEmbedding.UpdatedDate = DateTime.Now;
                             _embeddingRepo.Update(existingEmbedding);
                         }
                         else
@@ -191,9 +191,9 @@ namespace Persistance.Concretes.Services
                                 QdrantPointId = pointId,
                                 EmbeddingDimension = _embeddingService.EmbeddingDimension,
                                 ModelVersion = _embeddingService.ModelVersion,
-                                EmbeddedAt = DateTime.UtcNow,
-                                CreatedDate = DateTime.UtcNow,
-                                UpdatedDate = DateTime.UtcNow
+                                EmbeddedAt = DateTime.Now,
+                                CreatedDate = DateTime.Now,
+                                UpdatedDate = DateTime.Now
                             };
                             await _embeddingRepo.AddAsync(newEmbedding);
                         }

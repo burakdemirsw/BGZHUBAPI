@@ -54,8 +54,8 @@ namespace Persistance.Concretes.Services
                 CompanyId = request.CompanyId,
                 IsTwoFactorAuthEnabled = request.IsTwoFactorAuthEnabled,
                 IsAutoReplyEnabled = request.IsAutoReplyEnabled,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -72,7 +72,7 @@ namespace Persistance.Concretes.Services
 
             entity.IsTwoFactorAuthEnabled = request.IsTwoFactorAuthEnabled;
             entity.IsAutoReplyEnabled = request.IsAutoReplyEnabled;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

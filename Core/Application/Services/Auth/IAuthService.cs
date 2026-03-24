@@ -9,6 +9,12 @@ namespace Application.Services
     {
         Task<(Token token, User user)> LoginAsync(string email, string password);
         Task<(Token token, User user)> RegisterAsync(User user, string password);
+
+        /// <summary>
+        /// Şirket ID'si ile yeni kullanıcı kaydı yapar.
+        /// </summary>
+        Task<(Token token, User user)> RegisterWithCompanyAsync(User user, string password, Guid? companyId);
+
         Task<(Token token, User user)> RefreshTokenLoginAsync(string refreshToken);
 
         /// <summary>
@@ -20,5 +26,10 @@ namespace Application.Services
         /// Davet tokeni ile şirket altında yeni kullanıcı kaydı yapar.
         /// </summary>
         Task<(Token token, User user)> RegisterWithInvitationAsync(RegisterWithInvitationRequest request);
+
+        /// <summary>
+        /// Önceden tanımlı bilgilerle test hesabı oluşturur, AccessToken ve RefreshToken döner.
+        /// </summary>
+        Task<(Token token, User user)> CreateTestAccountAsync();
     }
 }

@@ -24,6 +24,7 @@ namespace Persistance.Concretes.Services
         public async Task<PagedResult<TeamUserResponse>> GetPagedAsync(PaginationRequest request)
         {
             var query = _teamUserRepository.GetAll(tracking: false).AsQueryable();
+            query = query.Where(t => t.CompanyId == request.CompanyId);
 
             var totalCount = await query.CountAsync();
 
@@ -83,8 +84,8 @@ namespace Persistance.Concretes.Services
                 UserId = request.UserId,
                 CompanyId = request.CompanyId,
                 IsActive = true,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _teamUserRepository.AddAsync(teamUser);
@@ -103,7 +104,7 @@ namespace Persistance.Concretes.Services
             teamUser.UserId = request.UserId;
             teamUser.CompanyId = request.CompanyId;
             teamUser.IsActive = request.IsActive;
-            teamUser.UpdatedDate = DateTime.UtcNow;
+            teamUser.UpdatedDate = DateTime.Now;
 
             _teamUserRepository.Update(teamUser);
             await _teamUserRepository.SaveChangesAsync();

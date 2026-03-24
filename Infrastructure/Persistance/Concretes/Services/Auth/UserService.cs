@@ -28,9 +28,12 @@ namespace Persistance.Concretes.Services
             _mailSettingRepository = mailSettingRepository;
         }
 
-        public async Task<(List<UserResponse> Items, int TotalCount)> GetAllAsync(int page, int pageSize)
+        public async Task<(List<UserResponse> Items, int TotalCount)> GetAllAsync(int page, int pageSize, Guid? companyId = null)
         {
             var query = _userRepository.GetAll(tracking: false);
+
+            if (companyId.HasValue)
+                query = query.Where(u => u.CompanyId == companyId.Value);
 
             var totalCount = await query.CountAsync();
 
@@ -74,13 +77,13 @@ namespace Persistance.Concretes.Services
                 Password = request.Password,
                 PasswordHashed = request.Password, // TODO: Hash the password
                 Gender = request.Gender,
-                LastLoginDate = DateTime.UtcNow,
+                LastLoginDate = DateTime.Now,
                 RefreshToken = string.Empty,
-                RefreshTokenEndDate = DateTime.UtcNow,
+                RefreshTokenEndDate = DateTime.Now,
                 IsBlocked = false,
                 IsMailConfirmed = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _userRepository.AddAsync(user);
@@ -100,7 +103,7 @@ namespace Persistance.Concretes.Services
             user.Email = request.Email;
             user.Gender = request.Gender;
             user.IsBlocked = request.IsBlocked;
-            user.UpdatedDate = DateTime.UtcNow;
+            user.UpdatedDate = DateTime.Now;
 
             _userRepository.Update(user);
             await _userRepository.SaveChangesAsync();
@@ -125,13 +128,13 @@ namespace Persistance.Concretes.Services
             if (user is null)
                 throw AppErrors.UserNotFound;
 
-            if (user.IsMailConfirmed)
+            if ((bool)user.IsMailConfirmed)
                 throw AppErrors.UserMailAlreadyConfirmed;
 
             var token = Guid.NewGuid().ToString("N");
             user.MailConfirmToken = token;
-            user.MailConfirmTokenExpiry = DateTime.UtcNow.AddHours(24);
-            user.UpdatedDate = DateTime.UtcNow;
+            user.MailConfirmTokenExpiry = DateTime.Now.AddHours(24);
+            user.UpdatedDate = DateTime.Now;
 
             _userRepository.Update(user);
             await _userRepository.SaveChangesAsync();
@@ -169,18 +172,18 @@ namespace Persistance.Concretes.Services
             if (user is null)
                 throw AppErrors.UserNotFound;
 
-            if (user.IsMailConfirmed)
+            if ((bool)user.IsMailConfirmed)
                 throw AppErrors.UserMailAlreadyConfirmed;
 
             if (user.MailConfirmToken != token
                 || user.MailConfirmTokenExpiry is null
-                || user.MailConfirmTokenExpiry < DateTime.UtcNow)
+                || user.MailConfirmTokenExpiry < DateTime.Now)
                 throw AppErrors.UserMailConfirmTokenInvalid;
 
             user.IsMailConfirmed = true;
             user.MailConfirmToken = null;
             user.MailConfirmTokenExpiry = null;
-            user.UpdatedDate = DateTime.UtcNow;
+            user.UpdatedDate = DateTime.Now;
 
             _userRepository.Update(user);
             await _userRepository.SaveChangesAsync();

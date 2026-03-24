@@ -74,8 +74,8 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 AiProviderId = request.AiProviderId,
                 SettingId = request.SettingId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _aiProviderSettingRepository.AddAsync(providerSetting);
@@ -92,7 +92,7 @@ namespace Persistance.Concretes.Services
 
             providerSetting.AiProviderId = request.AiProviderId;
             providerSetting.SettingId = request.SettingId;
-            providerSetting.UpdatedDate = DateTime.UtcNow;
+            providerSetting.UpdatedDate = DateTime.Now;
 
             _aiProviderSettingRepository.Update(providerSetting);
             await _aiProviderSettingRepository.SaveChangesAsync();

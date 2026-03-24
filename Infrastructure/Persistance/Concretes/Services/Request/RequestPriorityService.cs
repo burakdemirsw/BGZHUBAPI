@@ -66,8 +66,8 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 Description = request.Description,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _requestPriorityRepository.AddAsync(priority);
@@ -85,7 +85,7 @@ namespace Persistance.Concretes.Services
             priority.Name = request.Name;
             priority.Description = request.Description;
             priority.IsBlocked = request.IsBlocked;
-            priority.UpdatedDate = DateTime.UtcNow;
+            priority.UpdatedDate = DateTime.Now;
 
             _requestPriorityRepository.Update(priority);
             await _requestPriorityRepository.SaveChangesAsync();

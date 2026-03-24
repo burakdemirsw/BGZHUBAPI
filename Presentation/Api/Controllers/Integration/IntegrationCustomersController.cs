@@ -23,8 +23,16 @@ public class IntegrationCustomersController : ControllerBase
     /// Tüm entegrasyon müşteri ilişkilerini sayfalı olarak listeler.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationCustomerResponse>>>> GetAllAsync([FromQuery] IntegrationCustomerFilterRequest filter)
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationCustomerResponse>>>> GetAllAsync(
+        [FromQuery] IntegrationCustomerFilterRequest filter)
     {
+        if (filter.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("companyId is required.", 400));
+
+        // Ensure the filter uses the provided companyId (companyId is mandatory)
+        filter ??= new IntegrationCustomerFilterRequest();
+
+
         var data = await _service.GetAllAsync(filter);
         return Ok(ApiResponse<PagedResult<IntegrationCustomerResponse>>.Success(data));
     }

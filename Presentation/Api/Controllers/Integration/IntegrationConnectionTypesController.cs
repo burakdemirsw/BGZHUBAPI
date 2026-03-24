@@ -19,12 +19,12 @@ public class IntegrationConnectionTypesController : ControllerBase
         _service = service;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<List<IntegrationConnectionTypeResponse>>>> GetAllAsync()
-    {
-        var data = await _service.GetAllAsync();
-        return Ok(ApiResponse<List<IntegrationConnectionTypeResponse>>.Success(data));
-    }
+    //[HttpGet]
+    //public async Task<ActionResult<ApiResponse<List<IntegrationConnectionTypeResponse>>>> GetAllAsync()
+    //{
+    //    var data = await _service.GetAllAsync();
+    //    return Ok(ApiResponse<List<IntegrationConnectionTypeResponse>>.Success(data));
+    //}
 
     [HttpGet("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<IntegrationConnectionTypeResponse>>>> GetPagedAsync([FromQuery] PaginationRequest request)

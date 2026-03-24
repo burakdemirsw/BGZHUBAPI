@@ -651,7 +651,7 @@ namespace Persistance.Context
                 entity.Property(x => x.UpdatedDate).IsRequired();
 
                 entity.HasOne(x => x.Customer)
-                    .WithMany()
+                    .WithMany(c => c.Addresses)
                     .HasForeignKey(x => x.CustomerId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -2051,6 +2051,7 @@ namespace Persistance.Context
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.UserId).IsRequired();
+                entity.Property(e => e.CompanyId).IsRequired();
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.ShortCode).IsRequired().HasMaxLength(50);
                 entity.Property(e => e.Content).IsRequired();
@@ -2064,12 +2065,18 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.Shortcuts)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasOne(e => e.ShortcutType)
                     .WithMany(t => t.Shortcuts)
                     .HasForeignKey(e => e.ShortcutTypeId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Shortcuts_UserId");
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_Shortcuts_CompanyId");
                 entity.HasIndex(e => e.ShortcutTypeId).HasDatabaseName("idx_Shortcuts_ShortcutTypeId");
                 entity.HasIndex(e => e.ShortCode).HasDatabaseName("idx_Shortcuts_ShortCode");
                 entity.HasIndex(e => e.IsShared).HasDatabaseName("idx_Shortcuts_IsShared");

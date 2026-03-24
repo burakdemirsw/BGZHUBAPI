@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Application.DTOs.Customer;
 
@@ -69,7 +70,10 @@ public record CustomerDetailResponse(
     DateTime UpdatedDate,
     UserSummary? User,
     SocialMediaAccountSummary? SocialMediaAccount,
-    CompanySummary? Company);
+    CompanySummary? Company,
+    List<CustomerAddressSummary> Addresses,
+    List<CustomerContactSummary> Contacts,
+    List<CustomerDescriptionSummary> Descriptions);
 
 public record UserSummary(
     Guid Id,
@@ -85,6 +89,27 @@ public record SocialMediaAccountSummary(
 public record CompanySummary(
     Guid Id,
     string? Name);
+
+public record CustomerAddressSummary(
+    Guid Id,
+    string AddressLine,
+    string? PostalCode,
+    bool IsDefault,
+    bool IsBlocked);
+
+public record CustomerContactSummary(
+    Guid Id,
+    Guid ContactTypeId,
+    string Value,
+    bool IsDefault,
+    bool IsBlocked);
+
+public record CustomerDescriptionSummary(
+    Guid Id,
+    string LangCode,
+    string FirstName,
+    string? LastName,
+    string? Description);
 
 // ══════════════════════════════════════
 //  CONVERSATION

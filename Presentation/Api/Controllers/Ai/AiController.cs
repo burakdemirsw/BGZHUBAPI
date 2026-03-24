@@ -26,6 +26,9 @@ public class AiController : ControllerBase
     [HttpGet("knowledge")]
     public async Task<ActionResult<ApiResponse<PagedResult<AiKnowledgeResponse>>>> GetPagedKnowledgeAsync([FromQuery] PaginationRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+
         var data = await _aiService.GetPagedKnowledgeAsync(request);
         return Ok(ApiResponse<PagedResult<AiKnowledgeResponse>>.Success(data));
     }

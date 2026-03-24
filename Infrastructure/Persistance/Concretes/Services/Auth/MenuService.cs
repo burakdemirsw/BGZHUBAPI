@@ -48,8 +48,8 @@ namespace Persistance.Concretes.Services
                 ColorCode = request.ColorCode,
                 OrderIndex = request.OrderIndex,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _menuRepository.AddAsync(menu);
@@ -72,7 +72,7 @@ namespace Persistance.Concretes.Services
             menu.ColorCode = request.ColorCode;
             menu.OrderIndex = request.OrderIndex;
             menu.IsBlocked = request.IsBlocked;
-            menu.UpdatedDate = DateTime.UtcNow;
+            menu.UpdatedDate = DateTime.Now;
 
             _menuRepository.Update(menu);
             await _menuRepository.SaveChangesAsync();

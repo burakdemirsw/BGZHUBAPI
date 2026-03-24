@@ -63,7 +63,7 @@ public class WebhookController : ControllerBase
                     null,
                     "assistant",
                     false,
-                    DateTime.UtcNow
+                    DateTime.Now
                 ));
         }
 
@@ -86,7 +86,7 @@ public class WebhookController : ControllerBase
                 null,
                 "test",
                 false,
-                DateTime.UtcNow
+                DateTime.Now
             ));
 
         return Ok(ApiResponse<object>.Success(new { Message = "Push sent!", ConversationId = request.ConversationId }));

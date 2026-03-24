@@ -81,8 +81,8 @@ namespace Persistance.Concretes.Services
                 Title = request.Title,
                 Message = request.Message,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _notificationRepository.AddAsync(notification);
@@ -100,7 +100,7 @@ namespace Persistance.Concretes.Services
             notification.Title = request.Title;
             notification.Message = request.Message;
             notification.IsBlocked = request.IsBlocked;
-            notification.UpdatedDate = DateTime.UtcNow;
+            notification.UpdatedDate = DateTime.Now;
 
             _notificationRepository.Update(notification);
             await _notificationRepository.SaveChangesAsync();
@@ -193,10 +193,10 @@ namespace Persistance.Concretes.Services
                     UserId = userId,
                     IsRead = false,
                     ReadDate = null,
-                    SentDate = DateTime.UtcNow,
+                    SentDate = DateTime.Now,
                     IsBlocked = false,
-                    CreatedDate = DateTime.UtcNow,
-                    UpdatedDate = DateTime.UtcNow
+                    CreatedDate = DateTime.Now,
+                    UpdatedDate = DateTime.Now
                 };
 
                 await _notificationUserRepository.AddAsync(notificationUser);
@@ -212,8 +212,8 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.NotificationNotFound;
 
             notificationUser.IsRead = true;
-            notificationUser.ReadDate = DateTime.UtcNow;
-            notificationUser.UpdatedDate = DateTime.UtcNow;
+            notificationUser.ReadDate = DateTime.Now;
+            notificationUser.UpdatedDate = DateTime.Now;
 
             _notificationUserRepository.Update(notificationUser);
             await _notificationUserRepository.SaveChangesAsync();
@@ -228,8 +228,8 @@ namespace Persistance.Concretes.Services
             foreach (var notificationUser in notificationUsers)
             {
                 notificationUser.IsRead = true;
-                notificationUser.ReadDate = DateTime.UtcNow;
-                notificationUser.UpdatedDate = DateTime.UtcNow;
+                notificationUser.ReadDate = DateTime.Now;
+                notificationUser.UpdatedDate = DateTime.Now;
                 _notificationUserRepository.Update(notificationUser);
             }
 

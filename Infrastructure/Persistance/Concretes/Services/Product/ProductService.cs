@@ -24,7 +24,7 @@ namespace Persistance.Concretes.Services
         public async Task<PagedResult<ProductResponse>> GetAllAsync(ProductFilterRequest filter)
         {
             var query = _productRepository.GetAll(tracking: false);
-
+            query.Where(p => p.CompanyId == filter.CompanyId);
             // Filtreleme
             if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
             {
@@ -69,10 +69,10 @@ namespace Persistance.Concretes.Services
             // SÄ±ralama
             query = filter.SortBy?.ToLower() switch
             {
-                "name" => filter.SortDescending ? query.OrderByDescending(p => p.Name) : query.OrderBy(p => p.Name),
-                "price" => filter.SortDescending ? query.OrderByDescending(p => p.Price) : query.OrderBy(p => p.Price),
-                "brand" => filter.SortDescending ? query.OrderByDescending(p => p.Brand) : query.OrderBy(p => p.Brand),
-                "createddate" => filter.SortDescending ? query.OrderByDescending(p => p.CreatedDate) : query.OrderBy(p => p.CreatedDate),
+                "name" => (bool)filter.SortDescending ? query.OrderByDescending(p => p.Name) : query.OrderBy(p => p.Name),
+                "price" => (bool)filter.SortDescending ? query.OrderByDescending(p => p.Price) : query.OrderBy(p => p.Price),
+                "brand" => (bool)filter.SortDescending ? query.OrderByDescending(p => p.Brand) : query.OrderBy(p => p.Brand),
+                "createddate" => (bool)filter.SortDescending ? query.OrderByDescending(p => p.CreatedDate) : query.OrderBy(p => p.CreatedDate),
                 _ => query.OrderByDescending(p => p.CreatedDate)
             };
 
@@ -164,10 +164,10 @@ namespace Persistance.Concretes.Services
             // Sıralama
             query = filter.SortBy?.ToLower() switch
             {
-                "name" => filter.SortDescending ? query.OrderByDescending(p => p.Name) : query.OrderBy(p => p.Name),
-                "price" => filter.SortDescending ? query.OrderByDescending(p => p.Price) : query.OrderBy(p => p.Price),
-                "brand" => filter.SortDescending ? query.OrderByDescending(p => p.Brand) : query.OrderBy(p => p.Brand),
-                "createddate" => filter.SortDescending ? query.OrderByDescending(p => p.CreatedDate) : query.OrderBy(p => p.CreatedDate),
+                "name" => (bool)filter.SortDescending ? query.OrderByDescending(p => p.Name) : query.OrderBy(p => p.Name),
+                "price" => (bool)filter.SortDescending ? query.OrderByDescending(p => p.Price) : query.OrderBy(p => p.Price),
+                "brand" => (bool)filter.SortDescending ? query.OrderByDescending(p => p.Brand) : query.OrderBy(p => p.Brand),
+                "createddate" => (bool)filter.SortDescending ? query.OrderByDescending(p => p.CreatedDate) : query.OrderBy(p => p.CreatedDate),
                 _ => query.OrderByDescending(p => p.CreatedDate)
             };
 
@@ -205,8 +205,8 @@ namespace Persistance.Concretes.Services
                 AdditionalImages = request.AdditionalImages,
                 IsActive = true,
                 IntegrationUserId = request.IntegrationUserId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _productRepository.AddAsync(product);
@@ -239,7 +239,7 @@ namespace Persistance.Concretes.Services
             product.AdditionalImages = request.AdditionalImages;
             product.IsActive = request.IsActive;
             product.IntegrationUserId = request.IntegrationUserId;
-            product.UpdatedDate = DateTime.UtcNow;
+            product.UpdatedDate = DateTime.Now;
 
             _productRepository.Update(product);
             await _productRepository.SaveChangesAsync();

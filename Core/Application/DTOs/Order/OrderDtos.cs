@@ -186,6 +186,7 @@ namespace Application.DTOs.Order
     /// Sipariş filtreleme parametreleri.
     /// </summary>
     public record OrderFilterRequest(
+        Guid CompanyId,
         int PageNumber = 1,
         int PageSize = 20,
         string? SearchTerm = null,
@@ -218,7 +219,10 @@ namespace Application.DTOs.Order
         decimal TotalAmount,
         OrderStatusSummary? OrderStatus,
         PaymentTypeSummary? PaymentType,
-        OrderCustomerSummary? Customer);
+        OrderCustomerSummary? Customer,
+        List<OrderItemSummary> OrderItems,
+        List<OrderPaymentSummary> OrderPayments,
+        OrderAddressSummary? Address);
 
     public record OrderStatusSummary(
         Guid Id,
@@ -234,4 +238,34 @@ namespace Application.DTOs.Order
         string PlatformUsername,
         string PlatformName,
         bool IsBlocked);
+
+    public record OrderItemSummary(
+        Guid Id,
+        Guid ProductId,
+        string? ProductName,
+        string? ProductImageUrl,
+        int Quantity,
+        decimal UnitPrice,
+        decimal DiscountRate,
+        decimal DiscountTotal,
+        decimal TaxRate,
+        decimal TaxTotal,
+        decimal TotalPrice);
+
+    public record OrderPaymentSummary(
+        Guid Id,
+        Guid PaymentTypeId,
+        string? PaymentTypeName,
+        Guid PaymentStatusId,
+        string? PaymentStatusName,
+        decimal Amount,
+        string CurrencyCode,
+        string? ReferenceNo,
+        DateTime PaymentDate);
+
+    public record OrderAddressSummary(
+        Guid Id,
+        string AddressLine,
+        string? PostalCode,
+        bool IsDefault);
 }

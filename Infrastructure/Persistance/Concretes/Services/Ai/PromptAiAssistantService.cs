@@ -81,8 +81,8 @@ namespace Persistance.Concretes.Services
                 IsFirst = request.IsFirst,
                 UserId = request.UserId,
                 CompanyId = request.CompanyId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _promptAiAssistantRepository.AddAsync(promptAiAssistant);
@@ -103,7 +103,7 @@ namespace Persistance.Concretes.Services
             promptAiAssistant.IsFirst = request.IsFirst;
             promptAiAssistant.UserId = request.UserId;
             promptAiAssistant.CompanyId = request.CompanyId;
-            promptAiAssistant.UpdatedDate = DateTime.UtcNow;
+            promptAiAssistant.UpdatedDate = DateTime.Now;
 
             _promptAiAssistantRepository.Update(promptAiAssistant);
             await _promptAiAssistantRepository.SaveChangesAsync();

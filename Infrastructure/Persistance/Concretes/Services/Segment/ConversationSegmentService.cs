@@ -88,8 +88,8 @@ namespace Persistance.Concretes.Services
                 ConversationId = request.ConversationId,
                 SegmentId = request.SegmentId,
                 CompanyId = request.CompanyId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _conversationSegmentRepository.AddAsync(conversationSegment);
@@ -125,8 +125,8 @@ namespace Persistance.Concretes.Services
                 ConversationId = conversationId,
                 SegmentId = request.SegmentId,
                 CompanyId = request.CompanyId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             }).ToList();
 
             await _conversationSegmentRepository.AddRangeAsync(newEntities);

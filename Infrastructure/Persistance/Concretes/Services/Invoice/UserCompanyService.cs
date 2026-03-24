@@ -64,8 +64,8 @@ CompanyName = request.CompanyName,
                 PostalCode = request.PostalCode,
                 IsDefault = request.IsDefault,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _userCompanyRepository.AddAsync(company);
@@ -95,7 +95,7 @@ CompanyName = request.CompanyName,
             company.PostalCode = request.PostalCode;
             company.IsDefault = request.IsDefault;
             company.IsBlocked = request.IsBlocked;
-            company.UpdatedDate = DateTime.UtcNow;
+            company.UpdatedDate = DateTime.Now;
 
             _userCompanyRepository.Update(company);
             await _userCompanyRepository.SaveChangesAsync();

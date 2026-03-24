@@ -148,7 +148,7 @@ namespace Persistance.Concretes.Services
                 Payload =
                 {
                     ["product_id"] = productId.ToString(),
-                    ["created_at"] = DateTime.UtcNow.ToString("O")
+                    ["created_at"] = DateTime.Now.ToString("O")
                 }
             };
 

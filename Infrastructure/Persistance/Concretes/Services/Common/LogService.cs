@@ -31,7 +31,7 @@ namespace Persistance.Concretes.Services
                 QueryString = queryString,
                 StatusCode = statusCode,
                 UserIp = userIp,
-                CreatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now
             };
 
             _context.AppLogs.Add(log);
@@ -54,7 +54,7 @@ namespace Persistance.Concretes.Services
                 QueryString = queryString,
                 StatusCode = null,
                 UserIp = userIp,
-                CreatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now
             };
 
             _context.AppLogs.Add(log);
@@ -76,7 +76,7 @@ namespace Persistance.Concretes.Services
                 QueryString = null,
                 StatusCode = null,
                 UserIp = null,
-                CreatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now
             };
 
             _context.AppLogs.Add(log);
@@ -98,7 +98,7 @@ namespace Persistance.Concretes.Services
                 QueryString = queryString,
                 StatusCode = statusCode,
                 UserIp = userIp,
-                CreatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now
             };
 
             _context.AppLogs.Add(log);

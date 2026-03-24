@@ -66,8 +66,8 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 Description = request.Description,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _requestStatusRepository.AddAsync(status);
@@ -85,7 +85,7 @@ namespace Persistance.Concretes.Services
             status.Name = request.Name;
             status.Description = request.Description;
             status.IsBlocked = request.IsBlocked;
-            status.UpdatedDate = DateTime.UtcNow;
+            status.UpdatedDate = DateTime.Now;
 
             _requestStatusRepository.Update(status);
             await _requestStatusRepository.SaveChangesAsync();

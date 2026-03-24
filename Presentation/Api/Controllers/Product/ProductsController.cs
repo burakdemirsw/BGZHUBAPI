@@ -22,8 +22,8 @@ public class ProductsController : ControllerBase
     /// <summary>
     /// Ürünleri sayfalı olarak listeler.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<ProductResponse>>>> GetAllAsync([FromQuery] ProductFilterRequest filter)
+    [HttpPost("list")]
+    public async Task<ActionResult<ApiResponse<PagedResult<ProductResponse>>>> GetAllAsync([FromBody] ProductFilterRequest filter)
     {
         var data = await _productService.GetAllAsync(filter);
         return Ok(ApiResponse<PagedResult<ProductResponse>>.Success(data));
@@ -63,7 +63,7 @@ public class ProductsController : ControllerBase
     /// Şirkete göre ürünleri sayfalı olarak listeler.
     /// </summary>
     [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<PagedResult<ProductResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromQuery] ProductFilterRequest filter)
+    public async Task<ActionResult<ApiResponse<PagedResult<ProductResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromBody] ProductFilterRequest filter)
     {
         var data = await _productService.GetByCompanyIdAsync(companyId, filter);
         return Ok(ApiResponse<PagedResult<ProductResponse>>.Success(data));

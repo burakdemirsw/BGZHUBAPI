@@ -111,8 +111,8 @@ namespace Persistance.Concretes.Services
                 Description = request.Description,
                 ColorCode = request.ColorCode,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _segmentRepository.AddAsync(segment);
@@ -138,7 +138,7 @@ namespace Persistance.Concretes.Services
             segment.Description = request.Description;
             segment.ColorCode = request.ColorCode;
             segment.IsBlocked = request.IsBlocked;
-            segment.UpdatedDate = DateTime.UtcNow;
+            segment.UpdatedDate = DateTime.Now;
 
             _segmentRepository.Update(segment);
             await _segmentRepository.SaveChangesAsync();

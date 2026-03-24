@@ -160,8 +160,8 @@ namespace Persistance.Concretes.Services
                 IntegrationUserId = request.IntegrationUserId,
                 UserSocialMediaAccountId = request.UserSocialMediaAccountId,
                 UserId = request.UserId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -182,7 +182,7 @@ namespace Persistance.Concretes.Services
             entity.IntegrationUserId = request.IntegrationUserId;
             entity.UserSocialMediaAccountId = request.UserSocialMediaAccountId;
             entity.UserId = request.UserId;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

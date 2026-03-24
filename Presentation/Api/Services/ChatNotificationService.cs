@@ -52,7 +52,7 @@ public class ChatNotificationService : IChatNotificationService
                 ConversationId = conversationId,
                 MessageId = messageId,
                 ReadBy = readByUserId,
-                ReadAt = DateTime.UtcNow
+                ReadAt = DateTime.Now
             });
     }
 

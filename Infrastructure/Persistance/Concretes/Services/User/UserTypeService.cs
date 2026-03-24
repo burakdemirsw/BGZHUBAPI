@@ -89,8 +89,8 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 Name = request.Name,
                 Code = request.Code,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -118,7 +118,7 @@ namespace Persistance.Concretes.Services
 
             entity.Name = request.Name;
             entity.Code = request.Code;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

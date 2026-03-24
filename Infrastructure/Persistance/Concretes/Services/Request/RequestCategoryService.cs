@@ -66,8 +66,8 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 Description = request.Description,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _requestCategoryRepository.AddAsync(category);
@@ -85,7 +85,7 @@ namespace Persistance.Concretes.Services
             category.Name = request.Name;
             category.Description = request.Description;
             category.IsBlocked = request.IsBlocked;
-            category.UpdatedDate = DateTime.UtcNow;
+            category.UpdatedDate = DateTime.Now;
 
             _requestCategoryRepository.Update(category);
             await _requestCategoryRepository.SaveChangesAsync();

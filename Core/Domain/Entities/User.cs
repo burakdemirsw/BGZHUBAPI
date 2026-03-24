@@ -16,9 +16,9 @@ namespace Domain.Entities
         public DateTime RefreshTokenEndDate { get; set; }
         public string Gender { get; set; }
         public bool IsBlocked { get; set; }
-        public bool IsMailConfirmed { get; set; }
+        public bool? IsMailConfirmed { get; set; }
         public string? MailConfirmToken { get; set; }
-        public DateTime? MailConfirmTokenExpiry { get; set; }
+        public DateTime? MailConfirmTokenExpiry { get; set; } 
 
         public Guid? CompanyId { get; set; }
         public string UserTypeCode { get; set; }

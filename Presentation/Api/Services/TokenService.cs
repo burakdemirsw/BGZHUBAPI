@@ -31,13 +31,13 @@ public class TokenService : ITokenService
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Token:SecurityKey"]!));
         var signingCredentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
-        token.Expiration = DateTime.UtcNow.AddMinutes(minutes);
+        token.Expiration = DateTime.Now.AddMinutes(minutes);
 
         var securityToken = new JwtSecurityToken(
             audience: _configuration["Token:Audience"],
             issuer: _configuration["Token:Issuer"],
             expires: token.Expiration,
-            notBefore: DateTime.UtcNow,
+            notBefore: DateTime.Now,
             signingCredentials: signingCredentials,
             claims: new List<Claim>
             {

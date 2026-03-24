@@ -145,8 +145,8 @@ public class IntegrationCustomerService : IIntegrationCustomerService
             IntegrationUserId = request.IntegrationUserId,
             CustomerId = request.CustomerId,
             CreatedUserId = request.CreatedUserId,
-            CreatedDate = DateTime.UtcNow,
-            UpdatedDate = DateTime.UtcNow
+            CreatedDate = DateTime.Now,
+            UpdatedDate = DateTime.Now
         };
 
         await _repository.AddAsync(entity);
@@ -174,8 +174,8 @@ public class IntegrationCustomerService : IIntegrationCustomerService
             IntegrationUserId = request.IntegrationUserId,
             CustomerId = customerId,
             CreatedUserId = request.CreatedUserId,
-            CreatedDate = DateTime.UtcNow,
-            UpdatedDate = DateTime.UtcNow
+            CreatedDate = DateTime.Now,
+            UpdatedDate = DateTime.Now
         }).ToList();
 
         await _repository.AddRangeAsync(entities);
@@ -203,7 +203,7 @@ public class IntegrationCustomerService : IIntegrationCustomerService
         entity.CompanyId = request.CompanyId;
         entity.IntegrationUserId = request.IntegrationUserId;
         entity.CustomerId = request.CustomerId;
-        entity.UpdatedDate = DateTime.UtcNow;
+        entity.UpdatedDate = DateTime.Now;
 
         _repository.Update(entity);
         await _repository.SaveChangesAsync();

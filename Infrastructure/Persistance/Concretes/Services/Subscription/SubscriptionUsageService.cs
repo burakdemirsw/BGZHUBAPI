@@ -66,7 +66,7 @@ namespace Persistance.Concretes.Services.Subscription
 
         public async Task<SubscriptionUsageResponse?> GetCurrentByCompanyIdAsync(Guid companyId)
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var entity = await _repository
                 .GetWhere(u => u.CompanyId == companyId && u.PeriodStart <= now && u.PeriodEnd >= now, tracking: false)
                 .Include(u => u.Company)
@@ -89,8 +89,8 @@ namespace Persistance.Concretes.Services.Subscription
                 UsedChannelCount = 0,
                 UsedUserCount = 0,
                 UsedProductCount = 0,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -110,7 +110,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.UsedChannelCount = request.UsedChannelCount;
             entity.UsedUserCount = request.UsedUserCount;
             entity.UsedProductCount = request.UsedProductCount;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

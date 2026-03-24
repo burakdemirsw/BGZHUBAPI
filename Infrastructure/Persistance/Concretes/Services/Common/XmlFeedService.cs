@@ -822,9 +822,9 @@ namespace Persistance.Concretes.Services
                 CompanyId = companyId,
                 IntegrationUserId = integrationId,
                 IsActive = dto.IsActive,
-                LastSyncedAt = DateTime.UtcNow,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                LastSyncedAt = DateTime.Now,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
         }
 
@@ -853,8 +853,8 @@ namespace Persistance.Concretes.Services
                 : null;
             existing.ContentHash = dto.ContentHash;
             existing.IsActive = dto.IsActive;
-            existing.LastSyncedAt = DateTime.UtcNow;
-            existing.UpdatedDate = DateTime.UtcNow;
+            existing.LastSyncedAt = DateTime.Now;
+            existing.UpdatedDate = DateTime.Now;
         }
 
         /// <summary>

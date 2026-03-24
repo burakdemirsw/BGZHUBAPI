@@ -107,8 +107,8 @@ namespace Persistance.Concretes.Services
                 IntegrationDescription = request.IntegrationDescription,
                 PhotoUrl = request.PhotoUrl,
                 IntegrationTypeId = request.IntegrationTypeId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _integrationRepository.AddAsync(app);
@@ -126,7 +126,7 @@ namespace Persistance.Concretes.Services
             app.IntegrationDescription = request.IntegrationDescription;
             app.PhotoUrl = request.PhotoUrl;
             app.IntegrationTypeId = request.IntegrationTypeId;
-            app.UpdatedDate = DateTime.UtcNow;
+            app.UpdatedDate = DateTime.Now;
 
             _integrationRepository.Update(app);
             await _integrationRepository.SaveChangesAsync();
@@ -243,8 +243,8 @@ namespace Persistance.Concretes.Services
                 UserId = request.UserId,
                 CompanyId = request.CompanyId,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _integrationUserRepository.AddAsync(au);
@@ -263,7 +263,7 @@ namespace Persistance.Concretes.Services
             au.UserId = request.UserId;
             au.CompanyId = request.CompanyId;
             au.IsBlocked = request.IsBlocked;
-            au.UpdatedDate = DateTime.UtcNow;
+            au.UpdatedDate = DateTime.Now;
 
             _integrationUserRepository.Update(au);
             await _integrationUserRepository.SaveChangesAsync();
@@ -287,6 +287,84 @@ namespace Persistance.Concretes.Services
         {
             var items = await _integrationPropertyRepository.GetAll(tracking: false).ToListAsync();
             return items.Select(ap => MapToIntegrationPropertyResponse(ap)).ToList();
+        }
+
+        public async Task<PagedResult<IntegrationPropertyResponse>> GetIntegrationPropertiesPagedAsync(PaginationRequest request)
+        {
+            var query = _integrationPropertyRepository
+                .GetWhere(x => x.CompanyId == request.CompanyId, tracking: false)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x => x.Key.ToLower().Contains(searchTerm) || (x.Value != null && x.Value.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "key" => request.SortDescending ? query.OrderByDescending(x => x.Key) : query.OrderBy(x => x.Key),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(x => new IntegrationPropertyResponse(
+                    x.Id,
+                    x.UserId,
+                    x.IntegrationUserId,
+                    x.CompanyId,
+                    x.Key,
+                    x.Value,
+                    x.IsBlocked,
+                    x.CreatedDate,
+                    x.UpdatedDate))
+                .ToListAsync();
+
+            return PagedResult<IntegrationPropertyResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
+        }
+
+        public async Task<PagedResult<IntegrationPropertyResponse>> GetIntegrationPropertiesByIntegrationUserPagedAsync(Guid integrationUserId, PaginationRequest request)
+        {
+            var query = _integrationPropertyRepository
+                .GetWhere(x => x.CompanyId == request.CompanyId && x.IntegrationUserId == integrationUserId, tracking: false)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x => x.Key.ToLower().Contains(searchTerm) || (x.Value != null && x.Value.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "key" => request.SortDescending ? query.OrderByDescending(x => x.Key) : query.OrderBy(x => x.Key),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(x => new IntegrationPropertyResponse(
+                    x.Id,
+                    x.UserId,
+                    x.IntegrationUserId,
+                    x.CompanyId,
+                    x.Key,
+                    x.Value,
+                    x.IsBlocked,
+                    x.CreatedDate,
+                    x.UpdatedDate))
+                .ToListAsync();
+
+            return PagedResult<IntegrationPropertyResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<IntegrationPropertyResponse> GetIntegrationPropertyByIdAsync(Guid id)
@@ -333,8 +411,8 @@ namespace Persistance.Concretes.Services
                 Key = request.Key,
                 Value = request.Value,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _integrationPropertyRepository.AddAsync(ap);
@@ -355,7 +433,7 @@ namespace Persistance.Concretes.Services
             ap.Key = request.Key;
             ap.Value = request.Value;
             ap.IsBlocked = request.IsBlocked;
-            ap.UpdatedDate = DateTime.UtcNow;
+            ap.UpdatedDate = DateTime.Now;
 
             _integrationPropertyRepository.Update(ap);
             await _integrationPropertyRepository.SaveChangesAsync();

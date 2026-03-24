@@ -30,8 +30,8 @@ namespace Persistance.Concretes.Services
         public async Task<OrderStatus> CreateAsync(OrderStatus entity)
         {
             entity.Id = Guid.NewGuid();
-            entity.CreatedDate = DateTime.UtcNow;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.CreatedDate = DateTime.Now;
+            entity.UpdatedDate = DateTime.Now;
             await _repository.AddAsync(entity);
             await _repository.SaveChangesAsync();
             return entity;
@@ -39,7 +39,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<OrderStatus> UpdateAsync(OrderStatus entity)
         {
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
             return entity;

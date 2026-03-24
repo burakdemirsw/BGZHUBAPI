@@ -26,6 +26,9 @@ public class ShortcutController : ControllerBase
     [HttpGet("types")]
     public async Task<ActionResult<ApiResponse<PagedResult<ShortcutTypeResponse>>>> GetShortcutTypesPaged([FromQuery] PaginationRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+
         var data = await _shortcutService.GetShortcutTypesPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ShortcutTypeResponse>>.Success(data));
     }
@@ -72,6 +75,9 @@ public class ShortcutController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<ApiResponse<PagedResult<ShortcutResponse>>>> GetShortcutsPaged([FromQuery] PaginationRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+
         var data = await _shortcutService.GetShortcutsPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ShortcutResponse>>.Success(data));
     }

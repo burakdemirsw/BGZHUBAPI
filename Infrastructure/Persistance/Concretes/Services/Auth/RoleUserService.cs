@@ -58,8 +58,8 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 RoleId = request.RoleId,
                 UserId = request.UserId,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _roleUserRepository.AddAsync(roleUser);
@@ -113,8 +113,8 @@ namespace Persistance.Concretes.Services
                         Id = Guid.NewGuid(),
                         RoleId = item.RoleId,
                         UserId = item.UserId,
-                        CreatedDate = DateTime.UtcNow,
-                        UpdatedDate = DateTime.UtcNow
+                        CreatedDate = DateTime.Now,
+                        UpdatedDate = DateTime.Now
                     };
 
                     roleUsersToAdd.Add(roleUser);
@@ -153,7 +153,7 @@ namespace Persistance.Concretes.Services
 
             roleUser.RoleId = request.RoleId;
             roleUser.UserId = request.UserId;
-            roleUser.UpdatedDate = DateTime.UtcNow;
+            roleUser.UpdatedDate = DateTime.Now;
 
             _roleUserRepository.Update(roleUser);
             await _roleUserRepository.SaveChangesAsync();

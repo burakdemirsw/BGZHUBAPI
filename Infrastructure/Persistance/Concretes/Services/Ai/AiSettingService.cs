@@ -67,8 +67,8 @@ namespace Persistance.Concretes.Services
                 Definition = request.Definition,
                 Value = request.Value,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _aiSettingRepository.AddAsync(setting);
@@ -87,7 +87,7 @@ namespace Persistance.Concretes.Services
             setting.Definition = request.Definition;
             setting.Value = request.Value;
             setting.IsBlocked = request.IsBlocked;
-            setting.UpdatedDate = DateTime.UtcNow;
+            setting.UpdatedDate = DateTime.Now;
 
             _aiSettingRepository.Update(setting);
             await _aiSettingRepository.SaveChangesAsync();

@@ -53,7 +53,7 @@ public class PresenceHub : Hub
             LastName: user.LastName,
             Initials: GetInitials(user.Name, user.LastName),
             AvatarColor: GetAvatarColor($"{user.Name} {user.LastName}"),
-            ConnectedAt: DateTime.UtcNow
+            ConnectedAt: DateTime.Now
         );
 
         // Şirket grubuna katıl
@@ -77,7 +77,7 @@ public class PresenceHub : Hub
                 Initials: userInfo.Initials,
                 AvatarColor: userInfo.AvatarColor,
                 IsOnline: true,
-                Timestamp: DateTime.UtcNow
+                Timestamp: DateTime.Now
             );
 
             await Clients.Group($"company_{companyId}")
@@ -117,7 +117,7 @@ public class PresenceHub : Hub
                     Initials: GetInitials(user.Name, user.LastName),
                     AvatarColor: GetAvatarColor($"{user.Name} {user.LastName}"),
                     IsOnline: false,
-                    Timestamp: DateTime.UtcNow
+                    Timestamp: DateTime.Now
                 );
 
                 await Clients.Group($"company_{companyId.Value}")

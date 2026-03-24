@@ -184,13 +184,13 @@ public class IntegrationsController : ControllerBase
     // ══════════════════════════════════════
 
     /// <summary>
-    /// Tüm integration property'leri getirir.
+    /// Integration property'leri sayfalanmış olarak getirir (companyId üzerinden filtreli).
     /// </summary>
     [HttpGet("properties")]
-    public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetAllPropertiesAsync()
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationPropertyResponse>>>> GetAllPropertiesAsync([FromQuery] PaginationRequest request)
     {
-        var data = await _integrationService.GetAllIntegrationPropertiesAsync();
-        return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
+        var data = await _integrationService.GetIntegrationPropertiesPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<IntegrationPropertyResponse>>.Success(data));
     }
 
     /// <summary>
@@ -204,34 +204,34 @@ public class IntegrationsController : ControllerBase
     }
 
     /// <summary>
-    /// IntegrationUser'a göre property'leri getirir.
+    /// IntegrationUser'a göre property'leri sayfalanmış olarak getirir (companyId üzerinden filtreli).
     /// </summary>
     [HttpGet("properties/by-integration-user/{integrationUserId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetPropertiesByIntegrationUserIdAsync(Guid integrationUserId)
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationPropertyResponse>>>> GetPropertiesByIntegrationUserIdAsync(Guid integrationUserId, [FromQuery] PaginationRequest request)
     {
-        var data = await _integrationService.GetIntegrationPropertiesByIntegrationUserIdAsync(integrationUserId);
-        return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
+        var data = await _integrationService.GetIntegrationPropertiesByIntegrationUserPagedAsync(integrationUserId, request);
+        return Ok(ApiResponse<PagedResult<IntegrationPropertyResponse>>.Success(data));
     }
 
-    /// <summary>
-    /// User'a göre integration property'leri getirir.
-    /// </summary>
-    [HttpGet("properties/by-user/{userId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetPropertiesByUserIdAsync(Guid userId)
-    {
-        var data = await _integrationService.GetIntegrationPropertiesByUserIdAsync(userId);
-        return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
-    }
+    ///// <summary>
+    ///// User'a göre integration property'leri getirir.
+    ///// </summary>
+    //[HttpGet("properties/by-user/{userId:guid}")]
+    //public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetPropertiesByUserIdAsync(Guid userId)
+    //{
+    //    var data = await _integrationService.GetIntegrationPropertiesByUserIdAsync(userId);
+    //    return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
+    //}
 
-    /// <summary>
-    /// Company'ye göre integration property'leri getirir.
-    /// </summary>
-    [HttpGet("properties/by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetPropertiesByCompanyIdAsync(Guid companyId)
-    {
-        var data = await _integrationService.GetIntegrationPropertiesByCompanyIdAsync(companyId);
-        return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
-    }
+    ///// <summary>
+    ///// Company'ye göre integration property'leri getirir.
+    ///// </summary>
+    //[HttpGet("properties/by-company/{companyId:guid}")]
+    //public async Task<ActionResult<ApiResponse<List<IntegrationPropertyResponse>>>> GetPropertiesByCompanyIdAsync(Guid companyId)
+    //{
+    //    var data = await _integrationService.GetIntegrationPropertiesByCompanyIdAsync(companyId);
+    //    return Ok(ApiResponse<List<IntegrationPropertyResponse>>.Success(data));
+    //}
 
     /// <summary>
     /// Yeni integration property oluşturur.

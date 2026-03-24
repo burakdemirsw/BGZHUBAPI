@@ -91,8 +91,8 @@ public class NeighbourhoodService : INeighbourhoodService
             DistrictId = request.DistrictId,
             Name = request.Name,
             IsActive = request.IsActive,
-            CreatedDate = DateTime.UtcNow,
-            UpdatedDate = DateTime.UtcNow
+            CreatedDate = DateTime.Now,
+            UpdatedDate = DateTime.Now
         };
 
         await _repository.AddAsync(entity);
@@ -110,7 +110,7 @@ public class NeighbourhoodService : INeighbourhoodService
         entity.DistrictId = request.DistrictId;
         entity.Name = request.Name;
         entity.IsActive = request.IsActive;
-        entity.UpdatedDate = DateTime.UtcNow;
+        entity.UpdatedDate = DateTime.Now;
 
         _repository.Update(entity);
         await _repository.SaveChangesAsync();
@@ -164,7 +164,7 @@ public class NeighbourhoodService : INeighbourhoodService
         var delimiter = DetectDelimiter(lines);
 
         var batch = new List<Neighbourhood>();
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
 
         foreach (var rawLine in lines)
         {

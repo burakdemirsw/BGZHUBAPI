@@ -33,6 +33,8 @@ namespace Persistance.Concretes.Services
         {
             var query = _knowledgeRepository.GetAll(tracking: false).AsQueryable();
 
+            query = query.Where(k => k.CompanyId == request.CompanyId);
+
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
@@ -93,8 +95,8 @@ namespace Persistance.Concretes.Services
                 AiAssistantId = request.AiAssistantId,
                 Prop = request.Prop,
                 Value = request.Value,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _knowledgeRepository.AddAsync(knowledge);
@@ -114,7 +116,7 @@ namespace Persistance.Concretes.Services
             knowledge.AiAssistantId = request.AiAssistantId;
             knowledge.Prop = request.Prop;
             knowledge.Value = request.Value;
-            knowledge.UpdatedDate = DateTime.UtcNow;
+            knowledge.UpdatedDate = DateTime.Now;
 
             _knowledgeRepository.Update(knowledge);
             await _knowledgeRepository.SaveChangesAsync();
@@ -190,8 +192,8 @@ namespace Persistance.Concretes.Services
                 TotalTokens = request.TotalTokens,
                 CostUsd = request.CostUsd,
                 Source = request.Source,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _messageRepository.AddAsync(message);
@@ -218,7 +220,7 @@ namespace Persistance.Concretes.Services
             message.TotalTokens = request.TotalTokens;
             message.CostUsd = request.CostUsd;
             message.Source = request.Source;
-            message.UpdatedDate = DateTime.UtcNow;
+            message.UpdatedDate = DateTime.Now;
 
             _messageRepository.Update(message);
             await _messageRepository.SaveChangesAsync();

@@ -21,5 +21,6 @@ namespace Domain.Entities
         public virtual Company Company { get; set; }
         public virtual ICollection<CustomerContact> Contacts { get; set; } = [];
         public virtual ICollection<CustomerDescription> Descriptions { get; set; } = [];
+        public virtual ICollection<CustomerAddress> Addresses { get; set; } = [];
     }
 }

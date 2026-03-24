@@ -60,7 +60,7 @@ public class UserTypesController : ControllerBase
     {
         var data = await _service.CreateAsync(request);
         var response = ApiResponse<UserTypeResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return Ok(response);
     }
 
     /// <summary>

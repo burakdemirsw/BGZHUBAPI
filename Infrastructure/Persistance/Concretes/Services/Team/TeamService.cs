@@ -43,6 +43,8 @@ namespace Persistance.Concretes.Services
         {
             var query = _teamRepository.GetAll(tracking: false).AsQueryable();
 
+            // Filtre: company'e göre
+            query = query.Where(t => t.CompanyId == request.CompanyId);
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
@@ -94,8 +96,8 @@ namespace Persistance.Concretes.Services
                 TeamName = request.TeamName,
                 ProfilePictureUrl = request.ProfilePictureUrl,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _teamRepository.AddAsync(team);
@@ -115,7 +117,7 @@ namespace Persistance.Concretes.Services
             team.TeamName = request.TeamName;
             team.ProfilePictureUrl = request.ProfilePictureUrl;
             team.IsBlocked = request.IsBlocked;
-            team.UpdatedDate = DateTime.UtcNow;
+            team.UpdatedDate = DateTime.Now;
 
             _teamRepository.Update(team);
             await _teamRepository.SaveChangesAsync();
@@ -196,8 +198,8 @@ namespace Persistance.Concretes.Services
                 Status = 1, // Beklemede
                 RespondedDate = null,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _teamInvitationRepository.AddAsync(invitation);
@@ -221,7 +223,7 @@ namespace Persistance.Concretes.Services
             invitation.RespondedDate = request.RespondedDate;
             invitation.ExpiredDate = request.ExpiredDate;
             invitation.IsBlocked = request.IsBlocked;
-            invitation.UpdatedDate = DateTime.UtcNow;
+            invitation.UpdatedDate = DateTime.Now;
 
             _teamInvitationRepository.Update(invitation);
             await _teamInvitationRepository.SaveChangesAsync();
@@ -277,7 +279,7 @@ namespace Persistance.Concretes.Services
             if (invitation.Status != 1) // 1: Beklemede
                 return new CheckInvitationUsableResponse(false, "Davet zaten yanıtlanmış.");
 
-            if (invitation.ExpiredDate.HasValue && invitation.ExpiredDate.Value < DateTime.UtcNow)
+            if (invitation.ExpiredDate.HasValue && invitation.ExpiredDate.Value < DateTime.Now)
                 return new CheckInvitationUsableResponse(false, "Davetin süresi dolmuş.");
 
             return new CheckInvitationUsableResponse(true, "Davet kullanılabilir.");
@@ -367,8 +369,8 @@ namespace Persistance.Concretes.Services
                 Prop = request.Prop,
                 Value = request.Value,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _teamSettingRepository.AddAsync(setting);
@@ -387,7 +389,7 @@ namespace Persistance.Concretes.Services
             setting.Prop = request.Prop;
             setting.Value = request.Value;
             setting.IsBlocked = request.IsBlocked;
-            setting.UpdatedDate = DateTime.UtcNow;
+            setting.UpdatedDate = DateTime.Now;
 
             _teamSettingRepository.Update(setting);
             await _teamSettingRepository.SaveChangesAsync();

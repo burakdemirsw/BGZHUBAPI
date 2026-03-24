@@ -66,8 +66,8 @@ namespace Persistance.Concretes.Services
                 FirmDescription = request.FirmDescription,
                 PhotoUrl = request.PhotoUrl,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _aiProviderRepository.AddAsync(provider);
@@ -85,7 +85,7 @@ namespace Persistance.Concretes.Services
             provider.FirmDescription = request.FirmDescription;
             provider.PhotoUrl = request.PhotoUrl;
             provider.IsBlocked = request.IsBlocked;
-            provider.UpdatedDate = DateTime.UtcNow;
+            provider.UpdatedDate = DateTime.Now;
 
             _aiProviderRepository.Update(provider);
             await _aiProviderRepository.SaveChangesAsync();

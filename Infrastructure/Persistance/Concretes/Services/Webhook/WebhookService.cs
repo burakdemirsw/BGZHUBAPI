@@ -86,8 +86,8 @@ public class WebhookService : IWebhookService
                 PlatformName = request.CustomerPlatformName,
                 Status = 1, // Active
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _customerRepository.AddAsync(customer);
@@ -104,8 +104,8 @@ public class WebhookService : IWebhookService
                     FirstName = request.FirstName,
                     LastName = request.LastName,
                     Description = request.Description,
-                    CreatedDate = DateTime.UtcNow,
-                    UpdatedDate = DateTime.UtcNow
+                    CreatedDate = DateTime.Now,
+                    UpdatedDate = DateTime.Now
                 };
 
                 await _customerDescriptionRepository.AddAsync(customerDescription);
@@ -139,8 +139,8 @@ public class WebhookService : IWebhookService
                 IsBlocked = false,
                 IsArchived = false,
                 IsLocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _conversationRepository.AddAsync(conversation);
@@ -155,8 +155,8 @@ public class WebhookService : IWebhookService
         {
             var lastMessageId = messageIds[^1];
             conversation.LastMessageId = lastMessageId;
-            conversation.LastMessageDate = DateTime.UtcNow;
-            conversation.UpdatedDate = DateTime.UtcNow;
+            conversation.LastMessageDate = DateTime.Now;
+            conversation.UpdatedDate = DateTime.Now;
 
             _conversationRepository.Update(conversation);
             await _conversationRepository.SaveChangesAsync();
@@ -168,7 +168,7 @@ public class WebhookService : IWebhookService
             customer.Id,
             conversation.Id,
             messageIds,
-            DateTime.UtcNow
+            DateTime.Now
         );
     }
 
@@ -290,8 +290,8 @@ public class WebhookService : IWebhookService
             StoryUrl = m.StoryUrl,
             Source = nameof(AiMessageSource.user),
             IsRead = false,
-            CreatedDate = DateTime.UtcNow,
-            UpdatedDate = DateTime.UtcNow
+            CreatedDate = DateTime.Now,
+            UpdatedDate = DateTime.Now
         }).ToList();
 
         foreach (var message in messageEntities)
@@ -332,8 +332,8 @@ public class WebhookService : IWebhookService
                     Value = contact.Value.Trim(),
                     IsDefault = contact.IsDefault,
                     IsBlocked = false,
-                    CreatedDate = DateTime.UtcNow,
-                    UpdatedDate = DateTime.UtcNow
+                    CreatedDate = DateTime.Now,
+                    UpdatedDate = DateTime.Now
                 });
             }
             catch (AppException)
@@ -400,8 +400,8 @@ public class WebhookService : IWebhookService
             PostalCode = address.PostalCode,
             IsDefault = address.IsDefault,
             IsBlocked = false,
-            CreatedDate = DateTime.UtcNow,
-            UpdatedDate = DateTime.UtcNow
+            CreatedDate = DateTime.Now,
+            UpdatedDate = DateTime.Now
         };
 
         await _customerAddressRepository.AddAsync(customerAddress);
@@ -471,8 +471,8 @@ public class WebhookService : IWebhookService
             CityId = cityId,
             Name = normalizedName,
             IsBlocked = false,
-            CreatedDate = DateTime.UtcNow,
-            UpdatedDate = DateTime.UtcNow
+            CreatedDate = DateTime.Now,
+            UpdatedDate = DateTime.Now
         };
 
         await _districtRepository.AddAsync(newDistrict);

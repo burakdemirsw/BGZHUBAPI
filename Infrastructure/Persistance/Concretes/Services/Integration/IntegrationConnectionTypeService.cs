@@ -95,8 +95,8 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 Description = request.Description,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -115,7 +115,7 @@ namespace Persistance.Concretes.Services
             entity.Name = request.Name;
             entity.Description = request.Description;
             entity.IsBlocked = request.IsBlocked;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

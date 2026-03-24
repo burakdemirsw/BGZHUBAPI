@@ -106,8 +106,8 @@ namespace Persistance.Concretes.Services
                 Address = request.Address,
                 PostalCode = request.PostalCode,
                 IsBlocked = false,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -137,7 +137,7 @@ namespace Persistance.Concretes.Services
             entity.Address = request.Address;
             entity.PostalCode = request.PostalCode;
             entity.IsBlocked = request.IsBlocked;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

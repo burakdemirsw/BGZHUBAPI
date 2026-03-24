@@ -35,6 +35,7 @@ public record UpdateShortcutTypeRequest(
 public record ShortcutResponse(
     Guid Id,
     Guid UserId,
+    Guid CompanyId,
     Guid? ShortcutTypeId,
     string? ShortcutTypeName,
     string Name,
@@ -47,6 +48,7 @@ public record ShortcutResponse(
 
 public record CreateShortcutRequest(
     Guid UserId,
+    Guid CompanyId,
     Guid? ShortcutTypeId,
     string Name,
     string ShortCode,

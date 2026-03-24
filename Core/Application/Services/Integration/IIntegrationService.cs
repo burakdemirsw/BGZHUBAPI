@@ -32,6 +32,8 @@ namespace Application.Services
 
         // ApplicationProperty
         Task<List<IntegrationPropertyResponse>> GetAllIntegrationPropertiesAsync();
+        Task<PagedResult<IntegrationPropertyResponse>> GetIntegrationPropertiesPagedAsync(PaginationRequest request);
+        Task<PagedResult<IntegrationPropertyResponse>> GetIntegrationPropertiesByIntegrationUserPagedAsync(Guid integrationUserId, PaginationRequest request);
         Task<IntegrationPropertyResponse> GetIntegrationPropertyByIdAsync(Guid id);
         Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByIntegrationUserIdAsync(Guid integrationUserId);
         Task<List<IntegrationPropertyResponse>> GetIntegrationPropertiesByUserIdAsync(Guid userId);

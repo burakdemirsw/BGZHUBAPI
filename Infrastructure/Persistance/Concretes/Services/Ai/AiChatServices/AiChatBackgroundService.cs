@@ -133,7 +133,7 @@ public sealed class AiChatBackgroundService : BackgroundService
                         null,
                         "assistant",
                         false,
-                        DateTime.UtcNow));
+                        DateTime.Now));
 
                 _logger.LogInformation(
                     "AI yanıtı gönderildi: ConversationId={ConversationId}, Tokens={Tokens}",

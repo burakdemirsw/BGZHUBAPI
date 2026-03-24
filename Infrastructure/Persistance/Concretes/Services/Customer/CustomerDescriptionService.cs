@@ -75,8 +75,8 @@ namespace Persistance.Concretes.Services
                 FirstName = request.FirstName,
                 LastName = request.LastName,
                 Description = request.Description,
-                CreatedDate = DateTime.UtcNow,
-                UpdatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
             };
 
             await _repository.AddAsync(entity);
@@ -96,7 +96,7 @@ namespace Persistance.Concretes.Services
             entity.FirstName = request.FirstName;
             entity.LastName = request.LastName;
             entity.Description = request.Description;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();

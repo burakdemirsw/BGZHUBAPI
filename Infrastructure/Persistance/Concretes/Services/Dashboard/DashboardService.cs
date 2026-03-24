@@ -39,7 +39,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<MonthlySummaryResponse> GetMonthlySummaryAsync(Guid companyId)
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
             var customerCount = await _customerRepository
@@ -64,7 +64,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<DailySalesResponse> GetDailySalesAsync(Guid companyId, int days = 7)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(DateTime.Now);
             var startDate = today.AddDays(-(days - 1));
 
             var orders = await _orderRepository
@@ -112,7 +112,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<DailyAiRepliesResponse> GetDailyAiRepliesAsync(Guid companyId, int days = 7)
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var startUtc = new DateTime(now.Year, now.Month, now.Day, 0, 0, 0, DateTimeKind.Utc)
                 .AddDays(-(days - 1));
 

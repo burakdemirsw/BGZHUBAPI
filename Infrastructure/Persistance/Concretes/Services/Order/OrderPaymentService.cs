@@ -46,9 +46,9 @@ namespace Persistance.Concretes.Services
         public async Task<OrderPayment> CreateAsync(OrderPayment entity)
         {
             entity.Id = Guid.NewGuid();
-            entity.PaymentDate = DateTime.UtcNow;
-            entity.CreatedDate = DateTime.UtcNow;
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.PaymentDate = DateTime.Now;
+            entity.CreatedDate = DateTime.Now;
+            entity.UpdatedDate = DateTime.Now;
             await _repository.AddAsync(entity);
             await _repository.SaveChangesAsync();
             return entity;
@@ -56,7 +56,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<OrderPayment> UpdateAsync(OrderPayment entity)
         {
-            entity.UpdatedDate = DateTime.UtcNow;
+            entity.UpdatedDate = DateTime.Now;
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
             return entity;

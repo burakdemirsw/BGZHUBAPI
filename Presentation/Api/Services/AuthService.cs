@@ -19,7 +19,14 @@ public class AuthService : IAuthService
     private readonly IRoleRepository _roleRepository;
     private readonly IRoleUserRepository _roleUserRepository;
     private readonly ICompanyRepository _companyRepository;
+    private readonly ICompanySettingRepository _companySettingRepository;
     private readonly IRegisterInvitationRepository _registerInvitationRepository;
+    private readonly ISegmentRepository _segmentRepository;
+    private readonly ITagRepository _tagRepository;
+    private readonly IShortcutTypeRepository _shortcutTypeRepository;
+    private readonly IShortcutRepository _shortcutRepository;
+    private readonly ITeamRepository _teamRepository;
+    private readonly ITeamUserRepository _teamUserRepository;
     private readonly ITokenService _tokenService;
     private readonly IMailSettingService _mailSettingService;
     private readonly IConfiguration _configuration;
@@ -29,7 +36,14 @@ public class AuthService : IAuthService
         IRoleRepository roleRepository,
         IRoleUserRepository roleUserRepository,
         ICompanyRepository companyRepository,
+        ICompanySettingRepository companySettingRepository,
         IRegisterInvitationRepository registerInvitationRepository,
+        ISegmentRepository segmentRepository,
+        ITagRepository tagRepository,
+        IShortcutTypeRepository shortcutTypeRepository,
+        IShortcutRepository shortcutRepository,
+        ITeamRepository teamRepository,
+        ITeamUserRepository teamUserRepository,
         ITokenService tokenService,
         IMailSettingService mailSettingService,
         IConfiguration configuration)
@@ -38,7 +52,14 @@ public class AuthService : IAuthService
         _roleRepository = roleRepository;
         _roleUserRepository = roleUserRepository;
         _companyRepository = companyRepository;
+        _companySettingRepository = companySettingRepository;
         _registerInvitationRepository = registerInvitationRepository;
+        _segmentRepository = segmentRepository;
+        _tagRepository = tagRepository;
+        _shortcutTypeRepository = shortcutTypeRepository;
+        _shortcutRepository = shortcutRepository;
+        _teamRepository = teamRepository;
+        _teamUserRepository = teamUserRepository;
         _tokenService = tokenService;
         _mailSettingService = mailSettingService;
         _configuration = configuration;
@@ -63,7 +84,7 @@ public class AuthService : IAuthService
         var token = await _tokenService.CreateAccessTokenAsync(user);
         await UpdateRefreshTokenAsync(user, token);
 
-        user.LastLoginDate = DateTime.UtcNow;
+        user.LastLoginDate = DateTime.Now;
         _userRepository.Update(user);
         await _userRepository.SaveChangesAsync();
 
@@ -89,10 +110,68 @@ public class AuthService : IAuthService
         user.UserTypeCode = "M"; // Manager olarak ata
         user.PasswordHashed = HashPassword(password);
         user.Password = string.Empty;
-        user.CreatedDate = DateTime.UtcNow;
-        user.UpdatedDate = DateTime.UtcNow;
-        user.LastLoginDate = DateTime.UtcNow;
+        user.CreatedDate = DateTime.Now;
+        user.UpdatedDate = DateTime.Now;
+        user.LastLoginDate = DateTime.Now;
         user.IsBlocked = false;
+        user.IsMailConfirmed = false;
+        var token = await _tokenService.CreateAccessTokenAsync(user);
+        user.RefreshToken = token.RefreshToken;
+
+        var refreshMinutes = int.Parse(_configuration["Token:RefreshTokenExpirationMinutes"]!);
+        user.RefreshTokenEndDate = token.Expiration.AddMinutes(refreshMinutes);
+
+        await _userRepository.AddAsync(user);
+        await _userRepository.SaveChangesAsync();
+
+        // Customer rolünü otomatik ata
+        await AssignCustomerRoleAsync(user.Id);
+
+        // Varsayılan segment, tag ve kısayolları oluştur
+        await CreateDefaultCompanyDataAsync(company.Id, user.Id);
+
+        await SendWelcomeMailAsync(user);
+
+        return (token, user);
+    }
+
+    /// <summary>
+    /// Belirtilen şirket altında yeni kullanıcı kaydı yapar.
+    /// Eğer companyId null ise, otomatik olarak yeni bir şirket oluşturur.
+    /// </summary>
+    public async Task<(Token token, User user)> RegisterWithCompanyAsync(User user, string password, Guid? companyId)
+    {
+        var existingUser = await _userRepository.GetSingleAsync(u => u.Email == user.Email, tracking: false);
+        if (existingUser is not null)
+            throw AppErrors.EmailAlreadyExists;
+
+        // companyId null ise yeni şirket oluştur, aksi halde verilen şirket ID'sini kullan
+        Guid assignedCompanyId;
+        if (companyId.HasValue && companyId.Value != Guid.Empty)
+        {
+            // Şirketin var olup olmadığını kontrol et
+            var company = await _companyRepository.GetByIdAsync(companyId.Value);
+            if (company is null)
+                throw AppErrors.CompanyNotFound;
+            assignedCompanyId = companyId.Value;
+        }
+        else
+        {
+            // Otomatik şirket oluştur
+            var newCompany = await CreateCompanyForUserAsync(user);
+            assignedCompanyId = newCompany.Id;
+        }
+
+        user.Id = Guid.NewGuid();
+        user.CompanyId = assignedCompanyId;
+        user.UserTypeCode = "M"; // Manager olarak ata
+        user.PasswordHashed = HashPassword(password);
+        user.Password = string.Empty;
+        user.CreatedDate = DateTime.Now;
+        user.UpdatedDate = DateTime.Now;
+        user.LastLoginDate = DateTime.Now;
+        user.IsBlocked = false;
+        user.IsMailConfirmed = false;
 
         var token = await _tokenService.CreateAccessTokenAsync(user);
         user.RefreshToken = token.RefreshToken;
@@ -105,6 +184,12 @@ public class AuthService : IAuthService
 
         // Customer rolünü otomatik ata
         await AssignCustomerRoleAsync(user.Id);
+
+        // Yeni şirket oluşturulduysa varsayılan segment, tag ve kısayolları oluştur
+        if (!companyId.HasValue || companyId.Value == Guid.Empty)
+        {
+            await CreateDefaultCompanyDataAsync(assignedCompanyId, user.Id);
+        }
 
         await SendWelcomeMailAsync(user);
 
@@ -134,14 +219,126 @@ public class AuthService : IAuthService
             CityId = null,
             DistrictId = null,
             IsBlocked = false,
-            CreatedDate = DateTime.UtcNow,
-            UpdatedDate = DateTime.UtcNow
+            CreatedDate = DateTime.Now,
+            UpdatedDate = DateTime.Now
         };
 
         await _companyRepository.AddAsync(company);
         await _companyRepository.SaveChangesAsync();
 
+        // Create default company settings for the newly created company
+        try
+        {
+            var companySetting = new CompanySetting
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = company.Id,
+                IsTwoFactorAuthEnabled = false,
+                IsAutoReplyEnabled = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _companySettingRepository.AddAsync(companySetting);
+            await _companySettingRepository.SaveChangesAsync();
+        }
+        catch
+        {
+            // If creating company settings fails, do not block user registration.
+            // Log in real implementation if needed.
+        }
+
         return company;
+    }
+
+    /// <summary>
+    /// Yeni şirket için varsayılan segment, tag, kısayol ve takım verilerini oluşturur.
+    /// </summary>
+    private async Task CreateDefaultCompanyDataAsync(Guid companyId, Guid userId)
+    {
+        try
+        {
+            var now = DateTime.Now;
+
+            // Varsayılan segmentler
+            var segments = new List<Segment>
+            {
+                new() { Id = Guid.NewGuid(), CompanyId = companyId, UserId = userId, Name = "VIP", Description = "VIP müşteriler", ColorCode = "#FFD700", IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), CompanyId = companyId, UserId = userId, Name = "Yeni Müşteri", Description = "Yeni kayıt olan müşteriler", ColorCode = "#4CAF50", IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), CompanyId = companyId, UserId = userId, Name = "Potansiyel", Description = "Potansiyel müşteriler", ColorCode = "#2196F3", IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+            };
+            await _segmentRepository.AddRangeAsync(segments);
+            await _segmentRepository.SaveChangesAsync();
+
+            // Varsayılan taglar
+            var tags = new List<Tag>
+            {
+                new() { Id = Guid.NewGuid(), CompanyId = companyId, UserId = userId, Name = "Acil", ColorCode = "#F44336", IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), CompanyId = companyId, UserId = userId, Name = "Takip", ColorCode = "#FF9800", IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), CompanyId = companyId, UserId = userId, Name = "Çözüldü", ColorCode = "#4CAF50", IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+            };
+            await _tagRepository.AddRangeAsync(tags);
+            await _tagRepository.SaveChangesAsync();
+
+            // Varsayılan kısayol tipi
+            var shortcutType = new ShortcutType
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                Name = "Genel",
+                Description = "Genel kısayollar",
+                ColorCode = "#607D8B",
+                IsBlocked = false,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+            await _shortcutTypeRepository.AddAsync(shortcutType);
+            await _shortcutTypeRepository.SaveChangesAsync();
+
+            // Varsayılan kısayollar
+            var shortcuts = new List<Shortcut>
+            {
+                new() { Id = Guid.NewGuid(), UserId = userId, ShortcutTypeId = shortcutType.Id, Name = "Karşılama", ShortCode = "/merhaba", Content = "Merhaba! Size nasıl yardımcı olabilirim?", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), UserId = userId, ShortcutTypeId = shortcutType.Id, Name = "Teşekkür", ShortCode = "/tesekkur", Content = "Teşekkür ederiz, iyi günler dileriz!", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), UserId = userId, ShortcutTypeId = shortcutType.Id, Name = "Kargo", ShortCode = "/kargo", Content = "Kargo takip numaranız tarafınıza iletilecektir.", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), UserId = userId, ShortcutTypeId = shortcutType.Id, Name = "İade", ShortCode = "/iade", Content = "İade süreciniz başlatılmıştır. En kısa sürede bilgilendirileceksiniz.", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+            };
+            await _shortcutRepository.AddRangeAsync(shortcuts);
+            await _shortcutRepository.SaveChangesAsync();
+
+            // Varsayılan takım
+            var team = new Team
+            {
+                Id = Guid.NewGuid(),
+                CreatorId = userId,
+                CompanyId = companyId,
+                TeamName = "Genel",
+                ProfilePictureUrl = null,
+                IsBlocked = false,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+            await _teamRepository.AddAsync(team);
+            await _teamRepository.SaveChangesAsync();
+
+            // Oluşturan kullanıcıyı takım üyesi olarak kaydet
+            var teamUser = new TeamUser
+            {
+                Id = Guid.NewGuid(),
+                TeamId = team.Id,
+                UserId = userId,
+                CompanyId = companyId,
+                IsActive = true,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+            await _teamUserRepository.AddAsync(teamUser);
+            await _teamUserRepository.SaveChangesAsync();
+        }
+        catch
+        {
+            // Varsayılan veri oluşturma başarısız olsa bile kayıt işlemi engellenmez
+        }
     }
 
     /// <summary>
@@ -161,8 +358,8 @@ public class AuthService : IAuthService
             Id = Guid.NewGuid(),
             UserId = userId,
             RoleId = customerRole.Id,
-            CreatedDate = DateTime.UtcNow,
-            UpdatedDate = DateTime.UtcNow
+            CreatedDate = DateTime.Now,
+            UpdatedDate = DateTime.Now
         };
 
         await _roleUserRepository.AddAsync(roleUser);
@@ -175,7 +372,7 @@ public class AuthService : IAuthService
     public async Task<(Token token, User user)> RefreshTokenLoginAsync(string refreshToken)
     {
         var user = await _userRepository.GetSingleAsync(u => u.RefreshToken == refreshToken, tracking: true);
-        if (user is null || user.RefreshTokenEndDate <= DateTime.UtcNow)
+        if (user is null || user.RefreshTokenEndDate <= DateTime.Now)
             throw AppErrors.InvalidRefreshToken;
 
         var token = await _tokenService.CreateAccessTokenAsync(user);
@@ -246,7 +443,7 @@ public class AuthService : IAuthService
             throw AppErrors.CompanyNotFound;
 
         var token = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
 
         var invitation = new RegisterInvitation
         {
@@ -298,7 +495,7 @@ public class AuthService : IAuthService
         if (invitation.IsUsed)
             throw AppErrors.RegisterInvitationAlreadyUsed;
 
-        if (invitation.ExpiredDate < DateTime.UtcNow)
+        if (invitation.ExpiredDate < DateTime.Now)
             throw AppErrors.RegisterInvitationExpired;
 
         if (!invitation.IsActive)
@@ -314,7 +511,7 @@ public class AuthService : IAuthService
         if (company is null)
             throw AppErrors.CompanyNotFound;
 
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
 
         var user = new User
         {
@@ -398,5 +595,50 @@ public class AuthService : IAuthService
         var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(password));
 
         return Convert.ToBase64String(hash);
+    }
+
+    /// <summary>
+    /// Önceden tanımlı bilgilerle test hesabı oluşturur.
+    /// Her çağrıda benzersiz e-posta ile yeni bir test kullanıcısı ve şirket oluşturur.
+    /// </summary>
+    public async Task<(Token token, User user)> CreateTestAccountAsync()
+    {
+        var timestamp = DateTime.Now.Ticks;
+        var testEmail = $"test_{timestamp}@aimessage.test";
+        const string testPassword = "Test1234!";
+
+        var user = new User
+        {
+            Name = "Test",
+            LastName = "Kullanıcı",
+            Email = testEmail
+        };
+
+        var company = await CreateCompanyForUserAsync(user);
+
+        user.Id = Guid.NewGuid();
+        user.CompanyId = company.Id;
+        user.UserTypeCode = "M";
+        user.PasswordHashed = HashPassword(testPassword);
+        user.Password = string.Empty;
+        user.CreatedDate = DateTime.Now;
+        user.UpdatedDate = DateTime.Now;
+        user.LastLoginDate = DateTime.Now;
+        user.IsBlocked = false;
+        user.IsMailConfirmed = false;
+
+        var token = await _tokenService.CreateAccessTokenAsync(user);
+        user.RefreshToken = token.RefreshToken;
+
+        var refreshMinutes = int.Parse(_configuration["Token:RefreshTokenExpirationMinutes"]!);
+        user.RefreshTokenEndDate = token.Expiration.AddMinutes(refreshMinutes);
+
+        await _userRepository.AddAsync(user);
+        await _userRepository.SaveChangesAsync();
+
+        await AssignCustomerRoleAsync(user.Id);
+        await CreateDefaultCompanyDataAsync(company.Id, user.Id);
+
+        return (token, user);
     }
 }
