@@ -69,4 +69,24 @@ public class UsersController : ControllerBase
         await _userService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Kullanıcı başarıyla silindi."));
     }
+
+    /// <summary>
+    /// Kullanıcıya e-posta onay maili gönderir.
+    /// </summary>
+    [HttpPost("send-confirm-mail/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> SendConfirmMailToUserAsync(Guid id)
+    {
+        await _userService.SendConfirmMailToUserAsync(id);
+        return Ok(ApiResponse<object>.Success("E-posta onay maili başarıyla gönderildi."));
+    }
+
+    /// <summary>
+    /// Kullanıcının e-postasını token ile onaylar.
+    /// </summary>
+    [HttpPost("confirm-mail/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> ConfirmUserMailAsync(Guid id, [FromQuery] string token)
+    {
+        await _userService.ConfirmUserMailAsync(id, token);
+        return Ok(ApiResponse<object>.NoContent("E-posta başarıyla onaylandı."));
+    }
 }

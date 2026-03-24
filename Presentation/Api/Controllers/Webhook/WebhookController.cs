@@ -51,23 +51,6 @@ public class WebhookController : ControllerBase
         {
             return Ok(ApiResponse<AiChatResponse>.Fail(response.Error ?? "AI Chat hatası", 400));
         }
-
-        //// Kullanıcı mesajı için SignalR push
-        //if (response.UserMessageId.HasValue)
-        //{
-        //    await _chatNotificationService.NotifyNewMessageAsync(
-        //        request.ConversationId,
-        //        new ChatMessageNotification(
-        //            response.UserMessageId.Value,
-        //            request.ConversationId,
-        //            request.Message,
-        //            null,
-        //            "user",
-        //            false,
-        //            DateTime.UtcNow
-        //        ));
-        //}
-
         // AI yanıtı için SignalR push
         if (response.AssistantMessageId.HasValue)
         {

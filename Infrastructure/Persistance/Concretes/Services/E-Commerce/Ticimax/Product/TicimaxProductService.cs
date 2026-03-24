@@ -1,6 +1,10 @@
-﻿using Application.Repositories;
+﻿using Application.DTOs.ImageSearch;
+using Application.Repositories;
+using Application.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.ServiceModel;
 using System.Threading.Tasks;
@@ -14,14 +18,21 @@ namespace ExternalServices.Ticimax.Product;
 public class TicimaxProductIntegrationService : ITicimaxProductService
 {
     private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
+    private readonly IXmlFeedService _xmlFeedService;
+    private readonly ILogger<TicimaxProductIntegrationService> _logger;
 
     private const string KeyWebServisKodu = "Web_Servis_Kodu";
     private const string KeyAlanAdi = "Alan_Adı";
+    private const string KeyProductXmlUrl = "Product_Xml_Url";
 
     public TicimaxProductIntegrationService(
-        IIntegrationPropertyRepository integrationPropertyRepository)
+        IIntegrationPropertyRepository integrationPropertyRepository,
+        IXmlFeedService xmlFeedService,
+        ILogger<TicimaxProductIntegrationService> logger)
     {
         _integrationPropertyRepository = integrationPropertyRepository;
+        _xmlFeedService = xmlFeedService;
+        _logger = logger;
     }
 
     /// <inheritdoc/>
@@ -77,6 +88,117 @@ public class TicimaxProductIntegrationService : ITicimaxProductService
         catch (Exception ex)
         {
             return new TicimaxGetProductResult(false, $"Ticimax ürün sorgulama hatası: {ex.Message}", null);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<ProductSearchResult> SearchProductsFromXmlAsync(
+        Guid integrationUserId,
+        ProductSearchRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        try
+        {
+            // 1. IntegrationProperties'den Product_Xml_Url değerini al
+            var xmlUrlProperty = await _integrationPropertyRepository
+                .GetWhere(
+                    p => p.IntegrationUserId == integrationUserId
+                         && p.CompanyId == request.CompanyId
+                         && p.Key == KeyProductXmlUrl
+                         && !p.IsBlocked,
+                    tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (xmlUrlProperty is null || string.IsNullOrWhiteSpace(xmlUrlProperty.Value))
+            {
+                return new ProductSearchResult(false, "Product_Xml_Url entegrasyon ayarı bulunamadı.", null);
+            }
+
+            var feedUrl = xmlUrlProperty.Value;
+            _logger.LogInformation(
+                "Ticimax XML ürün araması başlatılıyor: IntegrationUserId={IntegrationUserId}, FeedUrl={FeedUrl}",
+                integrationUserId, feedUrl);
+
+            // 2. XML feed'i parse et
+            var feedProducts = (await _xmlFeedService.ParseFeedAsync(
+                feedUrl, request.CompanyId, integrationUserId)).ToList();
+
+            if (feedProducts.Count == 0)
+            {
+                return new ProductSearchResult(true, null, []);
+            }
+
+            // 3. Kriterlere göre filtrele
+            IEnumerable<XmlProductDto> filtered = feedProducts;
+
+            if (!string.IsNullOrWhiteSpace(request.ItemCode))
+                filtered = filtered.Where(p => string.Equals(p.ItemCode, request.ItemCode, StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrWhiteSpace(request.Barcode))
+                filtered = filtered.Where(p => string.Equals(p.Barcode, request.Barcode, StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrWhiteSpace(request.Name))
+            {
+                var nameTerm = request.Name.ToLowerInvariant();
+                filtered = filtered.Where(p => p.Name != null && p.Name.ToLowerInvariant().Contains(nameTerm));
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Color))
+            {
+                var colorTerm = request.Color.ToLowerInvariant();
+                filtered = filtered.Where(p =>
+                    (p.Color != null && p.Color.ToLowerInvariant().Contains(colorTerm)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Size))
+                filtered = filtered.Where(p => string.Equals(p.Size, request.Size, StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrWhiteSpace(request.Category))
+            {
+                var categoryTerm = request.Category.ToLowerInvariant();
+                filtered = filtered.Where(p => p.Category != null && p.Category.ToLowerInvariant().Contains(categoryTerm));
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.ProductUrl))
+            {
+                var urlTerm = request.ProductUrl.ToLowerInvariant();
+                filtered = filtered.Where(p => p.ProductUrl != null && p.ProductUrl.ToLowerInvariant().Contains(urlTerm));
+            }
+
+            // 4. MaxResults kadar al ve ProductSearchItem'a dönüştür
+            var products = filtered
+                .Take(request.MaxResults)
+                .Select(p => new ProductSearchItem(
+                    Id: Guid.Empty,
+                    ProductCode: p.ProductCode,
+                    Name: p.Name,
+                    ItemCode: p.ItemCode,
+                    Barcode: p.Barcode,
+                    Brand: p.Brand,
+                    Category: p.Category,
+                    Color: p.Color,
+                    Size: p.Size,
+                    Price: p.Price,
+                    SalePrice: p.SalePrice,
+                    Currency: p.Currency,
+                    Availability: p.Availability,
+                    ImageUrl: p.ImageUrl,
+                    ProductUrl: p.ProductUrl,
+                    Stock: p.Stock,
+                    AdditionalImages: p.AdditionalImages))
+                .ToList();
+
+            _logger.LogInformation(
+                "Ticimax XML ürün araması tamamlandı: IntegrationUserId={IntegrationUserId}, Feed={FeedCount}, Sonuç={ResultCount}",
+                integrationUserId, feedProducts.Count, products.Count);
+
+            return new ProductSearchResult(true, null, products);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ticimax XML ürün arama hatası: IntegrationUserId={IntegrationUserId}", integrationUserId);
+            return new ProductSearchResult(false, $"XML ürün arama hatası: {ex.Message}", null);
         }
     }
 

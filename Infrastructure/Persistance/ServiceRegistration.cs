@@ -9,6 +9,7 @@ using Persistance.Concretes.Services;
 using Persistance.Context;
 using ExternalServices.Ticimax.Customer;
 using ExternalServices.Ticimax.Order;
+using ExternalServices.Ticimax.Product;
 using Persistance.Concretes.Services.Ai.AiChatServices;
 
 namespace Persistance
@@ -58,6 +59,7 @@ namespace Persistance
             services.AddScoped<IIntegrationCustomerService, IntegrationCustomerService>();
             services.AddScoped<ITicimaxCustomerService, ExternalServices.Ticimax.Customer.TicimaxCustomerService>();
             services.AddScoped<ITicimaxOrderService, TicimaxOrderIntegrationService>();
+            services.AddScoped<ITicimaxProductService, TicimaxProductIntegrationService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
@@ -74,6 +76,9 @@ namespace Persistance
             services.AddScoped<ITeamInvitationRepository, TeamInvitationRepository>();
             services.AddScoped<ITeamSettingRepository, TeamSettingRepository>();
             services.AddScoped<ITeamService, TeamService>();
+            services.AddScoped<ITeamUserRepository, TeamUserRepository>();
+            services.AddScoped<ITeamUserService, TeamUserService>();
+            services.AddScoped<IRegisterInvitationRepository, RegisterInvitationRepository>();
             services.AddScoped<ICustomerTypeRepository, CustomerTypeRepository>();
             services.AddScoped<ICustomerTypeService, CustomerTypeService>();
             services.AddScoped<IContactTypeRepository, ContactTypeRepository>();
@@ -139,6 +144,10 @@ namespace Persistance
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
             services.AddScoped<IAiChatValidationService, Persistance.Concretes.Services.Ai.AiChatServices.Validators.AiChatValidationService>();
+
+            // AI Chat Queue (Channel<T>) - Singleton: kanal app lifetime boyunca yaşar
+            services.AddSingleton<IAiChatQueueService, AiChatQueueService>();
+            services.AddHostedService<AiChatBackgroundService>();
             services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.EscalateToHumanValidator>();
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
             services.AddScoped<IAiRequestLogService, AiRequestLogService>();
@@ -169,6 +178,14 @@ namespace Persistance
 
             services.AddScoped<ICompanyRepository, CompanyRepository>();
             services.AddScoped<ICompanyService, CompanyService>();
+            services.AddScoped<ICompanySettingRepository, CompanySettingRepository>();
+            services.AddScoped<ICompanySettingService, CompanySettingService>();
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // DASHBOARD SERVICES
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            services.AddScoped<IDashboardService, DashboardService>();
 
             // ══════════════════════════════════════════════════════════════════════════════
             // SEGMENT SERVICES

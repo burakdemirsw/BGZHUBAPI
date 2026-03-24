@@ -257,10 +257,7 @@ public class OpenAiClientService : IOpenAiClientService
         // System promptları ve konuşma notlarını instructions olarak birleştir
         var systemParts = new List<string>();
 
-        foreach (var prompt in prompts.Where(p => p.IsFirst ))
-            systemParts.Add(prompt.PromptText);
-
-        foreach (var prompt in prompts.Where(p => !p.IsFirst))
+        foreach (var prompt in prompts)
             systemParts.Add(prompt.PromptText);
 
         var conversationNotes = chatHistory

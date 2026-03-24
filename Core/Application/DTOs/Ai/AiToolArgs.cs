@@ -43,6 +43,16 @@ public sealed class ImageSearchToolArgs
 }
 
 /// <summary>
+/// recommend_similar_products tool argümanları.
+/// </summary>
+public sealed class RecommendSimilarProductsToolArgs
+{
+    public string? ItemCode { get; set; }
+    public string? Color { get; set; }
+    public int? MaxResults { get; set; }
+}
+
+/// <summary>
 /// add_customer_name tool argümanları.
 /// </summary>
 public sealed class AddCustomerNameToolArgs
@@ -103,6 +113,7 @@ public sealed class AddOrderItemToolArgs
 {
     public string? OrderId { get; set; }
     public string? ProductId { get; set; }
+    public string? Barcode { get; set; }
     public int? Quantity { get; set; }
     public decimal? UnitPrice { get; set; }
     public decimal? DiscountRate { get; set; }
@@ -131,6 +142,7 @@ public sealed class RemoveOrderItemToolArgs
 public sealed class UpdateOrderItemQuantityToolArgs
 {
     public string? OrderItemId { get; set; }
+    public string? Barcode { get; set; }
     public int? Quantity { get; set; }
 }
 
@@ -170,6 +182,7 @@ public sealed class ProcessOrderToolArgs
 public sealed class ProcessOrderItem
 {
     public string? ProductId { get; set; }
+    public string? Barcode { get; set; }
     public int? Quantity { get; set; }
     public decimal? UnitPrice { get; set; }
     public decimal? DiscountRate { get; set; }

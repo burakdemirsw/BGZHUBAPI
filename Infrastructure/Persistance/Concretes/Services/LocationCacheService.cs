@@ -113,4 +113,52 @@ public class LocationCacheService : ILocationCacheService
         var matched = TurkishTextHelper.FindBestMatch(neighbourhoodInput, candidates, maxDistance: 3);
         return matched?.District;
     }
+
+    /// <inheritdoc/>
+    public async Task<(City City, District District)?> FindCityByDistrictAsync(string districtInput)
+    {
+        var cities = await GetCitiesAsync();
+
+        District? bestDistrict = null;
+        City? bestCity = null;
+        var bestDistance = int.MaxValue;
+        var normalizedInput = TurkishTextHelper.Normalize(districtInput);
+
+        if (string.IsNullOrEmpty(normalizedInput))
+            return null;
+
+        foreach (var city in cities)
+        {
+            var districts = await GetDistrictsByCityIdAsync(city.Id);
+
+            foreach (var district in districts)
+            {
+                var normalizedName = TurkishTextHelper.Normalize(district.Name);
+
+                // Exact match → hemen dön
+                if (normalizedName == normalizedInput)
+                    return (city, district);
+
+                var distance = TurkishTextHelper.LevenshteinDistance(normalizedInput, normalizedName);
+                var threshold = Math.Min(3, Math.Max(1, normalizedName.Length / 3));
+
+                if (distance < bestDistance && distance <= threshold)
+                {
+                    bestDistance = distance;
+                    bestDistrict = district;
+                    bestCity = city;
+                }
+            }
+        }
+
+        if (bestCity is not null && bestDistrict is not null)
+        {
+            _logger.LogInformation(
+                "İlçe adından şehir bulundu: Girdi='{Input}' → İlçe='{District}', Şehir='{City}'",
+                districtInput, bestDistrict.Name, bestCity.Name);
+            return (bestCity, bestDistrict);
+        }
+
+        return null;
+    }
 }

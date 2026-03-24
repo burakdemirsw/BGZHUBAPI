@@ -1,5 +1,6 @@
 using Application.DTOs.Team;
 using Application.DTOs.Common;
+using Application.DTOs.MailSetting;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -98,6 +99,13 @@ public class TeamsController : ControllerBase
         return Ok(ApiResponse<List<TeamInvitationResponse>>.Success(data));
     }
 
+    [HttpGet("invitations/by-company/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<TeamInvitationResponse>>>> GetTeamInvitationsByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _teamService.GetTeamInvitationsByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<TeamInvitationResponse>>.Success(data));
+    }
+
     [HttpPost("invitations")]
     public async Task<ActionResult<ApiResponse<TeamInvitationResponse>>> CreateTeamInvitationAsync([FromBody] CreateTeamInvitationRequest request)
     {
@@ -118,6 +126,40 @@ public class TeamsController : ControllerBase
     {
         await _teamService.DeleteTeamInvitationAsync(id);
         return Ok(ApiResponse<object>.NoContent("Davet başarıyla silindi."));
+    }
+
+    // ══════════════════════════════════════
+    //  TEAM INVITATION UTILITIES
+    // ══════════════════════════════════════
+
+    /// <summary>
+    /// Verilen e-posta adresine sahip kullanıcının veritabanında var olup olmadığını kontrol eder.
+    /// </summary>
+    [HttpGet("invitations/check-user-exist")]
+    public async Task<ActionResult<ApiResponse<CheckUserExistByEmailResponse>>> CheckUserExistByEmailAsync([FromQuery] string email)
+    {
+        var data = await _teamService.CheckUserExistByEmailAsync(email);
+        return Ok(ApiResponse<CheckUserExistByEmailResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Davetin kullanılabilir olup olmadığını kontrol eder (süre, durum, engel).
+    /// </summary>
+    [HttpGet("invitations/{id:guid}/check-usable")]
+    public async Task<ActionResult<ApiResponse<CheckInvitationUsableResponse>>> CheckInvitationUsableAsync(Guid id)
+    {
+        var data = await _teamService.CheckInvitationUsableAsync(id);
+        return Ok(ApiResponse<CheckInvitationUsableResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Davet bilgilerini alarak mail servisi üzerinden davet maili gönderir.
+    /// </summary>
+    [HttpPost("invitations/send-mail")]
+    public async Task<ActionResult<ApiResponse<SendMailResponse>>> CreateInvitationMailAsync([FromBody] CreateInvitationMailRequest request)
+    {
+        var data = await _teamService.CreateInvitationMailAsync(request);
+        return Ok(ApiResponse<SendMailResponse>.Success(data));
     }
 
     // ══════════════════════════════════════

@@ -16,6 +16,9 @@ namespace Domain.Exceptions
 
         // ── User ──
         public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException UserMailAlreadyConfirmed => new("USER_002", "Kullanıcı e-postası zaten onaylanmış.", (int)HttpStatusCode.BadRequest);
+        public static AppException UserMailConfirmTokenInvalid => new("USER_003", "Geçersiz veya süresi dolmuş e-posta onay tokeni.", (int)HttpStatusCode.BadRequest);
+        public static AppException MailConfirmSendFailed => new("USER_004", "E-posta onay maili gönderilemedi.", (int)HttpStatusCode.InternalServerError);
 
         // ── Role ──
         public static AppException RoleNotFound => new("ROLE_001", "Rol bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -71,6 +74,10 @@ namespace Domain.Exceptions
         public static AppException TeamNotFound => new("TEAM_001", "Takım bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException TeamInvitationNotFound => new("TEAM_002", "Takım daveti bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException TeamSettingNotFound => new("TEAM_003", "Takım ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException TeamInvitationExpired => new("TEAM_004", "Takım davetinin süresi dolmuş.", (int)HttpStatusCode.BadRequest);
+        public static AppException TeamInvitationBlocked => new("TEAM_005", "Takım daveti engellenmiştir.", (int)HttpStatusCode.Forbidden);
+        public static AppException TeamUserNotFound => new("TEAM_006", "Takım kullanıcısı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException TeamUserAlreadyExists => new("TEAM_007", "Bu kullanıcı zaten bu takımda.", (int)HttpStatusCode.Conflict);
 
         // ── SocialMedia ──
         public static AppException SocialMediaAccountNotFound => new("SOCIALMEDIA_001", "Sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -153,6 +160,10 @@ namespace Domain.Exceptions
         // ── Conversation ──
         public static AppException ConversationNotFound => new("CONVERSATION_001", "Konuşma bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── CompanySetting ──
+        public static AppException CompanySettingNotFound => new("COMPANY_SETTING_001", "Şirket ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException CompanySettingAlreadyExists => new("COMPANY_SETTING_002", "Bu şirket için ayar zaten mevcut.", (int)HttpStatusCode.Conflict);
+
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -207,5 +218,12 @@ namespace Domain.Exceptions
         // ── Neighbourhood ──
         public static AppException NeighbourhoodNotFound => new("NEIGHBOURHOOD_001", "Mahalle bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UnsupportedFileFormat => new("NEIGHBOURHOOD_002", "Desteklenmeyen dosya formatı. Lütfen CSV veya TSV (metin tabanlı) dosya yükleyin. Excel (.xls/.xlsx) dosyaları desteklenmemektedir.", (int)HttpStatusCode.BadRequest);
+
+        // ── RegisterInvitation ──
+        public static AppException RegisterInvitationNotFound => new("REG_INV_001", "Kayıt daveti bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException RegisterInvitationExpired => new("REG_INV_002", "Kayıt davetinin süresi dolmuş.", (int)HttpStatusCode.BadRequest);
+        public static AppException RegisterInvitationAlreadyUsed => new("REG_INV_003", "Bu kayıt daveti zaten kullanılmış.", (int)HttpStatusCode.BadRequest);
+        public static AppException RegisterInvitationTokenInvalid => new("REG_INV_004", "Geçersiz kayıt davet tokeni.", (int)HttpStatusCode.BadRequest);
+        public static AppException RegisterInvitationEmailAlreadyExists => new("REG_INV_005", "Bu e-posta adresi sistemde zaten kayıtlı.", (int)HttpStatusCode.Conflict);
     }
 }

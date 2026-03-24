@@ -16,6 +16,9 @@ namespace Domain.Entities
         public DateTime RefreshTokenEndDate { get; set; }
         public string Gender { get; set; }
         public bool IsBlocked { get; set; }
+        public bool IsMailConfirmed { get; set; }
+        public string? MailConfirmToken { get; set; }
+        public DateTime? MailConfirmTokenExpiry { get; set; }
 
         public Guid? CompanyId { get; set; }
         public string UserTypeCode { get; set; }
@@ -32,5 +35,6 @@ namespace Domain.Entities
         public virtual ICollection<UserRequest> AssignedUserRequests { get; set; }
         public virtual ICollection<UserRequestMessage> UserRequestMessages { get; set; }
         public virtual ICollection<NotificationUser> NotificationUsers { get; set; }
+        public virtual ICollection<TeamUser> TeamUsers { get; set; }
     }
 }

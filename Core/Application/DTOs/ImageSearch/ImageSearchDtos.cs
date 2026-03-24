@@ -65,6 +65,7 @@ namespace Application.DTOs.ImageSearch
         string? ItemCode,             // Stok kodu
         int ItemIntegrationId,        // Varyasyon/Entegrasyon ID
         int Stock,                    // Stok adedi
+        bool IsActive,                // Aktif durumu (Evet/Hayir)
         Guid? CompanyId,              // Sirket ID
         Guid? IntegrationId,          // Entegrasyon ID
         List<string>? AdditionalImages, // Ek gorseller

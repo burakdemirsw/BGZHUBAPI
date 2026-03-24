@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Application.DTOs.MailSetting;
 using Application.DTOs.User;
 using Application.Repositories;
 using Application.Services;
@@ -14,10 +15,17 @@ namespace Persistance.Concretes.Services
     public class UserService : IUserService
     {
         private readonly IUserRepository _userRepository;
+        private readonly IMailSettingService _mailSettingService;
+        private readonly IMailSettingRepository _mailSettingRepository;
 
-        public UserService(IUserRepository userRepository)
+        public UserService(
+            IUserRepository userRepository,
+            IMailSettingService mailSettingService,
+            IMailSettingRepository mailSettingRepository)
         {
             _userRepository = userRepository;
+            _mailSettingService = mailSettingService;
+            _mailSettingRepository = mailSettingRepository;
         }
 
         public async Task<(List<UserResponse> Items, int TotalCount)> GetAllAsync(int page, int pageSize)
@@ -70,6 +78,7 @@ namespace Persistance.Concretes.Services
                 RefreshToken = string.Empty,
                 RefreshTokenEndDate = DateTime.UtcNow,
                 IsBlocked = false,
+                IsMailConfirmed = false,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
             };
@@ -107,11 +116,82 @@ namespace Persistance.Concretes.Services
             await _userRepository.SaveChangesAsync();
         }
 
+        /// <summary>
+        /// Kullanıcıya e-posta onay maili gönderir.
+        /// </summary>
+        public async Task SendConfirmMailToUserAsync(Guid userId)
+        {
+            var user = await _userRepository.GetByIdAsync(userId);
+            if (user is null)
+                throw AppErrors.UserNotFound;
+
+            if (user.IsMailConfirmed)
+                throw AppErrors.UserMailAlreadyConfirmed;
+
+            var token = Guid.NewGuid().ToString("N");
+            user.MailConfirmToken = token;
+            user.MailConfirmTokenExpiry = DateTime.UtcNow.AddHours(24);
+            user.UpdatedDate = DateTime.UtcNow;
+
+            _userRepository.Update(user);
+            await _userRepository.SaveChangesAsync();
+
+            var mailSetting = await _mailSettingRepository
+                .GetSingleAsync(ms => ms.IsFirst && !ms.IsBlocked, tracking: false);
+            if (mailSetting is null)
+                throw AppErrors.MailSettingNotFound;
+
+            var confirmLink = $"?userId={user.Id}&token={token}";
+            var body = $"<p>Merhaba {user.Name},</p>"
+                     + $"<p>E-posta adresinizi onaylamak için aşağıdaki bağlantıya tıklayın:</p>"
+                     + $"<p><a href=\"{confirmLink}\">E-postamı Onayla</a></p>"
+                     + $"<p>Token: <strong>{token}</strong></p>"
+                     + $"<p>Bu bağlantı 24 saat geçerlidir.</p>";
+
+            var mailRequest = new SendMailRequest(
+                MailSettingId: mailSetting.Id,
+                To: user.Email,
+                Subject: "E-posta Onayı",
+                Body: body,
+                IsHtml: true);
+
+            var result = await _mailSettingService.SendMailAsync(mailRequest);
+            if (!result.IsSent)
+                throw AppErrors.MailConfirmSendFailed;
+        }
+
+        /// <summary>
+        /// Kullanıcının e-postasını token ile onaylar.
+        /// </summary>
+        public async Task ConfirmUserMailAsync(Guid userId, string token)
+        {
+            var user = await _userRepository.GetByIdAsync(userId);
+            if (user is null)
+                throw AppErrors.UserNotFound;
+
+            if (user.IsMailConfirmed)
+                throw AppErrors.UserMailAlreadyConfirmed;
+
+            if (user.MailConfirmToken != token
+                || user.MailConfirmTokenExpiry is null
+                || user.MailConfirmTokenExpiry < DateTime.UtcNow)
+                throw AppErrors.UserMailConfirmTokenInvalid;
+
+            user.IsMailConfirmed = true;
+            user.MailConfirmToken = null;
+            user.MailConfirmTokenExpiry = null;
+            user.UpdatedDate = DateTime.UtcNow;
+
+            _userRepository.Update(user);
+            await _userRepository.SaveChangesAsync();
+        }
+
         private static UserResponse MapToResponse(User u)
         {
             return new UserResponse(
                 u.Id, u.Name, u.LastName, u.Email, u.Gender,
-                u.LastLoginDate, u.IsBlocked, u.CreatedDate, u.UpdatedDate);
+                u.LastLoginDate, u.IsBlocked, u.IsMailConfirmed,
+                u.CreatedDate, u.UpdatedDate);
         }
     }
 }

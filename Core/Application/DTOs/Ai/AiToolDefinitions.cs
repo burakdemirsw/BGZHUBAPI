@@ -13,6 +13,7 @@ public static class AiToolDefinitions
     // ══════════════════════════════════════════════════════════════════════════════
 
     public const string ProductSearch = "search_products";
+    public const string RecommendSimilarProducts = "recommend_similar_products";
     public const string ImageSearch = "search_products_by_image";
     public const string AddCustomerName = "add_customer_name";
     public const string AddCustomerAddress = "add_customer_address";
@@ -44,20 +45,59 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = ProductSearch,
-                Description = "Ürün kataloğunda arama yapar. ItemCode veya Barcode ile birebir eşleşme, Name, Color, Category ve ProductUrl ile içerik araması, Size ile tam eşleşme yapılır. En az bir arama kriteri gereklidir.",
+                Description = "Searches the product catalog. Performs exact matching on ItemCode or Barcode, content search on Name, Color, Category and ProductUrl, and exact matching on Size. At least one search criterion is required. Also use this tool when the customer asks about a product and wants to see its image/photo; the search results include product image files.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["item_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün stok kodu (tam eşleşme)" },
-                        ["barcode"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün barkodu (tam eşleşme)" },
-                        ["name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün adı (içerik araması - LIKE)" },
-                        ["color"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün rengi (içerik araması - LIKE). Örn: Kırmızı, Mavi, Siyah" },
-                        ["size"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün bedeni (tam eşleşme). Örn: S, M, L, XL, 38, 40, 42" },
-                        ["category"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün kategorisi (içerik araması - LIKE). Örn: Elbise, Ayakkabı, Çanta,T-Shirt,Gömlek" },
-                        ["product_url"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün URL'i (içerik araması - LIKE). Müşteri link paylaştığında kullanılır." },
-                        ["max_results"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Maksimum sonuç sayısı (varsayılan: 10)" }
+                        ["item_code"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Unique stock code (ItemCode) of the product. Exact match is performed. Case-insensitive. Örn: ABC123, ELB-2024-001. If multiple variants exist, variant-level search is performed instead of the main product."
+                        },
+
+                        ["barcode"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Barcode number (EAN/UPC) of the product. Exact match is performed. Usually numeric and represents a single product. Örn: 8681234567890. This is a priority search parameter."
+                        },
+
+                        ["name"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Product name or title. Partial matching (LIKE) is used. Tolerant of user typos. Örn: 'siyah elbise', 'oversize gömlek', 'spor ayakkabı'. AND logic is preferred for multiple keywords."
+                        },
+
+                        ["color"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Color of the product. Filtered with partial matching (LIKE). Can contain multiple colors. Örn: Siyah, Beyaz, Kırmızı, Lacivert, Haki, Bej. Close color matches (örn: 'koyu yeşil' → 'haki') may be supported."
+                        },
+
+                        ["size"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Product size. Exact match is performed. Both letter and number formats are supported. Örn: S, M, L, XL, XXL, 36, 38, 40, 42. Used for variant-level filtering."
+                        },
+
+                        ["category"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Product category. Works with partial matching (LIKE). Subcategory matches are also included. Örn: Elbise, Abiye Elbise, Günlük Elbise, Ayakkabı, Sneaker, Çanta, T-Shirt, Gömlek. Suitable for hierarchical filtering."
+                        },
+
+                        ["product_url"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Website link of the product. Used when the user sends a direct link. Product slug or ID is parsed from the URL for searching. Örn: https://site.com/siyah-elbise-123"
+                        },
+
+                        ["max_results"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "integer",
+                            Description = "Maximum number of products to return. Default: 10. Generally recommended between 1-50 for performance. Large values may increase system load."
+                        }
                     },
                     Required = []
                 }
@@ -65,15 +105,32 @@ public static class AiToolDefinitions
             new OpenAiTool
             {
                 Type = "function",
-                Name = ImageSearch,
-                Description = "Müşteri bir ürün resmi paylaştığında bu tool kullanılır. Resim otomatik olarak konuşmadan alınır, image_url parametresi gönderme. AI görsel embedding teknolojisi ile benzer ürünleri bulur.",
+                Name = RecommendSimilarProducts,
+                Description = "Recommends similar products to the customer. Takes the reference product's item_code and color as parameters, searches products by color, excludes the reference product from results, and presents the rest as recommendations. Only in-stock products are returned. Örnek: Bu ürünün benzeri var mı / önerebilceğiniz başka bir ürün var mı",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["max_results"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Maksimum sonuç sayısı (varsayılan: 10)" },
-                        ["min_similarity"] = new OpenAiPropertyDefinition { Type = "number", Description = "Minimum benzerlik skoru 0-1 arası (varsayılan: 0.7). Daha yüksek değer daha az ama daha benzer sonuçlar döner." }
+                        ["item_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Stock code of the reference product. This product is excluded from results." },
+                        ["color"] = new OpenAiPropertyDefinition { Type = "string", Description = "Color to search for. The reference product's color should be provided." },
+                        ["max_results"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Maximum number of recommendations (default: 50)" }
+                    },
+                    Required = ["item_code", "color"]
+                }
+            },
+            new OpenAiTool
+            {
+                Type = "function",
+                Name = ImageSearch,
+                Description = "Used when the customer shares a product image. The image is automatically retrieved from the conversation, do not send image_url parameter. Finds similar products using AI visual embedding technology.",
+                Parameters = new OpenAiFunctionParameters
+                {
+                    Type = "object",
+                    Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                    {
+                        ["max_results"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Maximum number of results (default: 10)" },
+                        ["min_similarity"] = new OpenAiPropertyDefinition { Type = "number", Description = "Minimum similarity score between 0-1 (default: 0.7). Higher values return fewer but more similar results." }
                     },
                     Required = []
                 }
@@ -82,14 +139,14 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = AddCustomerName,
-                Description = "Mevcut müşteriye ad-soyad bilgisi ekler. Müşteri zaten sistemde kayıtlı olmalıdır.",
+                Description = "Adds first and last name information to an existing customer. The customer must already be registered in the system.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["first_name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Müşterinin adı" },
-                        ["last_name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Müşterinin soyadı (opsiyonel)" }
+                        ["first_name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Customer's first name" },
+                        ["last_name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Customer's last name (optional)" }
                     },
                     Required = ["first_name"]
                 }
@@ -98,17 +155,17 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = AddCustomerAddress,
-                Description = "Müşteriye teslimat adresi ekler. Şehir ve ilçe isimlerini alır ve otomatik olarak ID'lere dönüştürür.",
+                Description = "Adds a delivery address to the customer. Takes city and district names and automatically converts them to IDs.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["city"] = new OpenAiPropertyDefinition { Type = "string", Description = "Şehir/İl adı" },
-                        ["district"] = new OpenAiPropertyDefinition { Type = "string", Description = "İlçe adı (opsiyonel)" },
-                        ["address_line"] = new OpenAiPropertyDefinition { Type = "string", Description = "Açık adres" },
-                        ["postal_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Posta kodu (varsayılan: 34000)" },
-                        ["is_default"] = new OpenAiPropertyDefinition { Type = "boolean", Description = "Varsayılan adres mi? (varsayılan: true)" }
+                        ["city"] = new OpenAiPropertyDefinition { Type = "string", Description = "City/Province name" },
+                        ["district"] = new OpenAiPropertyDefinition { Type = "string", Description = "District name (optional)" },
+                        ["address_line"] = new OpenAiPropertyDefinition { Type = "string", Description = "Full address" },
+                        ["postal_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Postal code (default: 34000)" },
+                        ["is_default"] = new OpenAiPropertyDefinition { Type = "boolean", Description = "Is this the default address? (default: true)" }
                     },
                     Required = ["city", "district", "address_line"]
                 }
@@ -117,15 +174,15 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = AddCustomerContact,
-                Description = "Müşteriye iletişim bilgisi (telefon veya e-posta) ekler. Contact tipi otomatik olarak belirlenir.",
+                Description = "Adds contact information (phone or email) to the customer. Contact type is automatically determined.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["value"] = new OpenAiPropertyDefinition { Type = "string", Description = "Telefon numarası veya e-posta adresi" },
-                        ["contact_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "İletişim tipi: 'telefon' veya 'email' (opsiyonel)" },
-                        ["is_default"] = new OpenAiPropertyDefinition { Type = "boolean", Description = "Varsayılan iletişim bilgisi mi? (varsayılan: false)" }
+                        ["value"] = new OpenAiPropertyDefinition { Type = "string", Description = "Phone number or email address" },
+                        ["contact_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Contact type: 'telefon' or 'email' (optional)" },
+                        ["is_default"] = new OpenAiPropertyDefinition { Type = "boolean", Description = "Is this the default contact? (default: false)" }
                     },
                     Required = ["value"]
                 }
@@ -134,7 +191,7 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = GetCustomer,
-                Description = "Müşteri bilgilerini tüm ilişkili verilerle birlikte getirir. Müşteri ID otomatik olarak konuşmadan alınır.",
+                Description = "Retrieves customer information along with all related data. Customer ID is automatically obtained from the conversation.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
@@ -146,16 +203,16 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = CreateOrder,
-                Description = "Yeni sipariş başlığı oluşturur. Sipariş durumu otomatik olarak 'Sipariş Alındı' olarak ayarlanır. Bu tool'u çağırmadan önce müşteriden sipariş onayı alınmalı ve add_conversation_note ile ORDER_CONFIRMED tipi not kaydedilmelidir.",
+                Description = "Creates a new order header. Order status is automatically set to 'Sipariş Alındı'. Before calling this tool, order confirmation must be obtained from the customer and a note of type ORDER_CONFIRMED must be saved via add_conversation_note.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["payment_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ödeme tipi (varsayılan: kapida)", Enum = ["havale", "kapida"] },
-                        ["address_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Teslimat adresi ID'si (GUID formatında, opsiyonel)" },
-                        ["description"] = new OpenAiPropertyDefinition { Type = "string", Description = "Sipariş notu (opsiyonel)" },
-                        ["currency_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Para birimi kodu (varsayılan: TRY)" }
+                        ["payment_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Payment type (default: kapida)", Enum = ["havale", "kapida"] },
+                        ["address_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Delivery address ID (GUID format, optional)" },
+                        ["description"] = new OpenAiPropertyDefinition { Type = "string", Description = "Order note (optional)" },
+                        ["currency_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Currency code (default: TRY)" }
                     },
                     Required = ["payment_type"]
                 }
@@ -164,33 +221,34 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = AddOrderItem,
-                Description = "Siparişe ürün ekler.",
+                Description = "Adds a product to the order.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Sipariş ID'si (GUID formatında)" },
-                        ["product_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün ID'si (GUID formatında)" },
-                        ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Adet (varsayılan: 1)" },
-                        ["unit_price"] = new OpenAiPropertyDefinition { Type = "number", Description = "Birim fiyat" },
-                        ["discount_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "İndirim oranı % (varsayılan: 0)" },
-                        ["tax_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "KDV oranı % (varsayılan: 0)" }
+                        ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Order ID (GUID format)" },
+                        ["product_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Product ID (GUID format)" },
+                        ["barcode"] = new OpenAiPropertyDefinition { Type = "string", Description = "Product barcode (required for stock check, obtained from search_products results)" },
+                        ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Quantity (default: 1)" },
+                        ["unit_price"] = new OpenAiPropertyDefinition { Type = "number", Description = "Unit price" },
+                        ["discount_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "Discount rate % (default: 0)" },
+                        ["tax_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "VAT rate % (default: 0)" }
                     },
-                    Required = ["order_id", "product_id", "unit_price"]
+                    Required = ["order_id", "product_id", "barcode", "unit_price"]
                 }
             },
             new OpenAiTool
             {
                 Type = "function",
                 Name = CompleteOrder,
-                Description = "Siparişi tamamlar (IsCompleted = true yapar).",
+                Description = "Completes the order (sets IsCompleted = true).",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Tamamlanacak sipariş ID'si (GUID formatında)" }
+                        ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Order ID to complete (GUID format)" }
                     },
                     Required = ["order_id"]
                 }
@@ -199,13 +257,13 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = RemoveOrderItem,
-                Description = "Sepetten (siparişten) bir ürün kalemini siler. Müşteri ürünü istemediğini belirttiğinde kullanılır.",
+                Description = "Removes a product item from the cart (order). Used when the customer indicates they do not want the product.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["order_item_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Silinecek sipariş kalemi ID'si (GUID formatında)" }
+                        ["order_item_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Order item ID to remove (GUID format)" }
                     },
                     Required = ["order_item_id"]
                 }
@@ -214,29 +272,30 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = UpdateOrderItemQuantity,
-                Description = "Sepetteki bir ürünün adedini günceller. Fiyat, indirim ve vergi toplamları otomatik yeniden hesaplanır.",
+                Description = "Updates the quantity of a product in the cart. Price, discount, and tax totals are automatically recalculated.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["order_item_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Güncellenecek sipariş kalemi ID'si (GUID formatında)" },
-                        ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Yeni adet (1 veya daha büyük)" }
+                        ["order_item_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Order item ID to update (GUID format)" },
+                        ["barcode"] = new OpenAiPropertyDefinition { Type = "string", Description = "Product barcode (required for stock check)" },
+                        ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "New quantity (1 or greater)" }
                     },
-                    Required = ["order_item_id", "quantity"]
+                    Required = ["order_item_id", "barcode", "quantity"]
                 }
             },
             new OpenAiTool
             {
                 Type = "function",
                 Name = TicimaxSendOrder,
-                Description = "Siparişi Ticimax e-ticaret sistemine gönderir. Müşteri Ticimax'te yoksa otomatik olarak oluşturulur.",
+                Description = "Sends the order to the Ticimax e-commerce system. If the customer does not exist in Ticimax, they are automatically created.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Sipariş ID'si (GUID formatında)" }
+                        ["order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Order ID (GUID format)" }
                     },
                     Required = ["order_id"]
                 }
@@ -245,33 +304,34 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = ProcessOrder,
-                Description = "Müşteri siparişi onayladığında tüm sipariş akışını tek adımda gerçekleştirir: onay notu kaydeder, sipariş oluşturur, ürünleri ekler, tamamlar ve Ticimax'e gönderir. Müşterinin onay verdikten sonra kullan.",
+                Description = "Executes the entire order flow in a single step when the customer confirms the order: saves confirmation note, creates order, adds items, completes and sends to Ticimax. Use after the customer gives confirmation.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["confirmation_text"] = new OpenAiPropertyDefinition { Type = "string", Description = "Müşterinin sipariş onay metni (müşterinin yazdığı onay cümlesi)" },
-                        ["payment_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ödeme tipi", Enum = ["havale", "kapida"] },
-                        ["address_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Teslimat adresi ID'si (opsiyonel, yoksa varsayılan adres kullanılır)" },
-                        ["description"] = new OpenAiPropertyDefinition { Type = "string", Description = "Sipariş notu (opsiyonel)" },
-                        ["currency_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Para birimi (varsayılan: TRY)" },
+                        ["confirmation_text"] = new OpenAiPropertyDefinition { Type = "string", Description = "Customer's order confirmation text (the confirmation sentence written by the customer)" },
+                        ["payment_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Payment type", Enum = ["havale", "kapida"] },
+                        ["address_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Delivery address ID (optional, default address is used if not provided)" },
+                        ["description"] = new OpenAiPropertyDefinition { Type = "string", Description = "Order note (optional)" },
+                        ["currency_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Currency (default: TRY)" },
                         ["items"] = new OpenAiPropertyDefinition
                         {
                             Type = "array",
-                            Description = "Sipariş kalemleri listesi",
+                            Description = "List of order items",
                             Items = new OpenAiPropertyDefinition
                             {
                                 Type = "object",
                                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                                 {
-                                    ["product_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ürün ID'si (GUID formatında)" },
-                                    ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Adet (varsayılan: 1)" },
-                                    ["unit_price"] = new OpenAiPropertyDefinition { Type = "number", Description = "Birim fiyat" },
-                                    ["discount_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "İndirim oranı % (varsayılan: 0)" },
-                                    ["tax_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "KDV oranı % (varsayılan: 0)" }
+                                    ["product_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Product ID (GUID format)" },
+                                    ["barcode"] = new OpenAiPropertyDefinition { Type = "string", Description = "Product barcode (required for stock check, obtained from search_products results)" },
+                                    ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Quantity (default: 1)" },
+                                    ["unit_price"] = new OpenAiPropertyDefinition { Type = "number", Description = "Unit price" },
+                                    ["discount_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "Discount rate % (default: 0)" },
+                                    ["tax_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "VAT rate % (default: 0)" }
                                 },
-                                Required = ["product_id", "unit_price"]
+                                Required = ["product_id", "barcode", "unit_price"]
                             }
                         }
                     },
@@ -282,14 +342,14 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = GetOrderDetails,
-                Description = "Ticimax'te daha önce oluşturulmuş bir siparişin tüm detaylarını getirir. Sipariş durumu, ürün listesi, ödeme bilgileri, kargo takip numarası/linki, teslimat ve fatura adresleri, fatura bilgileri, kampanyalar, hediye paketi/çeki bilgileri, tutarlar (toplam, KDV, indirim, kargo, maliyet), müşteri bilgileri (ad-soyad, e-posta), sipariş kaynağı ve pazaryeri detaylarını döner. Ticimax sipariş ID'si veya sipariş numarasından biriyle sorgulama yapılır.",
+                Description = "Retrieves full details of a previously created order in Ticimax. Returns order status, product list, payment info, cargo tracking number/link, delivery and billing addresses, invoice info, campaigns, gift package/voucher info, amounts (total, VAT, discount, shipping, cost), customer info (name, email), order source and marketplace details. Queried by either Ticimax order ID or order number.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["ticimax_order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ticimax sipariş ID'si (sayısal)" },
-                        ["ticimax_order_no"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ticimax sipariş numarası (yazı formatında, örn: S-2024-00123)" }
+                        ["ticimax_order_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ticimax order ID (numeric)" },
+                        ["ticimax_order_no"] = new OpenAiPropertyDefinition { Type = "string", Description = "Ticimax order number (string format, örn: S-2024-00123)" }
                     },
                     Required = []
                 }
@@ -298,29 +358,29 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = AddConversationNote,
-                Description = "Müşteriden alınan önemli bilgileri konuşma notlarına kaydeder.",
+                Description = "Saves important information received from the customer to conversation notes.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["note_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Not tipi: CUSTOMER_NAME, ADDRESS, CONTACT, PAYMENT, ORDER_CONFIRMED", Enum = ["CUSTOMER_NAME", "ADDRESS", "CONTACT", "PAYMENT", "ORDER_CONFIRMED"] },
-                        ["note_text"] = new OpenAiPropertyDefinition { Type = "string", Description = "Kaydedilecek bilgi" }
+                        ["note_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Note type: CUSTOMER_NAME, ADDRESS, CONTACT, PAYMENT, ORDER_CONFIRMED, CUSTOMER LIKED PRODUCT", Enum = ["CUSTOMER_NAME", "ADDRESS", "CONTACT", "PAYMENT", "ORDER_CONFIRMED", "CUSTOMER LIKED PRODUCT"] },
+                        ["note_text"] = new OpenAiPropertyDefinition { Type = "string", Description = "Information to save" }
                     },
                     Required = ["note_type", "note_text"]
                 }
-            },
+            },  
             new OpenAiTool
             {
                 Type = "function",
                 Name = EscalateToHuman,
-                Description = "Müşteri bir satış temsilcisiyle görüşmek istediğinde veya AI'ın çözemeyeceği bir durum olduğunda konuşmayı insana devreder. Müşteriye konuşmanın aktarıldığı bilgisi verilir.",
+                Description = "Escalates the conversation to a human agent when the customer wants to speak with a sales representative or when a situation arises that AI cannot resolve. The customer is notified that the conversation has been transferred.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        ["reason"] = new OpenAiPropertyDefinition { Type = "string", Description = "Devir sebebi (opsiyonel). Neden insana devredildiğini açıklar." }
+                        ["reason"] = new OpenAiPropertyDefinition { Type = "string", Description = "Escalation reason (optional). Explains why the conversation is being transferred to a human." }
                     },
                     Required = []
                 }

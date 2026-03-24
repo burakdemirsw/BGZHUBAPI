@@ -111,6 +111,15 @@ public record ImageSearchToolResult(
     string? Message);
 
 /// <summary>
+/// Benzer ürün öneri sonucu.
+/// </summary>
+public record SimilarProductsToolResult(
+    bool Success,
+    string? Error,
+    List<ProductSearchItem>? Products,
+    string? Message);
+
+/// <summary>
 /// Benzerlik skorlu ürün.
 /// </summary>
 public record ScoredProductItem(

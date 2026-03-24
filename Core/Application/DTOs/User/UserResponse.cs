@@ -10,5 +10,6 @@ public record UserResponse(
     string Gender,
     DateTime LastLoginDate,
     bool IsBlocked,
+    bool IsMailConfirmed,
     DateTime CreatedDate,
     DateTime UpdatedDate);

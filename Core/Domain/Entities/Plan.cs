@@ -16,6 +16,7 @@ namespace Domain.Entities
 
         // Chat Limitleri
         public int? MaxChatCount { get; set; }
+        public int? MaxMessageCount { get; set; }
         public int MarketplaceReplyRatio { get; set; } = 3;
 
         // Kanal & Kullanıcı

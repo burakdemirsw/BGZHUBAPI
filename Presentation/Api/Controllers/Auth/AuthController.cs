@@ -1,5 +1,6 @@
 using Api.DTOs.Auth;
 using Api.Common.Models;
+using Application.DTOs.RegisterInvitation;
 using Application.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -84,5 +85,41 @@ public class AuthController : ControllerBase
             user.LastLoginDate);
 
         return Ok(ApiResponse<AuthResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Kayıt daveti oluşturur ve davet e-postası gönderir.
+    /// </summary>
+    [HttpPost("send-register-invitation")]
+    public async Task<ActionResult<ApiResponse<RegisterInvitationResponse>>> SendRegisterMailToUserAsync(
+        [FromBody] SendRegisterInvitationRequest request)
+    {
+        // TODO: Gerçek kullanıcı id'si auth context'ten alınmalı
+        var invitedByUserId = Guid.Empty;
+
+        var result = await _authService.SendRegisterMailToUserAsync(request, invitedByUserId);
+        return Ok(ApiResponse<RegisterInvitationResponse>.Created(result));
+    }
+
+    /// <summary>
+    /// Davet tokeni ile şirket altında yeni kullanıcı kaydı yapar.
+    /// </summary>
+    [HttpPost("register-with-invitation")]
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> RegisterWithInvitationAsync(
+        [FromBody] RegisterWithInvitationRequest request)
+    {
+        var (token, user) = await _authService.RegisterWithInvitationAsync(request);
+
+        var data = new AuthResponse(
+            user.Id,
+            user.CompanyId,
+            token.AccessToken,
+            token.RefreshToken,
+            token.Expiration,
+            user.Name,
+            user.LastName,
+            user.LastLoginDate);
+
+        return Ok(ApiResponse<AuthResponse>.Created(data));
     }
 }

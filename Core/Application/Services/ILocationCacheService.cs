@@ -40,4 +40,10 @@ public interface ILocationCacheService
     /// Fuzzy matching ile mahalle eşleştirir ve bağlı olduğu ilçeyi döner.
     /// </summary>
     Task<District?> FindDistrictByNeighbourhoodAsync(Guid cityId, string neighbourhoodInput);
+
+    /// <summary>
+    /// İlçe adından şehri bulur. Kullanıcı şehir yerine ilçe yazdığında fallback olarak kullanılır.
+    /// Tüm şehirlerdeki ilçeler arasında fuzzy matching yaparak eşleşen ilçeyi ve bağlı şehri döner.
+    /// </summary>
+    Task<(City City, District District)?> FindCityByDistrictAsync(string districtInput);
 }

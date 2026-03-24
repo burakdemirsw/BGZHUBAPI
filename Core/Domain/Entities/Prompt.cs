@@ -11,6 +11,7 @@ namespace Domain.Entities
     {
         public Guid? PromtTypeId { get; set; }
         public string PromptText { get; set; }
+        public string? ShortDescription { get; set; }
         public int Order { get; set; }
         public bool IsFirst { get; set; }
         public Guid? UserId { get; set; }

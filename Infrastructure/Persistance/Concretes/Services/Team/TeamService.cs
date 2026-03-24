@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
+using Application.DTOs.MailSetting;
 using Application.DTOs.Team;
 using Application.Repositories;
 using Application.Services;
@@ -17,15 +18,21 @@ namespace Persistance.Concretes.Services
         private readonly ITeamRepository _teamRepository;
         private readonly ITeamInvitationRepository _teamInvitationRepository;
         private readonly ITeamSettingRepository _teamSettingRepository;
+        private readonly IUserRepository _userRepository;
+        private readonly IMailSettingService _mailSettingService;
 
         public TeamService(
             ITeamRepository teamRepository,
             ITeamInvitationRepository teamInvitationRepository,
-            ITeamSettingRepository teamSettingRepository)
+            ITeamSettingRepository teamSettingRepository,
+            IUserRepository userRepository,
+            IMailSettingService mailSettingService)
         {
             _teamRepository = teamRepository;
             _teamInvitationRepository = teamInvitationRepository;
             _teamSettingRepository = teamSettingRepository;
+            _userRepository = userRepository;
+            _mailSettingService = mailSettingService;
         }
 
         // ══════════════════════════════════════
@@ -83,6 +90,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 CreatorId = request.CreatorId,
+                CompanyId = request.CompanyId,
                 TeamName = request.TeamName,
                 ProfilePictureUrl = request.ProfilePictureUrl,
                 IsBlocked = false,
@@ -103,6 +111,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.TeamNotFound;
 
             team.CreatorId = request.CreatorId;
+            team.CompanyId = request.CompanyId;
             team.TeamName = request.TeamName;
             team.ProfilePictureUrl = request.ProfilePictureUrl;
             team.IsBlocked = request.IsBlocked;
@@ -179,9 +188,11 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 TeamId = request.TeamId,
+                CompanyId = request.CompanyId,
                 InvitingUserId = request.InvitingUserId,
                 InvitedUserId = request.InvitedUserId,
                 InvitationCode = request.InvitationCode,
+                ExpiredDate = request.ExpiredDate,
                 Status = 1, // Beklemede
                 RespondedDate = null,
                 IsBlocked = false,
@@ -202,16 +213,26 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.TeamInvitationNotFound;
 
             invitation.TeamId = request.TeamId;
+            invitation.CompanyId = request.CompanyId;
             invitation.InvitingUserId = request.InvitingUserId;
             invitation.InvitedUserId = request.InvitedUserId;
             invitation.InvitationCode = request.InvitationCode;
             invitation.Status = request.Status;
             invitation.RespondedDate = request.RespondedDate;
+            invitation.ExpiredDate = request.ExpiredDate;
             invitation.IsBlocked = request.IsBlocked;
             invitation.UpdatedDate = DateTime.UtcNow;
 
             _teamInvitationRepository.Update(invitation);
             await _teamInvitationRepository.SaveChangesAsync();
+        }
+
+        public async Task<List<TeamInvitationResponse>> GetTeamInvitationsByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _teamInvitationRepository
+                .GetWhere(ti => ti.CompanyId == companyId, tracking: false)
+                .ToListAsync();
+            return items.Select(ti => MapToTeamInvitationResponse(ti)).ToList();
         }
 
         public async Task DeleteTeamInvitationAsync(Guid id)
@@ -222,6 +243,70 @@ namespace Persistance.Concretes.Services
 
             _teamInvitationRepository.Remove(invitation);
             await _teamInvitationRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════
+        //  TEAM INVITATION UTILITIES
+        // ══════════════════════════════════════
+
+        public async Task<CheckUserExistByEmailResponse> CheckUserExistByEmailAsync(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                throw new ArgumentException("E-posta adresi boş olamaz.", nameof(email));
+
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var user = await _userRepository
+                .GetWhere(u => u.Email.ToLower() == normalizedEmail, tracking: false)
+                .Select(u => new { u.Id })
+                .FirstOrDefaultAsync();
+
+            return user is not null
+                ? new CheckUserExistByEmailResponse(true, user.Id)
+                : new CheckUserExistByEmailResponse(false, null);
+        }
+
+        public async Task<CheckInvitationUsableResponse> CheckInvitationUsableAsync(Guid invitationId)
+        {
+            var invitation = await _teamInvitationRepository.GetByIdAsync(invitationId);
+            if (invitation is null)
+                throw AppErrors.TeamInvitationNotFound;
+
+            if (invitation.IsBlocked)
+                return new CheckInvitationUsableResponse(false, "Davet engellenmiştir.");
+
+            if (invitation.Status != 1) // 1: Beklemede
+                return new CheckInvitationUsableResponse(false, "Davet zaten yanıtlanmış.");
+
+            if (invitation.ExpiredDate.HasValue && invitation.ExpiredDate.Value < DateTime.UtcNow)
+                return new CheckInvitationUsableResponse(false, "Davetin süresi dolmuş.");
+
+            return new CheckInvitationUsableResponse(true, "Davet kullanılabilir.");
+        }
+
+        public async Task<SendMailResponse> CreateInvitationMailAsync(CreateInvitationMailRequest request)
+        {
+            var invitation = await _teamInvitationRepository.GetByIdAsync(request.InvitationId);
+            if (invitation is null)
+                throw AppErrors.TeamInvitationNotFound;
+
+            var invitedUser = await _userRepository.GetByIdAsync(invitation.InvitedUserId);
+            if (invitedUser is null)
+                throw AppErrors.UserNotFound;
+
+            var team = await _teamRepository.GetByIdAsync(invitation.TeamId);
+            if (team is null)
+                throw AppErrors.TeamNotFound;
+
+            var mailRequest = new SendMailRequest(
+                MailSettingId: request.MailSettingId,
+                To: invitedUser.Email,
+                Subject: $"Takım Daveti: {team.TeamName}",
+                Body: $"<p>Merhaba {invitedUser.Name} {invitedUser.LastName},</p>" +
+                      $"<p><strong>{team.TeamName}</strong> takımına davet edildiniz.</p>" +
+                      $"<p>Davet Kodu: <strong>{invitation.InvitationCode}</strong></p>",
+                IsHtml: true);
+
+            return await _mailSettingService.SendMailAsync(mailRequest);
         }
 
         // ══════════════════════════════════════
@@ -324,14 +409,14 @@ namespace Persistance.Concretes.Services
 
         private static TeamResponse MapToTeamResponse(Team t)
         {
-            return new TeamResponse(t.Id, t.CreatorId, t.TeamName, t.ProfilePictureUrl,
+            return new TeamResponse(t.Id, t.CreatorId, t.CompanyId, t.TeamName, t.ProfilePictureUrl,
                 t.IsBlocked, t.CreatedDate, t.UpdatedDate);
         }
 
         private static TeamInvitationResponse MapToTeamInvitationResponse(TeamInvitation ti)
         {
-            return new TeamInvitationResponse(ti.Id, ti.TeamId, ti.InvitingUserId, ti.InvitedUserId,
-                ti.InvitationCode, ti.Status, ti.RespondedDate, ti.IsBlocked, ti.CreatedDate, ti.UpdatedDate);
+            return new TeamInvitationResponse(ti.Id, ti.TeamId, ti.CompanyId, ti.InvitingUserId, ti.InvitedUserId,
+                ti.InvitationCode, ti.Status, ti.RespondedDate, ti.ExpiredDate, ti.IsBlocked, ti.CreatedDate, ti.UpdatedDate);
         }
 
         private static TeamSettingResponse MapToTeamSettingResponse(TeamSetting ts)

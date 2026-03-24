@@ -85,6 +85,7 @@ namespace Persistance.Concretes.Services.Subscription
                 PriceMonthly = request.PriceMonthly,
                 PriceYearly = request.PriceYearly,
                 MaxChatCount = request.MaxChatCount,
+                MaxMessageCount = request.MaxMessageCount,
                 MarketplaceReplyRatio = request.MarketplaceReplyRatio,
                 MaxConnectedChannels = request.MaxConnectedChannels,
                 MaxUserCount = request.MaxUserCount,
@@ -114,6 +115,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.PriceMonthly = request.PriceMonthly;
             entity.PriceYearly = request.PriceYearly;
             entity.MaxChatCount = request.MaxChatCount;
+            entity.MaxMessageCount = request.MaxMessageCount;
             entity.MarketplaceReplyRatio = request.MarketplaceReplyRatio;
             entity.MaxConnectedChannels = request.MaxConnectedChannels;
             entity.MaxUserCount = request.MaxUserCount;
@@ -145,6 +147,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.PriceMonthly,
             entity.PriceYearly,
             entity.MaxChatCount,
+            entity.MaxMessageCount,
             entity.MarketplaceReplyRatio,
             entity.MaxConnectedChannels,
             entity.MaxUserCount,

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Application.Services;
 
 namespace ExternalServices.Ticimax.Product;
 
@@ -19,6 +20,16 @@ public interface ITicimaxProductService
         Guid integrationUserId,
         Guid companyId,
         string barcode);
+
+    /// <summary>
+    /// IntegrationProperties'deki Product_Xml_Url üzerinden ürün arar.
+    /// </summary>
+    /// <param name="integrationUserId">Entegrasyon kullanıcı ID'si.</param>
+    /// <param name="request">Ürün arama kriterleri.</param>
+    /// <returns>Eşleşen ürünlerin listesi.</returns>
+    Task<ProductSearchResult> SearchProductsFromXmlAsync(
+        Guid integrationUserId,
+        ProductSearchRequest request);
 }
 
 /// <summary>

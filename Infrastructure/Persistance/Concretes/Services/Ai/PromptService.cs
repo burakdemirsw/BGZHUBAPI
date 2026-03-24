@@ -65,6 +65,7 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 PromtTypeId = request.PromtTypeId,
                 PromptText = request.PromptText,
+                ShortDescription = request.ShortDescription,
                 Order = request.Order,
                 IsFirst = request.IsFirst,
                 UserId = request.UserId,
@@ -87,6 +88,7 @@ namespace Persistance.Concretes.Services
 
             prompt.PromtTypeId = request.PromtTypeId;
             prompt.PromptText = request.PromptText;
+            prompt.ShortDescription = request.ShortDescription;
             prompt.Order = request.Order;
             prompt.IsFirst = request.IsFirst;
             prompt.UserId = request.UserId;
@@ -113,6 +115,7 @@ namespace Persistance.Concretes.Services
                 p.Id,
                 p.PromtTypeId,
                 p.PromptText,
+                p.ShortDescription,
                 p.Order,
                 p.IsFirst,
                 p.UserId,

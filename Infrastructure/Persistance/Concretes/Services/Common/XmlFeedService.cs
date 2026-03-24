@@ -14,6 +14,7 @@ using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services
@@ -25,19 +26,25 @@ namespace Persistance.Concretes.Services
     {
         private readonly HttpClient _httpClient;
         private readonly IProductRepository _productRepo;
+        private readonly IMemoryCache _cache;
         private readonly ILogger<XmlFeedService> _logger;
 
         // Google Shopping XML namespace
         private static readonly XNamespace GNs = "http://base.google.com/ns/1.0";
 
+        private static readonly TimeSpan DefaultCacheDuration = TimeSpan.FromMinutes(10);
+        private const string CacheKeyPrefix = "XmlFeed:";
+
         public XmlFeedService(
             IHttpClientFactory httpClientFactory,
             IProductRepository productRepo,
+            IMemoryCache cache,
             ILogger<XmlFeedService> logger)
         {
             _httpClient = httpClientFactory.CreateClient("XmlFeed");
             _httpClient.Timeout = TimeSpan.FromMinutes(5);
             _productRepo = productRepo;
+            _cache = cache;
             _logger = logger;
         }
 
@@ -51,14 +58,28 @@ namespace Persistance.Concretes.Services
             ArgumentException.ThrowIfNullOrWhiteSpace(feedUrl);
             ct.ThrowIfCancellationRequested();
 
+            var cacheKey = BuildCacheKey(feedUrl, companyId, integrationId);
+
+            if (_cache.TryGetValue(cacheKey, out List<XmlProductDto>? cached) && cached is not null)
+            {
+                _logger.LogInformation(
+                    "XML feed cache'den döndü. Ürün sayısı: {Count}, Key: {Key}",
+                    cached.Count, cacheKey);
+                return cached;
+            }
+
             _logger.LogInformation("XML feed indiriliyor: {Url}", feedUrl);
 
             var xml = await _httpClient.GetStringAsync(feedUrl, ct);
             var doc = XDocument.Parse(xml);
 
-            var products = ParseGoogleShoppingFeed(doc, companyId, integrationId);
+            var products = ParseGoogleShoppingFeed(doc, companyId, integrationId).ToList();
 
-            _logger.LogInformation("XML feed parse edildi. Ürün sayısı: {Count}", products.Count());
+            _cache.Set(cacheKey, products, DefaultCacheDuration);
+
+            _logger.LogInformation(
+                "XML feed parse edildi ve cache'lendi. Ürün sayısı: {Count}, TTL: {Ttl}dk",
+                products.Count, DefaultCacheDuration.TotalMinutes);
 
             return products;
         }
@@ -205,6 +226,9 @@ namespace Persistance.Concretes.Services
 
             await _productRepo.SaveChangesAsync();
 
+            // Sync sonrası cache'i temizle (DB artık güncel)
+            InvalidateFeedCache(feedUrl, companyId, integrationId);
+
             _logger.LogInformation(
                 "Feed sync tamamlandı. Yeni: {New}, Güncellenen: {Updated}, Stok Değişen: {StockChanged}, Hata: {Errors}",
                 newCount, updatedCount, stockChangedCount, errors.Count);
@@ -251,11 +275,23 @@ namespace Persistance.Concretes.Services
                 }
                 else
                 {
-                    // Varyant yok, düz ürün olarak parse et (Google Shopping formatı)
-                    var dto = ParseGoogleShoppingEntry(urun, companyId, integrationId);
-                    if (!string.IsNullOrEmpty(dto.ProductCode))
+                    // Ticimax flat format: Secenek yok ama varyant bilgileri doğrudan Urun altında
+                    if (!string.IsNullOrEmpty(GetElementValue(urun, "UrunKartiID")))
                     {
-                        results.Add(dto);
+                        var dto = ParseTicimaxVariant(urun, urun, companyId, integrationId);
+                        if (!string.IsNullOrEmpty(dto.ProductCode))
+                        {
+                            results.Add(dto);
+                        }
+                    }
+                    else
+                    {
+                        // Google Shopping formatı
+                        var dto = ParseGoogleShoppingEntry(urun, companyId, integrationId);
+                        if (!string.IsNullOrEmpty(dto.ProductCode))
+                        {
+                            results.Add(dto);
+                        }
                     }
                 }
             }
@@ -273,7 +309,29 @@ namespace Persistance.Concretes.Services
                 }
             }
 
-            return results;
+            // Aynı Barcode veya ItemCode'a sahip tekrar eden ürünleri çıkart
+            // Not: Varyantlar aynı ItemCode'u (StokKodu) paylaşabilir ama farklı Barcode'a sahiptir
+            var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var deduplicated = new List<XmlProductDto>(results.Count);
+
+            foreach (var dto in results)
+            {
+                bool isDuplicate = false;
+
+                if (!string.IsNullOrEmpty(dto.Barcode) && !seenKeys.Add($"BAR:{dto.Barcode}"))
+                    isDuplicate = true;
+
+                // ItemCode (StokKodu) yalnızca Barcode yoksa dedup anahtarı olarak kullanılır;
+                // varyantlar aynı StokKodu'nu paylaşır ama farklı Barcode'ları ile ayırt edilir.
+                if (!isDuplicate && string.IsNullOrEmpty(dto.Barcode) &&
+                    !string.IsNullOrEmpty(dto.ItemCode) && !seenKeys.Add($"SKU:{dto.ItemCode}"))
+                    isDuplicate = true;
+
+                if (!isDuplicate)
+                    deduplicated.Add(dto);
+            }
+
+            return deduplicated;
         }
 
         /// <summary>
@@ -301,6 +359,13 @@ namespace Persistance.Concretes.Services
             var imageUrl = resimler.FirstOrDefault() ?? string.Empty;
             var additionalImages = resimler.Skip(1).ToList();
 
+            // Aktif durumu: Secenek seviyesinde varsa onu kullan, yoksa Urun seviyesine bak
+            var aktifStr = GetElementValue(secenek, "Aktif");
+            if (string.IsNullOrEmpty(aktifStr) && !ReferenceEquals(secenek, urun))
+                aktifStr = GetElementValue(urun, "Aktif");
+
+            bool isActive = !aktifStr.Equals("Hayır", StringComparison.OrdinalIgnoreCase);
+
             // Varyant bilgileri (Secenek elementinden)
             var itemIntegrationIdStr = GetElementValue(secenek, "VaryasyonID");
             int itemIntegrationId = 0;
@@ -322,6 +387,12 @@ namespace Persistance.Concretes.Services
                 stock = 1;
             }
 
+            // Availability yoksa Aktif + StokAdedi'nden türet
+            if (string.IsNullOrEmpty(availability))
+            {
+                availability = isActive && stock > 0 ? "in stock" : "out of stock";
+            }
+
             // Fiyat bilgileri
             var priceStr = GetElementValue(secenek, "SatisFiyati");
             var salePriceStr = GetElementValue(secenek, "IndirimliFiyat");
@@ -339,8 +410,33 @@ namespace Persistance.Concretes.Services
                 salePrice = parsedSalePrice;
             }
 
-            // Renk ve Beden (EkSecenekOzellik/Ozellik yapısı)
-            var (color, size) = ParseTicimaxOzellikler(secenek);
+            // Renk ve Beden - önce doğrudan element olarak ara (yeni Ticimax flat format)
+            var color = GetElementValue(secenek, "Renk");
+            if (string.IsNullOrEmpty(color))
+                color = GetElementValue(urun, "Renk");
+
+            var size = GetElementValue(secenek, "Beden");
+            if (string.IsNullOrEmpty(size))
+                size = GetElementValue(urun, "Beden");
+
+            // Fallback: EkSecenekOzellik/Ozellik veya TeknikDetaylar/TeknikDetay yapısı
+            if (string.IsNullOrEmpty(color) || string.IsNullOrEmpty(size))
+            {
+                var (ozellikColor, ozellikSize) = ParseTicimaxOzellikler(secenek);
+                if (string.IsNullOrEmpty(color))
+                    color = ozellikColor;
+                if (string.IsNullOrEmpty(size))
+                    size = ozellikSize;
+
+                if (!ReferenceEquals(secenek, urun) && (string.IsNullOrEmpty(color) || string.IsNullOrEmpty(size)))
+                {
+                    var (urunColor, urunSize) = ParseTicimaxOzellikler(urun);
+                    if (string.IsNullOrEmpty(color))
+                        color = urunColor;
+                    if (string.IsNullOrEmpty(size))
+                        size = urunSize;
+                }
+            }
 
             // İsme renk ve beden ekle (varyantı ayırt etmek için)
             var fullName = name;
@@ -378,6 +474,7 @@ namespace Persistance.Concretes.Services
                 ItemCode: itemCode,
                 ItemIntegrationId: itemIntegrationId,
                 Stock: stock,
+                IsActive: isActive,
                 CompanyId: companyId,
                 IntegrationId: integrationId,
                 AdditionalImages: additionalImages.Count > 0 ? additionalImages : null,
@@ -386,14 +483,18 @@ namespace Persistance.Concretes.Services
         }
 
         /// <summary>
-        /// Ticimax EkSecenekOzellik/Ozellik yapısından Renk ve Beden bilgilerini parse eder.
+        /// Ticimax özellik yapılarından Renk ve Beden bilgilerini parse eder.
+        /// Desteklenen yapılar:
+        /// - Eski: EkSecenekOzellik/Ozellik (Tanim/Deger attribute)
+        /// - Yeni: TeknikDetaylar/TeknikDetay (OzellikTanim/DegerTanim child element)
         /// </summary>
-        private static (string? color, string? size) ParseTicimaxOzellikler(XElement secenek)
+        private static (string? color, string? size) ParseTicimaxOzellikler(XElement element)
         {
             string? color = null;
             string? size = null;
 
-            var ozellikler = secenek.Descendants()
+            // Eski format: EkSecenekOzellik/Ozellik (attribute tabanlı)
+            var ozellikler = element.Descendants()
                 .Where(e => e.Name.LocalName == "Ozellik");
 
             foreach (var ozellik in ozellikler)
@@ -413,6 +514,35 @@ namespace Persistance.Concretes.Services
                          tanim.Equals("Size", StringComparison.OrdinalIgnoreCase))
                 {
                     size = deger;
+                }
+            }
+
+            // Yeni format: TeknikDetaylar/TeknikDetay (child element tabanlı)
+            if (string.IsNullOrEmpty(color) || string.IsNullOrEmpty(size))
+            {
+                var teknikDetaylar = element.Descendants()
+                    .Where(e => e.Name.LocalName == "TeknikDetay");
+
+                foreach (var detay in teknikDetaylar)
+                {
+                    var tanim = GetElementValue(detay, "OzellikTanim");
+                    var deger = GetElementValue(detay, "DegerTanim");
+
+                    if (string.IsNullOrEmpty(tanim) || string.IsNullOrEmpty(deger))
+                        continue;
+
+                    if (string.IsNullOrEmpty(color) &&
+                        (tanim.Equals("Renk", StringComparison.OrdinalIgnoreCase) ||
+                         tanim.Equals("Color", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        color = deger;
+                    }
+                    else if (string.IsNullOrEmpty(size) &&
+                             (tanim.Equals("Beden", StringComparison.OrdinalIgnoreCase) ||
+                              tanim.Equals("Size", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        size = deger;
+                    }
                 }
             }
 
@@ -525,6 +655,17 @@ namespace Persistance.Concretes.Services
                 stock = 1;
             }
 
+            // Aktif durumu
+            var aktifStr = GetElementValueMultiple(entry, "Aktif", "active", "is_active");
+            bool isActive = !aktifStr.Equals("Hayır", StringComparison.OrdinalIgnoreCase)
+                         && !aktifStr.Equals("false", StringComparison.OrdinalIgnoreCase);
+
+            // Availability yoksa Aktif + StokAdedi'nden türet
+            if (string.IsNullOrEmpty(availability))
+            {
+                availability = isActive && stock > 0 ? "in stock" : "out of stock";
+            }
+
             return new XmlProductDto(
                 ProductCode: productCode,
                 Name: name,
@@ -545,6 +686,7 @@ namespace Persistance.Concretes.Services
                 ItemCode: itemCode,
                 ItemIntegrationId: itemIntegrationId,
                 Stock: stock,
+                IsActive: isActive,
                 CompanyId: xmlCompanyId ?? companyId,
                 IntegrationId: xmlIntegrationId ?? integrationId,
                 AdditionalImages: additionalImages.Count > 0 ? additionalImages : null,
@@ -679,7 +821,7 @@ namespace Persistance.Concretes.Services
                 ContentHash = dto.ContentHash,
                 CompanyId = companyId,
                 IntegrationUserId = integrationId,
-                IsActive = true,
+                IsActive = dto.IsActive,
                 LastSyncedAt = DateTime.UtcNow,
                 CreatedDate = DateTime.UtcNow,
                 UpdatedDate = DateTime.UtcNow
@@ -710,6 +852,7 @@ namespace Persistance.Concretes.Services
                 ? JsonSerializer.Serialize(dto.AdditionalImages)
                 : null;
             existing.ContentHash = dto.ContentHash;
+            existing.IsActive = dto.IsActive;
             existing.LastSyncedAt = DateTime.UtcNow;
             existing.UpdatedDate = DateTime.UtcNow;
         }
@@ -751,6 +894,28 @@ namespace Persistance.Concretes.Services
         {
             var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(content));
             return Convert.ToHexString(bytes);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // CACHE METHODS
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <inheritdoc />
+        public void InvalidateFeedCache(
+            string feedUrl,
+            Guid companyId,
+            Guid? integrationId = null)
+        {
+            var cacheKey = BuildCacheKey(feedUrl, companyId, integrationId);
+            _cache.Remove(cacheKey);
+            _logger.LogInformation("XML feed cache temizlendi: {Key}", cacheKey);
+        }
+
+        private static string BuildCacheKey(string feedUrl, Guid companyId, Guid? integrationId)
+        {
+            return integrationId.HasValue
+                ? $"{CacheKeyPrefix}{companyId}:{integrationId}:{feedUrl}"
+                : $"{CacheKeyPrefix}{companyId}:{feedUrl}";
         }
     }
 }

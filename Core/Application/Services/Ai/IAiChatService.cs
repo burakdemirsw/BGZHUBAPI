@@ -96,6 +96,8 @@ namespace Application.Services
         string? Currency,
         string? Availability,
         string? ImageUrl,
-        string? ProductUrl
+        string? ProductUrl,
+        int Stock,
+        List<string>? AdditionalImages = null
     );
 }

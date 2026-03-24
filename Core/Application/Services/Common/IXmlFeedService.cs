@@ -53,5 +53,16 @@ namespace Application.Services
             Guid companyId,
             Guid? integrationId = null,
             CancellationToken ct = default);
+
+        /// <summary>
+        /// Belirli bir feed URL'i için cache'i temizler.
+        /// </summary>
+        /// <param name="feedUrl">Feed URL'i.</param>
+        /// <param name="companyId">Şirket ID.</param>
+        /// <param name="integrationId">Entegrasyon ID (opsiyonel).</param>
+        void InvalidateFeedCache(
+            string feedUrl,
+            Guid companyId,
+            Guid? integrationId = null);
     }
 }

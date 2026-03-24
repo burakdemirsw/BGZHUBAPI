@@ -13,5 +13,15 @@ namespace Application.Services
         Task<UserResponse> CreateAsync(CreateUserRequest request);
         Task UpdateAsync(Guid id, UpdateUserRequest request);
         Task DeleteAsync(Guid id);
+
+        /// <summary>
+        /// Kullanıcıya e-posta onay maili gönderir.
+        /// </summary>
+        Task SendConfirmMailToUserAsync(Guid userId);
+
+        /// <summary>
+        /// Kullanıcının e-postasını token ile onaylar.
+        /// </summary>
+        Task ConfirmUserMailAsync(Guid userId, string token);
     }
 }

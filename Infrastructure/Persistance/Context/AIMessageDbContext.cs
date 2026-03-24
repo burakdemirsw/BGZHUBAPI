@@ -16,6 +16,7 @@ namespace Persistance.Context
         public DbSet<City> Cities { get; set; }
         public DbSet<Country> Countries { get; set; }
         public DbSet<District> Districts { get; set; }
+        public DbSet<Neighbourhood> Neighbourhoods { get; set; }
         public DbSet<InvoiceType> InvoiceTypes { get; set; }
         public DbSet<Item> Items { get; set; }
         public DbSet<ItemDescription> ItemDescriptions { get; set; }
@@ -41,6 +42,7 @@ namespace Persistance.Context
         public DbSet<Team> Teams { get; set; }
         public DbSet<TeamInvitation> TeamInvitations { get; set; }
         public DbSet<TeamSetting> TeamSettings { get; set; }
+        public DbSet<TeamUser> TeamUsers { get; set; }
         public DbSet<SocialMediaAccount> SocialMediaAccounts { get; set; }
         public DbSet<UserSocialMediaAccount> UserSocialMediaAccounts { get; set; }
         public DbSet<UserSocialMediaAccountProperty> UserSocialMediaAccountProperties { get; set; }
@@ -83,6 +85,7 @@ namespace Persistance.Context
 
         // Company
         public DbSet<Company> Companies { get; set; }
+        public DbSet<CompanySetting> CompanySettings { get; set; }
 
         // Segment
         public DbSet<Segment> Segments { get; set; }
@@ -114,8 +117,8 @@ namespace Persistance.Context
         // AI Request Logs
         public DbSet<AiRequestLog> AiRequestLogs { get; set; }
 
-        // Neighbourhoods
-        public DbSet<Neighbourhood> Neighbourhoods { get; set; }
+        // Register Invitations
+        public DbSet<RegisterInvitation> RegisterInvitations { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -228,7 +231,12 @@ namespace Persistance.Context
             modelBuilder.Entity<RequestStatus>().ToTable("RequestStatuses");
             modelBuilder.Entity<Role>().ToTable("Roles");
             modelBuilder.Entity<RoleUser>().ToTable("RoleUsers");
-            modelBuilder.Entity<User>().ToTable("Users");
+            modelBuilder.Entity<User>(entity =>
+            {
+                entity.ToTable("Users");
+                entity.Property(u => u.IsMailConfirmed).IsRequired();
+                entity.Property(u => u.MailConfirmToken).HasMaxLength(50);
+            });
             modelBuilder.Entity<UserCompany>().ToTable("UserCompanies");
             modelBuilder.Entity<UserInvoice>().ToTable("UserInvoices");
             modelBuilder.Entity<UserRequest>().ToTable("UserRequests");
@@ -241,8 +249,82 @@ namespace Persistance.Context
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
             modelBuilder.Entity<MailSetting>().ToTable("MailSettings");
             modelBuilder.Entity<NetGsmSetting>().ToTable("NetGsmSettings");
-            modelBuilder.Entity<Team>().ToTable("Teams");
-            modelBuilder.Entity<TeamInvitation>().ToTable("TeamInvitations");
+
+            // Team configuration
+            modelBuilder.Entity<Team>(entity =>
+            {
+                entity.ToTable("Teams");
+                entity.HasKey(t => t.Id);
+
+                entity.Property(t => t.CreatorId).IsRequired();
+                entity.Property(t => t.CompanyId).IsRequired();
+                entity.Property(t => t.TeamName).IsRequired();
+                entity.Property(t => t.ProfilePictureUrl).HasMaxLength(500);
+                entity.Property(t => t.IsBlocked).IsRequired();
+
+                entity.HasOne(t => t.Creator)
+                    .WithMany()
+                    .HasForeignKey(t => t.CreatorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(t => t.Company)
+                    .WithMany(c => c.Teams)
+                    .HasForeignKey(t => t.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(t => t.CompanyId)
+                    .HasDatabaseName("idx_Teams_CompanyId");
+
+                entity.HasIndex(t => t.CreatorId)
+                    .HasDatabaseName("idx_Teams_CreatorId");
+            });
+
+            modelBuilder.Entity<TeamInvitation>(entity =>
+            {
+                entity.ToTable("TeamInvitations");
+                entity.HasKey(ti => ti.Id);
+
+                entity.Property(ti => ti.TeamId).IsRequired();
+                entity.Property(ti => ti.CompanyId).IsRequired();
+                entity.Property(ti => ti.InvitingUserId).IsRequired();
+                entity.Property(ti => ti.InvitedUserId).IsRequired();
+                entity.Property(ti => ti.InvitationCode).HasMaxLength(500);
+                entity.Property(ti => ti.Status).IsRequired();
+                entity.Property(ti => ti.ExpiredDate);
+                entity.Property(ti => ti.IsBlocked).IsRequired();
+
+                entity.HasOne(ti => ti.Team)
+                    .WithMany(t => t.TeamInvitations)
+                    .HasForeignKey(ti => ti.TeamId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(ti => ti.Company)
+                    .WithMany()
+                    .HasForeignKey(ti => ti.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(ti => ti.InvitingUser)
+                    .WithMany()
+                    .HasForeignKey(ti => ti.InvitingUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(ti => ti.InvitedUser)
+                    .WithMany()
+                    .HasForeignKey(ti => ti.InvitedUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(ti => ti.TeamId)
+                    .HasDatabaseName("idx_TeamInvitations_TeamId");
+
+                entity.HasIndex(ti => ti.CompanyId)
+                    .HasDatabaseName("idx_TeamInvitations_CompanyId");
+
+                entity.HasIndex(ti => ti.InvitingUserId)
+                    .HasDatabaseName("idx_TeamInvitations_InvitingUserId");
+
+                entity.HasIndex(ti => ti.InvitedUserId)
+                    .HasDatabaseName("idx_TeamInvitations_InvitedUserId");
+            });
             modelBuilder.Entity<TeamSetting>().ToTable("TeamSettings");
             modelBuilder.Entity<SocialMediaAccount>(entity =>
             {
@@ -1472,6 +1554,7 @@ namespace Persistance.Context
 
                 entity.Property(p => p.PromtTypeId);
                 entity.Property(p => p.PromptText).IsRequired();
+                entity.Property(p => p.ShortDescription).HasMaxLength(100);
                 entity.Property(p => p.Order).IsRequired();
                 entity.Property(p => p.IsFirst).IsRequired();
                 entity.Property(p => p.UserId);
@@ -1764,6 +1847,31 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.Name).HasDatabaseName("idx_Companies_Name");
                 entity.HasIndex(e => e.TaxNumber).HasDatabaseName("idx_Companies_TaxNumber");
+            });
+
+            // ==============================================================================
+            // COMPANY SETTING CONFIGURATION
+            // ==============================================================================
+
+            modelBuilder.Entity<CompanySetting>(entity =>
+            {
+                entity.ToTable("CompanySettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.IsTwoFactorAuthEnabled).IsRequired();
+                entity.Property(e => e.IsAutoReplyEnabled).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.CompanySettings)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CompanySettings_CompanyId");
             });
 
             // User -> Company relationship
@@ -2109,6 +2217,7 @@ namespace Persistance.Context
                 entity.Property(e => e.Description).HasMaxLength(500);
                 entity.Property(e => e.PriceMonthly).IsRequired().HasPrecision(18, 2);
                 entity.Property(e => e.PriceYearly).HasPrecision(18, 2);
+                entity.Property(e => e.MaxMessageCount);
                 entity.Property(e => e.MarketplaceReplyRatio).IsRequired().HasDefaultValue(3);
                 entity.Property(e => e.HasAllIntegrations).IsRequired().HasDefaultValue(false);
                 entity.Property(e => e.HasAllCommunicationChannels).IsRequired().HasDefaultValue(false);
@@ -2234,6 +2343,103 @@ namespace Persistance.Context
 
                 entity.HasIndex(n => n.Name)
                     .HasDatabaseName("idx_Neighbourhoods_Name");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // TEAM USER CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<TeamUser>(entity =>
+            {
+                entity.ToTable("TeamUsers");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.TeamId).IsRequired();
+                entity.Property(e => e.UserId).IsRequired();
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.IsActive).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Team)
+                    .WithMany(t => t.TeamUsers)
+                    .HasForeignKey(e => e.TeamId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.User)
+                    .WithMany(u => u.TeamUsers)
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.TeamUsers)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.TeamId, e.UserId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_TeamUsers_TeamId_UserId");
+
+                entity.HasIndex(e => e.TeamId)
+                    .HasDatabaseName("idx_TeamUsers_TeamId");
+
+                entity.HasIndex(e => e.UserId)
+                    .HasDatabaseName("idx_TeamUsers_UserId");
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("idx_TeamUsers_CompanyId");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // REGISTER INVITATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<RegisterInvitation>(entity =>
+            {
+                entity.ToTable("RegisterInvitations");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Email).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.Token).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.IsUsed).IsRequired();
+                entity.Property(e => e.IsActive).IsRequired();
+                entity.Property(e => e.ExpiredDate).IsRequired();
+
+                entity.HasIndex(e => e.Token)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_RegisterInvitations_Token");
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.InvitedByUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.InvitedByUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Role)
+                    .WithMany()
+                    .HasForeignKey(e => e.RoleId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Team)
+                    .WithMany()
+                    .HasForeignKey(e => e.TeamId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("idx_RegisterInvitations_CompanyId");
+
+                entity.HasIndex(e => e.Email)
+                    .HasDatabaseName("idx_RegisterInvitations_Email");
+
+                entity.HasIndex(e => e.ExpiredDate)
+                    .HasDatabaseName("idx_RegisterInvitations_ExpiredDate");
+
+                entity.HasIndex(e => e.IsUsed)
+                    .HasDatabaseName("idx_RegisterInvitations_IsUsed");
             });
 
             base.OnModelCreating(modelBuilder);

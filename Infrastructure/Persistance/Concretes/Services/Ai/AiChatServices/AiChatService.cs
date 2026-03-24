@@ -1,25 +1,27 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
+using Application.DTOs.Ai;
+using Application.DTOs.ConversationNote;
+using Application.DTOs.CustomerAddress;
+using Application.DTOs.CustomerContact;
+using Application.DTOs.CustomerDescription;
+using Application.DTOs.IntegrationCustomer;
+using Application.DTOs.Message;
 using Application.Repositories;
 using Application.Services;
-using Application.DTOs.Ai;
-using Application.DTOs.CustomerAddress;
-using Application.DTOs.IntegrationCustomer;
-using Application.DTOs.ConversationNote;
-using Application.DTOs.CustomerDescription;
-using Application.DTOs.CustomerContact;
-using Application.DTOs.Message;
 using Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
 using ExternalServices.Ticimax.Customer;
 using ExternalServices.Ticimax.Order;
+using ExternalServices.Ticimax.Product;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 namespace Persistance.Concretes.Services.Ai.AiChatServices
 {
@@ -56,6 +58,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         private readonly IConversationRepository _conversationRepository;
         private readonly IAiChatValidationService _aiChatValidationService;
         private readonly ILocationCacheService _locationCacheService;
+        private readonly ITicimaxProductService _ticimaxProductService;
+        private readonly IPromptAiAssistantRepository _promptAiAssistantRepository;
 
         private const int MaxChatHistory = 100000;
         private const int MaxToolCalls = 5;
@@ -103,7 +107,10 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             ICustomerContactService customerContactService,
             IConversationRepository conversationRepository,
             IAiChatValidationService aiChatValidationService,
-            ILocationCacheService locationCacheService)
+            ILocationCacheService locationCacheService,
+            ITicimaxProductService ticimaxProductService,
+            IPromptAiAssistantRepository promptAiAssistantRepository
+            )
         {
             _promptRepository = promptRepository;
             _chatHistoryService = chatHistoryService;
@@ -133,6 +140,28 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _conversationRepository = conversationRepository;
             _aiChatValidationService = aiChatValidationService;
             _locationCacheService = locationCacheService;
+            _ticimaxProductService = ticimaxProductService;
+            _promptAiAssistantRepository = promptAiAssistantRepository;
+        }
+
+        /// <summary>
+        /// PromptAiAssistants tablosu üzerinden promptları PromptAiAssistants.Order'a göre getirir.
+        /// AssistantId varsa ilgili assistant'ın promptları, yoksa companyId'ye ait tüm promptlar döner.
+        /// </summary>
+        private async Task<List<Prompt>> GetPromptsForAssistantAsync(Guid companyId, Guid? assistantId)
+        {
+            var query = _promptAiAssistantRepository
+                .GetWhere(pa => pa.Prompt.CompanyId == companyId, tracking: false);
+
+            if (assistantId.HasValue)
+                query = query.Where(pa => pa.AiAssistantId == assistantId.Value);
+
+            var promptAssistants = await query
+                .Include(pa => pa.Prompt)
+                .OrderBy(pa => pa.Order)
+                .ToListAsync();
+
+            return promptAssistants.Select(pa => pa.Prompt).ToList();
         }
 
         public async Task<AiChatResponse> SendMessageAsync(AiChatRequest request)
@@ -148,11 +177,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     return validationResult.Response!;
                 }
 
-                // 2. Promptları al (companyId'ye göre, order'a göre sıralı)
-                var prompts = await _promptRepository
-                    .GetWhere(p => p.CompanyId == request.CompanyId, tracking: false)
-                    .OrderBy(p => p.Order)
-                    .ToListAsync();
+                // 2. Promptları al (AssistantId varsa PromptAiAssistants üzerinden, yoksa companyId'ye göre)
+                var prompts = await GetPromptsForAssistantAsync(request.CompanyId, request.AssistantId);
 
                 // 3. Chat geçmişini al (Messages + AiMessages + ConversationNotes birleşik)
                 var chatHistory = await _chatHistoryService.GetChatHistoryAsync(request.ConversationId, MaxChatHistory);
@@ -161,7 +187,6 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     .LastOrDefault(h => h.ItemType == ChatHistoryItemType.Message && h.Source?.ToLowerInvariant() == nameof(AiMessageSource.user))
                     ?.Id;
         
-
                 // 5. OpenAI input'unu hazırla (instructions ayrı, input listesi)
                 var (instructions, openAiInput) = _openAiClientService.BuildOpenAiMessages(prompts, chatHistory, request.Message, request.File, request.FileType);
 
@@ -190,6 +215,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     _logger.LogInformation("Tool call tespit edildi: {Count} adet (limit: {Max})", openAiResult.ToolCalls.Count, MaxToolCalls);
 
                     // Her tool call için function_call + function_call_output input'a eklenir
+
                     foreach (var toolCall in toolCalls)
                     {
                         // function_call kaydı
@@ -261,7 +287,36 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     totalCost += followUpResult.CostUsd ?? 0;
                 }
 
-                // 9. AI yanıtını Messages tablosuna kaydet
+                // 9. finalResponse içindeki resim URL'lerini çıkar ve metinden kaldır
+                var imageUrlsInResponse = new List<string>();
+                if (!string.IsNullOrWhiteSpace(finalResponse))
+                {
+                    var matches = Regex.Matches(finalResponse, @"https?://[^\s""'<>)\]]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg|avif)(?:\?[^\s""'<>)\]]*)?", RegexOptions.IgnoreCase);
+                    foreach (Match match in matches)
+                    {
+                        if (!imageUrlsInResponse.Contains(match.Value, StringComparer.OrdinalIgnoreCase))
+                            imageUrlsInResponse.Add(match.Value);
+                    }
+
+                    // Resim URL'lerini ve markdown image/link syntax'ını mesaj metninden kaldır
+                    if (imageUrlsInResponse.Count > 0)
+                    {
+                        foreach (var imgUrl in imageUrlsInResponse)
+                        {
+                            var escapedUrl = Regex.Escape(imgUrl);
+                            // ![...](url) markdown image formatını kaldır
+                            finalResponse = Regex.Replace(finalResponse, @"!\[[^\]]*\]\(" + escapedUrl + @"\)", "", RegexOptions.IgnoreCase);
+                            // [text](url) markdown link formatını kaldır
+                            finalResponse = Regex.Replace(finalResponse, @"\[[^\]]*\]\(" + escapedUrl + @"\)", "", RegexOptions.IgnoreCase);
+                            // Kalan düz URL'leri kaldır
+                            finalResponse = Regex.Replace(finalResponse, escapedUrl, "", RegexOptions.IgnoreCase);
+                        }
+                        // Ardışık boş satırları temizle
+                        finalResponse = Regex.Replace(finalResponse, @"(\r?\n\s*){3,}", "\n\n").Trim();
+                    }
+                }
+
+                // 10. AI yanıtını Messages tablosuna kaydet (resim URL'leri temizlenmiş metin)
                 var assistantMessage = await _messageService.CreateAsync(new CreateMessageRequest(
                     ConversationId: request.ConversationId,
                     PlatformMessageId: null,
@@ -272,7 +327,21 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     Source: nameof(AiMessageSource.assistant),
                     CreatedUserId: request.UserId));
 
-                // 10. AiMessages tablosuna kaydet (toplam token bilgileri ile)
+                // 10.1 Her resim URL'i için ayrı mesaj oluştur
+                foreach (var imageUrl in imageUrlsInResponse)
+                {
+                    await _messageService.CreateAsync(new CreateMessageRequest(
+                        ConversationId: request.ConversationId,
+                        PlatformMessageId: null,
+                        MessageContent: null,
+                        File: imageUrl,
+                        FileType: "image",
+                        StoryUrl: null,
+                        Source: nameof(AiMessageSource.assistant),
+                        CreatedUserId: request.UserId));
+                }
+
+                // 11. AiMessages tablosuna kaydet (toplam token bilgileri ile)
                 var aiMessage = await _aiMessageService.CreateAsync(new CreateAiMessageRequest(
                     MessageId: assistantMessage.Id,
                     AssistantId: request.AssistantId,
@@ -351,11 +420,13 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     query = query.Where(p => p.Name.ToLower().Contains(searchTerm));
                 }
 
-                // Color ile LIKE (contains)
+                // Color ile LIKE (contains) - Color alanı veya ürün adında ara
                 if (!string.IsNullOrWhiteSpace(request.Color))
                 {
                     var colorTerm = request.Color.ToLowerInvariant();
-                    query = query.Where(p => p.Color != null && p.Color.ToLower().Contains(colorTerm));
+                    query = query.Where(p =>
+                        (p.Color != null && p.Color.ToLower().Contains(colorTerm)) ||
+                        p.Name.ToLower().Contains(colorTerm));
                 }
 
                 // Size ile exact match
@@ -394,16 +465,17 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                         p.Size,
                         p.Price,
                         p.SalePrice,
-                        p.Currency,
-                        p.Availability,
-                        p.ImageUrl,
-                        p.ProductUrl
-                    ))
-                    .ToListAsync();
+                                 p.Currency,
+                                p.Availability,
+                                p.ImageUrl,
+                                p.ProductUrl,
+                                p.Stock
+                            ))
+                            .ToListAsync();
 
-                _logger.LogInformation(
-                    "Ürün araması tamamlandı: CompanyId={CompanyId}, ItemCode={ItemCode}, Barcode={Barcode}, Name={Name}, Color={Color}, Size={Size}, Category={Category}, ProductUrl={ProductUrl}, Sonuç={Count}",
-                    request.CompanyId, request.ItemCode, request.Barcode, request.Name, request.Color, request.Size, request.Category, request.ProductUrl, products.Count);
+                        _logger.LogInformation(
+                            "Ürün araması tamamlandı: CompanyId={CompanyId}, ItemCode={ItemCode}, Barcode={Barcode}, Name={Name}, Color={Color}, Size={Size}, Category={Category}, ProductUrl={ProductUrl}, Sonuç={Count}",
+                            request.CompanyId, request.ItemCode, request.Barcode, request.Name, request.Color, request.Size, request.Category, request.ProductUrl, products.Count);
 
                 return new ProductSearchResult(true, null, products);
             }
@@ -431,23 +503,24 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 .FirstOrDefaultAsync();
 
             var customerId = conversation?.CustomerId ?? Guid.Empty;
-            var integrationUserId = conversation?.UserIntegrationUserSocialMediaAccount?.IntegrationUserId;
+            Guid integrationUserId = conversation.UserIntegrationUserSocialMediaAccount.IntegrationUserId;
 
             try
             {
                 return toolName switch
                 {
-                    AiToolDefinitions.ProductSearch => await HandleProductSearchAsync(toolCall, companyId),
+                    AiToolDefinitions.ProductSearch => await HandleProductSearchAsync(toolCall, companyId, integrationUserId),
+                    AiToolDefinitions.RecommendSimilarProducts => await HandleRecommendSimilarProductsAsync(toolCall, companyId, integrationUserId),
                     AiToolDefinitions.ImageSearch => await HandleImageSearchAsync(toolCall, companyId, conversationId),
                     AiToolDefinitions.AddCustomerName => await HandleAddCustomerNameAsync(toolCall, companyId, customerId),
                     AiToolDefinitions.AddCustomerAddress => await HandleAddCustomerAddressAsync(toolCall, customerId),
                     AiToolDefinitions.AddCustomerContact => await HandleAddCustomerContactAsync(toolCall, companyId, customerId),
                     AiToolDefinitions.GetCustomer => await HandleGetCustomerAsync(toolCall, companyId, customerId),
                     AiToolDefinitions.CreateOrder => await HandleCreateOrderAsync(toolCall, companyId, customerId, conversationId, integrationUserId),
-                    AiToolDefinitions.AddOrderItem => await HandleAddOrderItemAsync(toolCall),
+                    AiToolDefinitions.AddOrderItem => await HandleAddOrderItemAsync(toolCall, companyId, integrationUserId),
                     AiToolDefinitions.CompleteOrder => await HandleCompleteOrderAsync(toolCall, companyId),
                     AiToolDefinitions.RemoveOrderItem => await HandleRemoveOrderItemAsync(toolCall),
-                    AiToolDefinitions.UpdateOrderItemQuantity => await HandleUpdateOrderItemQuantityAsync(toolCall),
+                    AiToolDefinitions.UpdateOrderItemQuantity => await HandleUpdateOrderItemQuantityAsync(toolCall, companyId, integrationUserId),
                     AiToolDefinitions.ProcessOrder => await HandleProcessOrderAsync(toolCall, companyId, customerId, conversationId, userId, integrationUserId),
                     AiToolDefinitions.TicimaxSendOrder => await HandleTicimaxSendOrderAsync(toolCall, companyId, conversationId, userId, integrationUserId),
                     AiToolDefinitions.GetOrderDetails => await HandleGetOrderDetailsAsync(toolCall, companyId, integrationUserId),
@@ -467,7 +540,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             }
         }
 
-        private async Task<string> HandleProductSearchAsync(OpenAiToolCall toolCall, Guid companyId)
+        private async Task<string> HandleProductSearchAsync(OpenAiToolCall toolCall, Guid companyId ,Guid integrationUserId)
         {
             var args = JsonSerializer.Deserialize<ProductSearchToolArgs>(
                 toolCall.Function?.Arguments ?? "{}",
@@ -486,13 +559,87 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 MaxResults: args?.MaxResults ?? 10
             );
 
-            var result = await SearchProductsAsync(searchRequest);
+          
+            var result = await _ticimaxProductService.SearchProductsFromXmlAsync(integrationUserId, searchRequest);
 
             return JsonSerializer.Serialize(result, new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
                 DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
             });
+        }
+
+        private async Task<string> HandleRecommendSimilarProductsAsync(OpenAiToolCall toolCall, Guid companyId, Guid integrationUserId)
+        {
+            var args = JsonSerializer.Deserialize<RecommendSimilarProductsToolArgs>(
+                toolCall.Function?.Arguments ?? "{}",
+                JsonOptions);
+
+            if (args is null || string.IsNullOrWhiteSpace(args.ItemCode))
+            {
+                return JsonSerializer.Serialize(
+                    new SimilarProductsToolResult(false, "item_code zorunludur.", null, null),
+                    JsonOptions);
+            }
+
+            var maxResults = args.MaxResults is > 0 and <= 50 ? args.MaxResults.Value : 10;
+
+            // 1. Referans ürünü item_code ile ara → kategori bilgisini al
+            var referenceResult = await _ticimaxProductService.SearchProductsFromXmlAsync(
+                integrationUserId,
+                new ProductSearchRequest(CompanyId: companyId, ItemCode: args.ItemCode, MaxResults: 1));
+
+            if (!referenceResult.Success || referenceResult.Products is not { Count: > 0 })
+            {
+                return JsonSerializer.Serialize(
+                    new SimilarProductsToolResult(false, "Referans ürün item_code ile bulunamadı.", null, null),
+                    JsonOptions);
+            }
+
+            var category = referenceResult.Products[0].Category;
+
+            if (string.IsNullOrWhiteSpace(category))
+            {
+                return JsonSerializer.Serialize(
+                    new SimilarProductsToolResult(false, "Referans ürün için kategori bilgisi bulunamadı.", null, null),
+                    JsonOptions);
+            }
+
+            // 2. Kategori + renk ile benzer ürünleri ara
+            var searchResult = await _ticimaxProductService.SearchProductsFromXmlAsync(
+                integrationUserId,
+                new ProductSearchRequest(
+                    CompanyId: companyId,
+                    Category: category,
+                    Color: args.Color,
+                    MaxResults:1000));
+
+            if (!searchResult.Success || searchResult.Products is not { Count: > 0 })
+            {
+                return JsonSerializer.Serialize(
+                    new SimilarProductsToolResult(false, null, null, "Uygun benzer ürün bulunamadı."),
+                    JsonOptions);
+            }
+
+            // 3. Referans ürün kodunu çıkart, sadece stokta olanları al
+            var recommendations = searchResult.Products
+                .Where(p => !string.Equals(p.ItemCode, args.ItemCode, StringComparison.OrdinalIgnoreCase))
+                .Where(p => p.Stock > 0)
+                .OrderByDescending(p => p.Stock)
+                .Take(maxResults)
+                .ToList();
+
+            _logger.LogInformation(
+                "Benzer ürün önerisi tamamlandı: CompanyId={CompanyId}, ItemCode={ItemCode}, Category={Category}, Color={Color}, ResultCount={ResultCount}",
+                companyId, args.ItemCode, category, args.Color, recommendations.Count);
+
+            return JsonSerializer.Serialize(
+                new SimilarProductsToolResult(
+                    true,
+                    null,
+                    recommendations,
+                    recommendations.Count == 0 ? "Uygun benzer ürün bulunamadı." : null),
+                JsonOptions);
         }
 
         private async Task<string> HandleImageSearchAsync(OpenAiToolCall toolCall, Guid companyId, Guid conversationId)
@@ -567,7 +714,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     p.Currency,
                     p.Availability,
                     p.ImageUrl,
-                    p.ProductUrl
+                    p.ProductUrl,
+                    p.Stock
                 ))
                 .ToListAsync();
 
@@ -651,6 +799,21 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
 
             // Fuzzy matching ile şehir bul (cache'li + Türkçe normalize + Levenshtein)
             var city = await _locationCacheService.FindCityAsync(args.City);
+            Guid? districtIdFromCityFallback = null;
+
+            // Şehir bulunamadı → ilçe adı olarak dene (kullanıcı "Kadıköy" gibi direkt ilçe yazmış olabilir)
+            if (city is null)
+            {
+                var cityByDistrict = await _locationCacheService.FindCityByDistrictAsync(args.City);
+                if (cityByDistrict is not null)
+                {
+                    city = cityByDistrict.Value.City;
+                    districtIdFromCityFallback = cityByDistrict.Value.District.Id;
+                    _logger.LogInformation(
+                        "İlçe adından şehir eşleştirildi: Girdi='{Input}' → İlçe='{District}', Şehir='{City}'",
+                        args.City, cityByDistrict.Value.District.Name, city.Name);
+                }
+            }
 
             if (city is null)
             {
@@ -661,7 +824,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 return JsonSerializer.Serialize(new
                 {
                     success = false,
-                    message = $"'{args.City}' adlı şehir Türkiye'de bulunamadı. Lütfen aşağıdaki illerden doğru olanını seçerek tekrar deneyin.",
+                    message = $"'{args.City}' adlı şehir veya ilçe Türkiye'de bulunamadı. Lütfen aşağıdaki illerden doğru olanını seçerek tekrar deneyin.",
                     available_cities = cityNames
                 }, JsonOptions);
             }
@@ -669,8 +832,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _logger.LogInformation("Şehir eşleştirildi: Girdi='{Input}' → '{Match}'", args.City, city.Name);
 
             // İlçe çözümleme: Fuzzy match → başarısızsa ilçe listesini AI'a dön
-            Guid? districtId = null;
-            if (!string.IsNullOrWhiteSpace(args.District))
+            Guid? districtId = districtIdFromCityFallback;
+            if (districtId is null && !string.IsNullOrWhiteSpace(args.District))
             {
                 var district = await _locationCacheService.FindDistrictAsync(city.Id, args.District);
 
@@ -968,7 +1131,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             return JsonSerializer.Serialize(new CreateOrderToolResult(true, "Sipariş başarıyla oluşturuldu.", result.Id, null), JsonOptions);
         }
 
-        private async Task<string> HandleAddOrderItemAsync(OpenAiToolCall toolCall)
+        private async Task<string> HandleAddOrderItemAsync(OpenAiToolCall toolCall, Guid companyId, Guid integrationUserId)
         {
             var args = JsonSerializer.Deserialize<AddOrderItemToolArgs>(
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
@@ -984,6 +1147,24 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             var unitPrice = args.UnitPrice ?? 0;
             var discountRate = args.DiscountRate ?? 0;
             var taxRate = args.TaxRate ?? 0;
+
+            // Stok kontrolü - XML feed'den güncel stoğu doğrula
+            if (!string.IsNullOrWhiteSpace(args.Barcode))
+            {
+                var stockResult = await _ticimaxProductService.SearchProductsFromXmlAsync(
+                    integrationUserId,
+                    new ProductSearchRequest(CompanyId: companyId, Barcode: args.Barcode, MaxResults: 1));
+
+                if (stockResult.Success && stockResult.Products is { Count: > 0 })
+                {
+                    var availableStock = stockResult.Products[0].Stock;
+                    if (quantity > availableStock)
+                    {
+                        return JsonSerializer.Serialize(new ToolResult(false,
+                            $"'{stockResult.Products[0].Name}' (Barkod: {args.Barcode}) için yeterli stok yok. Mevcut stok: {availableStock}, İstenen: {quantity}"), JsonOptions);
+                    }
+                }
+            }
 
             var discountTotal = unitPrice * quantity * (discountRate / 100m);
             var priceAfterDiscount = (unitPrice * quantity) - discountTotal;
@@ -1083,7 +1264,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             return JsonSerializer.Serialize(new ToolResult(true, "Ürün siparişten başarıyla kaldırıldı."), JsonOptions);
         }
 
-        private async Task<string> HandleUpdateOrderItemQuantityAsync(OpenAiToolCall toolCall)
+        private async Task<string> HandleUpdateOrderItemQuantityAsync(OpenAiToolCall toolCall, Guid companyId, Guid integrationUserId)
         {
             var args = JsonSerializer.Deserialize<UpdateOrderItemQuantityToolArgs>(
                 toolCall.Function?.Arguments ?? "{}", JsonOptions);
@@ -1102,6 +1283,24 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             if (orderItem is null)
             {
                 return JsonSerializer.Serialize(new ToolResult(false, "Sipariş kalemi bulunamadı."), JsonOptions);
+            }
+
+            // Stok kontrolü - XML feed'den güncel stoğu doğrula
+            if (!string.IsNullOrWhiteSpace(args.Barcode))
+            {
+                var stockResult = await _ticimaxProductService.SearchProductsFromXmlAsync(
+                    integrationUserId,
+                    new ProductSearchRequest(CompanyId: companyId, Barcode: args.Barcode, MaxResults: 1));
+
+                if (stockResult.Success && stockResult.Products is { Count: > 0 })
+                {
+                    var availableStock = stockResult.Products[0].Stock;
+                    if (args.Quantity.Value > availableStock)
+                    {
+                        return JsonSerializer.Serialize(new ToolResult(false,
+                            $"'{stockResult.Products[0].Name}' (Barkod: {args.Barcode}) için yeterli stok yok. Mevcut stok: {availableStock}, İstenen: {args.Quantity.Value}"), JsonOptions);
+                    }
+                }
             }
 
             orderItem.Quantity = args.Quantity.Value;
@@ -1177,7 +1376,52 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             else
                 addressId = (customerAddresses.FirstOrDefault(a => a.IsDefault) ?? customerAddresses.First()).Id;
 
-            // 4. Onay notunu kaydet
+            // 4. Stok kontrolü - XML feed'den güncel stokları doğrula
+            var itemBarcodes = args.Items
+                .Where(i => !string.IsNullOrWhiteSpace(i.Barcode))
+                .Select(i => i.Barcode!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var xmlStockByBarcode = new Dictionary<string, ProductSearchItem>(StringComparer.OrdinalIgnoreCase);
+            if (itemBarcodes.Count > 0)
+            {
+                // XML feed'den tüm ürünleri tek seferde çek
+                var xmlStockResult = await _ticimaxProductService.SearchProductsFromXmlAsync(
+                    integrationUserId,
+                    new ProductSearchRequest(CompanyId: companyId, MaxResults: 100000));
+
+                if (xmlStockResult.Success && xmlStockResult.Products is { Count: > 0 })
+                {
+                    foreach (var xp in xmlStockResult.Products)
+                    {
+                        if (!string.IsNullOrWhiteSpace(xp.Barcode))
+                            xmlStockByBarcode.TryAdd(xp.Barcode, xp);
+                    }
+                }
+            }
+
+            var stockErrors = new List<string>();
+            foreach (var item in args.Items)
+            {
+                var qty = item.Quantity ?? 1;
+                if (!string.IsNullOrWhiteSpace(item.Barcode)
+                    && xmlStockByBarcode.TryGetValue(item.Barcode, out var xmlProduct)
+                    && qty > xmlProduct.Stock)
+                {
+                    stockErrors.Add($"'{xmlProduct.Name}' (Barkod: {item.Barcode}) için yeterli stok yok. Mevcut: {xmlProduct.Stock}, İstenen: {qty}");
+                }
+            }
+
+            if (stockErrors.Count > 0)
+            {
+                return JsonSerializer.Serialize(new ProcessOrderToolResult(
+                    false,
+                    $"Stok yetersiz: {string.Join(" | ", stockErrors)}",
+                    null, null), JsonOptions);
+            }
+
+            // 5. Onay notunu kaydet
             try
             {
                 await _conversationNoteService.CreateAsync(new CreateConversationNoteRequest(
@@ -1191,7 +1435,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 _logger.LogWarning(ex, "Onay notu kaydedilemedi");
             }
 
-            // 5. Sipariş oluştur
+            // 6. Sipariş oluştur
             var now = DateTime.UtcNow;
             var order = new Order
             {
@@ -1218,7 +1462,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             var createdOrder = await _orderService.CreateAsync(order);
             _logger.LogInformation("process_order: Sipariş oluşturuldu: OrderId={OrderId}", createdOrder.Id);
 
-            // 6. Ürün kalemlerini ekle
+            // 7. Ürün kalemlerini ekle
             decimal grandTotal = 0;
             foreach (var item in args.Items)
             {
@@ -1256,12 +1500,12 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 await _orderItemService.CreateAsync(orderItem);
             }
 
-            // 7. Siparişi tamamla
+            // 8. Siparişi tamamla
             createdOrder.IsCompleted = true;
             createdOrder.UpdatedDate = DateTime.UtcNow;
             await _orderService.UpdateAsync(createdOrder);
 
-            // 8. Ticimax'e gönder (integrationUserId zaten yukarıda çözüldü)
+            // 9. Ticimax'e gönder (integrationUserId zaten yukarıda çözüldü)
             var integrationCustomer = await _integrationCustomerService
                 .GetByIntegrationUserAndCustomerAsync(integrationUserId, customerId);
 
@@ -1279,7 +1523,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
 
             _logger.LogInformation("process_order: Ticimax gönderme: OrderId={OrderId}, Success={Success}", createdOrder.Id, ticimaxResult.Success);
 
-            // 9. Sipariş özetini nota kaydet
+            // 10. Sipariş özetini nota kaydet
             if (ticimaxResult.Success)
             {
                 try
@@ -1485,6 +1729,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             var noteTypeLabel = noteTypeUpper switch
             {
                 "CUSTOMER_NAME" => "[MÜŞTERİ ADI]",
+                "CUSTOMER LIKED PRODUCT" => "[BEĞENİLEN ÜRÜN]",
                 "ADDRESS" => "[ADRES]",
                 "CONTACT" => "[İLETİŞİM]",
                 "PAYMENT" => "[ÖDEME]",

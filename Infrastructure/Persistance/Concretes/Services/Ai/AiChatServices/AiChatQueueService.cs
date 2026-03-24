@@ -1,0 +1,45 @@
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+using Application.DTOs.Ai;
+using Application.Services;
+
+namespace Persistance.Concretes.Services.Ai.AiChatServices;
+
+/// <summary>
+/// Channel&lt;T&gt; tabanlı AI Chat kuyruğu.
+/// Bounded channel ile backpressure sağlar, lock-free thread-safe yapıdır.
+/// </summary>
+public sealed class AiChatQueueService : IAiChatQueueService
+{
+    private readonly Channel<AiChatJob> _channel;
+
+    public AiChatQueueService()
+    {
+        var options = new BoundedChannelOptions(capacity: 1000)
+        {
+            FullMode = BoundedChannelFullMode.Wait,
+            SingleReader = false,
+            SingleWriter = false
+        };
+
+        _channel = Channel.CreateBounded<AiChatJob>(options);
+    }
+
+    /// <inheritdoc />
+    public ValueTask EnqueueAsync(AiChatJob job, CancellationToken cancellationToken = default)
+    {
+        return _channel.Writer.WriteAsync(job, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async IAsyncEnumerable<AiChatJob> DequeueAllAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var job in _channel.Reader.ReadAllAsync(cancellationToken))
+        {
+            yield return job;
+        }
+    }
+}

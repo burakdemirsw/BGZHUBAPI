@@ -9,6 +9,7 @@ namespace Application.DTOs.Team;
 public record TeamResponse(
     Guid Id,
     Guid CreatorId,
+    Guid CompanyId,
     string TeamName,
     string? ProfilePictureUrl,
     bool IsBlocked,
@@ -17,11 +18,13 @@ public record TeamResponse(
 
 public record CreateTeamRequest(
     Guid CreatorId,
+    Guid CompanyId,
     string TeamName,
     string? ProfilePictureUrl);
 
 public record UpdateTeamRequest(
     Guid CreatorId,
+    Guid CompanyId,
     string TeamName,
     string? ProfilePictureUrl,
     bool IsBlocked);
@@ -33,29 +36,49 @@ public record UpdateTeamRequest(
 public record TeamInvitationResponse(
     Guid Id,
     Guid TeamId,
+    Guid CompanyId,
     Guid InvitingUserId,
     Guid InvitedUserId,
     string? InvitationCode,
     byte Status,
     DateTime? RespondedDate,
+    DateTime? ExpiredDate,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateTeamInvitationRequest(
     Guid TeamId,
+    Guid CompanyId,
     Guid InvitingUserId,
     Guid InvitedUserId,
-    string? InvitationCode);
+    string? InvitationCode,
+    DateTime? ExpiredDate);
 
 public record UpdateTeamInvitationRequest(
     Guid TeamId,
+    Guid CompanyId,
     Guid InvitingUserId,
     Guid InvitedUserId,
     string? InvitationCode,
     byte Status,
     DateTime? RespondedDate,
+    DateTime? ExpiredDate,
     bool IsBlocked);
+
+// ── Invitation Utility DTOs ──
+
+public record CheckUserExistByEmailRequest(string Email);
+
+public record CheckUserExistByEmailResponse(bool Exists, Guid? UserId);
+
+public record CheckInvitationUsableRequest(Guid InvitationId);
+
+public record CheckInvitationUsableResponse(bool IsUsable, string Reason);
+
+public record CreateInvitationMailRequest(
+    Guid InvitationId,
+    Guid MailSettingId);
 
 // ══════════════════════════════════════
 //  TEAM SETTING
