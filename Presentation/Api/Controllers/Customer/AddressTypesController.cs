@@ -19,8 +19,8 @@ public class AddressTypesController : ControllerBase
         _service = service;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<AddressTypeResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<AddressTypeResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<AddressTypeResponse>>.Success(data));

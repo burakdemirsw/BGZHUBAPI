@@ -19,8 +19,8 @@ public class PromptTypesController : ControllerBase
         _service = service;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<PromptTypeResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<PromptTypeResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<PromptTypeResponse>>.Success(data));

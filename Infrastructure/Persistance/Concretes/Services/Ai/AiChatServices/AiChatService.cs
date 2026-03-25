@@ -60,6 +60,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         private readonly ILocationCacheService _locationCacheService;
         private readonly ITicimaxProductService _ticimaxProductService;
         private readonly IPromptAiAssistantRepository _promptAiAssistantRepository;
+        private readonly IAiKnowledgeRepository _aiKnowledgeRepository;
 
         private const int MaxChatHistory = 100000;
         private const int MaxToolCalls = 5;
@@ -109,7 +110,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             IAiChatValidationService aiChatValidationService,
             ILocationCacheService locationCacheService,
             ITicimaxProductService ticimaxProductService,
-            IPromptAiAssistantRepository promptAiAssistantRepository
+            IPromptAiAssistantRepository promptAiAssistantRepository,
+            IAiKnowledgeRepository aiKnowledgeRepository
             )
         {
             _promptRepository = promptRepository;
@@ -142,11 +144,13 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _locationCacheService = locationCacheService;
             _ticimaxProductService = ticimaxProductService;
             _promptAiAssistantRepository = promptAiAssistantRepository;
+            _aiKnowledgeRepository = aiKnowledgeRepository;
         }
 
         /// <summary>
         /// PromptAiAssistants tablosu üzerinden promptları PromptAiAssistants.Order'a göre getirir.
         /// AssistantId varsa ilgili assistant'ın promptları, yoksa companyId'ye ait tüm promptlar döner.
+        /// Ayrıca companyId bazında AiKnowledge verilerini alıp instructions'a ekler.
         /// </summary>
         private async Task<List<Prompt>> GetPromptsForAssistantAsync(Guid companyId, Guid? assistantId)
         {
@@ -160,8 +164,30 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 .Include(pa => pa.Prompt)
                 .OrderBy(pa => pa.Order)
                 .ToListAsync();
-          
-            return promptAssistants.Select(pa => pa.Prompt).ToList();
+
+            var prompts = promptAssistants.Select(pa => pa.Prompt).ToList();
+
+            // AiKnowledge verilerini companyId bazında al (assistantId varsa filtrele)
+            var knowledgeQuery = _aiKnowledgeRepository
+                .GetWhere(k => k.CompanyId == companyId, tracking: false);
+
+            if (assistantId.HasValue)
+                knowledgeQuery = knowledgeQuery.Where(k => k.AiAssistantId == assistantId.Value);
+
+            var knowledgeItems = await knowledgeQuery.ToListAsync();
+
+            if (knowledgeItems.Count > 0)
+            {
+                var knowledgeText = string.Join("\n", knowledgeItems.Select(k => $"{k.Prop}: {k.Value}"));
+                prompts.Add(new Prompt
+                {
+                    Id = Guid.Empty,
+                    PromptText = $"BİLGİ DEPOSU:\n{knowledgeText}",
+                    Order = int.MaxValue
+                });
+            }
+
+            return prompts;
         }
 
         public async Task<AiChatResponse> SendMessageAsync(AiChatRequest request)

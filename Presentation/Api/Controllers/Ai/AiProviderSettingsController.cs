@@ -19,8 +19,8 @@ public class AiProviderSettingsController : ControllerBase
         _aiProviderSettingService = aiProviderSettingService;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiProviderSettingResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<AiProviderSettingResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _aiProviderSettingService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<AiProviderSettingResponse>>.Success(data));

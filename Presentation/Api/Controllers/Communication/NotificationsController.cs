@@ -27,8 +27,8 @@ public class NotificationsController : ControllerBase
     /// <summary>
     /// Bildirimleri sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<NotificationResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<NotificationResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _notificationService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<NotificationResponse>>.Success(data));

@@ -19,8 +19,8 @@ public class CustomerDescriptionsController : ControllerBase
         _service = service;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<CustomerDescriptionResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<CustomerDescriptionResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<CustomerDescriptionResponse>>.Success(data));

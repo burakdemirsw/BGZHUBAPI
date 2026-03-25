@@ -22,8 +22,8 @@ public class UsersController : ControllerBase
     /// <summary>
     /// Tüm kullanıcıları sayfalı getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PaginatedResponse<UserResponse>>>> GetAllAsync([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PaginatedResponse<UserResponse>>>> GetAllAsync([FromBody] PaginationRequest request)
     {
         var (items, totalCount) = await _userService.GetAllAsync(request.PageNumber, request.PageSize, request.CompanyId);
         var data = PaginatedResponse<UserResponse>.Create(items, totalCount, request.PageNumber, request.PageSize);

@@ -19,8 +19,8 @@ public class IntegrationConnectionsController : ControllerBase
         _service = service;
     }
 
-    [HttpGet("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationConnectionResponse>>>> GetPagedAsync([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationConnectionResponse>>>> GetPagedAsync([FromBody] PaginationRequest request)
     {
         if (request.CompanyId == Guid.Empty)
         {

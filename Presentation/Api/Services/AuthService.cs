@@ -141,17 +141,8 @@ public class AuthService : IAuthService
         await _userRepository.AddAsync(user);
         await _userRepository.SaveChangesAsync();
 
-        // Customer rolünü otomatik ata
-        await AssignCustomerRoleAsync(user.Id);
-
-        // Varsayılan segment, tag ve kısayolları oluştur
-        await CreateDefaultCompanyDataAsync(company.Id, user.Id);
-
-        // Varsayılan AI asistanı oluştur
-        await CreateDefaultAiAssistantAsync(company.Id, user.Id);
-
-        // Deneme aboneliğini başlat
-        await CreateTrialSubscriptionAsync(company.Id);
+        // Yeni şirket için tüm varsayılan verileri oluştur
+        await InitializeNewCompanyAsync(company.Id, user.Id);
 
         await SendWelcomeMailAsync(user);
 
@@ -209,19 +200,14 @@ public class AuthService : IAuthService
         await _userRepository.AddAsync(user);
         await _userRepository.SaveChangesAsync();
 
-        // Customer rolünü otomatik ata
-        await AssignCustomerRoleAsync(user.Id);
-
-        // Yeni şirket oluşturulduysa varsayılan segment, tag ve kısayolları oluştur
+        // Yeni şirket oluşturulduysa tüm varsayılan verileri oluştur, aksi halde sadece rol ata
         if (!companyId.HasValue || companyId.Value == Guid.Empty)
         {
-            await CreateDefaultCompanyDataAsync(assignedCompanyId, user.Id);
-
-            // Varsayılan AI asistanı oluştur
-            await CreateDefaultAiAssistantAsync(assignedCompanyId, user.Id);
-
-            // Deneme aboneliğini başlat
-            await CreateTrialSubscriptionAsync(assignedCompanyId);
+            await InitializeNewCompanyAsync(assignedCompanyId, user.Id);
+        }
+        else
+        {
+            await AssignCustomerRoleAsync(user.Id);
         }
 
         await SendWelcomeMailAsync(user);
@@ -721,11 +707,21 @@ public class AuthService : IAuthService
         await _userRepository.AddAsync(user);
         await _userRepository.SaveChangesAsync();
 
-        await AssignCustomerRoleAsync(user.Id);
-        await CreateDefaultCompanyDataAsync(company.Id, user.Id);
-        await CreateDefaultAiAssistantAsync(company.Id, user.Id);
+        await InitializeNewCompanyAsync(company.Id, user.Id);
 
         return (token, user, testEmail, testPassword);
+    }
+
+    /// <summary>
+    /// Yeni şirket kaydı sonrası tüm varsayılan verileri oluşturur:
+    /// Customer rolü ataması, varsayılan segment/tag/kısayol/takım, AI asistanı ve deneme aboneliği.
+    /// </summary>
+    private async Task InitializeNewCompanyAsync(Guid companyId, Guid userId)
+    {
+        await AssignCustomerRoleAsync(userId);
+        await CreateDefaultCompanyDataAsync(companyId, userId);
+        await CreateDefaultAiAssistantAsync(companyId, userId);
+        await CreateTrialSubscriptionAsync(companyId);
     }
 
     /// <summary>

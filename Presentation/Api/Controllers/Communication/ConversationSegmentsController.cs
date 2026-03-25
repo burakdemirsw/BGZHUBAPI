@@ -25,8 +25,8 @@ public class ConversationSegmentsController : ControllerBase
     /// <summary>
     /// Konuşma-Segment ilişkilerini sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<ConversationSegmentResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<ConversationSegmentResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _conversationSegmentService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationSegmentResponse>>.Success(data));

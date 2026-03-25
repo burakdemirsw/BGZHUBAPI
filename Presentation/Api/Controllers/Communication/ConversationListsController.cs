@@ -30,8 +30,8 @@ public class ConversationListsController : ControllerBase
     /// <summary>
     /// Liste tanımlarını sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet("descriptions")]
-    public async Task<ActionResult<ApiResponse<PagedResult<ConversationListDescriptionResponse>>>> GetListDescriptionsPaged([FromQuery] PaginationRequest request)
+    [HttpPost("descriptions/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<ConversationListDescriptionResponse>>>> GetListDescriptionsPaged([FromBody] PaginationRequest request)
     {
         var data = await _service.GetListDescriptionsPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationListDescriptionResponse>>.Success(data));

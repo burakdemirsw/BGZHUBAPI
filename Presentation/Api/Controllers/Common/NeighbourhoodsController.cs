@@ -19,8 +19,8 @@ public class NeighbourhoodsController : ControllerBase
         _service = service;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<NeighbourhoodResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<NeighbourhoodResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<NeighbourhoodResponse>>.Success(data));

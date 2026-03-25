@@ -24,8 +24,8 @@ public class TeamsController : ControllerBase
     //  TEAM
     // ══════════════════════════════════════
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<TeamResponse>>>> GetPagedTeamsAsync([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<TeamResponse>>>> GetPagedTeamsAsync([FromBody] PaginationRequest request)
     {
         var data = await _teamService.GetPagedTeamsAsync(request);
         return Ok(ApiResponse<PagedResult<TeamResponse>>.Success(data));
@@ -71,8 +71,8 @@ public class TeamsController : ControllerBase
     //  TEAM INVITATION
     // ══════════════════════════════════════
 
-    [HttpGet("invitations")]
-    public async Task<ActionResult<ApiResponse<PagedResult<TeamInvitationResponse>>>> GetPagedTeamInvitationsAsync([FromQuery] PaginationRequest request)
+    [HttpPost("invitations/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<TeamInvitationResponse>>>> GetPagedTeamInvitationsAsync([FromBody] PaginationRequest request)
     {
         var data = await _teamService.GetPagedTeamInvitationsAsync(request);
         return Ok(ApiResponse<PagedResult<TeamInvitationResponse>>.Success(data));
@@ -166,8 +166,8 @@ public class TeamsController : ControllerBase
     //  TEAM SETTING
     // ══════════════════════════════════════
 
-    [HttpGet("settings")]
-    public async Task<ActionResult<ApiResponse<PagedResult<TeamSettingResponse>>>> GetPagedTeamSettingsAsync([FromQuery] PaginationRequest request)
+    [HttpPost("settings/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<TeamSettingResponse>>>> GetPagedTeamSettingsAsync([FromBody] PaginationRequest request)
     {
         var data = await _teamService.GetPagedTeamSettingsAsync(request);
         return Ok(ApiResponse<PagedResult<TeamSettingResponse>>.Success(data));

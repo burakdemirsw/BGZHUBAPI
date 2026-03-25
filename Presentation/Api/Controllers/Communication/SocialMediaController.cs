@@ -23,8 +23,8 @@ public class SocialMediaController : ControllerBase
     //  SOCIAL MEDIA ACCOUNT
     // ══════════════════════════════════════
 
-    [HttpGet("accounts")]
-    public async Task<ActionResult<ApiResponse<PagedResult<SocialMediaAccountResponse>>>> GetAccountsPaged([FromQuery] PaginationRequest request)
+    [HttpPost("accounts/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<SocialMediaAccountResponse>>>> GetAccountsPaged([FromBody] PaginationRequest request)
     {
         var data = await _socialMediaService.GetAccountsPagedAsync(request);
         return Ok(ApiResponse<PagedResult<SocialMediaAccountResponse>>.Success(data));
@@ -69,8 +69,8 @@ public class SocialMediaController : ControllerBase
     //  USER SOCIAL MEDIA ACCOUNT PROPERTY
     // ══════════════════════════════════════
 
-    [HttpGet("properties")]
-    public async Task<ActionResult<ApiResponse<PagedResult<SocialMediaAccountPropertyResponse>>>> GetPropertiesPaged([FromQuery] PaginationRequest request)
+    [HttpPost("properties/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<SocialMediaAccountPropertyResponse>>>> GetPropertiesPaged([FromBody] PaginationRequest request)
     {
         var data = await _socialMediaService.GetPropertiesPagedAsync(request);
         return Ok(ApiResponse<PagedResult<SocialMediaAccountPropertyResponse>>.Success(data));
@@ -115,8 +115,8 @@ public class SocialMediaController : ControllerBase
     //  USER SOCIAL MEDIA ACCOUNT
     // ══════════════════════════════════════
 
-    [HttpGet("user-accounts")]
-    public async Task<ActionResult<ApiResponse<PagedResult<UserSocialMediaAccountResponse>>>> GetUserAccountsPaged([FromQuery] PaginationRequest request)
+    [HttpPost("user-accounts/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<UserSocialMediaAccountResponse>>>> GetUserAccountsPaged([FromBody] PaginationRequest request)
     {
         var data = await _socialMediaService.GetUserAccountsPagedAsync(request);
         return Ok(ApiResponse<PagedResult<UserSocialMediaAccountResponse>>.Success(data));

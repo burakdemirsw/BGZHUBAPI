@@ -66,8 +66,8 @@ public class ConversationsController : ControllerBase
     /// <summary>
     /// Konuşmaları sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<ConversationResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<ConversationResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _conversationService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationResponse>>.Success(data));

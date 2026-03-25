@@ -23,8 +23,8 @@ namespace Api.Controllers.Integration
             _service = service;
         }
 
-        [HttpGet]
-        public async Task<ActionResult<ApiResponse<PagedResult<IntegrationTypeResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+        [HttpPost("paged")]
+        public async Task<ActionResult<ApiResponse<PagedResult<IntegrationTypeResponse>>>> GetPaged([FromBody] PaginationRequest request)
         {
             // companyId zorunlu olacak - doğrulama
             if (request.CompanyId == Guid.Empty)

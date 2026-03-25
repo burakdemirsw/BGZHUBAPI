@@ -19,8 +19,8 @@ public class RequestPrioritiesController : ControllerBase
         _requestPriorityService = requestPriorityService;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<RequestPriorityResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<RequestPriorityResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _requestPriorityService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<RequestPriorityResponse>>.Success(data));

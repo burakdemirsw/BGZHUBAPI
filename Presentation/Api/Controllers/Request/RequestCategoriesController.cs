@@ -22,8 +22,8 @@ public class RequestCategoriesController : ControllerBase
     /// <summary>
     /// Talep kategorilerini sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<RequestCategoryResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<RequestCategoryResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _requestCategoryService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<RequestCategoryResponse>>.Success(data));

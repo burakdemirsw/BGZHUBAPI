@@ -19,8 +19,8 @@ public class RequestStatusesController : ControllerBase
         _requestStatusService = requestStatusService;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<RequestStatusResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<RequestStatusResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _requestStatusService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<RequestStatusResponse>>.Success(data));

@@ -19,8 +19,8 @@ public class AiModelsController : ControllerBase
         _aiModelService = aiModelService;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiModelResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<AiModelResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _aiModelService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<AiModelResponse>>.Success(data));

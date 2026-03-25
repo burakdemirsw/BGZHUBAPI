@@ -22,8 +22,8 @@ public class CustomersController : ControllerBase
     /// <summary>
     /// Müşterileri detaylı bilgileriyle sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<CustomerDetailResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<CustomerDetailResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _customerService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<CustomerDetailResponse>>.Success(data));

@@ -19,8 +19,8 @@ public class AiAssistantsController : ControllerBase
         _aiAssistantService = aiAssistantService;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiAssistantResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<AiAssistantResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _aiAssistantService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<AiAssistantResponse>>.Success(data));

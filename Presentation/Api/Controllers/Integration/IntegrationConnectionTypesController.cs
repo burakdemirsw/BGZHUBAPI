@@ -26,8 +26,8 @@ public class IntegrationConnectionTypesController : ControllerBase
     //    return Ok(ApiResponse<List<IntegrationConnectionTypeResponse>>.Success(data));
     //}
 
-    [HttpGet("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationConnectionTypeResponse>>>> GetPagedAsync([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationConnectionTypeResponse>>>> GetPagedAsync([FromBody] PaginationRequest request)
     {
         var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<IntegrationConnectionTypeResponse>>.Success(data));

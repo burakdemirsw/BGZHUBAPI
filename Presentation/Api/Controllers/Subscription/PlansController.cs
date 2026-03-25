@@ -22,8 +22,8 @@ namespace Api.Controllers.Subscription
             _service = service;
         }
 
-        [HttpGet]
-        public async Task<ActionResult<ApiResponse<PagedResult<PlanResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+        [HttpPost("paged")]
+        public async Task<ActionResult<ApiResponse<PagedResult<PlanResponse>>>> GetPaged([FromBody] PaginationRequest request)
         {
             var data = await _service.GetPagedAsync(request);
             return Ok(ApiResponse<PagedResult<PlanResponse>>.Success(data));

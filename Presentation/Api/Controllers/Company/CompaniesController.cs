@@ -23,7 +23,7 @@ namespace Api.Controllers.Company
 
         [HttpPost("paged")]
         public async Task<ActionResult<ApiResponse<PagedResult<CompanyResponse>>>> GetPaged([FromBody] PaginationRequest request)
-        {
+        {  
             var data = await _service.GetPagedAsync(request);
             return Ok(ApiResponse<PagedResult<CompanyResponse>>.Success(data));
         }

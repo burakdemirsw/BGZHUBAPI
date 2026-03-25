@@ -36,8 +36,8 @@ public class IntegrationsController : ControllerBase
     /// <summary>
     /// Integration'ları sayfalanmış ve detaylı (IntegrationType bilgileri dahil) getirir.
     /// </summary>
-    [HttpGet("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationDetailResponse>>>> GetPagedAsync([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationDetailResponse>>>> GetPagedAsync([FromBody] PaginationRequest request)
     {
         var data = await _integrationService.GetIntegrationsPagedAsync(request);
         return Ok(ApiResponse<PagedResult<IntegrationDetailResponse>>.Success(data));
@@ -101,8 +101,8 @@ public class IntegrationsController : ControllerBase
     /// <summary>
     /// Integration user'ları sayfalanmış ve detaylı (kullanıcı ve integration bilgileri dahil) getirir.
     /// </summary>
-    [HttpGet("users/paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationUserDetailResponse>>>> GetUsersPagedAsync([FromQuery] PaginationRequest request)
+    [HttpPost("users/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationUserDetailResponse>>>> GetUsersPagedAsync([FromBody] PaginationRequest request)
     {
         var data = await _integrationService.GetIntegrationUsersPagedAsync(request);
         return Ok(ApiResponse<PagedResult<IntegrationUserDetailResponse>>.Success(data));
@@ -186,8 +186,8 @@ public class IntegrationsController : ControllerBase
     /// <summary>
     /// Integration property'leri sayfalanmış olarak getirir (companyId üzerinden filtreli).
     /// </summary>
-    [HttpGet("properties")]
-    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationPropertyResponse>>>> GetAllPropertiesAsync([FromQuery] PaginationRequest request)
+    [HttpPost("properties/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationPropertyResponse>>>> GetAllPropertiesAsync([FromBody] PaginationRequest request)
     {
         var data = await _integrationService.GetIntegrationPropertiesPagedAsync(request);
         return Ok(ApiResponse<PagedResult<IntegrationPropertyResponse>>.Success(data));
@@ -206,8 +206,8 @@ public class IntegrationsController : ControllerBase
     /// <summary>
     /// IntegrationUser'a göre property'leri sayfalanmış olarak getirir (companyId üzerinden filtreli).
     /// </summary>
-    [HttpGet("properties/by-integration-user/{integrationUserId:guid}")]
-    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationPropertyResponse>>>> GetPropertiesByIntegrationUserIdAsync(Guid integrationUserId, [FromQuery] PaginationRequest request)
+    [HttpPost("properties/by-integration-user/{integrationUserId:guid}")]
+    public async Task<ActionResult<ApiResponse<PagedResult<IntegrationPropertyResponse>>>> GetPropertiesByIntegrationUserIdAsync(Guid integrationUserId, [FromBody] PaginationRequest request)
     {
         var data = await _integrationService.GetIntegrationPropertiesByIntegrationUserPagedAsync(integrationUserId, request);
         return Ok(ApiResponse<PagedResult<IntegrationPropertyResponse>>.Success(data));

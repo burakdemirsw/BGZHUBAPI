@@ -23,8 +23,8 @@ public class AiController : ControllerBase
     //  AI KNOWLEDGE
     // ══════════════════════════════════════
 
-    [HttpGet("knowledge")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiKnowledgeResponse>>>> GetPagedKnowledgeAsync([FromQuery] PaginationRequest request)
+    [HttpPost("knowledge/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<AiKnowledgeResponse>>>> GetPagedKnowledgeAsync([FromBody] PaginationRequest request)
     {
         if (request.CompanyId == Guid.Empty)
             return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
@@ -83,8 +83,8 @@ public class AiController : ControllerBase
     //  AI MESSAGE
     // ══════════════════════════════════════
 
-    [HttpGet("messages")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiMessageResponse>>>> GetPagedMessagesAsync([FromQuery] PaginationRequest request)
+    [HttpPost("messages/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<AiMessageResponse>>>> GetPagedMessagesAsync([FromBody] PaginationRequest request)
     {
         var data = await _aiService.GetPagedMessagesAsync(request);
         return Ok(ApiResponse<PagedResult<AiMessageResponse>>.Success(data));

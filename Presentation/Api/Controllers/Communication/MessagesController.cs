@@ -42,8 +42,8 @@ public class MessagesController : ControllerBase
     /// <summary>
     /// Mesajları sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<MessageResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<MessageResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _messageService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<MessageResponse>>.Success(data));

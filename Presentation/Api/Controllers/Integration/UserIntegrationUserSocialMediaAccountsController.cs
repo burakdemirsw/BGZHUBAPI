@@ -22,8 +22,8 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// <summary>
     /// Kayıtları sayfalanmış olarak getirir. companyId sorgu parametresi zorunludur.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         if (request.CompanyId == Guid.Empty)
         {
@@ -77,8 +77,8 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// <summary>
     /// Şirket Id'sine göre kayıtları getirir.
     /// </summary>
-    [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromQuery] PaginationRequest request)
+    [HttpPost("by-company/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromBody] PaginationRequest request)
     {
         var data = await _service.GetByCompanyIdAsync(companyId, request);
         return Ok(ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));

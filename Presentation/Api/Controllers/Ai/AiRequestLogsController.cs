@@ -29,8 +29,8 @@ public class AiRequestLogsController : ControllerBase
     /// <summary>
     /// AI istek loglarını sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiRequestLogSummaryResponse>>>> GetPagedAsync([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<AiRequestLogSummaryResponse>>>> GetPagedAsync([FromBody] PaginationRequest request)
     {
         var data = await _aiRequestLogService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<AiRequestLogSummaryResponse>>.Success(data));

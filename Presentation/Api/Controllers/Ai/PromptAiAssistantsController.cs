@@ -19,8 +19,8 @@ public class PromptAiAssistantsController : ControllerBase
         _promptAiAssistantService = promptAiAssistantService;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<PromptAiAssistantResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<PromptAiAssistantResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
         var data = await _promptAiAssistantService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<PromptAiAssistantResponse>>.Success(data));
