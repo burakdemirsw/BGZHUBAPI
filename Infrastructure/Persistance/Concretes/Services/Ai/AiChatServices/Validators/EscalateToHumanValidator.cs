@@ -34,6 +34,8 @@ public sealed class EscalateToHumanValidator : IAiChatValidator
         {
             return new AiChatValidationResult(
                 true,
+                "CONVERSATION_NOT_FOUND",
+                $"ConversationId={request.ConversationId} ile eşleşen konuşma bulunamadı.",
                 "Konuşma bulunamadı.",
                 new AiChatResponse(false, null, "Konuşma bulunamadı.", null, null, null, null, null));
         }
@@ -46,6 +48,8 @@ public sealed class EscalateToHumanValidator : IAiChatValidator
 
             return new AiChatValidationResult(
                 true,
+                "ESCALATED_TO_HUMAN",
+                $"ConversationId={request.ConversationId} insana devredilmiş durumda, AI yanıt üretilmeyecek.",
                 "Konuşma bir satış temsilcisine aktarılmıştır.",
                 new AiChatResponse(
                     false,

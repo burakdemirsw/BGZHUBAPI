@@ -29,6 +29,11 @@ public class AuthService : IAuthService
     private readonly ITeamUserRepository _teamUserRepository;
     private readonly ITokenService _tokenService;
     private readonly IMailSettingService _mailSettingService;
+    private readonly IPlanValidationService _planValidationService;
+    private readonly ISubscriptionRepository _subscriptionRepository;
+    private readonly IAiAssistantRepository _aiAssistantRepository;
+    private readonly IAiProviderRepository _aiProviderRepository;
+    private readonly IAiModelRepository _aiModelRepository;
     private readonly IConfiguration _configuration;
 
     public AuthService(
@@ -46,6 +51,11 @@ public class AuthService : IAuthService
         ITeamUserRepository teamUserRepository,
         ITokenService tokenService,
         IMailSettingService mailSettingService,
+        IPlanValidationService planValidationService,
+        ISubscriptionRepository subscriptionRepository,
+        IAiAssistantRepository aiAssistantRepository,
+        IAiProviderRepository aiProviderRepository,
+        IAiModelRepository aiModelRepository,
         IConfiguration configuration)
     {
         _userRepository = userRepository;
@@ -62,13 +72,18 @@ public class AuthService : IAuthService
         _teamUserRepository = teamUserRepository;
         _tokenService = tokenService;
         _mailSettingService = mailSettingService;
+        _planValidationService = planValidationService;
+        _subscriptionRepository = subscriptionRepository;
+        _aiAssistantRepository = aiAssistantRepository;
+        _aiProviderRepository = aiProviderRepository;
+        _aiModelRepository = aiModelRepository;
         _configuration = configuration;
     }
 
     /// <summary>
     /// E-posta ve şifre ile giriş yapar, AccessToken ve RefreshToken döner.
     /// </summary>
-    public async Task<(Token token, User user)> LoginAsync(string email, string password)
+    public async Task<(Token token, User user, Subscription? subscription)> LoginAsync(string email, string password)
     {
         var user = await _userRepository.GetSingleAsync(u => u.Email == email, tracking: true);
         if (user is null)
@@ -88,7 +103,9 @@ public class AuthService : IAuthService
         _userRepository.Update(user);
         await _userRepository.SaveChangesAsync();
 
-        return (token, user);
+        var subscription = await GetActiveSubscriptionOrDefaultAsync(user.CompanyId);
+
+        return (token, user, subscription);
     }
 
     /// <summary>
@@ -130,6 +147,12 @@ public class AuthService : IAuthService
         // Varsayılan segment, tag ve kısayolları oluştur
         await CreateDefaultCompanyDataAsync(company.Id, user.Id);
 
+        // Varsayılan AI asistanı oluştur
+        await CreateDefaultAiAssistantAsync(company.Id, user.Id);
+
+        // Deneme aboneliğini başlat
+        await CreateTrialSubscriptionAsync(company.Id);
+
         await SendWelcomeMailAsync(user);
 
         return (token, user);
@@ -153,6 +176,10 @@ public class AuthService : IAuthService
             var company = await _companyRepository.GetByIdAsync(companyId.Value);
             if (company is null)
                 throw AppErrors.CompanyNotFound;
+
+            // Plan kullanıcı limiti kontrolü
+            await _planValidationService.ValidateMaxUserCountAsync(companyId.Value);
+
             assignedCompanyId = companyId.Value;
         }
         else
@@ -189,6 +216,12 @@ public class AuthService : IAuthService
         if (!companyId.HasValue || companyId.Value == Guid.Empty)
         {
             await CreateDefaultCompanyDataAsync(assignedCompanyId, user.Id);
+
+            // Varsayılan AI asistanı oluştur
+            await CreateDefaultAiAssistantAsync(assignedCompanyId, user.Id);
+
+            // Deneme aboneliğini başlat
+            await CreateTrialSubscriptionAsync(assignedCompanyId);
         }
 
         await SendWelcomeMailAsync(user);
@@ -249,6 +282,39 @@ public class AuthService : IAuthService
         }
 
         return company;
+    }
+
+    private static readonly Guid TrialPlanId = Guid.Parse("9C64F00A-B219-40E3-A69E-C79C9E56B863");
+    private const int TrialDurationDays = 14;
+
+    /// <summary>
+    /// Yeni oluşturulan şirket için deneme aboneliğini başlatır.
+    /// </summary>
+    private async Task CreateTrialSubscriptionAsync(Guid companyId)
+    {
+        try
+        {
+            var now = DateTime.Now;
+            var subscription = new Subscription
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                PlanId = TrialPlanId,
+                StartDate = now,
+                EndDate = now.AddDays(TrialDurationDays),
+                IsActive = true,
+                IsCancelled = false,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _subscriptionRepository.AddAsync(subscription);
+            await _subscriptionRepository.SaveChangesAsync();
+        }
+        catch
+        {
+            // Deneme aboneliği oluşturulamazsa kayıt işlemi engellenmez
+        }
     }
 
     /// <summary>
@@ -369,7 +435,7 @@ public class AuthService : IAuthService
     /// <summary>
     /// RefreshToken ile yeni AccessToken ve RefreshToken döner.
     /// </summary>
-    public async Task<(Token token, User user)> RefreshTokenLoginAsync(string refreshToken)
+    public async Task<(Token token, User user, Subscription? subscription)> RefreshTokenLoginAsync(string refreshToken)
     {
         var user = await _userRepository.GetSingleAsync(u => u.RefreshToken == refreshToken, tracking: true);
         if (user is null || user.RefreshTokenEndDate <= DateTime.Now)
@@ -381,7 +447,9 @@ public class AuthService : IAuthService
         _userRepository.Update(user);
         await _userRepository.SaveChangesAsync();
 
-        return (token, user);
+        var subscription = await GetActiveSubscriptionOrDefaultAsync(user.CompanyId);
+
+        return (token, user, subscription);
     }
 
     private async Task UpdateRefreshTokenAsync(User user, Token token)
@@ -511,6 +579,9 @@ public class AuthService : IAuthService
         if (company is null)
             throw AppErrors.CompanyNotFound;
 
+        // Plan kullanıcı limiti kontrolü
+        await _planValidationService.ValidateMaxUserCountAsync(request.CompanyId);
+
         var now = DateTime.Now;
 
         var user = new User
@@ -588,6 +659,20 @@ public class AuthService : IAuthService
         }
     }
 
+    /// <summary>
+    /// Şirketin aktif aboneliğini Plan bilgisiyle birlikte döner. Bulunamazsa null döner.
+    /// </summary>
+    private async Task<Subscription?> GetActiveSubscriptionOrDefaultAsync(Guid? companyId)
+    {
+        if (!companyId.HasValue || companyId.Value == Guid.Empty)
+            return null;
+
+        return await _subscriptionRepository
+            .GetWhere(s => s.CompanyId == companyId.Value && s.IsActive && !s.IsCancelled && s.EndDate >= DateTime.Now, tracking: false)
+            .Include(s => s.Plan)
+            .FirstOrDefaultAsync();
+    }
+
     private string HashPassword(string password)
     {
         var key = _configuration["Token:SecurityKey"]!;
@@ -638,7 +723,53 @@ public class AuthService : IAuthService
 
         await AssignCustomerRoleAsync(user.Id);
         await CreateDefaultCompanyDataAsync(company.Id, user.Id);
+        await CreateDefaultAiAssistantAsync(company.Id, user.Id);
 
         return (token, user, testEmail, testPassword);
+    }
+
+    /// <summary>
+    /// Yeni şirket için varsayılan AI asistanı oluşturur.
+    /// İlk aktif AiProvider ve AiModel kullanılır.
+    /// </summary>
+    private async Task CreateDefaultAiAssistantAsync(Guid companyId, Guid userId)
+    {
+        try
+        {
+            var aiProvider = await _aiProviderRepository
+                .GetWhere(p => !p.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (aiProvider is null)
+                return;
+
+            var aiModel = await _aiModelRepository
+                .GetWhere(m => m.AiProviderId == aiProvider.Id && !m.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (aiModel is null)
+                return;
+
+            var now = DateTime.Now;
+            var aiAssistant = new AiAssistant
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                CompanyId = companyId,
+                Name = "Varsayılan Asistan",
+                AiProviderId = aiProvider.Id,
+                AiModelId = aiModel.Id,
+                IsBlocked = false,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _aiAssistantRepository.AddAsync(aiAssistant);
+            await _aiAssistantRepository.SaveChangesAsync();
+        }
+        catch
+        {
+            // Varsayılan AI asistanı oluşturulamazsa kayıt işlemi engellenmez
+        }
     }
 }

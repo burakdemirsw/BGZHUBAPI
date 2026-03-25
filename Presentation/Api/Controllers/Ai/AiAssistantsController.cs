@@ -40,6 +40,13 @@ public class AiAssistantsController : ControllerBase
         return Ok(ApiResponse<List<AiAssistantResponse>>.Success(data));
     }
 
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<AiAssistantResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _aiAssistantService.GetByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<AiAssistantResponse>>.Success(data));
+    }
+
     [HttpPost]
     public async Task<ActionResult<ApiResponse<AiAssistantResponse>>> CreateAsync([FromBody] CreateAiAssistantRequest request)
     {

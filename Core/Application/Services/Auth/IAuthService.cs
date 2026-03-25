@@ -7,7 +7,7 @@ namespace Application.Services
 {
     public interface IAuthService
     {
-        Task<(Token token, User user)> LoginAsync(string email, string password);
+        Task<(Token token, User user, Subscription? subscription)> LoginAsync(string email, string password);
         Task<(Token token, User user)> RegisterAsync(User user, string password);
 
         /// <summary>
@@ -15,7 +15,7 @@ namespace Application.Services
         /// </summary>
         Task<(Token token, User user)> RegisterWithCompanyAsync(User user, string password, Guid? companyId);
 
-        Task<(Token token, User user)> RefreshTokenLoginAsync(string refreshToken);
+        Task<(Token token, User user, Subscription? subscription)> RefreshTokenLoginAsync(string refreshToken);
 
         /// <summary>
         /// Kayıt daveti oluşturur ve davet e-postası gönderir.

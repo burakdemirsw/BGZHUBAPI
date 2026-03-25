@@ -1,5 +1,8 @@
-﻿using Application.Repositories;
+﻿using Application.DTOs.Ticimax;
+using Application.Repositories;
+using Application.Services;
 using Domain.Entities;
+using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -9,6 +12,7 @@ using System.ServiceModel;
 using System.Threading.Tasks;
 using TicimaxOrderService;
 using TicimaxProductService;
+using Application.Constants;
 
 namespace ExternalServices.Ticimax.Order;
 
@@ -18,21 +22,22 @@ namespace ExternalServices.Ticimax.Order;
 public class TicimaxOrderIntegrationService : ITicimaxOrderService
 {
     private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
+    private readonly IIntegrationPropertyValidationService _integrationPropertyValidationService;
     private readonly IOrderRepository _orderRepository;
     private readonly IIntegrationCustomerRepository _integrationCustomerRepository;
 
-    private const string KeyWebServisKodu = "Web_Servis_Kodu";
-    private const string KeyAlanAdi = "Alan_Adı";
-    private const string DefaultKargoFirmaId = "Kargo_Firma_Id";
+    // Property keys are managed via IntegrationConstants enums
     private const string DefaultOdemeSecenekId = "Odeme_Secenek_Id";
     private const string DefaultOdemeTipi = "Odeme_Tipi";
 
     public TicimaxOrderIntegrationService(
         IIntegrationPropertyRepository integrationPropertyRepository,
+        IIntegrationPropertyValidationService integrationPropertyValidationService,
         IOrderRepository orderRepository,
         IIntegrationCustomerRepository integrationCustomerRepository)
     {
         _integrationPropertyRepository = integrationPropertyRepository;
+        _integrationPropertyValidationService = integrationPropertyValidationService;
         _orderRepository = orderRepository;
         _integrationCustomerRepository = integrationCustomerRepository;
     }
@@ -43,54 +48,110 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
         Guid companyId,
         Guid orderId)
     {
+        var validationResult = await _integrationPropertyValidationService.ValidateRequiredPropertiesAsync(integrationUserId, companyId);
+        if (!validationResult.IsValid)
+            throw AppErrors.TicimaxApiError(validationResult.ErrorMessage);
+
+        var connectionInfo = await GetConnectionInfoAsync(companyId, integrationUserId)
+            ?? throw AppErrors.TicimaxConnectionNotFound;
+
+        var order = await GetOrderWithDetailsAsync(orderId)
+            ?? throw AppErrors.TicimaxOrderNotFound;
+
+        var integrationCustomer = await GetIntegrationCustomerAsync(companyId, integrationUserId, order.CustomerId)
+            ?? throw AppErrors.TicimaxCustomerNotRegistered;
+
+        if (string.IsNullOrWhiteSpace(integrationCustomer.CreatedAddressId))
+            throw AppErrors.TicimaxCustomerAddressMissing;
+
+        if (!int.TryParse(integrationCustomer.CreatedUserId, out var ticimaxCustomerId))
+            throw AppErrors.TicimaxInvalidCustomerId;
+
+        if (!int.TryParse(integrationCustomer.CreatedAddressId, out var addressId) || addressId <= 0)
+            throw AppErrors.TicimaxInvalidAddressId;
+
+        var defaultKargoFirmaId = await GetDefaultKargoFirmaIdAsync(companyId, integrationUserId);
+        var (odemeSecenekId, odemeTipi) = await GetPaymentSettingsAsync(companyId, integrationUserId);
+
+        var siparisRequest = BuildSiparisRequest(order, ticimaxCustomerId, addressId, defaultKargoFirmaId, odemeSecenekId, odemeTipi);
+
+        using var client = CreateClient(connectionInfo.BaseUrl);
+        var response = await client.SaveSiparisAsync(connectionInfo.ClientSecret, siparisRequest);
+
+        if (response.IsError)
+            throw AppErrors.TicimaxApiError(response.ErrorMessage ?? "Ticimax sipariş kaydedilemedi");
+
+        var ticimaxOrderId = response.SiparisDetayi?.ID ?? 0;
+        var ticimaxOrderNo = response.SiparisDetayi?.SiparisNo;
+
+        await UpdateOrderIntegrationInfoAsync(orderId, ticimaxOrderId, ticimaxOrderNo);
+
+        return new TicimaxSaveOrderResult(
+            TicimaxOrderId: ticimaxOrderId,
+            TicimaxOrderNo: ticimaxOrderNo,
+            Success: true,
+            Message: "Sipariş başarıyla Ticimax'a kaydedildi");
+    }
+
+    /// <summary>
+    /// Test amaçlı Ticimax çağrısı yapar: son 1 günlük siparişleri çeker.
+    /// Veri çekme sırasında hata oluşmazsa true döner.
+    /// </summary>
+    public async Task<bool> TestTicimaxAsync(Guid integrationUserId, Guid companyId)
+    {
         try
         {
             var connectionInfo = await GetConnectionInfoAsync(companyId, integrationUserId);
             if (connectionInfo is null)
-                return CreateFailedResult("Ticimax bağlantı bilgileri bulunamadı (Web_Servis_Kodu veya Alan_Adı eksik)");
+                return false;
 
-            var order = await GetOrderWithDetailsAsync(orderId);
-            if (order is null)
-                return CreateFailedResult("Sipariş bulunamadı");
+            var filtre = new WebSiparisFiltre
+            {
+                SiparisTarihiBas = DateTime.Now.AddDays(-1),
+                SiparisTarihiSon = DateTime.Now,
+                EntegrasyonAktarildi = -1,
+                EntegrasyonParams = new WebSiparisEntegrasyon
+                {
+                    AlanDeger = "",
+                    Deger = "",
+                    EntegrasyonKodu = "",
+                    EntegrasyonParamsAktif = true,
+                    TabloAlan = "",
+                    Tanim = ""
+                },
+                IptalEdilmisUrunler = true,
+                FaturaNo = "",
+                OdemeDurumu = -1,
+                OdemeTipi = -1,
+                SiparisDurumu = -1,
+                SiparisID = -1,
+                SiparisKaynagi = "",
+                SiparisKodu = "",
+                TedarikciID = -1,
+                UyeID = -1,
+                SiparisNo = "",
+                UyeTelefon = "",
+                UrunGetir = false,
+                OdemeGetir = false
+            };
 
-            var integrationCustomer = await GetIntegrationCustomerAsync(companyId, integrationUserId, order.CustomerId);
-            if (integrationCustomer is null)
-                return CreateFailedResult("Müşteri Ticimax'a kayıtlı değil. Önce müşteriyi kaydedin.");
-
-            if (string.IsNullOrWhiteSpace(integrationCustomer.CreatedAddressId))
-                return CreateFailedResult("Müşterinin Ticimax'ta kayıtlı adresi bulunamadı. Önce müşteri adresini kaydedin.");
-
-            if (!int.TryParse(integrationCustomer.CreatedUserId, out var ticimaxCustomerId))
-                return CreateFailedResult("Geçersiz Ticimax müşteri ID'si");
-
-            if (!int.TryParse(integrationCustomer.CreatedAddressId, out var addressId) || addressId <= 0)
-                return CreateFailedResult("Geçersiz Ticimax adres ID'si");
-
-            var defaultKargoFirmaId = await GetDefaultKargoFirmaIdAsync(companyId, integrationUserId);
-            var (odemeSecenekId, odemeTipi) = await GetPaymentSettingsAsync(companyId, integrationUserId);
-
-            var siparisRequest = BuildSiparisRequest(order, ticimaxCustomerId, addressId, defaultKargoFirmaId, odemeSecenekId, odemeTipi);
+            var sayfalama = new WebSiparisSayfalama
+            {
+                BaslangicIndex = 0,
+                KayitSayisi = 1,
+                SiralamaDegeri = "id",
+                SiralamaYonu = "Desc"
+            };
 
             using var client = CreateClient(connectionInfo.BaseUrl);
-            var response = await client.SaveSiparisAsync(connectionInfo.ClientSecret, siparisRequest);
+            var response = await client.SelectSiparisAsync(connectionInfo.ClientSecret, filtre, sayfalama);
 
-            if (response.IsError)
-                return CreateFailedResult(response.ErrorMessage ?? "Ticimax sipariş kaydedilemedi");
-
-            var ticimaxOrderId = response.SiparisDetayi?.ID ?? 0;
-            var ticimaxOrderNo = response.SiparisDetayi?.SiparisNo;
-
-            await UpdateOrderIntegrationInfoAsync(orderId, ticimaxOrderId, ticimaxOrderNo);
-
-            return new TicimaxSaveOrderResult(
-                TicimaxOrderId: ticimaxOrderId,
-                TicimaxOrderNo: ticimaxOrderNo,
-                Success: true,
-                Message: "Sipariş başarıyla Ticimax'a kaydedildi");
+            // Eğer hata fırlatılmadıysa test başarılı
+            return true;
         }
-        catch (Exception ex)
+        catch
         {
-            return CreateFailedResult(ex.Message);
+            return false;
         }
     }
 
@@ -105,8 +166,8 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
                 && !p.IsBlocked, tracking: false)
             .ToListAsync();
 
-        var clientSecret = properties.FirstOrDefault(p => p.Key == KeyWebServisKodu)?.Value;
-        var baseUrl = properties.FirstOrDefault(p => p.Key == KeyAlanAdi)?.Value;
+        var clientSecret = properties.FirstOrDefault(p => p.Key == IntegrationConstants.IntegrationPropertyKey.WebServisKodu.ToKey())?.Value;
+        var baseUrl = properties.FirstOrDefault(p => p.Key == IntegrationConstants.IntegrationPropertyKey.AlanAdi.ToKey())?.Value;
 
         if (string.IsNullOrWhiteSpace(clientSecret) || string.IsNullOrWhiteSpace(baseUrl))
             return null;
@@ -122,7 +183,7 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
         var property = await _integrationPropertyRepository
             .GetWhere(p => p.CompanyId == companyId
                 && p.IntegrationUserId == integrationUserId
-                && p.Key == DefaultKargoFirmaId
+                && p.Key == IntegrationConstants.IntegrationPropertyKey.KargoFirmaId.ToKey()
                 && !p.IsBlocked, tracking: false)
             .FirstOrDefaultAsync();
 
@@ -244,7 +305,7 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
             KargoFirmaId = kargoFirmaId,
             IndirimTutari = indirimTutari,
             KargoTutari = 0,
-            ParaBirimi = order.CurrencyCode ?? "TRY",
+            ParaBirimi = "TRY",
             SiparisKaynagi = "SellenticAI",
             SiparisNotu = order.Description ?? string.Empty,
             UrunTutari = urunTutari,
@@ -323,60 +384,62 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
         int? ticimaxOrderId,
         string? ticimaxOrderNo)
     {
-        if (ticimaxOrderId is null or <= 0 && string.IsNullOrWhiteSpace(ticimaxOrderNo))
-            return new TicimaxGetOrderResult(false, "Sipariş ID'si veya sipariş numarası zorunludur.", null);
 
         try
         {
-            var connectionInfo = await GetConnectionInfoAsync(companyId, integrationUserId);
-            if (connectionInfo is null)
-                return new TicimaxGetOrderResult(false, "Ticimax bağlantı bilgileri bulunamadı.", null);
 
-            var filtre = new WebSiparisFiltre
+        
+        if (ticimaxOrderId is null or <= 0 && string.IsNullOrWhiteSpace(ticimaxOrderNo))
+            throw AppErrors.TicimaxOrderIdOrNoRequired;
+
+        var connectionInfo = await GetConnectionInfoAsync(companyId, integrationUserId)
+            ?? throw AppErrors.TicimaxConnectionNotFound;
+
+        var filtre = new WebSiparisFiltre
+        {
+            EntegrasyonAktarildi = -1,
+            EntegrasyonParams = new WebSiparisEntegrasyon
             {
-                EntegrasyonAktarildi = -1,
-                EntegrasyonParams = new WebSiparisEntegrasyon
-                {
-                    AlanDeger = "",
-                    Deger = "",
-                    EntegrasyonKodu = "",
-                    EntegrasyonParamsAktif = true,
-                    TabloAlan = "",
-                    Tanim = ""
-                },
-                IptalEdilmisUrunler = true,
-                FaturaNo = "",
-                OdemeDurumu = -1,
-                OdemeTipi = -1,
-                SiparisDurumu = -1,
-                SiparisID = ticimaxOrderId is > 0 ? ticimaxOrderId.Value : 0,
-                SiparisKaynagi = "",
-                SiparisKodu = "",
-                TedarikciID = -1,
-                UyeID = -1,
-                SiparisNo = ticimaxOrderNo ?? "",
-                UyeTelefon = "",
-                UrunGetir = true,
-                OdemeGetir = true
-            };
+                AlanDeger = "",
+                Deger = "",
+                EntegrasyonKodu = "",
+                EntegrasyonParamsAktif = true,
+                TabloAlan = "",
+                Tanim = ""
+            },
+            IptalEdilmisUrunler = true,
+            FaturaNo = "",
+            OdemeDurumu = -1,
+            OdemeTipi = -1,
+            SiparisDurumu = -1,
+            SiparisID = ticimaxOrderId is > 0 ? ticimaxOrderId.Value : 0,
+            SiparisKaynagi = "",
+            SiparisKodu = "",
+            TedarikciID = -1,
+            UyeID = -1,
+            SiparisNo = ticimaxOrderNo ?? "",
+            UyeTelefon = "",
+            UrunGetir = true,
+            OdemeGetir = true
+        };
 
-            var sayfalama = new WebSiparisSayfalama
-            {
-                BaslangicIndex = 0,
-                KayitSayisi = 1,
-                SiralamaDegeri = "id",
-                SiralamaYonu = "Desc"
-            };
+        var sayfalama = new WebSiparisSayfalama
+        {
+            BaslangicIndex = 0,
+            KayitSayisi = 1,
+            SiralamaDegeri = "id",
+            SiralamaYonu = "Desc"
+        };
 
-            using var client = CreateClient(connectionInfo.BaseUrl);
-            var siparisler = await client.SelectSiparisAsync(connectionInfo.ClientSecret, filtre, sayfalama);
+        using var client = CreateClient(connectionInfo.BaseUrl);
+        var siparisler = await client.SelectSiparisAsync(connectionInfo.ClientSecret, filtre, sayfalama);
 
-            if (siparisler is null or { Count: 0 })
-                return new TicimaxGetOrderResult(false, "Sipariş bulunamadı.", null);
+        if (siparisler is null or { Count: 0 })
+            throw AppErrors.TicimaxOrderNotFoundInApi;
 
-            var s = siparisler[0];
+        var s = siparisler[0];
 
-            var detail = new TicimaxOrderDetail(
+        var detail = new TicimaxOrderDetail(
                 // Kimlik
                 Id: s.ID,
                 SiparisNo: s.SiparisNo,
@@ -454,6 +517,83 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
         catch (Exception ex)
         {
             return new TicimaxGetOrderResult(false, ex.Message, null);
+        }
+    }
+
+    /// <summary>
+    /// Ticimax API üzerinden son 'days' günlük kargo firması bilgisini getirir.
+    /// Dönen liste benzersiz KargoFirmaId ve KargoFirmaTanımları içerir.
+    /// </summary>
+    public async Task<TicimaxGetShipmentsResult> GetCargoInfos(
+        Guid integrationUserId,
+        Guid companyId,
+        int days = 15)
+    {
+        if (days <= 0)
+            days = 15;
+
+        try
+        {
+            var connectionInfo = await GetConnectionInfoAsync(companyId, integrationUserId);
+            if (connectionInfo is null)
+                return new TicimaxGetShipmentsResult(false, "Ticimax bağlantı bilgileri bulunamadı.", null);
+
+            var filtre = new WebSiparisFiltre
+            {
+                SiparisTarihiBas = DateTime.Now.AddDays(-days),
+                SiparisTarihiSon = DateTime.Now,
+                EntegrasyonAktarildi = -1,
+                EntegrasyonParams = new WebSiparisEntegrasyon
+                {
+                    AlanDeger = "",
+                    Deger = "",
+                    EntegrasyonKodu = "",
+                    EntegrasyonParamsAktif = true,
+                    TabloAlan = "",
+                    Tanim = ""
+                },
+                IptalEdilmisUrunler = true,
+                FaturaNo = "",
+                OdemeDurumu = -1,
+                OdemeTipi = -1,
+                SiparisDurumu = -1,
+                SiparisID = -1,
+                SiparisKaynagi = "",
+                SiparisKodu = "",
+                TedarikciID = -1,
+                UyeID = -1,
+                SiparisNo = "",
+                UyeTelefon = "",
+                UrunGetir = true,
+                OdemeGetir = true
+            };
+
+            var sayfalama = new WebSiparisSayfalama
+            {
+                BaslangicIndex = 0,
+                KayitSayisi = 1000,
+                SiralamaDegeri = "id",
+                SiralamaYonu = "Desc"
+            };
+
+            using var client = CreateClient(connectionInfo.BaseUrl);
+            var siparisler = await client.SelectSiparisAsync(connectionInfo.ClientSecret, filtre, sayfalama);
+
+            if (siparisler is null or { Count: 0 })
+                return new TicimaxGetShipmentsResult(true, "Herhangi bir kargo firması bulunamadı.", new List<TicimaxShipmentDto>());
+
+            var shipments = siparisler
+                .Where(s => s.KargoFirmaID > 0)
+                .Select(s => new TicimaxShipmentDto(s.KargoFirmaID, s.KargoFirmaTanim ?? string.Empty))
+                .GroupBy(x => x.KargoFirmaId)
+                .Select(g => g.First())
+                .ToList();
+
+            return new TicimaxGetShipmentsResult(true, "Kargo firmaları başarıyla getirildi.", shipments);
+        }
+        catch (Exception ex)
+        {
+            return new TicimaxGetShipmentsResult(false, ex.Message, null);
         }
     }
 

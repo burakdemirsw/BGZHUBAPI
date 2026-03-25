@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Application.DTOs.Ticimax;
 using Application.Services;
 
 namespace ExternalServices.Ticimax.Product;
@@ -31,21 +32,3 @@ public interface ITicimaxProductService
         Guid integrationUserId,
         ProductSearchRequest request);
 }
-
-/// <summary>
-/// Ticimax barkod ile ürün sorgulama sonucu.
-/// </summary>
-public record TicimaxGetProductResult(
-    bool Success,
-    string Message,
-    TicimaxProductDetail? Product);
-
-/// <summary>
-/// Ticimax'ten dönen ürün (varyasyon) detayı.
-/// </summary>
-public record TicimaxProductDetail(
-    string? Barkod,
-    string? StokKodu,
-    double SatisFiyati,
-    double IndirimliFiyati,
-    double StokAdedi);

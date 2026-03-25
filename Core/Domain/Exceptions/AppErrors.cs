@@ -204,6 +204,12 @@ namespace Domain.Exceptions
 
         // ── Plan ──
         public static AppException PlanNotFound => new("PLAN_001", "Plan bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException NoActiveSubscription => new("PLAN_002", "Şirketin aktif bir aboneliği bulunamadı.", (int)HttpStatusCode.Forbidden);
+        public static AppException MaxUserCountExceeded => new("PLAN_003", "Plana tanımlı maksimum kullanıcı sayısına ulaşıldı.", (int)HttpStatusCode.Forbidden);
+        public static AppException MaxMessageCountExceeded => new("PLAN_004", "Plana tanımlı maksimum mesaj sayısına ulaşıldı.", (int)HttpStatusCode.Forbidden);
+        public static AppException MaxConnectedWebsitesExceeded => new("PLAN_005", "Plana tanımlı maksimum bağlı web sitesi sayısına ulaşıldı.", (int)HttpStatusCode.Forbidden);
+        public static AppException MaxConnectedSocialMediaAccountCountExceeded => new("PLAN_006", "Plana tanımlı maksimum sosyal medya hesabı sayısına ulaşıldı.", (int)HttpStatusCode.Forbidden);
+        public static AppException SubscriptionExpired => new("PLAN_007", "Abonelik süresi dolmuş.", (int)HttpStatusCode.Forbidden);
 
         // ── Subscription ──
         public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -225,5 +231,21 @@ namespace Domain.Exceptions
         public static AppException RegisterInvitationAlreadyUsed => new("REG_INV_003", "Bu kayıt daveti zaten kullanılmış.", (int)HttpStatusCode.BadRequest);
         public static AppException RegisterInvitationTokenInvalid => new("REG_INV_004", "Geçersiz kayıt davet tokeni.", (int)HttpStatusCode.BadRequest);
         public static AppException RegisterInvitationEmailAlreadyExists => new("REG_INV_005", "Bu e-posta adresi sistemde zaten kayıtlı.", (int)HttpStatusCode.Conflict);
+
+        // ── Ticimax ──
+        public static AppException TicimaxConnectionNotFound => new("TICIMAX_001", "Ticimax bağlantı bilgileri bulunamadı (Web_Servis_Kodu veya Alan_Adı eksik).", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxOrderNotFound => new("TICIMAX_002", "Sipariş bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException TicimaxCustomerNotRegistered => new("TICIMAX_003", "Müşteri Ticimax'a kayıtlı değil. Önce müşteriyi kaydedin.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxCustomerAddressMissing => new("TICIMAX_004", "Müşterinin Ticimax'ta kayıtlı adresi bulunamadı. Önce müşteri adresini kaydedin.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxInvalidCustomerId => new("TICIMAX_005", "Geçersiz Ticimax müşteri ID'si.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxInvalidAddressId => new("TICIMAX_006", "Geçersiz Ticimax adres ID'si.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxOrderIdOrNoRequired => new("TICIMAX_007", "Sipariş ID'si veya sipariş numarası zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxOrderNotFoundInApi => new("TICIMAX_008", "Ticimax'ta sipariş bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>
+        /// Ticimax API'den dönen dinamik hata mesajları için factory method.
+        /// </summary>
+        public static AppException TicimaxApiError(string? detail = null) =>
+            new("TICIMAX_API", detail ?? "Ticimax API hatası.", (int)HttpStatusCode.BadGateway);
     }
 }

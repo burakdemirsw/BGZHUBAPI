@@ -5,6 +5,7 @@ namespace Application.DTOs.AiAssistant;
 public record AiAssistantResponse(
     Guid Id,
     Guid UserId,
+    Guid CompanyId,
     string Name,
     Guid AiProviderId,
     Guid AiModelId,
@@ -14,12 +15,14 @@ public record AiAssistantResponse(
 
 public record CreateAiAssistantRequest(
     Guid UserId,
+    Guid CompanyId,
     string Name,
     Guid AiProviderId,
     Guid AiModelId);
 
 public record UpdateAiAssistantRequest(
     Guid UserId,
+    Guid CompanyId,
     string Name,
     Guid AiProviderId,
     Guid AiModelId,

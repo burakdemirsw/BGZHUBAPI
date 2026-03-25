@@ -11,6 +11,7 @@ namespace Application.Services
         Task<PagedResult<AiAssistantResponse>> GetPagedAsync(PaginationRequest request);
         Task<AiAssistantResponse> GetByIdAsync(Guid id);
         Task<List<AiAssistantResponse>> GetByUserIdAsync(Guid userId);
+        Task<List<AiAssistantResponse>> GetByCompanyIdAsync(Guid companyId);
         Task<AiAssistantResponse> CreateAsync(CreateAiAssistantRequest request);
         Task UpdateAsync(Guid id, UpdateAiAssistantRequest request);
         Task DeleteAsync(Guid id);

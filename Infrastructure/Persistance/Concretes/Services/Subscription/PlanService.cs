@@ -84,14 +84,10 @@ namespace Persistance.Concretes.Services.Subscription
                 Description = request.Description,
                 PriceMonthly = request.PriceMonthly,
                 PriceYearly = request.PriceYearly,
-                MaxChatCount = request.MaxChatCount,
                 MaxMessageCount = request.MaxMessageCount,
-                MarketplaceReplyRatio = request.MarketplaceReplyRatio,
-                MaxConnectedChannels = request.MaxConnectedChannels,
+                MaxConnectedWebsites = request.MaxConnectedWebsites,
                 MaxUserCount = request.MaxUserCount,
-                MaxProductCount = request.MaxProductCount,
-                HasAllIntegrations = request.HasAllIntegrations,
-                HasAllCommunicationChannels = request.HasAllCommunicationChannels,
+                MaxConnectedSocialMediaAccountCount = request.MaxConnectedSocialMediaAccountCount,
                 SortOrder = request.SortOrder,
                 IsActive = true,
                 CreatedDate = DateTime.Now,
@@ -114,14 +110,10 @@ namespace Persistance.Concretes.Services.Subscription
             entity.Description = request.Description;
             entity.PriceMonthly = request.PriceMonthly;
             entity.PriceYearly = request.PriceYearly;
-            entity.MaxChatCount = request.MaxChatCount;
             entity.MaxMessageCount = request.MaxMessageCount;
-            entity.MarketplaceReplyRatio = request.MarketplaceReplyRatio;
-            entity.MaxConnectedChannels = request.MaxConnectedChannels;
+            entity.MaxConnectedWebsites = request.MaxConnectedWebsites;
             entity.MaxUserCount = request.MaxUserCount;
-            entity.MaxProductCount = request.MaxProductCount;
-            entity.HasAllIntegrations = request.HasAllIntegrations;
-            entity.HasAllCommunicationChannels = request.HasAllCommunicationChannels;
+            entity.MaxConnectedSocialMediaAccountCount = request.MaxConnectedSocialMediaAccountCount;
             entity.SortOrder = request.SortOrder;
             entity.IsActive = request.IsActive;
             entity.UpdatedDate = DateTime.Now;
@@ -146,14 +138,10 @@ namespace Persistance.Concretes.Services.Subscription
             entity.Description,
             entity.PriceMonthly,
             entity.PriceYearly,
-            entity.MaxChatCount,
             entity.MaxMessageCount,
-            entity.MarketplaceReplyRatio,
-            entity.MaxConnectedChannels,
+            entity.MaxConnectedWebsites,
             entity.MaxUserCount,
-            entity.MaxProductCount,
-            entity.HasAllIntegrations,
-            entity.HasAllCommunicationChannels,
+            entity.MaxConnectedSocialMediaAccountCount,
             entity.SortOrder,
             entity.IsActive,
             entity.CreatedDate,

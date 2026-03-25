@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.ServiceModel;
 using System.Threading.Tasks;
+using Application.DTOs.Ticimax;
 using Application.Repositories;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;

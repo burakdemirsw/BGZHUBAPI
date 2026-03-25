@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.DTOs.Integration;
+using Application.Constants;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -17,21 +18,15 @@ namespace Persistance.Concretes.Services
         private readonly IIntegrationRepository _integrationRepository;
         private readonly IIntegrationUserRepository _integrationUserRepository;
         private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
-        private readonly IIntegrationConnectionRepository _integrationConnectionRepository;
-        private readonly IIntegrationConnectionTypeRepository _integrationConnectionTypeRepository;
 
         public IntegrationService(
             IIntegrationRepository IntegrationRepository,
             IIntegrationUserRepository IntegrationUserRepository,
-            IIntegrationPropertyRepository IntegrationPropertyRepository,
-            IIntegrationConnectionRepository integrationConnectionRepository,
-            IIntegrationConnectionTypeRepository integrationConnectionTypeRepository)
+            IIntegrationPropertyRepository IntegrationPropertyRepository)
         {
             _integrationRepository = IntegrationRepository;
             _integrationUserRepository = IntegrationUserRepository;
             _integrationPropertyRepository = IntegrationPropertyRepository;
-            _integrationConnectionRepository = integrationConnectionRepository;
-            _integrationConnectionTypeRepository = integrationConnectionTypeRepository;
         }
 
         // ══════════════════════════════════════
@@ -460,7 +455,7 @@ namespace Persistance.Concretes.Services
         // ══════════════════════════════════════
 
         /// <summary>
-        /// Ticimax entegrasyonu için IntegrationUser, IntegrationConnection (XML_URL) ve IntegrationProperties oluşturur.
+        /// Ticimax entegrasyonu için IntegrationUser ve IntegrationProperties (Xml_Url, Web_Servis_Kodu, Alan_Adı) oluşturur.
         /// </summary>
         public async Task<ConnectTicimaxResponse> ConnectTicimaxAsync(ConnectTicimaxRequest request)
         {
@@ -481,37 +476,27 @@ namespace Persistance.Concretes.Services
             await _integrationUserRepository.AddAsync(integrationUser);
             await _integrationUserRepository.SaveChangesAsync();
 
-            // 2. IntegrationConnection oluştur (ConnectionTypeCode = "XML_URL")
-            var connectionType = await _integrationConnectionTypeRepository
-                .GetWhere(ct => ct.ConnectionTypeCode == "XML_URL", tracking: false)
-                .FirstOrDefaultAsync()
-                ?? throw new InvalidOperationException("XML_URL bağlantı türü bulunamadı.");
-
-            var integrationConnection = new IntegrationConnection
+            // 2. IntegrationProperties oluştur (Xml_Url, Web_Servis_Kodu, Alan_Adı)
+            var xmlUrlProperty = new IntegrationProperty
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
-                CompanyId = request.CompanyId,
                 IntegrationUserId = integrationUser.Id,
-                ConnectionTypeId = connectionType.Id,
-                Name = "Ticimax XML Feed",
-                Url = request.XmlUrl,
+                CompanyId = request.CompanyId,
+                Key = IntegrationConstants.IntegrationPropertyKey.XmlUrl.ToKey(),
+                Value = request.XmlUrl,
                 IsBlocked = false,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
 
-            await _integrationConnectionRepository.AddAsync(integrationConnection);
-            await _integrationConnectionRepository.SaveChangesAsync();
-
-            // 3. IntegrationProperties oluştur (Web_Servis_Kodu, Alan_Adı)
             var webServisKoduProperty = new IntegrationProperty
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
                 IntegrationUserId = integrationUser.Id,
                 CompanyId = request.CompanyId,
-                Key = "Web_Servis_Kodu",
+                Key = IntegrationConstants.IntegrationPropertyKey.WebServisKodu.ToKey(),
                 Value = request.WebServisKodu,
                 IsBlocked = false,
                 CreatedDate = DateTime.Now,
@@ -524,21 +509,81 @@ namespace Persistance.Concretes.Services
                 UserId = request.UserId,
                 IntegrationUserId = integrationUser.Id,
                 CompanyId = request.CompanyId,
-                Key = "Alan_Adı",
+                Key = IntegrationConstants.IntegrationPropertyKey.AlanAdi.ToKey(),
                 Value = request.Site,
                 IsBlocked = false,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
 
-            await _integrationPropertyRepository.AddRangeAsync([webServisKoduProperty, alanAdiProperty]);
+            await _integrationPropertyRepository.AddRangeAsync(new[] { xmlUrlProperty, webServisKoduProperty, alanAdiProperty });
             await _integrationPropertyRepository.SaveChangesAsync();
 
             return new ConnectTicimaxResponse(
                 integrationUser.Id,
-                integrationConnection.Id,
+                xmlUrlProperty.Id,
                 webServisKoduProperty.Id,
                 alanAdiProperty.Id);
+        }
+
+        /// <summary>
+        /// Update Ticimax IntegrationProperties for given IntegrationUserId.
+        /// Updates or creates IntegrationProperties: Xml_Url, Web_Servis_Kodu, Alan_Adı, Kargo_Firma_Id.
+        /// </summary>
+        public async Task UpdateTicimaxAsync(UpdateTicimaxRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            // Verify integration user exists and matches integration id
+            var integrationUser = await _integrationUserRepository.GetByIdAsync(request.IntegrationUserId);
+            if (integrationUser is null || integrationUser.IntegrationId != request.IntegrationId || integrationUser.CompanyId != request.CompanyId)
+                throw new InvalidOperationException("Integration user bulunamadı veya IntegrationId/CompanyId eşleşmiyor.");
+
+            // Update or create IntegrationProperties
+            var keysToUpdate = new Dictionary<string, string?>
+            {
+                [IntegrationConstants.IntegrationPropertyKey.XmlUrl.ToKey()] = request.XmlUrl,
+                [IntegrationConstants.IntegrationPropertyKey.WebServisKodu.ToKey()] = request.WebServisKodu,
+                [IntegrationConstants.IntegrationPropertyKey.AlanAdi.ToKey()] = request.Site,
+                [IntegrationConstants.IntegrationPropertyKey.KargoFirmaId.ToKey()] = request.kargoId
+            };
+
+            foreach (var kvp in keysToUpdate)
+            {
+                if (kvp.Value is null)
+                    continue;
+
+                var prop = await _integrationPropertyRepository
+                    .GetWhere(p => p.IntegrationUserId == request.IntegrationUserId && p.CompanyId == request.CompanyId && p.Key == kvp.Key, tracking: true)
+                    .FirstOrDefaultAsync();
+
+                if (prop is not null)
+                {
+                    prop.Value = kvp.Value;
+                    prop.UserId = request.UserId;
+                    prop.UpdatedDate = DateTime.Now;
+                    _integrationPropertyRepository.Update(prop);
+                }
+                else
+                {
+                    var newProp = new IntegrationProperty
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = request.UserId,
+                        IntegrationUserId = request.IntegrationUserId,
+                        CompanyId = request.CompanyId,
+                        Key = kvp.Key,
+                        Value = kvp.Value,
+                        IsBlocked = false,
+                        CreatedDate = DateTime.Now,
+                        UpdatedDate = DateTime.Now
+                    };
+
+                    await _integrationPropertyRepository.AddAsync(newProp);
+                }
+
+                await _integrationPropertyRepository.SaveChangesAsync();
+            }
         }
 
         // ══════════════════════════════════════

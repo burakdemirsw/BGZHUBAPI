@@ -921,6 +921,7 @@ namespace Persistance.Context
 
                 // Property configurations
                 entity.Property(a => a.UserId).IsRequired();
+                entity.Property(a => a.CompanyId).IsRequired();
                 entity.Property(a => a.Name).IsRequired().HasMaxLength(191);
                 entity.Property(a => a.AiProviderId).IsRequired();
                 entity.Property(a => a.IsBlocked).IsRequired();
@@ -934,6 +935,11 @@ namespace Persistance.Context
                     .HasForeignKey(a => a.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(a => a.Company)
+                    .WithMany(c => c.AiAssistants)
+                    .HasForeignKey(a => a.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasOne(a => a.AiProvider)
                     .WithMany(p => p.AiAssistants)
                     .HasForeignKey(a => a.AiProviderId)
@@ -943,6 +949,9 @@ namespace Persistance.Context
                     .WithMany()
                     .HasForeignKey(a => a.AiModelId)
                     .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(a => a.CompanyId)
+                    .HasDatabaseName("idx_AiAssistants_CompanyId");
             });
 
             // AiKnowledge configuration
@@ -2227,13 +2236,13 @@ namespace Persistance.Context
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.Description).IsRequired().HasMaxLength(500);
                 entity.Property(e => e.PriceMonthly).IsRequired().HasPrecision(18, 2);
-                entity.Property(e => e.PriceYearly).HasPrecision(18, 2);
-                entity.Property(e => e.MaxMessageCount);
-                entity.Property(e => e.MarketplaceReplyRatio).IsRequired().HasDefaultValue(3);
-                entity.Property(e => e.HasAllIntegrations).IsRequired().HasDefaultValue(false);
-                entity.Property(e => e.HasAllCommunicationChannels).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.PriceYearly).IsRequired().HasPrecision(18, 2);
+                entity.Property(e => e.MaxMessageCount).IsRequired();
+                entity.Property(e => e.MaxConnectedWebsites).IsRequired();
+                entity.Property(e => e.MaxUserCount).IsRequired();
+                entity.Property(e => e.MaxConnectedSocialMediaAccountCount).IsRequired();
                 entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
                 entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.CreatedDate).IsRequired();

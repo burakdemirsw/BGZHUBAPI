@@ -38,6 +38,8 @@ public sealed class CompanyProductsValidator : IAiChatValidator
 
             return new AiChatValidationResult(
                 true,
+                "NO_PRODUCTS",
+                $"CompanyId={request.CompanyId} için aktif ürün bulunamadı.",
                 "Firmaya ait ürün bulunamadı.",
                 new AiChatResponse(
                     false,

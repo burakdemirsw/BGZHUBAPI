@@ -46,5 +46,6 @@ namespace Domain.Entities
         public virtual ICollection<TeamUser> TeamUsers { get; set; } = [];
         public virtual ICollection<CompanySetting> CompanySettings { get; set; } = [];
         public virtual ICollection<Shortcut> Shortcuts { get; set; } = [];
+        public virtual ICollection<AiAssistant> AiAssistants { get; set; } = [];
     }
 }

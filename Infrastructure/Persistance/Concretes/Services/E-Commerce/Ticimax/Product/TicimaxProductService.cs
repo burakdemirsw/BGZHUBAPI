@@ -1,4 +1,6 @@
 ﻿using Application.DTOs.ImageSearch;
+using Application.DTOs.Ticimax;
+using Application.Constants;
 using Application.Repositories;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
@@ -18,22 +20,15 @@ namespace ExternalServices.Ticimax.Product;
 public class TicimaxProductIntegrationService : ITicimaxProductService
 {
     private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
-    private readonly IIntegrationConnectionRepository _integrationConnectionRepository;
     private readonly IXmlFeedService _xmlFeedService;
     private readonly ILogger<TicimaxProductIntegrationService> _logger;
 
-    private const string KeyWebServisKodu = "Web_Servis_Kodu";
-    private const string KeyAlanAdi = "Alan_Adı";
-    private const string TicimaxXmlFeedConnectionName = "Ticimax XML Feed";
-
     public TicimaxProductIntegrationService(
         IIntegrationPropertyRepository integrationPropertyRepository,
-        IIntegrationConnectionRepository integrationConnectionRepository,
         IXmlFeedService xmlFeedService,
         ILogger<TicimaxProductIntegrationService> logger)
     {
         _integrationPropertyRepository = integrationPropertyRepository;
-        _integrationConnectionRepository = integrationConnectionRepository;
         _xmlFeedService = xmlFeedService;
         _logger = logger;
     }
@@ -103,21 +98,21 @@ public class TicimaxProductIntegrationService : ITicimaxProductService
 
         try
         {
-            // 1. IntegrationConnections'dan Ticimax XML Feed URL'ini al
-            var xmlConnection = await _integrationConnectionRepository
+            // 1. IntegrationProperties'den Ticimax XML Feed URL'ini al
+            var xmlUrlProperty = await _integrationPropertyRepository
                 .GetWhere(
-                    c => c.IntegrationUserId == integrationUserId
-                         && c.Name == TicimaxXmlFeedConnectionName
-                         && !c.IsBlocked,
+                    p => p.IntegrationUserId == integrationUserId
+                         && p.Key == IntegrationConstants.IntegrationPropertyKey.XmlUrl.ToKey()
+                         && !p.IsBlocked,
                     tracking: false)
                 .FirstOrDefaultAsync();
 
-            if (xmlConnection is null || string.IsNullOrWhiteSpace(xmlConnection.Url))
+            if (xmlUrlProperty is null || string.IsNullOrWhiteSpace(xmlUrlProperty.Value))
             {
                 return new ProductSearchResult(false, "Ticimax XML Feed bağlantısı bulunamadı.", null);
             }
 
-            var feedUrl = xmlConnection.Url;
+            var feedUrl = xmlUrlProperty.Value;
             _logger.LogInformation(
                 "Ticimax XML ürün araması başlatılıyor: IntegrationUserId={IntegrationUserId}, FeedUrl={FeedUrl}",
                 integrationUserId, feedUrl);
@@ -215,8 +210,8 @@ public class TicimaxProductIntegrationService : ITicimaxProductService
                 && !p.IsBlocked, tracking: false)
             .ToListAsync();
 
-        var clientSecret = properties.FirstOrDefault(p => p.Key == KeyWebServisKodu)?.Value;
-        var baseUrl = properties.FirstOrDefault(p => p.Key == KeyAlanAdi)?.Value;
+        var clientSecret = properties.FirstOrDefault(p => p.Key == IntegrationConstants.IntegrationPropertyKey.WebServisKodu.ToKey())?.Value;
+        var baseUrl = properties.FirstOrDefault(p => p.Key == IntegrationConstants.IntegrationPropertyKey.AlanAdi.ToKey())?.Value;
 
         if (string.IsNullOrWhiteSpace(clientSecret) || string.IsNullOrWhiteSpace(baseUrl))
             return null;

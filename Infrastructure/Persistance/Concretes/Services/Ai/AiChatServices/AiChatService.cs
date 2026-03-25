@@ -160,7 +160,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 .Include(pa => pa.Prompt)
                 .OrderBy(pa => pa.Order)
                 .ToListAsync();
-
+          
             return promptAssistants.Select(pa => pa.Prompt).ToList();
         }
 
@@ -172,8 +172,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 var validationResult = await _aiChatValidationService.ValidateAsync(request);
                 if (validationResult is not null)
                 {
-                    _logger.LogInformation("AI Chat validasyon engeli: ConversationId={ConversationId}, Mesaj={Message}",
-                        request.ConversationId, validationResult.Message);
+                    _logger.LogInformation("AI Chat validasyon engeli: ConversationId={ConversationId}, Status={Status}, Description={Description}",
+                        request.ConversationId, validationResult.Status, validationResult.Description);
                     return validationResult.Response!;
                 }
 

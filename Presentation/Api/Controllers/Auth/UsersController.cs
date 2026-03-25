@@ -40,16 +40,16 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserResponse>.Success(data));
     }
 
-    /// <summary>
-    /// Yeni kullanıcı oluşturur.
-    /// </summary>
-    [HttpPost]
-    public async Task<ActionResult<ApiResponse<UserResponse>>> CreateAsync([FromBody] CreateUserRequest request)
-    {
-        var data = await _userService.CreateAsync(request);
-        var response = ApiResponse<UserResponse>.Created(data);
-        return CreatedAtAction("GetById", new { id = data.Id }, response);
-    }
+    ///// <summary>
+    ///// Yeni kullanıcı oluşturur.
+    ///// </summary>
+    //[HttpPost]
+    //public async Task<ActionResult<ApiResponse<UserResponse>>> CreateAsync([FromBody] CreateUserRequest request)
+    //{
+    //    var data = await _userService.CreateAsync(request);
+    //    var response = ApiResponse<UserResponse>.Created(data);
+    //    return CreatedAtAction("GetById", new { id = data.Id }, response);
+    //}
 
     /// <summary>
     /// Mevcut kullanıcıyı günceller.

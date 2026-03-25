@@ -23,7 +23,7 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<ActionResult<ApiResponse<AuthResponse>>> LoginAsync([FromBody] LoginRequest request)
     {
-        var (token, user) = await _authService.LoginAsync(request.Email, request.Password);
+        var (token, user, subscription) = await _authService.LoginAsync(request.Email, request.Password);
 
         var data = new AuthResponse(
             user.Id,
@@ -33,7 +33,8 @@ public class AuthController : ControllerBase
             token.Expiration,
             user.Name,
             user.LastName,
-            user.LastLoginDate);
+            user.LastLoginDate,
+            MapToActivePlanInfo(subscription));
 
         return Ok(ApiResponse<AuthResponse>.Success(data));
     }
@@ -100,7 +101,7 @@ public class AuthController : ControllerBase
     [HttpPost("refresh-token")]
     public async Task<ActionResult<ApiResponse<AuthResponse>>> RefreshTokenAsync([FromBody] RefreshTokenRequest request)
     {
-        var (token, user) = await _authService.RefreshTokenLoginAsync(request.RefreshToken);
+        var (token, user, subscription) = await _authService.RefreshTokenLoginAsync(request.RefreshToken);
 
         var data = new AuthResponse(
             user.Id,
@@ -110,7 +111,8 @@ public class AuthController : ControllerBase
             token.Expiration,
             user.Name,
             user.LastName,
-            user.LastLoginDate);
+            user.LastLoginDate,
+            MapToActivePlanInfo(subscription));
 
         return Ok(ApiResponse<AuthResponse>.Success(data));
     }
@@ -172,5 +174,28 @@ public class AuthController : ControllerBase
             user.LastLoginDate);
 
         return Ok(ApiResponse<TestAccountResponse>.Created(data));
+    }
+
+    /// <summary>
+    /// Subscription entity'sinden ActivePlanInfo DTO'suna dönüşüm yapar.
+    /// </summary>
+    private static ActivePlanInfo? MapToActivePlanInfo(Domain.Entities.Subscription? subscription)
+    {
+        if (subscription?.Plan is null)
+            return null;
+
+        var plan = subscription.Plan;
+        return new ActivePlanInfo(
+            plan.Id,
+            plan.Name,
+            plan.Description,
+            plan.PriceMonthly,
+            plan.PriceYearly,
+            plan.MaxMessageCount,
+            plan.MaxConnectedWebsites,
+            plan.MaxUserCount,
+            plan.MaxConnectedSocialMediaAccountCount,
+            subscription.StartDate,
+            subscription.EndDate);
     }
 }

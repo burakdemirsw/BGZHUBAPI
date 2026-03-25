@@ -1,5 +1,6 @@
 using Api.Common.Models;
 using Application.DTOs.Integration;
+using Application.DTOs.Ticimax;
 using Application.Services;
 using ExternalServices.Ticimax.Customer;
 using ExternalServices.Ticimax.Order;
@@ -34,8 +35,25 @@ public class TicimaxController : ControllerBase
     }
 
     /// <summary>
+    /// Son 'days' günlük Ticimax kargo firmalarını getirir.
+    /// </summary>
+    /// <param name="integrationUserId">Integration user ID</param>
+    /// <param name="companyId">Company ID</param>
+    /// <param name="days">Kaç günlük verinin çekileceği (varsayılan 15)</param>
+    [HttpGet("cargo-firms/recent")]
+    public async Task<ActionResult<ApiResponse<List<TicimaxShipmentDto>>>> GetCargoInfos([FromQuery] Guid integrationUserId, [FromQuery] Guid companyId, [FromQuery] int days = 15)
+    {
+        var result = await _ticimaxOrderService.GetCargoInfos(integrationUserId, companyId, days);
+
+        if (!result.Success)
+            return BadRequest(ApiResponse<List<TicimaxShipmentDto>>.Fail(result.Message, 400));
+
+        return Ok(ApiResponse<List<TicimaxShipmentDto>>.Success(result.Shipments ?? new List<TicimaxShipmentDto>(), result.Shipments?.Count));
+    }
+
+    /// <summary>
     /// Ticimax entegrasyonunu bağlar.
-    /// IntegrationUser, IntegrationConnection (XML_URL) ve IntegrationProperties (Web_Servis_Kodu, Alan_Adı) oluşturur.
+    /// IntegrationUser ve IntegrationProperties (Xml_Url, Web_Servis_Kodu, Alan_Adı) oluşturur.
     /// </summary>
     /// <param name="request">Ticimax bağlantı isteği</param>
     /// <returns>Oluşturulan kayıtların ID'leri</returns>
@@ -43,6 +61,13 @@ public class TicimaxController : ControllerBase
     public async Task<ActionResult<ApiResponse<ConnectTicimaxResponse>>> ConnectTicimaxAsync([FromBody] ConnectTicimaxRequest request)
     {
         var result = await _integrationService.ConnectTicimaxAsync(request);
+
+        var testOk = await _ticimaxOrderService.TestTicimaxAsync(result.IntegrationUserId, request.CompanyId);
+        if (!testOk)
+        {
+            await _integrationService.DeleteIntegrationUserAsync(result.IntegrationUserId);
+            return BadRequest(ApiResponse<ConnectTicimaxResponse>.Fail("Ticimax bağlantı testi başarısız. Oluşturulan kayıtlar silindi.", 400));
+        }
 
         if (!string.IsNullOrWhiteSpace(request.XmlUrl))
         {
@@ -94,20 +119,43 @@ public class TicimaxController : ControllerBase
 
         return Ok(ApiResponse<TicimaxSaveOrderResult>.Success(result));
     }
+
+    /// <summary>
+    /// Test endpoint: Ticimax bağlantısını ve veri çekimini kontrol eder (son 1 günlük sipariş sorgusu).
+    /// </summary>
+    [HttpGet("test-connection")]
+    public async Task<ActionResult<ApiResponse<bool>>> TestTicimaxAsync([FromQuery] Guid integrationUserId, [FromQuery] Guid companyId)
+    {
+        var ok = await _ticimaxOrderService.TestTicimaxAsync(integrationUserId, companyId);
+
+        if (!ok)
+            return BadRequest(ApiResponse<bool>.Fail("Ticimax bağlantı testi başarısız.", 400));
+
+        return Ok(ApiResponse<bool>.Success(true));
+    }
+
+    /// <summary>
+    /// Ticimax bağlantı ayarlarını günceller (XmlUrl, WebServisKodu, Site, kargoId) — Integration tarafındaki UpdateTicimaxAsync çağrılır.
+    /// </summary>
+    [HttpPost("update-ticimax")]
+    public async Task<ActionResult<ApiResponse<object>>> UpdateTicimaxAsync([FromBody] UpdateTicimaxRequest request)
+    {
+        try
+        {
+            await _integrationService.UpdateTicimaxAsync(request);
+
+            var testOk = await _ticimaxOrderService.TestTicimaxAsync(request.IntegrationUserId, request.CompanyId);
+            if (!testOk)
+            {
+                await _integrationService.DeleteIntegrationUserAsync(request.IntegrationUserId);
+                return BadRequest(ApiResponse<object>.Fail("Ticimax bağlantı testi başarısız. Entegrasyon silindi.", 400));
+            }
+
+            return Ok(ApiResponse<object>.NoContent("Ticimax bağlantı bilgileri başarıyla güncellendi."));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message, 400));
+        }
+    }
 }
-
-/// <summary>
-/// Ticimax müşteri kaydetme isteği.
-/// </summary>
-public record SaveCustomerToTicimaxRequest(
-    Guid IntegrationUserId,
-    Guid CompanyId,
-    Guid CustomerId);
-
-/// <summary>
-/// Ticimax sipariş kaydetme isteği.
-/// </summary>
-public record SaveOrderToTicimaxControllerRequest(
-    Guid IntegrationUserId,
-    Guid CompanyId,
-    Guid OrderId);

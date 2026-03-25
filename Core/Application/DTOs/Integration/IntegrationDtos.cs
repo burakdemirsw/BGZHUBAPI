@@ -123,12 +123,23 @@ public record UpdateIntegrationPropertyRequest(
 
 /// <summary>
 /// Ticimax entegrasyon bağlantı isteği.
-/// IntegrationUser, IntegrationConnection (XML_URL) ve IntegrationProperties (Web_Servis_Kodu, Alan_Adı) oluşturur.
+/// IntegrationUser ve IntegrationProperties (Xml_Url, Web_Servis_Kodu, Alan_Adı) oluşturur.
 /// </summary>
 public record ConnectTicimaxRequest(
     Guid CompanyId,
     Guid UserId,
     Guid IntegrationId,
+    string kargoId,
+    string XmlUrl,
+    string WebServisKodu,
+    string Site);
+
+public record UpdateTicimaxRequest(
+    Guid CompanyId,
+    Guid UserId,
+    Guid IntegrationId,
+    Guid IntegrationUserId,
+    string kargoId,
     string XmlUrl,
     string WebServisKodu,
     string Site);
@@ -138,6 +149,6 @@ public record ConnectTicimaxRequest(
 /// </summary>
 public record ConnectTicimaxResponse(
     Guid IntegrationUserId,
-    Guid IntegrationConnectionId,
+    Guid XmlUrlPropertyId,
     Guid WebServisKoduPropertyId,
     Guid AlanAdiPropertyId);

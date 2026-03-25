@@ -1,5 +1,8 @@
 namespace Api.DTOs.Auth;
 
+/// <summary>
+/// Login/Register sonrası dönen kullanıcı ve plan bilgisi.
+/// </summary>
 public record AuthResponse(
     Guid UserId,
     Guid? CompanyId,
@@ -8,4 +11,21 @@ public record AuthResponse(
     DateTime Expiration,
     string Name,
     string Surname,
-    DateTime LastLoginDate);
+    DateTime LastLoginDate,
+    ActivePlanInfo? ActivePlan = null);
+
+/// <summary>
+/// Kullanıcının aktif abonelik planı bilgisi.
+/// </summary>
+public record ActivePlanInfo(
+    Guid PlanId,
+    string PlanName,
+    string PlanDescription,
+    decimal PriceMonthly,
+    decimal PriceYearly,
+    int MaxMessageCount,
+    int MaxConnectedWebsites,
+    int MaxUserCount,
+    int MaxConnectedSocialMediaAccountCount,
+    DateTime SubscriptionStartDate,
+    DateTime SubscriptionEndDate);

@@ -46,6 +46,7 @@ namespace Persistance
             services.AddScoped<IIntegrationUserRepository, IntegrationUserRepository>();
             services.AddScoped<IIntegrationPropertyRepository, IntegrationPropertyRepository>();
             services.AddScoped<IIntegrationService, IntegrationService>();
+            services.AddScoped<IIntegrationPropertyValidationService, IntegrationPropertyValidationService>();
             services.AddScoped<IIntegrationTypeRepository, IntegrationTypeRepository>();
             services.AddScoped<IIntegrationTypeService, IntegrationTypeService>();
             services.AddScoped<IIntegrationConnectionTypeRepository, IntegrationConnectionTypeRepository>();
@@ -148,6 +149,7 @@ namespace Persistance
             // AI Chat Queue (Channel<T>) - Singleton: kanal app lifetime boyunca yaşar
             services.AddSingleton<IAiChatQueueService, AiChatQueueService>();
             services.AddHostedService<AiChatBackgroundService>();
+            services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.SubscriptionValidator>();
             services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.EscalateToHumanValidator>();
             services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.CompanyProductsValidator>();
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
@@ -272,6 +274,7 @@ namespace Persistance
 
             services.AddScoped<IPlanRepository, PlanRepository>();
             services.AddScoped<IPlanService, Persistance.Concretes.Services.Subscription.PlanService>();
+            services.AddScoped<IPlanValidationService, Persistance.Concretes.Services.Subscription.PlanValidationService>();
             services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
             services.AddScoped<ISubscriptionService, Persistance.Concretes.Services.Subscription.SubscriptionService>();
             services.AddScoped<ISubscriptionPaymentRepository, SubscriptionPaymentRepository>();

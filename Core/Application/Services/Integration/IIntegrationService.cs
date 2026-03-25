@@ -44,5 +44,11 @@ namespace Application.Services
 
         // Ticimax Bağlantı
         Task<ConnectTicimaxResponse> ConnectTicimaxAsync(ConnectTicimaxRequest request);
+
+        /// <summary>
+        /// Mevcut Ticimax bağlantı bilgilerini günceller (IntegrationUserId ve IntegrationId ile eşleşen kayıtlar).
+        /// UpdateTicimaxRequest içindeki XmlUrl, WebServisKodu, Site ve kargoId değerleri IntegrationProperties üzerinde güncellenecektir.
+        /// </summary>
+        Task UpdateTicimaxAsync(UpdateTicimaxRequest request);
     }
 }

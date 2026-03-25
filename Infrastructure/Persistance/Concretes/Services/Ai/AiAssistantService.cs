@@ -73,6 +73,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 Name = request.Name,
                 AiProviderId = request.AiProviderId,
                 AiModelId = request.AiModelId,
@@ -94,6 +95,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.AiAssistantNotFound;
 
             assistant.UserId = request.UserId;
+            assistant.CompanyId = request.CompanyId;
             assistant.Name = request.Name;
             assistant.AiProviderId = request.AiProviderId;
             assistant.AiModelId = request.AiModelId;
@@ -114,10 +116,19 @@ namespace Persistance.Concretes.Services
             await _aiAssistantRepository.SaveChangesAsync();
         }
 
+        public async Task<List<AiAssistantResponse>> GetByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _aiAssistantRepository
+                .GetWhere(a => a.CompanyId == companyId, tracking: false)
+                .OrderByDescending(a => a.CreatedDate)
+                .ToListAsync();
+            return items.Select(MapToResponse).ToList();
+        }
+
         private static AiAssistantResponse MapToResponse(AiAssistant a)
         {
             return new AiAssistantResponse(
-                a.Id, a.UserId, a.Name, a.AiProviderId,
+                a.Id, a.UserId, a.CompanyId, a.Name, a.AiProviderId,
                 a.AiModelId, a.IsBlocked,
                 a.CreatedDate, a.UpdatedDate);
         }

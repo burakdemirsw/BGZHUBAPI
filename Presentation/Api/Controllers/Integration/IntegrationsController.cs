@@ -263,4 +263,59 @@ public class IntegrationsController : ControllerBase
         await _integrationService.DeleteIntegrationPropertyAsync(id);
         return Ok(ApiResponse<object>.NoContent("Integration property başarıyla silindi."));
     }
+
+    /// <summary>
+    /// Ticimax bağlantı ayarlarını günceller (XmlUrl, WebServisKodu, Site, kargoId).
+    /// Çalışma şekli: IntegrationUserId ve IntegrationId ile eşleşen IntegrationConnection ve IntegrationProperties güncellenir veya oluşturulur.
+    /// </summary>
+    [HttpPost("update-ticimax")]
+    public async Task<ActionResult<ApiResponse<object>>> UpdateTicimaxAsync([FromBody] UpdateTicimaxRequest request)
+    {
+        try
+        {
+            await _integrationService.UpdateTicimaxAsync(request);
+            return Ok(ApiResponse<object>.NoContent("Ticimax bağlantı bilgileri başarıyla güncellendi."));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message, 400));
+        }
+    }
+
+    /// <summary>
+    /// CompanyId vererek o company'e ait IntegrationUsers ve IntegrationProperties ile birlikte
+    /// mevcut Integration'ları getirir.
+    /// - Integrations: tüm integration listesi
+    /// - IntegrationUsers: companyId'ye ait integration user özetleri
+    /// - IntegrationProperties: companyId'ye ait property listesi
+    /// </summary>
+    [HttpGet("company/{companyId:guid}/all")]
+    public async Task<ActionResult<ApiResponse<CompanyIntegrationsResponse>>> GetCompanyIntegrationsAsync(Guid companyId)
+    {
+        try
+        {
+            var integrations = await _integrationService.GetAllIntegrationsAsync();
+            var integrationUsers = await _integrationService.GetIntegrationUsersByCompanyIdAsync(companyId);
+            var integrationProperties = await _integrationService.GetIntegrationPropertiesByCompanyIdAsync(companyId);
+
+            var response = new CompanyIntegrationsResponse(
+                Integrations: integrations,
+                IntegrationUsers: integrationUsers,
+                IntegrationProperties: integrationProperties);
+
+            return Ok(ApiResponse<CompanyIntegrationsResponse>.Success(response, null));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<CompanyIntegrationsResponse>.Fail(ex.Message, 400));
+        }
+    }
 }
+
+/// <summary>
+/// Company'e bağlı integration özet verisi.
+/// </summary>
+public record CompanyIntegrationsResponse(
+    List<Application.DTOs.Integration.IntegrationResponse> Integrations,
+    List<Application.DTOs.Integration.IntegrationUserSummaryResponse> IntegrationUsers,
+    List<Application.DTOs.Integration.IntegrationPropertyResponse> IntegrationProperties);
