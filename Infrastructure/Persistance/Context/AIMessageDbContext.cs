@@ -331,7 +331,15 @@ namespace Persistance.Context
                 entity.ToTable("SocialMediaAccounts");
                 entity.Property(a => a.PhotoUrl).HasMaxLength(500);
             });
-            modelBuilder.Entity<UserSocialMediaAccount>().ToTable("UserSocialMediaAccounts");
+            modelBuilder.Entity<UserSocialMediaAccount>(entity =>
+            {
+                entity.ToTable("UserSocialMediaAccounts");
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.UserSocialMediaAccounts)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
             modelBuilder.Entity<UserSocialMediaAccountProperty>().ToTable("UserSocialMediaAccountsProperties");
             modelBuilder.Entity<Message>().ToTable("Messages");
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
@@ -1431,8 +1439,7 @@ namespace Persistance.Context
                 entity.Property(p => p.Stock)
                     .HasColumnName("Stock")
                     .HasColumnType("int")
-                    .IsRequired()
-                    .HasDefaultValue(0);
+                    .IsRequired();
 
                 entity.Property(p => p.AdditionalImages);
 
@@ -1440,8 +1447,7 @@ namespace Persistance.Context
                     .HasMaxLength(64);
 
                 entity.Property(p => p.IsActive)
-                    .IsRequired()
-                    .HasDefaultValue(true);
+                    .IsRequired();
 
                 entity.Property(p => p.CreatedDate).IsRequired();
                 entity.Property(p => p.UpdatedDate).IsRequired();

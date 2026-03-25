@@ -17,15 +17,21 @@ namespace Persistance.Concretes.Services
         private readonly ISocialMediaAccountRepository _accountRepository;
         private readonly IUserSocialMediaAccountPropertyRepository _propertyRepository;
         private readonly IUserSocialMediaAccountRepository _userAccountRepository;
+        private readonly ICompanyRepository _companyRepository;
+        private readonly IUserRepository _userRepository;
 
         public SocialMediaService(
             ISocialMediaAccountRepository accountRepository,
             IUserSocialMediaAccountPropertyRepository propertyRepository,
-            IUserSocialMediaAccountRepository userAccountRepository)
+            IUserSocialMediaAccountRepository userAccountRepository,
+            ICompanyRepository companyRepository,
+            IUserRepository userRepository)
         {
             _accountRepository = accountRepository;
             _propertyRepository = propertyRepository;
             _userAccountRepository = userAccountRepository;
+            _companyRepository = companyRepository;
+            _userRepository = userRepository;
         }
 
         // ══════════════════════════════════════
@@ -128,7 +134,10 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<SocialMediaAccountPropertyResponse>> GetPropertiesPagedAsync(PaginationRequest request)
         {
-            var query = _propertyRepository.GetAll(tracking: false).AsQueryable();
+            var query = _propertyRepository.GetWhere(
+                p => p.UserSocialMediaAccount.UserIntegrationUserSocialMediaAccounts
+                    .Any(u => u.CompanyId == request.CompanyId), tracking: false)
+                .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
@@ -223,6 +232,25 @@ namespace Persistance.Concretes.Services
         }
 
         // ══════════════════════════════════════
+        //  VALIDATION
+        // ══════════════════════════════════════
+
+        private async Task ValidateUserAccountForeignKeysAsync(Guid companyId, Guid userId, Guid socialMediaAccountId)
+        {
+            var company = await _companyRepository.GetByIdAsync(companyId);
+            if (company is null)
+                throw AppErrors.CompanyNotFound;
+
+            var user = await _userRepository.GetByIdAsync(userId);
+            if (user is null)
+                throw AppErrors.UserNotFound;
+
+            var account = await _accountRepository.GetByIdAsync(socialMediaAccountId);
+            if (account is null)
+                throw AppErrors.SocialMediaAccountNotFound;
+        }
+
+        // ══════════════════════════════════════
         //  MAPPING
         // ══════════════════════════════════════
 
@@ -238,7 +266,7 @@ namespace Persistance.Concretes.Services
         }
         private static UserSocialMediaAccountResponse MapToUserAccountResponse(UserSocialMediaAccount u)
         {
-            return new UserSocialMediaAccountResponse(u.Id, u.UserId, u.SocialMediaAccountId,
+            return new UserSocialMediaAccountResponse(u.Id, u.CompanyId, u.UserId, u.SocialMediaAccountId,
                 u.SocialMediaAccount?.Name, u.SocialMediaAccount?.PhotoUrl,
                 u.IsBlocked, u.CreatedDate, u.UpdatedDate);
         }
@@ -249,7 +277,8 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<UserSocialMediaAccountResponse>> GetUserAccountsPagedAsync(PaginationRequest request)
         {
-            var query = _userAccountRepository.GetAll(tracking: false)
+            var query = _userAccountRepository.GetWhere(
+                u => u.CompanyId == request.CompanyId, tracking: false)
                 .Include(u => u.SocialMediaAccount)
                 .AsQueryable();
 
@@ -299,10 +328,13 @@ namespace Persistance.Concretes.Services
 
         public async Task<UserSocialMediaAccountResponse> CreateUserAccountAsync(CreateUserSocialMediaAccountRequest request)
         {
+            await ValidateUserAccountForeignKeysAsync(request.CompanyId, request.UserId, request.SocialMediaAccountId);
+
             var userAccount = new UserSocialMediaAccount
             {
                 Id = Guid.NewGuid(),
                 UserId = request.UserId,
+                CompanyId = request.CompanyId,
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 IsBlocked = false,
                 CreatedDate = DateTime.Now,
@@ -321,6 +353,9 @@ namespace Persistance.Concretes.Services
             if (userAccount is null)
                 throw AppErrors.SocialMediaAccountNotFound;
 
+            await ValidateUserAccountForeignKeysAsync(request.CompanyId, request.UserId, request.SocialMediaAccountId);
+
+            userAccount.CompanyId = request.CompanyId;
             userAccount.UserId = request.UserId;
             userAccount.SocialMediaAccountId = request.SocialMediaAccountId;
             userAccount.IsBlocked = request.IsBlocked;

@@ -17,15 +17,21 @@ namespace Persistance.Concretes.Services
         private readonly IIntegrationRepository _integrationRepository;
         private readonly IIntegrationUserRepository _integrationUserRepository;
         private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
+        private readonly IIntegrationConnectionRepository _integrationConnectionRepository;
+        private readonly IIntegrationConnectionTypeRepository _integrationConnectionTypeRepository;
 
         public IntegrationService(
             IIntegrationRepository IntegrationRepository,
             IIntegrationUserRepository IntegrationUserRepository,
-            IIntegrationPropertyRepository IntegrationPropertyRepository)
+            IIntegrationPropertyRepository IntegrationPropertyRepository,
+            IIntegrationConnectionRepository integrationConnectionRepository,
+            IIntegrationConnectionTypeRepository integrationConnectionTypeRepository)
         {
             _integrationRepository = IntegrationRepository;
             _integrationUserRepository = IntegrationUserRepository;
             _integrationPropertyRepository = IntegrationPropertyRepository;
+            _integrationConnectionRepository = integrationConnectionRepository;
+            _integrationConnectionTypeRepository = integrationConnectionTypeRepository;
         }
 
         // ══════════════════════════════════════
@@ -447,6 +453,92 @@ namespace Persistance.Concretes.Services
 
             _integrationPropertyRepository.Remove(ap);
             await _integrationPropertyRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════
+        //  TICIMAX BAĞLANTI
+        // ══════════════════════════════════════
+
+        /// <summary>
+        /// Ticimax entegrasyonu için IntegrationUser, IntegrationConnection (XML_URL) ve IntegrationProperties oluşturur.
+        /// </summary>
+        public async Task<ConnectTicimaxResponse> ConnectTicimaxAsync(ConnectTicimaxRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            // 1. IntegrationUser oluştur
+            var integrationUser = new IntegrationUser
+            {
+                Id = Guid.NewGuid(),
+                IntegrationId = request.IntegrationId,
+                UserId = request.UserId,
+                CompanyId = request.CompanyId,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _integrationUserRepository.AddAsync(integrationUser);
+            await _integrationUserRepository.SaveChangesAsync();
+
+            // 2. IntegrationConnection oluştur (ConnectionTypeCode = "XML_URL")
+            var connectionType = await _integrationConnectionTypeRepository
+                .GetWhere(ct => ct.ConnectionTypeCode == "XML_URL", tracking: false)
+                .FirstOrDefaultAsync()
+                ?? throw new InvalidOperationException("XML_URL bağlantı türü bulunamadı.");
+
+            var integrationConnection = new IntegrationConnection
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                CompanyId = request.CompanyId,
+                IntegrationUserId = integrationUser.Id,
+                ConnectionTypeId = connectionType.Id,
+                Name = "Ticimax XML Feed",
+                Url = request.XmlUrl,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _integrationConnectionRepository.AddAsync(integrationConnection);
+            await _integrationConnectionRepository.SaveChangesAsync();
+
+            // 3. IntegrationProperties oluştur (Web_Servis_Kodu, Alan_Adı)
+            var webServisKoduProperty = new IntegrationProperty
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                IntegrationUserId = integrationUser.Id,
+                CompanyId = request.CompanyId,
+                Key = "Web_Servis_Kodu",
+                Value = request.WebServisKodu,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            var alanAdiProperty = new IntegrationProperty
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                IntegrationUserId = integrationUser.Id,
+                CompanyId = request.CompanyId,
+                Key = "Alan_Adı",
+                Value = request.Site,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _integrationPropertyRepository.AddRangeAsync([webServisKoduProperty, alanAdiProperty]);
+            await _integrationPropertyRepository.SaveChangesAsync();
+
+            return new ConnectTicimaxResponse(
+                integrationUser.Id,
+                integrationConnection.Id,
+                webServisKoduProperty.Id,
+                alanAdiProperty.Id);
         }
 
         // ══════════════════════════════════════

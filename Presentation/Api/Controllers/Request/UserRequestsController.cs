@@ -23,9 +23,12 @@ public class UserRequestsController : ControllerBase
     /// <summary>
     /// Talepleri sayfalanmış olarak getirir.
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<UserRequestResponse>>>> GetPaged([FromQuery] PaginationRequest request)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<UserRequestResponse>>>> GetPaged([FromBody] PaginationRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+
         var data = await _userRequestService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<UserRequestResponse>>.Success(data));
     }

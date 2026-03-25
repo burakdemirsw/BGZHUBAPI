@@ -1469,6 +1469,28 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 if (!Guid.TryParse(item.ProductId, out var productId))
                     continue;
 
+                // ProductId boşsa barkoddan ürünü bul
+                if (productId == Guid.Empty)
+                {
+                    if (string.IsNullOrWhiteSpace(item.Barcode))
+                    {
+                        return JsonSerializer.Serialize(new ProcessOrderToolResult(
+                            false, "Ürün ID'si boş ve barkod belirtilmemiş. Lütfen product_id veya barcode sağlayın.", null, null), JsonOptions);
+                    }
+
+                    var productByBarcode = await _productRepository
+                        .GetWhere(p => p.Barcode == item.Barcode && p.CompanyId == companyId && p.IsActive, tracking: false)
+                        .FirstOrDefaultAsync();
+
+                    if (productByBarcode is null)
+                    {
+                        return JsonSerializer.Serialize(new ProcessOrderToolResult(
+                            false, $"Barkod '{item.Barcode}' ile eşleşen ürün Products tablosunda bulunamadı.", null, null), JsonOptions);
+                    }
+
+                    productId = productByBarcode.Id;
+                }
+
                 var qty = item.Quantity ?? 1;
                 var unitPrice = item.UnitPrice ?? 0;
                 var discountRate = item.DiscountRate ?? 0;

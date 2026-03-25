@@ -152,16 +152,18 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Önceden tanımlı bilgilerle test hesabı oluşturur, AccessToken ve RefreshToken döner.
+    /// Önceden tanımlı bilgilerle test hesabı oluşturur, AccessToken, RefreshToken, e-posta ve şifre döner.
     /// </summary>
     [HttpPost("create-test-account")]
-    public async Task<ActionResult<ApiResponse<AuthResponse>>> CreateTestAccountAsync()
+    public async Task<ActionResult<ApiResponse<TestAccountResponse>>> CreateTestAccountAsync()
     {
-        var (token, user) = await _authService.CreateTestAccountAsync();
+        var (token, user, email, password) = await _authService.CreateTestAccountAsync();
 
-        var data = new AuthResponse(
+        var data = new TestAccountResponse(
             user.Id,
             user.CompanyId,
+            email,
+            password,
             token.AccessToken,
             token.RefreshToken,
             token.Expiration,
@@ -169,6 +171,6 @@ public class AuthController : ControllerBase
             user.LastName,
             user.LastLoginDate);
 
-        return Ok(ApiResponse<AuthResponse>.Created(data));
+        return Ok(ApiResponse<TestAccountResponse>.Created(data));
     }
 }

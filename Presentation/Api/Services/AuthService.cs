@@ -298,10 +298,10 @@ public class AuthService : IAuthService
             // Varsayılan kısayollar
             var shortcuts = new List<Shortcut>
             {
-                new() { Id = Guid.NewGuid(), UserId = userId, ShortcutTypeId = shortcutType.Id, Name = "Karşılama", ShortCode = "/merhaba", Content = "Merhaba! Size nasıl yardımcı olabilirim?", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
-                new() { Id = Guid.NewGuid(), UserId = userId, ShortcutTypeId = shortcutType.Id, Name = "Teşekkür", ShortCode = "/tesekkur", Content = "Teşekkür ederiz, iyi günler dileriz!", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
-                new() { Id = Guid.NewGuid(), UserId = userId, ShortcutTypeId = shortcutType.Id, Name = "Kargo", ShortCode = "/kargo", Content = "Kargo takip numaranız tarafınıza iletilecektir.", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
-                new() { Id = Guid.NewGuid(), UserId = userId, ShortcutTypeId = shortcutType.Id, Name = "İade", ShortCode = "/iade", Content = "İade süreciniz başlatılmıştır. En kısa sürede bilgilendirileceksiniz.", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), UserId = userId, CompanyId = companyId, ShortcutTypeId = shortcutType.Id, Name = "Karşılama", ShortCode = "/merhaba", Content = "Merhaba! Size nasıl yardımcı olabilirim?", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), UserId = userId, CompanyId = companyId, ShortcutTypeId = shortcutType.Id, Name = "Teşekkür", ShortCode = "/tesekkur", Content = "Teşekkür ederiz, iyi günler dileriz!", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), UserId = userId, CompanyId = companyId, ShortcutTypeId = shortcutType.Id, Name = "Kargo", ShortCode = "/kargo", Content = "Kargo takip numaranız tarafınıza iletilecektir.", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
+                new() { Id = Guid.NewGuid(), UserId = userId, CompanyId = companyId, ShortcutTypeId = shortcutType.Id, Name = "İade", ShortCode = "/iade", Content = "İade süreciniz başlatılmıştır. En kısa sürede bilgilendirileceksiniz.", IsShared = true, IsBlocked = false, CreatedDate = now, UpdatedDate = now },
             };
             await _shortcutRepository.AddRangeAsync(shortcuts);
             await _shortcutRepository.SaveChangesAsync();
@@ -601,7 +601,7 @@ public class AuthService : IAuthService
     /// Önceden tanımlı bilgilerle test hesabı oluşturur.
     /// Her çağrıda benzersiz e-posta ile yeni bir test kullanıcısı ve şirket oluşturur.
     /// </summary>
-    public async Task<(Token token, User user)> CreateTestAccountAsync()
+    public async Task<(Token token, User user, string email, string password)> CreateTestAccountAsync()
     {
         var timestamp = DateTime.Now.Ticks;
         var testEmail = $"test_{timestamp}@aimessage.test";
@@ -639,6 +639,6 @@ public class AuthService : IAuthService
         await AssignCustomerRoleAsync(user.Id);
         await CreateDefaultCompanyDataAsync(company.Id, user.Id);
 
-        return (token, user);
+        return (token, user, testEmail, testPassword);
     }
 }

@@ -149,6 +149,7 @@ namespace Persistance
             services.AddSingleton<IAiChatQueueService, AiChatQueueService>();
             services.AddHostedService<AiChatBackgroundService>();
             services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.EscalateToHumanValidator>();
+            services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.CompanyProductsValidator>();
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
             services.AddScoped<IAiRequestLogService, AiRequestLogService>();
 

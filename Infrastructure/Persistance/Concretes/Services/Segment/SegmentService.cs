@@ -27,7 +27,8 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<SegmentResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _segmentRepository.GetAll(tracking: false).AsQueryable();
+            var query = _segmentRepository
+                .GetWhere(s => s.CompanyId == request.CompanyId, tracking: false);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
@@ -45,19 +46,26 @@ namespace Persistance.Concretes.Services
                 _ => query.OrderBy(s => s.Name)
             };
 
+            var segmentIds = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(s => s.Id)
+                .ToListAsync();
+
+            var conversationCounts = await _conversationSegmentRepository
+                .GetWhere(cs => segmentIds.Contains(cs.SegmentId), tracking: false)
+                .GroupBy(cs => cs.SegmentId)
+                .Select(g => new { SegmentId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.SegmentId, x => x.Count);
+
             var items = await query
                 .Skip((request.PageNumber - 1) * request.PageSize)
                 .Take(request.PageSize)
                 .ToListAsync();
 
-            var result = new List<SegmentResponse>();
-            foreach (var item in items)
-            {
-                var conversationCount = await _conversationSegmentRepository
-                    .GetWhere(cs => cs.SegmentId == item.Id, tracking: false)
-                    .CountAsync();
-                result.Add(MapToResponse(item, conversationCount));
-            }
+            var result = items.Select(item =>
+                MapToResponse(item, conversationCounts.GetValueOrDefault(item.Id, 0)))
+                .ToList();
 
             return PagedResult<SegmentResponse>.Create(result, request.PageNumber, request.PageSize, totalCount);
         }

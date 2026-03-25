@@ -23,7 +23,8 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<TagResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _repository.GetAll(tracking: false).AsQueryable();
+            var query = _repository
+                .GetWhere(t => t.CompanyId == request.CompanyId, tracking: false);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {

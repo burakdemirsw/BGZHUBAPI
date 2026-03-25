@@ -28,8 +28,8 @@ namespace Application.Services
         Task<(Token token, User user)> RegisterWithInvitationAsync(RegisterWithInvitationRequest request);
 
         /// <summary>
-        /// Önceden tanımlı bilgilerle test hesabı oluşturur, AccessToken ve RefreshToken döner.
+        /// Önceden tanımlı bilgilerle test hesabı oluşturur, AccessToken, RefreshToken, e-posta ve şifre döner.
         /// </summary>
-        Task<(Token token, User user)> CreateTestAccountAsync();
+        Task<(Token token, User user, string email, string password)> CreateTestAccountAsync();
     }
 }

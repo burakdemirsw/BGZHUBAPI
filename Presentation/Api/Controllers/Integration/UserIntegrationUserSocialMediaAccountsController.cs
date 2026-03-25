@@ -23,14 +23,14 @@ public class UserIntegrationUserSocialMediaAccountsController : ControllerBase
     /// Kayıtları sayfalanmış olarak getirir. companyId sorgu parametresi zorunludur.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>>> GetPaged([FromQuery] Guid companyId, [FromQuery] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>>> GetPaged([FromQuery] PaginationRequest request)
     {
-        if (companyId == Guid.Empty)
+        if (request.CompanyId == Guid.Empty)
         {
             return BadRequest(ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>.Fail("companyId zorunludur.", 400));
         }
 
-        var data = await _service.GetByCompanyIdAsync(companyId, request);
+        var data = await _service.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<UserIntegrationUserSocialMediaAccountResponse>>.Success(data));
     }
 

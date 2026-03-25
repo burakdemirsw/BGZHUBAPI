@@ -23,7 +23,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<CompanyResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _repository.GetAll(tracking: false)
+            var query = _repository.GetWhere(c => c.Id == request.CompanyId, tracking: false)
                 .Include(c => c.Country)
                 .Include(c => c.City)
                 .Include(c => c.District)

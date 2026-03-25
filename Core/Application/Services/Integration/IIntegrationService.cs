@@ -41,5 +41,8 @@ namespace Application.Services
         Task<IntegrationPropertyResponse> CreateIntegrationPropertyAsync(CreateIntegrationPropertyRequest request);
         Task UpdateIntegrationPropertyAsync(Guid id, UpdateIntegrationPropertyRequest request);
         Task DeleteIntegrationPropertyAsync(Guid id);
+
+        // Ticimax Bağlantı
+        Task<ConnectTicimaxResponse> ConnectTicimaxAsync(ConnectTicimaxRequest request);
     }
 }

@@ -35,13 +35,13 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<UserRequestResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _userRequestRepository.GetAll(tracking: false)
+            IQueryable<UserRequest> query = _userRequestRepository
+                .GetWhere(r => r.User.CompanyId == request.CompanyId, tracking: false)
                 .Include(r => r.Category)
                 .Include(r => r.Status)
                 .Include(r => r.Priority)
                 .Include(r => r.User)
-                .Include(r => r.AssignedUser)
-                .AsQueryable();
+                .Include(r => r.AssignedUser);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {

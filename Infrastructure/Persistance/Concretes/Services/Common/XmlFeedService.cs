@@ -126,10 +126,10 @@ namespace Persistance.Concretes.Services
         public async Task<SyncFeedResponse> SyncFeedAsync(
             string feedUrl,
             Guid companyId,
-            Guid? integrationId = null,
+            Guid? IntegrationUserId = null,
             CancellationToken ct = default)
         {
-            var feedProducts = (await ParseFeedAsync(feedUrl, companyId, integrationId, ct)).ToList();
+            var feedProducts = (await ParseFeedAsync(feedUrl, companyId, IntegrationUserId, ct)).ToList();
             var errors = new List<string>();
             int newCount = 0;
             int updatedCount = 0;
@@ -137,9 +137,9 @@ namespace Persistance.Concretes.Services
 
             var existingQuery = _productRepo.GetWhere(p => p.CompanyId == companyId, tracking: true);
 
-            if (integrationId.HasValue)
+            if (IntegrationUserId.HasValue)
             {
-                existingQuery = existingQuery.Where(p => p.IntegrationUserId == integrationId);
+                existingQuery = existingQuery.Where(p => p.IntegrationUserId == IntegrationUserId);
             }
 
             var existingList = await existingQuery.ToListAsync(ct);
@@ -212,7 +212,7 @@ namespace Persistance.Concretes.Services
                     }
                     else
                     {
-                        var newProduct = CreateProductFromFeed(feedProduct, companyId, integrationId);
+                        var newProduct = CreateProductFromFeed(feedProduct, companyId, IntegrationUserId);
                         await _productRepo.AddAsync(newProduct);
                         newCount++;
                     }
@@ -227,7 +227,7 @@ namespace Persistance.Concretes.Services
             await _productRepo.SaveChangesAsync();
 
             // Sync sonrası cache'i temizle (DB artık güncel)
-            InvalidateFeedCache(feedUrl, companyId, integrationId);
+            InvalidateFeedCache(feedUrl, companyId, IntegrationUserId);
 
             _logger.LogInformation(
                 "Feed sync tamamlandı. Yeni: {New}, Güncellenen: {Updated}, Stok Değişen: {StockChanged}, Hata: {Errors}",

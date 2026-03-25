@@ -18,19 +18,22 @@ namespace ExternalServices.Ticimax.Product;
 public class TicimaxProductIntegrationService : ITicimaxProductService
 {
     private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
+    private readonly IIntegrationConnectionRepository _integrationConnectionRepository;
     private readonly IXmlFeedService _xmlFeedService;
     private readonly ILogger<TicimaxProductIntegrationService> _logger;
 
     private const string KeyWebServisKodu = "Web_Servis_Kodu";
     private const string KeyAlanAdi = "Alan_Adı";
-    private const string KeyProductXmlUrl = "Product_Xml_Url";
+    private const string TicimaxXmlFeedConnectionName = "Ticimax XML Feed";
 
     public TicimaxProductIntegrationService(
         IIntegrationPropertyRepository integrationPropertyRepository,
+        IIntegrationConnectionRepository integrationConnectionRepository,
         IXmlFeedService xmlFeedService,
         ILogger<TicimaxProductIntegrationService> logger)
     {
         _integrationPropertyRepository = integrationPropertyRepository;
+        _integrationConnectionRepository = integrationConnectionRepository;
         _xmlFeedService = xmlFeedService;
         _logger = logger;
     }
@@ -100,22 +103,21 @@ public class TicimaxProductIntegrationService : ITicimaxProductService
 
         try
         {
-            // 1. IntegrationProperties'den Product_Xml_Url değerini al
-            var xmlUrlProperty = await _integrationPropertyRepository
+            // 1. IntegrationConnections'dan Ticimax XML Feed URL'ini al
+            var xmlConnection = await _integrationConnectionRepository
                 .GetWhere(
-                    p => p.IntegrationUserId == integrationUserId
-                         && p.CompanyId == request.CompanyId
-                         && p.Key == KeyProductXmlUrl
-                         && !p.IsBlocked,
+                    c => c.IntegrationUserId == integrationUserId
+                         && c.Name == TicimaxXmlFeedConnectionName
+                         && !c.IsBlocked,
                     tracking: false)
                 .FirstOrDefaultAsync();
 
-            if (xmlUrlProperty is null || string.IsNullOrWhiteSpace(xmlUrlProperty.Value))
+            if (xmlConnection is null || string.IsNullOrWhiteSpace(xmlConnection.Url))
             {
-                return new ProductSearchResult(false, "Product_Xml_Url entegrasyon ayarı bulunamadı.", null);
+                return new ProductSearchResult(false, "Ticimax XML Feed bağlantısı bulunamadı.", null);
             }
 
-            var feedUrl = xmlUrlProperty.Value;
+            var feedUrl = xmlConnection.Url;
             _logger.LogInformation(
                 "Ticimax XML ürün araması başlatılıyor: IntegrationUserId={IntegrationUserId}, FeedUrl={FeedUrl}",
                 integrationUserId, feedUrl);

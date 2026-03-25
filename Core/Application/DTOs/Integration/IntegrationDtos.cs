@@ -116,3 +116,28 @@ public record UpdateIntegrationPropertyRequest(
     string Key,
     string Value,
     bool IsBlocked);
+
+// ══════════════════════════════════════
+//  TICIMAX BAĞLANTI
+// ══════════════════════════════════════
+
+/// <summary>
+/// Ticimax entegrasyon bağlantı isteği.
+/// IntegrationUser, IntegrationConnection (XML_URL) ve IntegrationProperties (Web_Servis_Kodu, Alan_Adı) oluşturur.
+/// </summary>
+public record ConnectTicimaxRequest(
+    Guid CompanyId,
+    Guid UserId,
+    Guid IntegrationId,
+    string XmlUrl,
+    string WebServisKodu,
+    string Site);
+
+/// <summary>
+/// Ticimax entegrasyon bağlantı sonucu.
+/// </summary>
+public record ConnectTicimaxResponse(
+    Guid IntegrationUserId,
+    Guid IntegrationConnectionId,
+    Guid WebServisKoduPropertyId,
+    Guid AlanAdiPropertyId);

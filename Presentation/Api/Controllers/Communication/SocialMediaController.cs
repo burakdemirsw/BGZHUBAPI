@@ -48,8 +48,7 @@ public class SocialMediaController : ControllerBase
     public async Task<ActionResult<ApiResponse<SocialMediaAccountResponse>>> CreateAccountAsync([FromBody] CreateSocialMediaAccountRequest request)
     {
         var data = await _socialMediaService.CreateAccountAsync(request);
-        var response = ApiResponse<SocialMediaAccountResponse>.Created(data);
-        return CreatedAtAction(nameof(GetAccountByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<SocialMediaAccountResponse>.Created(data));
     }
 
     [HttpPost("accounts/update/{id:guid}")]
@@ -95,8 +94,7 @@ public class SocialMediaController : ControllerBase
     public async Task<ActionResult<ApiResponse<SocialMediaAccountPropertyResponse>>> CreatePropertyAsync([FromBody] CreateSocialMediaAccountPropertyRequest request)
     {
         var data = await _socialMediaService.CreatePropertyAsync(request);
-        var response = ApiResponse<SocialMediaAccountPropertyResponse>.Created(data);
-        return CreatedAtAction(nameof(GetPropertyByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<SocialMediaAccountPropertyResponse>.Created(data));
     }
 
     [HttpPost("properties/update/{id:guid}")]
@@ -149,8 +147,7 @@ public class SocialMediaController : ControllerBase
     public async Task<ActionResult<ApiResponse<UserSocialMediaAccountResponse>>> CreateUserAccountAsync([FromBody] CreateUserSocialMediaAccountRequest request)
     {
         var data = await _socialMediaService.CreateUserAccountAsync(request);
-        var response = ApiResponse<UserSocialMediaAccountResponse>.Created(data);
-        return CreatedAtAction(nameof(GetUserAccountByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<UserSocialMediaAccountResponse>.Created(data));
     }
 
     [HttpPost("user-accounts/update/{id:guid}")]
