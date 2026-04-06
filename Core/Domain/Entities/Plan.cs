@@ -13,6 +13,7 @@ namespace Domain.Entities
         public string Description { get; set; } = string.Empty;
         public decimal PriceMonthly { get; set; }
         public decimal PriceYearly { get; set; }
+        public string CurrencyCode { get; set; } = "USD";
         public int MaxMessageCount { get; set; }
         public int MaxConnectedWebsites { get; set; }
         public int MaxUserCount { get; set; }

@@ -14,15 +14,80 @@ namespace Persistance.Concretes.Services
 {
     public class AiService : IAiService
     {
+        private readonly IAiKnowledgeTypeRepository _knowledgeTypeRepository;
         private readonly IAiKnowledgeRepository _knowledgeRepository;
         private readonly IAiMessageRepository _messageRepository;
 
         public AiService(
+            IAiKnowledgeTypeRepository knowledgeTypeRepository,
             IAiKnowledgeRepository knowledgeRepository,
             IAiMessageRepository messageRepository)
         {
+            _knowledgeTypeRepository = knowledgeTypeRepository;
             _knowledgeRepository = knowledgeRepository;
             _messageRepository = messageRepository;
+        }
+
+        // ══════════════════════════════════════
+        //  AI KNOWLEDGE TYPE
+        // ══════════════════════════════════════
+
+        public async Task<List<AiKnowledgeTypeResponse>> GetAllKnowledgeTypesAsync()
+        {
+            var items = await _knowledgeTypeRepository
+                .GetAll(tracking: false)
+                .OrderBy(t => t.Type)
+                .ToListAsync();
+            return items.Select(MapToKnowledgeTypeResponse).ToList();
+        }
+
+        public async Task<AiKnowledgeTypeResponse> GetKnowledgeTypeByIdAsync(Guid id)
+        {
+            var type = await _knowledgeTypeRepository.GetByIdAsync(id);
+            if (type is null)
+                throw AppErrors.AiKnowledgeTypeNotFound;
+            return MapToKnowledgeTypeResponse(type);
+        }
+
+        public async Task<AiKnowledgeTypeResponse> CreateKnowledgeTypeAsync(CreateAiKnowledgeTypeRequest request)
+        {
+            var type = new AiKnowledgeType
+            {
+                Id = Guid.NewGuid(),
+                Type = request.Type,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _knowledgeTypeRepository.AddAsync(type);
+            await _knowledgeTypeRepository.SaveChangesAsync();
+
+            return MapToKnowledgeTypeResponse(type);
+        }
+
+        public async Task UpdateKnowledgeTypeAsync(Guid id, UpdateAiKnowledgeTypeRequest request)
+        {
+            var type = await _knowledgeTypeRepository.GetByIdAsync(id);
+            if (type is null)
+                throw AppErrors.AiKnowledgeTypeNotFound;
+
+            type.Type = request.Type;
+            type.IsBlocked = request.IsBlocked;
+            type.UpdatedDate = DateTime.Now;
+
+            _knowledgeTypeRepository.Update(type);
+            await _knowledgeTypeRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteKnowledgeTypeAsync(Guid id)
+        {
+            var type = await _knowledgeTypeRepository.GetByIdAsync(id);
+            if (type is null)
+                throw AppErrors.AiKnowledgeTypeNotFound;
+
+            _knowledgeTypeRepository.Remove(type);
+            await _knowledgeTypeRepository.SaveChangesAsync();
         }
 
         // ══════════════════════════════════════
@@ -51,6 +116,9 @@ namespace Persistance.Concretes.Services
             };
 
             var items = await query
+                .Include(k => k.IntegrationUser)
+                    .ThenInclude(iu => iu!.Integration)
+                .Include(k => k.KnowledgeType)
                 .Skip((request.PageNumber - 1) * request.PageSize)
                 .Take(request.PageSize)
                 .Select(k => MapToKnowledgeResponse(k))
@@ -61,7 +129,13 @@ namespace Persistance.Concretes.Services
 
         public async Task<AiKnowledgeResponse> GetKnowledgeByIdAsync(Guid id)
         {
-            var knowledge = await _knowledgeRepository.GetByIdAsync(id);
+            var knowledge = await _knowledgeRepository
+                .GetWhere(k => k.Id == id, tracking: false)
+                .Include(k => k.IntegrationUser)
+                    .ThenInclude(iu => iu!.Integration)
+                .Include(k => k.KnowledgeType)
+                .FirstOrDefaultAsync();
+
             if (knowledge is null)
                 throw AppErrors.AiKnowledgeNotFound;
 
@@ -72,6 +146,9 @@ namespace Persistance.Concretes.Services
         {
             var items = await _knowledgeRepository
                 .GetWhere(k => k.AiAssistantId == assistantId, tracking: false)
+                .Include(k => k.IntegrationUser)
+                    .ThenInclude(iu => iu!.Integration)
+                .Include(k => k.KnowledgeType)
                 .ToListAsync();
             return items.Select(k => MapToKnowledgeResponse(k)).ToList();
         }
@@ -80,6 +157,9 @@ namespace Persistance.Concretes.Services
         {
             var items = await _knowledgeRepository
                 .GetWhere(k => k.CompanyId == companyId, tracking: false)
+                .Include(k => k.IntegrationUser)
+                    .ThenInclude(iu => iu!.Integration)
+                .Include(k => k.KnowledgeType)
                 .OrderByDescending(k => k.CreatedDate)
                 .ToListAsync();
             return items.Select(k => MapToKnowledgeResponse(k)).ToList();
@@ -93,8 +173,11 @@ namespace Persistance.Concretes.Services
                 CompanyId = request.CompanyId,
                 UserId = request.UserId,
                 AiAssistantId = request.AiAssistantId,
+                IntegrationUserId = request.IntegrationUserId,
+                AiKnowledgeTypeId = request.AiKnowledgeTypeId,
                 Prop = request.Prop,
                 Value = request.Value,
+                ShortDescription = request.ShortDescription,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
@@ -114,8 +197,11 @@ namespace Persistance.Concretes.Services
             knowledge.CompanyId = request.CompanyId;
             knowledge.UserId = request.UserId;
             knowledge.AiAssistantId = request.AiAssistantId;
+            knowledge.IntegrationUserId = request.IntegrationUserId;
+            knowledge.AiKnowledgeTypeId = request.AiKnowledgeTypeId;
             knowledge.Prop = request.Prop;
             knowledge.Value = request.Value;
+            knowledge.ShortDescription = request.ShortDescription;
             knowledge.UpdatedDate = DateTime.Now;
 
             _knowledgeRepository.Update(knowledge);
@@ -240,9 +326,25 @@ namespace Persistance.Concretes.Services
         //  MAPPING
         // ══════════════════════════════════════
 
+        private static AiKnowledgeTypeResponse MapToKnowledgeTypeResponse(AiKnowledgeType t) =>
+            new(t.Id, t.Type, t.IsBlocked, t.CreatedDate, t.UpdatedDate);
+
         private static AiKnowledgeResponse MapToKnowledgeResponse(AiKnowledge k)
         {
-            return new AiKnowledgeResponse(k.Id, k.CompanyId, k.UserId, k.AiAssistantId, k.Prop, k.Value, k.CreatedDate, k.UpdatedDate);
+            return new AiKnowledgeResponse(
+                k.Id,
+                k.CompanyId,
+                k.UserId,
+                k.AiAssistantId,
+                k.IntegrationUserId,
+                k.IntegrationUser?.Integration?.IntegrationDescription,
+                k.AiKnowledgeTypeId,
+                k.KnowledgeType?.Type,
+                k.Prop,
+                k.Value,
+                k.ShortDescription,
+                k.CreatedDate,
+                k.UpdatedDate);
         }
 
         private static AiMessageResponse MapToMessageResponse(AiMessage m)

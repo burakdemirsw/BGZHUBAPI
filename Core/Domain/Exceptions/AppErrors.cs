@@ -93,6 +93,9 @@ namespace Domain.Exceptions
         // ── AiKnowledge ──
         public static AppException AiKnowledgeNotFound => new("AI_002", "AI bilgisi bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── AiKnowledgeType ──
+        public static AppException AiKnowledgeTypeNotFound => new("AI_004", "AI bilgi tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── AiMessage ──
         public static AppException AiMessageNotFound => new("AI_003", "AI mesajı bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -214,6 +217,14 @@ namespace Domain.Exceptions
         // ── Subscription ──
         public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException SubscriptionAlreadyActive => new("SUBSCRIPTION_002", "Şirketin zaten aktif bir aboneliği var.", (int)HttpStatusCode.Conflict);
+        public static AppException SubscriptionInactive => new("SUBSCRIPTION_003", "Mevcut abonelik aktif değil veya iptal edilmiş.", (int)HttpStatusCode.BadRequest);
+        public static AppException SubscriptionStartDateRequired => new("SUBSCRIPTION_004", "Başlangıç tarihi zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException SubscriptionEndDateInvalid => new("SUBSCRIPTION_005", "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException SubscriptionTotalLimitInvalid => new("SUBSCRIPTION_006", "Toplam mesaj limiti sıfırdan büyük olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException SubscriptionUsedCountInvalid => new("SUBSCRIPTION_007", "Kullanılan mesaj sayısı negatif olamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException SubscriptionRemainCountInvalid => new("SUBSCRIPTION_008", "Kalan mesaj sayısı negatif olamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException SubscriptionSamePlanNotAllowed => new("SUBSCRIPTION_009", "Zaten bu plana abonesiniz. Farklı bir plan seçiniz.", (int)HttpStatusCode.Conflict);
+        public static AppException SubscriptionStarterPlanOnlyOnce => new("SUBSCRIPTION_010", "Starter plan bir deneme paketidir ve yalnızca bir kez abone olunabilir.", (int)HttpStatusCode.Conflict);
 
         // ── SubscriptionPayment ──
         public static AppException SubscriptionPaymentNotFound => new("SUBSCRIPTION_PAYMENT_001", "Abonelik ödemesi bulunamadı.", (int)HttpStatusCode.NotFound);

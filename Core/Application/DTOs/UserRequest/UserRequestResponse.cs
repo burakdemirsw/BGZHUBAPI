@@ -13,6 +13,7 @@ public record UserRequestResponse(
     string Subject,
     string Description,
     DateTime? ClosedDate,
+    bool IsClosed,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate,

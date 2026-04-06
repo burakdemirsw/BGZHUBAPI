@@ -19,6 +19,8 @@ namespace Application.DTOs.Company
         string? CityName,
         Guid? DistrictId,
         string? DistrictName,
+        Guid? NeighbourhoodId,
+        string? NeighbourhoodName,
         string? Address,
         string? PostalCode,
         bool IsBlocked,
@@ -42,6 +44,8 @@ namespace Application.DTOs.Company
         string? CityName,
         Guid? DistrictId,
         string? DistrictName,
+        Guid? NeighbourhoodId,
+        string? NeighbourhoodName,
         string? Address,
         string? PostalCode,
         bool IsBlocked);
@@ -68,6 +72,7 @@ namespace Application.DTOs.Company
         Guid? CountryId,
         Guid? CityId,
         Guid? DistrictId,
+        Guid? NeighbourhoodId,
         string? Address,
         string? PostalCode);
 
@@ -84,6 +89,7 @@ namespace Application.DTOs.Company
         Guid? CountryId,
         Guid? CityId,
         Guid? DistrictId,
+        Guid? NeighbourhoodId,
         string? Address,
         string? PostalCode,
         bool IsBlocked);

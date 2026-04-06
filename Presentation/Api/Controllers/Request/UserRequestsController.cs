@@ -1,10 +1,13 @@
+using System.Security.Claims;
 using Application.DTOs.UserRequest;
 using Application.DTOs.UserRequestMessage;
 using Application.DTOs.Common;
 using Api.Common.Models;
+using Application.Repositories;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
@@ -14,10 +17,12 @@ namespace Api.Controllers;
 public class UserRequestsController : ControllerBase
 {
     private readonly IUserRequestService _userRequestService;
+    private readonly IRoleUserRepository _roleUserRepository;
 
-    public UserRequestsController(IUserRequestService userRequestService)
+    public UserRequestsController(IUserRequestService userRequestService, IRoleUserRepository roleUserRepository)
     {
         _userRequestService = userRequestService;
+        _roleUserRepository = roleUserRepository;
     }
 
     /// <summary>
@@ -115,6 +120,23 @@ public class UserRequestsController : ControllerBase
     }
 
     // ══════════════════════════════════════════════════════════════════════
+    // Admin İşlemleri
+    // ══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Tüm şirketlerin taleplerini sayfalanmış olarak getirir. Sadece Admin rolüne sahip kullanıcılar erişebilir.
+    /// </summary>
+    [HttpPost("admin-paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<UserRequestResponse>>>> GetAllPaged([FromBody] AdminPaginationRequest request)
+    {
+        if (!await IsCurrentUserAdminAsync())
+            return StatusCode(403, ApiResponse<object>.Fail("Bu işlemi yapmak için Admin rolü gereklidir.", 403));
+
+        var data = await _userRequestService.GetAllPagedAsync(request);
+        return Ok(ApiResponse<PagedResult<UserRequestResponse>>.Success(data));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
     // UserRequestMessage İşlemleri
     // ══════════════════════════════════════════════════════════════════════
 
@@ -136,5 +158,31 @@ public class UserRequestsController : ControllerBase
     {
         var data = await _userRequestService.AddMessageAsync(request);
         return Ok(ApiResponse<UserRequestMessageResponse>.Created(data));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Private Helpers
+    // ══════════════════════════════════════════════════════════════════════
+
+    private Guid GetUserIdFromClaims()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value
+            ?? User.FindFirst("userId")?.Value;
+
+        if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
+            throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
+
+        return userId;
+    }
+
+    private async Task<bool> IsCurrentUserAdminAsync()
+    {
+        var userId = GetUserIdFromClaims();
+
+        return await _roleUserRepository
+            .GetWhere(ru => ru.UserId == userId, tracking: false)
+            .Include(ru => ru.Role)
+            .AnyAsync(ru => ru.Role.RoleDescription.ToLower() == "admin");
     }
 }

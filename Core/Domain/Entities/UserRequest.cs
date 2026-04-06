@@ -15,6 +15,7 @@ namespace Domain.Entities
         public string Subject { get; set; }
         public string Description { get; set; }
         public DateTime? ClosedDate { get; set; }
+        public bool IsClosed { get; set; }
         public bool IsBlocked { get; set; }
 
         public virtual User User { get; set; }

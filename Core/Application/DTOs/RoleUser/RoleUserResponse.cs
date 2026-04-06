@@ -6,5 +6,6 @@ public record RoleUserResponse(
     Guid Id,
     Guid RoleId,
     Guid UserId,
+    string RoleDescription,
     DateTime CreatedDate,
     DateTime UpdatedDate);

@@ -68,6 +68,17 @@ namespace Api.Controllers.Dashboard
             return Ok(ApiResponse<DailyAiRepliesResponse>.Success(data));
         }
 
+        /// <summary>
+        /// Şirkete ait aktif abonelik bilgisini döner.
+        /// </summary>
+        [HttpGet("{companyId:guid}/subscription-summary")]
+        public async Task<ActionResult<ApiResponse<SubscriptionSummaryResponse>>> GetSubscriptionSummary(Guid companyId)
+        {
+            await ValidateCompanyAccessAsync(companyId);
+            var data = await _dashboardService.GetSubscriptionSummaryAsync(companyId);
+            return Ok(ApiResponse<SubscriptionSummaryResponse>.Success(data));
+        }
+
         // ══════════════════════════════════════════════════════════════════════════════
         // PRIVATE HELPER METHODS
         // ══════════════════════════════════════════════════════════════════════════════

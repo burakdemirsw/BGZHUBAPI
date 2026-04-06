@@ -45,6 +45,18 @@ namespace Api.Controllers.Subscription
             return Ok(ApiResponse<SubscriptionResponse>.Success(data));
         }
 
+        /// <summary>
+        /// Firma'nın aktif aboneliğini; plan bilgisi, mesaj sayaçları,
+        /// kullanım yüzdesi, kalan gün, ödeme geçmişi ve dönemsel kullanım
+        /// istatistikleriyle birlikte döner.
+        /// </summary>
+        [HttpGet("company/{companyId:guid}/detail")]
+        public async Task<ActionResult<ApiResponse<CompanySubscriptionDetailResponse>>> GetCompanyDetail(Guid companyId)
+        {
+            var data = await _service.GetCompanySubscriptionDetailAsync(companyId);
+            return Ok(ApiResponse<CompanySubscriptionDetailResponse>.Success(data));
+        }
+
         [HttpPost]
         public async Task<ActionResult<ApiResponse<SubscriptionResponse>>> Create([FromBody] CreateSubscriptionRequest request)
         {
@@ -72,6 +84,29 @@ namespace Api.Controllers.Subscription
         {
             await _service.DeleteAsync(id);
             return Ok(ApiResponse<object>.NoContent("Abonelik başarıyla silindi."));
+        }
+
+        /// <summary>
+        /// Abonelik değiştirir. Mevcut abonelikteki kalan mesaj hakkı yeni aboneliğe aktarılır.
+        /// </summary>
+        [HttpPost("change-subscription")]
+        public async Task<ActionResult<ApiResponse<SubscriptionResponse>>> ChangeSubscription([FromBody] ChangeSubscriptionRequest request)
+        {
+            var data = await _service.ChangeSubscriptionAsync(request);
+            return Ok(ApiResponse<SubscriptionResponse>.Created(data));
+        }
+
+        /// <summary>
+        /// Firmanın aktif aboneliğini yeni plana geçirir.
+        /// Kalan mesaj hakkı yeni aboneliğe aktarılır.
+        /// </summary>
+        [HttpPost("company/{companyId:guid}/change-subscription")]
+        public async Task<ActionResult<ApiResponse<SubscriptionResponse>>> ChangeSubscriptionByCompany(
+            Guid companyId,
+            [FromQuery] Guid newPlanId)
+        {
+            var data = await _service.ChangeSubscriptionAsync(new ChangeSubscriptionRequest(companyId, newPlanId));
+            return Ok(ApiResponse<SubscriptionResponse>.Created(data));
         }
     }
 }

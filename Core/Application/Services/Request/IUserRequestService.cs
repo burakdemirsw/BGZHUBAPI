@@ -13,6 +13,7 @@ namespace Application.Services
     public interface IUserRequestService
     {
         Task<PagedResult<UserRequestResponse>> GetPagedAsync(PaginationRequest request);
+        Task<PagedResult<UserRequestResponse>> GetAllPagedAsync(AdminPaginationRequest request);
         Task<UserRequestResponse> GetByIdAsync(Guid id);
         Task<List<UserRequestResponse>> GetByUserIdAsync(Guid userId);
         Task<List<UserRequestResponse>> GetByAssignedUserIdAsync(Guid assignedUserId);

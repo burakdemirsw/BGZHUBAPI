@@ -20,6 +20,46 @@ public class AiController : ControllerBase
     }
 
     // ══════════════════════════════════════
+    //  AI KNOWLEDGE TYPE
+    // ══════════════════════════════════════
+
+    [HttpGet("knowledge-types")]
+    public async Task<ActionResult<ApiResponse<List<AiKnowledgeTypeResponse>>>> GetAllKnowledgeTypesAsync()
+    {
+        var data = await _aiService.GetAllKnowledgeTypesAsync();
+        return Ok(ApiResponse<List<AiKnowledgeTypeResponse>>.Success(data));
+    }
+
+    [HttpGet("knowledge-types/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<AiKnowledgeTypeResponse>>> GetKnowledgeTypeByIdAsync(Guid id)
+    {
+        var data = await _aiService.GetKnowledgeTypeByIdAsync(id);
+        return Ok(ApiResponse<AiKnowledgeTypeResponse>.Success(data));
+    }
+
+    [HttpPost("knowledge-types")]
+    public async Task<ActionResult<ApiResponse<AiKnowledgeTypeResponse>>> CreateKnowledgeTypeAsync([FromBody] CreateAiKnowledgeTypeRequest request)
+    {
+        var data = await _aiService.CreateKnowledgeTypeAsync(request);
+        var response = ApiResponse<AiKnowledgeTypeResponse>.Created(data);
+        return CreatedAtAction(nameof(GetKnowledgeTypeByIdAsync), new { id = data.Id }, response);
+    }
+
+    [HttpPost("update/knowledge-types/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> UpdateKnowledgeTypeAsync(Guid id, [FromBody] UpdateAiKnowledgeTypeRequest request)
+    {
+        await _aiService.UpdateKnowledgeTypeAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Bilgi tipi başarıyla güncellendi."));
+    }
+
+    [HttpPost("delete/knowledge-types/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteKnowledgeTypeAsync(Guid id)
+    {
+        await _aiService.DeleteKnowledgeTypeAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Bilgi tipi başarıyla silindi."));
+    }
+
+    // ══════════════════════════════════════
     //  AI KNOWLEDGE
     // ══════════════════════════════════════
 

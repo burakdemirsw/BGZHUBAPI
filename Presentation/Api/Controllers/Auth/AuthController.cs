@@ -196,6 +196,9 @@ public class AuthController : ControllerBase
             plan.MaxUserCount,
             plan.MaxConnectedSocialMediaAccountCount,
             subscription.StartDate,
-            subscription.EndDate);
+            subscription.EndDate,
+            subscription.TotalMessageLimit,
+            subscription.UsedMessageCount,
+            subscription.RemainMessageCount);
     }
 }

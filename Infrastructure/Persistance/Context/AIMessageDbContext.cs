@@ -49,6 +49,7 @@ namespace Persistance.Context
         public DbSet<Message> Messages { get; set; }
         public DbSet<AiAssistant> AiAssistants { get; set; }
         public DbSet<AiKnowledge> AiKnowledge { get; set; }
+        public DbSet<AiKnowledgeType> AiKnowledgeTypes { get; set; }
         public DbSet<AiMessage> AiMessages { get; set; }
         public DbSet<AiModel> AiModels { get; set; }
         public DbSet<AiProvider> AiProviders { get; set; }
@@ -963,8 +964,11 @@ namespace Persistance.Context
                 entity.Property(k => k.CompanyId).IsRequired();
                 entity.Property(k => k.UserId).IsRequired();
                 entity.Property(k => k.AiAssistantId).IsRequired();
+                entity.Property(k => k.IntegrationUserId);
+                entity.Property(k => k.AiKnowledgeTypeId);
                 entity.Property(k => k.Prop).IsRequired();
                 entity.Property(k => k.Value).IsRequired();
+                entity.Property(k => k.ShortDescription).HasMaxLength(500);
                 entity.Property(k => k.CreatedDate).IsRequired();
                 entity.Property(k => k.UpdatedDate).IsRequired();
 
@@ -983,11 +987,43 @@ namespace Persistance.Context
                     .HasForeignKey(k => k.AiAssistantId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(k => k.IntegrationUser)
+                    .WithMany()
+                    .HasForeignKey(k => k.IntegrationUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(k => k.KnowledgeType)
+                    .WithMany()
+                    .HasForeignKey(k => k.AiKnowledgeTypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(k => k.CompanyId)
                     .HasDatabaseName("idx_AiKnowledge_CompanyId");
 
                 entity.HasIndex(k => k.AiAssistantId)
                     .HasDatabaseName("idx_AiKnowledge_AiAssistantId");
+
+                entity.HasIndex(k => k.IntegrationUserId)
+                    .HasDatabaseName("idx_AiKnowledge_IntegrationUserId");
+
+                entity.HasIndex(k => k.AiKnowledgeTypeId)
+                    .HasDatabaseName("idx_AiKnowledge_AiKnowledgeTypeId");
+            });
+
+            // AiKnowledgeType configuration
+            modelBuilder.Entity<AiKnowledgeType>(entity =>
+            {
+                entity.ToTable("AiKnowledgeTypes");
+                entity.HasKey(t => t.Id);
+
+                entity.Property(t => t.Type).IsRequired().HasMaxLength(50);
+                entity.Property(t => t.IsBlocked).IsRequired();
+                entity.Property(t => t.CreatedDate).IsRequired();
+                entity.Property(t => t.UpdatedDate).IsRequired();
+
+                entity.HasIndex(t => t.Type)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_AiKnowledgeTypes_Type");
             });
 
             // AiModel configuration
@@ -1844,6 +1880,7 @@ namespace Persistance.Context
                 entity.Property(e => e.LogoUrl).HasMaxLength(500);
                 entity.Property(e => e.Address).HasMaxLength(500);
                 entity.Property(e => e.PostalCode).HasMaxLength(20);
+                entity.Property(e => e.NeighbourhoodId).HasColumnName("NeighborhoodId");
 
                 entity.HasOne(e => e.Country)
                     .WithMany()
@@ -1860,8 +1897,14 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.DistrictId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(e => e.Neighbourhood)
+                    .WithMany()
+                    .HasForeignKey(e => e.NeighbourhoodId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(e => e.Name).HasDatabaseName("idx_Companies_Name");
                 entity.HasIndex(e => e.TaxNumber).HasDatabaseName("idx_Companies_TaxNumber");
+                entity.HasIndex(e => e.NeighbourhoodId).HasDatabaseName("idx_Companies_NeighbourhoodId");
             });
 
             // ==============================================================================
@@ -2324,11 +2367,7 @@ namespace Persistance.Context
                 entity.Property(e => e.SubscriptionId).IsRequired();
                 entity.Property(e => e.PeriodStart).IsRequired();
                 entity.Property(e => e.PeriodEnd).IsRequired();
-                entity.Property(e => e.UsedChatCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.UsedMarketplaceReplyCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.UsedChannelCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.UsedUserCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.UsedProductCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.UsedMessage).IsRequired().HasDefaultValue(0);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 

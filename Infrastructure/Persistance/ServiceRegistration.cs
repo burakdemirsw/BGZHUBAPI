@@ -107,6 +107,7 @@ namespace Persistance
             services.AddScoped<IAiAssistantRepository, AiAssistantRepository>();
             services.AddScoped<IAiAssistantService, AiAssistantService>();
             services.AddScoped<IAiKnowledgeRepository, AiKnowledgeRepository>();
+            services.AddScoped<IAiKnowledgeTypeRepository, AiKnowledgeTypeRepository>();
             services.AddScoped<IAiMessageRepository, AiMessageRepository>();
             services.AddScoped<IAiMessageService, AiMessageService>();
             services.AddScoped<IAiService, AiService>();

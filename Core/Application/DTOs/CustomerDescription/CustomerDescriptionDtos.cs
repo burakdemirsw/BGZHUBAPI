@@ -9,6 +9,8 @@ public record CustomerDescriptionResponse(
     string FirstName,
     string? LastName,
     string? Description,
+    string? TaxNumber,
+    string? IdentityNumber,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
@@ -17,11 +19,15 @@ public record CreateCustomerDescriptionRequest(
     string LangCode,
     string FirstName,
     string? LastName,
-    string? Description);
+    string? Description,
+    string? TaxNumber,
+    string? IdentityNumber);
 
 public record UpdateCustomerDescriptionRequest(
     Guid CustomerId,
     string LangCode,
     string FirstName,
     string? LastName,
-    string? Description);
+    string? Description,
+    string? TaxNumber,
+    string? IdentityNumber);

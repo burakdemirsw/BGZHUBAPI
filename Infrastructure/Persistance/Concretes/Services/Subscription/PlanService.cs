@@ -84,6 +84,7 @@ namespace Persistance.Concretes.Services.Subscription
                 Description = request.Description,
                 PriceMonthly = request.PriceMonthly,
                 PriceYearly = request.PriceYearly,
+                CurrencyCode = request.CurrencyCode,
                 MaxMessageCount = request.MaxMessageCount,
                 MaxConnectedWebsites = request.MaxConnectedWebsites,
                 MaxUserCount = request.MaxUserCount,
@@ -110,6 +111,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.Description = request.Description;
             entity.PriceMonthly = request.PriceMonthly;
             entity.PriceYearly = request.PriceYearly;
+            entity.CurrencyCode = request.CurrencyCode;
             entity.MaxMessageCount = request.MaxMessageCount;
             entity.MaxConnectedWebsites = request.MaxConnectedWebsites;
             entity.MaxUserCount = request.MaxUserCount;
@@ -138,6 +140,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.Description,
             entity.PriceMonthly,
             entity.PriceYearly,
+            entity.CurrencyCode,
             entity.MaxMessageCount,
             entity.MaxConnectedWebsites,
             entity.MaxUserCount,

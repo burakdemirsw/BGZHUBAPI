@@ -11,6 +11,8 @@ public record PromptResponse(
     bool IsFirst,
     Guid? UserId,
     Guid? CompanyId,
+    Guid? IntegrationId,
+    string? IntegrationDescription,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
@@ -21,7 +23,8 @@ public record CreatePromptRequest(
     int Order,
     bool IsFirst,
     Guid? UserId,
-    Guid? CompanyId);
+    Guid? CompanyId,
+    Guid? IntegrationId);
 
 public record UpdatePromptRequest(
     Guid? PromtTypeId,
@@ -30,4 +33,5 @@ public record UpdatePromptRequest(
     int Order,
     bool IsFirst,
     Guid? UserId,
-    Guid? CompanyId);
+    Guid? CompanyId,
+    Guid? IntegrationId);

@@ -84,11 +84,7 @@ namespace Persistance.Concretes.Services.Subscription
                 SubscriptionId = request.SubscriptionId,
                 PeriodStart = request.PeriodStart,
                 PeriodEnd = request.PeriodEnd,
-                UsedChatCount = 0,
-                UsedMarketplaceReplyCount = 0,
-                UsedChannelCount = 0,
-                UsedUserCount = 0,
-                UsedProductCount = 0,
+                UsedMessage = 0,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
@@ -105,11 +101,7 @@ namespace Persistance.Concretes.Services.Subscription
             if (entity is null)
                 throw AppErrors.SubscriptionUsageNotFound;
 
-            entity.UsedChatCount = request.UsedChatCount;
-            entity.UsedMarketplaceReplyCount = request.UsedMarketplaceReplyCount;
-            entity.UsedChannelCount = request.UsedChannelCount;
-            entity.UsedUserCount = request.UsedUserCount;
-            entity.UsedProductCount = request.UsedProductCount;
+            entity.UsedMessage = request.UsedMessage;
             entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
@@ -133,11 +125,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.SubscriptionId,
             entity.PeriodStart,
             entity.PeriodEnd,
-            entity.UsedChatCount,
-            entity.UsedMarketplaceReplyCount,
-            entity.UsedChannelCount,
-            entity.UsedUserCount,
-            entity.UsedProductCount,
+            entity.UsedMessage,
             entity.CreatedDate,
             entity.UpdatedDate);
     }

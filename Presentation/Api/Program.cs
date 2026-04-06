@@ -52,6 +52,12 @@ builder.Services.AddPersistanceServices(connectionString);
 builder.Services.Configure<Persistance.Concretes.Services.CloudinarySettings>(
     builder.Configuration.GetSection("Cloudinary"));
 
+// Instagram Graph API service
+builder.Services.AddHttpClient<Persistance.Concretes.Services.Instagram.InstagramService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
 // Auth services
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();

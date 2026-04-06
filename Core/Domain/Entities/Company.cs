@@ -22,6 +22,7 @@ namespace Domain.Entities
         public Guid? CountryId { get; set; }
         public Guid? CityId { get; set; }
         public Guid? DistrictId { get; set; }
+        public Guid? NeighbourhoodId { get; set; }
         public string? Address { get; set; }
         public string? PostalCode { get; set; }
 
@@ -31,6 +32,7 @@ namespace Domain.Entities
         public virtual Country? Country { get; set; }
         public virtual City? City { get; set; }
         public virtual District? District { get; set; }
+        public virtual Neighbourhood? Neighbourhood { get; set; }
         public virtual ICollection<IntegrationUser> IntegrationUsers { get; set; } = [];
         public virtual ICollection<IntegrationProperty> IntegrationProperties { get; set; } = [];
         public virtual ICollection<IntegrationConnection> IntegrationConnections { get; set; } = [];

@@ -45,3 +45,17 @@ public record DailyAiReplyItem(
 public record DailyAiRepliesResponse(
     int Days,
     List<DailyAiReplyItem> Items);
+
+// ══════════════════════════════════════
+//  Endpoint 5: Abonelik Özet Bilgisi
+// ══════════════════════════════════════
+
+public record SubscriptionSummaryResponse(
+    Guid? SubscriptionId,
+    string? PlanName,
+    DateTime? StartDate,
+    DateTime? EndDate,
+    bool IsActive,
+    int TotalMessageLimit,
+    int UsedMessageCount,
+    int RemainMessageCount);

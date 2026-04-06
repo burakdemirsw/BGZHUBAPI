@@ -60,11 +60,15 @@ namespace Persistance.Concretes.Services
 
         public async Task<RequestPriorityResponse> CreateAsync(CreateRequestPriorityRequest request)
         {
+            if (request.IsDefault)
+                await ClearExistingDefaultAsync();
+
             var priority = new RequestPriority
             {
                 Id = Guid.NewGuid(),
                 Name = request.Name,
                 Description = request.Description,
+                IsDefault = request.IsDefault,
                 IsBlocked = false,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -82,8 +86,12 @@ namespace Persistance.Concretes.Services
             if (priority is null)
                 throw AppErrors.RequestPriorityNotFound;
 
+            if (request.IsDefault)
+                await ClearExistingDefaultAsync(id);
+
             priority.Name = request.Name;
             priority.Description = request.Description;
+            priority.IsDefault = request.IsDefault;
             priority.IsBlocked = request.IsBlocked;
             priority.UpdatedDate = DateTime.Now;
 
@@ -101,10 +109,30 @@ namespace Persistance.Concretes.Services
             await _requestPriorityRepository.SaveChangesAsync();
         }
 
+        /// <summary>
+        /// Mevcut varsayılan önceliği kaldırır (tek varsayılan kuralı).
+        /// </summary>
+        private async Task ClearExistingDefaultAsync(Guid? excludeId = null)
+        {
+            var currentDefaults = await _requestPriorityRepository
+                .GetWhere(p => p.IsDefault && (excludeId == null || p.Id != excludeId), tracking: true)
+                .ToListAsync();
+
+            foreach (var item in currentDefaults)
+            {
+                item.IsDefault = false;
+                item.UpdatedDate = DateTime.Now;
+                _requestPriorityRepository.Update(item);
+            }
+
+            if (currentDefaults.Count > 0)
+                await _requestPriorityRepository.SaveChangesAsync();
+        }
+
         private static RequestPriorityResponse MapToResponse(RequestPriority p)
         {
             return new RequestPriorityResponse(
-                p.Id, p.Name, p.Description, p.IsBlocked, p.CreatedDate, p.UpdatedDate);
+                p.Id, p.Name, p.Description, p.IsDefault, p.IsBlocked, p.CreatedDate, p.UpdatedDate);
         }
     }
 }

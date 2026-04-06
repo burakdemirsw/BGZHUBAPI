@@ -15,6 +15,16 @@ public record PaginationRequest(
     bool SortDescending = false);
 
 /// <summary>
+/// Şirket bağımsız sayfalama için istek parametreleri (Admin kullanımı).
+/// </summary>
+public record AdminPaginationRequest(
+    int PageNumber = 1,
+    int PageSize = 20,
+    string? SearchTerm = null,
+    string? SortBy = null,
+    bool SortDescending = false);
+
+/// <summary>
 /// Sayfalanmış sonuç wrapper'ı.
 /// </summary>
 public record PagedResult<T>(

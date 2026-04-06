@@ -61,6 +61,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         private readonly ITicimaxProductService _ticimaxProductService;
         private readonly IPromptAiAssistantRepository _promptAiAssistantRepository;
         private readonly IAiKnowledgeRepository _aiKnowledgeRepository;
+        private readonly ISubscriptionRepository _subscriptionRepository;
 
         private const int MaxChatHistory = 100000;
         private const int MaxToolCalls = 5;
@@ -111,7 +112,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             ILocationCacheService locationCacheService,
             ITicimaxProductService ticimaxProductService,
             IPromptAiAssistantRepository promptAiAssistantRepository,
-            IAiKnowledgeRepository aiKnowledgeRepository
+            IAiKnowledgeRepository aiKnowledgeRepository,
+            ISubscriptionRepository subscriptionRepository
             )
         {
             _promptRepository = promptRepository;
@@ -145,34 +147,29 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _ticimaxProductService = ticimaxProductService;
             _promptAiAssistantRepository = promptAiAssistantRepository;
             _aiKnowledgeRepository = aiKnowledgeRepository;
+            _subscriptionRepository = subscriptionRepository;
         }
 
         /// <summary>
-        /// PromptAiAssistants tablosu üzerinden promptları PromptAiAssistants.Order'a göre getirir.
-        /// AssistantId varsa ilgili assistant'ın promptları, yoksa companyId'ye ait tüm promptlar döner.
+        /// Promptları IntegrationId bazında getirir ve Order'a göre sıralar.
+        /// IntegrationId varsa ilgili entegrasyonun promptları, yoksa companyId'ye ait tüm promptlar döner.
         /// Ayrıca companyId bazında AiKnowledge verilerini alıp instructions'a ekler.
         /// </summary>
-        private async Task<List<Prompt>> GetPromptsForAssistantAsync(Guid companyId, Guid? assistantId)
+        private async Task<List<Prompt>> GetPromptsForIntegrationAsync(Guid companyId, Guid? integrationId, Guid? integrationUserId)
         {
-            var query = _promptAiAssistantRepository
-                .GetWhere(pa => pa.Prompt.CompanyId == companyId, tracking: false);
+            var query = _promptRepository
+                .GetWhere(p => p.CompanyId == companyId, tracking: false);
 
-            if (assistantId.HasValue)
-                query = query.Where(pa => pa.AiAssistantId == assistantId.Value);
+            if (integrationId.HasValue)
+                query = query.Where(p => p.IntegrationId == integrationId.Value);
 
-            var promptAssistants = await query
-                .Include(pa => pa.Prompt)
-                .OrderBy(pa => pa.Order)
+            var prompts = await query
+                .OrderBy(p => p.Order)
                 .ToListAsync();
 
-            var prompts = promptAssistants.Select(pa => pa.Prompt).ToList();
-
-            // AiKnowledge verilerini companyId bazında al (assistantId varsa filtrele)
+            // AiKnowledge verilerini companyId ve integrationUserId bazında al
             var knowledgeQuery = _aiKnowledgeRepository
-                .GetWhere(k => k.CompanyId == companyId, tracking: false);
-
-            if (assistantId.HasValue)
-                knowledgeQuery = knowledgeQuery.Where(k => k.AiAssistantId == assistantId.Value);
+                .GetWhere(k => k.CompanyId == companyId && k.IntegrationUserId == integrationUserId, tracking: false);
 
             var knowledgeItems = await knowledgeQuery.ToListAsync();
 
@@ -203,21 +200,34 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     return validationResult.Response!;
                 }
 
-                // 2. Promptları al (AssistantId varsa PromptAiAssistants üzerinden, yoksa companyId'ye göre)
-                var prompts = await GetPromptsForAssistantAsync(request.CompanyId, request.AssistantId);
+                // 2. Conversation üzerinden IntegrationId ve IntegrationDescription'ı çöz
+                var conversation = await _conversationRepository
+                    .GetWhere(c => c.Id == request.ConversationId, tracking: false)
+                    .Include(c => c.UserIntegrationUserSocialMediaAccount)
+                        .ThenInclude(u => u!.IntegrationUser)
+                            .ThenInclude(iu => iu!.Integration)
+                    .FirstOrDefaultAsync();
 
-                // 3. Chat geçmişini al (Messages + AiMessages + ConversationNotes birleşik)
+                var integrationUser = conversation?.UserIntegrationUserSocialMediaAccount?.IntegrationUser;
+                Guid? integrationId = integrationUser?.IntegrationId;
+                Guid? integrationUserId = integrationUser?.Id;
+                string? integrationDescription = integrationUser?.Integration?.IntegrationDescription;
+
+                // 3. Promptları al (IntegrationId varsa filtrele, yoksa companyId'ye göre tümünü getir)
+                var prompts = await GetPromptsForIntegrationAsync(request.CompanyId, integrationId, integrationUserId);
+
+                // 4. Chat geçmişini al (Messages + AiMessages + ConversationNotes birleşik)
                 var chatHistory = await _chatHistoryService.GetChatHistoryAsync(request.ConversationId, MaxChatHistory);
-        // 4. Son kullanıcı mesajının ID'sini al
+                 // 5. Son kullanıcı mesajının ID'sini al
                 var userMessageId = chatHistory
                     .LastOrDefault(h => h.ItemType == ChatHistoryItemType.Message && h.Source?.ToLowerInvariant() == nameof(AiMessageSource.user))
                     ?.Id;
-        
-                // 5. OpenAI input'unu hazırla (instructions ayrı, input listesi)
+
+                // 6. OpenAI input'unu hazırla (instructions ayrı, input listesi)
                 var (instructions, openAiInput) = _openAiClientService.BuildOpenAiMessages(prompts, chatHistory, request.Message, request.File, request.FileType);
 
-                // 6. OpenAI'a gönder (tool call desteği ile)
-                var toolDefinitions = AiToolDefinitions.GetAll();
+                // 7. OpenAI'a gönder (integration tipine göre uygun toollar ile)
+                var toolDefinitions = AiToolDefinitions.GetByIntegration(integrationDescription);
                 var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, request.AssistantId);
                 var openAiResult = await _openAiClientService.SendChatCompletionAsync(instructions, openAiInput, toolDefinitions, logContext);
 
@@ -238,7 +248,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                         ? openAiResult.ToolCalls.Take(MaxToolCalls).ToList()
                         : openAiResult.ToolCalls;
 
-                    _logger.LogInformation("Tool call tespit edildi: {Count} adet (limit: {Max})", openAiResult.ToolCalls.Count, MaxToolCalls);
+                    //_logger.LogInformation("Tool call tespit edildi: {Count} adet (limit: {Max})", openAiResult.ToolCalls.Count, MaxToolCalls);
 
                     // Her tool call için function_call + function_call_output input'a eklenir
 
@@ -295,8 +305,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                             Output = toolResult
                         });
 
-                        _logger.LogInformation("Tool call işlendi ve kaydedildi: {ToolName}, CallId={CallId}",
-                            toolCall.Function?.Name, toolCall.Id);
+                        //_logger.LogInformation("Tool call işlendi ve kaydedildi: {ToolName}, CallId={CallId}",
+                        //    toolCall.Function?.Name, toolCall.Id);
                     }
 
                     // OpenAI'a tekrar gönder (tool sonuçları ile)
@@ -342,6 +352,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     }
                 }
 
+              
+
                 // 10. AI yanıtını Messages tablosuna kaydet (resim URL'leri temizlenmiş metin)
                 var assistantMessage = await _messageService.CreateAsync(new CreateMessageRequest(
                     ConversationId: request.ConversationId,
@@ -385,7 +397,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
 
                 _logger.LogInformation("AI Chat tamamlandı: ConversationId={ConversationId}, InputTokens={InputTokens}, OutputTokens={OutputTokens}",
                     request.ConversationId, totalInputTokens, totalOutputTokens);
-
+                // 12. Aktif aboneliğin mesaj sayaçlarını güncelle
+                await IncrementSubscriptionUsageAsync(request.CompanyId);
                 return new AiChatResponse(
                     true,
                     finalResponse,
@@ -806,7 +819,9 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 LangCode: "tr",
                 FirstName: args.FirstName,
                 LastName: args.LastName,
-                Description: null));
+                Description: null,
+                TaxNumber: null,
+                IdentityNumber: null));
 
             _logger.LogInformation("CustomerDescription oluşturuldu: Id={Id}, CustomerId={CustomerId}", descResult.Id, customerId);
             return JsonSerializer.Serialize(new ToolResultWithId(true, "Müşteri ad-soyad bilgisi başarıyla kaydedildi.", descResult.Id), JsonOptions);
@@ -1607,6 +1622,25 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         }
 
         /// <summary>
+        /// Firmanın aktif aboneliğindeki UsedMessageCount'u artırır, RemainMessageCount'u azaltır.
+        /// Aktif abonelik bulunamazsa sessizce atlar.
+        /// </summary>
+        private async Task IncrementSubscriptionUsageAsync(Guid companyId)
+        {
+            var subscription = await _subscriptionRepository
+                .GetWhere(s => s.CompanyId == companyId && s.IsActive && !s.IsCancelled, tracking: true)
+                .FirstOrDefaultAsync();
+
+            if (subscription is null)
+                return;
+
+            subscription.UsedMessageCount++;
+            subscription.RemainMessageCount = Math.Max(0, subscription.RemainMessageCount - 1);
+            _subscriptionRepository.Update(subscription);
+            await _subscriptionRepository.SaveChangesAsync();
+        }
+
+        /// <summary>
         /// Conversation'dan gelen integrationUserId öncelikli, bulunamazsa companyId'ye göre ilk aktif kullanıcıyı döner.
         /// </summary>
         private async Task<Guid?> ResolveIntegrationUserIdAsync(Guid companyId, Guid? integrationUserId)
@@ -1828,7 +1862,9 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                             LangCode: "tr",
                             FirstName: firstName,
                             LastName: lastName,
-                            Description: existingTr.Description));
+                            Description: existingTr.Description,
+                            TaxNumber: existingTr.TaxNumber,
+                            IdentityNumber: existingTr.IdentityNumber));
                         customerDescriptionId = existingTr.Id;
                     }
                     else
@@ -1838,7 +1874,9 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                             LangCode: "tr",
                             FirstName: firstName,
                             LastName: lastName,
-                            Description: null));
+                            Description: null,
+                            TaxNumber: null,
+                            IdentityNumber: null));
                         customerDescriptionId = descResult.Id;
                     }
                 }

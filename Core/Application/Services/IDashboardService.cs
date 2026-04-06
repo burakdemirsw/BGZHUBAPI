@@ -28,5 +28,10 @@ namespace Application.Services
         /// Son X günlük AI ile yanıtlanan mesaj sayısını döner (AiRequestLog tablosundan).
         /// </summary>
         Task<DailyAiRepliesResponse> GetDailyAiRepliesAsync(Guid companyId, int days = 7);
+
+        /// <summary>
+        /// Şirkete ait aktif abonelik bilgisini döner.
+        /// </summary>
+        Task<SubscriptionSummaryResponse> GetSubscriptionSummaryAsync(Guid companyId);
     }
 }

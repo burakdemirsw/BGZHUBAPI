@@ -27,6 +27,7 @@ namespace Persistance.Concretes.Services
                 .Include(c => c.Country)
                 .Include(c => c.City)
                 .Include(c => c.District)
+                .Include(c => c.Neighbourhood)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
@@ -64,6 +65,7 @@ namespace Persistance.Concretes.Services
                 .Include(c => c.Country)
                 .Include(c => c.City)
                 .Include(c => c.District)
+                .Include(c => c.Neighbourhood)
                 .FirstOrDefaultAsync();
 
             if (entity is null)
@@ -78,6 +80,7 @@ namespace Persistance.Concretes.Services
                 .Include(c => c.Country)
                 .Include(c => c.City)
                 .Include(c => c.District)
+                .Include(c => c.Neighbourhood)
                 .FirstOrDefaultAsync();
 
             if (entity is null)
@@ -103,6 +106,7 @@ namespace Persistance.Concretes.Services
                 CountryId = request.CountryId,
                 CityId = request.CityId,
                 DistrictId = request.DistrictId,
+                NeighbourhoodId = request.NeighbourhoodId,
                 Address = request.Address,
                 PostalCode = request.PostalCode,
                 IsBlocked = false,
@@ -134,6 +138,7 @@ namespace Persistance.Concretes.Services
             entity.CountryId = request.CountryId;
             entity.CityId = request.CityId;
             entity.DistrictId = request.DistrictId;
+            entity.NeighbourhoodId = request.NeighbourhoodId;
             entity.Address = request.Address;
             entity.PostalCode = request.PostalCode;
             entity.IsBlocked = request.IsBlocked;
@@ -161,6 +166,7 @@ namespace Persistance.Concretes.Services
                 c.CountryId, c.Country?.Name,
                 c.CityId, c.City?.Name,
                 c.DistrictId, c.District?.Name,
+                c.NeighbourhoodId, c.Neighbourhood?.Name,
                 c.Address, c.PostalCode, c.IsBlocked,
                 c.CreatedDate, c.UpdatedDate);
         }

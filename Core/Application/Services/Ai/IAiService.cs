@@ -11,6 +11,13 @@ namespace Application.Services
     /// </summary>
     public interface IAiService
     {
+        // AiKnowledgeType
+        Task<List<AiKnowledgeTypeResponse>> GetAllKnowledgeTypesAsync();
+        Task<AiKnowledgeTypeResponse> GetKnowledgeTypeByIdAsync(Guid id);
+        Task<AiKnowledgeTypeResponse> CreateKnowledgeTypeAsync(CreateAiKnowledgeTypeRequest request);
+        Task UpdateKnowledgeTypeAsync(Guid id, UpdateAiKnowledgeTypeRequest request);
+        Task DeleteKnowledgeTypeAsync(Guid id);
+
         // AiKnowledge
         Task<PagedResult<AiKnowledgeResponse>> GetPagedKnowledgeAsync(PaginationRequest request);
         Task<AiKnowledgeResponse> GetKnowledgeByIdAsync(Guid id);

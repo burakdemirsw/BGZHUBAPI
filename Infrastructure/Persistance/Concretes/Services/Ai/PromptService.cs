@@ -41,6 +41,7 @@ namespace Persistance.Concretes.Services
             };
 
             var items = await query
+                .Include(p => p.Integration)
                 .Skip((request.PageNumber - 1) * request.PageSize)
                 .Take(request.PageSize)
                 .Select(p => MapToResponse(p))
@@ -51,7 +52,11 @@ namespace Persistance.Concretes.Services
 
         public async Task<PromptResponse> GetByIdAsync(Guid id)
         {
-            var prompt = await _promptRepository.GetByIdAsync(id);
+            var prompt = await _promptRepository
+                .GetWhere(p => p.Id == id, tracking: false)
+                .Include(p => p.Integration)
+                .FirstOrDefaultAsync();
+
             if (prompt is null)
                 throw AppErrors.PromptNotFound;
 
@@ -70,6 +75,7 @@ namespace Persistance.Concretes.Services
                 IsFirst = request.IsFirst,
                 UserId = request.UserId,
                 CompanyId = request.CompanyId,
+                IntegrationId = request.IntegrationId,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
@@ -93,6 +99,7 @@ namespace Persistance.Concretes.Services
             prompt.IsFirst = request.IsFirst;
             prompt.UserId = request.UserId;
             prompt.CompanyId = request.CompanyId;
+            prompt.IntegrationId = request.IntegrationId;
             prompt.UpdatedDate = DateTime.Now;
 
             _promptRepository.Update(prompt);
@@ -120,6 +127,8 @@ namespace Persistance.Concretes.Services
                 p.IsFirst,
                 p.UserId,
                 p.CompanyId,
+                p.IntegrationId,
+                p.Integration?.IntegrationDescription,
                 p.CreatedDate,
                 p.UpdatedDate);
         }

@@ -18,6 +18,7 @@ namespace Persistance.Concretes.Services
         private readonly IIntegrationUserRepository _integrationUserRepository;
         private readonly IUserIntegrationUserSocialMediaAccountRepository _userIntSmaRepository;
         private readonly IAiRequestLogRepository _aiRequestLogRepository;
+        private readonly ISubscriptionRepository _subscriptionRepository;
 
         public DashboardService(
             ICustomerRepository customerRepository,
@@ -26,7 +27,8 @@ namespace Persistance.Concretes.Services
             IOrderItemRepository orderItemRepository,
             IIntegrationUserRepository integrationUserRepository,
             IUserIntegrationUserSocialMediaAccountRepository userIntSmaRepository,
-            IAiRequestLogRepository aiRequestLogRepository)
+            IAiRequestLogRepository aiRequestLogRepository,
+            ISubscriptionRepository subscriptionRepository)
         {
             _customerRepository = customerRepository;
             _productRepository = productRepository;
@@ -35,6 +37,7 @@ namespace Persistance.Concretes.Services
             _integrationUserRepository = integrationUserRepository;
             _userIntSmaRepository = userIntSmaRepository;
             _aiRequestLogRepository = aiRequestLogRepository;
+            _subscriptionRepository = subscriptionRepository;
         }
 
         public async Task<MonthlySummaryResponse> GetMonthlySummaryAsync(Guid companyId)
@@ -137,6 +140,32 @@ namespace Persistance.Concretes.Services
             }
 
             return new DailyAiRepliesResponse(days, items);
+        }
+
+        public async Task<SubscriptionSummaryResponse> GetSubscriptionSummaryAsync(Guid companyId)
+        {
+            var subscription = await _subscriptionRepository
+                .GetWhere(s => s.CompanyId == companyId && s.IsActive, tracking: false)
+                .Include(s => s.Plan)
+                .OrderByDescending(s => s.CreatedDate)
+                .FirstOrDefaultAsync();
+
+            if (subscription is null)
+            {
+                return new SubscriptionSummaryResponse(
+                    null, null, null, null,
+                    false, 0, 0, 0);
+            }
+
+            return new SubscriptionSummaryResponse(
+                subscription.Id,
+                subscription.Plan?.Name,
+                subscription.StartDate,
+                subscription.EndDate,
+                subscription.IsActive,
+                subscription.TotalMessageLimit,
+                subscription.UsedMessageCount,
+                subscription.RemainMessageCount);
         }
     }
 }

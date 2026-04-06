@@ -75,6 +75,8 @@ namespace Persistance.Concretes.Services
                 FirstName = request.FirstName,
                 LastName = request.LastName,
                 Description = request.Description,
+                TaxNumber = request.TaxNumber,
+                IdentityNumber = request.IdentityNumber,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
@@ -96,6 +98,8 @@ namespace Persistance.Concretes.Services
             entity.FirstName = request.FirstName;
             entity.LastName = request.LastName;
             entity.Description = request.Description;
+            entity.TaxNumber = request.TaxNumber;
+            entity.IdentityNumber = request.IdentityNumber;
             entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
@@ -116,7 +120,7 @@ namespace Persistance.Concretes.Services
         {
             return new CustomerDescriptionResponse(
                 x.Id, x.CustomerId, x.LangCode, x.FirstName, x.LastName,
-                x.Description, x.CreatedDate, x.UpdatedDate);
+                x.Description, x.TaxNumber, x.IdentityNumber, x.CreatedDate, x.UpdatedDate);
         }
     }
 }

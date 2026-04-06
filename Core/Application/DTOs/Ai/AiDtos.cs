@@ -3,32 +3,28 @@ using System;
 namespace Application.DTOs.Ai;
 
 // ══════════════════════════════════════
-//  AI KNOWLEDGE
+//  AI KNOWLEDGE TYPE
 // ══════════════════════════════════════
 
-public record AiKnowledgeResponse(
+public record AiKnowledgeTypeResponse(
     Guid Id,
-    Guid CompanyId,
-    Guid UserId,
-    Guid AiAssistantId,
-    string Prop,
-    string Value,
+    string Type,
+    bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
-public record CreateAiKnowledgeRequest(
-    Guid CompanyId,
-    Guid UserId,
-    Guid AiAssistantId,
-    string Prop,
-    string Value);
+public record CreateAiKnowledgeTypeRequest(string Type);
 
-public record UpdateAiKnowledgeRequest(
-    Guid CompanyId,
-    Guid UserId,
-    Guid AiAssistantId,
-    string Prop,
-    string Value);
+public record UpdateAiKnowledgeTypeRequest(string Type, bool IsBlocked);
+
+// ══════════════════════════════════════
+//  AI KNOWLEDGE
+// ══════════════════════════════════════
+public record AiKnowledgeResponse(Guid Id,Guid CompanyId,Guid UserId,Guid AiAssistantId,Guid? IntegrationUserId,string? IntegrationDescription,Guid? AiKnowledgeTypeId,string? KnowledgeTypeName,string Prop,string Value,string? ShortDescription,DateTime CreatedDate,DateTime UpdatedDate);
+
+public record CreateAiKnowledgeRequest(Guid CompanyId,Guid UserId,Guid AiAssistantId,Guid? IntegrationUserId,Guid? AiKnowledgeTypeId,string Prop,string Value,string? ShortDescription);
+
+public record UpdateAiKnowledgeRequest(Guid CompanyId,Guid UserId,Guid AiAssistantId,Guid? IntegrationUserId,Guid? AiKnowledgeTypeId,string Prop,string Value,string? ShortDescription);
 
 // ══════════════════════════════════════
 //  AI MESSAGE
@@ -81,3 +77,6 @@ public record UpdateAiMessageRequest(
     int? TotalTokens,
     decimal? CostUsd,
     string? Source);
+
+
+

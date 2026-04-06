@@ -28,4 +28,7 @@ public record ActivePlanInfo(
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,
     DateTime SubscriptionStartDate,
-    DateTime SubscriptionEndDate);
+    DateTime SubscriptionEndDate,
+    int TotalMessageLimit,
+    int UsedMessageCount,
+    int RemainMessageCount);

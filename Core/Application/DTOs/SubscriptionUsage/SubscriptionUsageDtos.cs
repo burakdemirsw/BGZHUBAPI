@@ -9,11 +9,7 @@ public record SubscriptionUsageResponse(
     Guid SubscriptionId,
     DateTime PeriodStart,
     DateTime PeriodEnd,
-    int UsedChatCount,
-    int UsedMarketplaceReplyCount,
-    int UsedChannelCount,
-    int UsedUserCount,
-    int UsedProductCount,
+    int UsedMessage,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
@@ -24,8 +20,4 @@ public record CreateSubscriptionUsageRequest(
     DateTime PeriodEnd);
 
 public record UpdateSubscriptionUsageRequest(
-    int UsedChatCount,
-    int UsedMarketplaceReplyCount,
-    int UsedChannelCount,
-    int UsedUserCount,
-    int UsedProductCount);
+    int UsedMessage);

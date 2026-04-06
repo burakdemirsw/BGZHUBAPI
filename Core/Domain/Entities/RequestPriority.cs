@@ -8,6 +8,7 @@ namespace Domain.Entities
     {
         public string Name { get; set; }
         public string Description { get; set; }
+        public bool IsDefault { get; set; }
         public bool IsBlocked { get; set; }
 
         public virtual ICollection<UserRequest> UserRequests { get; set; }

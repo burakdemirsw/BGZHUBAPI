@@ -10,4 +10,5 @@ public record UserRequestMessageResponse(
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate,
-    string SenderUserName);
+    string SenderUserName,
+    string From);

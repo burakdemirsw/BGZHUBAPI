@@ -18,15 +18,21 @@ namespace Persistance.Concretes.Services
         private readonly IUserRequestRepository _userRequestRepository;
         private readonly IUserRequestMessageRepository _userRequestMessageRepository;
         private readonly IRequestStatusRepository _requestStatusRepository;
+        private readonly IRequestPriorityRepository _requestPriorityRepository;
+        private readonly IRoleUserRepository _roleUserRepository;
 
         public UserRequestService(
             IUserRequestRepository userRequestRepository,
             IUserRequestMessageRepository userRequestMessageRepository,
-            IRequestStatusRepository requestStatusRepository)
+            IRequestStatusRepository requestStatusRepository,
+            IRequestPriorityRepository requestPriorityRepository,
+            IRoleUserRepository roleUserRepository)
         {
             _userRequestRepository = userRequestRepository;
             _userRequestMessageRepository = userRequestMessageRepository;
             _requestStatusRepository = requestStatusRepository;
+            _requestPriorityRepository = requestPriorityRepository;
+            _roleUserRepository = roleUserRepository;
         }
 
         // ══════════════════════════════════════════════════════════════════════
@@ -37,6 +43,47 @@ namespace Persistance.Concretes.Services
         {
             IQueryable<UserRequest> query = _userRequestRepository
                 .GetWhere(r => r.User.CompanyId == request.CompanyId, tracking: false)
+                .Include(r => r.Category)
+                .Include(r => r.Status)
+                .Include(r => r.Priority)
+                .Include(r => r.User)
+                .Include(r => r.AssignedUser);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(r =>
+                    r.Subject.ToLower().Contains(searchTerm) ||
+                    (r.Description != null && r.Description.ToLower().Contains(searchTerm)) ||
+                    r.RequestNo.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "subject" => request.SortDescending ? query.OrderByDescending(r => r.Subject) : query.OrderBy(r => r.Subject),
+                "requestno" => request.SortDescending ? query.OrderByDescending(r => r.RequestNo) : query.OrderBy(r => r.RequestNo),
+                "createddate" => request.SortDescending ? query.OrderByDescending(r => r.CreatedDate) : query.OrderBy(r => r.CreatedDate),
+                _ => query.OrderByDescending(r => r.CreatedDate)
+            };
+
+            var items = await query
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .ToListAsync();
+
+            return PagedResult<UserRequestResponse>.Create(
+                items.Select(r => MapToResponse(r)).ToList(),
+                request.PageNumber,
+                request.PageSize,
+                totalCount);
+        }
+
+        public async Task<PagedResult<UserRequestResponse>> GetAllPagedAsync(AdminPaginationRequest request)
+        {
+            IQueryable<UserRequest> query = _userRequestRepository
+                .GetAll(tracking: false)
                 .Include(r => r.Category)
                 .Include(r => r.Status)
                 .Include(r => r.Priority)
@@ -139,7 +186,6 @@ namespace Persistance.Concretes.Services
         public async Task<UserRequestResponse> CreateAsync(CreateUserRequestRequest request)
         {
             var requestNo = await GenerateRequestNoAsync();
-
             // İlk status'ü (örn: "Açık" veya "Yeni") bulalım
             var defaultStatus = await _requestStatusRepository
                 .GetAll(tracking: false)
@@ -148,6 +194,13 @@ namespace Persistance.Concretes.Services
             if (defaultStatus is null)
                 throw new AppException("REQUEST_001", "Varsayılan talep durumu bulunamadı.", 500);
 
+            var defaultPriority = await _requestPriorityRepository
+                .GetWhere(p => p.IsDefault && !p.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (defaultPriority is null)
+                throw new AppException("REQUEST_002", "Varsayılan talep önceliği bulunamadı.", 500);
+
             var userRequest = new UserRequest
             {
                 Id = Guid.NewGuid(),
@@ -155,11 +208,12 @@ namespace Persistance.Concretes.Services
                 AssignedUserId = null,
                 CategoryId = request.CategoryId,
                 StatusId = defaultStatus.Id,
-                PriorityId = request.PriorityId,
+                PriorityId = defaultPriority.Id,
                 RequestNo = requestNo,
                 Subject = request.Subject,
                 Description = request.Description,
                 ClosedDate = null,
+                IsClosed = false,
                 IsBlocked = false,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -199,7 +253,7 @@ namespace Persistance.Concretes.Services
             // "Kapalı" status'ünü bulalım
             var closedStatus = await _requestStatusRepository
                 .GetAll(tracking: false)
-                .FirstOrDefaultAsync(s => s.Name.ToLower().Contains("kapalı") || s.Name.ToLower().Contains("closed"));
+                .FirstOrDefaultAsync(s => s.Name.ToLower().Contains("Tamamlandı") || s.Name.ToLower().Contains("closed"));
 
             if (closedStatus is not null)
             {
@@ -207,6 +261,7 @@ namespace Persistance.Concretes.Services
             }
 
             userRequest.ClosedDate = DateTime.Now;
+            userRequest.IsClosed = true;
             userRequest.UpdatedDate = DateTime.Now;
 
             _userRequestRepository.Update(userRequest);
@@ -232,6 +287,8 @@ namespace Persistance.Concretes.Services
             var messages = await _userRequestMessageRepository
                 .GetWhere(m => m.RequestId == requestId, tracking: false)
                 .Include(m => m.SenderUser)
+                    .ThenInclude(u => u.RoleUsers)
+                        .ThenInclude(ru => ru.Role)
                 .OrderBy(m => m.CreatedDate)
                 .ToListAsync();
 
@@ -254,9 +311,38 @@ namespace Persistance.Concretes.Services
             await _userRequestMessageRepository.AddAsync(message);
             await _userRequestMessageRepository.SaveChangesAsync();
 
+            var isSenderAdmin = await _roleUserRepository
+                .GetWhere(ru => ru.UserId == request.SenderUserId, tracking: false)
+                .Include(ru => ru.Role)
+                .AnyAsync(ru => ru.Role.RoleDescription.ToLower() == "admin");
+
+            var userRequest = await _userRequestRepository.GetByIdAsync(request.RequestId);
+            if (userRequest is not null)
+            {
+                if (isSenderAdmin)
+                {
+                    if (userRequest.AssignedUserId != request.SenderUserId)
+                        userRequest.AssignedUserId = request.SenderUserId;
+
+                    // Admin yanıtladı → Cevaplandı
+                    userRequest.StatusId = Guid.Parse("8E0FDEEA-86D9-4987-8F03-DFDEF593BDE9");
+                }
+                else
+                {
+                    // Customer yanıtladı → Yanıt Bekliyor
+                    userRequest.StatusId = Guid.Parse("DE7BFAD9-CF59-4CC8-8AC7-A9276E8BB8C0");
+                }
+
+                userRequest.UpdatedDate = DateTime.Now;
+                _userRequestRepository.Update(userRequest);
+                await _userRequestRepository.SaveChangesAsync();
+            }
+
             var messageWithUser = await _userRequestMessageRepository
                 .GetWhere(m => m.Id == message.Id, tracking: false)
                 .Include(m => m.SenderUser)
+                    .ThenInclude(u => u.RoleUsers)
+                        .ThenInclude(ru => ru.Role)
                 .FirstOrDefaultAsync();
 
             return MapToMessageResponse(messageWithUser!);
@@ -290,6 +376,7 @@ namespace Persistance.Concretes.Services
                 r.Subject,
                 r.Description,
                 r.ClosedDate,
+                r.IsClosed,
                 r.IsBlocked,
                 r.CreatedDate,
                 r.UpdatedDate,
@@ -302,6 +389,9 @@ namespace Persistance.Concretes.Services
 
         private static UserRequestMessageResponse MapToMessageResponse(UserRequestMessage m)
         {
+            var isAdmin = m.SenderUser?.RoleUsers?.Any(ru =>
+                ru.Role != null && ru.Role.RoleDescription.Equals("Admin", StringComparison.OrdinalIgnoreCase)) ?? false;
+
             return new UserRequestMessageResponse(
                 m.Id,
                 m.RequestId,
@@ -310,7 +400,8 @@ namespace Persistance.Concretes.Services
                 m.IsBlocked,
                 m.CreatedDate,
                 m.UpdatedDate,
-                m.SenderUser != null ? $"{m.SenderUser.Name} {m.SenderUser.LastName}" : string.Empty);
+                m.SenderUser != null ? $"{m.SenderUser.Name} {m.SenderUser.LastName}" : string.Empty,
+                isAdmin ? "Admin" : "Customer");
         }
     }
 }

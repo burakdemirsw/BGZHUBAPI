@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Application.Services;
 
 namespace Application.DTOs.Ai;
@@ -31,8 +33,56 @@ public static class AiToolDefinitions
     public const string EscalateToHuman = "escalate_to_human";
 
     // ══════════════════════════════════════════════════════════════════════════════
+    // INTEGRATION CONSTANTS
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    public const string IntegrationTicimax = "Ticimax";
+    public const string IntegrationIkas = "İkas";
+    public const string IntegrationTrendyol = "Trendyol";
+
+    /// <summary>
+    /// Ticimax entegrasyonuna özel tool isimleri.
+    /// Tüm mevcut toollar Ticimax entegrasyonu için yazılmıştır.
+    /// </summary>
+    private static readonly HashSet<string> TicimaxOnlyTools =
+    [
+        ProductSearch,
+        RecommendSimilarProducts,
+        ImageSearch,
+        AddCustomerName,
+        AddCustomerAddress,
+        GetCustomer,
+        CreateOrder,
+        AddOrderItem,
+        CompleteOrder,
+        TicimaxSendOrder,
+        AddConversationNote,
+        AddCustomerContact,
+        RemoveOrderItem,
+        UpdateOrderItemQuantity,
+        ProcessOrder,
+        GetOrderDetails,
+        EscalateToHuman
+    ];
+
+    // ══════════════════════════════════════════════════════════════════════════════
     // TOOL DEFINITIONS
     // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Integration tipine göre uygun tool tanımlarını döner.
+    /// Ticimax: tüm toollar aktif. Diğer entegrasyonlar: Ticimax'e özel toollar hariç.
+    /// integrationDescription null ise yalnızca ortak toollar döner.
+    /// </summary>
+    public static List<OpenAiTool> GetByIntegration(string? integrationDescription)
+    {
+        var all = GetAll();
+
+        if (string.Equals(integrationDescription, IntegrationTicimax, StringComparison.OrdinalIgnoreCase))
+            return all;
+
+        return all.Where(t => !TicimaxOnlyTools.Contains(t.Name!)).ToList();
+    }
 
     /// <summary>
     /// OpenAI function calling için tüm tool tanımlarını döner.

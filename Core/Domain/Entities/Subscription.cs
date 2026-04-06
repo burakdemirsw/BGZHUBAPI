@@ -17,6 +17,9 @@ namespace Domain.Entities
         public bool IsCancelled { get; set; }
         public DateTime? CancelledDate { get; set; }
         public Guid? CancelledUserId { get; set; }
+        public int TotalMessageLimit { get; set; }
+        public int UsedMessageCount { get; set; }
+        public int RemainMessageCount { get; set; }
 
         // Navigation
         public virtual Company? Company { get; set; }

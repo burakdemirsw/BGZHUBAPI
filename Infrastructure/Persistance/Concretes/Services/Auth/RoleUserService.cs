@@ -22,7 +22,9 @@ namespace Persistance.Concretes.Services
 
         public async Task<List<RoleUserResponse>> GetAllAsync()
         {
-            var items = await _roleUserRepository.GetAll(tracking: false).ToListAsync();
+            var items = await _roleUserRepository.GetAll(tracking: false)
+                .Include(ru => ru.Role)
+                .ToListAsync();
             return items.Select(ru => MapToResponse(ru)).ToList();
         }
 
@@ -39,6 +41,7 @@ namespace Persistance.Concretes.Services
         {
             var items = await _roleUserRepository
                 .GetWhere(ru => ru.RoleId == roleId, tracking: false)
+                .Include(ru => ru.Role)
                 .ToListAsync();
             return items.Select(ru => MapToResponse(ru)).ToList();
         }
@@ -47,6 +50,7 @@ namespace Persistance.Concretes.Services
         {
             var items = await _roleUserRepository
                 .GetWhere(ru => ru.UserId == userId, tracking: false)
+                .Include(ru => ru.Role)
                 .ToListAsync();
             return items.Select(ru => MapToResponse(ru)).ToList();
         }
@@ -171,7 +175,7 @@ namespace Persistance.Concretes.Services
 
         private static RoleUserResponse MapToResponse(RoleUser ru)
         {
-            return new RoleUserResponse(ru.Id, ru.RoleId, ru.UserId, ru.CreatedDate, ru.UpdatedDate);
+            return new RoleUserResponse(ru.Id, ru.RoleId, ru.UserId, ru.Role?.RoleDescription ?? string.Empty, ru.CreatedDate, ru.UpdatedDate);
         }
     }
 }
