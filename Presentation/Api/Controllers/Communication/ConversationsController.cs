@@ -224,6 +224,18 @@ public class ConversationsController : ControllerBase
         return Ok(ApiResponse<object>.NoContent("Konuşma AI'a geri devredildi."));
     }
 
+    /// <summary>
+    /// Şirketin test müşterisi ile yeni bir test sohbeti oluşturur.
+    /// Test müşterisi yoksa otomatik oluşturulur.
+    /// </summary>
+    [HttpPost("create-test-conversation/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<Guid>>> CreateTestConversationAsync(Guid companyId)
+    {
+        var userId = GetUserIdFromClaims();
+        var conversationId = await _conversationService.CreateTestConversationAsync(companyId, userId);
+        return Ok(ApiResponse<Guid>.Created(conversationId));
+    }
+
     // ══════════════════════════════════════════════════════════════════════════════
     // PRİVATE HELPER METHODS
     // ══════════════════════════════════════════════════════════════════════════════

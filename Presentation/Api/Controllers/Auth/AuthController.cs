@@ -177,32 +177,6 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Belirtilen şirket ve kullanıcı için test müşterisi oluşturur.
-    /// </summary>
-    [HttpPost("create-test-customer")]
-    public async Task<ActionResult<ApiResponse<CreateTestCustomerResponse>>> CreateTestCustomerAsync(
-        [FromBody] CreateTestCustomerRequest request)
-    {
-        var (customer, description) = await _authService.CreateTestCustomerForCompanyAsync(
-            request.CompanyId, request.UserId);
-
-        var data = new CreateTestCustomerResponse(
-            customer.Id,
-            customer.CompanyId,
-            customer.UserId,
-            customer.SocialMediaAccountId,
-            customer.PlatformAccountId,
-            customer.PlatformUsername,
-            customer.PlatformName,
-            description.FirstName,
-            description.LastName,
-            description.Description,
-            customer.CreatedDate);
-
-        return Ok(ApiResponse<CreateTestCustomerResponse>.Created(data));
-    }
-
-    /// <summary>
     /// Subscription entity'sinden ActivePlanInfo DTO'suna dönüşüm yapar.
     /// </summary>
     private static ActivePlanInfo? MapToActivePlanInfo(Domain.Entities.Subscription? subscription)

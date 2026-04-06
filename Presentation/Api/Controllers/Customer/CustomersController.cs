@@ -1,6 +1,7 @@
 using Application.DTOs.Customer;
 using Application.DTOs.Common;
 using Api.Common.Models;
+using Api.Controllers.Webhook.DTOs.Auth;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,10 +14,12 @@ namespace Api.Controllers;
 public class CustomersController : ControllerBase
 {
     private readonly ICustomerService _customerService;
+    private readonly IAuthService _authService;
 
-    public CustomersController(ICustomerService customerService)
+    public CustomersController(ICustomerService customerService, IAuthService authService)
     {
         _customerService = customerService;
+        _authService = authService;
     }
 
     /// <summary>
@@ -99,5 +102,41 @@ public class CustomersController : ControllerBase
     {
         await _customerService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Müşteri başarıyla silindi."));
+    }
+
+    /// <summary>
+    /// Şirkete ait test müşterilerini getirir.
+    /// </summary>
+    [HttpGet("test-customers/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<CustomerDetailResponse>>>> GetTestCustomersByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _customerService.GetTestCustomersByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<CustomerDetailResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Belirtilen şirket ve kullanıcı için test müşterisi oluşturur.
+    /// </summary>
+    [HttpPost("create-test-customer")]
+    public async Task<ActionResult<ApiResponse<CreateTestCustomerResponse>>> CreateTestCustomerAsync(
+        [FromBody] CreateTestCustomerRequest request)
+    {
+        var (customer, description) = await _authService.CreateTestCustomerForCompanyAsync(
+            request.CompanyId, request.UserId);
+
+        var data = new CreateTestCustomerResponse(
+            customer.Id,
+            customer.CompanyId,
+            customer.UserId,
+            customer.SocialMediaAccountId,
+            customer.PlatformAccountId,
+            customer.PlatformUsername,
+            customer.PlatformName,
+            description.FirstName,
+            description.LastName,
+            description.Description,
+            customer.CreatedDate);
+
+        return Ok(ApiResponse<CreateTestCustomerResponse>.Created(data));
     }
 }

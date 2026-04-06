@@ -8,6 +8,7 @@ using Application.DTOs.Customer;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Domain.Enums;
 using Domain.Exceptions;
 
 namespace Persistance.Concretes.Services
@@ -152,6 +153,22 @@ namespace Persistance.Concretes.Services
             var responses = items.Select(c => MapToDetailResponse(c)).ToList();
 
             return PagedResult<CustomerDetailResponse>.Create(responses, filter.PageNumber, filter.PageSize, totalCount);
+        }
+
+        public async Task<List<CustomerDetailResponse>> GetTestCustomersByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _customerRepository
+                .GetWhere(c => c.CompanyId == companyId && c.CustomerTypeId == CustomerTypeDefaults.Test, tracking: false)
+                .Include(c => c.User)
+                .Include(c => c.SocialMediaAccount)
+                .Include(c => c.Company)
+                .Include(c => c.Addresses)
+                .Include(c => c.Contacts)
+                .Include(c => c.Descriptions)
+                .OrderByDescending(c => c.CreatedDate)
+                .ToListAsync();
+
+            return items.Select(c => MapToDetailResponse(c)).ToList();
         }
 
         public async Task<CustomerResponse> CreateAsync(CreateCustomerRequest request)

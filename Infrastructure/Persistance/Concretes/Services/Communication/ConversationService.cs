@@ -23,6 +23,9 @@ namespace Persistance.Concretes.Services
         private readonly IConversationNoteRepository _conversationNoteRepository;
         private readonly ICustomerAddressRepository _customerAddressRepository;
         private readonly IOrderRepository _orderRepository;
+        private readonly ICustomerRepository _customerRepository;
+        private readonly ISocialMediaAccountRepository _socialMediaAccountRepository;
+        private readonly ICustomerDescriptionRepository _customerDescriptionRepository;
 
         public ConversationService(
             IConversationRepository conversationRepository,
@@ -31,7 +34,10 @@ namespace Persistance.Concretes.Services
             IConversationTagRepository conversationTagRepository,
             IConversationNoteRepository conversationNoteRepository,
             ICustomerAddressRepository customerAddressRepository,
-            IOrderRepository orderRepository)
+            IOrderRepository orderRepository,
+            ICustomerRepository customerRepository,
+            ISocialMediaAccountRepository socialMediaAccountRepository,
+            ICustomerDescriptionRepository customerDescriptionRepository)
         {
             _conversationRepository = conversationRepository;
             _userIntSmaRepository = userIntSmaRepository;
@@ -40,6 +46,9 @@ namespace Persistance.Concretes.Services
             _conversationNoteRepository = conversationNoteRepository;
             _customerAddressRepository = customerAddressRepository;
             _orderRepository = orderRepository;
+            _customerRepository = customerRepository;
+            _socialMediaAccountRepository = socialMediaAccountRepository;
+            _customerDescriptionRepository = customerDescriptionRepository;
         }
 
         public async Task<PagedResult<ConversationResponse>> GetPagedAsync(PaginationRequest request)
@@ -103,6 +112,88 @@ namespace Persistance.Concretes.Services
             await _conversationRepository.SaveChangesAsync();
 
             return MapToResponse(conversation);
+        }
+
+        /// <summary>
+        /// Şirketin test müşterisi ile yeni bir sohbet oluşturur.
+        /// Test müşterisi yoksa otomatik oluşturulur.
+        /// </summary>
+        public async Task<Guid> CreateTestConversationAsync(Guid companyId, Guid userId)
+        {
+            var testCustomer = await _customerRepository
+                .GetWhere(c => c.CompanyId == companyId && c.CustomerTypeId == CustomerTypeDefaults.Test && c.Status == 1, tracking: false)
+                .OrderByDescending(c => c.CreatedDate)
+                .FirstOrDefaultAsync();
+
+            if (testCustomer is null)
+            {
+                testCustomer = await CreateTestCustomerAsync(companyId, userId);
+            }
+
+            var conversation = new Conversation
+            {
+                Id = Guid.NewGuid(),
+                CustomerId = testCustomer.Id,
+                CompanyId = companyId,
+                IsFavorite = false,
+                IsBlocked = false,
+                IsArchived = false,
+                IsLocked = false,
+                IsEscalateToHuman = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _conversationRepository.AddAsync(conversation);
+            await _conversationRepository.SaveChangesAsync();
+
+            return conversation.Id;
+        }
+
+        private async Task<Customer> CreateTestCustomerAsync(Guid companyId, Guid userId)
+        {
+            var socialMediaAccount = await _socialMediaAccountRepository
+                .GetWhere(s => !s.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync()
+                ?? throw new InvalidOperationException("Aktif sosyal medya hesabı bulunamadı.");
+
+            var now = DateTime.Now;
+
+            var customer = new Customer
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SocialMediaAccountId = socialMediaAccount.Id,
+                CompanyId = companyId,
+                CustomerTypeId = CustomerTypeDefaults.Test,
+                PlatformAccountId = $"test_{companyId:N}_{now.Ticks}",
+                PlatformUsername = "Test Müşterisi",
+                PlatformName = "Test",
+                Status = 1,
+                IsBlocked = false,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _customerRepository.AddAsync(customer);
+            await _customerRepository.SaveChangesAsync();
+
+            var description = new CustomerDescription
+            {
+                Id = Guid.NewGuid(),
+                CustomerId = customer.Id,
+                LangCode = "tr",
+                FirstName = "Test",
+                LastName = "Müşterisi",
+                Description = "Test sohbeti için otomatik oluşturulan test müşterisi",
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _customerDescriptionRepository.AddAsync(description);
+            await _customerDescriptionRepository.SaveChangesAsync();
+
+            return customer;
         }
 
         public async Task UpdateAsync(Guid id, UpdateConversationRequest request)
