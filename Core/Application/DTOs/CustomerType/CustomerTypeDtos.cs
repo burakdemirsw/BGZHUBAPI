@@ -4,17 +4,17 @@ namespace Application.DTOs.CustomerType;
 
 public record CustomerTypeResponse(
     Guid Id,
-    string Name,
-    string? Description,
-    bool IsBlocked,
+    string CustomerTypeCode,
+    string? CustomerTypeDescription,
+    bool IsActive,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateCustomerTypeRequest(
-    string Name,
-    string? Description);
+    string CustomerTypeCode,
+    string? CustomerTypeDescription);
 
 public record UpdateCustomerTypeRequest(
-    string Name,
-    string? Description,
-    bool IsBlocked);
+    string CustomerTypeCode,
+    string? CustomerTypeDescription,
+    bool IsActive);

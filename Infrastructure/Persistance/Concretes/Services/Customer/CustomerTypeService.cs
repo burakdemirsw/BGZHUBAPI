@@ -28,16 +28,18 @@ namespace Persistance.Concretes.Services
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
-                query = query.Where(x => x.Name.ToLower().Contains(searchTerm));
+                query = query.Where(x =>
+                    x.CustomerTypeCode.ToLower().Contains(searchTerm) ||
+                    (x.CustomerTypeDescription != null && x.CustomerTypeDescription.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync();
 
             query = request.SortBy?.ToLowerInvariant() switch
             {
-                "name" => request.SortDescending ? query.OrderByDescending(x => x.Name) : query.OrderBy(x => x.Name),
+                "code" or "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
-                _ => query.OrderBy(x => x.Name)
+                _ => query.OrderBy(x => x.CustomerTypeCode)
             };
 
             var items = await query
@@ -63,9 +65,9 @@ namespace Persistance.Concretes.Services
             var entity = new CustomerType
             {
                 Id = Guid.NewGuid(),
-                Name = request.Name,
-                Description = request.Description,
-                IsBlocked = false,
+                CustomerTypeCode = request.CustomerTypeCode,
+                CustomerTypeDescription = request.CustomerTypeDescription,
+                IsActive = true,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
@@ -82,9 +84,9 @@ namespace Persistance.Concretes.Services
             if (entity is null)
                 throw AppErrors.CustomerTypeNotFound;
 
-            entity.Name = request.Name;
-            entity.Description = request.Description;
-            entity.IsBlocked = request.IsBlocked;
+            entity.CustomerTypeCode = request.CustomerTypeCode;
+            entity.CustomerTypeDescription = request.CustomerTypeDescription;
+            entity.IsActive = request.IsActive;
             entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
@@ -104,7 +106,7 @@ namespace Persistance.Concretes.Services
         private static CustomerTypeResponse MapToResponse(CustomerType x)
         {
             return new CustomerTypeResponse(
-                x.Id, x.Name, x.Description, x.IsBlocked,
+                x.Id, x.CustomerTypeCode, x.CustomerTypeDescription, x.IsActive,
                 x.CreatedDate, x.UpdatedDate);
         }
     }

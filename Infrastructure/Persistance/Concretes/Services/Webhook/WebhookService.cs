@@ -81,6 +81,7 @@ public class WebhookService : IWebhookService
                 UserId = request.UserId,
                 SocialMediaAccountId = request.SocialMediaAccountId,
                 CompanyId = request.CompanyId,
+                CustomerTypeId = CustomerTypeDefaults.Def,
                 PlatformAccountId = request.CustomerPlatformAccountId,
                 PlatformUsername = request.CustomerPlatformUsername,
                 PlatformName = request.CustomerPlatformName,

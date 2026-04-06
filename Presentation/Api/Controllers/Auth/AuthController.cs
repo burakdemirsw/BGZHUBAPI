@@ -1,8 +1,8 @@
-using Api.DTOs.Auth;
 using Api.Common.Models;
 using Application.DTOs.RegisterInvitation;
 using Application.Services;
 using Microsoft.AspNetCore.Mvc;
+using Api.Controllers.Webhook.DTOs.Auth;
 
 namespace Api.Controllers;
 
@@ -174,6 +174,32 @@ public class AuthController : ControllerBase
             user.LastLoginDate);
 
         return Ok(ApiResponse<TestAccountResponse>.Created(data));
+    }
+
+    /// <summary>
+    /// Belirtilen şirket ve kullanıcı için test müşterisi oluşturur.
+    /// </summary>
+    [HttpPost("create-test-customer")]
+    public async Task<ActionResult<ApiResponse<CreateTestCustomerResponse>>> CreateTestCustomerAsync(
+        [FromBody] CreateTestCustomerRequest request)
+    {
+        var (customer, description) = await _authService.CreateTestCustomerForCompanyAsync(
+            request.CompanyId, request.UserId);
+
+        var data = new CreateTestCustomerResponse(
+            customer.Id,
+            customer.CompanyId,
+            customer.UserId,
+            customer.SocialMediaAccountId,
+            customer.PlatformAccountId,
+            customer.PlatformUsername,
+            customer.PlatformName,
+            description.FirstName,
+            description.LastName,
+            description.Description,
+            customer.CreatedDate);
+
+        return Ok(ApiResponse<CreateTestCustomerResponse>.Created(data));
     }
 
     /// <summary>

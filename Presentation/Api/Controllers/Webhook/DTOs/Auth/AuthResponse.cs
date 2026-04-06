@@ -1,4 +1,4 @@
-namespace Api.DTOs.Auth;
+namespace Api.Controllers.Webhook.DTOs.Auth;
 
 /// <summary>
 /// Login/Register sonrası dönen kullanıcı ve plan bilgisi.

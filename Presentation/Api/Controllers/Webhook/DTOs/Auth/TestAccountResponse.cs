@@ -1,4 +1,4 @@
-namespace Api.DTOs.Auth;
+namespace Api.Controllers.Webhook.DTOs.Auth;
 
 /// <summary>
 /// Test hesabı oluşturma yanıtı. E-posta ve şifreyi de içerir.

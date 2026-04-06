@@ -5,6 +5,7 @@ using Application.DTOs.RegisterInvitation;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Domain.Enums;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,6 +35,9 @@ public class AuthService : IAuthService
     private readonly IAiAssistantRepository _aiAssistantRepository;
     private readonly IAiProviderRepository _aiProviderRepository;
     private readonly IAiModelRepository _aiModelRepository;
+    private readonly ICustomerRepository _customerRepository;
+    private readonly ICustomerDescriptionRepository _customerDescriptionRepository;
+    private readonly ISocialMediaAccountRepository _socialMediaAccountRepository;
     private readonly IConfiguration _configuration;
 
     public AuthService(
@@ -56,6 +60,9 @@ public class AuthService : IAuthService
         IAiAssistantRepository aiAssistantRepository,
         IAiProviderRepository aiProviderRepository,
         IAiModelRepository aiModelRepository,
+        ICustomerRepository customerRepository,
+        ICustomerDescriptionRepository customerDescriptionRepository,
+        ISocialMediaAccountRepository socialMediaAccountRepository,
         IConfiguration configuration)
     {
         _userRepository = userRepository;
@@ -77,6 +84,9 @@ public class AuthService : IAuthService
         _aiAssistantRepository = aiAssistantRepository;
         _aiProviderRepository = aiProviderRepository;
         _aiModelRepository = aiModelRepository;
+        _customerRepository = customerRepository;
+        _customerDescriptionRepository = customerDescriptionRepository;
+        _socialMediaAccountRepository = socialMediaAccountRepository;
         _configuration = configuration;
     }
 
@@ -722,6 +732,7 @@ public class AuthService : IAuthService
         await CreateDefaultCompanyDataAsync(companyId, userId);
         await CreateDefaultAiAssistantAsync(companyId, userId);
         await CreateTrialSubscriptionAsync(companyId);
+        await CreateTestCustomerAsync(companyId, userId);
     }
 
     /// <summary>
@@ -767,5 +778,115 @@ public class AuthService : IAuthService
         {
             // Varsayılan AI asistanı oluşturulamazsa kayıt işlemi engellenmez
         }
+    }
+
+    /// <summary>
+    /// Yeni şirket için test müşterisi oluşturur.
+    /// İlk aktif SocialMediaAccount kullanılır, CustomerTypeId olarak TEST atanır.
+    /// </summary>
+    private async Task CreateTestCustomerAsync(Guid companyId, Guid userId)
+    {
+        try
+        {
+            var socialMediaAccount = await _socialMediaAccountRepository
+                .GetWhere(s => !s.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (socialMediaAccount is null)
+                return;
+
+            var now = DateTime.Now;
+
+            var customer = new Customer
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SocialMediaAccountId = socialMediaAccount.Id,
+                CompanyId = companyId,
+                CustomerTypeId = CustomerTypeDefaults.Test,
+                PlatformAccountId = $"test_{companyId:N}",
+                PlatformUsername = "Test Müşterisi",
+                PlatformName = "Test",
+                Status = 1,
+                IsBlocked = false,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _customerRepository.AddAsync(customer);
+            await _customerRepository.SaveChangesAsync();
+
+            var customerDescription = new CustomerDescription
+            {
+                Id = Guid.NewGuid(),
+                CustomerId = customer.Id,
+                LangCode = "tr",
+                FirstName = "Test",
+                LastName = "Müşterisi",
+                Description = "Kayıt sırasında otomatik oluşturulan test müşterisi",
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _customerDescriptionRepository.AddAsync(customerDescription);
+            await _customerDescriptionRepository.SaveChangesAsync();
+        }
+        catch
+        {
+            // Test müşterisi oluşturulamazsa kayıt işlemi engellenmez
+        }
+    }
+
+    /// <summary>
+    /// Belirtilen şirket ve kullanıcı için test müşterisi oluşturur.
+    /// </summary>
+    public async Task<(Customer customer, CustomerDescription description)> CreateTestCustomerForCompanyAsync(Guid companyId, Guid userId)
+    {
+        var company = await _companyRepository.GetByIdAsync(companyId);
+        if (company is null)
+            throw AppErrors.CompanyNotFound;
+
+        var socialMediaAccount = await _socialMediaAccountRepository
+            .GetWhere(s => !s.IsBlocked, tracking: false)
+            .FirstOrDefaultAsync()
+            ?? throw new InvalidOperationException("Aktif sosyal medya hesabı bulunamadı.");
+
+        var now = DateTime.Now;
+
+        var customer = new Customer
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            SocialMediaAccountId = socialMediaAccount.Id,
+            CompanyId = companyId,
+            CustomerTypeId = CustomerTypeDefaults.Test,
+            PlatformAccountId = $"test_{companyId:N}_{now.Ticks}",
+            PlatformUsername = "Test Müşterisi",
+            PlatformName = "Test",
+            Status = 1,
+            IsBlocked = false,
+            CreatedDate = now,
+            UpdatedDate = now
+        };
+
+        await _customerRepository.AddAsync(customer);
+        await _customerRepository.SaveChangesAsync();
+
+        var customerDescription = new CustomerDescription
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customer.Id,
+            LangCode = "tr",
+            FirstName = "Test",
+            LastName = "Müşterisi",
+            Description = "Endpoint üzerinden oluşturulan test müşterisi",
+            CreatedDate = now,
+            UpdatedDate = now
+        };
+
+        await _customerDescriptionRepository.AddAsync(customerDescription);
+        await _customerDescriptionRepository.SaveChangesAsync();
+
+        return (customer, customerDescription);
     }
 }

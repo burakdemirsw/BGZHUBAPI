@@ -31,5 +31,10 @@ namespace Application.Services
         /// Önceden tanımlı bilgilerle test hesabı oluşturur, AccessToken, RefreshToken, e-posta ve şifre döner.
         /// </summary>
         Task<(Token token, User user, string email, string password)> CreateTestAccountAsync();
+
+        /// <summary>
+        /// Belirtilen şirket ve kullanıcı için test müşterisi oluşturur.
+        /// </summary>
+        Task<(Customer customer, CustomerDescription description)> CreateTestCustomerForCompanyAsync(Guid companyId, Guid userId);
     }
 }

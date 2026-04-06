@@ -1,4 +1,4 @@
-namespace Api.DTOs.Auth;
+namespace Api.Controllers.Webhook.DTOs.Auth;
 
 public record RegisterRequest(
     string Name,
