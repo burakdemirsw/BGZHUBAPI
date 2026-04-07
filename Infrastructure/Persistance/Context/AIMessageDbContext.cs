@@ -57,6 +57,7 @@ namespace Persistance.Context
         public DbSet<AiProviderSetting> AiProviderSettings { get; set; }
         public DbSet<Customer> Customers { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
+        public DbSet<ConversationType> ConversationTypes { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
         public DbSet<Product> Products { get; set; }
         public DbSet<ProductEmbedding> ProductEmbeddings { get; set; }
@@ -410,14 +411,16 @@ namespace Persistance.Context
                                         entity.ToTable("Conversations");
                                         entity.HasKey(c => c.Id);
 
-                                        entity.Property(c => c.UserIntegrationUserSocialMediaAccountId).IsRequired(false);
+                                        entity.Property(c => c.UserIntegrationUserSocialMediaAccountId).IsRequired();
                                         entity.Property(c => c.CustomerId).IsRequired();
+                                        entity.Property(c => c.ConversationTypeId).IsRequired();
                                         entity.Property(c => c.LastMessageDate);
                                         entity.Property(c => c.IsFavorite).IsRequired();
                                         entity.Property(c => c.IsBlocked).IsRequired();
                                         entity.Property(c => c.IsArchived).IsRequired();
                                         entity.Property(c => c.IsLocked).IsRequired();
                             entity.Property(c => c.IsEscalateToHuman).IsRequired();
+                            entity.Property(c => c.IsTest).IsRequired().HasDefaultValue(false);
                                         entity.Property(c => c.CreatedDate).IsRequired();
                                         entity.Property(c => c.UpdatedDate).IsRequired();
 
@@ -441,6 +444,11 @@ namespace Persistance.Context
                                             .HasForeignKey(c => c.CompanyId)
                                             .OnDelete(DeleteBehavior.Restrict);
 
+                                        entity.HasOne(c => c.ConversationType)
+                                            .WithMany(ct => ct.Conversations)
+                                            .HasForeignKey(c => c.ConversationTypeId)
+                                            .OnDelete(DeleteBehavior.Restrict);
+
                                         entity.HasIndex(c => c.UserIntegrationUserSocialMediaAccountId)
                                             .HasDatabaseName("idx_Conversations_UserIntegrationUserSocialMediaAccountId");
 
@@ -458,6 +466,9 @@ namespace Persistance.Context
 
                                         entity.HasIndex(c => c.LastMessageId)
                                             .HasDatabaseName("idx_Conversations_LastMessageId");
+
+                                        entity.HasIndex(c => c.ConversationTypeId)
+                                            .HasDatabaseName("idx_Conversations_ConversationTypeId");
                                     });
 
             // IntegrationType configuration
@@ -1914,6 +1925,9 @@ namespace Persistance.Context
                 entity.Property(e => e.CompanyId).IsRequired();
                 entity.Property(e => e.IsTwoFactorAuthEnabled).IsRequired();
                 entity.Property(e => e.IsAutoReplyEnabled).IsRequired();
+                entity.Property(e => e.IsUseWorkHours).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.WorkHoursStart).IsRequired(false);
+                entity.Property(e => e.WorkHoursEnd).IsRequired(false);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
@@ -2496,6 +2510,26 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.IsUsed)
                     .HasDatabaseName("idx_RegisterInvitations_IsUsed");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // CONVERSATION TYPE CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<ConversationType>(entity =>
+            {
+                entity.ToTable("ConversationTypes");
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.ConversationTypeCode).IsRequired().HasMaxLength(50);
+                entity.Property(x => x.ConversationTypeDescription).HasMaxLength(500);
+                entity.Property(x => x.IsActive).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
+
+                entity.HasIndex(x => x.ConversationTypeCode)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ConversationTypes_Code");
             });
 
             base.OnModelCreating(modelBuilder);

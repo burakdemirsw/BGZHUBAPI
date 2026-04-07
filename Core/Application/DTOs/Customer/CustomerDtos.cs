@@ -117,9 +117,10 @@ public record CustomerDescriptionSummary(
 
 public record ConversationResponse(
     Guid Id,
-    Guid? UserIntegrationUserSocialMediaAccountId,
+    Guid UserIntegrationUserSocialMediaAccountId,
     Guid CustomerId,
     Guid CompanyId,
+    Guid ConversationTypeId,
     string? CustomerName,
     DateTime? LastMessageDate,
     bool IsFavorite,
@@ -127,18 +128,31 @@ public record ConversationResponse(
     bool IsArchived,
     bool IsLocked,
     bool IsEscalateToHuman,
+    bool IsTest,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
 public record CreateConversationRequest(
-    Guid? UserIntegrationUserSocialMediaAccountId,
-    Guid CustomerId,
-    Guid CompanyId);
-
-public record UpdateConversationRequest(
-    Guid? UserIntegrationUserSocialMediaAccountId,
+    Guid UserIntegrationUserSocialMediaAccountId,
     Guid CustomerId,
     Guid CompanyId,
+    Guid ConversationTypeId);
+
+/// <summary>
+/// Test sohbeti oluşturmak için istek modeli.
+/// UserIntSmaId null ise otomatik oluşturulur.
+/// </summary>
+public record CreateTestConversationRequest(
+    Guid CompanyId,
+    string FirstName,
+    string LastName,
+    Guid? UserIntSmaId = null);
+
+public record UpdateConversationRequest(
+    Guid UserIntegrationUserSocialMediaAccountId,
+    Guid CustomerId,
+    Guid CompanyId,
+    Guid ConversationTypeId,
     DateTime? LastMessageDate,
     bool IsFavorite,
     bool IsBlocked,

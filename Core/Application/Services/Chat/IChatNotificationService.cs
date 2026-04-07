@@ -62,7 +62,7 @@ public record ConversationUpdateNotification(
 /// </summary>
 public record NewConversationNotification(
     Guid Id,
-    Guid? UserIntegrationUserSocialMediaAccountId,
+    Guid UserIntegrationUserSocialMediaAccountId,
     string CustomerName,
     string? CustomerPlatformUsername,
     DateTime CreatedDate);

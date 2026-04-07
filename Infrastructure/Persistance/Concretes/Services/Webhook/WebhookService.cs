@@ -136,6 +136,7 @@ public class WebhookService : IWebhookService
                 CompanyId = request.CompanyId,
                 UserIntegrationUserSocialMediaAccountId = request.UserIntegrationUserSocialMediaAccountId,
                 CustomerId = customer.Id,
+                ConversationTypeId = ConversationTypeDefaults.SocialMedia,
                 IsFavorite = false,
                 IsBlocked = false,
                 IsArchived = false,

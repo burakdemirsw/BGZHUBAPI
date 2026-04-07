@@ -54,6 +54,9 @@ namespace Persistance.Concretes.Services
                 CompanyId = request.CompanyId,
                 IsTwoFactorAuthEnabled = request.IsTwoFactorAuthEnabled,
                 IsAutoReplyEnabled = request.IsAutoReplyEnabled,
+                IsUseWorkHours = request.IsUseWorkHours,
+                WorkHoursStart = request.WorkHoursStart,
+                WorkHoursEnd = request.WorkHoursEnd,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
@@ -72,6 +75,9 @@ namespace Persistance.Concretes.Services
 
             entity.IsTwoFactorAuthEnabled = request.IsTwoFactorAuthEnabled;
             entity.IsAutoReplyEnabled = request.IsAutoReplyEnabled;
+            entity.IsUseWorkHours = request.IsUseWorkHours;
+            entity.WorkHoursStart = request.WorkHoursStart;
+            entity.WorkHoursEnd = request.WorkHoursEnd;
             entity.UpdatedDate = DateTime.Now;
 
             _repository.Update(entity);
@@ -93,6 +99,7 @@ namespace Persistance.Concretes.Services
             return new CompanySettingResponse(
                 e.Id, e.CompanyId,
                 e.IsTwoFactorAuthEnabled, e.IsAutoReplyEnabled,
+                e.IsUseWorkHours, e.WorkHoursStart, e.WorkHoursEnd,
                 e.CreatedDate, e.UpdatedDate);
         }
     }

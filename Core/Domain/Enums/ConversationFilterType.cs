@@ -31,5 +31,11 @@ public enum ConversationFilterType
     /// Satış temsilcisine aktarılan konuşmalar.
     /// </summary>
     [JsonStringEnumMemberName("escalated-messages")]
-    EscalatedMessages
+    EscalatedMessages,
+
+    /// <summary>
+    /// Test konuşmaları.
+    /// </summary>
+    [JsonStringEnumMemberName("test-messages")]
+    TestMessages
 }

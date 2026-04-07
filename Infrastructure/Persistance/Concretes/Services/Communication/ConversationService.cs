@@ -26,6 +26,9 @@ namespace Persistance.Concretes.Services
         private readonly ICustomerRepository _customerRepository;
         private readonly ISocialMediaAccountRepository _socialMediaAccountRepository;
         private readonly ICustomerDescriptionRepository _customerDescriptionRepository;
+        private readonly IIntegrationRepository _integrationRepository;
+        private readonly IIntegrationUserRepository _integrationUserRepository;
+        private readonly IUserSocialMediaAccountRepository _userSocialMediaAccountRepository;
 
         public ConversationService(
             IConversationRepository conversationRepository,
@@ -37,7 +40,10 @@ namespace Persistance.Concretes.Services
             IOrderRepository orderRepository,
             ICustomerRepository customerRepository,
             ISocialMediaAccountRepository socialMediaAccountRepository,
-            ICustomerDescriptionRepository customerDescriptionRepository)
+            ICustomerDescriptionRepository customerDescriptionRepository,
+            IIntegrationRepository integrationRepository,
+            IIntegrationUserRepository integrationUserRepository,
+            IUserSocialMediaAccountRepository userSocialMediaAccountRepository)
         {
             _conversationRepository = conversationRepository;
             _userIntSmaRepository = userIntSmaRepository;
@@ -49,6 +55,9 @@ namespace Persistance.Concretes.Services
             _customerRepository = customerRepository;
             _socialMediaAccountRepository = socialMediaAccountRepository;
             _customerDescriptionRepository = customerDescriptionRepository;
+            _integrationRepository = integrationRepository;
+            _integrationUserRepository = integrationUserRepository;
+            _userSocialMediaAccountRepository = userSocialMediaAccountRepository;
         }
 
         public async Task<PagedResult<ConversationResponse>> GetPagedAsync(PaginationRequest request)
@@ -99,6 +108,7 @@ namespace Persistance.Concretes.Services
                 UserIntegrationUserSocialMediaAccountId = request.UserIntegrationUserSocialMediaAccountId,
                 CustomerId = request.CustomerId,
                 CompanyId = request.CompanyId,
+                ConversationTypeId = request.ConversationTypeId,
                 IsFavorite = false,
                 IsBlocked = false,
                 IsArchived = false,
@@ -118,7 +128,7 @@ namespace Persistance.Concretes.Services
         /// Şirketin test müşterisi ile yeni bir sohbet oluşturur.
         /// Test müşterisi yoksa otomatik oluşturulur.
         /// </summary>
-        public async Task<Guid> CreateTestConversationAsync(Guid companyId, Guid userId)
+        public async Task<Guid> CreateTestConversationAsync(Guid companyId, Guid userId, string firstName, string lastName, Guid? userIntSmaId = null)
         {
             var testCustomer = await _customerRepository
                 .GetWhere(c => c.CompanyId == companyId && c.CustomerTypeId == CustomerTypeDefaults.Test && c.Status == 1, tracking: false)
@@ -127,19 +137,25 @@ namespace Persistance.Concretes.Services
 
             if (testCustomer is null)
             {
-                testCustomer = await CreateTestCustomerAsync(companyId, userId);
+                testCustomer = await CreateTestCustomerAsync(companyId, userId, firstName, lastName);
             }
+
+            var resolvedUserIntSmaId = userIntSmaId
+                ?? await GetOrCreateSellenticAiUserIntSmaAsync(companyId, userId);
 
             var conversation = new Conversation
             {
                 Id = Guid.NewGuid(),
+                UserIntegrationUserSocialMediaAccountId = resolvedUserIntSmaId,
                 CustomerId = testCustomer.Id,
                 CompanyId = companyId,
+                ConversationTypeId = ConversationTypeDefaults.Test,
                 IsFavorite = false,
                 IsBlocked = false,
                 IsArchived = false,
                 IsLocked = false,
                 IsEscalateToHuman = false,
+                IsTest = true,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
@@ -150,7 +166,7 @@ namespace Persistance.Concretes.Services
             return conversation.Id;
         }
 
-        private async Task<Customer> CreateTestCustomerAsync(Guid companyId, Guid userId)
+        private async Task<Customer> CreateTestCustomerAsync(Guid companyId, Guid userId, string firstName, string lastName)
         {
             var socialMediaAccount = await _socialMediaAccountRepository
                 .GetWhere(s => !s.IsBlocked, tracking: false)
@@ -158,6 +174,7 @@ namespace Persistance.Concretes.Services
                 ?? throw new InvalidOperationException("Aktif sosyal medya hesabı bulunamadı.");
 
             var now = DateTime.Now;
+            var fullName = $"{firstName} {lastName}".Trim();
 
             var customer = new Customer
             {
@@ -167,8 +184,8 @@ namespace Persistance.Concretes.Services
                 CompanyId = companyId,
                 CustomerTypeId = CustomerTypeDefaults.Test,
                 PlatformAccountId = $"test_{companyId:N}_{now.Ticks}",
-                PlatformUsername = "Test Müşterisi",
-                PlatformName = "Test",
+                PlatformUsername = fullName,
+                PlatformName = fullName,
                 Status = 1,
                 IsBlocked = false,
                 CreatedDate = now,
@@ -183,8 +200,8 @@ namespace Persistance.Concretes.Services
                 Id = Guid.NewGuid(),
                 CustomerId = customer.Id,
                 LangCode = "tr",
-                FirstName = "Test",
-                LastName = "Müşterisi",
+                FirstName = firstName,
+                LastName = lastName,
                 Description = "Test sohbeti için otomatik oluşturulan test müşterisi",
                 CreatedDate = now,
                 UpdatedDate = now
@@ -196,6 +213,102 @@ namespace Persistance.Concretes.Services
             return customer;
         }
 
+        /// <summary>
+        /// Şirket için SellenticAI entegrasyonuna ait UserIntegrationUserSocialMediaAccount kaydını bulur veya oluşturur.
+        /// Integration ve SocialMediaAccount tablosunda "SellenticAI" adına sahip kayıtları kullanır.
+        /// </summary>
+        private async Task<Guid> GetOrCreateSellenticAiUserIntSmaAsync(Guid companyId, Guid userId)
+        {
+            const string sellenticAi = "SellenticAI";
+
+            // Mevcut kaydı ara
+            var existing = await _userIntSmaRepository
+                .GetWhere(x => x.CompanyId == companyId
+                    && x.IntegrationUser.Integration.IntegrationDescription == sellenticAi
+                    && x.UserSocialMediaAccount.SocialMediaAccount.Name == sellenticAi,
+                    tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (existing is not null)
+                return existing.Id;
+
+            // SellenticAI Integration'ı bul
+            var integration = await _integrationRepository
+                .GetWhere(i => i.IntegrationDescription == sellenticAi, tracking: false)
+                .FirstOrDefaultAsync()
+                ?? throw new InvalidOperationException("SellenticAI entegrasyonu bulunamadı.");
+
+            // SellenticAI SocialMediaAccount'u bul
+            var socialMediaAccount = await _socialMediaAccountRepository
+                .GetWhere(s => s.Name == sellenticAi && !s.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync()
+                ?? throw new InvalidOperationException("SellenticAI sosyal medya hesabı bulunamadı.");
+
+            // IntegrationUser bul veya oluştur
+            var integrationUser = await _integrationUserRepository
+                .GetWhere(iu => iu.IntegrationId == integration.Id && iu.CompanyId == companyId && iu.UserId == userId, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (integrationUser is null)
+            {
+                var now = DateTime.Now;
+                integrationUser = new IntegrationUser
+                {
+                    Id = Guid.NewGuid(),
+                    IntegrationId = integration.Id,
+                    UserId = userId,
+                    CompanyId = companyId,
+                    IsBlocked = false,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
+
+                await _integrationUserRepository.AddAsync(integrationUser);
+                await _integrationUserRepository.SaveChangesAsync();
+            }
+
+            // UserSocialMediaAccount bul veya oluştur
+            var userSma = await _userSocialMediaAccountRepository
+                .GetWhere(us => us.SocialMediaAccountId == socialMediaAccount.Id && us.CompanyId == companyId && us.UserId == userId, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (userSma is null)
+            {
+                var now = DateTime.Now;
+                userSma = new UserSocialMediaAccount
+                {
+                    Id = Guid.NewGuid(),
+                    CompanyId = companyId,
+                    UserId = userId,
+                    SocialMediaAccountId = socialMediaAccount.Id,
+                    IsBlocked = false,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
+
+                await _userSocialMediaAccountRepository.AddAsync(userSma);
+                await _userSocialMediaAccountRepository.SaveChangesAsync();
+            }
+
+            // UserIntegrationUserSocialMediaAccount oluştur
+            var now2 = DateTime.Now;
+            var userIntSma = new UserIntegrationUserSocialMediaAccount
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                IntegrationUserId = integrationUser.Id,
+                UserSocialMediaAccountId = userSma.Id,
+                UserId = userId,
+                CreatedDate = now2,
+                UpdatedDate = now2
+            };
+
+            await _userIntSmaRepository.AddAsync(userIntSma);
+            await _userIntSmaRepository.SaveChangesAsync();
+
+            return userIntSma.Id;
+        }
+
         public async Task UpdateAsync(Guid id, UpdateConversationRequest request)
         {
             var conversation = await _conversationRepository.GetByIdAsync(id);
@@ -205,6 +318,7 @@ namespace Persistance.Concretes.Services
             conversation.UserIntegrationUserSocialMediaAccountId = request.UserIntegrationUserSocialMediaAccountId;
             conversation.CustomerId = request.CustomerId;
             conversation.CompanyId = request.CompanyId;
+            conversation.ConversationTypeId = request.ConversationTypeId;
             conversation.LastMessageDate = request.LastMessageDate;
             conversation.IsFavorite = request.IsFavorite;
             conversation.IsBlocked = request.IsBlocked;
@@ -374,24 +488,27 @@ namespace Persistance.Concretes.Services
                     new ConversationTypeSidebarItem(ConversationFilterType.Messages, "Gelen Mesajlar", 0),
                     new ConversationTypeSidebarItem(ConversationFilterType.ArchivedMessages, "Arşivlenenler", 0),
                     new ConversationTypeSidebarItem(ConversationFilterType.LockedMessages, "Kilitlenenler", 0),
-                    new ConversationTypeSidebarItem(ConversationFilterType.EscalatedMessages, "Temsilciye Aktarılanlar", 0)
+                    new ConversationTypeSidebarItem(ConversationFilterType.EscalatedMessages, "Temsilciye Aktarılanlar", 0),
+                    new ConversationTypeSidebarItem(ConversationFilterType.TestMessages, "Test Konuşmaları", 0)
                 ]);
             }
 
             var conversations = await _conversationRepository
-                .GetWhere(c => c.UserIntegrationUserSocialMediaAccountId != null && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId.Value), tracking: false)
+                .GetWhere(c => userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId), tracking: false)
                 .ToListAsync();
 
-            var messagesCount = conversations.Count(c => !c.IsArchived && !c.IsLocked && !c.IsEscalateToHuman);
+            var messagesCount = conversations.Count(c => !c.IsArchived && !c.IsLocked && !c.IsEscalateToHuman && !c.IsTest);
             var archivedCount = conversations.Count(c => c.IsArchived);
             var lockedCount = conversations.Count(c => c.IsLocked);
             var escalatedCount = conversations.Count(c => c.IsEscalateToHuman);
+            var testCount = conversations.Count(c => c.IsTest);
 
             return new ConversationSidebarResponse([
                 new ConversationTypeSidebarItem(ConversationFilterType.Messages, "Gelen Mesajlar", messagesCount),
                 new ConversationTypeSidebarItem(ConversationFilterType.ArchivedMessages, "Arşivlenenler", archivedCount),
                 new ConversationTypeSidebarItem(ConversationFilterType.LockedMessages, "Kilitlenenler", lockedCount),
-                new ConversationTypeSidebarItem(ConversationFilterType.EscalatedMessages, "Temsilciye Aktarılanlar", escalatedCount)
+                new ConversationTypeSidebarItem(ConversationFilterType.EscalatedMessages, "Temsilciye Aktarılanlar", escalatedCount),
+                new ConversationTypeSidebarItem(ConversationFilterType.TestMessages, "Test Konuşmaları", testCount)
             ]);
         }
 
@@ -408,7 +525,7 @@ namespace Persistance.Concretes.Services
             }
 
             var query = _conversationRepository
-                .GetWhere(c => c.UserIntegrationUserSocialMediaAccountId != null && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId.Value), tracking: false)
+                .GetWhere(c => userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId), tracking: false)
                 .Include(c => c.Customer)
                 .Include(c => c.Messages!.OrderByDescending(m => m.CreatedDate).Take(1))
                 .Include(c => c.UserIntegrationUserSocialMediaAccount)
@@ -425,7 +542,8 @@ namespace Persistance.Concretes.Services
                 ConversationFilterType.ArchivedMessages => query.Where(c => c.IsArchived),
                 ConversationFilterType.LockedMessages => query.Where(c => c.IsLocked),
                 ConversationFilterType.EscalatedMessages => query.Where(c => c.IsEscalateToHuman),
-                _ => query.Where(c => !c.IsArchived && !c.IsLocked && !c.IsEscalateToHuman) // Messages (default)
+                ConversationFilterType.TestMessages => query.Where(c => c.IsTest),
+                _ => query.Where(c => !c.IsArchived && !c.IsLocked && !c.IsEscalateToHuman && !c.IsTest) // Messages (default)
             };
 
             // Arama
@@ -468,7 +586,8 @@ namespace Persistance.Concretes.Services
                     IsFavorite: c.IsFavorite,
                     IsBlocked: c.IsBlocked,
                     IsArchived: c.IsArchived,
-                    IsEscalateToHuman: c.IsEscalateToHuman
+                    IsEscalateToHuman: c.IsEscalateToHuman,
+                    IsTest: c.IsTest
                 );
             }).ToList();
 
@@ -483,7 +602,7 @@ namespace Persistance.Concretes.Services
             var userIntSmaIds = await GetUserIntSmaIdsAsync(userId);
 
             var conversation = await _conversationRepository
-                .GetWhere(c => c.Id == conversationId && c.UserIntegrationUserSocialMediaAccountId != null && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId.Value), tracking: false)
+                .GetWhere(c => c.Id == conversationId && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId), tracking: false)
                 .Include(c => c.Customer)
                     .ThenInclude(cu => cu!.Descriptions)
                 .Include(c => c.Customer)
@@ -636,6 +755,7 @@ namespace Persistance.Concretes.Services
                 c.UserIntegrationUserSocialMediaAccountId,
                 c.CustomerId,
                 c.CompanyId,
+                c.ConversationTypeId,
                 customerName,
                 c.LastMessageDate,
                 c.IsFavorite,
@@ -643,6 +763,7 @@ namespace Persistance.Concretes.Services
                 c.IsArchived,
                 c.IsLocked,
                 c.IsEscalateToHuman,
+                c.IsTest,
                 c.CreatedDate,
                 c.UpdatedDate);
         }

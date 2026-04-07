@@ -16,7 +16,7 @@ namespace Application.Services
         Task<ConversationResponse> GetByIdAsync(Guid id);
         Task<List<ConversationResponse>> GetByUserIntSmaIdAsync(Guid userIntSmaId);
         Task<ConversationResponse> CreateAsync(CreateConversationRequest request);
-        Task<Guid> CreateTestConversationAsync(Guid companyId, Guid userId);
+        Task<Guid> CreateTestConversationAsync(Guid companyId, Guid userId, string firstName, string lastName, Guid? userIntSmaId = null);
         Task UpdateAsync(Guid id, UpdateConversationRequest request);
         Task DeleteAsync(Guid id);
         Task ArchiveAsync(Guid id);

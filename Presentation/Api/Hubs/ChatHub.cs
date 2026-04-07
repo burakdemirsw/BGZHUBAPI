@@ -53,7 +53,7 @@ public class ChatHub : Hub
 
         // Bu hesaplara ait tüm conversation'ları al
         var conversationIds = await _conversationRepository
-            .GetWhere(c => c.UserIntegrationUserSocialMediaAccountId != null && userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId.Value), tracking: false)
+            .GetWhere(c => userIntSmaIds.Contains(c.UserIntegrationUserSocialMediaAccountId), tracking: false)
             .Select(c => c.Id)
             .ToListAsync();
 

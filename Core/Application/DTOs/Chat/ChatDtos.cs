@@ -59,7 +59,8 @@ public record ConversationHeader(
     bool IsFavorite,
     bool IsBlocked,
     bool IsArchived,
-    bool IsEscalateToHuman);
+    bool IsEscalateToHuman,
+    bool IsTest);
 
 /// <summary>
 /// Kullanıcının sohbet listesi için response

@@ -20,7 +20,17 @@ public class ConversationsController : ControllerBase
     {
         _conversationService = conversationService;
     }
-
+    /// <summary>
+    /// Şirketin test müşterisi ile yeni bir test sohbeti oluşturur.
+    /// Test müşterisi yoksa otomatik oluşturulur.
+    /// </summary>
+    [HttpPost("create-test-conversation")]
+    public async Task<ActionResult<ApiResponse<Guid>>> CreateTestConversationAsync([FromBody] CreateTestConversationRequest request)
+    {
+        var userId = GetUserIdFromClaims();
+        var conversationId = await _conversationService.CreateTestConversationAsync(request.CompanyId, userId, request.FirstName, request.LastName, request.UserIntSmaId);
+        return Ok(ApiResponse<Guid>.Created(conversationId));
+    }
     // ══════════════════════════════════════════════════════════════════════════════
     // CHAT UI ENDPOİNTLERİ
     // ══════════════════════════════════════════════════════════════════════════════
@@ -224,17 +234,7 @@ public class ConversationsController : ControllerBase
         return Ok(ApiResponse<object>.NoContent("Konuşma AI'a geri devredildi."));
     }
 
-    /// <summary>
-    /// Şirketin test müşterisi ile yeni bir test sohbeti oluşturur.
-    /// Test müşterisi yoksa otomatik oluşturulur.
-    /// </summary>
-    [HttpPost("create-test-conversation/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<Guid>>> CreateTestConversationAsync(Guid companyId)
-    {
-        var userId = GetUserIdFromClaims();
-        var conversationId = await _conversationService.CreateTestConversationAsync(companyId, userId);
-        return Ok(ApiResponse<Guid>.Created(conversationId));
-    }
+
 
     // ══════════════════════════════════════════════════════════════════════════════
     // PRİVATE HELPER METHODS

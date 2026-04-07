@@ -163,6 +163,9 @@ namespace Domain.Exceptions
         // ── Conversation ──
         public static AppException ConversationNotFound => new("CONVERSATION_001", "Konuşma bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── ConversationType ──
+        public static AppException ConversationTypeNotFound => new("CONVERSATION_TYPE_001", "Konuşma türü bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── CompanySetting ──
         public static AppException CompanySettingNotFound => new("COMPANY_SETTING_001", "Şirket ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CompanySettingAlreadyExists => new("COMPANY_SETTING_002", "Bu şirket için ayar zaten mevcut.", (int)HttpStatusCode.Conflict);

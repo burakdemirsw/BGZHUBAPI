@@ -82,6 +82,8 @@ namespace Persistance
             services.AddScoped<IRegisterInvitationRepository, RegisterInvitationRepository>();
             services.AddScoped<ICustomerTypeRepository, CustomerTypeRepository>();
             services.AddScoped<ICustomerTypeService, CustomerTypeService>();
+            services.AddScoped<IConversationTypeRepository, ConversationTypeRepository>();
+            services.AddScoped<IConversationTypeService, ConversationTypeService>();
             services.AddScoped<IContactTypeRepository, ContactTypeRepository>();
             services.AddScoped<IContactTypeService, ContactTypeService>();
             services.AddScoped<IAddressTypeRepository, AddressTypeRepository>();
@@ -153,6 +155,7 @@ namespace Persistance
             services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.SubscriptionValidator>();
             services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.EscalateToHumanValidator>();
             services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.CompanyProductsValidator>();
+            services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.WorkHoursValidator>();
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
             services.AddScoped<IAiRequestLogService, AiRequestLogService>();
 

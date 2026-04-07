@@ -128,7 +128,7 @@ public class WebhookController : ControllerBase
 
         // 1. Mesajları işle (Customer, Conversation, Messages oluştur)
         var result = await _webhookService.ProcessIncomingMessageAsync(new IncomingMessageRequest(
-            UserIntegrationUserSocialMediaAccountId: request.UserIntegrationUserSocialMediaAccountId,
+            UserIntegrationUserSocialMediaAccountId: request.UserIntegrationUserSocialMediaAccountId ?? throw new ArgumentException("UserIntegrationUserSocialMediaAccountId zorunludur."),
             SocialMediaAccountId: request.SocialMediaAccountId,
             CompanyId: request.CompanyId,
             CustomerPlatformAccountId: request.CustomerPlatformAccountId,
@@ -169,11 +169,12 @@ public class WebhookController : ControllerBase
         // 3. Yeni conversation ise bildir
         if (result.IsNewConversation)
         {
+            var userIntSmaId = request.UserIntegrationUserSocialMediaAccountId ?? throw new ArgumentException("UserIntegrationUserSocialMediaAccountId zorunludur.");
             await _chatNotificationService.NotifyNewConversationAsync(
-                request.UserIntegrationUserSocialMediaAccountId ?? Guid.Empty,
+                userIntSmaId,
                 new NewConversationNotification(
                     result.ConversationId,
-                    request.UserIntegrationUserSocialMediaAccountId,
+                    userIntSmaId,
                     request.CustomerPlatformName,
                     request.CustomerPlatformUsername,
                     result.CreatedDate
@@ -224,7 +225,7 @@ public class WebhookController : ControllerBase
         if (result.IsNewConversation)
         {
             await _chatNotificationService.NotifyNewConversationAsync(
-                request.UserIntegrationUserSocialMediaAccountId ?? Guid.Empty,
+                request.UserIntegrationUserSocialMediaAccountId,
                 new NewConversationNotification(
                     result.ConversationId,
                     request.UserIntegrationUserSocialMediaAccountId,
