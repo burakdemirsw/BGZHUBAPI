@@ -241,6 +241,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 int totalOutputTokens = openAiResult.OutputTokens ?? 0;
                 decimal totalCost = openAiResult.CostUsd ?? 0;
                 string? finalResponse = openAiResult.Response;
+                var toolProductImages = new List<(string Name, string ImageUrl)>();
 
                 if (openAiResult.ToolCalls is { Count: > 0 })
                 {
@@ -280,6 +281,14 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                         });
 
                         var toolResult = await HandleToolCallAsync(toolCall, request.CompanyId, request.ConversationId, request.UserId ?? Guid.Empty);
+
+                        // Ürün araması tool'larından görsel URL'lerini topla
+                        if (toolCall.Function?.Name is AiToolDefinitions.ProductSearch
+                            or AiToolDefinitions.RecommendSimilarProducts
+                            or AiToolDefinitions.ImageSearch)
+                        {
+                            ExtractProductImagesFromJson(toolResult, toolProductImages);
+                        }
 
                         // function_call_output kaydı
                         await _aiMessageService.CreateAsync(new CreateAiMessageRequest(
@@ -352,7 +361,18 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     }
                 }
 
-              
+                // 9.1 Tool sonuçlarındaki ürün görsellerini AI yanıtındaki ürün adlarıyla eşleştir
+                if (toolProductImages.Count > 0 && !string.IsNullOrWhiteSpace(finalResponse))
+                {
+                    foreach (var (name, imageUrl) in toolProductImages)
+                    {
+                        if (finalResponse.Contains(name, StringComparison.OrdinalIgnoreCase)
+                            && !imageUrlsInResponse.Contains(imageUrl, StringComparer.OrdinalIgnoreCase))
+                        {
+                            imageUrlsInResponse.Add(imageUrl);
+                        }
+                    }
+                }
 
                 // 10. AI yanıtını Messages tablosuna kaydet (resim URL'leri temizlenmiş metin)
                 var assistantMessage = await _messageService.CreateAsync(new CreateMessageRequest(
@@ -1887,6 +1907,47 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             }
 
             return JsonSerializer.Serialize(new AddConversationNoteToolResult(true, "Not başarıyla kaydedildi.", noteResult.Id, customerDescriptionId), JsonOptions);
+        }
+
+        /// <summary>
+        /// Tool sonucu JSON'ından ürün adı ve image_url çiftlerini çıkarır.
+        /// </summary>
+        private static void ExtractProductImagesFromJson(string json, List<(string Name, string ImageUrl)> productImages)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                ExtractProductImagesFromElement(doc.RootElement, productImages);
+            }
+            catch
+            {
+                // JSON parse hatası → sessizce atla
+            }
+        }
+
+        private static void ExtractProductImagesFromElement(JsonElement element, List<(string Name, string ImageUrl)> productImages)
+        {
+            switch (element.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    if (element.TryGetProperty("name", out var nameProp)
+                        && nameProp.ValueKind == JsonValueKind.String
+                        && element.TryGetProperty("image_url", out var urlProp)
+                        && urlProp.ValueKind == JsonValueKind.String)
+                    {
+                        var name = nameProp.GetString();
+                        var url = urlProp.GetString();
+                        if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(url))
+                            productImages.Add((name, url));
+                    }
+                    foreach (var prop in element.EnumerateObject())
+                        ExtractProductImagesFromElement(prop.Value, productImages);
+                    break;
+                case JsonValueKind.Array:
+                    foreach (var item in element.EnumerateArray())
+                        ExtractProductImagesFromElement(item, productImages);
+                    break;
+            }
         }
 
         private async Task<string> HandleEscalateToHumanAsync(OpenAiToolCall toolCall, Guid conversationId, Guid companyId, Guid userId)

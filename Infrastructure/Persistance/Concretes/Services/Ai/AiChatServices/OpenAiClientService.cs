@@ -347,6 +347,23 @@ public class OpenAiClientService : IOpenAiClientService
         var effectiveFile = !string.IsNullOrEmpty(newMessageFile) ? newMessageFile : lastUserItem?.File;
         var effectiveFileType = !string.IsNullOrEmpty(newMessageFile) ? newMessageFileType : lastUserItem?.FileType;
 
+        // Fallback: Son user mesajında da resim yoksa, geçmişteki en son resimli user mesajını bul
+        if (string.IsNullOrEmpty(effectiveFile) || !IsImageFile(effectiveFileType))
+        {
+            var recentImageItem = chatHistory
+                .Where(h => h.ItemType == ChatHistoryItemType.Message
+                    && h.Source?.ToLowerInvariant() == nameof(AiMessageSource.user)
+                    && !string.IsNullOrEmpty(h.File)
+                    && IsImageFile(h.FileType))
+                .LastOrDefault();
+
+            if (recentImageItem is not null)
+            {
+                effectiveFile = recentImageItem.File;
+                effectiveFileType = recentImageItem.FileType;
+            }
+        }
+
         if (!string.IsNullOrEmpty(effectiveFile) && IsImageFile(effectiveFileType))
         {
             var contentParts = new List<OpenAiContentPart>();
@@ -366,6 +383,10 @@ public class OpenAiClientService : IOpenAiClientService
     private static bool IsImageFile(string? fileType)
     {
         if (string.IsNullOrEmpty(fileType)) return false;
+
+        // Bare "image" (MIME subtype olmadan kaydedilmiş dosyalar)
+        if (string.Equals(fileType, "image", StringComparison.OrdinalIgnoreCase))
+            return true;
 
         // MIME type formatı: "image/png", "image/jpeg" vb.
         if (fileType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))

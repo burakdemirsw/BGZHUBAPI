@@ -7,6 +7,7 @@ CREATE TABLE [dbo].[FeedSyncJobs]
     [Id]                  UNIQUEIDENTIFIER    NOT NULL,
     [CompanyId]           UNIQUEIDENTIFIER    NOT NULL,
     [IntegrationId]       UNIQUEIDENTIFIER    NULL,
+    [IntegrationUserId]   UNIQUEIDENTIFIER    NULL,
     [FeedUrl]             NVARCHAR(2000)      NOT NULL,
     [Status]              NVARCHAR(20)        NOT NULL    CONSTRAINT [DF_FeedSyncJobs_Status]           DEFAULT ('Pending'),
     [ProgressPercent]     REAL                NOT NULL    CONSTRAINT [DF_FeedSyncJobs_ProgressPercent]   DEFAULT (0),
@@ -35,6 +36,9 @@ CREATE NONCLUSTERED INDEX [idx_FeedSyncJobs_CompanyId]
 
 CREATE NONCLUSTERED INDEX [idx_FeedSyncJobs_IntegrationId]
     ON [dbo].[FeedSyncJobs] ([IntegrationId]);
+
+CREATE NONCLUSTERED INDEX [idx_FeedSyncJobs_IntegrationUserId]
+    ON [dbo].[FeedSyncJobs] ([IntegrationUserId]);
 
 CREATE NONCLUSTERED INDEX [idx_FeedSyncJobs_Status]
     ON [dbo].[FeedSyncJobs] ([Status]);

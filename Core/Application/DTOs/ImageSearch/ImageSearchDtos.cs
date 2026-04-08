@@ -201,4 +201,33 @@ namespace Application.DTOs.ImageSearch
         DateTime? StartedAt,
         DateTime? CompletedAt,
         DateTime CreatedDate);
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // EKSİK ÜRÜN LİSTELEME DTO'LARI
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// DB'de olan ama embedding'i eksik ürün özeti.
+    /// </summary>
+    public record MissingEmbeddingProductResponse(
+        Guid Id,
+        string ProductCode,
+        string Name,
+        string? ImageUrl,
+        string? Brand,
+        bool IsActive,
+        DateTime CreatedDate);
+
+    /// <summary>
+    /// Feed'de olup DB'de olmayan ürün özeti.
+    /// </summary>
+    public record MissingInDbProductResponse(
+        string ProductCode,
+        string Name,
+        string? ImageUrl,
+        string? Brand,
+        string? Barcode,
+        int ItemIntegrationId,
+        int Stock,
+        bool IsActive);
 }

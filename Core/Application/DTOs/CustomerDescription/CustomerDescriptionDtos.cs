@@ -10,6 +10,8 @@ public record CustomerDescriptionResponse(
     string? LastName,
     string? Description,
     string? TaxNumber,
+    string? TaxOfficeCode,
+    bool IsIndividualCustomer,
     string? IdentityNumber,
     DateTime CreatedDate,
     DateTime UpdatedDate);
@@ -21,6 +23,8 @@ public record CreateCustomerDescriptionRequest(
     string? LastName,
     string? Description,
     string? TaxNumber,
+    string? TaxOfficeCode,
+    bool IsIndividualCustomer,
     string? IdentityNumber);
 
 public record UpdateCustomerDescriptionRequest(
@@ -30,4 +34,6 @@ public record UpdateCustomerDescriptionRequest(
     string? LastName,
     string? Description,
     string? TaxNumber,
+    string? TaxOfficeCode,
+    bool IsIndividualCustomer,
     string? IdentityNumber);

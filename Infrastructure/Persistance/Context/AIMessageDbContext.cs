@@ -70,6 +70,7 @@ namespace Persistance.Context
         public DbSet<CustomerType> CustomerTypes { get; set; }
         public DbSet<ContactType> ContactTypes { get; set; }
         public DbSet<AddressType> AddressTypes { get; set; }
+        public DbSet<TaxOffice> TaxOffices { get; set; }
         public DbSet<CustomerDescription> CustomerDescriptions { get; set; }
         public DbSet<CustomerAddress> CustomerAddresses { get; set; }
         public DbSet<CustomerContact> CustomerContacts { get; set; }
@@ -676,6 +677,8 @@ namespace Persistance.Context
                 entity.Property(x => x.FirstName).IsRequired().HasMaxLength(100);
                 entity.Property(x => x.LastName).HasMaxLength(100);
                 entity.Property(x => x.Description).HasColumnName("CustomerDescription");
+                entity.Property(x => x.TaxOfficeCode).HasMaxLength(50);
+                entity.Property(x => x.IsIndividualCustomer).IsRequired();
                 entity.Property(x => x.CreatedDate).IsRequired();
                 entity.Property(x => x.UpdatedDate).IsRequired();
 
@@ -686,6 +689,17 @@ namespace Persistance.Context
 
                 entity.HasIndex(x => x.CustomerId)
                     .HasDatabaseName("idx_CustomerDescriptions_CustomerId");
+            });
+
+            // TaxOffice configuration
+            modelBuilder.Entity<TaxOffice>(entity =>
+            {
+                entity.ToTable("TaxOffices");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.TaxOfficeDescription).IsRequired().HasMaxLength(200);
+                entity.Property(x => x.IsBlocked).IsRequired();
+                entity.Property(x => x.CreatedDate).IsRequired();
+                entity.Property(x => x.UpdatedDate).IsRequired();
             });
 
             // CustomerAddress configuration
@@ -2570,6 +2584,9 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.IntegrationId)
                     .HasDatabaseName("idx_FeedSyncJobs_IntegrationId");
+
+                entity.HasIndex(e => e.IntegrationUserId)
+                    .HasDatabaseName("idx_FeedSyncJobs_IntegrationUserId");
 
                 entity.HasIndex(e => e.Status)
                     .HasDatabaseName("idx_FeedSyncJobs_Status");

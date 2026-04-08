@@ -10,7 +10,17 @@ namespace Domain.Entities
     public class FeedSyncJob : BaseEntity
     {
         public Guid CompanyId { get; set; }
+
+        /// <summary>
+        /// Integration tablosu ID (sorgu ve referans için).
+        /// </summary>
         public Guid? IntegrationId { get; set; }
+
+        /// <summary>
+        /// IntegrationUsers tablosu ID (Product FK için, SyncFeedAsync'e geçirilir).
+        /// </summary>
+        public Guid? IntegrationUserId { get; set; }
+
         public string FeedUrl { get; set; } = null!;
 
         /// <summary>

@@ -173,7 +173,7 @@ public static class AiToolDefinitions
             {
                 Type = "function",
                 Name = ImageSearch,
-                Description = "Used when the customer shares a product image. The image is automatically retrieved from the conversation, do not send image_url parameter. Finds similar products using AI visual embedding technology.",
+                Description = "Used when the customer shares a product image or product image url . The image is automatically retrieved from the conversation, do not send image_url parameter. Finds similar products using AI visual embedding technology.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Type = "object",

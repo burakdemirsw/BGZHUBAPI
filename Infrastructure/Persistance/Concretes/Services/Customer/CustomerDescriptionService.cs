@@ -76,6 +76,8 @@ namespace Persistance.Concretes.Services
                 LastName = request.LastName,
                 Description = request.Description,
                 TaxNumber = request.TaxNumber,
+                TaxOfficeCode = request.TaxOfficeCode,
+                IsIndividualCustomer = request.IsIndividualCustomer,
                 IdentityNumber = request.IdentityNumber,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -99,6 +101,8 @@ namespace Persistance.Concretes.Services
             entity.LastName = request.LastName;
             entity.Description = request.Description;
             entity.TaxNumber = request.TaxNumber;
+            entity.TaxOfficeCode = request.TaxOfficeCode;
+            entity.IsIndividualCustomer = request.IsIndividualCustomer;
             entity.IdentityNumber = request.IdentityNumber;
             entity.UpdatedDate = DateTime.Now;
 
@@ -120,7 +124,8 @@ namespace Persistance.Concretes.Services
         {
             return new CustomerDescriptionResponse(
                 x.Id, x.CustomerId, x.LangCode, x.FirstName, x.LastName,
-                x.Description, x.TaxNumber, x.IdentityNumber, x.CreatedDate, x.UpdatedDate);
+                x.Description, x.TaxNumber, x.TaxOfficeCode, x.IsIndividualCustomer,
+                x.IdentityNumber, x.CreatedDate, x.UpdatedDate);
         }
     }
 }

@@ -4,9 +4,11 @@ using Application.Constants;
 using Application.DTOs.ImageSearch;
 using Application.Repositories;
 using Application.Services;
+using Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
@@ -22,6 +24,8 @@ public class ImageSearchController : ControllerBase
     private readonly IProductIndexingService _indexingService;
     private readonly IXmlFeedService _xmlFeedService;
     private readonly IFeedSyncJobService _feedSyncJobService;
+    private readonly IProductRepository _productRepository;
+    private readonly IRepository<ProductEmbedding> _embeddingRepository;
     private readonly IIntegrationUserRepository _integrationUserRepository;
     private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
     private readonly ILogger<ImageSearchController> _logger;
@@ -32,6 +36,8 @@ public class ImageSearchController : ControllerBase
         IProductIndexingService indexingService,
         IXmlFeedService xmlFeedService,
         IFeedSyncJobService feedSyncJobService,
+        IProductRepository productRepository,
+        IRepository<ProductEmbedding> embeddingRepository,
         IIntegrationUserRepository integrationUserRepository,
         IIntegrationPropertyRepository integrationPropertyRepository,
         ILogger<ImageSearchController> logger)
@@ -41,6 +47,8 @@ public class ImageSearchController : ControllerBase
         _indexingService = indexingService;
         _xmlFeedService = xmlFeedService;
         _feedSyncJobService = feedSyncJobService;
+        _productRepository = productRepository;
+        _embeddingRepository = embeddingRepository;
         _integrationUserRepository = integrationUserRepository;
         _integrationPropertyRepository = integrationPropertyRepository;
         _logger = logger;
@@ -318,7 +326,7 @@ public class ImageSearchController : ControllerBase
 
         // Arka planda sync+index job'ı başlat
         var jobResponse = await _feedSyncJobService.StartSyncJobAsync(
-            request.CompanyId, request.IntegrationId, property.Value);
+            request.CompanyId, request.IntegrationId, integrationUser.Id, property.Value);
 
         return Ok(ApiResponse<FeedSyncJobResponse>.Success(jobResponse));
     }
@@ -382,6 +390,197 @@ public class ImageSearchController : ControllerBase
             request.CompanyId, integrationUser.Id);
 
         return Ok(ApiResponse<PurgeAllProductsResponse>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // EKSİK ÜRÜN LİSTELEME ENDPOİNTLERİ (Admin Only)
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// DB'de olup embedding'i eksik olan ürünleri sayfalı olarak döner.
+    /// </summary>
+    [Authorize(AuthenticationSchemes = "Admin")]
+    [HttpPost("missing-embeddings")]
+    public async Task<ActionResult<ApiResponse<object>>> GetMissingEmbeddingsAsync(
+        [FromBody] FeedSyncHealthRequest request,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50)
+    {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        if (request.IntegrationId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("IntegrationId gerekli."));
+        }
+
+        var integrationUser = await _integrationUserRepository.GetSingleAsync(
+            iu => iu.IntegrationId == request.IntegrationId
+                  && iu.CompanyId == request.CompanyId
+                  && !iu.IsBlocked,
+            tracking: false);
+
+        if (integrationUser is null)
+            throw AppErrors.IntegrationConnectionNotFound;
+
+        // DB'deki embedding'li ürün ID'lerini al
+        var embeddedProductIds = await _embeddingRepository
+            .GetWhere(e => e.CompanyId == request.CompanyId, tracking: false)
+            .Select(e => e.ProductId)
+            .ToListAsync();
+
+        var embeddedSet = new HashSet<Guid>(embeddedProductIds);
+
+        // Embedding'i olmayan ürünleri sorgula
+        var query = _productRepository
+            .GetWhere(
+                p => p.CompanyId == request.CompanyId
+                     && p.IntegrationUserId == integrationUser.Id
+                     && !embeddedSet.Contains(p.Id),
+                tracking: false)
+            .OrderByDescending(p => p.CreatedDate);
+
+        var totalCount = await query.CountAsync();
+
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(p => new MissingEmbeddingProductResponse(
+                p.Id,
+                p.ProductCode,
+                p.Name,
+                p.ImageUrl,
+                p.Brand,
+                p.IsActive,
+                p.CreatedDate))
+            .ToListAsync();
+
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return Ok(ApiResponse<object>.Success(new
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages
+        }));
+    }
+
+    /// <summary>
+    /// Feed'de olup DB'de olmayan (eksik) ürünleri sayfalı olarak döner.
+    /// Xml_Url, IntegrationProperty tablosundan çözümlenir.
+    /// </summary>
+    [Authorize(AuthenticationSchemes = "Admin")]
+    [HttpPost("missing-in-db")]
+    public async Task<ActionResult<ApiResponse<object>>> GetMissingInDbAsync(
+        [FromBody] FeedSyncHealthRequest request,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50)
+    {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        if (request.IntegrationId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("IntegrationId gerekli."));
+        }
+
+        var integrationUser = await _integrationUserRepository.GetSingleAsync(
+            iu => iu.IntegrationId == request.IntegrationId
+                  && iu.CompanyId == request.CompanyId
+                  && !iu.IsBlocked,
+            tracking: false);
+
+        if (integrationUser is null)
+            throw AppErrors.IntegrationConnectionNotFound;
+
+        var xmlUrlKey = IntegrationConstants.IntegrationPropertyKey.XmlUrl.ToKey();
+
+        var property = await _integrationPropertyRepository.GetSingleAsync(
+            p => p.IntegrationUserId == integrationUser.Id
+                 && p.CompanyId == request.CompanyId
+                 && p.Key == xmlUrlKey
+                 && !p.IsBlocked,
+            tracking: false);
+
+        if (property is null || string.IsNullOrWhiteSpace(property.Value))
+            throw AppErrors.IntegrationPropertyXmlUrlNotFound;
+
+        // Feed'den ürünleri al
+        var feedProducts = (await _xmlFeedService.ParseFeedAsync(
+            property.Value, request.CompanyId, integrationUser.Id)).ToList();
+
+        // DB'deki mevcut barkodları al
+        var existingBarcodes = await _productRepository
+            .GetWhere(
+                p => p.CompanyId == request.CompanyId
+                     && p.IntegrationUserId == integrationUser.Id
+                     && !string.IsNullOrEmpty(p.Barcode),
+                tracking: false)
+            .Select(p => p.Barcode!)
+            .ToListAsync();
+
+        var existingBarcodeSet = new HashSet<string>(existingBarcodes, StringComparer.OrdinalIgnoreCase);
+
+        // DB'deki mevcut ItemIntegrationId'leri al
+        var existingIntegrationIds = await _productRepository
+            .GetWhere(
+                p => p.CompanyId == request.CompanyId
+                     && p.IntegrationUserId == integrationUser.Id
+                     && p.ItemIntegrationId != 0,
+                tracking: false)
+            .Select(p => p.ItemIntegrationId)
+            .ToListAsync();
+
+        var existingIntIdSet = new HashSet<int>(existingIntegrationIds);
+
+        // Feed'de olup DB'de olmayan ürünleri filtrele
+        var missingProducts = feedProducts
+            .Where(fp =>
+            {
+                // ItemIntegrationId ile kontrol
+                if (fp.ItemIntegrationId != 0)
+                    return !existingIntIdSet.Contains(fp.ItemIntegrationId);
+
+                // Barcode ile kontrol
+                if (!string.IsNullOrEmpty(fp.Barcode))
+                    return !existingBarcodeSet.Contains(fp.Barcode);
+
+                // Ne ID ne barcode var - eksik kabul et
+                return true;
+            })
+            .ToList();
+
+        var totalCount = missingProducts.Count;
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var items = missingProducts
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(fp => new MissingInDbProductResponse(
+                fp.ProductCode,
+                fp.Name,
+                fp.ImageUrl,
+                fp.Brand,
+                fp.Barcode,
+                fp.ItemIntegrationId,
+                fp.Stock,
+                fp.IsActive))
+            .ToList();
+
+        return Ok(ApiResponse<object>.Success(new
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages
+        }));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

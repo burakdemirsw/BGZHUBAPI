@@ -37,6 +37,7 @@ namespace Persistance.Concretes.Services.Common
         public async Task<FeedSyncJobResponse> StartSyncJobAsync(
             Guid companyId,
             Guid integrationId,
+            Guid integrationUserId,
             string feedUrl,
             CancellationToken ct = default)
         {
@@ -63,6 +64,7 @@ namespace Persistance.Concretes.Services.Common
                 Id = Guid.NewGuid(),
                 CompanyId = companyId,
                 IntegrationId = integrationId,
+                IntegrationUserId = integrationUserId,
                 FeedUrl = feedUrl,
                 Status = "Pending",
                 ProgressPercent = 0,
@@ -74,12 +76,12 @@ namespace Persistance.Concretes.Services.Common
             await _jobRepo.SaveChangesAsync();
 
             _logger.LogInformation(
-                "Yeni sync job oluşturuldu. JobId: {JobId}, CompanyId: {CompanyId}",
-                job.Id, companyId);
+                "Yeni sync job oluşturuldu. JobId: {JobId}, CompanyId: {CompanyId}, IntegrationUserId: {IntegrationUserId}",
+                job.Id, companyId, integrationUserId);
 
             // Arka planda işlemi başlat
             var jobId = job.Id;
-            _ = Task.Run(() => ExecuteSyncJobAsync(jobId, feedUrl, companyId, integrationId));
+            _ = Task.Run(() => ExecuteSyncJobAsync(jobId, feedUrl, companyId, integrationUserId));
 
             return MapToResponse(job);
         }
@@ -113,7 +115,7 @@ namespace Persistance.Concretes.Services.Common
             Guid jobId,
             string feedUrl,
             Guid companyId,
-            Guid integrationId)
+            Guid integrationUserId)
         {
             // Yeni scope oluştur (arka plan thread'i için bağımsız DbContext)
             using var scope = _scopeFactory.CreateScope();
@@ -143,7 +145,7 @@ namespace Persistance.Concretes.Services.Common
                 jobRepo.Update(job);
                 await jobRepo.SaveChangesAsync();
 
-                var syncResult = await xmlFeedService.SyncFeedAsync(feedUrl, companyId, integrationId);
+                var syncResult = await xmlFeedService.SyncFeedAsync(feedUrl, companyId, integrationUserId);
 
                 job.TotalInFeed = syncResult.TotalInFeed;
                 job.NewProductCount = syncResult.NewProducts;
