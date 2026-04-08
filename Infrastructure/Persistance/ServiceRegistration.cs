@@ -92,6 +92,8 @@ namespace Persistance
             services.AddScoped<IContactTypeService, ContactTypeService>();
             services.AddScoped<IAddressTypeRepository, AddressTypeRepository>();
             services.AddScoped<IAddressTypeService, AddressTypeService>();
+            services.AddScoped<ITaxOfficeRepository, TaxOfficeRepository>();
+            services.AddScoped<ITaxOfficeService, TaxOfficeService>();
             services.AddScoped<ICustomerDescriptionRepository, CustomerDescriptionRepository>();
             services.AddScoped<ICustomerDescriptionService, CustomerDescriptionService>();
             services.AddScoped<ICustomerAddressRepository, CustomerAddressRepository>();

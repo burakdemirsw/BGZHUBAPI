@@ -138,6 +138,9 @@ namespace Domain.Exceptions
         // ── AddressType ──
         public static AppException AddressTypeNotFound => new("ADDRESS_TYPE_001", "Adres türü bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── TaxOffice ──
+        public static AppException TaxOfficeNotFound => new("TAX_OFFICE_001", "Vergi dairesi bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── CustomerDescription ──
         public static AppException CustomerDescriptionNotFound => new("CUSTOMER_DESC_001", "Müşteri açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 

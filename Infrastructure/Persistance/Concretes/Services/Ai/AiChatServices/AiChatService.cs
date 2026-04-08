@@ -572,6 +572,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     AiToolDefinitions.RecommendSimilarProducts => await HandleRecommendSimilarProductsAsync(toolCall, companyId, integrationUserId),
                     AiToolDefinitions.ImageSearch => await HandleImageSearchAsync(toolCall, companyId, conversationId),
                     AiToolDefinitions.AddCustomerName => await HandleAddCustomerNameAsync(toolCall, companyId, customerId),
+                    AiToolDefinitions.UpdateCustomerDescription => await HandleUpdateCustomerDescriptionAsync(toolCall, companyId, customerId),
                     AiToolDefinitions.AddCustomerAddress => await HandleAddCustomerAddressAsync(toolCall, customerId),
                     AiToolDefinitions.AddCustomerContact => await HandleAddCustomerContactAsync(toolCall, companyId, customerId),
                     AiToolDefinitions.GetCustomer => await HandleGetCustomerAsync(toolCall, companyId, customerId),
@@ -841,10 +842,56 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 LastName: args.LastName,
                 Description: null,
                 TaxNumber: null,
+                TaxOfficeCode: null,
+                IsIndividualCustomer: false,
                 IdentityNumber: null));
 
             _logger.LogInformation("CustomerDescription oluşturuldu: Id={Id}, CustomerId={CustomerId}", descResult.Id, customerId);
             return JsonSerializer.Serialize(new ToolResultWithId(true, "Müşteri ad-soyad bilgisi başarıyla kaydedildi.", descResult.Id), JsonOptions);
+        }
+
+        private async Task<string> HandleUpdateCustomerDescriptionAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId)
+        {
+            var args = JsonSerializer.Deserialize<UpdateCustomerDescriptionToolArgs>(
+                toolCall.Function?.Arguments ?? "{}", JsonOptions);
+
+            if (args is null)
+                return JsonSerializer.Serialize(new ToolResult(false, "Parametreler okunamadı."), JsonOptions);
+
+            if (string.IsNullOrWhiteSpace(args.TaxNumber)
+                && string.IsNullOrWhiteSpace(args.IdentityNumber)
+                && string.IsNullOrWhiteSpace(args.TaxOfficeCode)
+                && args.IsIndividualCustomer is null)
+            {
+                return JsonSerializer.Serialize(new ToolResult(false, "En az bir alan (tax_number, identity_number, tax_office_code, is_individual_customer) gereklidir."), JsonOptions);
+            }
+
+            var customer = await _customerRepository
+                .GetWhere(c => c.Id == customerId && c.CompanyId == companyId, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (customer is null)
+                return JsonSerializer.Serialize(new ToolResult(false, "Müşteri bulunamadı veya bu firmaya ait değil."), JsonOptions);
+
+            var existingDescriptions = await _customerDescriptionService.GetByCustomerIdAsync(customerId);
+            var existingTr = existingDescriptions.FirstOrDefault(d => d.LangCode == "tr");
+
+            if (existingTr is null)
+                return JsonSerializer.Serialize(new ToolResult(false, "Müşteri açıklaması bulunamadı. Önce add_customer_name ile müşteri adı kaydedin."), JsonOptions);
+
+            await _customerDescriptionService.UpdateAsync(existingTr.Id, new UpdateCustomerDescriptionRequest(
+                CustomerId: customerId,
+                LangCode: existingTr.LangCode,
+                FirstName: existingTr.FirstName,
+                LastName: existingTr.LastName,
+                Description: existingTr.Description,
+                TaxNumber: args.TaxNumber ?? existingTr.TaxNumber,
+                TaxOfficeCode: args.TaxOfficeCode ?? existingTr.TaxOfficeCode,
+                IsIndividualCustomer: args.IsIndividualCustomer ?? existingTr.IsIndividualCustomer,
+                IdentityNumber: args.IdentityNumber ?? existingTr.IdentityNumber));
+
+            _logger.LogInformation("CustomerDescription vergi/kimlik bilgileri güncellendi: Id={Id}, CustomerId={CustomerId}", existingTr.Id, customerId);
+            return JsonSerializer.Serialize(new ToolResultWithId(true, "Müşteri vergi/kimlik bilgileri başarıyla güncellendi.", existingTr.Id), JsonOptions);
         }
 
         private async Task<string> HandleAddCustomerAddressAsync(OpenAiToolCall toolCall, Guid customerId)
@@ -1884,6 +1931,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                             LastName: lastName,
                             Description: existingTr.Description,
                             TaxNumber: existingTr.TaxNumber,
+                            TaxOfficeCode: existingTr.TaxOfficeCode,
+                            IsIndividualCustomer: existingTr.IsIndividualCustomer,
                             IdentityNumber: existingTr.IdentityNumber));
                         customerDescriptionId = existingTr.Id;
                     }
@@ -1896,6 +1945,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                             LastName: lastName,
                             Description: null,
                             TaxNumber: null,
+                            TaxOfficeCode: null,
+                            IsIndividualCustomer: false,
                             IdentityNumber: null));
                         customerDescriptionId = descResult.Id;
                     }

@@ -63,6 +63,17 @@ public sealed class AddCustomerNameToolArgs
 }
 
 /// <summary>
+/// update_customer_description tool argümanları.
+/// </summary>
+public sealed class UpdateCustomerDescriptionToolArgs
+{
+    public string? TaxNumber { get; set; }
+    public string? IdentityNumber { get; set; }
+    public string? TaxOfficeCode { get; set; }
+    public bool? IsIndividualCustomer { get; set; }
+}
+
+/// <summary>
 /// add_customer_address tool argümanları.
 /// </summary>
 public sealed class AddCustomerAddressToolArgs

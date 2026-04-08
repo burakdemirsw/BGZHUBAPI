@@ -31,6 +31,7 @@ public static class AiToolDefinitions
     public const string ProcessOrder = "process_order";
     public const string GetOrderDetails = "get_order_details";
     public const string EscalateToHuman = "escalate_to_human";
+    public const string UpdateCustomerDescription = "update_customer_description";
 
     // ══════════════════════════════════════════════════════════════════════════════
     // INTEGRATION CONSTANTS
@@ -62,7 +63,8 @@ public static class AiToolDefinitions
         UpdateOrderItemQuantity,
         ProcessOrder,
         GetOrderDetails,
-        EscalateToHuman
+        EscalateToHuman,
+        UpdateCustomerDescription
     ];
 
     // ══════════════════════════════════════════════════════════════════════════════
@@ -419,7 +421,25 @@ public static class AiToolDefinitions
                     },
                     Required = ["note_type", "note_text"]
                 }
-            },  
+            },
+            new OpenAiTool
+            {
+                Type = "function",
+                Name = UpdateCustomerDescription,
+                Description = "Updates the customer's billing/tax information (TaxNumber, IdentityNumber, TaxOfficeCode, IsIndividualCustomer). Use when the customer provides tax number, identity number, tax office, or indicates whether they are an individual or corporate customer. At least one field must be provided.",
+                Parameters = new OpenAiFunctionParameters
+                {
+                    Type = "object",
+                    Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                    {
+                        ["tax_number"] = new OpenAiPropertyDefinition { Type = "string", Description = "Customer's tax number (Vergi Numarası). Usually 10 digits for corporate customers." },
+                        ["identity_number"] = new OpenAiPropertyDefinition { Type = "string", Description = "Customer's identity number (TC Kimlik No). 11 digits for individual customers." },
+                        ["tax_office_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Tax office code or name (Vergi Dairesi). Örn: Kadıköy, Beyoğlu, Ümraniye." },
+                        ["is_individual_customer"] = new OpenAiPropertyDefinition { Type = "boolean", Description = "True if individual customer (bireysel), false if corporate (kurumsal). Determined from context: if customer provides TC Kimlik No → true, if Vergi No → false." }
+                    },
+                    Required = []
+                }
+            },
             new OpenAiTool
             {
                 Type = "function",
