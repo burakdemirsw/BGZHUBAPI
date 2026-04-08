@@ -60,5 +60,17 @@ namespace Application.Services
             Guid companyId,
             Guid? integrationId = null,
             CancellationToken ct = default);
+
+        /// <summary>
+        /// Tüm ürünleri DB'den ve Qdrant'tan siler.
+        /// </summary>
+        /// <param name="companyId">Şirket ID.</param>
+        /// <param name="integrationId">Entegrasyon ID (opsiyonel).</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>Silme sonucu.</returns>
+        Task<PurgeAllProductsResponse> PurgeAllProductsAsync(
+            Guid companyId,
+            Guid? integrationId = null,
+            CancellationToken ct = default);
     }
 }

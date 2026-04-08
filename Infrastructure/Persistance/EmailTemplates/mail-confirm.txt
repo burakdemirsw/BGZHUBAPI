@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>E-posta Onayı</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f6f9;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f6f9;padding:40px 0;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+
+        <!-- Header -->
+        <tr>
+          <td style="background-color:#1e293b;padding:24px 40px;text-align:center;">
+            <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:600;">SellenticAI</h1>
+          </td>
+        </tr>
+
+        <!-- Body -->
+        <tr>
+          <td style="padding:40px 40px 24px;">
+            <h2 style="margin:0 0 8px;color:#1e293b;font-size:22px;font-weight:600;">Merhaba {{UserName}},</h2>
+            <p style="margin:0 0 20px;color:#64748b;font-size:15px;line-height:1.6;">
+              E-posta adresinizi onaylamak için aşağıdaki butona tıklayın. Bu bağlantı 24 saat geçerlidir.
+            </p>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;border-radius:8px;margin-bottom:24px;">
+              <tr>
+                <td style="padding:20px 24px;">
+                  <p style="margin:0 0 6px;color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Onay Bilgileri</p>
+                  <p style="margin:0 0 4px;color:#334155;font-size:14px;"><strong>E-posta:</strong> {{Email}}</p>
+                  <p style="margin:0;color:#334155;font-size:14px;"><strong>Token:</strong> {{Token}}</p>
+                </td>
+              </tr>
+            </table>
+
+            <!-- CTA Button -->
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+              <tr>
+                <td style="background-color:#1e293b;border-radius:8px;">
+                  <a href="{{ConfirmLink}}" target="_blank" style="display:inline-block;padding:12px 28px;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">E-postamı Onayla</a>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:24px 0 0;color:#94a3b8;font-size:13px;line-height:1.6;">
+              Bu işlemi siz yapmadıysanız bu e-postayı görmezden gelebilirsiniz.
+            </p>
+          </td>
+        </tr>
+
+        <!-- Footer -->
+        <tr>
+          <td style="padding:20px 40px 28px;text-align:center;border-top:1px solid #e2e8f0;">
+            <p style="margin:0;color:#94a3b8;font-size:12px;">© {{Year}} SellenticAI. Tüm hakları saklıdır.</p>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

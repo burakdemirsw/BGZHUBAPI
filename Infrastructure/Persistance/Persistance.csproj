@@ -28,6 +28,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="EmailTemplates\*.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Customer\" />
     <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Order\" />
     <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Product\" />

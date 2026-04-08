@@ -55,6 +55,20 @@ namespace Application.Services
             CancellationToken ct = default);
 
         /// <summary>
+        /// Feed ile sistemdeki verileri karşılaştırarak senkronizasyon sağlık durumunu döner.
+        /// </summary>
+        /// <param name="feedUrl">Feed URL'i.</param>
+        /// <param name="companyId">Şirket ID.</param>
+        /// <param name="integrationId">Entegrasyon ID (opsiyonel).</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>Senkronizasyon sağlık durumu.</returns>
+        Task<FeedSyncHealthResponse> GetFeedSyncHealthAsync(
+            string feedUrl,
+            Guid companyId,
+            Guid? integrationId = null,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Belirli bir feed URL'i için cache'i temizler.
         /// </summary>
         /// <param name="feedUrl">Feed URL'i.</param>

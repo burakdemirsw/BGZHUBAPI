@@ -7,7 +7,9 @@ using Application.DTOs.MailSetting;
 using Application.DTOs.User;
 using Application.Repositories;
 using Application.Services;
+using Application.Services.Settings;
 using Domain.Entities;
+using Domain.Enums;
 using Domain.Exceptions;
 
 namespace Persistance.Concretes.Services
@@ -17,15 +19,18 @@ namespace Persistance.Concretes.Services
         private readonly IUserRepository _userRepository;
         private readonly IMailSettingService _mailSettingService;
         private readonly IMailSettingRepository _mailSettingRepository;
+        private readonly IEmailTemplateService _emailTemplateService;
 
         public UserService(
             IUserRepository userRepository,
             IMailSettingService mailSettingService,
-            IMailSettingRepository mailSettingRepository)
+            IMailSettingRepository mailSettingRepository,
+            IEmailTemplateService emailTemplateService)
         {
             _userRepository = userRepository;
             _mailSettingService = mailSettingService;
             _mailSettingRepository = mailSettingRepository;
+            _emailTemplateService = emailTemplateService;
         }
 
         public async Task<(List<UserResponse> Items, int TotalCount)> GetAllAsync(int page, int pageSize, Guid? companyId = null)
@@ -145,11 +150,15 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.MailSettingNotFound;
 
             var confirmLink = $"?userId={user.Id}&token={token}";
-            var body = $"<p>Merhaba {user.Name},</p>"
-                     + $"<p>E-posta adresinizi onaylamak için aşağıdaki bağlantıya tıklayın:</p>"
-                     + $"<p><a href=\"{confirmLink}\">E-postamı Onayla</a></p>"
-                     + $"<p>Token: <strong>{token}</strong></p>"
-                     + $"<p>Bu bağlantı 24 saat geçerlidir.</p>";
+            var body = await _emailTemplateService.GetRenderedTemplateAsync(
+                EmailTemplateType.MailConfirm,
+                new Dictionary<string, string>
+                {
+                    ["UserName"] = user.Name,
+                    ["Email"] = user.Email,
+                    ["Token"] = token,
+                    ["ConfirmLink"] = confirmLink
+                });
 
             var mailRequest = new SendMailRequest(
                 MailSettingId: mailSetting.Id,

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
+using Application.DTOs.MailSetting;
 using Application.DTOs.Subscription;
 using Application.Repositories;
 using Application.Services;
@@ -14,13 +15,21 @@ namespace Persistance.Concretes.Services.Subscription
     {
         private readonly ISubscriptionRepository _repository;
         private readonly IPlanRepository _planRepository;
+        private readonly IMailSettingService _mailSettingService;
+        private readonly IUserRepository _userRepository;
 
         // Starter (deneme) planı — yalnızca 1 kez abone olunabilir
         private static readonly Guid StarterPlanId = Guid.Parse("9C64F00A-B219-40E3-A69E-C79C9E56B863");
-        public SubscriptionService(ISubscriptionRepository repository, IPlanRepository planRepository)
+        public SubscriptionService(
+            ISubscriptionRepository repository,
+            IPlanRepository planRepository,
+            IMailSettingService mailSettingService,
+            IUserRepository userRepository)
         {
             _repository = repository;
             _planRepository = planRepository;
+            _mailSettingService = mailSettingService;
+            _userRepository = userRepository;
         }
 
         public async Task<PagedResult<SubscriptionResponse>> GetPagedAsync(PaginationRequest request)
@@ -181,7 +190,11 @@ namespace Persistance.Concretes.Services.Subscription
 
         public async Task CancelAsync(Guid id, Guid cancelledUserId)
         {
-            var entity = await _repository.GetByIdAsync(id);
+            var entity = await _repository
+                .GetWhere(s => s.Id == id, tracking: true)
+                .Include(s => s.Plan)
+                .FirstOrDefaultAsync();
+
             if (entity is null)
                 throw AppErrors.SubscriptionNotFound;
 
@@ -193,6 +206,12 @@ namespace Persistance.Concretes.Services.Subscription
 
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
+
+            await SendSubsCancelledMailToUserAsync(
+                entity.CompanyId,
+                entity.Plan?.Name ?? "-",
+                entity.CancelledDate.Value,
+                entity.EndDate);
         }
 
         public async Task DeleteAsync(Guid id)
@@ -283,8 +302,104 @@ namespace Persistance.Concretes.Services.Subscription
             await _repository.AddAsync(newSubscription);
             await _repository.SaveChangesAsync();
 
+            // Eski plan adını al
+            var oldPlan = await _planRepository
+                .GetWhere(p => p.Id == currentSubscription.PlanId, tracking: false)
+                .FirstOrDefaultAsync();
+
+            await SendSubsChangedMailToUserAsync(
+                request.CompanyId,
+                oldPlan?.Name ?? "-",
+                newPlan.Name,
+                newSubscription.StartDate);
+
             return MapToResponse(newSubscription);
         }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // Mail Helpers
+        // ══════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Abonelik değiştirildiğinde şirketin yönetici kullanıcısına bildirim maili gönderir.
+        /// </summary>
+        private async Task SendSubsChangedMailToUserAsync(
+            Guid companyId, string previousPlan, string newPlan, DateTime effectiveDate)
+        {
+            try
+            {
+                var user = await GetCompanyManagerAsync(companyId);
+                if (user is null) return;
+
+                var defaultSetting = await GetDefaultMailSettingAsync();
+                if (defaultSetting is null) return;
+
+                await _mailSettingService.SendSubsChangedMailAsync(new SendSubsChangedMailRequest(
+                    MailSettingId: defaultSetting.Id,
+                    To: user.Email,
+                    UserName: $"{user.Name} {user.LastName}",
+                    PreviousPlan: previousPlan,
+                    NewPlan: newPlan,
+                    EffectiveDate: effectiveDate.ToString("dd.MM.yyyy"),
+                    DetailUrl: "#"));
+            }
+            catch
+            {
+                // Mail gönderimi başarısız olsa bile abonelik işlemi engellenmez
+            }
+        }
+
+        /// <summary>
+        /// Abonelik iptal edildiğinde şirketin yönetici kullanıcısına bildirim maili gönderir.
+        /// </summary>
+        private async Task SendSubsCancelledMailToUserAsync(
+            Guid companyId, string planName, DateTime cancellationDate, DateTime endDate)
+        {
+            try
+            {
+                var user = await GetCompanyManagerAsync(companyId);
+                if (user is null) return;
+
+                var defaultSetting = await GetDefaultMailSettingAsync();
+                if (defaultSetting is null) return;
+
+                await _mailSettingService.SendSubsCancelledMailAsync(new SendSubsCancelledMailRequest(
+                    MailSettingId: defaultSetting.Id,
+                    To: user.Email,
+                    UserName: $"{user.Name} {user.LastName}",
+                    PlanName: planName,
+                    CancellationDate: cancellationDate.ToString("dd.MM.yyyy"),
+                    EndDate: endDate.ToString("dd.MM.yyyy"),
+                    DetailUrl: "#"));
+            }
+            catch
+            {
+                // Mail gönderimi başarısız olsa bile abonelik işlemi engellenmez
+            }
+        }
+
+        /// <summary>
+        /// Şirketin yönetici (M) kullanıcısını getirir.
+        /// </summary>
+        private async Task<Domain.Entities.User?> GetCompanyManagerAsync(Guid companyId)
+        {
+            return await _userRepository
+                .GetWhere(u => u.CompanyId == companyId && u.UserTypeCode == "M" && !u.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync();
+        }
+
+        /// <summary>
+        /// Varsayılan (IsFirst &amp;&amp; !IsBlocked) mail ayarını getirir.
+        /// </summary>
+        private async Task<MailSettingResponse?> GetDefaultMailSettingAsync()
+        {
+            var allSettings = await _mailSettingService.GetAllAsync();
+            return allSettings.FirstOrDefault(ms => ms.IsFirst && !ms.IsBlocked);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // Mapping
+        // ══════════════════════════════════════════════════════════════════════
 
         private static SubscriptionResponse MapToResponse(Domain.Entities.Subscription entity) => new(
             entity.Id,

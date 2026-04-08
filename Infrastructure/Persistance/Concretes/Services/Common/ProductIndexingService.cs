@@ -308,5 +308,76 @@ namespace Persistance.Concretes.Services
 
             return syncResult with { IndexedProducts = indexResult.SuccessCount };
         }
+
+        /// <inheritdoc />
+        public async Task<PurgeAllProductsResponse> PurgeAllProductsAsync(
+            Guid companyId,
+            Guid? integrationId = null,
+            CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            _logger.LogWarning(
+                "Tüm ürün verileri siliniyor. CompanyId: {CompanyId}, IntegrationId: {IntegrationId}",
+                companyId, integrationId);
+
+            // 1. Silinecek ürünleri ve embedding'leri bul
+            var productQuery = _productRepo.GetWhere(p => p.CompanyId == companyId, tracking: true);
+            if (integrationId.HasValue)
+            {
+                productQuery = productQuery.Where(p => p.IntegrationUserId == integrationId);
+            }
+
+            var products = await productQuery.ToListAsync(ct);
+            var productIds = products.Select(p => p.Id).ToList();
+
+            var embeddings = await _embeddingRepo
+                .GetWhere(e => productIds.Contains(e.ProductId), tracking: true)
+                .ToListAsync(ct);
+
+            int deletedEmbeddings = embeddings.Count;
+            int deletedProducts = products.Count;
+
+            // 2. DB'den embedding kayıtlarını sil
+            if (embeddings.Count > 0)
+            {
+                _embeddingRepo.RemoveRange(embeddings);
+                await _embeddingRepo.SaveChangesAsync();
+            }
+
+            // 3. DB'den ürünleri sil
+            if (products.Count > 0)
+            {
+                _productRepo.RemoveRange(products);
+                await _productRepo.SaveChangesAsync();
+            }
+
+            // 4. Qdrant collection'ını sil ve yeniden oluştur
+            bool collectionDeleted = false;
+            if (!integrationId.HasValue)
+            {
+                await _vectorSearchService.DeleteCollectionAsync(ct);
+                await _vectorSearchService.EnsureCollectionExistsAsync(ct);
+                collectionDeleted = true;
+            }
+            else
+            {
+                // Belirli integration için sadece ilgili vektörleri sil
+                foreach (var productId in productIds)
+                {
+                    await _vectorSearchService.DeleteEmbeddingAsync(productId, ct);
+                }
+            }
+
+            _logger.LogWarning(
+                "Tüm ürün verileri silindi. Ürün: {Products}, Embedding: {Embeddings}, Collection: {Collection}",
+                deletedProducts, deletedEmbeddings, collectionDeleted);
+
+            return new PurgeAllProductsResponse(
+                DeletedProducts: deletedProducts,
+                DeletedEmbeddings: deletedEmbeddings,
+                CollectionDeleted: collectionDeleted,
+                Message: $"{deletedProducts} ürün ve {deletedEmbeddings} embedding başarıyla silindi.");
+        }
     }
 }

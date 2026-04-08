@@ -4,6 +4,7 @@ using Application.DTOs.MailSetting;
 using Application.DTOs.RegisterInvitation;
 using Application.Repositories;
 using Application.Services;
+using Application.Services.Settings;
 using Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
@@ -30,6 +31,7 @@ public class AuthService : IAuthService
     private readonly ITeamUserRepository _teamUserRepository;
     private readonly ITokenService _tokenService;
     private readonly IMailSettingService _mailSettingService;
+    private readonly IEmailTemplateService _emailTemplateService;
     private readonly IPlanValidationService _planValidationService;
     private readonly ISubscriptionRepository _subscriptionRepository;
     private readonly IAiAssistantRepository _aiAssistantRepository;
@@ -55,6 +57,7 @@ public class AuthService : IAuthService
         ITeamUserRepository teamUserRepository,
         ITokenService tokenService,
         IMailSettingService mailSettingService,
+        IEmailTemplateService emailTemplateService,
         IPlanValidationService planValidationService,
         ISubscriptionRepository subscriptionRepository,
         IAiAssistantRepository aiAssistantRepository,
@@ -79,6 +82,7 @@ public class AuthService : IAuthService
         _teamUserRepository = teamUserRepository;
         _tokenService = tokenService;
         _mailSettingService = mailSettingService;
+        _emailTemplateService = emailTemplateService;
         _planValidationService = planValidationService;
         _subscriptionRepository = subscriptionRepository;
         _aiAssistantRepository = aiAssistantRepository;
@@ -465,22 +469,15 @@ public class AuthService : IAuthService
             if (defaultSetting is null)
                 return;
 
-            var body = $"""
-                <h2>Hoş Geldiniz, {user.Name} {user.LastName}!</h2>
-                <p>AI Message platformuna başarıyla kayıt oldunuz.</p>
-                <p>E-posta: <strong>{user.Email}</strong></p>
-                <br/>
-                <p>Keyifli kullanımlar dileriz.</p>
-                """;
+            var loginUrl = _configuration["App:LoginUrl"] ?? "#";
 
-            var request = new SendMailRequest(
+            await _mailSettingService.SendRegisterMailAsync(new SendRegisterMailRequest(
                 MailSettingId: defaultSetting.Id,
                 To: user.Email,
-                Subject: "AI Message - Hoş Geldiniz!",
-                Body: body,
-                IsHtml: true);
-
-            await _mailSettingService.SendMailAsync(request);
+                UserName: $"{user.Name} {user.LastName}",
+                Email: user.Email,
+                RegisterDate: DateTime.Now.ToString("dd.MM.yyyy"),
+                LoginUrl: loginUrl));
         }
         catch
         {

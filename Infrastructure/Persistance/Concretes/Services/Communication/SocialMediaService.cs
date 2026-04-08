@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
+using Application.DTOs.MailSetting;
 using Application.DTOs.SocialMedia;
 using Application.Repositories;
 using Application.Services;
+using Application.Services.Settings;
 using Domain.Entities;
 using Domain.Exceptions;
 
@@ -19,19 +22,25 @@ namespace Persistance.Concretes.Services
         private readonly IUserSocialMediaAccountRepository _userAccountRepository;
         private readonly ICompanyRepository _companyRepository;
         private readonly IUserRepository _userRepository;
+        private readonly IMailSettingService _mailSettingService;
+        private readonly IConfiguration _configuration;
 
         public SocialMediaService(
             ISocialMediaAccountRepository accountRepository,
             IUserSocialMediaAccountPropertyRepository propertyRepository,
             IUserSocialMediaAccountRepository userAccountRepository,
             ICompanyRepository companyRepository,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            IMailSettingService mailSettingService,
+            IConfiguration configuration)
         {
             _accountRepository = accountRepository;
             _propertyRepository = propertyRepository;
             _userAccountRepository = userAccountRepository;
             _companyRepository = companyRepository;
             _userRepository = userRepository;
+            _mailSettingService = mailSettingService;
+            _configuration = configuration;
         }
 
         // ══════════════════════════════════════
@@ -344,6 +353,8 @@ namespace Persistance.Concretes.Services
             await _userAccountRepository.AddAsync(userAccount);
             await _userAccountRepository.SaveChangesAsync();
 
+            await SendSocialMediaConnectedMailAsync(request.UserId, request.SocialMediaAccountId);
+
             return MapToUserAccountResponse(userAccount);
         }
 
@@ -373,6 +384,44 @@ namespace Persistance.Concretes.Services
 
             _userAccountRepository.Remove(userAccount);
             await _userAccountRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════
+        //  EMAIL NOTIFICATION
+        // ══════════════════════════════════════
+
+        private async Task SendSocialMediaConnectedMailAsync(Guid userId, Guid socialMediaAccountId)
+        {
+            try
+            {
+                var allSettings = await _mailSettingService.GetAllAsync();
+                var defaultSetting = allSettings.FirstOrDefault(ms => ms.IsFirst && !ms.IsBlocked);
+                if (defaultSetting is null)
+                    return;
+
+                var user = await _userRepository.GetByIdAsync(userId);
+                if (user is null)
+                    return;
+
+                var account = await _accountRepository.GetByIdAsync(socialMediaAccountId);
+                if (account is null)
+                    return;
+
+                var detailUrl = _configuration["App:SocialMediaUrl"] ?? "#";
+
+                await _mailSettingService.SendSocialMediaConnectedMailAsync(new SendSocialMediaConnectedMailRequest(
+                    MailSettingId: defaultSetting.Id,
+                    To: user.Email,
+                    UserName: $"{user.Name} {user.LastName}",
+                    Platform: account.Name,
+                    AccountName: account.Name,
+                    ConnectedDate: DateTime.Now.ToString("dd.MM.yyyy"),
+                    DetailUrl: detailUrl));
+            }
+            catch
+            {
+                // Mail gönderimi başarısız olsa bile ana işlem engellenmez
+            }
         }
     }
 }

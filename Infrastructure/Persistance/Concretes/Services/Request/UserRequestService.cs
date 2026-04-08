@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
+using Application.DTOs.MailSetting;
 using Application.DTOs.UserRequest;
 using Application.DTOs.UserRequestMessage;
 using Application.Repositories;
@@ -20,19 +21,22 @@ namespace Persistance.Concretes.Services
         private readonly IRequestStatusRepository _requestStatusRepository;
         private readonly IRequestPriorityRepository _requestPriorityRepository;
         private readonly IRoleUserRepository _roleUserRepository;
+        private readonly IMailSettingService _mailSettingService;
 
         public UserRequestService(
             IUserRequestRepository userRequestRepository,
             IUserRequestMessageRepository userRequestMessageRepository,
             IRequestStatusRepository requestStatusRepository,
             IRequestPriorityRepository requestPriorityRepository,
-            IRoleUserRepository roleUserRepository)
+            IRoleUserRepository roleUserRepository,
+            IMailSettingService mailSettingService)
         {
             _userRequestRepository = userRequestRepository;
             _userRequestMessageRepository = userRequestMessageRepository;
             _requestStatusRepository = requestStatusRepository;
             _requestPriorityRepository = requestPriorityRepository;
             _roleUserRepository = roleUserRepository;
+            _mailSettingService = mailSettingService;
         }
 
         // ══════════════════════════════════════════════════════════════════════
@@ -222,7 +226,11 @@ namespace Persistance.Concretes.Services
             await _userRequestRepository.AddAsync(userRequest);
             await _userRequestRepository.SaveChangesAsync();
 
-            return await GetByIdAsync(userRequest.Id);
+            var response = await GetByIdAsync(userRequest.Id);
+
+            await SendRequestReceivedMailAsync(response);
+
+            return response;
         }
 
         public async Task UpdateAsync(Guid id, UpdateUserRequestRequest request)
@@ -346,6 +354,48 @@ namespace Persistance.Concretes.Services
                 .FirstOrDefaultAsync();
 
             return MapToMessageResponse(messageWithUser!);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // Mail Helper
+        // ══════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Talep oluşturulduktan sonra talebi açan kullanıcıya bildirim maili gönderir.
+        /// Mail gönderilemezse talep akışı engellenmez.
+        /// </summary>
+        private async Task SendRequestReceivedMailAsync(UserRequestResponse response)
+        {
+            try
+            {
+                var user = await _userRequestRepository
+                    .GetWhere(r => r.Id == response.Id, tracking: false)
+                    .Include(r => r.User)
+                    .Select(r => r.User)
+                    .FirstOrDefaultAsync();
+
+                if (user is null || string.IsNullOrWhiteSpace(user.Email))
+                    return;
+
+                var allSettings = await _mailSettingService.GetAllAsync();
+                var defaultSetting = allSettings.FirstOrDefault(ms => ms.IsFirst && !ms.IsBlocked);
+                if (defaultSetting is null)
+                    return;
+
+                await _mailSettingService.SendRequestReceivedMailAsync(new SendRequestReceivedMailRequest(
+                    MailSettingId: defaultSetting.Id,
+                    To: user.Email,
+                    UserName: $"{user.Name} {user.LastName}",
+                    RequestNumber: response.RequestNo,
+                    RequestCategory: response.CategoryName,
+                    RequestPriority: response.PriorityName,
+                    RequestDate: response.CreatedDate.ToString("dd.MM.yyyy HH:mm"),
+                    DetailUrl: "#"));
+            }
+            catch
+            {
+                // Mail gönderimi başarısız olsa bile talep oluşturma engellenmez
+            }
         }
 
         // ══════════════════════════════════════════════════════════════════════

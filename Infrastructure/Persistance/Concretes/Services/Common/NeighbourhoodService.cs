@@ -15,7 +15,7 @@ using Application.Services;
 using Domain.Entities;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes.Services;
+namespace Persistance.Concretes.Services.Common;
 
 public class NeighbourhoodService : INeighbourhoodService
 {

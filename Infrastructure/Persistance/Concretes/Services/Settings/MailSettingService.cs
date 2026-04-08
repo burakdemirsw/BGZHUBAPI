@@ -8,7 +8,9 @@ using System.Threading.Tasks;
 using Application.DTOs.MailSetting;
 using Application.Repositories;
 using Application.Services;
+using Application.Services.Settings;
 using Domain.Entities;
+using Domain.Enums;
 using Domain.Exceptions;
 
 namespace Persistance.Concretes.Services
@@ -16,10 +18,14 @@ namespace Persistance.Concretes.Services
     public class MailSettingService : IMailSettingService
     {
         private readonly IMailSettingRepository _mailSettingRepository;
+        private readonly IEmailTemplateService _emailTemplateService;
 
-        public MailSettingService(IMailSettingRepository mailSettingRepository)
+        public MailSettingService(
+            IMailSettingRepository mailSettingRepository,
+            IEmailTemplateService emailTemplateService)
         {
             _mailSettingRepository = mailSettingRepository;
+            _emailTemplateService = emailTemplateService;
         }
 
         public async Task<List<MailSettingResponse>> GetAllAsync()
@@ -133,6 +139,177 @@ namespace Persistance.Concretes.Services
             {
                 return new SendMailResponse(false, $"Mail gönderilemedi: {ex.Message}");
             }
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // TEMPLATE MAIL METOTLARI
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendRegisterMailAsync(SendRegisterMailRequest request)
+        {
+            var placeholders = new Dictionary<string, string>
+            {
+                ["UserName"] = request.UserName,
+                ["Email"] = request.Email,
+                ["RegisterDate"] = request.RegisterDate,
+                ["LoginUrl"] = request.LoginUrl
+            };
+
+            return await SendWithTemplateAsync(
+                request.MailSettingId, request.To,
+                "SellenticAI - Hoş Geldiniz",
+                EmailTemplateType.Register, placeholders);
+        }
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendOrderReceivedMailAsync(SendOrderReceivedMailRequest request)
+        {
+            var placeholders = new Dictionary<string, string>
+            {
+                ["UserName"] = request.UserName,
+                ["OrderNumber"] = request.OrderNumber,
+                ["CustomerName"] = request.CustomerName,
+                ["OrderTotal"] = request.OrderTotal,
+                ["OrderDate"] = request.OrderDate,
+                ["DetailUrl"] = request.DetailUrl
+            };
+
+            return await SendWithTemplateAsync(
+                request.MailSettingId, request.To,
+                "Yeni Sipariş Alındı",
+                EmailTemplateType.OrderReceived, placeholders);
+        }
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendRequestReceivedMailAsync(SendRequestReceivedMailRequest request)
+        {
+            var placeholders = new Dictionary<string, string>
+            {
+                ["UserName"] = request.UserName,
+                ["RequestNumber"] = request.RequestNumber,
+                ["RequestCategory"] = request.RequestCategory,
+                ["RequestPriority"] = request.RequestPriority,
+                ["RequestDate"] = request.RequestDate,
+                ["DetailUrl"] = request.DetailUrl
+            };
+
+            return await SendWithTemplateAsync(
+                request.MailSettingId, request.To,
+                "Talebiniz Alındı",
+                EmailTemplateType.RequestReceived, placeholders);
+        }
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendSocialMediaConnectedMailAsync(SendSocialMediaConnectedMailRequest request)
+        {
+            var placeholders = new Dictionary<string, string>
+            {
+                ["UserName"] = request.UserName,
+                ["Platform"] = request.Platform,
+                ["AccountName"] = request.AccountName,
+                ["ConnectedDate"] = request.ConnectedDate,
+                ["DetailUrl"] = request.DetailUrl
+            };
+
+            return await SendWithTemplateAsync(
+                request.MailSettingId, request.To,
+                "Yeni Sosyal Medya Hesabı Bağlandı",
+                EmailTemplateType.SocialMediaConnected, placeholders);
+        }
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendIntegrationConnectedMailAsync(SendIntegrationConnectedMailRequest request)
+        {
+            var placeholders = new Dictionary<string, string>
+            {
+                ["UserName"] = request.UserName,
+                ["IntegrationName"] = request.IntegrationName,
+                ["AccountName"] = request.AccountName,
+                ["ConnectedDate"] = request.ConnectedDate,
+                ["DetailUrl"] = request.DetailUrl
+            };
+
+            return await SendWithTemplateAsync(
+                request.MailSettingId, request.To,
+                "Yeni Entegrasyon Hesabı Bağlandı",
+                EmailTemplateType.IntegrationConnected, placeholders);
+        }
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendSubsChangedMailAsync(SendSubsChangedMailRequest request)
+        {
+            var placeholders = new Dictionary<string, string>
+            {
+                ["UserName"] = request.UserName,
+                ["PreviousPlan"] = request.PreviousPlan,
+                ["NewPlan"] = request.NewPlan,
+                ["EffectiveDate"] = request.EffectiveDate,
+                ["DetailUrl"] = request.DetailUrl
+            };
+
+            return await SendWithTemplateAsync(
+                request.MailSettingId, request.To,
+                "Aboneliğiniz Değiştirildi",
+                EmailTemplateType.SubsChanged, placeholders);
+        }
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendSubsCancelledMailAsync(SendSubsCancelledMailRequest request)
+        {
+            var placeholders = new Dictionary<string, string>
+            {
+                ["UserName"] = request.UserName,
+                ["PlanName"] = request.PlanName,
+                ["CancellationDate"] = request.CancellationDate,
+                ["EndDate"] = request.EndDate,
+                ["DetailUrl"] = request.DetailUrl
+            };
+
+            return await SendWithTemplateAsync(
+                request.MailSettingId, request.To,
+                "Aboneliğiniz İptal Edildi",
+                EmailTemplateType.SubsCancelled, placeholders);
+        }
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendPaymentReceivedMailAsync(SendPaymentReceivedMailRequest request)
+        {
+            var placeholders = new Dictionary<string, string>
+            {
+                ["UserName"] = request.UserName,
+                ["TransactionId"] = request.TransactionId,
+                ["PlanName"] = request.PlanName,
+                ["Amount"] = request.Amount,
+                ["PaymentDate"] = request.PaymentDate,
+                ["DetailUrl"] = request.DetailUrl
+            };
+
+            return await SendWithTemplateAsync(
+                request.MailSettingId, request.To,
+                "Ödemeniz Başarıyla Alındı",
+                EmailTemplateType.PaymentReceived, placeholders);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // PRIVATE HELPER
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Şablon türünü render edip SMTP üzerinden gönderir.
+        /// Tüm template mail metodları bu ortak metodu kullanır.
+        /// </summary>
+        private async Task<SendMailResponse> SendWithTemplateAsync(
+            Guid mailSettingId,
+            string to,
+            string subject,
+            EmailTemplateType templateType,
+            Dictionary<string, string> placeholders)
+        {
+            var body = await _emailTemplateService.GetRenderedTemplateAsync(templateType, placeholders);
+
+            return await SendMailAsync(new SendMailRequest(
+                mailSettingId, to, subject, body, IsHtml: true));
         }
     }
 }

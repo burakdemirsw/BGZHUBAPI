@@ -11,7 +11,7 @@ using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 
-namespace Persistance.Concretes.Services;
+namespace Persistance.Concretes.Services.Common;
 
 /// <summary>
 /// Şehir/ilçe verilerini IMemoryCache ile cache'leyerek fuzzy matching yapar.

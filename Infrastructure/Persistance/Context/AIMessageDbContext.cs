@@ -119,6 +119,9 @@ namespace Persistance.Context
         // AI Request Logs
         public DbSet<AiRequestLog> AiRequestLogs { get; set; }
 
+        // Feed Sync Jobs
+        public DbSet<FeedSyncJob> FeedSyncJobs { get; set; }
+
         // Register Invitations
         public DbSet<RegisterInvitation> RegisterInvitations { get; set; }
 
@@ -2530,6 +2533,50 @@ namespace Persistance.Context
                 entity.HasIndex(x => x.ConversationTypeCode)
                     .IsUnique()
                     .HasDatabaseName("UQ_ConversationTypes_Code");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // FEED SYNC JOB CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<FeedSyncJob>(entity =>
+            {
+                entity.ToTable("FeedSyncJobs");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.FeedUrl).IsRequired().HasMaxLength(2000);
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue("Pending");
+                entity.Property(e => e.ProgressPercent).IsRequired().HasDefaultValue(0f);
+                entity.Property(e => e.TotalInFeed).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.ProcessedCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IndexedCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.NewProductCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.UpdatedProductCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.ErrorCount).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.ErrorMessages);
+                entity.Property(e => e.StartedAt);
+                entity.Property(e => e.CompletedAt);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("idx_FeedSyncJobs_CompanyId");
+
+                entity.HasIndex(e => e.IntegrationId)
+                    .HasDatabaseName("idx_FeedSyncJobs_IntegrationId");
+
+                entity.HasIndex(e => e.Status)
+                    .HasDatabaseName("idx_FeedSyncJobs_Status");
+
+                entity.HasIndex(e => e.CreatedDate)
+                    .IsDescending()
+                    .HasDatabaseName("idx_FeedSyncJobs_CreatedDate");
             });
 
             base.OnModelCreating(modelBuilder);

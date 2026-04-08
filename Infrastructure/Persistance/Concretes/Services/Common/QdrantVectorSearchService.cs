@@ -234,5 +234,23 @@ namespace Persistance.Concretes.Services
             var collectionInfo = await _client.GetCollectionInfoAsync(_collectionName, ct);
             return collectionInfo.PointsCount;
         }
+
+        /// <inheritdoc />
+        public async Task DeleteCollectionAsync(CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var collections = await _client.ListCollectionsAsync(ct);
+
+            if (collections.Any(c => c == _collectionName))
+            {
+                await _client.DeleteCollectionAsync(_collectionName, cancellationToken: ct);
+                _logger.LogInformation("Qdrant collection silindi: {Collection}", _collectionName);
+            }
+            else
+            {
+                _logger.LogInformation("Qdrant collection zaten mevcut değil: {Collection}", _collectionName);
+            }
+        }
     }
 }

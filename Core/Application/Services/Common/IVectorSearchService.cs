@@ -52,5 +52,11 @@ namespace Application.Services
         /// </summary>
         /// <param name="ct">Cancellation token.</param>
         Task<ulong> GetVectorCountAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Qdrant collection'ını silip yeniden oluşturur.
+        /// </summary>
+        /// <param name="ct">Cancellation token.</param>
+        Task DeleteCollectionAsync(CancellationToken ct = default);
     }
 }

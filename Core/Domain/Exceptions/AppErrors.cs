@@ -52,6 +52,9 @@ namespace Domain.Exceptions
         // ── IntegrationConnection ──
         public static AppException IntegrationConnectionNotFound => new("INTEGRATION_CONN_001", "Entegrasyon bağlantısı bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── IntegrationProperty ──
+        public static AppException IntegrationPropertyXmlUrlNotFound => new("INTEGRATION_PROP_001", "Entegrasyon için Xml_Url özelliği bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── IntegrationSocialMediaAccount ──
         public static AppException IntegrationSocialMediaAccountNotFound => new("INTEGRATION_SOCIAL_001", "Entegrasyon sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);
 

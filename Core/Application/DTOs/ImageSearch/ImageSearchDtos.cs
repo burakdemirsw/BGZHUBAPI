@@ -80,6 +80,13 @@ namespace Application.DTOs.ImageSearch
         Guid? IntegrationId = null);
 
     /// <summary>
+    /// Feed senkronizasyon sağlık kontrolü isteği. Xml_Url, IntegrationProperty'den çözümlenir.
+    /// </summary>
+    public record FeedSyncHealthRequest(
+        Guid CompanyId,
+        Guid IntegrationId);
+
+    /// <summary>
     /// Feed sync sonucu.
     /// </summary>
     public record SyncFeedResponse(
@@ -118,6 +125,27 @@ namespace Application.DTOs.ImageSearch
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
+    /// Feed senkronizasyon sağlık durumu yanıtı.
+    /// </summary>
+    public record FeedSyncHealthResponse(
+        int TotalInFeed,
+        int TotalInDb,
+        int TotalEmbedded,
+        int MissingInDb,
+        int MissingEmbeddings,
+        float SyncRatioPercent,
+        string Message);
+
+    /// <summary>
+    /// Tüm ürün verilerini silme yanıtı.
+    /// </summary>
+    public record PurgeAllProductsResponse(
+        int DeletedProducts,
+        int DeletedEmbeddings,
+        bool CollectionDeleted,
+        string Message);
+
+    /// <summary>
     /// Ürün oluşturma isteği.
     /// </summary>
     public record CreateProductRequest(
@@ -148,5 +176,29 @@ namespace Application.DTOs.ImageSearch
         bool IsActive,
         bool HasEmbedding,
         DateTime? LastSyncedAt,
+        DateTime CreatedDate);
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // FEED SYNC JOB DTO'LARI
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Feed sync job durumu yanıtı.
+    /// </summary>
+    public record FeedSyncJobResponse(
+        Guid JobId,
+        Guid CompanyId,
+        Guid? IntegrationId,
+        string Status,
+        float ProgressPercent,
+        int TotalInFeed,
+        int ProcessedCount,
+        int IndexedCount,
+        int NewProductCount,
+        int UpdatedProductCount,
+        int ErrorCount,
+        List<string> Errors,
+        DateTime? StartedAt,
+        DateTime? CompletedAt,
         DateTime CreatedDate);
 }

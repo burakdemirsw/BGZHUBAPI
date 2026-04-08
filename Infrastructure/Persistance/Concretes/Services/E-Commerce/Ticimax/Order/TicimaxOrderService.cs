@@ -1,4 +1,5 @@
-﻿using Application.DTOs.Ticimax;
+﻿using Application.DTOs.MailSetting;
+using Application.DTOs.Ticimax;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -25,6 +26,7 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
     private readonly IIntegrationPropertyValidationService _integrationPropertyValidationService;
     private readonly IOrderRepository _orderRepository;
     private readonly IIntegrationCustomerRepository _integrationCustomerRepository;
+    private readonly IMailSettingService _mailSettingService;
 
     // Property keys are managed via IntegrationConstants enums
     private const string DefaultOdemeSecenekId = "Odeme_Secenek_Id";
@@ -34,12 +36,14 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
         IIntegrationPropertyRepository integrationPropertyRepository,
         IIntegrationPropertyValidationService integrationPropertyValidationService,
         IOrderRepository orderRepository,
-        IIntegrationCustomerRepository integrationCustomerRepository)
+        IIntegrationCustomerRepository integrationCustomerRepository,
+        IMailSettingService mailSettingService)
     {
         _integrationPropertyRepository = integrationPropertyRepository;
         _integrationPropertyValidationService = integrationPropertyValidationService;
         _orderRepository = orderRepository;
         _integrationCustomerRepository = integrationCustomerRepository;
+        _mailSettingService = mailSettingService;
     }
 
     /// <inheritdoc/>
@@ -85,6 +89,8 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
         var ticimaxOrderNo = response.SiparisDetayi?.SiparisNo;
 
         await UpdateOrderIntegrationInfoAsync(orderId, ticimaxOrderId, ticimaxOrderNo);
+
+        await SendOrderReceivedMailToUserAsync(order, ticimaxOrderNo);
 
         return new TicimaxSaveOrderResult(
             TicimaxOrderId: ticimaxOrderId,
@@ -227,6 +233,7 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
     {
         return await _orderRepository
             .GetWhere(o => o.Id == orderId, tracking: false)
+            .Include(o => o.User)
             .Include(o => o.Customer)
             .Include(o => o.OrderItems)
                 .ThenInclude(oi => oi.Product)
@@ -346,6 +353,44 @@ public class TicimaxOrderIntegrationService : ITicimaxOrderService
             TicimaxOrderNo: null,
             Success: false,
             Message: message);
+    }
+
+    /// <summary>
+    /// Sipariş Ticimax'a kaydedildikten sonra siparişi oluşturan kullanıcıya bildirim maili gönderir.
+    /// Mail gönderilemezse sipariş akışı engellenmez.
+    /// </summary>
+    private async Task SendOrderReceivedMailToUserAsync(Domain.Entities.Order order, string? ticimaxOrderNo)
+    {
+        try
+        {
+            var user = order.User;
+            if (user is null || string.IsNullOrWhiteSpace(user.Email))
+                return;
+
+            var allSettings = await _mailSettingService.GetAllAsync();
+            var defaultSetting = allSettings.FirstOrDefault(ms => ms.IsFirst && !ms.IsBlocked);
+            if (defaultSetting is null)
+                return;
+
+            var orderTotal = order.OrderItems.Sum(i => i.TotalPrice);
+            var customerName = order.Customer?.PlatformName
+                ?? order.Customer?.PlatformUsername
+                ?? "-";
+
+            await _mailSettingService.SendOrderReceivedMailAsync(new SendOrderReceivedMailRequest(
+                MailSettingId: defaultSetting.Id,
+                To: user.Email,
+                UserName: $"{user.Name} {user.LastName}",
+                OrderNumber: ticimaxOrderNo ?? order.Id.ToString()[..8],
+                CustomerName: customerName,
+                OrderTotal: $"{orderTotal:N2} {order.CurrencyCode}",
+                OrderDate: order.OrderDate.ToString("dd.MM.yyyy"),
+                DetailUrl: "#"));
+        }
+        catch
+        {
+            // Mail gönderimi başarısız olsa bile sipariş akışı engellenmez
+        }
     }
 
     /// <summary>

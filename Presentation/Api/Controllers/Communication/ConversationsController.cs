@@ -23,13 +23,15 @@ public class ConversationsController : ControllerBase
     /// <summary>
     /// Şirketin test müşterisi ile yeni bir test sohbeti oluşturur.
     /// Test müşterisi yoksa otomatik oluşturulur.
+    /// Oluşturulan konuşmanın tam detayını döner.
     /// </summary>
     [HttpPost("create-test-conversation")]
-    public async Task<ActionResult<ApiResponse<Guid>>> CreateTestConversationAsync([FromBody] CreateTestConversationRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> CreateTestConversationAsync([FromBody] CreateTestConversationRequest request)
     {
         var userId = GetUserIdFromClaims();
         var conversationId = await _conversationService.CreateTestConversationAsync(request.CompanyId, userId, request.FirstName, request.LastName, request.UserIntSmaId);
-        return Ok(ApiResponse<Guid>.Created(conversationId));
+        var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
+        return Ok(ApiResponse<ConversationMessagesResponse>.Created(data));
     }
     // ══════════════════════════════════════════════════════════════════════════════
     // CHAT UI ENDPOİNTLERİ

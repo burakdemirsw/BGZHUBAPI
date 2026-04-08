@@ -26,6 +26,7 @@ namespace Persistance.Concretes.Services
     {
         private readonly HttpClient _httpClient;
         private readonly IProductRepository _productRepo;
+        private readonly IRepository<ProductEmbedding> _embeddingRepo;
         private readonly IMemoryCache _cache;
         private readonly ILogger<XmlFeedService> _logger;
 
@@ -38,12 +39,14 @@ namespace Persistance.Concretes.Services
         public XmlFeedService(
             IHttpClientFactory httpClientFactory,
             IProductRepository productRepo,
+            IRepository<ProductEmbedding> embeddingRepo,
             IMemoryCache cache,
             ILogger<XmlFeedService> logger)
         {
             _httpClient = httpClientFactory.CreateClient("XmlFeed");
             _httpClient.Timeout = TimeSpan.FromMinutes(5);
             _productRepo = productRepo;
+            _embeddingRepo = embeddingRepo;
             _cache = cache;
             _logger = logger;
         }
@@ -894,6 +897,88 @@ namespace Persistance.Concretes.Services
         {
             var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(content));
             return Convert.ToHexString(bytes);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // SAĞLIK KONTROLÜ
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <inheritdoc />
+        public async Task<FeedSyncHealthResponse> GetFeedSyncHealthAsync(
+            string feedUrl,
+            Guid companyId,
+            Guid? userIntegrationId = null,
+            CancellationToken ct = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(feedUrl);
+            ct.ThrowIfCancellationRequested();
+
+            var feedProducts = (await ParseFeedAsync(feedUrl, companyId, userIntegrationId, ct)).ToList();
+            int totalInFeed = feedProducts.Count;
+
+            var dbQuery = _productRepo.GetWhere(p => p.CompanyId == companyId, tracking: false);
+            if (userIntegrationId.HasValue)
+            {
+                dbQuery = dbQuery.Where(p => p.IntegrationUserId == userIntegrationId);
+            }
+
+            int totalInDb = await dbQuery.CountAsync(ct);
+
+            // Feed'deki ürünlerden DB'de olmayanları Barcode bazlı hesapla
+            var existingBarcodes = await dbQuery
+                .Where(p => !string.IsNullOrEmpty(p.Barcode))
+                .Select(p => p.Barcode!)
+                .ToListAsync(ct);
+
+            var existingBarcodeSet = new HashSet<string>(existingBarcodes, StringComparer.OrdinalIgnoreCase);
+
+            // Barcode'u olan feed ürünlerini filtrele ve DB'de olmayanları say
+            var feedProductsWithBarcode = feedProducts
+                .Where(fp => !string.IsNullOrEmpty(fp.Barcode))
+                .ToList();
+
+            int missingInDb = feedProductsWithBarcode
+                .Count(fp => !existingBarcodeSet.Contains(fp.Barcode!));
+
+            // Embedding durumu
+            var dbProductIds = await dbQuery.Select(p => p.Id).ToListAsync(ct);
+            int totalEmbedded = await _embeddingRepo
+                .GetWhere(e => dbProductIds.Contains(e.ProductId), tracking: false)
+                .CountAsync(ct);
+
+            int missingEmbeddings = totalInDb - totalEmbedded;
+
+            int totalWithBarcode = feedProductsWithBarcode.Count;
+            int matchedInDb = totalWithBarcode - missingInDb;
+
+            // DB sync oranı (Barcode'lu feed ürünlerinin ne kadarı DB'de)
+            float dbSyncRatio = totalWithBarcode > 0
+                ? (float)matchedInDb / totalWithBarcode * 100f
+                : 100f;
+
+            // Embedding dahil genel oran (Barcode bazlı)
+            float overallRatio = totalWithBarcode > 0
+                ? (float)totalEmbedded / totalWithBarcode * 100f
+                : 100f;
+
+            string message = overallRatio >= 100f
+                ? "Sistem %100 güncel."
+                : overallRatio >= 80f
+                    ? $"Sistem %{overallRatio:F1} güncel. {missingInDb} ürün DB'de eksik, {missingEmbeddings} embedding eksik. (Barcode bazlı: {totalWithBarcode} ürün)"
+                    : $"Sistem %{overallRatio:F1} güncel. {missingInDb} ürün DB'de eksik, {missingEmbeddings} embedding eksik. Senkronizasyon gerekli. (Barcode bazlı: {totalWithBarcode} ürün)";
+
+            _logger.LogInformation(
+                "Feed sağlık kontrolü. Feed: {Feed}, DB: {Db}, Embedded: {Emb}, Oran: %{Ratio}",
+                totalInFeed, totalInDb, totalEmbedded, overallRatio);
+
+            return new FeedSyncHealthResponse(
+                TotalInFeed: totalInFeed,
+                TotalInDb: totalInDb,
+                TotalEmbedded: totalEmbedded,
+                MissingInDb: missingInDb,
+                MissingEmbeddings: missingEmbeddings,
+                SyncRatioPercent: MathF.Round(overallRatio, 1),
+                Message: message);
         }
 
         // ══════════════════════════════════════════════════════════════════════════════

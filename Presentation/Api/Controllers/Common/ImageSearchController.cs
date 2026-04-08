@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using Api.Common.Models;
+using Application.Constants;
 using Application.DTOs.ImageSearch;
+using Application.Repositories;
 using Application.Services;
+using Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,19 +21,28 @@ public class ImageSearchController : ControllerBase
     private readonly IVectorSearchService _vectorSearchService;
     private readonly IProductIndexingService _indexingService;
     private readonly IXmlFeedService _xmlFeedService;
+    private readonly IFeedSyncJobService _feedSyncJobService;
+    private readonly IIntegrationUserRepository _integrationUserRepository;
+    private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
     private readonly ILogger<ImageSearchController> _logger;
- 
+
     public ImageSearchController(
         IEmbeddingService embeddingService,
         IVectorSearchService vectorSearchService,
         IProductIndexingService indexingService,
         IXmlFeedService xmlFeedService,
+        IFeedSyncJobService feedSyncJobService,
+        IIntegrationUserRepository integrationUserRepository,
+        IIntegrationPropertyRepository integrationPropertyRepository,
         ILogger<ImageSearchController> logger)
     {
         _embeddingService = embeddingService;
         _vectorSearchService = vectorSearchService;
         _indexingService = indexingService;
         _xmlFeedService = xmlFeedService;
+        _feedSyncJobService = feedSyncJobService;
+        _integrationUserRepository = integrationUserRepository;
+        _integrationPropertyRepository = integrationPropertyRepository;
         _logger = logger;
     }
 
@@ -213,6 +225,163 @@ public class ImageSearchController : ControllerBase
         var result = await _indexingService.SyncAndIndexFeedAsync(request.FeedUrl, request.CompanyId, request.IntegrationId);
 
         return Ok(ApiResponse<SyncFeedResponse>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // ENTEGRASYON PANELİ ENDPOİNTLERİ (Admin Only)
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Feed ile sistemi karşılaştırarak senkronizasyon sağlık durumunu döner.
+    /// Xml_Url, IntegrationProperty tablosundan çözümlenir.
+    /// </summary>
+    [Authorize(AuthenticationSchemes = "Admin")]
+    [HttpPost("feed-health")]
+    public async Task<ActionResult<ApiResponse<FeedSyncHealthResponse>>> GetFeedSyncHealthAsync([FromBody] FeedSyncHealthRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        if (request.IntegrationId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("IntegrationId gerekli."));
+        }
+
+        var integrationUser = await _integrationUserRepository.GetSingleAsync(
+            iu => iu.IntegrationId == request.IntegrationId
+                  && iu.CompanyId == request.CompanyId
+                  && !iu.IsBlocked,
+            tracking: false);
+
+        if (integrationUser is null)
+            throw AppErrors.IntegrationConnectionNotFound;
+
+        var xmlUrlKey = IntegrationConstants.IntegrationPropertyKey.XmlUrl.ToKey();
+
+        var property = await _integrationPropertyRepository.GetSingleAsync(
+            p => p.IntegrationUserId == integrationUser.Id
+                 && p.CompanyId == request.CompanyId
+                 && p.Key == xmlUrlKey
+                 && !p.IsBlocked,
+            tracking: false);
+
+        if (property is null || string.IsNullOrWhiteSpace(property.Value))
+            throw AppErrors.IntegrationPropertyXmlUrlNotFound;
+
+        var result = await _xmlFeedService.GetFeedSyncHealthAsync(
+            property.Value, request.CompanyId, integrationUser.Id);
+
+        return Ok(ApiResponse<FeedSyncHealthResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Eksik ürünleri arka planda senkronize eder ve indexler.
+    /// İşlem uzun sürdüğünden job olarak başlatılır, ilerleme sync-job-status endpoint'inden takip edilir.
+    /// Xml_Url, IntegrationProperty tablosundan çözümlenir.
+    /// </summary>
+    [Authorize(AuthenticationSchemes = "Admin")]
+    [HttpPost("sync-and-report")]
+    public async Task<ActionResult<ApiResponse<FeedSyncJobResponse>>> SyncAndReportAsync([FromBody] FeedSyncHealthRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        if (request.IntegrationId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("IntegrationId gerekli."));
+        }
+
+        var integrationUser = await _integrationUserRepository.GetSingleAsync(
+            iu => iu.IntegrationId == request.IntegrationId
+                  && iu.CompanyId == request.CompanyId
+                  && !iu.IsBlocked,
+            tracking: false);
+
+        if (integrationUser is null)
+            throw AppErrors.IntegrationConnectionNotFound;
+
+        var xmlUrlKey = IntegrationConstants.IntegrationPropertyKey.XmlUrl.ToKey();
+
+        var property = await _integrationPropertyRepository.GetSingleAsync(
+            p => p.IntegrationUserId == integrationUser.Id
+                 && p.CompanyId == request.CompanyId
+                 && p.Key == xmlUrlKey
+                 && !p.IsBlocked,
+            tracking: false);
+
+        if (property is null || string.IsNullOrWhiteSpace(property.Value))
+            throw AppErrors.IntegrationPropertyXmlUrlNotFound;
+
+        // Arka planda sync+index job'ı başlat
+        var jobResponse = await _feedSyncJobService.StartSyncJobAsync(
+            request.CompanyId, request.IntegrationId, property.Value);
+
+        return Ok(ApiResponse<FeedSyncJobResponse>.Success(jobResponse));
+    }
+
+    /// <summary>
+    /// CompanyId bazında aktif/son sync job durumunu döner.
+    /// İlerleme oranı, işlenen ürün sayısı ve hata bilgileri burada görüntülenir.
+    /// </summary>
+    [Authorize(AuthenticationSchemes = "Admin")]
+    [HttpPost("sync-job-status")]
+    public async Task<ActionResult<ApiResponse<FeedSyncJobResponse>>> GetSyncJobStatusAsync([FromBody] FeedSyncHealthRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        if (request.IntegrationId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("IntegrationId gerekli."));
+        }
+
+        var jobResponse = await _feedSyncJobService.GetLatestJobAsync(
+            request.CompanyId, request.IntegrationId);
+
+        if (jobResponse is null)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Bu firma için aktif veya tamamlanmış sync job bulunamadı."));
+        }
+
+        return Ok(ApiResponse<FeedSyncJobResponse>.Success(jobResponse));
+    }
+
+    /// <summary>
+    /// Tüm ürün bilgilerini DB'den ve Qdrant'tan siler.
+    /// </summary>
+    [Authorize(AuthenticationSchemes = "Admin")]
+    [HttpPost("purge-all")]
+    public async Task<ActionResult<ApiResponse<PurgeAllProductsResponse>>> PurgeAllProductsAsync([FromBody] FeedSyncHealthRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        if (request.IntegrationId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("IntegrationId gerekli."));
+        }
+
+        var integrationUser = await _integrationUserRepository.GetSingleAsync(
+            iu => iu.IntegrationId == request.IntegrationId
+                  && iu.CompanyId == request.CompanyId
+                  && !iu.IsBlocked,
+            tracking: false);
+
+        if (integrationUser is null)
+            throw AppErrors.IntegrationConnectionNotFound;
+
+        var result = await _indexingService.PurgeAllProductsAsync(
+            request.CompanyId, integrationUser.Id);
+
+        return Ok(ApiResponse<PurgeAllProductsResponse>.Success(result));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

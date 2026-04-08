@@ -20,5 +20,33 @@ namespace Application.Services
         /// Belirtilen mail ayarı üzerinden mail gönderir.
         /// </summary>
         Task<SendMailResponse> SendMailAsync(SendMailRequest request);
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // TEMPLATE MAIL METOTLARI
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>Kayıt hoş geldin maili gönderir.</summary>
+        Task<SendMailResponse> SendRegisterMailAsync(SendRegisterMailRequest request);
+
+        /// <summary>Ticimax sipariş alındı bildirimi gönderir.</summary>
+        Task<SendMailResponse> SendOrderReceivedMailAsync(SendOrderReceivedMailRequest request);
+
+        /// <summary>Talep alındı bildirimi gönderir.</summary>
+        Task<SendMailResponse> SendRequestReceivedMailAsync(SendRequestReceivedMailRequest request);
+
+        /// <summary>Sosyal medya hesabı bağlandı bildirimi gönderir.</summary>
+        Task<SendMailResponse> SendSocialMediaConnectedMailAsync(SendSocialMediaConnectedMailRequest request);
+
+        /// <summary>Entegrasyon hesabı bağlandı bildirimi gönderir.</summary>
+        Task<SendMailResponse> SendIntegrationConnectedMailAsync(SendIntegrationConnectedMailRequest request);
+
+        /// <summary>Abonelik değiştirildi bildirimi gönderir.</summary>
+        Task<SendMailResponse> SendSubsChangedMailAsync(SendSubsChangedMailRequest request);
+
+        /// <summary>Abonelik iptal edildi bildirimi gönderir.</summary>
+        Task<SendMailResponse> SendSubsCancelledMailAsync(SendSubsCancelledMailRequest request);
+
+        /// <summary>Ödeme başarıyla alındı bildirimi gönderir.</summary>
+        Task<SendMailResponse> SendPaymentReceivedMailAsync(SendPaymentReceivedMailRequest request);
     }
 }

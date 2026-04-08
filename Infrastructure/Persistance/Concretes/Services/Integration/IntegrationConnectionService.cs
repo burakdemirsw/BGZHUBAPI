@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.DTOs.IntegrationConnection;
+using Application.DTOs.MailSetting;
 using Application.Repositories;
 using Application.Services;
+using Application.Services.Settings;
 using Domain.Entities;
 using Domain.Exceptions;
 
@@ -15,10 +18,23 @@ namespace Persistance.Concretes.Services
     public class IntegrationConnectionService : IIntegrationConnectionService
     {
         private readonly IIntegrationConnectionRepository _repository;
+        private readonly IUserRepository _userRepository;
+        private readonly IIntegrationUserRepository _integrationUserRepository;
+        private readonly IMailSettingService _mailSettingService;
+        private readonly IConfiguration _configuration;
 
-        public IntegrationConnectionService(IIntegrationConnectionRepository repository)
+        public IntegrationConnectionService(
+            IIntegrationConnectionRepository repository,
+            IUserRepository userRepository,
+            IIntegrationUserRepository integrationUserRepository,
+            IMailSettingService mailSettingService,
+            IConfiguration configuration)
         {
             _repository = repository;
+            _userRepository = userRepository;
+            _integrationUserRepository = integrationUserRepository;
+            _mailSettingService = mailSettingService;
+            _configuration = configuration;
         }
 
         public async Task<List<IntegrationConnectionResponse>> GetAllAsync()
@@ -148,6 +164,8 @@ namespace Persistance.Concretes.Services
             await _repository.AddAsync(entity);
             await _repository.SaveChangesAsync();
 
+            await SendIntegrationConnectedMailAsync(request.UserId, request.IntegrationUserId, request.Name);
+
             return MapToResponse(entity);
         }
 
@@ -199,6 +217,46 @@ namespace Persistance.Concretes.Services
                 c.IsBlocked,
                 c.CreatedDate,
                 c.UpdatedDate);
+        }
+
+        // ══════════════════════════════════════
+        //  EMAIL NOTIFICATION
+        // ══════════════════════════════════════
+
+        private async Task SendIntegrationConnectedMailAsync(Guid userId, Guid integrationUserId, string connectionName)
+        {
+            try
+            {
+                var allSettings = await _mailSettingService.GetAllAsync();
+                var defaultSetting = allSettings.FirstOrDefault(ms => ms.IsFirst && !ms.IsBlocked);
+                if (defaultSetting is null)
+                    return;
+
+                var user = await _userRepository.GetByIdAsync(userId);
+                if (user is null)
+                    return;
+
+                var integrationUser = await _integrationUserRepository
+                    .GetWhere(iu => iu.Id == integrationUserId, tracking: false)
+                    .Include(iu => iu.Integration)
+                    .FirstOrDefaultAsync();
+
+                var integrationName = integrationUser?.Integration?.IntegrationDescription ?? connectionName;
+                var detailUrl = _configuration["App:IntegrationUrl"] ?? "#";
+
+                await _mailSettingService.SendIntegrationConnectedMailAsync(new SendIntegrationConnectedMailRequest(
+                    MailSettingId: defaultSetting.Id,
+                    To: user.Email,
+                    UserName: $"{user.Name} {user.LastName}",
+                    IntegrationName: integrationName,
+                    AccountName: connectionName,
+                    ConnectedDate: DateTime.Now.ToString("dd.MM.yyyy"),
+                    DetailUrl: detailUrl));
+            }
+            catch
+            {
+                // Mail gönderimi başarısız olsa bile ana işlem engellenmez
+            }
         }
     }
 }

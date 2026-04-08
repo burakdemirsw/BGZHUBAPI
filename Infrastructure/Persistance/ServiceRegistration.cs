@@ -1,16 +1,19 @@
 using System;
 using Application.Repositories;
 using Application.Services;
+using Application.Services.Settings;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Persistance.Concretes.Repositories;
 using Persistance.Concretes.Services;
+using Persistance.Concretes.Services.Settings;
 using Persistance.Context;
 using ExternalServices.Ticimax.Customer;
 using ExternalServices.Ticimax.Order;
 using ExternalServices.Ticimax.Product;
 using Persistance.Concretes.Services.Ai.AiChatServices;
+using Persistance.Concretes.Services.Common;
 
 namespace Persistance
 {
@@ -71,6 +74,7 @@ namespace Persistance
             services.AddSingleton<ILocationCacheService, LocationCacheService>();
             services.AddScoped<IMailSettingRepository, MailSettingRepository>();
             services.AddScoped<IMailSettingService, MailSettingService>();
+            services.AddScoped<IEmailTemplateService, EmailTemplateService>();
             services.AddScoped<INetGsmSettingRepository, NetGsmSettingRepository>();
             services.AddScoped<INetGsmSettingService, NetGsmSettingService>();
             services.AddScoped<ITeamRepository, TeamRepository>();
@@ -225,6 +229,8 @@ namespace Persistance
             services.AddScoped<IVectorSearchService, QdrantVectorSearchService>();
             services.AddScoped<IXmlFeedService, XmlFeedService>();
             services.AddScoped<IProductIndexingService, ProductIndexingService>();
+            services.AddScoped<IFeedSyncJobRepository, FeedSyncJobRepository>();
+            services.AddScoped<IFeedSyncJobService, FeedSyncJobService>();
 
             // HttpClient for image download and XML feed
             services.AddHttpClient("ImageDownloader", client =>
