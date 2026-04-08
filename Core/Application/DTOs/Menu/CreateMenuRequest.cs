@@ -9,4 +9,5 @@ public record CreateMenuRequest(
     string Url,
     string Icon,
     string? ColorCode,
-    int OrderIndex);
+    int OrderIndex,
+    bool IsInvisible = false);

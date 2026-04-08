@@ -135,6 +135,10 @@ public class CustomersController : ControllerBase
             description.FirstName,
             description.LastName,
             description.Description,
+            description.TaxNumber,
+            description.TaxOfficeCode,
+            description.IsIndividualCustomer,
+            description.IdentityNumber,
             customer.CreatedDate);
 
         return Ok(ApiResponse<CreateTestCustomerResponse>.Created(data));

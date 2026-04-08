@@ -18,7 +18,9 @@ namespace Domain.Entities
         public bool IsBlocked { get; set; }
         public bool? IsMailConfirmed { get; set; }
         public string? MailConfirmToken { get; set; }
-        public DateTime? MailConfirmTokenExpiry { get; set; } 
+        public DateTime? MailConfirmTokenExpiry { get; set; }
+        public string? PhotoUrl { get; set; }
+        public string? PhoneNumber { get; set; }
 
         public Guid? CompanyId { get; set; }
         public string UserTypeCode { get; set; }

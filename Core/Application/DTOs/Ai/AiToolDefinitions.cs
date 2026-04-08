@@ -32,6 +32,7 @@ public static class AiToolDefinitions
     public const string GetOrderDetails = "get_order_details";
     public const string EscalateToHuman = "escalate_to_human";
     public const string UpdateCustomerDescription = "update_customer_description";
+    public const string PreviewOrder = "preview_order";
 
     // ══════════════════════════════════════════════════════════════════════════════
     // INTEGRATION CONSTANTS
@@ -64,7 +65,8 @@ public static class AiToolDefinitions
         ProcessOrder,
         GetOrderDetails,
         EscalateToHuman,
-        UpdateCustomerDescription
+        UpdateCustomerDescription,
+        PreviewOrder
     ];
 
     // ══════════════════════════════════════════════════════════════════════════════
@@ -438,6 +440,43 @@ public static class AiToolDefinitions
                         ["is_individual_customer"] = new OpenAiPropertyDefinition { Type = "boolean", Description = "True if individual customer (bireysel), false if corporate (kurumsal). Determined from context: if customer provides TC Kimlik No → true, if Vergi No → false." }
                     },
                     Required = []
+                }
+            },
+            new OpenAiTool
+            {
+                Type = "function",
+                Name = PreviewOrder,
+                Description = "Generates a detailed order summary for the customer to review BEFORE placing the order. This tool MUST be called before process_order or create_order. It validates stock availability, calculates totals, and returns a formatted summary including: customer info (name, phone, email), product names, quantities, unit prices, line totals, payment type, delivery address, and grand total. The customer MUST explicitly confirm this summary before the order can be processed. Never skip this step.",
+                Parameters = new OpenAiFunctionParameters
+                {
+                    Type = "object",
+                    Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                    {
+                        ["payment_type"] = new OpenAiPropertyDefinition { Type = "string", Description = "Payment type", Enum = ["havale", "kapida"] },
+                        ["address_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Delivery address ID (optional, default address is used if not provided)" },
+                        ["currency_code"] = new OpenAiPropertyDefinition { Type = "string", Description = "Currency (default: TRY)" },
+                        ["items"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "array",
+                            Description = "List of items to preview",
+                            Items = new OpenAiPropertyDefinition
+                            {
+                                Type = "object",
+                                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                                {
+                                    ["product_id"] = new OpenAiPropertyDefinition { Type = "string", Description = "Product ID (GUID format)" },
+                                    ["barcode"] = new OpenAiPropertyDefinition { Type = "string", Description = "Product barcode (required for stock check)" },
+                                    ["name"] = new OpenAiPropertyDefinition { Type = "string", Description = "Product name (for display)" },
+                                    ["quantity"] = new OpenAiPropertyDefinition { Type = "integer", Description = "Quantity (default: 1)" },
+                                    ["unit_price"] = new OpenAiPropertyDefinition { Type = "number", Description = "Unit price" },
+                                    ["discount_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "Discount rate % (default: 0)" },
+                                    ["tax_rate"] = new OpenAiPropertyDefinition { Type = "number", Description = "VAT rate % (default: 0)" }
+                                },
+                                Required = ["product_id", "barcode", "unit_price"]
+                            }
+                        }
+                    },
+                    Required = ["payment_type", "items"]
                 }
             },
             new OpenAiTool

@@ -49,6 +49,69 @@ public record AddConversationNoteToolResult(bool Success, string Message, Guid? 
 public record EscalateToHumanToolResult(bool Success, string Message);
 
 // ══════════════════════════════════════════════════════════════════════════════
+// PREVIEW ORDER RESULTS - Sipariş önizleme sonuç modelleri
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Sipariş önizleme sonucu.
+/// </summary>
+public record PreviewOrderToolResult(
+    bool Success,
+    string? Message,
+    PreviewOrderSummary? Summary);
+
+/// <summary>
+/// Sipariş özet bilgisi.
+/// </summary>
+public record PreviewOrderSummary(
+    PreviewCustomerInfo Customer,
+    PreviewAddressInfo? DeliveryAddress,
+    string PaymentType,
+    string CurrencyCode,
+    List<PreviewOrderLineItem> Items,
+    decimal SubTotal,
+    decimal TotalDiscount,
+    decimal TotalTax,
+    decimal GrandTotal);
+
+/// <summary>
+/// Önizleme müşteri bilgisi.
+/// </summary>
+public record PreviewCustomerInfo(
+    string? FirstName,
+    string? LastName,
+    string? Phone,
+    string? Email,
+    string? PlatformUsername);
+
+/// <summary>
+/// Önizleme adres bilgisi.
+/// </summary>
+public record PreviewAddressInfo(
+    Guid AddressId,
+    string? CityName,
+    string? DistrictName,
+    string? AddressLine,
+    string? PostalCode);
+
+/// <summary>
+/// Önizleme sipariş satırı.
+/// </summary>
+public record PreviewOrderLineItem(
+    string? ProductId,
+    string? Barcode,
+    string? Name,
+    int Quantity,
+    decimal UnitPrice,
+    decimal DiscountRate,
+    decimal DiscountTotal,
+    decimal TaxRate,
+    decimal TaxTotal,
+    decimal LineTotal,
+    int AvailableStock,
+    bool InStock);
+
+// ══════════════════════════════════════════════════════════════════════════════
 // CUSTOMER DATA ITEMS - get_customer tool sonuç modelleri
 // ══════════════════════════════════════════════════════════════════════════════
 

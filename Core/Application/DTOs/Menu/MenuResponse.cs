@@ -12,5 +12,6 @@ public record MenuResponse(
     string? ColorCode,
     int OrderIndex,
     bool IsBlocked,
+    bool IsInvisible,
     DateTime CreatedDate,
     DateTime UpdatedDate);

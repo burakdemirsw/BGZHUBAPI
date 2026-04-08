@@ -13,5 +13,9 @@ public record CreateTestCustomerResponse(
     string PlatformName,
     string FirstName,
     string LastName,
-    string Description,
+    string? Description,
+    string? TaxNumber,
+    string? TaxOfficeCode,
+    bool IsIndividualCustomer,
+    string? IdentityNumber,
     DateTime CreatedDate);

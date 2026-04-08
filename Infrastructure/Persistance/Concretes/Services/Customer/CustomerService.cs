@@ -259,7 +259,7 @@ namespace Persistance.Concretes.Services
                 c.Company is not null ? new CompanySummary(c.Company.Id, c.Company.Name) : null,
                 c.Addresses.Select(a => new CustomerAddressSummary(a.Id, a.AddressLine, a.PostalCode, a.IsDefault, a.IsBlocked)).ToList(),
                 c.Contacts.Select(ct => new CustomerContactSummary(ct.Id, ct.ContactTypeId, ct.Value, ct.IsDefault, ct.IsBlocked)).ToList(),
-                c.Descriptions.Select(d => new CustomerDescriptionSummary(d.Id, d.LangCode, d.FirstName, d.LastName, d.Description)).ToList());
+                c.Descriptions.Select(d => new CustomerDescriptionSummary(d.Id, d.LangCode, d.FirstName, d.LastName, d.Description, d.TaxNumber, d.TaxOfficeCode, d.IsIndividualCustomer, d.IdentityNumber)).ToList());
         }
     }
 }

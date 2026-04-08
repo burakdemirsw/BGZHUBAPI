@@ -5,4 +5,6 @@ public record CreateUserRequest(
     string LastName,
     string Email,
     string Password,
-    string Gender);
+    string Gender,
+    string? PhotoUrl = null,
+    string? PhoneNumber = null);

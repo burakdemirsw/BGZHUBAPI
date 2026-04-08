@@ -321,7 +321,19 @@ public class OpenAiClientService : IOpenAiClientService
                 _ => "user"
             };
 
-            if (!string.IsNullOrEmpty(item.File) && IsImageFile(item.FileType))
+            // assistant mesajlarında yalnızca output_text geçerli; input_image eklenemez
+            if (role == "assistant")
+            {
+                if (!string.IsNullOrEmpty(item.MessageText))
+                {
+                    var contentParts = new List<OpenAiContentPart>
+                    {
+                        new() { Type = "output_text", Text = item.MessageText }
+                    };
+                    input.Add(new OpenAiInputItem { Role = role, Content = contentParts });
+                }
+            }
+            else if (!string.IsNullOrEmpty(item.File) && IsImageFile(item.FileType))
             {
                 var contentParts = new List<OpenAiContentPart>();
                 if (!string.IsNullOrEmpty(item.MessageText))

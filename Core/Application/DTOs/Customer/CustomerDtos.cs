@@ -109,7 +109,11 @@ public record CustomerDescriptionSummary(
     string LangCode,
     string FirstName,
     string? LastName,
-    string? Description);
+    string? Description,
+    string? TaxNumber,
+    string? TaxOfficeCode,
+    bool IsIndividualCustomer,
+    string? IdentityNumber);
 
 // ══════════════════════════════════════
 //  CONVERSATION

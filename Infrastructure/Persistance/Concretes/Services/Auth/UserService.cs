@@ -87,6 +87,8 @@ namespace Persistance.Concretes.Services
                 RefreshTokenEndDate = DateTime.Now,
                 IsBlocked = false,
                 IsMailConfirmed = false,
+                PhotoUrl = request.PhotoUrl,
+                PhoneNumber = request.PhoneNumber,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
             };
@@ -105,9 +107,10 @@ namespace Persistance.Concretes.Services
 
             user.Name = request.Name;
             user.LastName = request.LastName;
-            user.Email = request.Email;
             user.Gender = request.Gender;
             user.IsBlocked = request.IsBlocked;
+            user.PhotoUrl = request.PhotoUrl;
+            user.PhoneNumber = request.PhoneNumber;
             user.UpdatedDate = DateTime.Now;
 
             _userRepository.Update(user);
@@ -203,6 +206,7 @@ namespace Persistance.Concretes.Services
             return new UserResponse(
                 u.Id, u.Name, u.LastName, u.Email, u.Gender,
                 u.LastLoginDate, u.IsBlocked, u.IsMailConfirmed,
+                u.PhotoUrl, u.PhoneNumber,
                 u.CreatedDate, u.UpdatedDate);
         }
     }

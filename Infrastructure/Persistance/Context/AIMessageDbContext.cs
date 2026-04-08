@@ -242,6 +242,8 @@ namespace Persistance.Context
                 entity.ToTable("Users");
                 entity.Property(u => u.IsMailConfirmed).IsRequired();
                 entity.Property(u => u.MailConfirmToken).HasMaxLength(50);
+                entity.Property(u => u.PhotoUrl).HasMaxLength(500);
+                entity.Property(u => u.PhoneNumber).HasMaxLength(20);
             });
             modelBuilder.Entity<UserCompany>().ToTable("UserCompanies");
             modelBuilder.Entity<UserInvoice>().ToTable("UserInvoices");
@@ -251,6 +253,7 @@ namespace Persistance.Context
             {
                 entity.ToTable("Menus");
                 entity.Property(m => m.ColorCode).HasMaxLength(20);
+                entity.Property(m => m.IsInvisible).IsRequired().HasDefaultValue(false);
             });
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
             modelBuilder.Entity<MailSetting>().ToTable("MailSettings");

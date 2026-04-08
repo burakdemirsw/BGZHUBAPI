@@ -585,6 +585,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     AiToolDefinitions.TicimaxSendOrder => await HandleTicimaxSendOrderAsync(toolCall, companyId, conversationId, userId, integrationUserId),
                     AiToolDefinitions.GetOrderDetails => await HandleGetOrderDetailsAsync(toolCall, companyId, integrationUserId),
                     AiToolDefinitions.AddConversationNote => await HandleAddConversationNoteAsync(toolCall, companyId, conversationId, userId, customerId),
+                    AiToolDefinitions.PreviewOrder => await HandlePreviewOrderAsync(toolCall, companyId, customerId, integrationUserId),
                     AiToolDefinitions.EscalateToHuman => await HandleEscalateToHumanAsync(toolCall, conversationId, companyId, userId),
                     _ => JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolName}" })
                 };
@@ -1686,6 +1687,170 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     : $"Sipariş oluşturuldu ancak Ticimax'e gönderilemedi: {ticimaxResult.Message}",
                 createdOrder.Id,
                 ticimaxResult.TicimaxOrderNo), JsonOptions);
+        }
+
+        /// <summary>
+        /// Sipariş önizlemesi oluşturur. Müşteri bilgileri, adres, ürünler, stok durumu ve toplam tutarı döner.
+        /// Sipariş oluşturulmadan önce müşteriye özet göstermek için kullanılır.
+        /// </summary>
+        private async Task<string> HandlePreviewOrderAsync(OpenAiToolCall toolCall, Guid companyId, Guid customerId, Guid integrationUserId)
+        {
+            var args = JsonSerializer.Deserialize<PreviewOrderToolArgs>(
+                toolCall.Function?.Arguments ?? "{}", JsonOptions);
+
+            if (args is null || args.Items is not { Count: > 0 })
+                return JsonSerializer.Serialize(new PreviewOrderToolResult(false, "items zorunludur ve en az 1 ürün içermelidir.", null), JsonOptions);
+
+            var paymentLabel = args.PaymentType?.ToLowerInvariant() switch
+            {
+                "havale" => "Havale/EFT",
+                "kapida" => "Kapıda Ödeme",
+                _ => "Belirtilmedi"
+            };
+
+            var currencyCode = args.CurrencyCode ?? "TRY";
+
+            // 1. Müşteri bilgilerini al
+            var customer = await _customerRepository
+                .GetWhere(c => c.Id == customerId && c.CompanyId == companyId, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (customer is null)
+                return JsonSerializer.Serialize(new PreviewOrderToolResult(false, "Müşteri bulunamadı veya aktif değil.", null), JsonOptions);
+
+            var descriptions = await _customerDescriptionService.GetByCustomerIdAsync(customerId);
+            var descTr = descriptions.FirstOrDefault(d => d.LangCode == "tr");
+
+            var contacts = await _customerContactRepository
+                .GetWhere(c => c.CustomerId == customerId && !c.IsBlocked, tracking: false)
+                .Include(c => c.ContactType)
+                .ToListAsync();
+
+            var phone = contacts.FirstOrDefault(c => c.ContactTypeId == ContactTypeTelefon)?.Value;
+            var email = contacts.FirstOrDefault(c => c.ContactTypeId == ContactTypeEposta)?.Value;
+
+            var customerInfo = new PreviewCustomerInfo(
+                FirstName: descTr?.FirstName,
+                LastName: descTr?.LastName,
+                Phone: phone,
+                Email: email,
+                PlatformUsername: customer.PlatformUsername);
+
+            // 2. Adres bilgisini al
+            PreviewAddressInfo? addressInfo = null;
+            var customerAddresses = await _customerAddressRepository
+                .GetWhere(a => a.CustomerId == customerId && !a.IsBlocked, tracking: false)
+                .Include(a => a.City)
+                .Include(a => a.District)
+                .ToListAsync();
+
+            if (customerAddresses.Count > 0)
+            {
+                Domain.Entities.CustomerAddress? selectedAddress = null;
+
+                if (!string.IsNullOrWhiteSpace(args.AddressId) && Guid.TryParse(args.AddressId, out var parsedAddressId))
+                    selectedAddress = customerAddresses.FirstOrDefault(a => a.Id == parsedAddressId);
+
+                selectedAddress ??= customerAddresses.FirstOrDefault(a => a.IsDefault) ?? customerAddresses[0];
+
+                addressInfo = new PreviewAddressInfo(
+                    AddressId: selectedAddress.Id,
+                    CityName: selectedAddress.City?.Name,
+                    DistrictName: selectedAddress.District?.Name,
+                    AddressLine: selectedAddress.AddressLine,
+                    PostalCode: selectedAddress.PostalCode);
+            }
+
+            // 3. Stok bilgilerini XML feed'den al
+            var itemBarcodes = args.Items
+                .Where(i => !string.IsNullOrWhiteSpace(i.Barcode))
+                .Select(i => i.Barcode!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var xmlStockByBarcode = new Dictionary<string, ProductSearchItem>(StringComparer.OrdinalIgnoreCase);
+            if (itemBarcodes.Count > 0)
+            {
+                var xmlResult = await _ticimaxProductService.SearchProductsFromXmlAsync(
+                    integrationUserId,
+                    new ProductSearchRequest(CompanyId: companyId, MaxResults: 100000));
+
+                if (xmlResult.Success && xmlResult.Products is { Count: > 0 })
+                {
+                    foreach (var xp in xmlResult.Products)
+                    {
+                        if (!string.IsNullOrWhiteSpace(xp.Barcode))
+                            xmlStockByBarcode.TryAdd(xp.Barcode, xp);
+                    }
+                }
+            }
+
+            // 4. Satır kalemlerini hesapla
+            var lineItems = new List<PreviewOrderLineItem>();
+            decimal subTotal = 0;
+            decimal totalDiscount = 0;
+            decimal totalTax = 0;
+
+            foreach (var item in args.Items)
+            {
+                var qty = item.Quantity ?? 1;
+                var unitPrice = item.UnitPrice ?? 0;
+                var discountRate = item.DiscountRate ?? 0;
+                var taxRate = item.TaxRate ?? 0;
+
+                var discountTotal = unitPrice * qty * (discountRate / 100m);
+                var priceAfterDiscount = (unitPrice * qty) - discountTotal;
+                var taxTotal = priceAfterDiscount * (taxRate / 100m);
+                var lineTotal = priceAfterDiscount + taxTotal;
+
+                // Stok kontrolü
+                int availableStock = 0;
+                var resolvedName = item.Name;
+
+                if (!string.IsNullOrWhiteSpace(item.Barcode) && xmlStockByBarcode.TryGetValue(item.Barcode, out var xmlProduct))
+                {
+                    availableStock = xmlProduct.Stock;
+                    if (string.IsNullOrWhiteSpace(resolvedName))
+                        resolvedName = xmlProduct.Name;
+                }
+
+                lineItems.Add(new PreviewOrderLineItem(
+                    ProductId: item.ProductId,
+                    Barcode: item.Barcode,
+                    Name: resolvedName,
+                    Quantity: qty,
+                    UnitPrice: unitPrice,
+                    DiscountRate: discountRate,
+                    DiscountTotal: discountTotal,
+                    TaxRate: taxRate,
+                    TaxTotal: taxTotal,
+                    LineTotal: lineTotal,
+                    AvailableStock: availableStock,
+                    InStock: qty <= availableStock));
+
+                subTotal += unitPrice * qty;
+                totalDiscount += discountTotal;
+                totalTax += taxTotal;
+            }
+
+            var grandTotal = subTotal - totalDiscount + totalTax;
+
+            var summary = new PreviewOrderSummary(
+                Customer: customerInfo,
+                DeliveryAddress: addressInfo,
+                PaymentType: paymentLabel,
+                CurrencyCode: currencyCode,
+                Items: lineItems,
+                SubTotal: subTotal,
+                TotalDiscount: totalDiscount,
+                TotalTax: totalTax,
+                GrandTotal: grandTotal);
+
+            _logger.LogInformation(
+                "Sipariş önizlemesi oluşturuldu: CustomerId={CustomerId}, ItemCount={ItemCount}, GrandTotal={GrandTotal}",
+                customerId, lineItems.Count, grandTotal);
+
+            return JsonSerializer.Serialize(new PreviewOrderToolResult(true, null, summary), JsonOptions);
         }
 
         /// <summary>

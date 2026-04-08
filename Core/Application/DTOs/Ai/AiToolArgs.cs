@@ -217,3 +217,28 @@ public sealed class EscalateToHumanToolArgs
 {
     public string? Reason { get; set; }
 }
+
+/// <summary>
+/// preview_order tool argümanları.
+/// </summary>
+public sealed class PreviewOrderToolArgs
+{
+    public string? PaymentType { get; set; }
+    public string? AddressId { get; set; }
+    public string? CurrencyCode { get; set; }
+    public List<PreviewOrderItem>? Items { get; set; }
+}
+
+/// <summary>
+/// preview_order içindeki sipariş kalemi.
+/// </summary>
+public sealed class PreviewOrderItem
+{
+    public string? ProductId { get; set; }
+    public string? Barcode { get; set; }
+    public string? Name { get; set; }
+    public int? Quantity { get; set; }
+    public decimal? UnitPrice { get; set; }
+    public decimal? DiscountRate { get; set; }
+    public decimal? TaxRate { get; set; }
+}
