@@ -95,14 +95,25 @@ public class TrendyolService : ITrendyolService
     }
     /// <summary>
     /// Trendyol bağlantısını test eder.
-    /// GetBrandsAsync çağrısı başarılı dönerse bağlantı geçerlidir.
+    /// Sorular endpoint'ine istek atar, 403 dönmezse bağlantı geçerlidir.
     /// </summary>
     public async Task<bool> TestTrendyolAsync(Guid integrationUserId, Guid companyId)
     {
         try
         {
-            var brands = await GetBrandsAsync(new TrendyolGetBrandsRequest(integrationUserId, companyId, Page: 1, Size: 1));
-            return brands is not null;
+            var props = await GetPropertiesAsync(integrationUserId, companyId);
+
+            var now = DateTimeOffset.UtcNow;
+            var endDate = now.ToUnixTimeMilliseconds();
+            var startDate = now.AddDays(-7).ToUnixTimeMilliseconds();
+
+            var url = $"{TrendyolApiBase}/qna/sellers/{props.SupplierId}/questions/filter" +
+                      $"?startDate={startDate}&endDate={endDate}&status=ANSWERED&page=0&size=1";
+
+            using var client = await GetTrendyolClientAsync(integrationUserId, companyId);
+            var response = await client.GetAsync(url);
+
+            return response.StatusCode != System.Net.HttpStatusCode.Forbidden;
         }
         catch
         {
