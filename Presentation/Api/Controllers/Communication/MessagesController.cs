@@ -1,9 +1,11 @@
 using Application.DTOs.Message;
 using Application.DTOs.Common;
 using Api.Common.Models;
+using Application.Repositories;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
@@ -14,6 +16,7 @@ public class MessagesController : ControllerBase
 {
     private readonly IMessageService _messageService;
     private readonly IFileUploadService _fileUploadService;
+    private readonly IConversationRepository _conversationRepository;
 
     // Güvenli dosya uzantıları
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -33,10 +36,12 @@ public class MessagesController : ControllerBase
 
     public MessagesController(
         IMessageService messageService,
-        IFileUploadService fileUploadService)
+        IFileUploadService fileUploadService,
+        IConversationRepository conversationRepository)
     {
         _messageService = messageService;
         _fileUploadService = fileUploadService;
+        _conversationRepository = conversationRepository;
     }
 
     /// <summary>
@@ -111,13 +116,17 @@ public class MessagesController : ControllerBase
                     $"Desteklenmeyen dosya uzantısı: {extension}. İzin verilen: {string.Join(", ", AllowedExtensions)}", 400));
             }
 
+            // Klasör yolunu belirle (CompanyId/ConversationId)
+            var folderId = await BuildFolderPathAsync(request.ConversationId, ct);
+
             // Dosyayı yükle
             await using var stream = request.File.OpenReadStream();
             var uploadResult = await _fileUploadService.UploadFileAsync(
                 stream,
                 request.File.FileName,
                 request.File.ContentType,
-                ct: ct);
+                folderId,
+                ct);
 
             if (!uploadResult.Success)
             {
@@ -177,13 +186,17 @@ public class MessagesController : ControllerBase
                     $"Desteklenmeyen dosya uzantısı: {extension}. İzin verilen: {string.Join(", ", AllowedExtensions)}", 400));
             }
 
+            // Klasör yolunu belirle (CompanyId/ConversationId)
+            var folderId = await BuildFolderPathAsync(request.ConversationId, ct);
+
             // Dosyayı yükle
             await using var stream = request.File.OpenReadStream();
             var uploadResult = await _fileUploadService.UploadFileAsync(
                 stream,
                 request.File.FileName,
                 request.File.ContentType,
-                ct: ct);
+                folderId,
+                ct);
 
             if (!uploadResult.Success)
             {
@@ -239,6 +252,25 @@ public class MessagesController : ControllerBase
     {
         await _messageService.MarkAsReadAsync(id);
         return Ok(ApiResponse<object>.NoContent("Mesaj okundu olarak işaretlendi."));
+    }
+
+    /// <summary>
+    /// Conversation bilgisinden CompanyId/ConversationId bazlı klasör yolu oluşturur.
+    /// </summary>
+    private async Task<string> BuildFolderPathAsync(Guid? conversationId, CancellationToken ct)
+    {
+        if (conversationId is null)
+            return "uploads";
+
+        var conversation = await _conversationRepository
+            .GetWhere(c => c.Id == conversationId.Value, tracking: false)
+            .Select(c => new { c.CompanyId })
+            .FirstOrDefaultAsync(ct);
+
+        if (conversation is null)
+            return "uploads";
+
+        return $"{conversation.CompanyId}/{conversationId.Value}";
     }
 }
 

@@ -32,7 +32,7 @@ public sealed class S3FileUploadService : IFileUploadService
         _logger = logger;
     }
 
-    private async Task<(IAmazonS3 client, string bucketName)> CreateS3ClientAsync()
+    private async Task<(IAmazonS3 client, string bucketName, string region)> CreateS3ClientAsync()
     {
         var setting = await _settingRepository
             .GetWhere(x => x.IsActive && !x.IsBlocked, tracking: false)
@@ -45,7 +45,7 @@ public sealed class S3FileUploadService : IFileUploadService
         var config = new AmazonS3Config { RegionEndpoint = RegionEndpoint.GetBySystemName(setting.Region) };
         var client = new AmazonS3Client(credentials, config);
 
-        return (client, setting.BucketName);
+        return (client, setting.BucketName, setting.Region);
     }
 
     /// <inheritdoc />
@@ -61,7 +61,7 @@ public sealed class S3FileUploadService : IFileUploadService
 
         try
         {
-            var (s3Client, bucketName) = await CreateS3ClientAsync();
+            var (s3Client, bucketName, region) = await CreateS3ClientAsync();
             await using var _ = s3Client as IAsyncDisposable;
 
             var key = $"{folderId ?? "uploads"}/{Path.GetFileNameWithoutExtension(fileName)}_{Guid.NewGuid():N}{Path.GetExtension(fileName)}";
@@ -72,7 +72,7 @@ public sealed class S3FileUploadService : IFileUploadService
                 Key = key,
                 InputStream = stream,
                 ContentType = contentType ?? "application/octet-stream",
-                ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256
+                CannedACL = S3CannedACL.PublicRead
             };
 
             var response = await s3Client.PutObjectAsync(request, ct);
@@ -83,7 +83,7 @@ public sealed class S3FileUploadService : IFileUploadService
                 return CreateFailResult(fileName, $"S3 yükleme başarısız. HTTP {response.HttpStatusCode}");
             }
 
-            var url = $"https://{bucketName}.s3.amazonaws.com/{key}";
+            var url = BuildPublicUrl(bucketName, region, key);
 
             _logger.LogInformation("Dosya S3'e yüklendi: {FileName}, Key: {Key}, Url: {Url}", fileName, key, url);
 
@@ -164,8 +164,8 @@ public sealed class S3FileUploadService : IFileUploadService
 
         try
         {
-            var (s3Client, bucketName) = await CreateS3ClientAsync();
-            await using var _ = s3Client as IAsyncDisposable;
+            var (s3Client, bucketName, _) = await CreateS3ClientAsync();
+            await using var __ = s3Client as IAsyncDisposable;
 
             var request = new DeleteObjectRequest
             {
@@ -197,7 +197,7 @@ public sealed class S3FileUploadService : IFileUploadService
 
         try
         {
-            var (s3Client, bucketName) = await CreateS3ClientAsync();
+            var (s3Client, bucketName, region) = await CreateS3ClientAsync();
             await using var _ = s3Client as IAsyncDisposable;
 
             var request = new ListObjectsV2Request
@@ -209,7 +209,7 @@ public sealed class S3FileUploadService : IFileUploadService
             var response = await s3Client.ListObjectsV2Async(request, ct);
 
             return response.S3Objects
-                .Select(obj => $"https://{bucketName}.s3.amazonaws.com/{obj.Key}")
+                .Select(obj => BuildPublicUrl(bucketName, region, obj.Key))
                 .ToList();
         }
         catch (AmazonS3Exception ex)
@@ -217,6 +217,16 @@ public sealed class S3FileUploadService : IFileUploadService
             _logger.LogError(ex, "S3 klasör listeleme hatası: {FolderId}", folderId);
             return [];
         }
+    }
+
+    /// <summary>
+    /// S3 nesnesi için region bazlı kalıcı public URL oluşturur.
+    /// Key içindeki özel karakterler (boşluk vb.) URL-encode edilir.
+    /// </summary>
+    private static string BuildPublicUrl(string bucketName, string region, string key)
+    {
+        var encodedKey = string.Join('/', key.Split('/').Select(Uri.EscapeDataString));
+        return $"https://{bucketName}.s3.{region}.amazonaws.com/{encodedKey}";
     }
 
     private static FileUploadResult CreateFailResult(string fileName, string error)
