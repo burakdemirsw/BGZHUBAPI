@@ -50,5 +50,12 @@ namespace Application.Services
         /// UpdateTicimaxRequest içindeki XmlUrl, WebServisKodu, Site ve kargoId değerleri IntegrationProperties üzerinde güncellenecektir.
         /// </summary>
         Task UpdateTicimaxAsync(UpdateTicimaxRequest request);
+
+        // Trendyol Bağlantı
+        /// <summary>
+        /// Trendyol entegrasyonu için IntegrationUser, UserSocialMediaAccount, UserIntegrationUserSocialMediaAccount
+        /// ve IntegrationProperties (SupplierId, ApiKey, ApiSecret) oluşturur.
+        /// </summary>
+        Task<ConnectTrendyolResponse> ConnectTrendyolAsync(ConnectTrendyolRequest request);
     }
 }

@@ -16,7 +16,12 @@ public static class IntegrationConstants
         WebServisKodu,
         AlanAdi,
         KargoFirmaId,
-        XmlUrl
+        XmlUrl,
+
+        // Trendyol
+        TrendyolSupplierId,
+        TrendyolApiKey,
+        TrendyolApiSecret
     }
 
 }
@@ -35,6 +40,9 @@ public static class IntegrationEnumExtensions
         IntegrationConstants.IntegrationPropertyKey.AlanAdi => "Alan_Adı",
         IntegrationConstants.IntegrationPropertyKey.KargoFirmaId => "Kargo_Firma_Id",
         IntegrationConstants.IntegrationPropertyKey.XmlUrl => "Xml_Url",
+        IntegrationConstants.IntegrationPropertyKey.TrendyolSupplierId => "Trendyol_Supplier_Id",
+        IntegrationConstants.IntegrationPropertyKey.TrendyolApiKey => "Trendyol_Api_Key",
+        IntegrationConstants.IntegrationPropertyKey.TrendyolApiSecret => "Trendyol_Api_Secret",
         _ => string.Empty
     };
 }

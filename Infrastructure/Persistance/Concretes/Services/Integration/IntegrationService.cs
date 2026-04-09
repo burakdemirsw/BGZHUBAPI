@@ -18,15 +18,21 @@ namespace Persistance.Concretes.Services
         private readonly IIntegrationRepository _integrationRepository;
         private readonly IIntegrationUserRepository _integrationUserRepository;
         private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
+        private readonly IUserSocialMediaAccountRepository _userSocialMediaAccountRepository;
+        private readonly IUserIntegrationUserSocialMediaAccountRepository _userIntegrationUserSocialMediaAccountRepository;
 
         public IntegrationService(
             IIntegrationRepository IntegrationRepository,
             IIntegrationUserRepository IntegrationUserRepository,
-            IIntegrationPropertyRepository IntegrationPropertyRepository)
+            IIntegrationPropertyRepository IntegrationPropertyRepository,
+            IUserSocialMediaAccountRepository userSocialMediaAccountRepository,
+            IUserIntegrationUserSocialMediaAccountRepository userIntegrationUserSocialMediaAccountRepository)
         {
             _integrationRepository = IntegrationRepository;
             _integrationUserRepository = IntegrationUserRepository;
             _integrationPropertyRepository = IntegrationPropertyRepository;
+            _userSocialMediaAccountRepository = userSocialMediaAccountRepository;
+            _userIntegrationUserSocialMediaAccountRepository = userIntegrationUserSocialMediaAccountRepository;
         }
 
         // ══════════════════════════════════════
@@ -584,6 +590,115 @@ namespace Persistance.Concretes.Services
 
                 await _integrationPropertyRepository.SaveChangesAsync();
             }
+        }
+
+        // ══════════════════════════════════════
+        //  TRENDYOL BAĞLANTI
+        // ══════════════════════════════════════
+
+        /// <summary>
+        /// Trendyol entegrasyonu için IntegrationUser, UserSocialMediaAccount, UserIntegrationUserSocialMediaAccount
+        /// ve IntegrationProperties (SupplierId, ApiKey, ApiSecret) oluşturur.
+        /// </summary>
+        public async Task<ConnectTrendyolResponse> ConnectTrendyolAsync(ConnectTrendyolRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            // 1. IntegrationUser oluştur
+            var integrationUser = new IntegrationUser
+            {
+                Id = Guid.NewGuid(),
+                IntegrationId = request.IntegrationId,
+                UserId = request.UserId,
+                CompanyId = request.CompanyId,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _integrationUserRepository.AddAsync(integrationUser);
+            await _integrationUserRepository.SaveChangesAsync();
+
+            // 2. UserSocialMediaAccount oluştur
+            var userSocialMediaAccount = new UserSocialMediaAccount
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = request.CompanyId,
+                UserId = request.UserId,
+                SocialMediaAccountId = request.SocialMediaAccountId,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _userSocialMediaAccountRepository.AddAsync(userSocialMediaAccount);
+            await _userSocialMediaAccountRepository.SaveChangesAsync();
+
+            // 3. UserIntegrationUserSocialMediaAccount ile bağla
+            var link = new UserIntegrationUserSocialMediaAccount
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = request.CompanyId,
+                IntegrationUserId = integrationUser.Id,
+                UserSocialMediaAccountId = userSocialMediaAccount.Id,
+                UserId = request.UserId,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _userIntegrationUserSocialMediaAccountRepository.AddAsync(link);
+            await _userIntegrationUserSocialMediaAccountRepository.SaveChangesAsync();
+
+            // 4. IntegrationProperties oluştur (SupplierId, ApiKey, ApiSecret)
+            var supplierIdProperty = new IntegrationProperty
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                IntegrationUserId = integrationUser.Id,
+                CompanyId = request.CompanyId,
+                Key = IntegrationConstants.IntegrationPropertyKey.TrendyolSupplierId.ToKey(),
+                Value = request.SupplierId,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            var apiKeyProperty = new IntegrationProperty
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                IntegrationUserId = integrationUser.Id,
+                CompanyId = request.CompanyId,
+                Key = IntegrationConstants.IntegrationPropertyKey.TrendyolApiKey.ToKey(),
+                Value = request.ApiKey,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            var apiSecretProperty = new IntegrationProperty
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                IntegrationUserId = integrationUser.Id,
+                CompanyId = request.CompanyId,
+                Key = IntegrationConstants.IntegrationPropertyKey.TrendyolApiSecret.ToKey(),
+                Value = request.ApiSecret,
+                IsBlocked = false,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _integrationPropertyRepository.AddRangeAsync(new[] { supplierIdProperty, apiKeyProperty, apiSecretProperty });
+            await _integrationPropertyRepository.SaveChangesAsync();
+
+            return new ConnectTrendyolResponse(
+                integrationUser.Id,
+                userSocialMediaAccount.Id,
+                link.Id,
+                supplierIdProperty.Id,
+                apiKeyProperty.Id,
+                apiSecretProperty.Id);
         }
 
         // ══════════════════════════════════════

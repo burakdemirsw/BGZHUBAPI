@@ -152,3 +152,32 @@ public record ConnectTicimaxResponse(
     Guid XmlUrlPropertyId,
     Guid WebServisKoduPropertyId,
     Guid AlanAdiPropertyId);
+
+// ══════════════════════════════════════
+//  TRENDYOL BAĞLANTI
+// ══════════════════════════════════════
+
+/// <summary>
+/// Trendyol entegrasyon bağlantı isteği.
+/// IntegrationUser, UserSocialMediaAccount, UserIntegrationUserSocialMediaAccount oluşturur.
+/// IntegrationProperties olarak SupplierId, ApiKey, ApiSecret kaydeder.
+/// </summary>
+public record ConnectTrendyolRequest(
+    Guid CompanyId,
+    Guid UserId,
+    Guid IntegrationId,
+    Guid SocialMediaAccountId,
+    string SupplierId,
+    string ApiKey,
+    string ApiSecret);
+
+/// <summary>
+/// Trendyol entegrasyon bağlantı sonucu.
+/// </summary>
+public record ConnectTrendyolResponse(
+    Guid IntegrationUserId,
+    Guid UserSocialMediaAccountId,
+    Guid UserIntegrationUserSocialMediaAccountId,
+    Guid SupplierIdPropertyId,
+    Guid ApiKeyPropertyId,
+    Guid ApiSecretPropertyId);

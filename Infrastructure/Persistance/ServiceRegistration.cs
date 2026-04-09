@@ -65,6 +65,7 @@ namespace Persistance
             services.AddScoped<ITicimaxCustomerService, ExternalServices.Ticimax.Customer.TicimaxCustomerService>();
             services.AddScoped<ITicimaxOrderService, TicimaxOrderIntegrationService>();
             services.AddScoped<ITicimaxProductService, TicimaxProductIntegrationService>();
+            services.AddScoped<ITrendyolService, TrendyolService>();
             services.AddScoped<ICountryRepository, CountryRepository>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<IDistrictRepository, DistrictRepository>();
@@ -246,6 +247,12 @@ namespace Persistance
             {
                 client.Timeout = TimeSpan.FromMinutes(5);
                 client.DefaultRequestHeaders.Add("User-Agent", "AIMessage-FeedParser/1.0");
+            });
+
+            services.AddHttpClient("Trendyol", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.BaseAddress = new Uri("https://api.trendyol.com/sapigw/");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════
