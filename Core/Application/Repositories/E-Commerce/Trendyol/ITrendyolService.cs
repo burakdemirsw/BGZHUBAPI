@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
+using Application.DTOs.Trendyol;
 
 namespace Application.Services;
 
@@ -18,4 +20,36 @@ public interface ITrendyolService
     /// Trendyol bağlantısını test eder.
     /// </summary>
     Task<bool> TestTrendyolAsync(Guid integrationUserId, Guid companyId);
+    Task<List<TrendyolBrand>> GetBrandsAsync(TrendyolGetBrandsRequest request);
+    /// <summary>
+    /// Trendyol müşteri sorularını filtreli olarak çeker.
+    /// GET /integration/qna/sellers/{sellerId}/questions/filter
+    /// </summary>
+    Task<TrendyolQuestionsPagedResponse> GetQuestionsAsync(TrendyolQuestionsFilterRequest request);
+
+    /// <summary>
+    /// Trendyol müşteri sorusunu ID ile çeker.
+    /// GET /integration/qna/sellers/{sellerId}/questions/{id}
+    /// </summary>
+    Task<TrendyolQuestionDto> GetQuestionByIdAsync(TrendyolGetQuestionByIdRequest request);
+
+    /// <summary>
+    /// Trendyol müşteri sorusunu cevaplar.
+    /// POST /integration/qna/sellers/{sellerId}/questions/{questionId}/answers
+    /// Cevap metni 10-2000 karakter arasında olmalıdır.
+    /// </summary>
+    Task<TrendyolAnswerQuestionResponse> AnswerQuestionAsync(TrendyolAnswerQuestionRequest request);
+
+    /// <summary>
+    /// Trendyol sorularını çeker, her soru için müşteri kaydı açar,
+    /// Conversation oluşturur ve soru metnini mesaj olarak kaydeder.
+    /// CompanyId bazında çalışır.
+    /// </summary>
+    Task<TrendyolSyncQuestionsResponse> SyncQuestionsAsync(TrendyolSyncQuestionsRequest request);
+
+    /// <summary>
+    /// Trendyol marka listesini sayfalı olarak çeker.
+    /// GET /sapigw/brands?page={page}&amp;size={size}
+    /// </summary>
+
 }

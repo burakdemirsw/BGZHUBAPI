@@ -100,7 +100,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 Name = request.Name,
-                PhotoUrl = request.PhotoUrl,
+                PhotoUrl = request.PhotoUrl ?? string.Empty,
                 IsBlocked = false,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -119,7 +119,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.SocialMediaAccountNotFound;
 
             account.Name = request.Name;
-            account.PhotoUrl = request.PhotoUrl;
+            account.PhotoUrl = request.PhotoUrl ?? string.Empty;
             account.IsBlocked = request.IsBlocked;
             account.UpdatedDate = DateTime.Now;
 

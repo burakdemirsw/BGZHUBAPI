@@ -20,19 +20,22 @@ namespace Persistance.Concretes.Services
         private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
         private readonly IUserSocialMediaAccountRepository _userSocialMediaAccountRepository;
         private readonly IUserIntegrationUserSocialMediaAccountRepository _userIntegrationUserSocialMediaAccountRepository;
+        private readonly ISocialMediaAccountRepository _socialMediaAccountRepository;
 
         public IntegrationService(
             IIntegrationRepository IntegrationRepository,
             IIntegrationUserRepository IntegrationUserRepository,
             IIntegrationPropertyRepository IntegrationPropertyRepository,
             IUserSocialMediaAccountRepository userSocialMediaAccountRepository,
-            IUserIntegrationUserSocialMediaAccountRepository userIntegrationUserSocialMediaAccountRepository)
+            IUserIntegrationUserSocialMediaAccountRepository userIntegrationUserSocialMediaAccountRepository,
+            ISocialMediaAccountRepository socialMediaAccountRepository)
         {
             _integrationRepository = IntegrationRepository;
             _integrationUserRepository = IntegrationUserRepository;
             _integrationPropertyRepository = IntegrationPropertyRepository;
             _userSocialMediaAccountRepository = userSocialMediaAccountRepository;
             _userIntegrationUserSocialMediaAccountRepository = userIntegrationUserSocialMediaAccountRepository;
+            _socialMediaAccountRepository = socialMediaAccountRepository;
         }
 
         // ══════════════════════════════════════
@@ -282,8 +285,45 @@ namespace Persistance.Concretes.Services
             if (au is null)
                 throw AppErrors.ApplicationUserNotFound;
 
+            // Bağımlı kayıtları sil (FK Restrict olduğundan cascade çalışmaz)
+            var links = await _userIntegrationUserSocialMediaAccountRepository
+                .GetWhere(x => x.IntegrationUserId == id)
+                .ToListAsync();
+
+            var userSmaIds = links.Select(x => x.UserSocialMediaAccountId).Distinct().ToList();
+
+            if (links.Count > 0)
+                _userIntegrationUserSocialMediaAccountRepository.RemoveRange(links);
+
+            var props = await _integrationPropertyRepository
+                .GetWhere(x => x.IntegrationUserId == id)
+                .ToListAsync();
+
+            if (props.Count > 0)
+                _integrationPropertyRepository.RemoveRange(props);
+
             _integrationUserRepository.Remove(au);
+
+            // Önce link, property ve IntegrationUser silinmeli (UserSocialMediaAccount'a FK bağımlılığı kaldırılsın)
             await _integrationUserRepository.SaveChangesAsync();
+
+            // UserSocialMediaAccount'ları sadece başka link referansı yoksa sil
+            foreach (var userSmaId in userSmaIds)
+            {
+                var hasOtherLinks = await _userIntegrationUserSocialMediaAccountRepository
+                    .GetWhere(x => x.UserSocialMediaAccountId == userSmaId, tracking: false)
+                    .AnyAsync();
+
+                if (!hasOtherLinks)
+                {
+                    var userSma = await _userSocialMediaAccountRepository.GetByIdAsync(userSmaId);
+                    if (userSma is not null)
+                    {
+                        _userSocialMediaAccountRepository.Remove(userSma);
+                        await _userSocialMediaAccountRepository.SaveChangesAsync();
+                    }
+                }
+            }
         }
 
         // ══════════════════════════════════════
@@ -604,6 +644,28 @@ namespace Persistance.Concretes.Services
         {
             ArgumentNullException.ThrowIfNull(request);
 
+            // Trendyol SocialMediaAccount'u bul veya oluştur
+            const string trendyolPlatformName = "Trendyol";
+            var socialMediaAccount = await _socialMediaAccountRepository
+                .GetWhere(s => s.Name == trendyolPlatformName, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (socialMediaAccount is null)
+            {
+                socialMediaAccount = new SocialMediaAccount
+                {
+                    Id = Guid.NewGuid(),
+                    Name = trendyolPlatformName,
+                    PhotoUrl = string.Empty,
+                    IsBlocked = false,
+                    CreatedDate = DateTime.Now,
+                    UpdatedDate = DateTime.Now
+                };
+
+                await _socialMediaAccountRepository.AddAsync(socialMediaAccount);
+                await _socialMediaAccountRepository.SaveChangesAsync();
+            }
+
             // 1. IntegrationUser oluştur
             var integrationUser = new IntegrationUser
             {
@@ -619,20 +681,27 @@ namespace Persistance.Concretes.Services
             await _integrationUserRepository.AddAsync(integrationUser);
             await _integrationUserRepository.SaveChangesAsync();
 
-            // 2. UserSocialMediaAccount oluştur
-            var userSocialMediaAccount = new UserSocialMediaAccount
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = request.CompanyId,
-                UserId = request.UserId,
-                SocialMediaAccountId = request.SocialMediaAccountId,
-                IsBlocked = false,
-                CreatedDate = DateTime.Now,
-                UpdatedDate = DateTime.Now
-            };
+            // 2. UserSocialMediaAccount bul veya oluştur (UQ: SocialMediaAccountId + CompanyId)
+            var userSocialMediaAccount = await _userSocialMediaAccountRepository
+                .GetWhere(x => x.SocialMediaAccountId == socialMediaAccount.Id && x.CompanyId == request.CompanyId)
+                .FirstOrDefaultAsync();
 
-            await _userSocialMediaAccountRepository.AddAsync(userSocialMediaAccount);
-            await _userSocialMediaAccountRepository.SaveChangesAsync();
+            if (userSocialMediaAccount is null)
+            {
+                userSocialMediaAccount = new UserSocialMediaAccount
+                {
+                    Id = Guid.NewGuid(),
+                    CompanyId = request.CompanyId,
+                    UserId = request.UserId,
+                    SocialMediaAccountId = socialMediaAccount.Id,
+                    IsBlocked = false,
+                    CreatedDate = DateTime.Now,
+                    UpdatedDate = DateTime.Now
+                };
+
+                await _userSocialMediaAccountRepository.AddAsync(userSocialMediaAccount);
+                await _userSocialMediaAccountRepository.SaveChangesAsync();
+            }
 
             // 3. UserIntegrationUserSocialMediaAccount ile bağla
             var link = new UserIntegrationUserSocialMediaAccount

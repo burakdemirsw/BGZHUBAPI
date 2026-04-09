@@ -161,12 +161,12 @@ public record ConnectTicimaxResponse(
 /// Trendyol entegrasyon bağlantı isteği.
 /// IntegrationUser, UserSocialMediaAccount, UserIntegrationUserSocialMediaAccount oluşturur.
 /// IntegrationProperties olarak SupplierId, ApiKey, ApiSecret kaydeder.
+/// SocialMediaAccount otomatik olarak "Trendyol" adıyla çözümlenir.
 /// </summary>
 public record ConnectTrendyolRequest(
     Guid CompanyId,
     Guid UserId,
     Guid IntegrationId,
-    Guid SocialMediaAccountId,
     string SupplierId,
     string ApiKey,
     string ApiSecret);
