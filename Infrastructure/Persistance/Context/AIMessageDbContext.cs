@@ -130,6 +130,9 @@ namespace Persistance.Context
         public DbSet<CloudinarySetting> CloudinarySettings { get; set; }
         public DbSet<AwsS3Setting> AwsS3Settings { get; set; }
 
+        // Qdrant Settings
+        public DbSet<QdrantSetting> QdrantSettings { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -2630,6 +2633,23 @@ namespace Persistance.Context
                 entity.Property(e => e.BucketName).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.AccessKey).IsRequired().HasMaxLength(200);
                 entity.Property(e => e.SecretKey).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.IsActive).IsRequired();
+                entity.Property(e => e.IsBlocked).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+            });
+
+            modelBuilder.Entity<QdrantSetting>(entity =>
+            {
+                entity.ToTable("QdrantSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Host).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.Port).IsRequired();
+                entity.Property(e => e.ApiKey).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.UseHttps).IsRequired();
+                entity.Property(e => e.CollectionName).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.EmbeddingDimension).IsRequired();
                 entity.Property(e => e.IsActive).IsRequired();
                 entity.Property(e => e.IsBlocked).IsRequired();
                 entity.Property(e => e.CreatedDate).IsRequired();

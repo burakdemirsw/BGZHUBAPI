@@ -208,6 +208,9 @@ namespace Domain.Exceptions
         // ── UserType ──
         public static AppException UserTypeNotFound => new("USERTYPE_001", "Kullanıcı tipi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserTypeCodeAlreadyExists => new("USERTYPE_002", "Bu kodda bir kullanıcı tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
+
+        // ── QdrantSetting ──
+        public static AppException QdrantSettingNotFound => new("QDRANT_001", "Qdrant ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserTypeNameAlreadyExists => new("USERTYPE_003", "Bu isimde bir kullanıcı tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
 
         // ── IntegrationCustomer ──

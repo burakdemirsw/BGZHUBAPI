@@ -8,7 +8,6 @@ using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Qdrant.Client;
 using Qdrant.Client.Grpc;
@@ -17,44 +16,46 @@ namespace Persistance.Concretes.Services
 {
     /// <summary>
     /// Qdrant Cloud ile vektör arama servisi.
+    /// Bağlantı ayarları veritabanındaki QdrantSettings tablosundan okunur.
     /// </summary>
     public sealed class QdrantVectorSearchService : IVectorSearchService
     {
-        private readonly QdrantClient _client;
+        private readonly IQdrantSettingRepository _qdrantSettingRepo;
         private readonly IProductRepository _productRepo;
         private readonly IRepository<ProductEmbedding> _embeddingRepo;
         private readonly ILogger<QdrantVectorSearchService> _logger;
-        private readonly string _collectionName;
-        private readonly int _embeddingDimension;
 
         public QdrantVectorSearchService(
-            IConfiguration config,
+            IQdrantSettingRepository qdrantSettingRepo,
             IProductRepository productRepo,
             IRepository<ProductEmbedding> embeddingRepo,
             ILogger<QdrantVectorSearchService> logger)
         {
+            _qdrantSettingRepo = qdrantSettingRepo;
             _productRepo = productRepo;
             _embeddingRepo = embeddingRepo;
             _logger = logger;
+        }
 
-            _collectionName = config["Qdrant:CollectionName"] ?? "product_embeddings";
-            _embeddingDimension = config.GetValue<int>("Qdrant:EmbeddingDimension", 512);
+        private async Task<(QdrantClient client, string collectionName, int embeddingDimension)> GetClientAsync()
+        {
+            var setting = await _qdrantSettingRepo
+                .GetWhere(s => s.IsActive && !s.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync();
 
-            var host = config["Qdrant:Host"]
-                ?? throw new ArgumentException("Qdrant:Host configuration is required");
+            if (setting is null)
+                throw new InvalidOperationException("Aktif Qdrant ayarı bulunamadı. Lütfen QdrantSettings tablosuna bir kayıt ekleyin.");
 
-            var port = config.GetValue<int>("Qdrant:Port", 6334);
-            var apiKey = config["Qdrant:ApiKey"];
-            var https = config.GetValue<bool>("Qdrant:UseHttps", true);
-
-            _client = new QdrantClient(
-                host: host,
-                port: port,
-                https: https,
-                apiKey: apiKey);
+            var client = new QdrantClient(
+                host: setting.Host,
+                port: setting.Port,
+                https: setting.UseHttps,
+                apiKey: setting.ApiKey);
 
             _logger.LogInformation("Qdrant client initialized: {Host}:{Port}, Collection: {Collection}",
-                host, port, _collectionName);
+                setting.Host, setting.Port, setting.CollectionName);
+
+            return (client, setting.CollectionName, setting.EmbeddingDimension);
         }
 
         /// <inheritdoc />
@@ -70,8 +71,10 @@ namespace Persistance.Concretes.Services
             _logger.LogDebug("Vector search başlatıldı. TopK: {TopK}, MinSim: {MinSim}",
                 topK, minSimilarity);
 
-            var searchResult = await _client.SearchAsync(
-                collectionName: _collectionName,
+            var (client, collectionName, _) = await GetClientAsync();
+
+            var searchResult = await client.SearchAsync(
+                collectionName: collectionName,
                 vector: queryEmbedding,
                 limit: (ulong)topK,
                 scoreThreshold: minSimilarity,
@@ -136,6 +139,7 @@ namespace Persistance.Concretes.Services
             ct.ThrowIfCancellationRequested();
 
             var pointId = Guid.NewGuid();
+            var (client, collectionName, _) = await GetClientAsync();
 
             // Önce mevcut point'i sil (varsa)
             await DeleteEmbeddingAsync(productId, ct);
@@ -152,8 +156,8 @@ namespace Persistance.Concretes.Services
                 }
             };
 
-            await _client.UpsertAsync(
-                collectionName: _collectionName,
+            await client.UpsertAsync(
+                collectionName: collectionName,
                 points: [point],
                 cancellationToken: ct);
 
@@ -167,6 +171,8 @@ namespace Persistance.Concretes.Services
         public async Task DeleteEmbeddingAsync(Guid productId, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
+
+            var (client, collectionName, _) = await GetClientAsync();
 
             // Payload filter ile sil
             var filter = new Filter
@@ -184,8 +190,8 @@ namespace Persistance.Concretes.Services
                 }
             };
 
-            await _client.DeleteAsync(
-                collectionName: _collectionName,
+            await client.DeleteAsync(
+                collectionName: collectionName,
                 filter: filter,
                 cancellationToken: ct);
 
@@ -197,33 +203,35 @@ namespace Persistance.Concretes.Services
         {
             ct.ThrowIfCancellationRequested();
 
-            var collections = await _client.ListCollectionsAsync(ct);
+            var (client, collectionName, embeddingDimension) = await GetClientAsync();
 
-            if (collections.Any(c => c == _collectionName))
+            var collections = await client.ListCollectionsAsync(ct);
+
+            if (collections.Any(c => c == collectionName))
             {
-                _logger.LogDebug("Collection zaten mevcut: {Collection}", _collectionName);
+                _logger.LogDebug("Collection zaten mevcut: {Collection}", collectionName);
                 return;
             }
 
             // Collection oluştur
-            await _client.CreateCollectionAsync(
-                collectionName: _collectionName,
+            await client.CreateCollectionAsync(
+                collectionName: collectionName,
                 vectorsConfig: new VectorParams
                 {
-                    Size = (ulong)_embeddingDimension,
+                    Size = (ulong)embeddingDimension,
                     Distance = Distance.Cosine
                 },
                 cancellationToken: ct);
 
             // Payload index oluştur (product_id için)
-            await _client.CreatePayloadIndexAsync(
-                collectionName: _collectionName,
+            await client.CreatePayloadIndexAsync(
+                collectionName: collectionName,
                 fieldName: "product_id",
                 schemaType: PayloadSchemaType.Keyword,
                 cancellationToken: ct);
 
             _logger.LogInformation("Collection oluşturuldu: {Collection}, Dimension: {Dim}",
-                _collectionName, _embeddingDimension);
+                collectionName, embeddingDimension);
         }
 
         /// <inheritdoc />
@@ -231,7 +239,9 @@ namespace Persistance.Concretes.Services
         {
             ct.ThrowIfCancellationRequested();
 
-            var collectionInfo = await _client.GetCollectionInfoAsync(_collectionName, ct);
+            var (client, collectionName, _) = await GetClientAsync();
+
+            var collectionInfo = await client.GetCollectionInfoAsync(collectionName, ct);
             return collectionInfo.PointsCount;
         }
 
@@ -240,16 +250,18 @@ namespace Persistance.Concretes.Services
         {
             ct.ThrowIfCancellationRequested();
 
-            var collections = await _client.ListCollectionsAsync(ct);
+            var (client, collectionName, _) = await GetClientAsync();
 
-            if (collections.Any(c => c == _collectionName))
+            var collections = await client.ListCollectionsAsync(ct);
+
+            if (collections.Any(c => c == collectionName))
             {
-                await _client.DeleteCollectionAsync(_collectionName, cancellationToken: ct);
-                _logger.LogInformation("Qdrant collection silindi: {Collection}", _collectionName);
+                await client.DeleteCollectionAsync(collectionName, cancellationToken: ct);
+                _logger.LogInformation("Qdrant collection silindi: {Collection}", collectionName);
             }
             else
             {
-                _logger.LogInformation("Qdrant collection zaten mevcut değil: {Collection}", _collectionName);
+                _logger.LogInformation("Qdrant collection zaten mevcut değil: {Collection}", collectionName);
             }
         }
     }

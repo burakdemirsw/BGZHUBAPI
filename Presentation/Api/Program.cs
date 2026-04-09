@@ -132,6 +132,29 @@ app.UseHttpsRedirection();
 // Static files (uploads için)
 app.UseStaticFiles();
 
+// Uploads klasörü için özel static file konfigürasyonu
+// LocalStorage provider kullanıldığında dosyalar bu yoldan sunulur
+var uploadBasePath = app.Configuration["FileStorage:LocalStorage:BasePath"];
+var uploadRoot = string.IsNullOrWhiteSpace(uploadBasePath)
+    ? Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads")
+    : uploadBasePath;
+
+if (!Directory.Exists(uploadRoot))
+    Directory.CreateDirectory(uploadRoot);
+
+var uploadProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadRoot);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = uploadProvider,
+    RequestPath = "/uploads",
+    ServeUnknownFileTypes = false,
+    OnPrepareResponse = ctx =>
+    {
+        // Cache-Control: public dosyalar için 7 gün cache
+        ctx.Context.Response.Headers.CacheControl = "public, max-age=604800";
+    }
+});
+
 app.UseCors("AllowAll");
 
 app.UseAuthentication();

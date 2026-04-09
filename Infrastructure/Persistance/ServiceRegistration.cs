@@ -281,7 +281,12 @@ namespace Persistance
 
                         var fileStorageProvider = configuration.GetValue<int>("FileStorage:Provider");
 
-                        if (fileStorageProvider == 2)
+                        if (fileStorageProvider == 3)
+                        {
+                            // Local Storage (IIS public klasör)
+                            services.AddScoped<IFileUploadService, LocalFileUploadService>();
+                        }
+                        else if (fileStorageProvider == 2)
                         {
                             // AWS S3 (credentials DB'den okunur)
                             services.AddScoped<IFileUploadService, S3FileUploadService>();
@@ -300,6 +305,8 @@ namespace Persistance
                             services.AddScoped<ICloudinarySettingService, CloudinarySettingService>();
                             services.AddScoped<IAwsS3SettingRepository, AwsS3SettingRepository>();
                             services.AddScoped<IAwsS3SettingService, AwsS3SettingService>();
+                            services.AddScoped<IQdrantSettingRepository, QdrantSettingRepository>();
+                            services.AddScoped<IQdrantSettingService, QdrantSettingService>();
 
                             // ══════════════════════════════════════════════════════════════════════════════
                             // SUBSCRIPTION MANAGEMENT SERVICES
