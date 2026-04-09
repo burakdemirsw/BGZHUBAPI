@@ -4,37 +4,44 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Repositories;
 using Application.Services;
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Persistance.Concretes.Services;
 
 /// <summary>
-/// Cloudinary dosya yükleme servisi.
+/// Cloudinary dosya yükleme servisi. Ayarları veritabanından okur.
 /// </summary>
 public sealed class FileUploadService : IFileUploadService
 {
-    private readonly CloudinarySettings _settings;
+    private readonly ICloudinarySettingRepository _settingRepository;
     private readonly ILogger<FileUploadService> _logger;
-    private readonly Cloudinary _cloudinary;
 
     public FileUploadService(
-        IOptions<CloudinarySettings> settings,
+        ICloudinarySettingRepository settingRepository,
         ILogger<FileUploadService> logger)
     {
-        _settings = settings.Value;
+        _settingRepository = settingRepository;
         _logger = logger;
+    }
 
-        var account = new Account(
-            _settings.CloudName ?? "djs5jtcbh",
-            _settings.ApiKey ?? "148342486413643",
-            _settings.ApiSecret ?? "JS8A5VtgLkQfKiufRy1kN2U--7k"
-        );
-        _cloudinary = new Cloudinary(account);
-        _cloudinary.Api.Secure = true;
+    private async Task<Cloudinary> CreateCloudinaryClientAsync()
+    {
+        var setting = await _settingRepository
+            .GetWhere(x => x.IsActive && !x.IsBlocked, tracking: false)
+            .FirstOrDefaultAsync();
+
+        if (setting is null)
+            throw new InvalidOperationException("Aktif Cloudinary ayarı bulunamadı. Lütfen veritabanına bir CloudinarySetting kaydı ekleyin.");
+
+        var account = new Account(setting.CloudName, setting.ApiKey, setting.ApiSecret);
+        var cloudinary = new Cloudinary(account);
+        cloudinary.Api.Secure = true;
+        return cloudinary;
     }
 
     /// <inheritdoc />
@@ -50,6 +57,7 @@ public sealed class FileUploadService : IFileUploadService
 
         try
         {
+            var cloudinary = await CreateCloudinaryClientAsync();
             var publicId = $"{folderId ?? "uploads"}/{Path.GetFileNameWithoutExtension(fileName)}_{Guid.NewGuid():N}";
 
             ImageUploadResult? imageResult = null;
@@ -65,7 +73,7 @@ public sealed class FileUploadService : IFileUploadService
                     PublicId = publicId,
                     Folder = folderId ?? "uploads"
                 };
-                imageResult = await _cloudinary.UploadAsync(uploadParams, ct);
+                imageResult = await cloudinary.UploadAsync(uploadParams, ct);
             }
             else if (contentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
             {
@@ -75,7 +83,7 @@ public sealed class FileUploadService : IFileUploadService
                     PublicId = publicId,
                     Folder = folderId ?? "uploads"
                 };
-                videoResult = await _cloudinary.UploadAsync(uploadParams, ct);
+                videoResult = await cloudinary.UploadAsync(uploadParams, ct);
             }
             else
             {
@@ -85,7 +93,7 @@ public sealed class FileUploadService : IFileUploadService
                     PublicId = publicId,
                     Folder = folderId ?? "uploads"
                 };
-                rawResult = await _cloudinary.UploadLargeRawAsync(uploadParams);
+                rawResult = await cloudinary.UploadLargeRawAsync(uploadParams);
             }
 
             // Sonucu al
@@ -182,8 +190,9 @@ public sealed class FileUploadService : IFileUploadService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
 
+        var cloudinary = await CreateCloudinaryClientAsync();
         var deleteParams = new DeletionParams(fileId);
-        var result = await _cloudinary.DestroyAsync(deleteParams);
+        var result = await cloudinary.DestroyAsync(deleteParams);
 
         if (result.Error != null)
         {
@@ -199,7 +208,8 @@ public sealed class FileUploadService : IFileUploadService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folderId);
 
-        var result = await _cloudinary.Search()
+        var cloudinary = await CreateCloudinaryClientAsync();
+        var result = await cloudinary.Search()
             .Expression($"folder:{folderId}")
             .MaxResults(100)
             .ExecuteAsync();
@@ -253,23 +263,3 @@ public sealed class FileUploadService : IFileUploadService
     }
 }
 
-/// <summary>
-/// Cloudinary ayarları.
-/// </summary>
-public class CloudinarySettings
-{
-    /// <summary>
-    /// Cloudinary Cloud Name.
-    /// </summary>
-    public string? CloudName { get; set; }
-
-    /// <summary>
-    /// Cloudinary API Key.
-    /// </summary>
-    public string? ApiKey { get; set; }
-
-    /// <summary>
-    /// Cloudinary API Secret.
-    /// </summary>
-    public string? ApiSecret { get; set; }
-}

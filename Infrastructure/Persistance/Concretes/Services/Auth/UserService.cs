@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.MailSetting;
 using Application.DTOs.User;
 using Application.Repositories;
@@ -20,17 +22,20 @@ namespace Persistance.Concretes.Services
         private readonly IMailSettingService _mailSettingService;
         private readonly IMailSettingRepository _mailSettingRepository;
         private readonly IEmailTemplateService _emailTemplateService;
+        private readonly ClientAppSettings _clientAppSettings;
 
         public UserService(
             IUserRepository userRepository,
             IMailSettingService mailSettingService,
             IMailSettingRepository mailSettingRepository,
-            IEmailTemplateService emailTemplateService)
+            IEmailTemplateService emailTemplateService,
+            IOptions<ClientAppSettings> clientAppSettings)
         {
             _userRepository = userRepository;
             _mailSettingService = mailSettingService;
             _mailSettingRepository = mailSettingRepository;
             _emailTemplateService = emailTemplateService;
+            _clientAppSettings = clientAppSettings.Value;
         }
 
         public async Task<(List<UserResponse> Items, int TotalCount)> GetAllAsync(int page, int pageSize, Guid? companyId = null)
@@ -152,7 +157,7 @@ namespace Persistance.Concretes.Services
             if (mailSetting is null)
                 throw AppErrors.MailSettingNotFound;
 
-            var confirmLink = $"?userId={user.Id}&token={token}";
+            var confirmLink = _clientAppSettings.BuildUrl($"auth/confirm-mail?userId={user.Id}&token={token}");
             var body = await _emailTemplateService.GetRenderedTemplateAsync(
                 EmailTemplateType.MailConfirm,
                 new Dictionary<string, string>

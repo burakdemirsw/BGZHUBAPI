@@ -126,6 +126,10 @@ namespace Persistance.Context
         // Register Invitations
         public DbSet<RegisterInvitation> RegisterInvitations { get; set; }
 
+        // File Storage Settings
+        public DbSet<CloudinarySetting> CloudinarySettings { get; set; }
+        public DbSet<AwsS3Setting> AwsS3Settings { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -2597,6 +2601,39 @@ namespace Persistance.Context
                 entity.HasIndex(e => e.CreatedDate)
                     .IsDescending()
                     .HasDatabaseName("idx_FeedSyncJobs_CreatedDate");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // FILE STORAGE SETTINGS CONFIGURATION
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<CloudinarySetting>(entity =>
+            {
+                entity.ToTable("CloudinarySettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CloudName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ApiKey).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ApiSecret).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.IsActive).IsRequired();
+                entity.Property(e => e.IsBlocked).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+            });
+
+            modelBuilder.Entity<AwsS3Setting>(entity =>
+            {
+                entity.ToTable("AwsS3Settings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Region).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.BucketName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.AccessKey).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.SecretKey).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.IsActive).IsRequired();
+                entity.Property(e => e.IsBlocked).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
             });
 
             base.OnModelCreating(modelBuilder);

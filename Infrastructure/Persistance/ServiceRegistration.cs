@@ -4,22 +4,23 @@ using Application.Services;
 using Application.Services.Settings;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Persistance.Concretes.Repositories;
 using Persistance.Concretes.Services;
+using Persistance.Concretes.Services.Common;
 using Persistance.Concretes.Services.Settings;
 using Persistance.Context;
 using ExternalServices.Ticimax.Customer;
 using ExternalServices.Ticimax.Order;
 using ExternalServices.Ticimax.Product;
 using Persistance.Concretes.Services.Ai.AiChatServices;
-using Persistance.Concretes.Services.Common;
 
 namespace Persistance
 {
     public static class ServiceRegistration
     {
-        public static void AddPersistanceServices(this IServiceCollection services, string connectionString)
+        public static void AddPersistanceServices(this IServiceCollection services, string connectionString, IConfiguration configuration)
         {
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new ArgumentException("Connection string cannot be null or empty.", nameof(connectionString));
@@ -275,14 +276,34 @@ namespace Persistance
             services.AddScoped<IUserTypeService, UserTypeService>();
 
                         // ══════════════════════════════════════════════════════════════════════════════
-                        // FILE UPLOAD SERVICES (Cloudinary)
+                        // FILE UPLOAD SERVICES (Cloudinary / AWS S3)
                         // ══════════════════════════════════════════════════════════════════════════════
 
-                        services.AddScoped<IFileUploadService, FileUploadService>();
+                        var fileStorageProvider = configuration.GetValue<int>("FileStorage:Provider");
 
-            // ══════════════════════════════════════════════════════════════════════════════
-            // SUBSCRIPTION MANAGEMENT SERVICES
-            // ══════════════════════════════════════════════════════════════════════════════
+                        if (fileStorageProvider == 2)
+                        {
+                            // AWS S3 (credentials DB'den okunur)
+                            services.AddScoped<IFileUploadService, S3FileUploadService>();
+                        }
+                        else
+                        {
+                            // Cloudinary (credentials DB'den okunur)
+                            services.AddScoped<IFileUploadService, FileUploadService>();
+                        }
+
+                            // ══════════════════════════════════════════════════════════════════════════════
+                            // FILE STORAGE SETTINGS SERVICES
+                            // ══════════════════════════════════════════════════════════════════════════════
+
+                            services.AddScoped<ICloudinarySettingRepository, CloudinarySettingRepository>();
+                            services.AddScoped<ICloudinarySettingService, CloudinarySettingService>();
+                            services.AddScoped<IAwsS3SettingRepository, AwsS3SettingRepository>();
+                            services.AddScoped<IAwsS3SettingService, AwsS3SettingService>();
+
+                            // ══════════════════════════════════════════════════════════════════════════════
+                            // SUBSCRIPTION MANAGEMENT SERVICES
+                            // ══════════════════════════════════════════════════════════════════════════════
 
             services.AddScoped<IPlanRepository, PlanRepository>();
             services.AddScoped<IPlanService, Persistance.Concretes.Services.Subscription.PlanService>();

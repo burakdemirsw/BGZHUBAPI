@@ -44,13 +44,13 @@ builder.Services.AddOpenApi(options =>
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
-builder.Services.AddPersistanceServices(connectionString);
+builder.Services.AddPersistanceServices(connectionString, builder.Configuration);
 
 
 
-// FileUpload settings (Cloudinary)
-builder.Services.Configure<Persistance.Concretes.Services.CloudinarySettings>(
-    builder.Configuration.GetSection("Cloudinary"));
+// Client app settings (frontend URL resolution)
+builder.Services.Configure<Application.DTOs.Common.ClientAppSettings>(
+    builder.Configuration.GetSection("ClientApp"));
 
 // Instagram Graph API service
 builder.Services.AddHttpClient<Persistance.Concretes.Services.Instagram.InstagramService>(client =>

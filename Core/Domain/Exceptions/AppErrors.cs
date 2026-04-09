@@ -267,5 +267,11 @@ namespace Domain.Exceptions
         /// </summary>
         public static AppException TicimaxApiError(string? detail = null) =>
             new("TICIMAX_API", detail ?? "Ticimax API hatası.", (int)HttpStatusCode.BadGateway);
+
+        // ── CloudinarySetting ──
+        public static AppException CloudinarySettingNotFound => new("CLOUDINARY_001", "Cloudinary ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── AwsS3Setting ──
+        public static AppException AwsS3SettingNotFound => new("AWS_S3_001", "AWS S3 ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
     }
 }
