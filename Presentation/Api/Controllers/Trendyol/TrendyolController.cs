@@ -146,6 +146,30 @@ public class TrendyolController : ControllerBase
         return Ok(ApiResponse<TrendyolSyncProductsResponse>.Success(result, result.TotalFetched));
     }
 
+    /// <summary>
+    /// Trendyol ürünleri ile DB'deki ürünleri karşılaştırarak senkronizasyon sağlık durumunu döner.
+    /// Toplam ürün sayısı, DB'deki ürün sayısı, eksik ürünler ve embedding durumu bilgisi verir.
+    /// </summary>
+    [HttpPost("product-health")]
+    public async Task<ActionResult<ApiResponse<TrendyolProductSyncHealthResponse>>> GetProductSyncHealthAsync([FromBody] TrendyolProductSyncHealthRequest request)
+    {
+        var result = await _trendyolService.GetProductSyncHealthAsync(request);
+
+        return Ok(ApiResponse<TrendyolProductSyncHealthResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Trendyol ürünlerini DB'ye senkronize eder ve ardından embedding eksik ürünleri indexler.
+    /// Tam pipeline: Sync + Index.
+    /// </summary>
+    [HttpPost("sync-and-report-products")]
+    public async Task<ActionResult<ApiResponse<TrendyolSyncProductsResponse>>> SyncAndReportProductsAsync([FromBody] TrendyolSyncProductsRequest request)
+    {
+        var result = await _trendyolService.SyncAndReportProductsAsync(request);
+
+        return Ok(ApiResponse<TrendyolSyncProductsResponse>.Success(result, result.TotalFetched));
+    }
+
     // ══════════════════════════════════════
     //  ORDERS - SİPARİŞ İŞLEMLERİ
     // ══════════════════════════════════════

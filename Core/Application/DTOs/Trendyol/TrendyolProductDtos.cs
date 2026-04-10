@@ -145,3 +145,27 @@ public record TrendyolSyncProductsResponse(
     int StockChangedProducts,
     int SkippedNoBarcodeProducts,
     List<string> Errors);
+
+// ══════════════════════════════════════
+//  TRENDYOL PRODUCT HEALTH DTOs
+// ══════════════════════════════════════
+
+/// <summary>
+/// Trendyol ürün senkronizasyon sağlık durumu isteği.
+/// </summary>
+public record TrendyolProductSyncHealthRequest(
+    Guid IntegrationUserId,
+    Guid CompanyId);
+
+/// <summary>
+/// Trendyol ürün senkronizasyon sağlık durumu yanıtı.
+/// Trendyol API'deki ürün sayısı ile DB'deki ürün sayısını karşılaştırır.
+/// </summary>
+public record TrendyolProductSyncHealthResponse(
+    int TotalInTrendyol,
+    int TotalInDb,
+    int TotalEmbedded,
+    int MissingInDb,
+    int MissingEmbeddings,
+    float SyncRatioPercent,
+    string Message);

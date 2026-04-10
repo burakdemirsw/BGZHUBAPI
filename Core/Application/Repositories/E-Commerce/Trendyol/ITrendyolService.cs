@@ -70,4 +70,16 @@ public interface ITrendyolService
     /// Yeni ürün ekler, mevcut olanları günceller.
     /// </summary>
     Task<TrendyolSyncProductsResponse> SyncProductsAsync(TrendyolSyncProductsRequest request);
+
+    /// <summary>
+    /// Trendyol ürünleri ile DB'deki ürünleri karşılaştırarak senkronizasyon sağlık durumunu döner.
+    /// Trendyol API'deki toplam ürün sayısı, DB'deki ürün sayısı, eksik ürün ve embedding durumu bilgisi verir.
+    /// </summary>
+    Task<TrendyolProductSyncHealthResponse> GetProductSyncHealthAsync(TrendyolProductSyncHealthRequest request);
+
+    /// <summary>
+    /// Trendyol ürünlerini DB'ye senkronize eder ve ardından embedding eksik ürünleri indexler.
+    /// Tam pipeline: Sync + Index.
+    /// </summary>
+    Task<TrendyolSyncProductsResponse> SyncAndReportProductsAsync(TrendyolSyncProductsRequest request);
 }

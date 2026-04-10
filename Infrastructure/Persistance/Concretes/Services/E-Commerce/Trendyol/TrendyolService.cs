@@ -31,7 +31,7 @@ public class TrendyolService : ITrendyolService
     };
 
     private const string TrendyolApiBase = "https://apigw.trendyol.com/integration";
-    private const string TrendyolPlatformName = "Trendyol";
+    private const string TrendyolPlatformName = "user";
 
     private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -43,6 +43,8 @@ public class TrendyolService : ITrendyolService
     private readonly IUserIntegrationUserSocialMediaAccountRepository _userIntSmaRepository;
     private readonly ISocialMediaAccountRepository _socialMediaAccountRepository;
     private readonly IProductRepository _productRepository;
+    private readonly IRepository<ProductEmbedding> _embeddingRepository;
+    private readonly IProductIndexingService _indexingService;
 
     public TrendyolService(
         IIntegrationPropertyRepository integrationPropertyRepository,
@@ -54,7 +56,9 @@ public class TrendyolService : ITrendyolService
         IMessageRepository messageRepository,
         IUserIntegrationUserSocialMediaAccountRepository userIntSmaRepository,
         ISocialMediaAccountRepository socialMediaAccountRepository,
-        IProductRepository productRepository)
+        IProductRepository productRepository,
+        IRepository<ProductEmbedding> embeddingRepository,
+        IProductIndexingService indexingService)
     {
         _integrationPropertyRepository = integrationPropertyRepository;
         _httpClientFactory = httpClientFactory;
@@ -66,6 +70,8 @@ public class TrendyolService : ITrendyolService
         _userIntSmaRepository = userIntSmaRepository;
         _socialMediaAccountRepository = socialMediaAccountRepository;
         _productRepository = productRepository;
+        _embeddingRepository = embeddingRepository;
+        _indexingService = indexingService;
     }
 
     // ══════════════════════════════════════
@@ -488,6 +494,123 @@ public class TrendyolService : ITrendyolService
             errors);
     }
 
+    /// <summary>
+    /// Trendyol API'deki ürünler ile DB'deki ürünleri karşılaştırarak senkronizasyon sağlık durumunu döner.
+    /// Barcode bazlı eşleşme yapar; toplam, eksik ve embedding durumu bilgisi verir.
+    /// </summary>
+    public async Task<TrendyolProductSyncHealthResponse> GetProductSyncHealthAsync(TrendyolProductSyncHealthRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        // Trendyol'daki toplam ürün sayısını öğrenmek için ilk sayfayı çek
+        var firstPage = await FilterProductsAsync(new TrendyolFilterProductsRequest(
+            request.IntegrationUserId, request.CompanyId, Page: 0, Size: 1));
+
+        int totalInTrendyol = (int)firstPage.TotalElements;
+
+        // Trendyol'dan tüm barkodları topla (sayfa sayfa)
+        var trendyolBarcodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int currentPage = 0;
+        const int pageSize = 200;
+        int totalPages;
+
+        do
+        {
+            var pageResponse = await FilterProductsAsync(new TrendyolFilterProductsRequest(
+                request.IntegrationUserId, request.CompanyId, Page: currentPage, Size: pageSize));
+
+            foreach (var product in pageResponse.Content)
+            {
+                if (!string.IsNullOrWhiteSpace(product.Barcode))
+                    trendyolBarcodes.Add(product.Barcode);
+            }
+
+            totalPages = pageResponse.TotalPages;
+            currentPage++;
+        }
+        while (currentPage < totalPages);
+
+        // DB'deki ürünleri sorgula
+        var dbQuery = _productRepository
+            .GetWhere(p => p.CompanyId == request.CompanyId
+                && p.IntegrationUserId == request.IntegrationUserId, tracking: false);
+
+        int totalInDb = await dbQuery.CountAsync();
+
+        // DB'deki barkodları al
+        var existingBarcodes = await dbQuery
+            .Where(p => !string.IsNullOrEmpty(p.Barcode))
+            .Select(p => p.Barcode!)
+            .ToListAsync();
+
+        var existingBarcodeSet = new HashSet<string>(existingBarcodes, StringComparer.OrdinalIgnoreCase);
+
+        // Trendyol'da olup DB'de olmayan ürünleri say
+        int missingInDb = trendyolBarcodes.Count(b => !existingBarcodeSet.Contains(b));
+
+        // Embedding durumu
+        var dbProductIds = await dbQuery.Select(p => p.Id).ToListAsync();
+        int totalEmbedded = await _embeddingRepository
+            .GetWhere(e => dbProductIds.Contains(e.ProductId), tracking: false)
+            .CountAsync();
+
+        int missingEmbeddings = totalInDb - totalEmbedded;
+
+        int totalWithBarcode = trendyolBarcodes.Count;
+        int matchedInDb = totalWithBarcode - missingInDb;
+
+        float overallRatio = totalWithBarcode > 0
+            ? (float)totalEmbedded / totalWithBarcode * 100f
+            : 100f;
+
+        string message = overallRatio >= 100f
+            ? "Sistem %100 güncel."
+            : overallRatio >= 80f
+                ? $"Sistem %{overallRatio:F1} güncel. {missingInDb} ürün DB'de eksik, {missingEmbeddings} embedding eksik."
+                : $"Sistem %{overallRatio:F1} güncel. {missingInDb} ürün DB'de eksik, {missingEmbeddings} embedding eksik. Senkronizasyon gerekli.";
+
+        return new TrendyolProductSyncHealthResponse(
+            TotalInTrendyol: totalInTrendyol,
+            TotalInDb: totalInDb,
+            TotalEmbedded: totalEmbedded,
+            MissingInDb: missingInDb,
+            MissingEmbeddings: missingEmbeddings,
+            SyncRatioPercent: MathF.Round(overallRatio, 1),
+            Message: message);
+    }
+
+    /// <summary>
+    /// Trendyol ürünlerini DB'ye senkronize eder ve ardından embedding eksik ürünleri indexler.
+    /// Tam pipeline: Sync + Index.
+    /// </summary>
+    public async Task<TrendyolSyncProductsResponse> SyncAndReportProductsAsync(TrendyolSyncProductsRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        // 1. Ürünleri senkronize et
+        var syncResult = await SyncProductsAsync(request);
+
+        // 2. Embedding eksik ürünleri indexle
+        var pendingProducts = await _productRepository
+            .GetWhere(p => p.CompanyId == request.CompanyId
+                && p.IntegrationUserId == request.IntegrationUserId, tracking: false)
+            .Select(p => p.Id)
+            .ToListAsync();
+
+        var embeddedIds = await _embeddingRepository
+            .GetWhere(e => pendingProducts.Contains(e.ProductId), tracking: false)
+            .Select(e => e.ProductId)
+            .ToListAsync();
+
+        var embeddedSet = new HashSet<Guid>(embeddedIds);
+        var missingIds = pendingProducts.Where(id => !embeddedSet.Contains(id)).ToList();
+
+        if (missingIds.Count > 0)
+            await _indexingService.IndexBatchAsync(missingIds);
+
+        return syncResult;
+    }
+
     // ══════════════════════════════════════
     //  SYNC - SORU SENKRONİZASYONU
     // ══════════════════════════════════════
@@ -659,7 +782,8 @@ public class TrendyolService : ITrendyolService
                     Id = Guid.NewGuid(),
                     ConversationId = conversation.Id,
                     PlatformMessageId = question.Id.ToString(),
-                    MessageContent = messageContent,
+                    MessageContent = messageContent + "\n Ürün Adı : "+ question.ProductName
+                    + "\n Ürün Main Id :" + question.ProductMainId,
                     Source = TrendyolPlatformName,
                     IsRead = false,
                     File = question.ImageUrl,
