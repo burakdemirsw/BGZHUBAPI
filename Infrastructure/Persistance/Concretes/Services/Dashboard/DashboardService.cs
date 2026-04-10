@@ -19,6 +19,7 @@ namespace Persistance.Concretes.Services
         private readonly IUserIntegrationUserSocialMediaAccountRepository _userIntSmaRepository;
         private readonly IAiRequestLogRepository _aiRequestLogRepository;
         private readonly ISubscriptionRepository _subscriptionRepository;
+        private readonly IConversationRepository _conversationRepository;
 
         public DashboardService(
             ICustomerRepository customerRepository,
@@ -28,7 +29,8 @@ namespace Persistance.Concretes.Services
             IIntegrationUserRepository integrationUserRepository,
             IUserIntegrationUserSocialMediaAccountRepository userIntSmaRepository,
             IAiRequestLogRepository aiRequestLogRepository,
-            ISubscriptionRepository subscriptionRepository)
+            ISubscriptionRepository subscriptionRepository,
+            IConversationRepository conversationRepository)
         {
             _customerRepository = customerRepository;
             _productRepository = productRepository;
@@ -38,6 +40,7 @@ namespace Persistance.Concretes.Services
             _userIntSmaRepository = userIntSmaRepository;
             _aiRequestLogRepository = aiRequestLogRepository;
             _subscriptionRepository = subscriptionRepository;
+            _conversationRepository = conversationRepository;
         }
 
         public async Task<MonthlySummaryResponse> GetMonthlySummaryAsync(Guid companyId)
@@ -166,6 +169,35 @@ namespace Persistance.Concretes.Services
                 subscription.TotalMessageLimit,
                 subscription.UsedMessageCount,
                 subscription.RemainMessageCount);
+        }
+
+        public async Task<DailyConversationsResponse> GetDailyConversationsAsync(Guid companyId, int days = 7)
+        {
+            var now = DateTime.UtcNow;
+            var startUtc = new DateTime(now.Year, now.Month, now.Day, 0, 0, 0, DateTimeKind.Utc)
+                .AddDays(-(days - 1));
+
+            var conversations = await _conversationRepository
+                .GetWhere(c => c.CompanyId == companyId
+                    && c.CreatedDate >= startUtc
+                    && !c.IsBlocked, tracking: false)
+                .ToListAsync();
+
+            var grouped = conversations
+                .GroupBy(c => DateOnly.FromDateTime(c.CreatedDate))
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var today = DateOnly.FromDateTime(now);
+            var start = DateOnly.FromDateTime(startUtc);
+
+            var items = new List<DailyConversationItem>();
+            for (var date = start; date <= today; date = date.AddDays(1))
+            {
+                grouped.TryGetValue(date, out var count);
+                items.Add(new DailyConversationItem(date, count));
+            }
+
+            return new DailyConversationsResponse(days, items);
         }
     }
 }

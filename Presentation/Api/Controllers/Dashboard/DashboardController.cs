@@ -79,6 +79,17 @@ namespace Api.Controllers.Dashboard
             return Ok(ApiResponse<SubscriptionSummaryResponse>.Success(data));
         }
 
+        /// <summary>
+        /// Son X günlük tarih bazında sohbet sayılarını döner. Varsayılan 7 gün.
+        /// </summary>
+        [HttpGet("{companyId:guid}/daily-conversations")]
+        public async Task<ActionResult<ApiResponse<DailyConversationsResponse>>> GetDailyConversations(Guid companyId, [FromQuery] int days = 7)
+        {
+            await ValidateCompanyAccessAsync(companyId);
+            var data = await _dashboardService.GetDailyConversationsAsync(companyId, days);
+            return Ok(ApiResponse<DailyConversationsResponse>.Success(data));
+        }
+
         // ══════════════════════════════════════════════════════════════════════════════
         // PRIVATE HELPER METHODS
         // ══════════════════════════════════════════════════════════════════════════════

@@ -51,10 +51,10 @@ public class TrendyolController : ControllerBase
     /// <summary>
     /// Test endpoint: Trendyol bağlantısını kontrol eder.
     /// </summary>
-    [HttpGet("test-connection")]
-    public async Task<ActionResult<ApiResponse<bool>>> TestTrendyolAsync([FromQuery] Guid integrationUserId, [FromQuery] Guid companyId)
+    [HttpPost("test-connection")]
+    public async Task<ActionResult<ApiResponse<bool>>> TestTrendyolAsync([FromBody] TrendyolTestConnectionRequest request)
     {
-        var ok = await _trendyolService.TestTrendyolAsync(integrationUserId, companyId);
+        var ok = await _trendyolService.TestTrendyolAsync(request.IntegrationUserId, request.CompanyId);
 
         if (!ok)
             return BadRequest(ApiResponse<bool>.Fail("Trendyol bağlantı testi başarısız.", 400));
@@ -71,23 +71,9 @@ public class TrendyolController : ControllerBase
     /// Tarih parametresi verilmezse son bir haftalık sorular döner.
     /// Maksimum tarih aralığı iki haftadır.
     /// </summary>
-    [HttpGet("questions")]
-    public async Task<ActionResult<ApiResponse<TrendyolQuestionsPagedResponse>>> GetQuestionsAsync(
-        [FromQuery] Guid integrationUserId,
-        [FromQuery] Guid companyId,
-        [FromQuery] string? barcode = null,
-        [FromQuery] int page = 0,
-        [FromQuery] int size = 20,
-        [FromQuery] long? startDate = null,
-        [FromQuery] long? endDate = null,
-        [FromQuery] TrendyolQuestionStatus? status = null,
-        [FromQuery] TrendyolOrderByField? orderByField = null,
-        [FromQuery] TrendyolOrderByDirection? orderByDirection = null)
+    [HttpPost("questions")]
+    public async Task<ActionResult<ApiResponse<TrendyolQuestionsPagedResponse>>> GetQuestionsAsync([FromBody] TrendyolQuestionsFilterRequest request)
     {
-        var request = new TrendyolQuestionsFilterRequest(
-            integrationUserId, companyId, barcode, page, size,
-            startDate, endDate, status, orderByField, orderByDirection);
-
         var result = await _trendyolService.GetQuestionsAsync(request);
 
         return Ok(ApiResponse<TrendyolQuestionsPagedResponse>.Success(result, (int)result.TotalElements));
@@ -96,13 +82,9 @@ public class TrendyolController : ControllerBase
     /// <summary>
     /// Trendyol müşteri sorusunu ID ile çeker.
     /// </summary>
-    [HttpGet("questions/{questionId:long}")]
-    public async Task<ActionResult<ApiResponse<TrendyolQuestionDto>>> GetQuestionByIdAsync(
-        long questionId,
-        [FromQuery] Guid integrationUserId,
-        [FromQuery] Guid companyId)
+    [HttpPost("questions/get-by-id")]
+    public async Task<ActionResult<ApiResponse<TrendyolQuestionDto>>> GetQuestionByIdAsync([FromBody] TrendyolGetQuestionByIdRequest request)
     {
-        var request = new TrendyolGetQuestionByIdRequest(integrationUserId, companyId, questionId);
         var result = await _trendyolService.GetQuestionByIdAsync(request);
 
         return Ok(ApiResponse<TrendyolQuestionDto>.Success(result));
@@ -132,5 +114,52 @@ public class TrendyolController : ControllerBase
         var result = await _trendyolService.SyncQuestionsAsync(request);
 
         return Ok(ApiResponse<TrendyolSyncQuestionsResponse>.Success(result, result.TotalQuestionsFetched));
+    }
+
+    // ══════════════════════════════════════
+    //  PRODUCTS - ÜRÜN İŞLEMLERİ
+    // ══════════════════════════════════════
+
+    /// <summary>
+    /// Trendyol mağaza ürünlerini filtreli olarak çeker.
+    /// Tarih parametreleri Unix timestamp (milisaniye) formatındadır.
+    /// Sayfa numarası maksimum 2500 olabilir.
+    /// </summary>
+    [HttpPost("products")]
+    public async Task<ActionResult<ApiResponse<TrendyolProductsPagedResponse>>> FilterProductsAsync([FromBody] TrendyolFilterProductsRequest request)
+    {
+        var result = await _trendyolService.FilterProductsAsync(request);
+
+        return Ok(ApiResponse<TrendyolProductsPagedResponse>.Success(result, (int)result.TotalElements));
+    }
+
+    /// <summary>
+    /// Trendyol ürünlerini DB'ye senkronize eder.
+    /// Tüm sayfaları otomatik çeker, Barcode bazlı eşleşme yapar.
+    /// Yeni ürün ekler, mevcut olanları günceller, stok değişimlerini takip eder.
+    /// </summary>
+    [HttpPost("sync-products")]
+    public async Task<ActionResult<ApiResponse<TrendyolSyncProductsResponse>>> SyncProductsAsync([FromBody] TrendyolSyncProductsRequest request)
+    {
+        var result = await _trendyolService.SyncProductsAsync(request);
+
+        return Ok(ApiResponse<TrendyolSyncProductsResponse>.Success(result, result.TotalFetched));
+    }
+
+    // ══════════════════════════════════════
+    //  ORDERS - SİPARİŞ İŞLEMLERİ
+    // ══════════════════════════════════════
+
+    /// <summary>
+    /// Trendyol sipariş paketlerini filtreli olarak çeker.
+    /// Tarih parametreleri Unix timestamp (milisaniye) formatındadır.
+    /// Maksimum sayfa boyutu 200'dür.
+    /// </summary>
+    [HttpPost("orders")]
+    public async Task<ActionResult<ApiResponse<TrendyolShipmentPackagesPagedResponse>>> GetShipmentPackagesAsync([FromBody] TrendyolShipmentPackagesFilterRequest request)
+    {
+        var result = await _trendyolService.GetShipmentPackagesAsync(request);
+
+        return Ok(ApiResponse<TrendyolShipmentPackagesPagedResponse>.Success(result, (int)result.TotalElements));
     }
 }

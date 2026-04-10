@@ -42,6 +42,7 @@ public class TrendyolService : ITrendyolService
     private readonly IMessageRepository _messageRepository;
     private readonly IUserIntegrationUserSocialMediaAccountRepository _userIntSmaRepository;
     private readonly ISocialMediaAccountRepository _socialMediaAccountRepository;
+    private readonly IProductRepository _productRepository;
 
     public TrendyolService(
         IIntegrationPropertyRepository integrationPropertyRepository,
@@ -52,7 +53,8 @@ public class TrendyolService : ITrendyolService
         IConversationRepository conversationRepository,
         IMessageRepository messageRepository,
         IUserIntegrationUserSocialMediaAccountRepository userIntSmaRepository,
-        ISocialMediaAccountRepository socialMediaAccountRepository)
+        ISocialMediaAccountRepository socialMediaAccountRepository,
+        IProductRepository productRepository)
     {
         _integrationPropertyRepository = integrationPropertyRepository;
         _httpClientFactory = httpClientFactory;
@@ -63,6 +65,7 @@ public class TrendyolService : ITrendyolService
         _messageRepository = messageRepository;
         _userIntSmaRepository = userIntSmaRepository;
         _socialMediaAccountRepository = socialMediaAccountRepository;
+        _productRepository = productRepository;
     }
 
     // ══════════════════════════════════════
@@ -162,10 +165,16 @@ public class TrendyolService : ITrendyolService
             queryParams.Add($"barcode={Uri.EscapeDataString(request.Barcode)}");
 
         if (request.StartDate.HasValue)
-            queryParams.Add($"startDate={request.StartDate.Value}");
+        {
+            var startEpoch = new DateTimeOffset(DateTime.SpecifyKind(request.StartDate.Value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+            queryParams.Add($"startDate={startEpoch}");
+        }
 
         if (request.EndDate.HasValue)
-            queryParams.Add($"endDate={request.EndDate.Value}");
+        {
+            var endEpoch = new DateTimeOffset(DateTime.SpecifyKind(request.EndDate.Value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+            queryParams.Add($"endDate={endEpoch}");
+        }
 
         if (request.Status.HasValue)
             queryParams.Add($"status={request.Status.Value}");
@@ -244,9 +253,240 @@ public class TrendyolService : ITrendyolService
         return result;
     }
 
+    // ══════════════════════════════════════
+    //  PRODUCTS - ÜRÜN İŞLEMLERİ
+    // ══════════════════════════════════════
 
- 
+    /// <summary>
+    /// Trendyol mağaza ürünlerini filtreli olarak çeker.
+    /// GET /integration/product/sellers/{sellerId}/products
+    /// </summary>
+    public async Task<TrendyolProductsPagedResponse> FilterProductsAsync(TrendyolFilterProductsRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
 
+        var props = await GetPropertiesAsync(request.IntegrationUserId, request.CompanyId);
+
+        var queryParams = new List<string>
+        {
+            $"page={request.Page}",
+            $"size={request.Size}"
+        };
+
+        if (request.Approved.HasValue)
+            queryParams.Add($"approved={request.Approved.Value.ToString().ToLowerInvariant()}");
+
+        if (!string.IsNullOrWhiteSpace(request.Barcode))
+            queryParams.Add($"barcode={Uri.EscapeDataString(request.Barcode)}");
+
+        if (request.StartDate.HasValue)
+            queryParams.Add($"startDate={request.StartDate.Value}");
+
+        if (request.EndDate.HasValue)
+            queryParams.Add($"endDate={request.EndDate.Value}");
+
+        if (request.DateQueryType.HasValue)
+            queryParams.Add($"dateQueryType={request.DateQueryType.Value}");
+
+        if (!string.IsNullOrWhiteSpace(request.StockCode))
+            queryParams.Add($"stockCode={Uri.EscapeDataString(request.StockCode)}");
+
+        if (request.Archived.HasValue)
+            queryParams.Add($"archived={request.Archived.Value.ToString().ToLowerInvariant()}");
+
+        if (!string.IsNullOrWhiteSpace(request.ProductMainId))
+            queryParams.Add($"productMainId={Uri.EscapeDataString(request.ProductMainId)}");
+
+        if (request.OnSale.HasValue)
+            queryParams.Add($"onSale={request.OnSale.Value.ToString().ToLowerInvariant()}");
+
+        if (request.Rejected.HasValue)
+            queryParams.Add($"rejected={request.Rejected.Value.ToString().ToLowerInvariant()}");
+
+        if (request.Blacklisted.HasValue)
+            queryParams.Add($"blacklisted={request.Blacklisted.Value.ToString().ToLowerInvariant()}");
+
+        if (request.BrandIds is { Count: > 0 })
+        {
+            foreach (var brandId in request.BrandIds)
+                queryParams.Add($"brandIds={brandId}");
+        }
+
+        if (request.SpecialConsumptionTax.HasValue)
+            queryParams.Add($"specialConsumptionTax={request.SpecialConsumptionTax.Value}");
+
+        var url = $"{TrendyolApiBase}/product/sellers/{props.SupplierId}/products?{string.Join("&", queryParams)}";
+
+        using var client = await GetTrendyolClientAsync(request.IntegrationUserId, request.CompanyId);
+        var response = await client.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+
+        var result = await response.Content.ReadFromJsonAsync<TrendyolProductsPagedResponse>(JsonOptions)
+            ?? throw new InvalidOperationException("Trendyol ürün listesi okunamadı.");
+
+        return result;
+    }
+
+    // ══════════════════════════════════════
+    //  ORDERS - SİPARİŞ İŞLEMLERİ
+    // ══════════════════════════════════════
+
+    /// <summary>
+    /// Trendyol sipariş paketlerini filtreli olarak çeker.
+    /// GET /integration/order/sellers/{sellerId}/orders
+    /// </summary>
+    public async Task<TrendyolShipmentPackagesPagedResponse> GetShipmentPackagesAsync(TrendyolShipmentPackagesFilterRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var props = await GetPropertiesAsync(request.IntegrationUserId, request.CompanyId);
+
+        var queryParams = new List<string>
+        {
+            $"page={request.Page}",
+            $"size={request.Size}"
+        };
+
+        if (request.StartDate.HasValue)
+            queryParams.Add($"startDate={request.StartDate.Value}");
+
+        if (request.EndDate.HasValue)
+            queryParams.Add($"endDate={request.EndDate.Value}");
+
+        if (!string.IsNullOrWhiteSpace(request.OrderNumber))
+            queryParams.Add($"orderNumber={Uri.EscapeDataString(request.OrderNumber)}");
+
+        if (request.Status.HasValue)
+            queryParams.Add($"status={request.Status.Value}");
+
+        if (request.OrderByField.HasValue)
+            queryParams.Add($"orderByField={request.OrderByField.Value}");
+
+        if (request.OrderByDirection.HasValue)
+            queryParams.Add($"orderByDirection={request.OrderByDirection.Value}");
+
+        if (request.ShipmentPackageIds is { Count: > 0 })
+        {
+            foreach (var packageId in request.ShipmentPackageIds)
+                queryParams.Add($"shipmentPackageIds={packageId}");
+        }
+
+        var url = $"{TrendyolApiBase}/order/sellers/{props.SupplierId}/orders?{string.Join("&", queryParams)}";
+
+        using var client = await GetTrendyolClientAsync(request.IntegrationUserId, request.CompanyId);
+        var response = await client.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+
+        var result = await response.Content.ReadFromJsonAsync<TrendyolShipmentPackagesPagedResponse>(JsonOptions)
+            ?? throw new InvalidOperationException("Trendyol sipariş paketleri okunamadı.");
+
+        return result;
+    }
+
+    // ══════════════════════════════════════
+    //  SYNC - ÜRÜN SENKRONİZASYONU
+    // ══════════════════════════════════════
+
+    /// <summary>
+    /// Trendyol'daki tüm ürünleri sayfa sayfa çeker ve DB'deki Product tablosuna senkronize eder.
+    /// Unique key: CompanyId + Barcode.
+    /// Yeni ürün ekler, mevcut olanları günceller, stok değişimlerini takip eder.
+    /// </summary>
+    public async Task<TrendyolSyncProductsResponse> SyncProductsAsync(TrendyolSyncProductsRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        // 1. Trendyol'dan tüm ürünleri sayfa sayfa çek
+        var allTrendyolProducts = new List<TrendyolProductDto>();
+        int currentPage = 0;
+        const int pageSize = 200;
+        int totalPages;
+
+        do
+        {
+            var filterRequest = new TrendyolFilterProductsRequest(
+                request.IntegrationUserId,
+                request.CompanyId,
+                Approved: request.Approved,
+                OnSale: request.OnSale,
+                Archived: request.Archived,
+                Page: currentPage,
+                Size: pageSize);
+
+            var pageResponse = await FilterProductsAsync(filterRequest);
+            allTrendyolProducts.AddRange(pageResponse.Content);
+
+            totalPages = pageResponse.TotalPages;
+            currentPage++;
+        }
+        while (currentPage < totalPages);
+
+        // 2. DB'deki mevcut ürünleri çek (CompanyId + IntegrationUserId bazlı, tracking açık)
+        var existingProducts = await _productRepository
+            .GetWhere(p => p.CompanyId == request.CompanyId
+                && p.IntegrationUserId == request.IntegrationUserId, tracking: true)
+            .ToListAsync();
+
+        var existingByBarcode = existingProducts
+            .Where(p => !string.IsNullOrEmpty(p.Barcode))
+            .ToDictionary(p => p.Barcode!, p => p);
+
+        var errors = new List<string>();
+        int newCount = 0;
+        int updatedCount = 0;
+        int stockChangedCount = 0;
+        int skippedNoBarcode = 0;
+        var processedBarcodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // 3. Her Trendyol ürünü için DB'ye yaz
+        foreach (var tp in allTrendyolProducts)
+        {
+            if (string.IsNullOrWhiteSpace(tp.Barcode))
+            {
+                skippedNoBarcode++;
+                continue;
+            }
+
+            // Aynı barkodu tekrar işleme
+            if (!processedBarcodes.Add(tp.Barcode))
+                continue;
+
+            try
+            {
+                if (existingByBarcode.TryGetValue(tp.Barcode, out var existing))
+                {
+                    bool stockChanged = existing.Stock != tp.Quantity;
+
+                    UpdateProductFromTrendyol(existing, tp);
+                    _productRepository.Update(existing);
+                    updatedCount++;
+
+                    if (stockChanged)
+                        stockChangedCount++;
+                }
+                else
+                {
+                    var newProduct = CreateProductFromTrendyol(tp, request.CompanyId, request.IntegrationUserId);
+                    await _productRepository.AddAsync(newProduct);
+                    newCount++;
+                }
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"Ürün işlenirken hata: {tp.Barcode} - {ex.Message}");
+            }
+        }
+
+        await _productRepository.SaveChangesAsync();
+
+        return new TrendyolSyncProductsResponse(
+            allTrendyolProducts.Count,
+            newCount,
+            updatedCount,
+            stockChangedCount,
+            skippedNoBarcode,
+            errors);
+    }
 
     // ══════════════════════════════════════
     //  SYNC - SORU SENKRONİZASYONU
@@ -488,4 +728,80 @@ public class TrendyolService : ITrendyolService
     }
 
     private sealed record TrendyolConnectionProps(string SupplierId, string ApiKey, string ApiSecret);
+
+    /// <summary>
+    /// Trendyol ürün bilgisinden yeni Product entity'si oluşturur.
+    /// </summary>
+    private static Product CreateProductFromTrendyol(TrendyolProductDto tp, Guid companyId, Guid integrationUserId)
+    {
+        var now = DateTime.Now;
+        var imageUrl = tp.Images?.FirstOrDefault()?.Url;
+        var additionalImages = tp.Images?.Skip(1).Select(i => i.Url).Where(u => u is not null).ToList();
+
+        return new Product
+        {
+            Id = Guid.NewGuid(),
+            ProductCode = tp.ProductCode.ToString(),
+            Name = tp.Title ?? string.Empty,
+            Description = tp.Description,
+            ImageUrl = imageUrl,
+            ProductUrl = tp.ProductUrl,
+            Brand = tp.Brand,
+            Category = tp.CategoryName,
+            Price = (decimal)tp.ListPrice,
+            SalePrice = (decimal)tp.SalePrice,
+            Currency = "TRY",
+            Availability = tp.Quantity > 0 ? "in stock" : "out of stock",
+            Condition = "new",
+            ItemGroupId = tp.ProductMainId,
+            Color = tp.Color,
+            Size = tp.Size,
+            Barcode = tp.Barcode,
+            ItemCode = tp.StockCode,
+            ItemIntegrationId = 0,
+            Stock = tp.Quantity,
+            AdditionalImages = additionalImages is { Count: > 0 }
+                ? System.Text.Json.JsonSerializer.Serialize(additionalImages)
+                : null,
+            ContentHash = null,
+            CompanyId = companyId,
+            IntegrationUserId = integrationUserId,
+            IsActive = tp.Onsale && !tp.Archived,
+            LastSyncedAt = now,
+            CreatedDate = now,
+            UpdatedDate = now
+        };
+    }
+
+    /// <summary>
+    /// Mevcut Product entity'sini Trendyol ürün bilgisiyle günceller.
+    /// </summary>
+    private static void UpdateProductFromTrendyol(Product existing, TrendyolProductDto tp)
+    {
+        var imageUrl = tp.Images?.FirstOrDefault()?.Url;
+        var additionalImages = tp.Images?.Skip(1).Select(i => i.Url).Where(u => u is not null).ToList();
+
+        existing.ProductCode = tp.ProductCode.ToString();
+        existing.Name = tp.Title ?? string.Empty;
+        existing.Description = tp.Description;
+        existing.ImageUrl = imageUrl;
+        existing.ProductUrl = tp.ProductUrl;
+        existing.Brand = tp.Brand;
+        existing.Category = tp.CategoryName;
+        existing.Price = (decimal)tp.ListPrice;
+        existing.SalePrice = (decimal)tp.SalePrice;
+        existing.Availability = tp.Quantity > 0 ? "in stock" : "out of stock";
+        existing.ItemGroupId = tp.ProductMainId;
+        existing.Color = tp.Color;
+        existing.Size = tp.Size;
+        existing.Barcode = tp.Barcode;
+        existing.ItemCode = tp.StockCode;
+        existing.Stock = tp.Quantity;
+        existing.AdditionalImages = additionalImages is { Count: > 0 }
+            ? System.Text.Json.JsonSerializer.Serialize(additionalImages)
+            : null;
+        existing.IsActive = tp.Onsale && !tp.Archived;
+        existing.LastSyncedAt = DateTime.Now;
+        existing.UpdatedDate = DateTime.Now;
+    }
 }

@@ -9,6 +9,13 @@ namespace Application.DTOs.Trendyol;
 // ══════════════════════════════════════
 
 /// <summary>
+/// Trendyol bağlantı testi isteği.
+/// </summary>
+public record TrendyolTestConnectionRequest(
+    Guid IntegrationUserId,
+    Guid CompanyId);
+
+/// <summary>
 /// Trendyol müşteri soruları filtreleme isteği.
 /// </summary>
 public record TrendyolQuestionsFilterRequest(
@@ -17,8 +24,8 @@ public record TrendyolQuestionsFilterRequest(
     string? Barcode = null,
     int Page = 0,
     int Size = 20,
-    long? StartDate = null,
-    long? EndDate = null,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null,
     TrendyolQuestionStatus? Status = null,
     TrendyolOrderByField? OrderByField = null,
     TrendyolOrderByDirection? OrderByDirection = null);
@@ -131,13 +138,14 @@ public record TrendyolGetQuestionByIdRequest(
 /// <summary>
 /// Trendyol sorularını çekip müşteri ve conversation oluşturma isteği.
 /// CompanyId bazında çalışır; IntegrationUserId üzerinden Trendyol API'sine bağlanır.
+/// StartDate/EndDate UTC DateTime olarak alınır, servis katmanında epoch ms'ye dönüştürülür.
 /// </summary>
 public record TrendyolSyncQuestionsRequest(
     Guid IntegrationUserId,
     Guid CompanyId,
     Guid UserId,
-    long? StartDate = null,
-    long? EndDate = null,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null,
     TrendyolQuestionStatus? Status = null,
     int Page = 0,
     int Size = 50);

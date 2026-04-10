@@ -11,6 +11,7 @@ namespace Application.DTOs.ImageSearch
     /// URL ile görsel arama isteği.
     /// </summary>
     public record ImageSearchByUrlRequest(
+        Guid CompanyId,
         string ImageUrl,
         int TopK = 10,
         float MinSimilarity = 0.7f);
@@ -109,7 +110,7 @@ namespace Application.DTOs.ImageSearch
     /// <summary>
     /// Toplu indexleme isteği.
     /// </summary>
-    public record BatchIndexRequest(List<Guid> ProductIds);
+    public record BatchIndexRequest(Guid CompanyId, List<Guid> ProductIds);
 
     /// <summary>
     /// Indexleme sonucu.

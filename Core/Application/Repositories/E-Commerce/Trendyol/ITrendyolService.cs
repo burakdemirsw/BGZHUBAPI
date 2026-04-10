@@ -52,4 +52,22 @@ public interface ITrendyolService
     /// GET /sapigw/brands?page={page}&amp;size={size}
     /// </summary>
 
+    /// <summary>
+    /// Trendyol mağaza ürünlerini filtreli olarak çeker.
+    /// GET /integration/product/sellers/{sellerId}/products
+    /// </summary>
+    Task<TrendyolProductsPagedResponse> FilterProductsAsync(TrendyolFilterProductsRequest request);
+
+    /// <summary>
+    /// Trendyol sipariş paketlerini filtreli olarak çeker.
+    /// GET /integration/order/sellers/{sellerId}/orders
+    /// </summary>
+    Task<TrendyolShipmentPackagesPagedResponse> GetShipmentPackagesAsync(TrendyolShipmentPackagesFilterRequest request);
+
+    /// <summary>
+    /// Trendyol ürünlerini DB'deki Product tablosuna senkronize eder.
+    /// Tüm sayfaları otomatik çeker, Barcode bazlı eşleşme yapar.
+    /// Yeni ürün ekler, mevcut olanları günceller.
+    /// </summary>
+    Task<TrendyolSyncProductsResponse> SyncProductsAsync(TrendyolSyncProductsRequest request);
 }

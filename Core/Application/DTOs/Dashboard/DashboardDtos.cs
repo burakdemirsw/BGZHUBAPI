@@ -59,3 +59,15 @@ public record SubscriptionSummaryResponse(
     int TotalMessageLimit,
     int UsedMessageCount,
     int RemainMessageCount);
+
+// ══════════════════════════════════════
+//  Endpoint 6: Tarih Bazlı Sohbet Sayıları
+// ══════════════════════════════════════
+
+public record DailyConversationItem(
+    DateOnly Date,
+    int ConversationCount);
+
+public record DailyConversationsResponse(
+    int Days,
+    List<DailyConversationItem> Items);

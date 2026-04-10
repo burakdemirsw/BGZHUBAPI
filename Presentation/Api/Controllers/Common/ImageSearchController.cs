@@ -4,6 +4,7 @@ using Application.Constants;
 using Application.DTOs.ImageSearch;
 using Application.Repositories;
 using Application.Services;
+using Application.Services.Settings;
 using Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +15,7 @@ namespace Api.Controllers;
 
 /// <summary>
 /// Görsel benzerlik arama ve ürün indexleme API'si.
+/// Tüm işlemler companyId bazında ayrı Qdrant collection'ları üzerinden yapılır.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -21,6 +23,7 @@ public class ImageSearchController : ControllerBase
 {
     private readonly IEmbeddingService _embeddingService;
     private readonly IVectorSearchService _vectorSearchService;
+    private readonly IQdrantCollectionService _collectionService;
     private readonly IProductIndexingService _indexingService;
     private readonly IXmlFeedService _xmlFeedService;
     private readonly IFeedSyncJobService _feedSyncJobService;
@@ -33,6 +36,7 @@ public class ImageSearchController : ControllerBase
     public ImageSearchController(
         IEmbeddingService embeddingService,
         IVectorSearchService vectorSearchService,
+        IQdrantCollectionService collectionService,
         IProductIndexingService indexingService,
         IXmlFeedService xmlFeedService,
         IFeedSyncJobService feedSyncJobService,
@@ -44,6 +48,7 @@ public class ImageSearchController : ControllerBase
     {
         _embeddingService = embeddingService;
         _vectorSearchService = vectorSearchService;
+        _collectionService = collectionService;
         _indexingService = indexingService;
         _xmlFeedService = xmlFeedService;
         _feedSyncJobService = feedSyncJobService;
@@ -61,27 +66,37 @@ public class ImageSearchController : ControllerBase
     /// <summary>
     /// Yüklenen görsele benzer ürünleri arar.
     /// </summary>
+    /// <param name="companyId">Şirket ID.</param>
     /// <param name="image">Aranacak görsel dosyası.</param>
     /// <param name="topK">Maksimum sonuç sayısı (varsayılan: 10).</param>
     /// <param name="minSimilarity">Minimum benzerlik skoru 0-1 (varsayılan: 0.7).</param>
     [HttpPost("search")]
     public async Task<ActionResult<ApiResponse<ImageSearchResponse>>> SearchByImageAsync(
+        [FromQuery] Guid companyId,
         IFormFile image,
         [FromQuery] int topK = 10,
         [FromQuery] float minSimilarity = 0.7f)
     {
+        if (companyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
         if (image == null || image.Length == 0)
         {
             return BadRequest(ApiResponse<object>.Fail("Görsel dosyası gerekli."));
+        }
+
+        var collectionName = await _collectionService.GetCollectionNameAsync(companyId, "products");
+        if (string.IsNullOrWhiteSpace(collectionName))
+        {
+            return BadRequest(ApiResponse<object>.Fail("Bu şirket için Qdrant collection bulunamadı. Önce collection oluşturun."));
         }
 
         var stopwatch = Stopwatch.StartNew();
 
         await using var stream = image.OpenReadStream();
         var embedding = await _embeddingService.GenerateEmbeddingAsync(stream);
-
-        // TODO: companyId'yi auth context'ten almak gerekebilir
-        var companyId = Guid.Empty;
 
         var results = await _vectorSearchService.SearchSimilarAsync(
             companyId, embedding, topK, minSimilarity);
@@ -94,8 +109,8 @@ public class ImageSearchController : ControllerBase
             SearchDurationMs: (float)stopwatch.Elapsed.TotalMilliseconds);
 
         _logger.LogInformation(
-            "Görsel arama tamamlandı. Bulunan: {Count}, Süre: {Duration}ms",
-            response.TotalFound, response.SearchDurationMs);
+            "Görsel arama tamamlandı. CompanyId: {CompanyId}, Bulunan: {Count}, Süre: {Duration}ms",
+            companyId, response.TotalFound, response.SearchDurationMs);
 
         return Ok(ApiResponse<ImageSearchResponse>.Success(response));
     }
@@ -106,20 +121,28 @@ public class ImageSearchController : ControllerBase
     [HttpPost("search-by-url")]
     public async Task<ActionResult<ApiResponse<ImageSearchResponse>>> SearchByUrlAsync([FromBody] ImageSearchByUrlRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
         if (string.IsNullOrWhiteSpace(request.ImageUrl))
         {
             return BadRequest(ApiResponse<object>.Fail("Görsel URL'i gerekli."));
+        }
+
+        var collectionName = await _collectionService.GetCollectionNameAsync(request.CompanyId, "products");
+        if (string.IsNullOrWhiteSpace(collectionName))
+        {
+            return BadRequest(ApiResponse<object>.Fail("Bu şirket için Qdrant collection bulunamadı. Önce collection oluşturun."));
         }
 
         var stopwatch = Stopwatch.StartNew();
 
         var embedding = await _embeddingService.GenerateEmbeddingFromUrlAsync(request.ImageUrl);
 
-        // TODO: companyId'yi auth context'ten almak gerekebilir
-        var companyId = Guid.Empty;
-
         var results = await _vectorSearchService.SearchSimilarAsync(
-            companyId, embedding, request.TopK, request.MinSimilarity);
+            request.CompanyId, embedding, request.TopK, request.MinSimilarity);
 
         stopwatch.Stop();
 
@@ -137,11 +160,30 @@ public class ImageSearchController : ControllerBase
 
     /// <summary>
     /// Tek ürünü indexler (embedding üretir ve Qdrant'a kaydeder).
+    /// Ürünün bağlı olduğu şirketin Qdrant collection'ı yoksa hata döner.
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("index/{productId:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> IndexProductAsync(Guid productId)
     {
+        var product = await _productRepository.GetByIdAsync(productId);
+        if (product is null)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Ürün bulunamadı."));
+        }
+
+        var companyId = product.CompanyId ?? Guid.Empty;
+        if (companyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Ürünün CompanyId bilgisi eksik."));
+        }
+
+        var collectionName = await _collectionService.GetCollectionNameAsync(companyId, "products");
+        if (string.IsNullOrWhiteSpace(collectionName))
+        {
+            return BadRequest(ApiResponse<object>.Fail("Bu şirket için Qdrant collection bulunamadı. Önce setup-collection ile collection oluşturun."));
+        }
+
         var success = await _indexingService.IndexProductAsync(productId);
 
         if (!success)
@@ -149,19 +191,31 @@ public class ImageSearchController : ControllerBase
             return BadRequest(ApiResponse<object>.Fail("Ürün indexlenemedi. Görsel URL'i kontrol edin."));
         }
 
-        return Ok(ApiResponse<object>.Success(new { ProductId = productId, Indexed = true }));
+        return Ok(ApiResponse<object>.Success(new { ProductId = productId, CompanyId = companyId, Indexed = true }));
     }
 
     /// <summary>
     /// Birden fazla ürünü toplu indexler.
+    /// Şirketin Qdrant collection'ı yoksa hata döner.
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("index-batch")]
     public async Task<ActionResult<ApiResponse<IndexingResultResponse>>> IndexBatchAsync([FromBody] BatchIndexRequest request)
     {
+        if (request.CompanyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
         if (request.ProductIds == null || request.ProductIds.Count == 0)
         {
             return BadRequest(ApiResponse<object>.Fail("En az bir ürün ID'si gerekli."));
+        }
+
+        var collectionName = await _collectionService.GetCollectionNameAsync(request.CompanyId, "products");
+        if (string.IsNullOrWhiteSpace(collectionName))
+        {
+            return BadRequest(ApiResponse<object>.Fail("Bu şirket için Qdrant collection bulunamadı. Önce setup-collection ile collection oluşturun."));
         }
 
         var result = await _indexingService.IndexBatchAsync(request.ProductIds);
@@ -171,11 +225,25 @@ public class ImageSearchController : ControllerBase
 
     /// <summary>
     /// Embedding'i olmayan tüm ürünleri indexler.
+    /// Şirketin Qdrant collection'ı yoksa hata döner.
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("index-all-pending")]
-    public async Task<ActionResult<ApiResponse<IndexingResultResponse>>> IndexAllPendingAsync([FromQuery] int batchSize = 50)
+    public async Task<ActionResult<ApiResponse<IndexingResultResponse>>> IndexAllPendingAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] int batchSize = 50)
     {
+        if (companyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        var collectionName = await _collectionService.GetCollectionNameAsync(companyId, "products");
+        if (string.IsNullOrWhiteSpace(collectionName))
+        {
+            return BadRequest(ApiResponse<object>.Fail("Bu şirket için Qdrant collection bulunamadı. Önce setup-collection ile collection oluşturun."));
+        }
+
         var result = await _indexingService.IndexAllPendingAsync(batchSize);
         return Ok(ApiResponse<IndexingResultResponse>.Success(result));
     }
@@ -221,6 +289,7 @@ public class ImageSearchController : ControllerBase
 
     /// <summary>
     /// XML feed'den ürünleri senkronize eder VE indexler (tam pipeline).
+    /// Şirketin Qdrant collection'ı yoksa hata döner.
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("sync-and-index")]
@@ -234,6 +303,12 @@ public class ImageSearchController : ControllerBase
         if (request.CompanyId == Guid.Empty)
         {
             return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        var collectionName = await _collectionService.GetCollectionNameAsync(request.CompanyId, "products");
+        if (string.IsNullOrWhiteSpace(collectionName))
+        {
+            return BadRequest(ApiResponse<object>.Fail("Bu şirket için Qdrant collection bulunamadı. Önce setup-collection ile collection oluşturun."));
         }
 
         var result = await _indexingService.SyncAndIndexFeedAsync(request.FeedUrl, request.CompanyId, request.IntegrationId);
@@ -329,6 +404,10 @@ public class ImageSearchController : ControllerBase
 
         if (property is null || string.IsNullOrWhiteSpace(property.Value))
             throw AppErrors.IntegrationPropertyXmlUrlNotFound;
+
+        // Collection yoksa otomatik oluştur, varsa dokunma
+        await _collectionService.GetOrCreateCollectionAsync(
+            request.CompanyId, "products", _embeddingService.EmbeddingDimension);
 
         // Arka planda sync+index job'ı başlat
         var jobResponse = await _feedSyncJobService.StartSyncJobAsync(

@@ -33,5 +33,10 @@ namespace Application.Services
         /// Şirkete ait aktif abonelik bilgisini döner.
         /// </summary>
         Task<SubscriptionSummaryResponse> GetSubscriptionSummaryAsync(Guid companyId);
+
+        /// <summary>
+        /// Son X günlük tarih bazında sohbet sayılarını döner.
+        /// </summary>
+        Task<DailyConversationsResponse> GetDailyConversationsAsync(Guid companyId, int days = 7);
     }
 }
