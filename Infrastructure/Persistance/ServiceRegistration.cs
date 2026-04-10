@@ -314,6 +314,8 @@ namespace Persistance
                             services.AddScoped<IAwsS3SettingService, AwsS3SettingService>();
                             services.AddScoped<IQdrantSettingRepository, QdrantSettingRepository>();
                             services.AddScoped<IQdrantSettingService, QdrantSettingService>();
+                            services.AddScoped<IQdrantCollectionRepository, QdrantCollectionRepository>();
+                            services.AddScoped<IQdrantCollectionService, QdrantCollectionService>();
 
                             // ══════════════════════════════════════════════════════════════════════════════
                             // SUBSCRIPTION MANAGEMENT SERVICES

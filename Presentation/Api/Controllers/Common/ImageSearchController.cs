@@ -80,8 +80,11 @@ public class ImageSearchController : ControllerBase
         await using var stream = image.OpenReadStream();
         var embedding = await _embeddingService.GenerateEmbeddingAsync(stream);
 
+        // TODO: companyId'yi auth context'ten almak gerekebilir
+        var companyId = Guid.Empty;
+
         var results = await _vectorSearchService.SearchSimilarAsync(
-            embedding, topK, minSimilarity);
+            companyId, embedding, topK, minSimilarity);
 
         stopwatch.Stop();
 
@@ -112,8 +115,11 @@ public class ImageSearchController : ControllerBase
 
         var embedding = await _embeddingService.GenerateEmbeddingFromUrlAsync(request.ImageUrl);
 
+        // TODO: companyId'yi auth context'ten almak gerekebilir
+        var companyId = Guid.Empty;
+
         var results = await _vectorSearchService.SearchSimilarAsync(
-            embedding, request.TopK, request.MinSimilarity);
+            companyId, embedding, request.TopK, request.MinSimilarity);
 
         stopwatch.Stop();
 
@@ -592,9 +598,14 @@ public class ImageSearchController : ControllerBase
     /// </summary>
     [Authorize(AuthenticationSchemes = "Admin")]
     [HttpPost("setup-collection")]
-    public async Task<ActionResult<ApiResponse<object>>> SetupCollectionAsync()
+    public async Task<ActionResult<ApiResponse<object>>> SetupCollectionAsync([FromQuery] Guid companyId)
     {
-        await _vectorSearchService.EnsureCollectionExistsAsync();
+        if (companyId == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<object>.Fail("CompanyId gerekli."));
+        }
+
+        await _vectorSearchService.EnsureCollectionExistsAsync(companyId);
 
         return Ok(ApiResponse<object>.Success(new { Message = "Collection hazır." }));
     }
@@ -603,9 +614,11 @@ public class ImageSearchController : ControllerBase
     /// Sistem durumunu döner.
     /// </summary>
     [HttpGet("status")]
-    public async Task<ActionResult<ApiResponse<object>>> GetStatusAsync()
+    public async Task<ActionResult<ApiResponse<object>>> GetStatusAsync([FromQuery] Guid companyId)
     {
-        var vectorCount = await _vectorSearchService.GetVectorCountAsync();
+        var vectorCount = companyId != Guid.Empty
+            ? await _vectorSearchService.GetVectorCountAsync(companyId)
+            : 0UL;
 
         var status = new
         {

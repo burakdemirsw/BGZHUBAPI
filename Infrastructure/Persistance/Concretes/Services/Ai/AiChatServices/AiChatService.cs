@@ -745,6 +745,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             var minSimilarity = args?.MinSimilarity ?? 0.7f;
 
             var similarProducts = await _vectorSearchService.SearchSimilarAsync(
+                companyId,
                 embedding,
                 topK,
                 minSimilarity);

@@ -23,3 +23,7 @@ public record UpdateUserSocialMediaAccountRequest(
     Guid UserId,
     Guid SocialMediaAccountId,
     bool IsBlocked);
+
+public record DeleteUserSocialMediaAccountWithRelationsRequest(
+    Guid Id,
+    Guid CompanyId);

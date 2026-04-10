@@ -53,7 +53,9 @@ public sealed class S3FileUploadService : IFileUploadService
         Stream stream,
         string fileName,
         string contentType,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -64,7 +66,8 @@ public sealed class S3FileUploadService : IFileUploadService
             var (s3Client, bucketName, region) = await CreateS3ClientAsync();
             await using var _ = s3Client as IAsyncDisposable;
 
-            var key = $"{folderId ?? "uploads"}/{Path.GetFileNameWithoutExtension(fileName)}_{Guid.NewGuid():N}{Path.GetExtension(fileName)}";
+            var folder = FileUploadPathBuilder.BuildFolderPath(companyId, category, subFolderId);
+            var key = $"{folder}/{Path.GetFileNameWithoutExtension(fileName)}_{Guid.NewGuid():N}{Path.GetExtension(fileName)}";
 
             var request = new PutObjectRequest
             {
@@ -109,7 +112,9 @@ public sealed class S3FileUploadService : IFileUploadService
     /// <inheritdoc />
     public async Task<List<FileUploadResult>> UploadFilesAsync(
         List<FileUploadRequest> files,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(files);
@@ -119,7 +124,7 @@ public sealed class S3FileUploadService : IFileUploadService
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
-            var result = await UploadFileAsync(file.Stream, file.FileName, file.ContentType, folderId, ct);
+            var result = await UploadFileAsync(file.Stream, file.FileName, file.ContentType, companyId, category, subFolderId, ct);
             results.Add(result);
         }
 
@@ -132,7 +137,9 @@ public sealed class S3FileUploadService : IFileUploadService
     /// <inheritdoc />
     public async Task<FileUploadResult> UploadFileFromPathAsync(
         string filePath,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -148,7 +155,7 @@ public sealed class S3FileUploadService : IFileUploadService
             var contentType = GetContentType(fileName);
 
             await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
-            return await UploadFileAsync(stream, fileName, contentType, folderId, ct);
+            return await UploadFileAsync(stream, fileName, contentType, companyId, category, subFolderId, ct);
         }
         catch (Exception ex)
         {
@@ -191,9 +198,13 @@ public sealed class S3FileUploadService : IFileUploadService
     }
 
     /// <inheritdoc />
-    public async Task<List<string>> GetFileUrlsInFolderAsync(string folderId, CancellationToken ct = default)
+    public async Task<List<string>> GetFileUrlsInFolderAsync(
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
+        CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folderId);
+        var folderPath = FileUploadPathBuilder.BuildFolderPath(companyId, category, subFolderId);
 
         try
         {
@@ -203,7 +214,7 @@ public sealed class S3FileUploadService : IFileUploadService
             var request = new ListObjectsV2Request
             {
                 BucketName = bucketName,
-                Prefix = folderId
+                Prefix = folderPath
             };
 
             var response = await s3Client.ListObjectsV2Async(request, ct);
@@ -214,7 +225,7 @@ public sealed class S3FileUploadService : IFileUploadService
         }
         catch (AmazonS3Exception ex)
         {
-            _logger.LogError(ex, "S3 klasör listeleme hatası: {FolderId}", folderId);
+            _logger.LogError(ex, "S3 klasör listeleme hatası: {FolderPath}", folderPath);
             return [];
         }
     }

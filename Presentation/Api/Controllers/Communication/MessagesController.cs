@@ -116,8 +116,18 @@ public class MessagesController : ControllerBase
                     $"Desteklenmeyen dosya uzantısı: {extension}. İzin verilen: {string.Join(", ", AllowedExtensions)}", 400));
             }
 
-            // Klasör yolunu belirle (CompanyId/ConversationId)
-            var folderId = await BuildFolderPathAsync(request.ConversationId, ct);
+            // CompanyId'yi conversation'dan al
+            var conversation = request.ConversationId.HasValue
+                ? await _conversationRepository
+                    .GetWhere(c => c.Id == request.ConversationId.Value, tracking: false)
+                    .Select(c => new { c.CompanyId })
+                    .FirstOrDefaultAsync(ct)
+                : null;
+
+            if (conversation is null)
+            {
+                return Ok(ApiResponse<MessageResponse>.Fail("Konuşma bulunamadı.", 404));
+            }
 
             // Dosyayı yükle
             await using var stream = request.File.OpenReadStream();
@@ -125,7 +135,9 @@ public class MessagesController : ControllerBase
                 stream,
                 request.File.FileName,
                 request.File.ContentType,
-                folderId,
+                conversation.CompanyId,
+                FileUploadCategory.Conversation,
+                request.ConversationId,
                 ct);
 
             if (!uploadResult.Success)
@@ -186,8 +198,16 @@ public class MessagesController : ControllerBase
                     $"Desteklenmeyen dosya uzantısı: {extension}. İzin verilen: {string.Join(", ", AllowedExtensions)}", 400));
             }
 
-            // Klasör yolunu belirle (CompanyId/ConversationId)
-            var folderId = await BuildFolderPathAsync(request.ConversationId, ct);
+            // CompanyId'yi conversation'dan al
+            var conversation = await _conversationRepository
+                .GetWhere(c => c.Id == request.ConversationId, tracking: false)
+                .Select(c => new { c.CompanyId })
+                .FirstOrDefaultAsync(ct);
+
+            if (conversation is null)
+            {
+                return Ok(ApiResponse<MessageResponse>.Fail("Konuşma bulunamadı.", 404));
+            }
 
             // Dosyayı yükle
             await using var stream = request.File.OpenReadStream();
@@ -195,7 +215,9 @@ public class MessagesController : ControllerBase
                 stream,
                 request.File.FileName,
                 request.File.ContentType,
-                folderId,
+                conversation.CompanyId,
+                FileUploadCategory.Conversation,
+                request.ConversationId,
                 ct);
 
             if (!uploadResult.Success)
@@ -252,25 +274,6 @@ public class MessagesController : ControllerBase
     {
         await _messageService.MarkAsReadAsync(id);
         return Ok(ApiResponse<object>.NoContent("Mesaj okundu olarak işaretlendi."));
-    }
-
-    /// <summary>
-    /// Conversation bilgisinden CompanyId/ConversationId bazlı klasör yolu oluşturur.
-    /// </summary>
-    private async Task<string> BuildFolderPathAsync(Guid? conversationId, CancellationToken ct)
-    {
-        if (conversationId is null)
-            return "uploads";
-
-        var conversation = await _conversationRepository
-            .GetWhere(c => c.Id == conversationId.Value, tracking: false)
-            .Select(c => new { c.CompanyId })
-            .FirstOrDefaultAsync(ct);
-
-        if (conversation is null)
-            return "uploads";
-
-        return $"{conversation.CompanyId}/{conversationId.Value}";
     }
 }
 

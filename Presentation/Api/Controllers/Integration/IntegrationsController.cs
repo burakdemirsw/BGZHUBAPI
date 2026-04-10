@@ -179,6 +179,16 @@ public class IntegrationsController : ControllerBase
         return Ok(ApiResponse<object>.NoContent("Integration user başarıyla silindi."));
     }
 
+    /// <summary>
+    /// IntegrationUser ve ilişkili IntegrationProperties ile UserIntegrationUserSocialMediaAccounts kayıtlarını toplu siler.
+    /// </summary>
+    [HttpPost("users/delete-with-relations")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteUserWithRelationsAsync([FromBody] DeleteIntegrationUserWithRelationsRequest request)
+    {
+        await _integrationService.DeleteIntegrationUserWithRelationsAsync(request);
+        return Ok(ApiResponse<object>.NoContent("Integration user ve ilişkili tüm kayıtlar başarıyla silindi."));
+    }
+
     // ══════════════════════════════════════
     //  INTEGRATION PROPERTY
     // ══════════════════════════════════════

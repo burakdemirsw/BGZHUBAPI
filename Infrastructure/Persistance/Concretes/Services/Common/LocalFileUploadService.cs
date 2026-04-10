@@ -48,7 +48,9 @@ public sealed class LocalFileUploadService : IFileUploadService
         Stream stream,
         string fileName,
         string contentType,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -56,7 +58,7 @@ public sealed class LocalFileUploadService : IFileUploadService
 
         try
         {
-            var folder = folderId ?? "general";
+            var folder = FileUploadPathBuilder.BuildFolderPath(companyId, category, subFolderId);
             var uniqueName = $"{Path.GetFileNameWithoutExtension(fileName)}_{Guid.NewGuid():N}{Path.GetExtension(fileName)}";
             var directoryPath = Path.Combine(_uploadRoot, folder);
             var filePath = Path.Combine(directoryPath, uniqueName);
@@ -93,7 +95,9 @@ public sealed class LocalFileUploadService : IFileUploadService
     /// <inheritdoc />
     public async Task<List<FileUploadResult>> UploadFilesAsync(
         List<FileUploadRequest> files,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(files);
@@ -103,7 +107,7 @@ public sealed class LocalFileUploadService : IFileUploadService
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
-            var result = await UploadFileAsync(file.Stream, file.FileName, file.ContentType, folderId, ct);
+            var result = await UploadFileAsync(file.Stream, file.FileName, file.ContentType, companyId, category, subFolderId, ct);
             results.Add(result);
         }
 
@@ -116,7 +120,9 @@ public sealed class LocalFileUploadService : IFileUploadService
     /// <inheritdoc />
     public async Task<FileUploadResult> UploadFileFromPathAsync(
         string filePath,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -132,7 +138,7 @@ public sealed class LocalFileUploadService : IFileUploadService
             var contentType = GetContentType(fileName);
 
             await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
-            return await UploadFileAsync(stream, fileName, contentType, folderId, ct);
+            return await UploadFileAsync(stream, fileName, contentType, companyId, category, subFolderId, ct);
         }
         catch (Exception ex)
         {
@@ -169,11 +175,14 @@ public sealed class LocalFileUploadService : IFileUploadService
     }
 
     /// <inheritdoc />
-    public Task<List<string>> GetFileUrlsInFolderAsync(string folderId, CancellationToken ct = default)
+    public Task<List<string>> GetFileUrlsInFolderAsync(
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
+        CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folderId);
-
-        var directoryPath = Path.Combine(_uploadRoot, folderId);
+        var folderPath = FileUploadPathBuilder.BuildFolderPath(companyId, category, subFolderId);
+        var directoryPath = Path.Combine(_uploadRoot, folderPath);
 
         if (!Directory.Exists(directoryPath))
         {
@@ -181,7 +190,7 @@ public sealed class LocalFileUploadService : IFileUploadService
         }
 
         var urls = Directory.EnumerateFiles(directoryPath)
-            .Select(f => $"{_baseUrl}/{folderId}/{Uri.EscapeDataString(Path.GetFileName(f))}")
+            .Select(f => $"{_baseUrl}/{folderPath}/{Uri.EscapeDataString(Path.GetFileName(f))}")
             .ToList();
 
         return Task.FromResult(urls);

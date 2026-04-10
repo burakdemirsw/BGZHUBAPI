@@ -20,6 +20,7 @@ namespace Persistance.Concretes.Services
         private readonly ISocialMediaAccountRepository _accountRepository;
         private readonly IUserSocialMediaAccountPropertyRepository _propertyRepository;
         private readonly IUserSocialMediaAccountRepository _userAccountRepository;
+        private readonly IUserIntegrationUserSocialMediaAccountRepository _integrationUserSmRepository;
         private readonly ICompanyRepository _companyRepository;
         private readonly IUserRepository _userRepository;
         private readonly IMailSettingService _mailSettingService;
@@ -29,6 +30,7 @@ namespace Persistance.Concretes.Services
             ISocialMediaAccountRepository accountRepository,
             IUserSocialMediaAccountPropertyRepository propertyRepository,
             IUserSocialMediaAccountRepository userAccountRepository,
+            IUserIntegrationUserSocialMediaAccountRepository integrationUserSmRepository,
             ICompanyRepository companyRepository,
             IUserRepository userRepository,
             IMailSettingService mailSettingService,
@@ -37,6 +39,7 @@ namespace Persistance.Concretes.Services
             _accountRepository = accountRepository;
             _propertyRepository = propertyRepository;
             _userAccountRepository = userAccountRepository;
+            _integrationUserSmRepository = integrationUserSmRepository;
             _companyRepository = companyRepository;
             _userRepository = userRepository;
             _mailSettingService = mailSettingService;
@@ -49,7 +52,9 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<SocialMediaAccountResponse>> GetAccountsPagedAsync(PaginationRequest request)
         {
-            var query = _accountRepository.GetAll(tracking: false).AsQueryable();
+            var query = _accountRepository.GetWhere(
+                a => a.UserSocialMediaAccounts.Any(u => u.CompanyId == request.CompanyId),
+                tracking: false);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
@@ -384,6 +389,59 @@ namespace Persistance.Concretes.Services
 
             _userAccountRepository.Remove(userAccount);
             await _userAccountRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteUserAccountWithRelationsAsync(DeleteUserSocialMediaAccountWithRelationsRequest request)
+        {
+            var userAccount = await _userAccountRepository
+                .GetWhere(u => u.Id == request.Id && u.CompanyId == request.CompanyId)
+                .Include(u => u.UserSocialMediaAccountProperties)
+                .Include(u => u.UserIntegrationUserSocialMediaAccounts)
+                .FirstOrDefaultAsync();
+
+            if (userAccount is null)
+                throw AppErrors.SocialMediaAccountNotFound;
+
+            if (userAccount.UserIntegrationUserSocialMediaAccounts?.Count > 0)
+                _integrationUserSmRepository.RemoveRange(userAccount.UserIntegrationUserSocialMediaAccounts);
+
+            if (userAccount.UserSocialMediaAccountProperties?.Count > 0)
+                _propertyRepository.RemoveRange(userAccount.UserSocialMediaAccountProperties);
+
+            _userAccountRepository.Remove(userAccount);
+            await _userAccountRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════
+        //  COMPANY BAZLI SORGULAR
+        // ══════════════════════════════════════
+
+        public async Task<List<SocialMediaAccountResponse>> GetAccountsByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _accountRepository
+                .GetWhere(a => a.UserSocialMediaAccounts.Any(u => u.CompanyId == companyId), tracking: false)
+                .ToListAsync();
+
+            return items.Select(MapToAccountResponse).ToList();
+        }
+
+        public async Task<List<UserSocialMediaAccountResponse>> GetUserAccountsByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _userAccountRepository
+                .GetWhere(u => u.CompanyId == companyId, tracking: false)
+                .Include(u => u.SocialMediaAccount)
+                .ToListAsync();
+
+            return items.Select(MapToUserAccountResponse).ToList();
+        }
+
+        public async Task<List<SocialMediaAccountPropertyResponse>> GetPropertiesByCompanyIdAsync(Guid companyId)
+        {
+            var items = await _propertyRepository
+                .GetWhere(p => p.UserSocialMediaAccount.CompanyId == companyId, tracking: false)
+                .ToListAsync();
+
+            return items.Select(MapToPropertyResponse).ToList();
         }
 
         // ══════════════════════════════════════

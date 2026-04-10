@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Application.DTOs.ImageSearch;
 using Application.Repositories;
 using Application.Services;
+using Application.Services.Settings;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -16,50 +17,65 @@ namespace Persistance.Concretes.Services
 {
     /// <summary>
     /// Qdrant Cloud ile vektör arama servisi.
+    /// Tüm işlemler companyId bazında ayrı collection'lar üzerinden yapılır.
     /// Bağlantı ayarları veritabanındaki QdrantSettings tablosundan okunur.
     /// </summary>
     public sealed class QdrantVectorSearchService : IVectorSearchService
     {
+        private const string ProductsCollectionType = "products";
+
         private readonly IQdrantSettingRepository _qdrantSettingRepo;
+        private readonly IQdrantCollectionService _collectionService;
         private readonly IProductRepository _productRepo;
         private readonly IRepository<ProductEmbedding> _embeddingRepo;
         private readonly ILogger<QdrantVectorSearchService> _logger;
 
         public QdrantVectorSearchService(
             IQdrantSettingRepository qdrantSettingRepo,
+            IQdrantCollectionService collectionService,
             IProductRepository productRepo,
             IRepository<ProductEmbedding> embeddingRepo,
             ILogger<QdrantVectorSearchService> logger)
         {
             _qdrantSettingRepo = qdrantSettingRepo;
+            _collectionService = collectionService;
             _productRepo = productRepo;
             _embeddingRepo = embeddingRepo;
             _logger = logger;
         }
 
-        private async Task<(QdrantClient client, string collectionName, int embeddingDimension)> GetClientAsync()
+        private async Task<QdrantClient> CreateClientAsync(CancellationToken ct)
         {
             var setting = await _qdrantSettingRepo
                 .GetWhere(s => s.IsActive && !s.IsBlocked, tracking: false)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException(
+                    "Aktif Qdrant ayarı bulunamadı. Lütfen QdrantSettings tablosuna bir kayıt ekleyin.");
 
-            if (setting is null)
-                throw new InvalidOperationException("Aktif Qdrant ayarı bulunamadı. Lütfen QdrantSettings tablosuna bir kayıt ekleyin.");
-
-            var client = new QdrantClient(
+            return new QdrantClient(
                 host: setting.Host,
                 port: setting.Port,
                 https: setting.UseHttps,
                 apiKey: setting.ApiKey);
+        }
 
-            _logger.LogInformation("Qdrant client initialized: {Host}:{Port}, Collection: {Collection}",
-                setting.Host, setting.Port, setting.CollectionName);
+        private async Task<string> ResolveCollectionNameAsync(Guid companyId, CancellationToken ct)
+        {
+            var collectionName = await _collectionService.GetCollectionNameAsync(companyId, ProductsCollectionType, ct);
 
-            return (client, setting.CollectionName, setting.EmbeddingDimension);
+            if (string.IsNullOrWhiteSpace(collectionName))
+            {
+                // Collection yoksa oluştur
+                var result = await _collectionService.GetOrCreateCollectionAsync(companyId, ProductsCollectionType, ct: ct);
+                collectionName = result.CollectionName;
+            }
+
+            return collectionName;
         }
 
         /// <inheritdoc />
         public async Task<IEnumerable<SimilarProductResponse>> SearchSimilarAsync(
+            Guid companyId,
             float[] queryEmbedding,
             int topK = 10,
             float minSimilarity = 0.7f,
@@ -68,10 +84,11 @@ namespace Persistance.Concretes.Services
             ArgumentNullException.ThrowIfNull(queryEmbedding);
             ct.ThrowIfCancellationRequested();
 
-            _logger.LogDebug("Vector search başlatıldı. TopK: {TopK}, MinSim: {MinSim}",
-                topK, minSimilarity);
+            _logger.LogDebug("Vector search başlatıldı. CompanyId: {CompanyId}, TopK: {TopK}, MinSim: {MinSim}",
+                companyId, topK, minSimilarity);
 
-            var (client, collectionName, _) = await GetClientAsync();
+            var client = await CreateClientAsync(ct);
+            var collectionName = await ResolveCollectionNameAsync(companyId, ct);
 
             var searchResult = await client.SearchAsync(
                 collectionName: collectionName,
@@ -82,7 +99,7 @@ namespace Persistance.Concretes.Services
 
             if (!searchResult.Any())
             {
-                _logger.LogDebug("Benzer ürün bulunamadı");
+                _logger.LogDebug("Benzer ürün bulunamadı. CompanyId: {CompanyId}", companyId);
                 return [];
             }
 
@@ -124,13 +141,14 @@ namespace Persistance.Concretes.Services
                 .Cast<SimilarProductResponse>()
                 .ToList();
 
-            _logger.LogDebug("Vector search tamamlandı. Bulunan: {Count}", results.Count);
+            _logger.LogDebug("Vector search tamamlandı. CompanyId: {CompanyId}, Bulunan: {Count}", companyId, results.Count);
 
             return results;
         }
 
         /// <inheritdoc />
         public async Task<Guid> UpsertEmbeddingAsync(
+            Guid companyId,
             Guid productId,
             float[] embedding,
             CancellationToken ct = default)
@@ -139,10 +157,11 @@ namespace Persistance.Concretes.Services
             ct.ThrowIfCancellationRequested();
 
             var pointId = Guid.NewGuid();
-            var (client, collectionName, _) = await GetClientAsync();
+            var client = await CreateClientAsync(ct);
+            var collectionName = await ResolveCollectionNameAsync(companyId, ct);
 
             // Önce mevcut point'i sil (varsa)
-            await DeleteEmbeddingAsync(productId, ct);
+            await DeleteEmbeddingAsync(companyId, productId, ct);
 
             // Yeni point ekle
             var point = new PointStruct
@@ -152,7 +171,8 @@ namespace Persistance.Concretes.Services
                 Payload =
                 {
                     ["product_id"] = productId.ToString(),
-                    ["created_at"] = DateTime.Now.ToString("O")
+                    ["company_id"] = companyId.ToString(),
+                    ["created_at"] = DateTime.UtcNow.ToString("O")
                 }
             };
 
@@ -161,18 +181,21 @@ namespace Persistance.Concretes.Services
                 points: [point],
                 cancellationToken: ct);
 
-            _logger.LogDebug("Embedding eklendi. ProductId: {ProductId}, PointId: {PointId}",
-                productId, pointId);
+            _logger.LogDebug("Embedding eklendi. CompanyId: {CompanyId}, ProductId: {ProductId}, PointId: {PointId}",
+                companyId, productId, pointId);
 
             return pointId;
         }
 
         /// <inheritdoc />
-        public async Task DeleteEmbeddingAsync(Guid productId, CancellationToken ct = default)
+        public async Task DeleteEmbeddingAsync(Guid companyId, Guid productId, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
 
-            var (client, collectionName, _) = await GetClientAsync();
+            var collectionName = await _collectionService.GetCollectionNameAsync(companyId, ProductsCollectionType, ct);
+            if (string.IsNullOrWhiteSpace(collectionName)) return;
+
+            var client = await CreateClientAsync(ct);
 
             // Payload filter ile sil
             var filter = new Filter
@@ -195,74 +218,41 @@ namespace Persistance.Concretes.Services
                 filter: filter,
                 cancellationToken: ct);
 
-            _logger.LogDebug("Embedding silindi. ProductId: {ProductId}", productId);
+            _logger.LogDebug("Embedding silindi. CompanyId: {CompanyId}, ProductId: {ProductId}", companyId, productId);
         }
 
         /// <inheritdoc />
-        public async Task EnsureCollectionExistsAsync(CancellationToken ct = default)
+        public async Task EnsureCollectionExistsAsync(Guid companyId, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
 
-            var (client, collectionName, embeddingDimension) = await GetClientAsync();
+            // GetOrCreate hem Qdrant'ta hem DB'de oluşturur
+            await _collectionService.GetOrCreateCollectionAsync(companyId, ProductsCollectionType, ct: ct);
 
-            var collections = await client.ListCollectionsAsync(ct);
-
-            if (collections.Any(c => c == collectionName))
-            {
-                _logger.LogDebug("Collection zaten mevcut: {Collection}", collectionName);
-                return;
-            }
-
-            // Collection oluştur
-            await client.CreateCollectionAsync(
-                collectionName: collectionName,
-                vectorsConfig: new VectorParams
-                {
-                    Size = (ulong)embeddingDimension,
-                    Distance = Distance.Cosine
-                },
-                cancellationToken: ct);
-
-            // Payload index oluştur (product_id için)
-            await client.CreatePayloadIndexAsync(
-                collectionName: collectionName,
-                fieldName: "product_id",
-                schemaType: PayloadSchemaType.Keyword,
-                cancellationToken: ct);
-
-            _logger.LogInformation("Collection oluşturuldu: {Collection}, Dimension: {Dim}",
-                collectionName, embeddingDimension);
+            _logger.LogDebug("Collection kontrol edildi/oluşturuldu. CompanyId: {CompanyId}", companyId);
         }
 
         /// <inheritdoc />
-        public async Task<ulong> GetVectorCountAsync(CancellationToken ct = default)
+        public async Task<ulong> GetVectorCountAsync(Guid companyId, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
 
-            var (client, collectionName, _) = await GetClientAsync();
+            var collectionName = await _collectionService.GetCollectionNameAsync(companyId, ProductsCollectionType, ct);
+            if (string.IsNullOrWhiteSpace(collectionName)) return 0;
 
+            var client = await CreateClientAsync(ct);
             var collectionInfo = await client.GetCollectionInfoAsync(collectionName, ct);
             return collectionInfo.PointsCount;
         }
 
         /// <inheritdoc />
-        public async Task DeleteCollectionAsync(CancellationToken ct = default)
+        public async Task DeleteCollectionAsync(Guid companyId, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
 
-            var (client, collectionName, _) = await GetClientAsync();
+            await _collectionService.DeleteCollectionAsync(companyId, ProductsCollectionType, ct);
 
-            var collections = await client.ListCollectionsAsync(ct);
-
-            if (collections.Any(c => c == collectionName))
-            {
-                await client.DeleteCollectionAsync(collectionName, cancellationToken: ct);
-                _logger.LogInformation("Qdrant collection silindi: {Collection}", collectionName);
-            }
-            else
-            {
-                _logger.LogInformation("Qdrant collection zaten mevcut değil: {Collection}", collectionName);
-            }
+            _logger.LogInformation("Şirket collection silindi. CompanyId: {CompanyId}", companyId);
         }
     }
 }

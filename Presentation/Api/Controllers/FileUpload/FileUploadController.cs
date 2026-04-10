@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>
-/// Dosya yükleme endpoint'leri (Google Drive entegrasyonu).
+/// Dosya yükleme endpoint'leri.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -28,12 +28,16 @@ public class FileUploadController : ControllerBase
     /// Tek dosya yükler.
     /// </summary>
     /// <param name="file">Yüklenecek dosya.</param>
-    /// <param name="folderId">Opsiyonel: Google Drive klasör ID'si.</param>
+    /// <param name="companyId">Dosyanın ait olduğu şirket ID'si.</param>
+    /// <param name="category">Yükleme kategorisi (General, Conversation, Profile, Document).</param>
+    /// <param name="subFolderId">Opsiyonel: Alt klasör ID'si (conversationId, userId vb.).</param>
     [HttpPost("upload")]
     [RequestSizeLimit(100_000_000)] // 100 MB
     public async Task<ActionResult<ApiResponse<FileUploadResult>>> UploadAsync(
         IFormFile file,
-        [FromQuery] string? folderId = null,
+        [FromQuery] Guid companyId,
+        [FromQuery] FileUploadCategory category = FileUploadCategory.General,
+        [FromQuery] Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         if (file == null || file.Length == 0)
@@ -46,7 +50,9 @@ public class FileUploadController : ControllerBase
             stream,
             file.FileName,
             file.ContentType,
-            folderId,
+            companyId,
+            category,
+            subFolderId,
             ct);
 
         if (!result.Success)
@@ -61,12 +67,16 @@ public class FileUploadController : ControllerBase
     /// Birden fazla dosya yükler.
     /// </summary>
     /// <param name="files">Yüklenecek dosyalar.</param>
-    /// <param name="folderId">Opsiyonel: Google Drive klasör ID'si.</param>
+    /// <param name="companyId">Dosyaların ait olduğu şirket ID'si.</param>
+    /// <param name="category">Yükleme kategorisi.</param>
+    /// <param name="subFolderId">Opsiyonel: Alt klasör ID'si.</param>
     [HttpPost("upload-multiple")]
     [RequestSizeLimit(500_000_000)] // 500 MB
     public async Task<ActionResult<ApiResponse<List<FileUploadResult>>>> UploadMultipleAsync(
         List<IFormFile> files,
-        [FromQuery] string? folderId = null,
+        [FromQuery] Guid companyId,
+        [FromQuery] FileUploadCategory category = FileUploadCategory.General,
+        [FromQuery] Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         if (files == null || files.Count == 0)
@@ -85,7 +95,9 @@ public class FileUploadController : ControllerBase
                 stream,
                 file.FileName,
                 file.ContentType,
-                folderId,
+                companyId,
+                category,
+                subFolderId,
                 ct);
 
             results.Add(result);
@@ -134,7 +146,9 @@ public class FileUploadController : ControllerBase
                 stream,
                 fileName,
                 contentType,
-                request.FolderId,
+                request.CompanyId,
+                request.Category,
+                request.SubFolderId,
                 ct);
 
             if (!result.Success)
@@ -153,7 +167,7 @@ public class FileUploadController : ControllerBase
     /// <summary>
     /// Dosya siler.
     /// </summary>
-    /// <param name="fileId">Google Drive dosya ID'si.</param>
+    /// <param name="fileId">Dosya ID'si.</param>
     [HttpPost("delete/{fileId}")]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(string fileId, CancellationToken ct = default)
     {
@@ -175,25 +189,26 @@ public class FileUploadController : ControllerBase
     }
 
     /// <summary>
-    /// Klasördeki dosya URL'lerini getirir.
+    /// Belirli bir klasör yolundaki dosya URL'lerini getirir.
     /// </summary>
-    /// <param name="folderId">Google Drive klasör ID'si.</param>
-    [HttpGet("folder/{folderId}/files")]
-    public async Task<ActionResult<ApiResponse<List<string>>>> GetFolderFilesAsync(string folderId, CancellationToken ct = default)
+    /// <param name="companyId">Şirket ID'si.</param>
+    /// <param name="category">Yükleme kategorisi.</param>
+    /// <param name="subFolderId">Opsiyonel: Alt klasör ID'si.</param>
+    [HttpGet("folder/files")]
+    public async Task<ActionResult<ApiResponse<List<string>>>> GetFolderFilesAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] FileUploadCategory category = FileUploadCategory.General,
+        [FromQuery] Guid? subFolderId = null,
+        CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(folderId))
-        {
-            return Ok(ApiResponse<List<string>>.Fail("Klasör ID'si gerekli.", 400));
-        }
-
         try
         {
-            var urls = await _fileUploadService.GetFileUrlsInFolderAsync(folderId, ct);
+            var urls = await _fileUploadService.GetFileUrlsInFolderAsync(companyId, category, subFolderId, ct);
             return Ok(ApiResponse<List<string>>.Success(urls));
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Klasör dosyaları getirme hatası: {FolderId}", folderId);
+            _logger.LogError(ex, "Klasör dosyaları getirme hatası: CompanyId={CompanyId}, Category={Category}", companyId, category);
             return Ok(ApiResponse<List<string>>.Fail($"Klasör dosyaları getirme hatası: {ex.Message}", 400));
         }
     }
@@ -208,7 +223,9 @@ public class FileUploadController : ControllerBase
 /// </summary>
 public record Base64UploadRequest(
     string Base64Data,
+    Guid CompanyId,
+    FileUploadCategory Category = FileUploadCategory.General,
+    Guid? SubFolderId = null,
     string? FileName = null,
-    string? ContentType = null,
-    string? FolderId = null
+    string? ContentType = null
 );

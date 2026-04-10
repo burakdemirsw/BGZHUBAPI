@@ -1,14 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.Repositories;
+using Application.Services;
 using Domain.Entities;
 using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services.Instagram;
 
@@ -40,17 +43,32 @@ public class InstagramService
     private readonly ISocialMediaAccountRepository _socialMediaAccountRepository;
     private readonly IUserSocialMediaAccountRepository _userSocialMediaAccountRepository;
     private readonly IUserSocialMediaAccountPropertyRepository _propertyRepository;
+    private readonly IUserIntegrationUserSocialMediaAccountRepository _userIntSmaRepository;
+    private readonly ICustomerRepository _customerRepository;
+    private readonly IWebhookService _webhookService;
+    private readonly IChatNotificationService _chatNotificationService;
+    private readonly ILogger<InstagramService> _logger;
 
     public InstagramService(
         HttpClient httpClient,
         ISocialMediaAccountRepository socialMediaAccountRepository,
         IUserSocialMediaAccountRepository userSocialMediaAccountRepository,
-        IUserSocialMediaAccountPropertyRepository propertyRepository)
+        IUserSocialMediaAccountPropertyRepository propertyRepository,
+        IUserIntegrationUserSocialMediaAccountRepository userIntSmaRepository,
+        ICustomerRepository customerRepository,
+        IWebhookService webhookService,
+        IChatNotificationService chatNotificationService,
+        ILogger<InstagramService> logger)
     {
         _httpClient = httpClient;
         _socialMediaAccountRepository = socialMediaAccountRepository;
         _userSocialMediaAccountRepository = userSocialMediaAccountRepository;
         _propertyRepository = propertyRepository;
+        _userIntSmaRepository = userIntSmaRepository;
+        _customerRepository = customerRepository;
+        _webhookService = webhookService;
+        _chatNotificationService = chatNotificationService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -348,6 +366,262 @@ public class InstagramService
         CreatedDate = now,
         UpdatedDate = now
     };
+
+    /// <summary>
+    /// Gelen Instagram/Facebook webhook payload'ını işler.
+    /// entry.id → FacebookPageId eşleşmesi ile hesabı bulur,
+    /// sender.id → müşteri eşleşmesi yapar (yoksa Graph API'den username çeker),
+    /// mesajları ProcessIncomingMessageAsync ile kaydeder ve SignalR bildirimi gönderir.
+    /// </summary>
+    public async Task ReceiveWebhookAsync(InstagramWebhookPayload payload, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+
+        if (payload.Entry is not { Count: > 0 })
+            return;
+
+        foreach (var entry in payload.Entry)
+        {
+            if (string.IsNullOrEmpty(entry.Id) || entry.Messaging is not { Count: > 0 })
+                continue;
+
+            // entry.Id (Facebook Page ID) ile eşleşen property'yi bul
+            var pageProperty = await _propertyRepository
+                .GetWhere(p => p.Key == nameof(SocialMediaAccountPropertyKey.InstagramBusinessAccountId)
+                            && p.Value == entry.Id
+                            && !p.IsBlocked, tracking: false)
+                .Include(p => p.UserSocialMediaAccount)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (pageProperty is null)
+            {
+                _logger.LogWarning("Webhook entry.id={EntryId} ile eşleşen FacebookPageId property bulunamadı.", entry.Id);
+                continue;
+            }
+
+            var userSmaId = pageProperty.UserSocialMediaAccountId;
+            var userSma = pageProperty.UserSocialMediaAccount;
+
+            // PageAccessToken'ı property'lerden al
+            var pageAccessToken = await _propertyRepository
+                .GetWhere(p => p.UserSocialMediaAccountId == userSmaId
+                            && p.Key == nameof(SocialMediaAccountPropertyKey.PageAccessToken)
+                            && !p.IsBlocked, tracking: false)
+                .Select(p => p.Value)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (string.IsNullOrEmpty(pageAccessToken))
+            {
+                _logger.LogWarning("UserSocialMediaAccountId={UserSmaId} için PageAccessToken bulunamadı.", userSmaId);
+                continue;
+            }
+
+            // UserIntegrationUserSocialMediaAccount kaydını bul
+            var userIntSma = await _userIntSmaRepository
+                .GetWhere(u => u.UserSocialMediaAccountId == userSmaId, tracking: false)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (userIntSma is null)
+            {
+                _logger.LogWarning("UserSocialMediaAccountId={UserSmaId} için UserIntegrationUserSocialMediaAccount bulunamadı.", userSmaId);
+                continue;
+            }
+
+            foreach (var messaging in entry.Messaging)
+            {
+                if (messaging.Sender is null || string.IsNullOrEmpty(messaging.Sender.Id))
+                    continue;
+
+                // Kendi sayfamızdan gelen echo mesajları atla
+                if (string.Equals(messaging.Sender.Id, entry.Id, StringComparison.Ordinal))
+                    continue;
+
+                var senderId = messaging.Sender.Id;
+
+                // Müşteri daha önce var mı kontrol et
+                var existingCustomer = await _customerRepository
+                    .GetWhere(c => c.PlatformAccountId == senderId
+                                && c.CompanyId == userSma.CompanyId
+                                && c.SocialMediaAccountId == userSma.SocialMediaAccountId,
+                              tracking: false)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                string platformUsername;
+                string platformName;
+
+                if (existingCustomer is not null)
+                {
+                    platformUsername = existingCustomer.PlatformUsername;
+                    platformName = existingCustomer.PlatformName;
+                }
+                else
+                {
+                    // Yeni müşteri - Graph API'den username ve name bilgisini çek
+                    (platformUsername, platformName) = await FetchSenderProfileAsync(
+                        senderId, pageAccessToken, cancellationToken);
+                }
+
+                // Mesaj listesini hazırla
+                var messages = new List<IncomingMessageItem>();
+                if (messaging.Message is not null && !string.IsNullOrEmpty(messaging.Message.Mid))
+                {
+                    var mid = messaging.Message.Mid;
+                    var attachments = messaging.Message.Attachments;
+
+                    if (attachments is { Count: > 0 })
+                    {
+                        for (var a = 0; a < attachments.Count; a++)
+                        {
+                            var att = attachments[a];
+                            var attType = att.Type?.ToLowerInvariant();
+                            var attUrl = att.Payload?.Url;
+
+                            // İlk attachment'a metin eklenir, diğerlerine eklenmez
+                            var text = a == 0 ? messaging.Message.Text : null;
+                            // Birden fazla attachment varsa mid'e suffix ekle
+                            var platformMsgId = attachments.Count > 1 ? $"{mid}_{a}" : mid;
+
+                            var isStory = string.Equals(attType, "story_mention", StringComparison.Ordinal);
+
+                            messages.Add(new IncomingMessageItem(
+                                PlatformMessageId: platformMsgId,
+                                MessageText: text,
+                                FileUrl: isStory ? null : attUrl,
+                                FileType: attType,
+                                StoryUrl: isStory ? attUrl : null));
+                        }
+                    }
+                    else
+                    {
+                        // Sadece metin mesajı
+                        messages.Add(new IncomingMessageItem(
+                            PlatformMessageId: mid,
+                            MessageText: messaging.Message.Text,
+                            FileUrl: null,
+                            FileType: null,
+                            StoryUrl: null));
+                    }
+                }
+
+                if (messages.Count == 0)
+                    continue;
+
+                // ProcessIncomingMessageAsync ile Customer, Conversation, Message oluştur
+                var result = await _webhookService.ProcessIncomingMessageAsync(new IncomingMessageRequest(
+                    UserIntegrationUserSocialMediaAccountId: userIntSma.Id,
+                    SocialMediaAccountId: userSma.SocialMediaAccountId,
+                    CompanyId: userSma.CompanyId,
+                    CustomerPlatformAccountId: senderId,
+                    CustomerPlatformUsername: platformUsername,
+                    CustomerPlatformName: platformName,
+                    FirstName: null,
+                    LastName: null,
+                    Description: null,
+                    LangCode: "tr",
+                    Messages: messages,
+                    Contacts: null,
+                    Address: null,
+                    UserId: userSma.UserId
+                ));
+
+                // Yeni conversation ise ÖNCE conversation bildirimi gönder
+                // (client bu bildirimi alıp conv grubuna katılabilsin)
+                if (result.IsNewConversation)
+                {
+                    try
+                    {
+                        await _chatNotificationService.NotifyNewConversationAsync(
+                            userIntSma.Id,
+                            new NewConversationNotification(
+                                result.ConversationId,
+                                userIntSma.Id,
+                                platformName,
+                                platformUsername,
+                                result.CreatedDate));
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "NewConversation bildirimi gönderilemedi. ConversationId={ConversationId}", result.ConversationId);
+                    }
+                }
+
+                // SignalR ile mesaj bildirimi gönder
+                for (var i = 0; i < result.MessageIds.Count; i++)
+                {
+                    var messageId = result.MessageIds[i];
+                    var msgItem = messages[i];
+
+                    var notification = new ChatMessageNotification(
+                        messageId,
+                        result.ConversationId,
+                        msgItem.MessageText,
+                        msgItem.FileUrl,
+                        "customer",
+                        false,
+                        result.CreatedDate);
+
+                    try
+                    {
+                        // Yeni conversation: client henüz conv grubuna katılmamış olabilir,
+                        // user grubuna doğrudan gönder
+                        if (result.IsNewConversation)
+                        {
+                            await _chatNotificationService.NotifyUserAsync(
+                                userSma.UserId,
+                                "NewMessage",
+                                notification);
+                        }
+                        else
+                        {
+                            await _chatNotificationService.NotifyNewMessageAsync(
+                                result.ConversationId,
+                                notification);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Mesaj bildirimi gönderilemedi. MessageId={MessageId}, ConversationId={ConversationId}", messageId, result.ConversationId);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Graph API'den sender profil bilgilerini (username, name) çeker.
+    /// Hata durumunda sender ID'yi fallback olarak kullanır.
+    /// </summary>
+    private async Task<(string Username, string Name)> FetchSenderProfileAsync(
+        string senderId,
+        string pageAccessToken,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var url = $"{GraphApiBaseUrl}/{Uri.EscapeDataString(senderId)}"
+                    + $"?fields=name,username"
+                    + $"&access_token={Uri.EscapeDataString(pageAccessToken)}";
+
+            var profile = await GraphApiGetAsync(url, cancellationToken);
+
+            var username = profile.TryGetProperty("username", out var usernameProp)
+                           && usernameProp.ValueKind == JsonValueKind.String
+                ? usernameProp.GetString() ?? senderId
+                : senderId;
+
+            var name = profile.TryGetProperty("name", out var nameProp)
+                       && nameProp.ValueKind == JsonValueKind.String
+                ? nameProp.GetString() ?? username
+                : username;
+
+            return (username, name);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "Sender profili alınamadı. SenderId={SenderId}", senderId);
+            return (senderId, senderId);
+        }
+    }
 
     /// <summary>
     /// JsonElement'ten string property'si okur; yoksa boş string döner.

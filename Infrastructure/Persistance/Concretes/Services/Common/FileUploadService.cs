@@ -49,7 +49,9 @@ public sealed class FileUploadService : IFileUploadService
         Stream stream,
         string fileName,
         string contentType,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -58,7 +60,8 @@ public sealed class FileUploadService : IFileUploadService
         try
         {
             var cloudinary = await CreateCloudinaryClientAsync();
-            var publicId = $"{folderId ?? "uploads"}/{Path.GetFileNameWithoutExtension(fileName)}_{Guid.NewGuid():N}";
+            var folder = FileUploadPathBuilder.BuildFolderPath(companyId, category, subFolderId);
+            var publicId = $"{folder}/{Path.GetFileNameWithoutExtension(fileName)}_{Guid.NewGuid():N}";
 
             ImageUploadResult? imageResult = null;
             VideoUploadResult? videoResult = null;
@@ -71,7 +74,7 @@ public sealed class FileUploadService : IFileUploadService
                 {
                     File = new FileDescription(fileName, stream),
                     PublicId = publicId,
-                    Folder = folderId ?? "uploads"
+                    Folder = folder
                 };
                 imageResult = await cloudinary.UploadAsync(uploadParams, ct);
             }
@@ -81,7 +84,7 @@ public sealed class FileUploadService : IFileUploadService
                 {
                     File = new FileDescription(fileName, stream),
                     PublicId = publicId,
-                    Folder = folderId ?? "uploads"
+                    Folder = folder
                 };
                 videoResult = await cloudinary.UploadAsync(uploadParams, ct);
             }
@@ -91,7 +94,7 @@ public sealed class FileUploadService : IFileUploadService
                 {
                     File = new FileDescription(fileName, stream),
                     PublicId = publicId,
-                    Folder = folderId ?? "uploads"
+                    Folder = folder
                 };
                 rawResult = await cloudinary.UploadLargeRawAsync(uploadParams);
             }
@@ -137,7 +140,9 @@ public sealed class FileUploadService : IFileUploadService
     /// <inheritdoc />
     public async Task<List<FileUploadResult>> UploadFilesAsync(
         List<FileUploadRequest> files,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(files);
@@ -147,7 +152,7 @@ public sealed class FileUploadService : IFileUploadService
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
-            var result = await UploadFileAsync(file.Stream, file.FileName, file.ContentType, folderId, ct);
+            var result = await UploadFileAsync(file.Stream, file.FileName, file.ContentType, companyId, category, subFolderId, ct);
             results.Add(result);
         }
 
@@ -160,7 +165,9 @@ public sealed class FileUploadService : IFileUploadService
     /// <inheritdoc />
     public async Task<FileUploadResult> UploadFileFromPathAsync(
         string filePath,
-        string? folderId = null,
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -176,7 +183,7 @@ public sealed class FileUploadService : IFileUploadService
             var contentType = GetContentType(fileName);
 
             await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
-            return await UploadFileAsync(stream, fileName, contentType, folderId, ct);
+            return await UploadFileAsync(stream, fileName, contentType, companyId, category, subFolderId, ct);
         }
         catch (Exception ex)
         {
@@ -204,13 +211,17 @@ public sealed class FileUploadService : IFileUploadService
     }
 
     /// <inheritdoc />
-    public async Task<List<string>> GetFileUrlsInFolderAsync(string folderId, CancellationToken ct = default)
+    public async Task<List<string>> GetFileUrlsInFolderAsync(
+        Guid companyId,
+        FileUploadCategory category = FileUploadCategory.General,
+        Guid? subFolderId = null,
+        CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folderId);
+        var folderPath = FileUploadPathBuilder.BuildFolderPath(companyId, category, subFolderId);
 
         var cloudinary = await CreateCloudinaryClientAsync();
         var result = await cloudinary.Search()
-            .Expression($"folder:{folderId}")
+            .Expression($"folder:{folderPath}")
             .MaxResults(100)
             .ExecuteAsync();
 

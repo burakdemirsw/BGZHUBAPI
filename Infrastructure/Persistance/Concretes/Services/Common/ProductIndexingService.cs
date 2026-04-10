@@ -65,7 +65,8 @@ namespace Persistance.Concretes.Services
                 var embedding = await _embeddingService.GenerateEmbeddingFromUrlAsync(product.ImageUrl, ct);
 
                 // 2. Qdrant'a kaydet
-                var pointId = await _vectorSearchService.UpsertEmbeddingAsync(productId, embedding, ct);
+                var companyId = product.CompanyId ?? Guid.Empty;
+                var pointId = await _vectorSearchService.UpsertEmbeddingAsync(companyId, productId, embedding, ct);
 
                 // 3. DB'ye embedding kaydı ekle/güncelle
                 var existingEmbedding = await _embeddingRepo
@@ -123,9 +124,6 @@ namespace Persistance.Concretes.Services
 
             _logger.LogInformation("Batch indexleme başladı. Ürün sayısı: {Count}", ids.Count);
 
-            // Collection'ın var olduğundan emin ol
-            await _vectorSearchService.EnsureCollectionExistsAsync(ct);
-
             // Ürünleri ve URL'lerini al
             var products = await _productRepo
                 .GetWhere(p => ids.Contains(p.Id) && !string.IsNullOrEmpty(p.ImageUrl), tracking: false)
@@ -166,8 +164,9 @@ namespace Persistance.Concretes.Services
                     {
                         ct.ThrowIfCancellationRequested();
 
-                        // Qdrant'a kaydet
-                        var pointId = await _vectorSearchService.UpsertEmbeddingAsync(product.Id, embedding, ct);
+                        // Qdrant'a kaydet (companyId bazlı collection)
+                        var companyId = product.CompanyId ?? Guid.Empty;
+                        var pointId = await _vectorSearchService.UpsertEmbeddingAsync(companyId, product.Id, embedding, ct);
 
                         // DB'ye embedding kaydı ekle
                         var existingEmbedding = await _embeddingRepo
@@ -244,9 +243,6 @@ namespace Persistance.Concretes.Services
                 return new IndexingResultResponse(0, 0, 0, []);
             }
 
-            // Collection'ın var olduğundan emin ol
-            await _vectorSearchService.EnsureCollectionExistsAsync(ct);
-
             var totalErrors = new List<string>();
             int totalSuccess = 0;
 
@@ -277,12 +273,15 @@ namespace Persistance.Concretes.Services
         {
             ct.ThrowIfCancellationRequested();
 
-            // Qdrant'tan sil
-            await _vectorSearchService.DeleteEmbeddingAsync(productId, ct);
-
-            // DB'den sil
+            // CompanyId'yi embedding kaydından al
             var embedding = await _embeddingRepo
                 .GetSingleAsync(e => e.ProductId == productId, tracking: true);
+
+            // Qdrant'tan sil
+            if (embedding is not null)
+            {
+                await _vectorSearchService.DeleteEmbeddingAsync(embedding.CompanyId, productId, ct);
+            }
 
             if (embedding != null)
             {
@@ -352,12 +351,11 @@ namespace Persistance.Concretes.Services
                 await _productRepo.SaveChangesAsync();
             }
 
-            // 4. Qdrant collection'ını sil ve yeniden oluştur
+            // 4. Qdrant collection'ını sil ve yeniden oluştur (companyId bazlı)
             bool collectionDeleted = false;
             if (!integrationId.HasValue)
             {
-                await _vectorSearchService.DeleteCollectionAsync(ct);
-                await _vectorSearchService.EnsureCollectionExistsAsync(ct);
+                await _vectorSearchService.DeleteCollectionAsync(companyId, ct);
                 collectionDeleted = true;
             }
             else
@@ -365,7 +363,7 @@ namespace Persistance.Concretes.Services
                 // Belirli integration için sadece ilgili vektörleri sil
                 foreach (var productId in productIds)
                 {
-                    await _vectorSearchService.DeleteEmbeddingAsync(productId, ct);
+                    await _vectorSearchService.DeleteEmbeddingAsync(companyId, productId, ct);
                 }
             }
 

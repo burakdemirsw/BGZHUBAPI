@@ -30,6 +30,11 @@ namespace Application.Services
         Task UpdateIntegrationUserAsync(Guid id, UpdateIntegrationUserRequest request);
         Task DeleteIntegrationUserAsync(Guid id);
 
+        /// <summary>
+        /// IntegrationUser ve ilişkili IntegrationProperties ile UserIntegrationUserSocialMediaAccounts kayıtlarını toplu siler.
+        /// </summary>
+        Task DeleteIntegrationUserWithRelationsAsync(DeleteIntegrationUserWithRelationsRequest request);
+
         // ApplicationProperty
         Task<List<IntegrationPropertyResponse>> GetAllIntegrationPropertiesAsync();
         Task<PagedResult<IntegrationPropertyResponse>> GetIntegrationPropertiesPagedAsync(PaginationRequest request);

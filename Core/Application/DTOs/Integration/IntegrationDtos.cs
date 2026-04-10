@@ -79,6 +79,10 @@ public record UpdateIntegrationUserRequest(
     Guid? CompanyId,
     bool IsBlocked);
 
+public record DeleteIntegrationUserWithRelationsRequest(
+    Guid Id,
+    Guid CompanyId);
+
 /// <summary>
 /// CompanyId'ye göre IntegrationUser özet bilgisi - Integration bilgileri dahil.
 /// </summary>

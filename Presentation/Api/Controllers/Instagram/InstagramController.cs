@@ -82,19 +82,42 @@ public class InstagramController : ControllerBase
     }
 
     /// <summary>
-    /// Meta/Instagram webhook (POST) - Gelen mesajları işler.
+    /// Meta/Instagram webhook (POST) - Gelen mesajları işler. (fire and forget ile istek atılıyor bu alana*)
     /// </summary>
     [HttpPost("webhook")]
     [AllowAnonymous]
-    public async Task<ActionResult<ApiResponse<object>>> ReceiveWebhookAsync([FromBody] JsonElement payload)
+    public async Task<ActionResult<ApiResponse<object>>> ReceiveWebhookAsync(
+        [FromBody] JsonElement payload)
     {
         var rawJson = payload.GetRawText();
 
         await _logService.LogInfoAsync(
             rawJson,
-            "InstagramWebhook",
+            "*InstagramWebhook",
             "api/instagram/webhook",
             "POST");
+
+        try
+        {
+            var webhookPayload = JsonSerializer.Deserialize<InstagramWebhookPayload>(rawJson);
+
+            if (webhookPayload?.Entry is { Count: > 0 })
+            {
+                await _instagramService.ReceiveWebhookAsync(webhookPayload, CancellationToken.None);
+            }
+        }
+        catch (Exception ex)
+        {
+            await _logService.LogErrorAsync(
+                ex.Message,
+                ex.StackTrace ?? string.Empty,
+                "InstagramWebhook",
+                "api/instagram/webhook",
+                "POST",
+                queryString: string.Empty,
+                statusCode: 500,
+                userIp: string.Empty);
+        }
 
         return Ok(ApiResponse<object>.Success(new { Status = "received" }));
     }
@@ -125,56 +148,5 @@ public record ConnectInstagramResponse(
     DateTime CreatedDate);
 
 // ══════════════════════════════════════════════════════════════════════════════
-// INSTAGRAM WEBHOOK PAYLOAD DTOs
+// INSTAGRAM WEBHOOK PAYLOAD DTOs → Infrastructure\Persistance\Concretes\Services\Instagram\InstagramWebhookModels.cs
 // ══════════════════════════════════════════════════════════════════════════════
-
-public class InstagramWebhookPayload
-{
-    [JsonPropertyName("object")]
-    public string? Object { get; set; }
-
-    [JsonPropertyName("entry")]
-    public List<InstagramWebhookEntry>? Entry { get; set; }
-}
-
-public class InstagramWebhookEntry
-{
-    [JsonPropertyName("id")]
-    public string? Id { get; set; }
-
-    [JsonPropertyName("time")]
-    public long Time { get; set; }
-
-    [JsonPropertyName("messaging")]
-    public List<InstagramWebhookMessaging>? Messaging { get; set; }
-}
-
-public class InstagramWebhookMessaging
-{
-    [JsonPropertyName("sender")]
-    public InstagramWebhookParticipant? Sender { get; set; }
-
-    [JsonPropertyName("recipient")]
-    public InstagramWebhookParticipant? Recipient { get; set; }
-
-    [JsonPropertyName("timestamp")]
-    public long Timestamp { get; set; }
-
-    [JsonPropertyName("message")]
-    public InstagramWebhookMessage? Message { get; set; }
-}
-
-public class InstagramWebhookParticipant
-{
-    [JsonPropertyName("id")]
-    public string? Id { get; set; }
-}
-
-public class InstagramWebhookMessage
-{
-    [JsonPropertyName("mid")]
-    public string? Mid { get; set; }
-
-    [JsonPropertyName("text")]
-    public string? Text { get; set; }
-}

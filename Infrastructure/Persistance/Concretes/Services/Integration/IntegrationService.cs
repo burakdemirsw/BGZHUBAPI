@@ -326,6 +326,27 @@ namespace Persistance.Concretes.Services
             }
         }
 
+        public async Task DeleteIntegrationUserWithRelationsAsync(DeleteIntegrationUserWithRelationsRequest request)
+        {
+            var integrationUser = await _integrationUserRepository
+                .GetWhere(u => u.Id == request.Id && u.CompanyId == request.CompanyId)
+                .Include(u => u.IntegrationProperties)
+                .Include(u => u.UserIntegrationUserSocialMediaAccounts)
+                .FirstOrDefaultAsync();
+
+            if (integrationUser is null)
+                throw AppErrors.ApplicationUserNotFound;
+
+            if (integrationUser.UserIntegrationUserSocialMediaAccounts?.Count > 0)
+                _userIntegrationUserSocialMediaAccountRepository.RemoveRange(integrationUser.UserIntegrationUserSocialMediaAccounts);
+
+            if (integrationUser.IntegrationProperties?.Count > 0)
+                _integrationPropertyRepository.RemoveRange(integrationUser.IntegrationProperties);
+
+            _integrationUserRepository.Remove(integrationUser);
+            await _integrationUserRepository.SaveChangesAsync();
+        }
+
         // ══════════════════════════════════════
         //  APPLICATION PROPERTY
         // ══════════════════════════════════════

@@ -32,5 +32,15 @@ namespace Application.Services
         Task<UserSocialMediaAccountResponse> CreateUserAccountAsync(CreateUserSocialMediaAccountRequest request);
         Task UpdateUserAccountAsync(Guid id, UpdateUserSocialMediaAccountRequest request);
         Task DeleteUserAccountAsync(Guid id);
+
+        /// <summary>
+        /// UserSocialMediaAccount ve ilişkili Properties ile IntegrationUserSocialMediaAccounts kayıtlarını toplu siler.
+        /// </summary>
+        Task DeleteUserAccountWithRelationsAsync(DeleteUserSocialMediaAccountWithRelationsRequest request);
+
+        // Company bazlı sorgular
+        Task<List<SocialMediaAccountResponse>> GetAccountsByCompanyIdAsync(Guid companyId);
+        Task<List<UserSocialMediaAccountResponse>> GetUserAccountsByCompanyIdAsync(Guid companyId);
+        Task<List<SocialMediaAccountPropertyResponse>> GetPropertiesByCompanyIdAsync(Guid companyId);
     }
 }

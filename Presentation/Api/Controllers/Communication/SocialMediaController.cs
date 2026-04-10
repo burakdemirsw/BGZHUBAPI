@@ -163,4 +163,41 @@ public class SocialMediaController : ControllerBase
         await _socialMediaService.DeleteUserAccountAsync(id);
         return Ok(ApiResponse<object>.NoContent("User social media account başarıyla silindi."));
     }
+
+    /// <summary>
+    /// UserSocialMediaAccount ve ilişkili Properties ile IntegrationUserSocialMediaAccounts kayıtlarını toplu siler.
+    /// </summary>
+    [HttpPost("user-accounts/delete-with-relations")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteUserAccountWithRelationsAsync([FromBody] DeleteUserSocialMediaAccountWithRelationsRequest request)
+    {
+        await _socialMediaService.DeleteUserAccountWithRelationsAsync(request);
+        return Ok(ApiResponse<object>.NoContent("User social media account ve ilişkili tüm kayıtlar başarıyla silindi."));
+    }
+
+    /// <summary>
+    /// CompanyId vererek o company'e ait SocialMediaAccounts, UserSocialMediaAccounts
+    /// ve UserSocialMediaAccountProperties verilerini getirir.
+    /// </summary>
+    [HttpGet("company/{companyId:guid}/all")]
+    public async Task<ActionResult<ApiResponse<CompanySocialMediaResponse>>> GetCompanySocialMediaAsync(Guid companyId)
+    {
+        var accounts = await _socialMediaService.GetAccountsByCompanyIdAsync(companyId);
+        var userAccounts = await _socialMediaService.GetUserAccountsByCompanyIdAsync(companyId);
+        var properties = await _socialMediaService.GetPropertiesByCompanyIdAsync(companyId);
+
+        var response = new CompanySocialMediaResponse(
+            Accounts: accounts,
+            UserAccounts: userAccounts,
+            Properties: properties);
+
+        return Ok(ApiResponse<CompanySocialMediaResponse>.Success(response, null));
+    }
 }
+
+/// <summary>
+/// Company'e bağlı sosyal medya özet verisi.
+/// </summary>
+public record CompanySocialMediaResponse(
+    List<SocialMediaAccountResponse> Accounts,
+    List<UserSocialMediaAccountResponse> UserAccounts,
+    List<SocialMediaAccountPropertyResponse> Properties);

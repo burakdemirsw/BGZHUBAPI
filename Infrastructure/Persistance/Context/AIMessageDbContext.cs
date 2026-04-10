@@ -133,6 +133,9 @@ namespace Persistance.Context
         // Qdrant Settings
         public DbSet<QdrantSetting> QdrantSettings { get; set; }
 
+        // Qdrant Collections (companyId bazlı collection takibi)
+        public DbSet<QdrantCollection> QdrantCollections { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -2654,6 +2657,47 @@ namespace Persistance.Context
                 entity.Property(e => e.IsBlocked).IsRequired();
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // QDRANT COLLECTION CONFIGURATION (CompanyId bazlı collection takibi)
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<QdrantCollection>(entity =>
+            {
+                entity.ToTable("QdrantCollections");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.CollectionName).IsRequired().HasMaxLength(300);
+                entity.Property(e => e.CollectionType).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.EmbeddingDimension).IsRequired().HasDefaultValue(512);
+                entity.Property(e => e.PointCount).IsRequired().HasDefaultValue(0L);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.IsBlocked).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.QdrantCollections)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Bir şirketin aynı tipte sadece bir collection'ı olabilir
+                entity.HasIndex(e => new { e.CompanyId, e.CollectionType })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_QdrantCollections_CompanyId_CollectionType");
+
+                // CollectionName Qdrant'ta unique olmalı
+                entity.HasIndex(e => e.CollectionName)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_QdrantCollections_CollectionName");
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("idx_QdrantCollections_CompanyId");
+
+                entity.HasIndex(e => e.IsActive)
+                    .HasDatabaseName("idx_QdrantCollections_IsActive");
             });
 
             base.OnModelCreating(modelBuilder);
