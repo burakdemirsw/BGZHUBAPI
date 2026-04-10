@@ -504,7 +504,7 @@ public class TrendyolService : ITrendyolService
 
         // Trendyol'daki toplam ürün sayısını öğrenmek için ilk sayfayı çek
         var firstPage = await FilterProductsAsync(new TrendyolFilterProductsRequest(
-            request.IntegrationUserId, request.CompanyId, Page: 0, Size: 1));
+            request.IntegrationUserId, request.CompanyId, Page: 0, Size: 1,Archived:false,Blacklisted:false,OnSale:true));
 
         int totalInTrendyol = (int)firstPage.TotalElements;
 
@@ -754,7 +754,7 @@ public class TrendyolService : ITrendyolService
                 UserIntegrationUserSocialMediaAccountId = userIntSma.Id,
                 CustomerId = customer.Id,
                 CompanyId = request.CompanyId,
-                ConversationTypeId = ConversationTypeDefaults.SocialMedia,
+                ConversationTypeId = ConversationTypeDefaults.Trendyol,
                 IsFavorite = false,
                 IsBlocked = false,
                 IsArchived = false,
