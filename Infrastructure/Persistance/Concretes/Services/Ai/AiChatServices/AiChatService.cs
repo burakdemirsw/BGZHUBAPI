@@ -5,6 +5,7 @@ using Application.DTOs.CustomerContact;
 using Application.DTOs.CustomerDescription;
 using Application.DTOs.IntegrationCustomer;
 using Application.DTOs.Message;
+using Application.DTOs.Trendyol;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -62,6 +63,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         private readonly IPromptAiAssistantRepository _promptAiAssistantRepository;
         private readonly IAiKnowledgeRepository _aiKnowledgeRepository;
         private readonly ISubscriptionRepository _subscriptionRepository;
+        private readonly ITrendyolService _trendyolService;
 
         private const int MaxChatHistory = 100000;
         private const int MaxToolCalls = 5;
@@ -113,7 +115,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             ITicimaxProductService ticimaxProductService,
             IPromptAiAssistantRepository promptAiAssistantRepository,
             IAiKnowledgeRepository aiKnowledgeRepository,
-            ISubscriptionRepository subscriptionRepository
+            ISubscriptionRepository subscriptionRepository,
+            ITrendyolService trendyolService
             )
         {
             _promptRepository = promptRepository;
@@ -148,6 +151,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _promptAiAssistantRepository = promptAiAssistantRepository;
             _aiKnowledgeRepository = aiKnowledgeRepository;
             _subscriptionRepository = subscriptionRepository;
+            _trendyolService = trendyolService;
         }
 
         /// <summary>
@@ -587,6 +591,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     AiToolDefinitions.AddConversationNote => await HandleAddConversationNoteAsync(toolCall, companyId, conversationId, userId, customerId),
                     AiToolDefinitions.PreviewOrder => await HandlePreviewOrderAsync(toolCall, companyId, customerId, integrationUserId),
                     AiToolDefinitions.EscalateToHuman => await HandleEscalateToHumanAsync(toolCall, conversationId, companyId, userId),
+                    AiToolDefinitions.TrendyolProductSearch => await HandleTrendyolProductSearchAsync(toolCall, companyId, integrationUserId),
                     _ => JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolName}" })
                 };
             }
@@ -628,6 +633,95 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
                 DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
             });
+        }
+
+        /// <summary>
+        /// Trendyol ürün araması - ProductMainId, Barcode, StockCode veya Name ile filtreler.
+        /// TrendyolService.FilterProductsAsync kullanarak Trendyol API'üzerinden arama yapar.
+        /// </summary>
+        private async Task<string> HandleTrendyolProductSearchAsync(OpenAiToolCall toolCall, Guid companyId, Guid integrationUserId)
+        {
+            var args = JsonSerializer.Deserialize<TrendyolProductSearchToolArgs>(
+                toolCall.Function?.Arguments ?? "{}", JsonOptions);
+
+            if (args is null)
+                return JsonSerializer.Serialize(new TrendyolProductSearchToolResult(false, "Parametreler okunamadı.", null, null), JsonOptions);
+
+            if (string.IsNullOrWhiteSpace(args.ProductMainId)
+                && string.IsNullOrWhiteSpace(args.Barcode)
+                && string.IsNullOrWhiteSpace(args.StockCode)
+                && string.IsNullOrWhiteSpace(args.Name))
+            {
+                return JsonSerializer.Serialize(
+                    new TrendyolProductSearchToolResult(false, "En az bir arama kriteri (product_main_id, barcode, stock_code veya name) gereklidir.", null, null),
+                    JsonOptions);
+            }
+
+            var maxResults = args.MaxResults is > 0 and <= 50 ? args.MaxResults.Value : 10;
+
+            var filterRequest = new TrendyolFilterProductsRequest(
+                IntegrationUserId: integrationUserId,
+                CompanyId: companyId,
+                ProductMainId: args.ProductMainId,
+                Barcode: args.Barcode,
+                StockCode: args.StockCode,
+                Size: maxResults);
+
+            var pagedResponse = await _trendyolService.FilterProductsAsync(filterRequest);
+
+            if (pagedResponse.Content is not { Count: > 0 })
+            {
+                _logger.LogInformation(
+                    "Trendyol ürün araması sonuç bulunamadı: ProductMainId={ProductMainId}, Barcode={Barcode}, StockCode={StockCode}, Name={Name}",
+                    args.ProductMainId, args.Barcode, args.StockCode, args.Name);
+
+                return JsonSerializer.Serialize(
+                    new TrendyolProductSearchToolResult(true, null, null, "Ürün bulunamadı."),
+                    JsonOptions);
+            }
+
+            var products = pagedResponse.Content.AsEnumerable();
+
+            // Name parametresi varsa client-side filtreleme yap (Trendyol API name filtresi desteklemiyor)
+            if (!string.IsNullOrWhiteSpace(args.Name))
+            {
+                var nameTerm = args.Name.ToLowerInvariant();
+                products = products.Where(p => p.Title is not null && p.Title.ToLowerInvariant().Contains(nameTerm));
+            }
+
+            var resultItems = products
+                .Take(maxResults)
+                .Select(p => new TrendyolProductSearchResultItem(
+                    ProductMainId: p.ProductMainId,
+                    ProductCode: p.ProductCode,
+                    Title: p.Title,
+                    Barcode: p.Barcode,
+                    StockCode: p.StockCode,
+                    Brand: p.Brand,
+                    CategoryName: p.CategoryName,
+                    Color: p.Color,
+                    Size: p.Size,
+                    ListPrice: p.ListPrice,
+                    SalePrice: p.SalePrice,
+                    Quantity: p.Quantity,
+                    VatRate: p.VatRate,
+                    Onsale: p.Onsale,
+                    ImageUrl: p.Images?.FirstOrDefault()?.Url,
+                    ProductUrl: p.ProductUrl,
+                    AdditionalImages: p.Images?.Skip(1).Select(i => i.Url!).Where(u => u is not null).ToList()))
+                .ToList();
+
+            _logger.LogInformation(
+                "Trendyol ürün araması tamamlandı: ProductMainId={ProductMainId}, Barcode={Barcode}, StockCode={StockCode}, Name={Name}, Sonuç={Count}",
+                args.ProductMainId, args.Barcode, args.StockCode, args.Name, resultItems.Count);
+
+            return JsonSerializer.Serialize(
+                new TrendyolProductSearchToolResult(
+                    true,
+                    null,
+                    resultItems,
+                    resultItems.Count == 0 ? "Ürün bulunamadı." : null),
+                JsonOptions);
         }
 
         private async Task<string> HandleRecommendSimilarProductsAsync(OpenAiToolCall toolCall, Guid companyId, Guid integrationUserId)

@@ -242,3 +242,15 @@ public sealed class PreviewOrderItem
     public decimal? DiscountRate { get; set; }
     public decimal? TaxRate { get; set; }
 }
+
+/// <summary>
+/// trendyol_search_products tool argümanları.
+/// </summary>
+public sealed class TrendyolProductSearchToolArgs
+{
+    public string? ProductMainId { get; set; }
+    public string? Barcode { get; set; }
+    public string? StockCode { get; set; }
+    public string? Name { get; set; }
+    public int? MaxResults { get; set; }
+}

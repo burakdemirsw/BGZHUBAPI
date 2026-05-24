@@ -188,3 +188,38 @@ public record SimilarProductsToolResult(
 public record ScoredProductItem(
     ProductSearchItem Product,
     float Similarity);
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TRENDYOL TOOL RESULTS - Trendyol entegrasyon tool sonuç modelleri
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Trendyol ürün arama sonucunda dönen tek ürün bilgisi.
+/// </summary>
+public record TrendyolProductSearchResultItem(
+    string? ProductMainId,
+    long ProductCode,
+    string? Title,
+    string? Barcode,
+    string? StockCode,
+    string? Brand,
+    string? CategoryName,
+    string? Color,
+    string? Size,
+    double ListPrice,
+    double SalePrice,
+    int Quantity,
+    int VatRate,
+    bool Onsale,
+    string? ImageUrl,
+    string? ProductUrl,
+    List<string>? AdditionalImages);
+
+/// <summary>
+/// Trendyol ürün arama tool sonucu.
+/// </summary>
+public record TrendyolProductSearchToolResult(
+    bool Success,
+    string? Error,
+    List<TrendyolProductSearchResultItem>? Products,
+    string? Message);

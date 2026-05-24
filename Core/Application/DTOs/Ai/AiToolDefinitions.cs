@@ -33,6 +33,7 @@ public static class AiToolDefinitions
     public const string EscalateToHuman = "escalate_to_human";
     public const string UpdateCustomerDescription = "update_customer_description";
     public const string PreviewOrder = "preview_order";
+    public const string TrendyolProductSearch = "trendyol_search_products";
 
     // ══════════════════════════════════════════════════════════════════════════════
     // INTEGRATION CONSTANTS
@@ -69,13 +70,28 @@ public static class AiToolDefinitions
         PreviewOrder
     ];
 
+    /// <summary>
+    /// Trendyol entegrasyonuna özel tool isimleri.
+    /// </summary>
+    private static readonly HashSet<string> TrendyolOnlyTools =
+    [
+        TrendyolProductSearch,
+        AddCustomerName,
+        AddCustomerAddress,
+        GetCustomer,
+        AddConversationNote,
+        AddCustomerContact,
+        EscalateToHuman,
+        UpdateCustomerDescription
+    ];
+
     // ══════════════════════════════════════════════════════════════════════════════
     // TOOL DEFINITIONS
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
     /// Integration tipine göre uygun tool tanımlarını döner.
-    /// Ticimax: tüm toollar aktif. Diğer entegrasyonlar: Ticimax'e özel toollar hariç.
+    /// Ticimax: Ticimax toolları, Trendyol: Trendyol toolları.
     /// integrationDescription null ise yalnızca ortak toollar döner.
     /// </summary>
     public static List<OpenAiTool> GetByIntegration(string? integrationDescription)
@@ -83,9 +99,12 @@ public static class AiToolDefinitions
         var all = GetAll();
 
         if (string.Equals(integrationDescription, IntegrationTicimax, StringComparison.OrdinalIgnoreCase))
-            return all;
+            return all.Where(t => !TrendyolOnlyTools.Contains(t.Name!)).ToList();
 
-        return all.Where(t => !TicimaxOnlyTools.Contains(t.Name!)).ToList();
+        if (string.Equals(integrationDescription, IntegrationTrendyol, StringComparison.OrdinalIgnoreCase))
+            return all.Where(t => !TicimaxOnlyTools.Contains(t.Name!)).ToList();
+
+        return all.Where(t => !TicimaxOnlyTools.Contains(t.Name!) && !TrendyolOnlyTools.Contains(t.Name!)).ToList();
     }
 
     /// <summary>
@@ -490,6 +509,45 @@ public static class AiToolDefinitions
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
                         ["reason"] = new OpenAiPropertyDefinition { Type = "string", Description = "Escalation reason (optional). Explains why the conversation is being transferred to a human." }
+                    },
+                    Required = []
+                }
+            },
+            new OpenAiTool
+            {
+                Type = "function",
+                Name = TrendyolProductSearch,
+                Description = "Searches Trendyol marketplace products. Filters by ProductMainId (exact match), Barcode, StockCode, or product name (partial match in Title). ProductMainId groups all variants (color/size) of the same product. At least one search criterion is required. Returns product details including price, stock, images, and variant info.",
+                Parameters = new OpenAiFunctionParameters
+                {
+                    Type = "object",
+                    Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                    {
+                        ["product_main_id"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Trendyol ProductMainId - groups all variants (sizes, colors) of the same product. Exact match. Use this to find all variants of a product."
+                        },
+                        ["barcode"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Product barcode (EAN/UPC). Exact match. Identifies a single variant."
+                        },
+                        ["stock_code"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Seller's stock code. Exact match."
+                        },
+                        ["name"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Product name/title to search. Partial match on Trendyol product title. E.g. 'siyah elbise', 'oversize gömlek'."
+                        },
+                        ["max_results"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "integer",
+                            Description = "Maximum number of products to return (default: 10, max: 50)."
+                        }
                     },
                     Required = []
                 }

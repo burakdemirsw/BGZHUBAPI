@@ -31,7 +31,7 @@ public class TrendyolService : ITrendyolService
     };
 
     private const string TrendyolApiBase = "https://apigw.trendyol.com/integration";
-    private const string TrendyolPlatformName = "user";
+    private const string TrendyolPlatformName = "Trendyol";
 
     private readonly IIntegrationPropertyRepository _integrationPropertyRepository;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -538,7 +538,7 @@ public class TrendyolService : ITrendyolService
         int totalInDb = await dbQuery.CountAsync();
 
         // DB'deki barkodları al
-        var existingBarcodes = await dbQuery
+            var existingBarcodes = await dbQuery
             .Where(p => !string.IsNullOrEmpty(p.Barcode))
             .Select(p => p.Barcode!)
             .ToListAsync();
@@ -784,7 +784,7 @@ public class TrendyolService : ITrendyolService
                     PlatformMessageId = question.Id.ToString(),
                     MessageContent = messageContent + "\n Ürün Adı : "+ question.ProductName
                     + "\n Ürün Main Id :" + question.ProductMainId,
-                    Source = TrendyolPlatformName,
+                    Source = nameof(AiMessageSource.user),
                     IsRead = false,
                     File = question.ImageUrl,
                     CreatedDate = conversationNow,
