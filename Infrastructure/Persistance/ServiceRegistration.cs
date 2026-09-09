@@ -53,11 +53,12 @@ namespace Persistance
             services.AddMemoryCache();
             services.AddSingleton<ILocationCacheService, LocationCacheService>();
 
+            services.AddHttpClient();
+            services.AddScoped<IAwsS3SettingRepository, AwsS3SettingRepository>();
             services.AddScoped<IMailSettingRepository, MailSettingRepository>();
             services.AddScoped<IMailSettingService, MailSettingService>();
             services.AddScoped<IEmailTemplateService, EmailTemplateService>();
             services.AddScoped<INetGsmSettingRepository, NetGsmSettingRepository>();
-            services.AddScoped<INetGsmSettingService, NetGsmSettingService>();
 
             services.AddScoped<ITeamRepository, TeamRepository>();
             services.AddScoped<ITeamInvitationRepository, TeamInvitationRepository>();
@@ -70,7 +71,6 @@ namespace Persistance
             services.AddScoped<IConversationTypeRepository, ConversationTypeRepository>();
             services.AddScoped<IConversationTypeService, ConversationTypeService>();
             services.AddScoped<ITaxOfficeRepository, TaxOfficeRepository>();
-            services.AddScoped<ITaxOfficeService, TaxOfficeService>();
             services.AddScoped<ITagRepository, TagRepository>();
             services.AddScoped<ITagService, TagService>();
             services.AddScoped<IConversationTagRepository, ConversationTagRepository>();
@@ -88,7 +88,6 @@ namespace Persistance
             services.AddScoped<IAiKnowledgeTypeRepository, AiKnowledgeTypeRepository>();
             services.AddScoped<IAiMessageRepository, AiMessageRepository>();
             services.AddScoped<IAiMessageService, AiMessageService>();
-            services.AddScoped<IAiService, AiService>();
             services.AddScoped<IAiModelRepository, AiModelRepository>();
             services.AddScoped<IAiModelService, AiModelService>();
             services.AddScoped<IAiProviderRepository, AiProviderRepository>();
@@ -115,7 +114,6 @@ namespace Persistance
             services.AddScoped<Application.Services.Nebim.INebimQueryService, Persistance.Concretes.Services.Nebim.NebimQueryService>();
 
             services.AddScoped<IPromptRepository, PromptRepository>();
-            services.AddScoped<IPromptService, PromptService>();
             services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();
             services.AddScoped<IPromptAiAssistantService, PromptAiAssistantService>();
             services.AddScoped<IPromptTypeRepository, PromptTypeRepository>();
@@ -149,12 +147,9 @@ namespace Persistance
             services.AddSingleton<IPresenceTracker, PresenceTracker>();
 
             services.AddScoped<IPlanRepository, PlanRepository>();
-            services.AddScoped<IPlanService, PlanService>();
             services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
             services.AddScoped<ISubscriptionPaymentRepository, SubscriptionPaymentRepository>();
             services.AddScoped<ISubscriptionUsageRepository, SubscriptionUsageRepository>();
-            services.AddScoped<ISubscriptionService, SubscriptionService>();
-            services.AddScoped<IPlanValidationService, PlanValidationService>();
 
             var fileStorageProvider = configuration.GetValue<int>("FileStorage:Provider");
             if (fileStorageProvider == 3)

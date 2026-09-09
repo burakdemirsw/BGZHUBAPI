@@ -3,7 +3,6 @@ using Api.Hubs;
 using Api.Middlewares;
 using Api.Services;
 using Application.Services;
-using ExternalServices;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.IdentityModel.Tokens;
@@ -52,18 +51,8 @@ builder.Services.AddPersistanceServices(connectionString, builder.Configuration)
 builder.Services.Configure<Application.DTOs.Common.ClientAppSettings>(
     builder.Configuration.GetSection("ClientApp"));
 
-// Instagram Graph API service
-builder.Services.AddHttpClient<Persistance.Concretes.Services.Instagram.InstagramService>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(30);
-});
-
 // Auth services
 builder.Services.AddScoped<ITokenService, TokenService>();
-builder.Services.AddScoped<IAuthService, AuthService>();
-
-// Chat notification service (SignalR push)
-builder.Services.AddScoped<IChatNotificationService, ChatNotificationService>();
 
 // JWT Authentication
 builder.Services
@@ -164,7 +153,6 @@ app.MapControllers();
 
 // SignalR Hub endpoints
 app.MapHub<PresenceHub>("/hubs/presence");
-app.MapHub<ChatHub>("/hubs/chat");
 
 // Root (/) yönlendirmesi -> Scalar UI
 app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();

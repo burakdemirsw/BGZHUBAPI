@@ -13,10 +13,12 @@ namespace Api.Controllers;
 public class AiController : ControllerBase
 {
     private readonly IAiService _aiService;
+    private readonly IAiChatService _aiChatService;
 
-    public AiController(IAiService aiService)
+    public AiController(IAiService aiService, IAiChatService aiChatService)
     {
         _aiService = aiService;
+        _aiChatService = aiChatService;
     }
 
     // ══════════════════════════════════════
@@ -150,6 +152,22 @@ public class AiController : ControllerBase
         var data = await _aiService.CreateMessageAsync(request);
         var response = ApiResponse<AiMessageResponse>.Created(data);
         return CreatedAtAction("GetMessageById", new { id = data.Id }, response);
+    }
+
+    [HttpPost("chat/completions")]
+    public async Task<ActionResult<ApiResponse<AiChatResponse>>> ChatCompletionsAsync([FromBody] AiChatRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<AiChatResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (request.ConversationId == Guid.Empty)
+            return BadRequest(ApiResponse<AiChatResponse>.Fail("ConversationId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(request.Message))
+            return BadRequest(ApiResponse<AiChatResponse>.Fail("Message zorunludur.", 400));
+
+        var response = await _aiChatService.SendMessageAsync(request);
+        return Ok(ApiResponse<AiChatResponse>.Success(response));
     }
 
     [HttpPost("update/messages/{id:guid}")]

@@ -250,8 +250,6 @@ namespace Persistance.Context
                                         entity.ToTable("Conversations");
                                         entity.HasKey(c => c.Id);
 
-                                        entity.Property(c => c.UserIntegrationUserSocialMediaAccountId).IsRequired();
-                                        entity.Property(c => c.CustomerId).IsRequired();
                                         entity.Property(c => c.ConversationTypeId).IsRequired();
                                         entity.Property(c => c.LastMessageDate);
                                         entity.Property(c => c.IsFavorite).IsRequired();
@@ -262,16 +260,6 @@ namespace Persistance.Context
                             entity.Property(c => c.IsTest).IsRequired().HasDefaultValue(false);
                                         entity.Property(c => c.CreatedDate).IsRequired();
                                         entity.Property(c => c.UpdatedDate).IsRequired();
-
-                                        entity.HasOne(c => c.UserIntegrationUserSocialMediaAccount)
-                                            .WithMany()
-                                            .HasForeignKey(c => c.UserIntegrationUserSocialMediaAccountId)
-                                            .OnDelete(DeleteBehavior.Restrict);
-
-                                        entity.HasOne(c => c.Customer)
-                                            .WithMany()
-                                            .HasForeignKey(c => c.CustomerId)
-                                            .OnDelete(DeleteBehavior.Restrict);
 
                                         entity.HasOne(c => c.LastMessage)
                                             .WithMany()
@@ -287,12 +275,6 @@ namespace Persistance.Context
                                             .WithMany(ct => ct.Conversations)
                                             .HasForeignKey(c => c.ConversationTypeId)
                                             .OnDelete(DeleteBehavior.Restrict);
-
-                                        entity.HasIndex(c => c.UserIntegrationUserSocialMediaAccountId)
-                                            .HasDatabaseName("idx_Conversations_UserIntegrationUserSocialMediaAccountId");
-
-                                        entity.HasIndex(c => c.CustomerId)
-                                            .HasDatabaseName("idx_Conversations_CustomerId");
 
                                         entity.HasIndex(c => c.CompanyId)
                                             .HasDatabaseName("idx_Conversations_CompanyId");
@@ -577,7 +559,6 @@ namespace Persistance.Context
                 entity.Property(k => k.CompanyId).IsRequired();
                 entity.Property(k => k.UserId).IsRequired();
                 entity.Property(k => k.AiAssistantId).IsRequired();
-                entity.Property(k => k.IntegrationUserId);
                 entity.Property(k => k.AiKnowledgeTypeId);
                 entity.Property(k => k.Prop).IsRequired();
                 entity.Property(k => k.Value).IsRequired();
@@ -600,11 +581,6 @@ namespace Persistance.Context
                     .HasForeignKey(k => k.AiAssistantId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasOne(k => k.IntegrationUser)
-                    .WithMany()
-                    .HasForeignKey(k => k.IntegrationUserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
                 entity.HasOne(k => k.KnowledgeType)
                     .WithMany()
                     .HasForeignKey(k => k.AiKnowledgeTypeId)
@@ -615,9 +591,6 @@ namespace Persistance.Context
 
                 entity.HasIndex(k => k.AiAssistantId)
                     .HasDatabaseName("idx_AiKnowledge_AiAssistantId");
-
-                entity.HasIndex(k => k.IntegrationUserId)
-                    .HasDatabaseName("idx_AiKnowledge_IntegrationUserId");
 
                 entity.HasIndex(k => k.AiKnowledgeTypeId)
                     .HasDatabaseName("idx_AiKnowledge_AiKnowledgeTypeId");
@@ -761,12 +734,7 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_AiMessages_ConversationId");
             });
 
-            // Conversation -> Customer
-            modelBuilder.Entity<Conversation>()
-                .HasOne(c => c.Customer)
-                .WithMany()
-                .HasForeignKey(c => c.CustomerId)
-                .OnDelete(DeleteBehavior.Restrict);
+            // Conversation -> Customer (legacy, removed)
 
             // City -> Country
             modelBuilder.Entity<City>()
@@ -907,11 +875,7 @@ namespace Persistance.Context
                 .HasForeignKey(ui => ui.UserCompanyId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<UserInvoice>()
-                .HasOne(ui => ui.InvoiceType)
-                .WithMany(it => it.UserInvoices)
-                .HasForeignKey(ui => ui.InvoiceTypeId)
-                .OnDelete(DeleteBehavior.Restrict);
+            // UserInvoice -> InvoiceType (legacy, removed)
 
             modelBuilder.Entity<UserInvoice>()
                 .HasOne(ui => ui.Country)
