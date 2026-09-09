@@ -16,18 +16,15 @@ namespace Persistance.Concretes.Services.Subscription
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly IUserRepository _userRepository;
         private readonly IMessageRepository _messageRepository;
-        private readonly IUserIntegrationUserSocialMediaAccountRepository _userIntSmaRepository;
 
         public PlanValidationService(
             ISubscriptionRepository subscriptionRepository,
             IUserRepository userRepository,
-            IMessageRepository messageRepository,
-            IUserIntegrationUserSocialMediaAccountRepository userIntSmaRepository)
+            IMessageRepository messageRepository)
         {
             _subscriptionRepository = subscriptionRepository;
             _userRepository = userRepository;
             _messageRepository = messageRepository;
-            _userIntSmaRepository = userIntSmaRepository;
         }
 
         /// <inheritdoc />
@@ -62,34 +59,10 @@ namespace Persistance.Concretes.Services.Subscription
         }
 
         /// <inheritdoc />
-        public async Task ValidateMaxConnectedWebsitesAsync(Guid companyId)
-        {
-            var plan = await GetActivePlanAsync(companyId);
-
-            var currentWebsiteCount = await _userIntSmaRepository
-                .GetWhere(x => x.CompanyId == companyId, tracking: false)
-                .Select(x => x.UserSocialMediaAccountId)
-                .Distinct()
-                .CountAsync();
-
-            if (currentWebsiteCount >= plan.MaxConnectedWebsites)
-                throw AppErrors.MaxConnectedWebsitesExceeded;
-        }
+        public Task ValidateMaxConnectedWebsitesAsync(Guid companyId) => Task.CompletedTask;
 
         /// <inheritdoc />
-        public async Task ValidateMaxConnectedSocialMediaAccountCountAsync(Guid companyId)
-        {
-            var plan = await GetActivePlanAsync(companyId);
-
-            var currentSmaCount = await _userIntSmaRepository
-                .GetWhere(x => x.CompanyId == companyId, tracking: false)
-                .Select(x => x.UserSocialMediaAccountId)
-                .Distinct()
-                .CountAsync();
-
-            if (currentSmaCount >= plan.MaxConnectedSocialMediaAccountCount)
-                throw AppErrors.MaxConnectedSocialMediaAccountCountExceeded;
-        }
+        public Task ValidateMaxConnectedSocialMediaAccountCountAsync(Guid companyId) => Task.CompletedTask;
 
         /// <summary>
         /// Şirketin aktif ve süresi dolmamış aboneliğinin planını döner.

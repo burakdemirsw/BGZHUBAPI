@@ -34,6 +34,7 @@ public static class AiToolDefinitions
     public const string UpdateCustomerDescription = "update_customer_description";
     public const string PreviewOrder = "preview_order";
     public const string TrendyolProductSearch = "trendyol_search_products";
+    public const string GetNebimOrder = "get_nebim_order";
 
     // ══════════════════════════════════════════════════════════════════════════════
     // INTEGRATION CONSTANTS
@@ -550,6 +551,25 @@ public static class AiToolDefinitions
                         }
                     },
                     Required = []
+                }
+            },
+            new OpenAiTool
+            {
+                Type = "function",
+                Name = GetNebimOrder,
+                Description = "Nebim ERP'den sipariş bilgisini getirir. Kullanıcı bir sipariş veya belge numarası verdiğinde (örn: 'X12345 numaralı siparişim ne durumda?') bu tool'u çağır. 'search' parametresi hem OrderNumber hem DocumentNumber ile eşleşir. Dönen alanlar: NebimOrderNumber, OrderDate, OrderTime, CurrAccCode, CurrAccDescription (müşteri adı). Cevabı kullanıcıya sade ve doğal dilde ver; teknik alan isimlerini gösterme.",
+                Parameters = new OpenAiFunctionParameters
+                {
+                    Type = "object",
+                    Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                    {
+                        ["search"] = new OpenAiPropertyDefinition
+                        {
+                            Type = "string",
+                            Description = "Kullanıcının verdiği sipariş numarası veya belge numarası. Örn: 'X12345', '123456'. Boşluk veya ek karakter olmadan iletilmeli."
+                        }
+                    },
+                    Required = ["search"]
                 }
             }
         ];

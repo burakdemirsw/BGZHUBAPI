@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Domain.Entities;
-using IntegrationEntity = Domain.Entities.Integration;
 
 namespace Persistance.Context
 {
@@ -9,19 +8,10 @@ namespace Persistance.Context
         public AIMessageDbContext(DbContextOptions<AIMessageDbContext> options) : base(options)
         {
         }
-
-        public DbSet<IntegrationEntity> Integrations { get; set; }
-        public DbSet<IntegrationUser> IntegrationUsers { get; set; }
-        public DbSet<IntegrationProperty> IntegrationProperties { get; set; }
         public DbSet<City> Cities { get; set; }
         public DbSet<Country> Countries { get; set; }
         public DbSet<District> Districts { get; set; }
         public DbSet<Neighbourhood> Neighbourhoods { get; set; }
-        public DbSet<InvoiceType> InvoiceTypes { get; set; }
-        public DbSet<Item> Items { get; set; }
-        public DbSet<ItemDescription> ItemDescriptions { get; set; }
-        public DbSet<ItemPrice> ItemPrices { get; set; }
-        public DbSet<ItemPriceType> ItemPriceTypes { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<NotificationType> NotificationTypes { get; set; }
         public DbSet<NotificationUser> NotificationUsers { get; set; }
@@ -43,9 +33,6 @@ namespace Persistance.Context
         public DbSet<TeamInvitation> TeamInvitations { get; set; }
         public DbSet<TeamSetting> TeamSettings { get; set; }
         public DbSet<TeamUser> TeamUsers { get; set; }
-        public DbSet<SocialMediaAccount> SocialMediaAccounts { get; set; }
-        public DbSet<UserSocialMediaAccount> UserSocialMediaAccounts { get; set; }
-        public DbSet<UserSocialMediaAccountProperty> UserSocialMediaAccountProperties { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<AiAssistant> AiAssistants { get; set; }
         public DbSet<AiKnowledge> AiKnowledge { get; set; }
@@ -55,40 +42,22 @@ namespace Persistance.Context
         public DbSet<AiProvider> AiProviders { get; set; }
         public DbSet<AiSetting> AiSettings { get; set; }
         public DbSet<AiProviderSetting> AiProviderSettings { get; set; }
-        public DbSet<Customer> Customers { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<ConversationType> ConversationTypes { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
-        public DbSet<Product> Products { get; set; }
-        public DbSet<ProductEmbedding> ProductEmbeddings { get; set; }
         public DbSet<Prompt> Prompts { get; set; }
         public DbSet<PromptAiAssistant> PromptAiAssistants { get; set; }
-        public DbSet<IntegrationType> IntegrationTypes { get; set; }
-        public DbSet<IntegrationConnectionType> IntegrationConnectionTypes { get; set; }
-        public DbSet<IntegrationConnection> IntegrationConnections { get; set; }
-        public DbSet<UserIntegrationUserSocialMediaAccount> UserIntegrationUserSocialMediaAccounts { get; set; }
-        public DbSet<CustomerType> CustomerTypes { get; set; }
-        public DbSet<ContactType> ContactTypes { get; set; }
-        public DbSet<AddressType> AddressTypes { get; set; }
         public DbSet<TaxOffice> TaxOffices { get; set; }
-        public DbSet<CustomerDescription> CustomerDescriptions { get; set; }
-        public DbSet<CustomerAddress> CustomerAddresses { get; set; }
-        public DbSet<CustomerContact> CustomerContacts { get; set; }
         public DbSet<Tag> Tags { get; set; }
         public DbSet<ConversationTag> ConversationTags { get; set; }
         public DbSet<ConversationNote> ConversationNotes { get; set; }
 
         // Order Management
-        public DbSet<OrderStatus> OrderStatuses { get; set; }
-        public DbSet<PaymentType> PaymentTypes { get; set; }
-        public DbSet<PaymentStatus> PaymentStatuses { get; set; }
-        public DbSet<Order> Orders { get; set; }
-        public DbSet<OrderItem> OrderItems { get; set; }
-        public DbSet<OrderPayment> OrderPayments { get; set; }
 
         // Company
         public DbSet<Company> Companies { get; set; }
         public DbSet<CompanySetting> CompanySettings { get; set; }
+        public DbSet<CompanyNebimConnection> CompanyNebimConnections { get; set; }
 
         // Segment
         public DbSet<Segment> Segments { get; set; }
@@ -109,7 +78,6 @@ namespace Persistance.Context
         public DbSet<UserType> UserTypes { get; set; }
 
         // Integration Customers
-        public DbSet<IntegrationCustomer> IntegrationCustomers { get; set; }
 
         // Subscription Management
         public DbSet<Plan> Plans { get; set; }
@@ -121,7 +89,6 @@ namespace Persistance.Context
         public DbSet<AiRequestLog> AiRequestLogs { get; set; }
 
         // Feed Sync Jobs
-        public DbSet<FeedSyncJob> FeedSyncJobs { get; set; }
 
         // Register Invitations
         public DbSet<RegisterInvitation> RegisterInvitations { get; set; }
@@ -141,92 +108,14 @@ namespace Persistance.Context
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
             modelBuilder.Entity<AppLog>().HasKey(l => l.Id);
 
-            modelBuilder.Entity<IntegrationEntity>(entity =>
-            {
-                entity.ToTable("Integrations");
-                entity.Property(i => i.PhotoUrl).HasMaxLength(500);
-            });
 
             // IntegrationUser configuration
-            modelBuilder.Entity<IntegrationUser>(entity =>
-            {
-                entity.ToTable("IntegrationUsers");
-                entity.HasKey(iu => iu.Id);
-
-                entity.Property(iu => iu.IntegrationId).IsRequired();
-                entity.Property(iu => iu.UserId).IsRequired();
-                entity.Property(iu => iu.IsBlocked).IsRequired();
-
-                entity.HasOne(iu => iu.Integration)
-                    .WithMany(i => i.IntegrationUsers)
-                    .HasForeignKey(iu => iu.IntegrationId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(iu => iu.User)
-                    .WithMany(u => u.IntegrationUsers)
-                    .HasForeignKey(iu => iu.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(iu => iu.Company)
-                    .WithMany(c => c.IntegrationUsers)
-                    .HasForeignKey(iu => iu.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(iu => iu.IntegrationId)
-                    .HasDatabaseName("idx_IntegrationUsers_IntegrationId");
-
-                entity.HasIndex(iu => iu.UserId)
-                    .HasDatabaseName("idx_IntegrationUsers_UserId");
-
-                entity.HasIndex(iu => iu.CompanyId)
-                    .HasDatabaseName("idx_IntegrationUsers_CompanyId");
-            });
 
             // IntegrationProperty configuration
-            modelBuilder.Entity<IntegrationProperty>(entity =>
-            {
-                entity.ToTable("IntegrationProperties");
-                entity.HasKey(ip => ip.Id);
-
-                entity.Property(ip => ip.UserId).IsRequired();
-                entity.Property(ip => ip.CompanyId).IsRequired();
-                entity.Property(ip => ip.Key).IsRequired().HasMaxLength(100);
-                entity.Property(ip => ip.Value).IsRequired().HasMaxLength(500);
-                entity.Property(ip => ip.IsBlocked).IsRequired();
-
-                entity.HasOne(ip => ip.User)
-                    .WithMany(u => u.IntegrationProperties)
-                    .HasForeignKey(ip => ip.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(ip => ip.IntegrationUser)
-                    .WithMany(iu => iu.IntegrationProperties)
-                    .HasForeignKey(ip => ip.IntegrationUserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(ip => ip.Company)
-                    .WithMany(c => c.IntegrationProperties)
-                    .HasForeignKey(ip => ip.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(ip => ip.UserId)
-                    .HasDatabaseName("idx_IntegrationProperties_UserId");
-
-                entity.HasIndex(ip => ip.IntegrationUserId)
-                    .HasDatabaseName("idx_IntegrationProperties_IntegrationUserId");
-
-                entity.HasIndex(ip => ip.CompanyId)
-                    .HasDatabaseName("idx_IntegrationProperties_CompanyId");
-            });
 
             modelBuilder.Entity<City>().ToTable("Cities");
             modelBuilder.Entity<Country>().ToTable("Countries");
             modelBuilder.Entity<District>().ToTable("Districts");
-            modelBuilder.Entity<InvoiceType>().ToTable("InvoiceTypes");
-            modelBuilder.Entity<Item>().ToTable("Items");
-            modelBuilder.Entity<ItemDescription>().ToTable("ItemDescriptions");
-            modelBuilder.Entity<ItemPrice>().ToTable("ItemPrices");
-            modelBuilder.Entity<ItemPriceType>().ToTable("ItemPriceTypes");
 
             // Notification configuration
             modelBuilder.Entity<Notification>(entity =>
@@ -345,21 +234,6 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_TeamInvitations_InvitedUserId");
             });
             modelBuilder.Entity<TeamSetting>().ToTable("TeamSettings");
-            modelBuilder.Entity<SocialMediaAccount>(entity =>
-            {
-                entity.ToTable("SocialMediaAccounts");
-                entity.Property(a => a.PhotoUrl).HasMaxLength(500);
-            });
-            modelBuilder.Entity<UserSocialMediaAccount>(entity =>
-            {
-                entity.ToTable("UserSocialMediaAccounts");
-                entity.Property(e => e.CompanyId).IsRequired();
-                entity.HasOne(e => e.Company)
-                    .WithMany(c => c.UserSocialMediaAccounts)
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.NoAction);
-            });
-            modelBuilder.Entity<UserSocialMediaAccountProperty>().ToTable("UserSocialMediaAccountsProperties");
             modelBuilder.Entity<Message>().ToTable("Messages");
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
             modelBuilder.Entity<AiMessage>().ToTable("AiMessages");
@@ -369,58 +243,6 @@ namespace Persistance.Context
             modelBuilder.Entity<AiProviderSetting>().ToTable("AiProviderSettings");
 
             // Customer configuration
-            modelBuilder.Entity<Customer>(entity =>
-            {
-                entity.ToTable("Customers");
-                entity.HasKey(c => c.Id);
-
-                entity.Property(c => c.UserId).IsRequired();
-                entity.Property(c => c.SocialMediaAccountId).IsRequired();
-                entity.Property(c => c.CompanyId).IsRequired();
-                entity.Property(c => c.CustomerTypeId).IsRequired();
-                entity.Property(c => c.PlatformAccountId).IsRequired().HasMaxLength(255);
-                entity.Property(c => c.PlatformUsername).IsRequired().HasMaxLength(255);
-                entity.Property(c => c.PlatformName).IsRequired().HasMaxLength(255);
-                entity.Property(c => c.Status).IsRequired();
-                entity.Property(c => c.IsBlocked).IsRequired();
-                entity.Property(c => c.CreatedDate).IsRequired();
-                entity.Property(c => c.UpdatedDate).IsRequired();
-
-                entity.HasOne(c => c.User)
-                    .WithMany()
-                    .HasForeignKey(c => c.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(c => c.Company)
-                    .WithMany(co => co.Customers)
-                    .HasForeignKey(c => c.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(c => c.CustomerType)
-                    .WithMany(ct => ct.Customers)
-                    .HasForeignKey(c => c.CustomerTypeId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(c => c.SocialMediaAccount)
-                    .WithMany()
-                    .HasForeignKey(c => c.SocialMediaAccountId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(c => c.UserId)
-                    .HasDatabaseName("idx_Customers_UserId");
-
-                entity.HasIndex(c => c.CompanyId)
-                    .HasDatabaseName("idx_Customers_CompanyId");
-
-                entity.HasIndex(c => c.CustomerTypeId)
-                    .HasDatabaseName("idx_Customers_CustomerTypeId");
-
-                entity.HasIndex(c => c.SocialMediaAccountId)
-                    .HasDatabaseName("idx_Customers_SocialMediaAccountId");
-
-                entity.HasIndex(c => c.PlatformAccountId)
-                    .HasDatabaseName("idx_Customers_PlatformAccountId");
-            });
 
                         // Conversation configuration
                                     modelBuilder.Entity<Conversation>(entity =>
@@ -489,220 +311,22 @@ namespace Persistance.Context
                                     });
 
             // IntegrationType configuration
-            modelBuilder.Entity<IntegrationType>(entity =>
-            {
-                entity.ToTable("IntegrationTypes");
-                entity.HasKey(t => t.Id);
-
-                entity.Property(t => t.IntegrationTypeCode).IsRequired().HasMaxLength(50);
-                entity.Property(t => t.Name).IsRequired().HasMaxLength(100);
-                entity.Property(t => t.Description).HasMaxLength(500);
-                entity.Property(t => t.IsBlocked).IsRequired();
-                entity.Property(t => t.CreatedDate).IsRequired();
-                entity.Property(t => t.UpdatedDate).IsRequired();
-
-                entity.HasIndex(t => t.IntegrationTypeCode)
-                    .IsUnique()
-                    .HasDatabaseName("UQ_IntegrationTypes_IntegrationTypeCode");
-
-                entity.HasIndex(t => t.IntegrationTypeCode)
-                    .HasDatabaseName("idx_IntegrationTypes_IntegrationTypeCode");
-            });
 
             // Integration configuration
-            modelBuilder.Entity<IntegrationEntity>(entity =>
-            {
-                entity.ToTable("Integrations");
-                entity.Ignore(i => i.Notifications); // Notification entity'sinde IntegrationId yok, ilişkiyi ignore et
-
-                // Integration -> IntegrationType relationship
-                entity.HasOne(i => i.IntegrationType)
-                    .WithMany(t => t.Integrations)
-                    .HasForeignKey(i => i.IntegrationTypeId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(i => i.IntegrationTypeId)
-                    .HasDatabaseName("idx_Integrations_IntegrationTypeId");
-            });
 
             // IntegrationConnectionType configuration
-            modelBuilder.Entity<IntegrationConnectionType>(entity =>
-            {
-                entity.ToTable("IntegrationConnectionTypes");
-                entity.HasKey(t => t.Id);
-
-                entity.Property(t => t.ConnectionTypeCode).IsRequired().HasMaxLength(50);
-                entity.Property(t => t.Name).IsRequired().HasMaxLength(100);
-                entity.Property(t => t.Description).HasMaxLength(500);
-                entity.Property(t => t.IsBlocked).IsRequired();
-                entity.Property(t => t.CreatedDate).IsRequired();
-                entity.Property(t => t.UpdatedDate).IsRequired();
-
-                entity.HasIndex(t => t.ConnectionTypeCode)
-                    .IsUnique()
-                    .HasDatabaseName("UQ_IntegrationConnectionTypes_ConnectionTypeCode");
-            });
 
             // IntegrationConnection configuration
-            modelBuilder.Entity<IntegrationConnection>(entity =>
-            {
-                entity.ToTable("IntegrationConnections");
-                entity.HasKey(c => c.Id);
-
-                entity.Property(c => c.UserId).IsRequired(false);
-                entity.Property(c => c.CompanyId).IsRequired();
-                entity.Property(c => c.IntegrationUserId).IsRequired();
-                entity.Property(c => c.ConnectionTypeId).IsRequired();
-                entity.Property(c => c.Name).IsRequired().HasMaxLength(100);
-                entity.Property(c => c.Url).IsRequired().HasMaxLength(2000);
-                entity.Property(c => c.IsBlocked).IsRequired();
-                entity.Property(c => c.CreatedDate).IsRequired();
-                entity.Property(c => c.UpdatedDate).IsRequired();
-
-                entity.HasOne(c => c.User)
-                    .WithMany()
-                    .HasForeignKey(c => c.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(c => c.Company)
-                    .WithMany(c => c.IntegrationConnections)
-                    .HasForeignKey(c => c.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(c => c.IntegrationUser)
-                    .WithMany()
-                    .HasForeignKey(c => c.IntegrationUserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(c => c.ConnectionType)
-                    .WithMany(t => t.IntegrationConnections)
-                    .HasForeignKey(c => c.ConnectionTypeId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(c => c.CompanyId)
-                    .HasDatabaseName("idx_IntegrationConnections_CompanyId");
-
-                entity.HasIndex(c => c.IntegrationUserId)
-                    .HasDatabaseName("idx_IntegrationConnections_IntegrationUserId");
-
-                entity.HasIndex(c => c.ConnectionTypeId)
-                    .HasDatabaseName("idx_IntegrationConnections_ConnectionTypeId");
-            });
 
             // UserIntegrationUserSocialMediaAccount configuration
-            modelBuilder.Entity<UserIntegrationUserSocialMediaAccount>(entity =>
-            {
-                entity.ToTable("UserIntegrationUserSocialMediaAccounts");
-                entity.HasKey(x => x.Id);
-
-                entity.Property(x => x.CompanyId).IsRequired();
-                entity.Property(x => x.IntegrationUserId).IsRequired();
-                entity.Property(x => x.UserSocialMediaAccountId).IsRequired();
-                entity.Property(x => x.UserId).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-
-                entity.HasIndex(x => new { x.IntegrationUserId, x.UserSocialMediaAccountId, x.UserId })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_UserIntegrationUserSocialMediaAccounts");
-
-                entity.HasIndex(x => x.CompanyId)
-                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_CompanyId");
-
-                entity.HasIndex(x => x.IntegrationUserId)
-                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_IntegrationUserId");
-
-                entity.HasIndex(x => x.UserSocialMediaAccountId)
-                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_UserSocialMediaAccountId");
-
-                entity.HasIndex(x => x.UserId)
-                    .HasDatabaseName("idx_UserIntegrationUserSocialMediaAccounts_UserId");
-
-                entity.HasOne(x => x.Company)
-                    .WithMany(c => c.UserIntegrationUserSocialMediaAccounts)
-                    .HasForeignKey(x => x.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(x => x.IntegrationUser)
-                    .WithMany(iu => iu.UserIntegrationUserSocialMediaAccounts)
-                    .HasForeignKey(x => x.IntegrationUserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(x => x.UserSocialMediaAccount)
-                    .WithMany(usma => usma.UserIntegrationUserSocialMediaAccounts)
-                    .HasForeignKey(x => x.UserSocialMediaAccountId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(x => x.User)
-                    .WithMany()
-                    .HasForeignKey(x => x.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-            });
 
             // CustomerType configuration
-            modelBuilder.Entity<CustomerType>(entity =>
-            {
-                entity.ToTable("CustomerTypes");
-                entity.HasKey(x => x.Id);
-
-                entity.Property(x => x.CustomerTypeCode).IsRequired().HasMaxLength(50);
-                entity.Property(x => x.CustomerTypeDescription).HasMaxLength(500);
-                entity.Property(x => x.IsActive).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-
-                entity.HasIndex(x => x.CustomerTypeCode)
-                    .IsUnique()
-                    .HasDatabaseName("UQ_CustomerTypes_Code");
-            });
 
             // ContactType configuration
-            modelBuilder.Entity<ContactType>(entity =>
-            {
-                entity.ToTable("ContactTypes");
-                entity.HasKey(x => x.Id);
-                entity.Property(x => x.Name).IsRequired().HasMaxLength(100);
-                entity.Property(x => x.Description).HasMaxLength(500);
-                entity.Property(x => x.IsBlocked).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-            });
 
             // AddressType configuration
-            modelBuilder.Entity<AddressType>(entity =>
-            {
-                entity.ToTable("AddressTypes");
-                entity.HasKey(x => x.Id);
-                entity.Property(x => x.Name).IsRequired().HasMaxLength(100);
-                entity.Property(x => x.Description).HasMaxLength(500);
-                entity.Property(x => x.IsBlocked).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-            });
 
             // CustomerDescription configuration
-            modelBuilder.Entity<CustomerDescription>(entity =>
-            {
-                entity.ToTable("CustomerDescriptions");
-                entity.HasKey(x => x.Id);
-                entity.Property(x => x.CustomerId).IsRequired();
-                entity.Property(x => x.LangCode).IsRequired().HasMaxLength(10);
-                entity.Property(x => x.FirstName).IsRequired().HasMaxLength(100);
-                entity.Property(x => x.LastName).HasMaxLength(100);
-                entity.Property(x => x.Description).HasColumnName("CustomerDescription");
-                entity.Property(x => x.TaxOfficeCode).HasMaxLength(50);
-                entity.Property(x => x.IsIndividualCustomer).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-
-                entity.HasOne(x => x.Customer)
-                    .WithMany(c => c.Descriptions)
-                    .HasForeignKey(x => x.CustomerId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(x => x.CustomerId)
-                    .HasDatabaseName("idx_CustomerDescriptions_CustomerId");
-            });
 
             // TaxOffice configuration
             modelBuilder.Entity<TaxOffice>(entity =>
@@ -716,76 +340,8 @@ namespace Persistance.Context
             });
 
             // CustomerAddress configuration
-            modelBuilder.Entity<CustomerAddress>(entity =>
-            {
-                entity.ToTable("CustomerAddresses");
-                entity.HasKey(x => x.Id);
-                entity.Property(x => x.CustomerId).IsRequired();
-                entity.Property(x => x.AddressTypeId).IsRequired();
-                entity.Property(x => x.CountryId).IsRequired();
-                entity.Property(x => x.CityId).IsRequired();
-                entity.Property(x => x.AddressLine).IsRequired().HasMaxLength(500);
-                entity.Property(x => x.PostalCode).HasMaxLength(20);
-                entity.Property(x => x.IsDefault).IsRequired();
-                entity.Property(x => x.IsBlocked).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-
-                entity.HasOne(x => x.Customer)
-                    .WithMany(c => c.Addresses)
-                    .HasForeignKey(x => x.CustomerId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(x => x.AddressType)
-                    .WithMany(t => t.CustomerAddresses)
-                    .HasForeignKey(x => x.AddressTypeId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(x => x.Country)
-                    .WithMany()
-                    .HasForeignKey(x => x.CountryId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(x => x.City)
-                    .WithMany()
-                    .HasForeignKey(x => x.CityId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(x => x.District)
-                    .WithMany()
-                    .HasForeignKey(x => x.DistrictId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(x => x.CustomerId)
-                    .HasDatabaseName("idx_CustomerAddresses_CustomerId");
-            });
 
             // CustomerContact configuration
-            modelBuilder.Entity<CustomerContact>(entity =>
-            {
-                entity.ToTable("CustomerContacts");
-                entity.HasKey(x => x.Id);
-                entity.Property(x => x.CustomerId).IsRequired();
-                entity.Property(x => x.ContactTypeId).IsRequired();
-                entity.Property(x => x.Value).IsRequired().HasMaxLength(250);
-                entity.Property(x => x.IsDefault).IsRequired();
-                entity.Property(x => x.IsBlocked).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-
-                entity.HasOne(x => x.Customer)
-                    .WithMany(c => c.Contacts)
-                    .HasForeignKey(x => x.CustomerId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(x => x.ContactType)
-                    .WithMany(t => t.CustomerContacts)
-                    .HasForeignKey(x => x.ContactTypeId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(x => x.CustomerId)
-                    .HasDatabaseName("idx_CustomerContacts_CustomerId");
-            });
 
             // Tag configuration
             modelBuilder.Entity<Tag>(entity =>
@@ -898,17 +454,7 @@ namespace Persistance.Context
             });
 
             // IntegrationUser relationships
-            modelBuilder.Entity<IntegrationUser>()
-                .HasOne(au => au.Integration)
-                .WithMany(a => a.IntegrationUsers)
-                .HasForeignKey(au => au.IntegrationId)
-                .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<IntegrationUser>()
-                .HasOne(au => au.User)
-                .WithMany(u => u.IntegrationUsers)
-                .HasForeignKey(au => au.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
 
 // Team -> User (Creator)
             modelBuilder.Entity<Team>()
@@ -953,11 +499,6 @@ namespace Persistance.Context
             // SocialMediaAccount -> User
 
             // UserSocialMediaAccountProperty -> UserSocialMediaAccount
-            modelBuilder.Entity<UserSocialMediaAccountProperty>()
-                .HasOne(smap => smap.UserSocialMediaAccount)
-                .WithMany(usma => usma.UserSocialMediaAccountProperties)
-                .HasForeignKey(smap => smap.UserSocialMediaAccountId)
-                .OnDelete(DeleteBehavior.Restrict);
 // Message configuration
             modelBuilder.Entity<Message>(entity =>
             {
@@ -1242,30 +783,12 @@ namespace Persistance.Context
                 .OnDelete(DeleteBehavior.Restrict);
 
             // ItemDescription -> Item
-            modelBuilder.Entity<ItemDescription>()
-                .HasOne(id => id.Item)
-                .WithMany(i => i.ItemDescriptions)
-                .HasForeignKey(id => id.ItemId)
-                .OnDelete(DeleteBehavior.Restrict);
 
             // ItemPrice -> Item
-            modelBuilder.Entity<ItemPrice>()
-                .HasOne(ip => ip.Item)
-                .WithMany(i => i.ItemPrices)
-                .HasForeignKey(ip => ip.ItemId)
-                .OnDelete(DeleteBehavior.Restrict);
 
             // ItemPrice -> ItemPriceType
-            modelBuilder.Entity<ItemPrice>()
-                .HasOne(ip => ip.PriceType)
-                .WithMany(pt => pt.ItemPrices)
-                .HasForeignKey(ip => ip.PriceTypeId)
-                .OnDelete(DeleteBehavior.Restrict);
 
             // ItemPrice.Price precision
-            modelBuilder.Entity<ItemPrice>()
-                .Property(ip => ip.Price)
-                .HasPrecision(18, 4);
 
             // Notification -> NotificationType relationship
             modelBuilder.Entity<Notification>()
@@ -1456,179 +979,7 @@ namespace Persistance.Context
             // PRODUCT & PRODUCT EMBEDDING CONFIGURATION
             // ══════════════════════════════════════════════════════════════════════════════
 
-            modelBuilder.Entity<Product>(entity =>
-            {
-                entity.ToTable("Products");
-                entity.HasKey(p => p.Id);
 
-                entity.Property(p => p.ProductCode)
-                    .IsRequired()
-                    .HasMaxLength(100);
-
-                entity.Property(p => p.Name)
-                    .IsRequired()
-                    .HasMaxLength(500);
-
-                entity.Property(p => p.Description);
-
-                entity.Property(p => p.ImageUrl)
-                    .HasMaxLength(1000);
-
-                entity.Property(p => p.ProductUrl)
-                    .HasMaxLength(1000);
-
-                entity.Property(p => p.Brand)
-                    .HasMaxLength(200);
-
-                entity.Property(p => p.Category)
-                    .HasMaxLength(500);
-
-                entity.Property(p => p.Price)
-                    .HasPrecision(18, 2);
-
-                entity.Property(p => p.SalePrice)
-                    .HasPrecision(18, 2);
-
-                entity.Property(p => p.Currency)
-                    .HasMaxLength(10)
-                    .HasDefaultValue("TRY");
-
-                entity.Property(p => p.Availability)
-                    .HasMaxLength(50);
-
-                entity.Property(p => p.Condition)
-                    .HasMaxLength(50);
-
-                entity.Property(p => p.ItemGroupId)
-                    .HasMaxLength(100);
-
-                entity.Property(p => p.Color)
-                    .HasMaxLength(100);
-
-                entity.Property(p => p.Size)
-                    .HasMaxLength(50);
-
-                entity.Property(p => p.Barcode)
-                    .HasMaxLength(100);
-
-                entity.Property(p => p.ItemCode)
-                    .HasMaxLength(100);
-
-                entity.Property(p => p.ItemIntegrationId)
-                    .IsRequired();
-
-                entity.Property(p => p.Stock)
-                    .HasColumnName("Stock")
-                    .HasColumnType("int")
-                    .IsRequired();
-
-                entity.Property(p => p.AdditionalImages);
-
-                entity.Property(p => p.ContentHash)
-                    .HasMaxLength(64);
-
-                entity.Property(p => p.IsActive)
-                    .IsRequired();
-
-                entity.Property(p => p.CreatedDate).IsRequired();
-                entity.Property(p => p.UpdatedDate).IsRequired();
-
-                // Index on ProductCode for fast lookup
-                entity.HasIndex(p => p.ProductCode)
-                    .HasDatabaseName("IDX_Products_ProductCode");
-
-                // Index on IntegrationUserId for filtering
-                entity.HasIndex(p => p.IntegrationUserId)
-                    .HasDatabaseName("IDX_Products_IntegrationUserId");
-
-                // Index on CompanyId for filtering
-                entity.HasIndex(p => p.CompanyId)
-                    .HasDatabaseName("IDX_Products_CompanyId");
-
-                // Index on Barcode for lookup
-                entity.HasIndex(p => p.Barcode)
-                    .HasDatabaseName("IDX_Products_Barcode");
-
-                // Index on ItemCode for lookup
-                entity.HasIndex(p => p.ItemCode)
-                    .HasDatabaseName("IDX_Products_ItemCode");
-
-                // Index on ItemIntegrationId for lookup
-                entity.HasIndex(p => p.ItemIntegrationId)
-                    .HasDatabaseName("IDX_Products_ItemIntegrationId");
-
-                // Unique index: CompanyId + Barcode
-                entity.HasIndex(p => new { p.CompanyId, p.Barcode })
-                    .IsUnique()
-                    .HasFilter("[Barcode] IS NOT NULL")
-                    .HasDatabaseName("IX_Products_CompanyId_Barcode");
-
-                // Unique index: CompanyId + ItemIntegrationId
-                entity.HasIndex(p => new { p.CompanyId, p.ItemIntegrationId })
-                    .IsUnique()
-                    .HasFilter("[ItemIntegrationId] <> 0")
-                    .HasDatabaseName("IX_Products_CompanyId_ItemIntegrationId");
-
-                // Index on ItemGroupId
-                entity.HasIndex(p => p.ItemGroupId)
-                    .HasDatabaseName("IDX_Products_ItemGroupId");
-
-                // Relationship with IntegrationUser
-                entity.HasOne(p => p.IntegrationUser)
-                    .WithMany()
-                    .HasForeignKey(p => p.IntegrationUserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                // Relationship with Company
-                entity.HasOne(p => p.Company)
-                    .WithMany()
-                    .HasForeignKey(p => p.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-            });
-
-            modelBuilder.Entity<ProductEmbedding>(entity =>
-            {
-                entity.ToTable("ProductEmbeddings");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.ProductId).IsRequired();
-                entity.Property(e => e.CompanyId).IsRequired();
-
-                entity.Property(e => e.QdrantPointId).IsRequired();
-
-                entity.Property(e => e.EmbeddingDimension)
-                    .IsRequired()
-                    .HasDefaultValue(512);
-
-                entity.Property(e => e.ModelVersion)
-                    .IsRequired()
-                    .HasMaxLength(100);
-
-                entity.Property(e => e.EmbeddedAt).IsRequired();
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                // One-to-one relationship with Product
-                entity.HasOne(e => e.Product)
-                    .WithMany()
-                    .HasForeignKey(e => e.ProductId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                // Relationship with Company
-                entity.HasOne(e => e.Company)
-                    .WithMany()
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                // Unique constraint on ProductId
-                entity.HasIndex(e => e.ProductId)
-                    .IsUnique()
-                    .HasDatabaseName("UQ_ProductEmbeddings_ProductId");
-
-                // Index on CompanyId for filtering
-                entity.HasIndex(e => e.CompanyId)
-                    .HasDatabaseName("IDX_ProductEmbeddings_CompanyId");
-            });
 
             // ══════════════════════════════════════════════════════════════════════════════
             // PROMPT CONFIGURATION
@@ -1740,161 +1091,11 @@ namespace Persistance.Context
             // ORDER MANAGEMENT CONFIGURATION
             // ══════════════════════════════════════════════════════════════════════════════
 
-            modelBuilder.Entity<OrderStatus>(entity =>
-            {
-                entity.ToTable("OrderStatuses");
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.Description).HasMaxLength(500);
-            });
 
-            modelBuilder.Entity<PaymentType>(entity =>
-            {
-                entity.ToTable("PaymentTypes");
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.Description).HasMaxLength(500);
-            });
 
-            modelBuilder.Entity<PaymentStatus>(entity =>
-            {
-                entity.ToTable("PaymentStatuses");
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.Description).HasMaxLength(500);
-            });
 
-            modelBuilder.Entity<Order>(entity =>
-            {
-                entity.ToTable("Orders");
-                entity.HasKey(e => e.Id);
 
-                entity.Property(e => e.IntegrationUserId).IsRequired();
-                entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.UserId).IsRequired();
-                entity.Property(e => e.CustomerId).IsRequired();
-                entity.Property(e => e.OrderStatusId).IsRequired();
-                entity.Property(e => e.ConversationId).IsRequired();
 
-                entity.Property(e => e.IntegrationOrderNo).HasMaxLength(100);
-                entity.Property(e => e.IntegrationOrderId).HasMaxLength(100);
-                entity.Property(e => e.OrderDate).IsRequired();
-                entity.Property(e => e.OrderTime).IsRequired();
-                entity.Property(e => e.Description).HasMaxLength(200);
-                entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10).HasDefaultValue("TRY");
-
-                entity.Property(e => e.IsCompleted).IsRequired().HasDefaultValue(false);
-                entity.Property(e => e.IsCancel).IsRequired().HasDefaultValue(false);
-                entity.Property(e => e.IsCreatedByAgent).IsRequired().HasDefaultValue(false);
-
-                entity.HasIndex(e => e.IntegrationOrderNo).IsUnique().HasDatabaseName("UQ_Orders_OrderNo");
-
-                entity.HasOne(e => e.IntegrationUser)
-                    .WithMany()
-                    .HasForeignKey(e => e.IntegrationUserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Company)
-                    .WithMany()
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.User)
-                    .WithMany()
-                    .HasForeignKey(e => e.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Customer)
-                    .WithMany()
-                    .HasForeignKey(e => e.CustomerId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.OrderStatus)
-                    .WithMany(s => s.Orders)
-                    .HasForeignKey(e => e.OrderStatusId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.PaymentType)
-                    .WithMany(p => p.Orders)
-                    .HasForeignKey(e => e.PaymentTypeId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Address)
-                    .WithMany()
-                    .HasForeignKey(e => e.AddressId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Conversation)
-                    .WithMany()
-                    .HasForeignKey(e => e.ConversationId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => e.IntegrationUserId).HasDatabaseName("idx_Orders_IntegrationUserId");
-                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_Orders_CompanyId");
-                entity.HasIndex(e => e.UserId).HasDatabaseName("idx_Orders_UserId");
-                entity.HasIndex(e => e.CustomerId).HasDatabaseName("idx_Orders_CustomerId");
-                entity.HasIndex(e => e.OrderStatusId).HasDatabaseName("idx_Orders_OrderStatusId");
-                entity.HasIndex(e => e.OrderDate).HasDatabaseName("idx_Orders_OrderDate");
-                entity.HasIndex(e => e.ConversationId).HasDatabaseName("idx_Orders_ConversationId");
-            });
-
-            modelBuilder.Entity<OrderItem>(entity =>
-            {
-                entity.ToTable("OrderItems");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.OrderId).IsRequired();
-                entity.Property(e => e.ProductId).IsRequired();
-                entity.Property(e => e.Quantity).IsRequired().HasDefaultValue(1);
-                entity.Property(e => e.UnitPrice).IsRequired().HasPrecision(18, 4);
-                entity.Property(e => e.DiscountRate).IsRequired().HasPrecision(5, 2).HasDefaultValue(0m);
-                entity.Property(e => e.DiscountTotal).IsRequired().HasPrecision(18, 4).HasDefaultValue(0m);
-                entity.Property(e => e.TaxRate).IsRequired().HasPrecision(5, 2).HasDefaultValue(0m);
-                entity.Property(e => e.TaxTotal).IsRequired().HasPrecision(18, 4).HasDefaultValue(0m);
-                entity.Property(e => e.TotalPrice).IsRequired().HasPrecision(18, 4);
-
-                entity.HasOne(e => e.Order)
-                    .WithMany(o => o.OrderItems)
-                    .HasForeignKey(e => e.OrderId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasOne(e => e.Product)
-                    .WithMany()
-                    .HasForeignKey(e => e.ProductId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => e.OrderId).HasDatabaseName("idx_OrderItems_OrderId");
-                entity.HasIndex(e => e.ProductId).HasDatabaseName("idx_OrderItems_ProductId");
-            });
-
-            modelBuilder.Entity<OrderPayment>(entity =>
-            {
-                entity.ToTable("OrderPayments");
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Amount).HasPrecision(18, 4);
-                entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10).HasDefaultValue("TRY");
-                entity.Property(e => e.ReferenceNo).HasMaxLength(100);
-                entity.Property(e => e.Note).HasMaxLength(500);
-
-                entity.HasOne(e => e.Order)
-                    .WithMany(o => o.OrderPayments)
-                    .HasForeignKey(e => e.OrderId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasOne(e => e.PaymentType)
-                    .WithMany(p => p.OrderPayments)
-                    .HasForeignKey(e => e.PaymentTypeId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.PaymentStatus)
-                    .WithMany(p => p.OrderPayments)
-                    .HasForeignKey(e => e.PaymentStatusId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => e.OrderId).HasDatabaseName("idx_OrderPayments_OrderId");
-                entity.HasIndex(e => e.PaymentStatusId).HasDatabaseName("idx_OrderPayments_StatusId");
-                entity.HasIndex(e => e.PaymentDate).HasDatabaseName("idx_OrderPayments_PaymentDate");
-            });
 
             // ══════════════════════════════════════════════════════════════════════════════
             // COMPANY CONFIGURATION
@@ -1969,6 +1170,31 @@ namespace Persistance.Context
                 entity.HasIndex(e => e.CompanyId)
                     .IsUnique()
                     .HasDatabaseName("UQ_CompanySettings_CompanyId");
+            });
+
+            // ==============================================================================
+            // COMPANY NEBIM CONNECTION CONFIGURATION
+            // ==============================================================================
+
+            modelBuilder.Entity<CompanyNebimConnection>(entity =>
+            {
+                entity.ToTable("CompanyNebimConnections");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ConnectionString).IsRequired().HasMaxLength(1024);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.CompanyId, e.IsActive })
+                    .HasDatabaseName("idx_CompanyNebimConnections_CompanyId_IsActive");
             });
 
             // User -> Company relationship
@@ -2205,47 +1431,6 @@ namespace Persistance.Context
             // INTEGRATION CUSTOMER CONFIGURATION
             // ══════════════════════════════════════════════════════════════════════════════
 
-            modelBuilder.Entity<IntegrationCustomer>(entity =>
-            {
-                entity.ToTable("IntegrationCustomers");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.IntegrationUserId).IsRequired();
-                entity.Property(e => e.CustomerId).IsRequired();
-                entity.Property(e => e.CreatedUserId).HasMaxLength(100);
-                entity.Property(e => e.CreatedAddressId).HasMaxLength(100);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne(e => e.Company)
-                    .WithMany()
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.IntegrationUser)
-                    .WithMany()
-                    .HasForeignKey(e => e.IntegrationUserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Customer)
-                    .WithMany()
-                    .HasForeignKey(e => e.CustomerId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => new { e.IntegrationUserId, e.CustomerId })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_IntegrationCustomers");
-
-                entity.HasIndex(e => e.CompanyId)
-                    .HasDatabaseName("idx_IntegrationCustomers_CompanyId");
-
-                entity.HasIndex(e => e.IntegrationUserId)
-                    .HasDatabaseName("idx_IntegrationCustomers_IntegrationUserId");
-
-                entity.HasIndex(e => e.CustomerId)
-                    .HasDatabaseName("idx_IntegrationCustomers_CustomerId");
-            });
 
             // ══════════════════════════════════════════════════════════════════════════════
             // AI REQUEST LOG CONFIGURATION
@@ -2566,48 +1751,6 @@ namespace Persistance.Context
             // FEED SYNC JOB CONFIGURATION
             // ══════════════════════════════════════════════════════════════════════════════
 
-            modelBuilder.Entity<FeedSyncJob>(entity =>
-            {
-                entity.ToTable("FeedSyncJobs");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.FeedUrl).IsRequired().HasMaxLength(2000);
-                entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue("Pending");
-                entity.Property(e => e.ProgressPercent).IsRequired().HasDefaultValue(0f);
-                entity.Property(e => e.TotalInFeed).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.ProcessedCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.IndexedCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.NewProductCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.UpdatedProductCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.ErrorCount).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.ErrorMessages);
-                entity.Property(e => e.StartedAt);
-                entity.Property(e => e.CompletedAt);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne(e => e.Company)
-                    .WithMany()
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => e.CompanyId)
-                    .HasDatabaseName("idx_FeedSyncJobs_CompanyId");
-
-                entity.HasIndex(e => e.IntegrationId)
-                    .HasDatabaseName("idx_FeedSyncJobs_IntegrationId");
-
-                entity.HasIndex(e => e.IntegrationUserId)
-                    .HasDatabaseName("idx_FeedSyncJobs_IntegrationUserId");
-
-                entity.HasIndex(e => e.Status)
-                    .HasDatabaseName("idx_FeedSyncJobs_Status");
-
-                entity.HasIndex(e => e.CreatedDate)
-                    .IsDescending()
-                    .HasDatabaseName("idx_FeedSyncJobs_CreatedDate");
-            });
 
             // ══════════════════════════════════════════════════════════════════════════════
             // FILE STORAGE SETTINGS CONFIGURATION

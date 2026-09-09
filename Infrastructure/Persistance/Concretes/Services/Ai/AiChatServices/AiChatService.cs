@@ -1,4 +1,6 @@
 using Application.DTOs.Ai;
+using Application.DTOs.Nebim;
+using Application.Services.Nebim;
 using Application.DTOs.ConversationNote;
 using Application.DTOs.CustomerAddress;
 using Application.DTOs.CustomerContact;
@@ -64,6 +66,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
         private readonly IAiKnowledgeRepository _aiKnowledgeRepository;
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly ITrendyolService _trendyolService;
+        private readonly INebimQueryService _nebimQueryService;
 
         private const int MaxChatHistory = 100000;
         private const int MaxToolCalls = 5;
@@ -116,7 +119,8 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             IPromptAiAssistantRepository promptAiAssistantRepository,
             IAiKnowledgeRepository aiKnowledgeRepository,
             ISubscriptionRepository subscriptionRepository,
-            ITrendyolService trendyolService
+            ITrendyolService trendyolService,
+            INebimQueryService nebimQueryService
             )
         {
             _promptRepository = promptRepository;
@@ -152,6 +156,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
             _aiKnowledgeRepository = aiKnowledgeRepository;
             _subscriptionRepository = subscriptionRepository;
             _trendyolService = trendyolService;
+            _nebimQueryService = nebimQueryService;
         }
 
         /// <summary>
@@ -592,6 +597,7 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                     AiToolDefinitions.PreviewOrder => await HandlePreviewOrderAsync(toolCall, companyId, customerId, integrationUserId),
                     AiToolDefinitions.EscalateToHuman => await HandleEscalateToHumanAsync(toolCall, conversationId, companyId, userId),
                     AiToolDefinitions.TrendyolProductSearch => await HandleTrendyolProductSearchAsync(toolCall, companyId, integrationUserId),
+                    AiToolDefinitions.GetNebimOrder => await HandleGetNebimOrderAsync(toolCall, companyId),
                     _ => JsonSerializer.Serialize(new { error = $"Bilinmeyen tool: {toolName}" })
                 };
             }
@@ -604,6 +610,32 @@ namespace Persistance.Concretes.Services.Ai.AiChatServices
                 _logger.LogError(ex, "Tool call hatası: {ToolName}", toolName);
                 return JsonSerializer.Serialize(new { error = $"Tool çalıştırma hatası: {ex.Message}" });
             }
+        }
+
+        private async Task<string> HandleGetNebimOrderAsync(OpenAiToolCall toolCall, Guid companyId)
+        {
+            var args = JsonSerializer.Deserialize<GetNebimOrderArgs>(
+                toolCall.Function?.Arguments ?? "{}",
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }
+            );
+
+            if (string.IsNullOrWhiteSpace(args?.Search))
+            {
+                return JsonSerializer.Serialize(new { error = "Sipariş veya belge numarası verilmedi." });
+            }
+
+            var rows = await _nebimQueryService.GetOrderAsync(companyId, args.Search.Trim());
+
+            if (rows.Count == 0)
+            {
+                return JsonSerializer.Serialize(new
+                {
+                    found = false,
+                    message = $"'{args.Search}' numaralı sipariş bulunamadı."
+                }, JsonOptions);
+            }
+
+            return JsonSerializer.Serialize(new { found = true, orders = rows }, JsonOptions);
         }
 
         private async Task<string> HandleProductSearchAsync(OpenAiToolCall toolCall, Guid companyId ,Guid integrationUserId)

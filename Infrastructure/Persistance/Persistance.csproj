@@ -14,6 +14,8 @@
     <PackageReference Include="CloudinaryDotNet" Version="1.28.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.5" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.5" />
+    <PackageReference Include="Dapper" Version="2.1.35" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.5">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -42,5 +44,8 @@
     <Folder Include="Concretes\Services\E-Commerce\Shopify\Customer\" />
     <Folder Include="Concretes\Services\E-Commerce\Shopify\Order\" />
     <Folder Include="Concretes\Services\E-Commerce\Shopify\Product\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="ServiceRegistration.cs.new" />
   </ItemGroup>
 </Project>

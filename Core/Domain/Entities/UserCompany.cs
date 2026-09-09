@@ -24,7 +24,6 @@ public string CompanyName { get; set; }
         public bool IsBlocked { get; set; }
 
         public virtual User User { get; set; }
-        public virtual Integration Application { get; set; }
         public virtual Country Country { get; set; }
         public virtual City City { get; set; }
         public virtual District District { get; set; }
