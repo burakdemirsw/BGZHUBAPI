@@ -14,9 +14,9 @@ namespace Application.Services
     {
         Task<PagedResult<ConversationResponse>> GetPagedAsync(PaginationRequest request);
         Task<ConversationResponse> GetByIdAsync(Guid id);
-        Task<List<ConversationResponse>> GetByUserIntSmaIdAsync(Guid userIntSmaId);
+        Task<List<ConversationResponse>> GetByCompanyIdAsync(Guid companyId);
         Task<ConversationResponse> CreateAsync(CreateConversationRequest request);
-        Task<Guid> CreateTestConversationAsync(Guid companyId, Guid userId, string firstName, string lastName, Guid? userIntSmaId = null);
+        Task<Guid> CreateConversationAsync(Guid companyId, Guid userId, string firstName, string lastName);
         Task UpdateAsync(Guid id, UpdateConversationRequest request);
         Task DeleteAsync(Guid id);
         Task ArchiveAsync(Guid id);

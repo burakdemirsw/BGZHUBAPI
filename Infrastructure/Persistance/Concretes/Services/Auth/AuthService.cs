@@ -1,0 +1,406 @@
+using System;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using Application.DTOs.RegisterInvitation;
+using Application.Repositories;
+using Application.Services;
+using Domain.Entities;
+using Domain.Exceptions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+
+namespace Persistance.Concretes.Services
+{
+    /// <summary>
+    /// Register, Login ve RefreshToken işlemlerini yürüten servis.
+    /// </summary>
+    public class AuthService : IAuthService
+    {
+        private readonly IUserRepository _userRepository;
+        private readonly ICompanyRepository _companyRepository;
+        private readonly IRoleRepository _roleRepository;
+        private readonly IRoleUserRepository _roleUserRepository;
+        private readonly IRegisterInvitationRepository _registerInvitationRepository;
+        private readonly ISubscriptionRepository _subscriptionRepository;
+        private readonly ITokenService _tokenService;
+        private readonly IConfiguration _configuration;
+        private readonly IPasswordHasher<User> _passwordHasher;
+
+        public AuthService(
+            IUserRepository userRepository,
+            ICompanyRepository companyRepository,
+            IRoleRepository roleRepository,
+            IRoleUserRepository roleUserRepository,
+            IRegisterInvitationRepository registerInvitationRepository,
+            ISubscriptionRepository subscriptionRepository,
+            ITokenService tokenService,
+            IConfiguration configuration)
+        {
+            _userRepository = userRepository;
+            _companyRepository = companyRepository;
+            _roleRepository = roleRepository;
+            _roleUserRepository = roleUserRepository;
+            _registerInvitationRepository = registerInvitationRepository;
+            _subscriptionRepository = subscriptionRepository;
+            _tokenService = tokenService;
+            _configuration = configuration;
+            _passwordHasher = new PasswordHasher<User>();
+        }
+
+        public async Task<(Token token, User user, Domain.Entities.Subscription? subscription)> LoginAsync(string email, string password)
+        {
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+                throw AppErrors.InvalidCredentials;
+
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var user = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: true);
+            if (user is null)
+                throw AppErrors.InvalidCredentials;
+
+            if (!ValidatePassword(user, password))
+                throw AppErrors.InvalidCredentials;
+
+            if (user.IsBlocked)
+                throw AppErrors.UserBlocked;
+
+            var token = await _tokenService.CreateAccessTokenAsync(user);
+            await UpdateRefreshTokenAsync(user, token);
+
+            user.LastLoginDate = DateTime.Now;
+            user.UpdatedDate = DateTime.Now;
+
+            _userRepository.Update(user);
+            await _userRepository.SaveChangesAsync();
+
+            var subscription = await GetActiveSubscriptionOrDefaultAsync(user.CompanyId);
+            return (token, user, subscription);
+        }
+
+        public async Task<(Token token, User user)> RegisterAsync(User user, string password)
+        {
+            ArgumentNullException.ThrowIfNull(user);
+            if (string.IsNullOrWhiteSpace(user.Email) || string.IsNullOrWhiteSpace(password))
+                throw AppErrors.InvalidCredentials;
+
+            var normalizedEmail = user.Email.Trim().ToLowerInvariant();
+            var existingUser = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: false);
+            if (existingUser is not null)
+                throw AppErrors.EmailAlreadyExists;
+
+            var company = await CreateCompanyForUserAsync(user);
+            var now = DateTime.Now;
+
+            user.Id = Guid.NewGuid();
+            user.CompanyId = company.Id;
+            user.UserTypeCode = string.IsNullOrWhiteSpace(user.UserTypeCode) ? "M" : user.UserTypeCode;
+            user.Email = user.Email.Trim();
+            user.PasswordHashed = HashPassword(password);
+            user.Password = string.Empty;
+            user.CreatedDate = now;
+            user.UpdatedDate = now;
+            user.LastLoginDate = now;
+            user.IsBlocked = false;
+            user.IsMailConfirmed = false;
+
+            var token = await _tokenService.CreateAccessTokenAsync(user);
+            await UpdateRefreshTokenAsync(user, token);
+
+            await _userRepository.AddAsync(user);
+            await _userRepository.SaveChangesAsync();
+
+            await AssignCustomerRoleAsync(user.Id);
+
+            return (token, user);
+        }
+
+        public async Task<(Token token, User user)> RegisterWithCompanyAsync(User user, string password, Guid? companyId)
+        {
+            ArgumentNullException.ThrowIfNull(user);
+            if (string.IsNullOrWhiteSpace(user.Email) || string.IsNullOrWhiteSpace(password))
+                throw AppErrors.InvalidCredentials;
+
+            var normalizedEmail = user.Email.Trim().ToLowerInvariant();
+            var existingUser = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: false);
+            if (existingUser is not null)
+                throw AppErrors.EmailAlreadyExists;
+
+            Guid assignedCompanyId;
+            if (companyId.HasValue && companyId.Value != Guid.Empty)
+            {
+                var existingCompany = await _companyRepository.GetByIdAsync(companyId.Value);
+                if (existingCompany is null)
+                    throw AppErrors.CompanyNotFound;
+
+                assignedCompanyId = companyId.Value;
+            }
+            else
+            {
+                var createdCompany = await CreateCompanyForUserAsync(user);
+                assignedCompanyId = createdCompany.Id;
+            }
+
+            var now = DateTime.Now;
+            user.Id = Guid.NewGuid();
+            user.CompanyId = assignedCompanyId;
+            user.UserTypeCode = string.IsNullOrWhiteSpace(user.UserTypeCode) ? "M" : user.UserTypeCode;
+            user.Email = user.Email.Trim();
+            user.PasswordHashed = HashPassword(password);
+            user.Password = string.Empty;
+            user.CreatedDate = now;
+            user.UpdatedDate = now;
+            user.LastLoginDate = now;
+            user.IsBlocked = false;
+            user.IsMailConfirmed = false;
+
+            var token = await _tokenService.CreateAccessTokenAsync(user);
+            await UpdateRefreshTokenAsync(user, token);
+
+            await _userRepository.AddAsync(user);
+            await _userRepository.SaveChangesAsync();
+
+            await AssignCustomerRoleAsync(user.Id);
+
+            return (token, user);
+        }
+
+        public async Task<(Token token, User user, Domain.Entities.Subscription? subscription)> RefreshTokenLoginAsync(string refreshToken)
+        {
+            if (string.IsNullOrWhiteSpace(refreshToken))
+                throw AppErrors.InvalidRefreshToken;
+
+            var user = await _userRepository.GetSingleAsync(u => u.RefreshToken == refreshToken, tracking: true);
+            if (user is null || user.RefreshTokenEndDate <= DateTime.Now)
+                throw AppErrors.InvalidRefreshToken;
+
+            if (user.IsBlocked)
+                throw AppErrors.UserBlocked;
+
+            var token = await _tokenService.CreateAccessTokenAsync(user);
+            await UpdateRefreshTokenAsync(user, token);
+
+            user.UpdatedDate = DateTime.Now;
+            _userRepository.Update(user);
+            await _userRepository.SaveChangesAsync();
+
+            var subscription = await GetActiveSubscriptionOrDefaultAsync(user.CompanyId);
+            return (token, user, subscription);
+        }
+
+        public async Task<RegisterInvitationResponse> SendRegisterMailToUserAsync(SendRegisterInvitationRequest request, Guid invitedByUserId)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var existingUser = await _userRepository.GetSingleAsync(u => u.Email == request.Email, tracking: false);
+            if (existingUser is not null)
+                throw AppErrors.RegisterInvitationEmailAlreadyExists;
+
+            var company = await _companyRepository.GetByIdAsync(request.CompanyId);
+            if (company is null)
+                throw AppErrors.CompanyNotFound;
+
+            var now = DateTime.Now;
+            var invitation = new RegisterInvitation
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = request.CompanyId,
+                InvitedByUserId = invitedByUserId,
+                Email = request.Email,
+                Token = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
+                IsUsed = false,
+                UsedDate = null,
+                ExpiredDate = now.AddDays(7),
+                IsActive = true,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _registerInvitationRepository.AddAsync(invitation);
+            await _registerInvitationRepository.SaveChangesAsync();
+
+            return new RegisterInvitationResponse(
+                invitation.Id,
+                invitation.CompanyId,
+                invitation.InvitedByUserId,
+                invitation.Email,
+                invitation.Token,
+                invitation.IsUsed,
+                invitation.UsedDate,
+                invitation.ExpiredDate,
+                invitation.IsActive,
+                invitation.CreatedDate);
+        }
+
+        public async Task<(Token token, User user)> RegisterWithInvitationAsync(RegisterWithInvitationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var invitation = await _registerInvitationRepository.GetSingleAsync(ri => ri.Token == request.Token, tracking: true);
+            if (invitation is null)
+                throw AppErrors.RegisterInvitationTokenInvalid;
+
+            if (invitation.IsUsed)
+                throw AppErrors.RegisterInvitationAlreadyUsed;
+
+            if (!invitation.IsActive)
+                throw AppErrors.RegisterInvitationNotFound;
+
+            if (invitation.ExpiredDate < DateTime.Now)
+                throw AppErrors.RegisterInvitationExpired;
+
+            var existingUser = await _userRepository.GetSingleAsync(u => u.Email == request.Email, tracking: false);
+            if (existingUser is not null)
+                throw AppErrors.RegisterInvitationEmailAlreadyExists;
+
+            var company = await _companyRepository.GetByIdAsync(invitation.CompanyId);
+            if (company is null)
+                throw AppErrors.CompanyNotFound;
+
+            var now = DateTime.Now;
+            var user = new User
+            {
+                Id = Guid.NewGuid(),
+                Name = request.Name,
+                LastName = request.LastName,
+                Email = request.Email,
+                CompanyId = invitation.CompanyId,
+                UserTypeCode = "U",
+                PasswordHashed = HashPassword(request.Password),
+                Password = string.Empty,
+                CreatedDate = now,
+                UpdatedDate = now,
+                LastLoginDate = now,
+                IsBlocked = false,
+                IsMailConfirmed = false
+            };
+
+            var token = await _tokenService.CreateAccessTokenAsync(user);
+            await UpdateRefreshTokenAsync(user, token);
+
+            await _userRepository.AddAsync(user);
+            await _userRepository.SaveChangesAsync();
+
+            await AssignCustomerRoleAsync(user.Id);
+
+            invitation.IsUsed = true;
+            invitation.UsedDate = now;
+            invitation.UpdatedDate = now;
+
+            _registerInvitationRepository.Update(invitation);
+            await _registerInvitationRepository.SaveChangesAsync();
+
+            return (token, user);
+        }
+
+        public async Task<(Token token, User user, string email, string password)> CreateTestAccountAsync()
+        {
+            var email = $"test_{DateTime.Now.Ticks}@aimessage.test";
+            const string password = "Test1234!";
+
+            var user = new User
+            {
+                Name = "Test",
+                LastName = "Kullanıcı",
+                Email = email,
+                Gender = "Unknown"
+            };
+
+            var (token, createdUser) = await RegisterAsync(user, password);
+            return (token, createdUser, email, password);
+        }
+
+        private async Task<Company> CreateCompanyForUserAsync(User user)
+        {
+            var now = DateTime.Now;
+            var company = new Company
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{user.Name} {user.LastName}".Trim(),
+                Email = user.Email,
+                IsBlocked = false,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _companyRepository.AddAsync(company);
+            await _companyRepository.SaveChangesAsync();
+
+            return company;
+        }
+
+        private async Task AssignCustomerRoleAsync(Guid userId)
+        {
+            var customerRole = await _roleRepository
+                .GetWhere(r => r.RoleDescription.ToLower() == "customer", tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (customerRole is null)
+                return;
+
+            var roleUser = new RoleUser
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                RoleId = customerRole.Id,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _roleUserRepository.AddAsync(roleUser);
+            await _roleUserRepository.SaveChangesAsync();
+        }
+
+        private async Task<Domain.Entities.Subscription?> GetActiveSubscriptionOrDefaultAsync(Guid? companyId)
+        {
+            if (!companyId.HasValue || companyId.Value == Guid.Empty)
+                return null;
+
+            return await _subscriptionRepository
+                .GetWhere(s => s.CompanyId == companyId.Value && s.IsActive && !s.IsCancelled && s.EndDate >= DateTime.Now, tracking: false)
+                .Include(s => s.Plan)
+                .FirstOrDefaultAsync();
+        }
+
+        private async Task UpdateRefreshTokenAsync(User user, Token token)
+        {
+            user.RefreshToken = token.RefreshToken;
+
+            var refreshMinutesText = _configuration["Token:RefreshTokenExpirationMinutes"];
+            if (!int.TryParse(refreshMinutesText, out var refreshMinutes))
+                refreshMinutes = 20160;
+
+            user.RefreshTokenEndDate = token.Expiration.AddMinutes(refreshMinutes);
+            await Task.CompletedTask;
+        }
+
+        private bool ValidatePassword(User user, string password)
+        {
+            var hashedPassword = HashPassword(password);
+
+            if (user.PasswordHashed == hashedPassword)
+                return true;
+
+            if (user.PasswordHashed == password || user.Password == password)
+                return true;
+
+            if (!string.IsNullOrWhiteSpace(user.PasswordHashed))
+            {
+                var verifyResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHashed, password);
+                if (verifyResult != PasswordVerificationResult.Failed)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private string HashPassword(string password)
+        {
+            var key = _configuration["Token:SecurityKey"] ?? "fallback-key";
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(key));
+            var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(password));
+            return Convert.ToBase64String(hash);
+        }
+    }
+}

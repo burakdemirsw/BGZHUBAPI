@@ -58,7 +58,7 @@ namespace Persistance.Concretes.Services
             return Map(entity);
         }
 
-        public Task<List<ConversationResponse>> GetByUserIntSmaIdAsync(Guid userIntSmaId)
+        public Task<List<ConversationResponse>> GetByCompanyIdAsync(Guid companyId)
             => Task.FromResult(new List<ConversationResponse>());
 
         public async Task<ConversationResponse> CreateAsync(CreateConversationRequest request)
@@ -77,18 +77,48 @@ namespace Persistance.Concretes.Services
             return Map(entity);
         }
 
-        public async Task<Guid> CreateTestConversationAsync(Guid companyId, Guid userId, string firstName, string lastName, Guid? userIntSmaId = null)
+        private static readonly DateTime SqlDateTimeMinValue = new(1753, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        public async Task<Guid> CreateConversationAsync(Guid companyId, Guid userId, string firstName, string lastName)
         {
             var entity = new Conversation
             {
                 CompanyId = companyId,
-                IsTest = true,
+                ConversationTypeId = Guid.Parse("d4a13a08-777f-4f04-995b-5e57a46be8bb"),
+                IsBlocked = false,
+                IsArchived = false,
+                IsLocked = false,
+                IsFavorite =false,
+                IsEscalateToHuman = false,
+                LastMessageDate = DateTime.Now,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now,
+                IsTest = false,
             };
+
+            NormalizeSqlDateTimeValues(entity);
 
             await _context.Conversations.AddAsync(entity);
             await _context.SaveChangesAsync();
 
             return entity.Id;
+        }
+
+        private static void NormalizeSqlDateTimeValues(Conversation entity)
+        {
+            var properties = typeof(Conversation)
+                .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                .Where(x => x.CanRead && x.CanWrite && x.PropertyType == typeof(DateTime));
+
+            foreach (var property in properties)
+            {
+                var value = (DateTime)(property.GetValue(entity) ?? default(DateTime));
+
+                if (value < SqlDateTimeMinValue)
+                {
+                    property.SetValue(entity, SqlDateTimeMinValue);
+                }
+            }
         }
 
         public async Task UpdateAsync(Guid id, UpdateConversationRequest request)
@@ -141,8 +171,88 @@ namespace Persistance.Concretes.Services
             return Task.FromResult(new ConversationSidebarResponse(items));
         }
 
-        public Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request)
-            => Task.FromResult(new ConversationListResponse(new List<ConversationHeader>(), 0));
+        public async Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var companyId = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.CompanyId)
+                .FirstOrDefaultAsync();
+
+            if (!companyId.HasValue || companyId == Guid.Empty)
+                return new ConversationListResponse(new List<ConversationHeader>(), 0);
+
+            var query = _context.Conversations
+                .AsNoTracking()
+                .Where(c => c.CompanyId == companyId.Value);
+
+            query = request.Type switch
+            {
+                ConversationFilterType.ArchivedMessages => query.Where(c => c.IsArchived),
+                ConversationFilterType.LockedMessages => query.Where(c => c.IsLocked),
+                ConversationFilterType.EscalatedMessages => query.Where(c => c.IsEscalateToHuman),
+                ConversationFilterType.TestMessages => query.Where(c => c.IsTest),
+                _ => query.Where(c => !c.IsArchived && !c.IsLocked && !c.IsEscalateToHuman && !c.IsTest)
+            };
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.Trim().ToLowerInvariant();
+                query = query.Where(c =>
+                    c.Id.ToString().ToLower().Contains(searchTerm)
+                    || _context.Messages.Any(m => m.ConversationId == c.Id
+                        && m.MessageContent != null
+                        && m.MessageContent.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync();
+            var page = request.Page < 1 ? 1 : request.Page;
+            var pageSize = request.PageSize < 1 ? 50 : request.PageSize;
+
+            var conversations = await query
+                .OrderByDescending(c => c.LastMessageDate ?? c.CreatedDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(c => new
+                {
+                    c.Id,
+                    c.LastMessageId,
+                    c.LastMessageDate,
+                    c.IsFavorite,
+                    c.IsBlocked,
+                    c.IsArchived,
+                    c.IsEscalateToHuman,
+                    c.IsTest,
+                    UnreadCount = _context.Messages.Count(m => m.ConversationId == c.Id && !m.IsRead),
+                    LastMessageText = _context.Messages
+                        .Where(m => m.ConversationId == c.Id)
+                        .OrderByDescending(m => m.CreatedDate)
+                        .Select(m => m.MessageContent)
+                        .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            var items = conversations
+                .Select(c => new ConversationHeader(
+                    Id: c.Id,
+                    CustomerName: c.IsTest ? "Test Conversation" : "Conversation",
+                    CustomerInitials: c.IsTest ? "TC" : "CV",
+                    CustomerAvatarColor: c.IsTest ? "#7C3AED" : "#2563EB",
+                    LastMessage: c.LastMessageText,
+                    LastMessageId: c.LastMessageId,
+                    LastMessageDate: c.LastMessageDate,
+                    UnreadCount: c.UnreadCount,
+                    IsFavorite: c.IsFavorite,
+                    IsBlocked: c.IsBlocked,
+                    IsArchived: c.IsArchived,
+                    IsEscalateToHuman: c.IsEscalateToHuman,
+                    IsTest: c.IsTest))
+                .ToList();
+
+            return new ConversationListResponse(items, totalCount);
+        }
 
         public async Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId)
         {
@@ -183,8 +293,6 @@ namespace Persistance.Concretes.Services
 
         private static ConversationResponse Map(Conversation c) => new(
             Id: c.Id,
-            UserIntegrationUserSocialMediaAccountId: Guid.Empty,
-            CustomerId: Guid.Empty,
             CompanyId: c.CompanyId,
             ConversationTypeId: c.ConversationTypeId,
             CustomerName: null,

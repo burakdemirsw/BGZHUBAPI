@@ -10,7 +10,6 @@ namespace Application.DTOs.Customer;
 public record CustomerResponse(
     Guid Id,
     Guid UserId,
-    Guid SocialMediaAccountId,
     Guid CompanyId,
     string PlatformAccountId,
     string PlatformUsername,
@@ -22,7 +21,6 @@ public record CustomerResponse(
 
 public record CreateCustomerRequest(
     Guid UserId,
-    Guid SocialMediaAccountId,
     Guid CompanyId,
     string PlatformAccountId,
     string PlatformUsername,
@@ -30,7 +28,6 @@ public record CreateCustomerRequest(
 
 public record UpdateCustomerRequest(
     Guid UserId,
-    Guid SocialMediaAccountId,
     Guid CompanyId,
     string PlatformAccountId,
     string PlatformUsername,
@@ -49,7 +46,6 @@ public record CustomerFilterRequest(
     byte? Status = null,
     bool? IsBlocked = null,
     Guid? UserId = null,
-    Guid? SocialMediaAccountId = null,
     string? SortBy = null,
     bool SortDescending = false);
 
@@ -59,7 +55,6 @@ public record CustomerFilterRequest(
 public record CustomerDetailResponse(
     Guid Id,
     Guid UserId,
-    Guid SocialMediaAccountId,
     Guid CompanyId,
     string PlatformAccountId,
     string PlatformUsername,
@@ -69,7 +64,6 @@ public record CustomerDetailResponse(
     DateTime CreatedDate,
     DateTime UpdatedDate,
     UserSummary? User,
-    SocialMediaAccountSummary? SocialMediaAccount,
     CompanySummary? Company,
     List<CustomerAddressSummary> Addresses,
     List<CustomerContactSummary> Contacts,
@@ -80,11 +74,6 @@ public record UserSummary(
     string? FirstName,
     string? LastName,
     string? Email);
-
-public record SocialMediaAccountSummary(
-    Guid Id,
-    string? AccountName,
-    string? Platform);
 
 public record CompanySummary(
     Guid Id,
@@ -121,8 +110,6 @@ public record CustomerDescriptionSummary(
 
 public record ConversationResponse(
     Guid Id,
-    Guid UserIntegrationUserSocialMediaAccountId,
-    Guid CustomerId,
     Guid CompanyId,
     Guid ConversationTypeId,
     string? CustomerName,
@@ -137,24 +124,18 @@ public record ConversationResponse(
     DateTime UpdatedDate);
 
 public record CreateConversationRequest(
-    Guid UserIntegrationUserSocialMediaAccountId,
-    Guid CustomerId,
     Guid CompanyId,
     Guid ConversationTypeId);
 
 /// <summary>
 /// Test sohbeti oluşturmak için istek modeli.
-/// UserIntSmaId null ise otomatik oluşturulur.
 /// </summary>
 public record CreateTestConversationRequest(
     Guid CompanyId,
     string FirstName,
-    string LastName,
-    Guid? UserIntSmaId = null);
+    string LastName);
 
 public record UpdateConversationRequest(
-    Guid UserIntegrationUserSocialMediaAccountId,
-    Guid CustomerId,
     Guid CompanyId,
     Guid ConversationTypeId,
     DateTime? LastMessageDate,

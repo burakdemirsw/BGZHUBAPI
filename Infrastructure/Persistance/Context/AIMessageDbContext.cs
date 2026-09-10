@@ -58,6 +58,9 @@ namespace Persistance.Context
         public DbSet<Company> Companies { get; set; }
         public DbSet<CompanySetting> CompanySettings { get; set; }
         public DbSet<CompanyNebimConnection> CompanyNebimConnections { get; set; }
+        public DbSet<NebimQuery> NebimQueries { get; set; }
+        public DbSet<NebimQueryParameter> NebimQueryParameters { get; set; }
+        public DbSet<NebimQueryExecutionLog> NebimQueryExecutionLogs { get; set; }
 
         // Segment
         public DbSet<Segment> Segments { get; set; }
@@ -487,10 +490,9 @@ namespace Persistance.Context
                 entity.ToTable("Messages");
                 entity.HasKey(m => m.Id);
 
-                entity.Property(m => m.PlatformMessageId).HasMaxLength(500);
                 entity.Property(m => m.MessageContent).HasColumnName("Message");
-                entity.Property(m => m.Source).HasMaxLength(255);
                 entity.Property(m => m.FileType).HasMaxLength(255);
+                entity.Property(m => m.Source).HasMaxLength(255);
                 entity.Property(m => m.IsRead).IsRequired();
                 entity.Property(m => m.CreatedDate).IsRequired();
                 entity.Property(m => m.UpdatedDate).IsRequired();
@@ -1159,6 +1161,93 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => new { e.CompanyId, e.IsActive })
                     .HasDatabaseName("idx_CompanyNebimConnections_CompanyId_IsActive");
+            });
+
+            modelBuilder.Entity<NebimQuery>(entity =>
+            {
+                entity.ToTable("NebimQueries");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId);
+                entity.Property(e => e.QueryKey).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ToolDescription).IsRequired().HasMaxLength(1000);
+                entity.Property(e => e.QueryText).IsRequired().HasMaxLength(int.MaxValue);
+                entity.Property(e => e.ResultMode).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.RouteType).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.SchemaJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.ExamplePrompt).HasMaxLength(500);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.IsReadOnly).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.TimeoutSeconds).IsRequired().HasDefaultValue(30);
+                entity.Property(e => e.MaxRows);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.QueryKey, e.CompanyId })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimQueries_QueryKey_CompanyId");
+
+                entity.HasIndex(e => new { e.ToolName, e.CompanyId })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimQueries_ToolName_CompanyId");
+            });
+
+            modelBuilder.Entity<NebimQueryParameter>(entity =>
+            {
+                entity.ToTable("NebimQueryParameters");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.NebimQueryId).IsRequired();
+                entity.Property(e => e.ParameterName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.JsonName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.DataType).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Description).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.IsRequired).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.DefaultValue).HasMaxLength(200);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.NebimQuery)
+                    .WithMany(q => q.Parameters)
+                    .HasForeignKey(e => e.NebimQueryId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.NebimQueryId, e.ParameterName })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimQueryParameters_Query_Param");
+            });
+
+            modelBuilder.Entity<NebimQueryExecutionLog>(entity =>
+            {
+                entity.ToTable("NebimQueryExecutionLogs");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ConversationId);
+                entity.Property(e => e.NebimQueryId).IsRequired();
+                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.QueryKey).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.RouteType).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.RequestJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.ResponseJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.DurationMs);
+                entity.Property(e => e.RowCount);
+                entity.Property(e => e.IsSuccess).IsRequired();
+                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.NebimQuery)
+                    .WithMany()
+                    .HasForeignKey(e => e.NebimQueryId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             // User -> Company relationship

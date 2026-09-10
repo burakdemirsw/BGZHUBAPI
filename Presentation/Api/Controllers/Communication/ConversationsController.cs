@@ -15,21 +15,21 @@ namespace Api.Controllers;
 public class ConversationsController : ControllerBase
 {
     private readonly IConversationService _conversationService;
+    private readonly IAiChatService _aiChatService;
 
-    public ConversationsController(IConversationService conversationService)
+    public ConversationsController(IConversationService conversationService, IAiChatService aiChatService)
     {
         _conversationService = conversationService;
+        _aiChatService = aiChatService;
     }
     /// <summary>
-    /// Şirketin test müşterisi ile yeni bir test sohbeti oluşturur.
-    /// Test müşterisi yoksa otomatik oluşturulur.
-    /// Oluşturulan konuşmanın tam detayını döner.
+    /// Yeni bir konuşma oluşturur ve oluşturulan konuşmanın tam detayını döner.
     /// </summary>
-    [HttpPost("create-test-conversation")]
-    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> CreateTestConversationAsync([FromBody] CreateTestConversationRequest request)
+    [HttpPost("create-conversation")]
+    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> CreateConversationAsync([FromBody] CreateTestConversationRequest request)
     {
         var userId = GetUserIdFromClaims();
-        var conversationId = await _conversationService.CreateTestConversationAsync(request.CompanyId, userId, request.FirstName, request.LastName, request.UserIntSmaId);
+        var conversationId = await _conversationService.CreateConversationAsync(request.CompanyId, userId, request.FirstName, request.LastName);
         var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
         return Ok(ApiResponse<ConversationMessagesResponse>.Created(data));
     }
@@ -71,6 +71,44 @@ public class ConversationsController : ControllerBase
         return Ok(ApiResponse<ConversationMessagesResponse>.Success(data));
     }
 
+    /// <summary>
+    /// Conversation içine kullanıcı mesajını kaydeder, AI yanıtını üretir ve güncel konuşma detayını döner.
+    /// </summary>
+    [HttpPost("{conversationId:guid}/reply")]
+    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> ReplyAsync(
+        Guid conversationId,
+        [FromBody] ConversationReplyRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<ConversationMessagesResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(request.Message))
+            return BadRequest(ApiResponse<ConversationMessagesResponse>.Fail("Message zorunludur.", 400));
+
+        var userId = GetUserIdFromClaims();
+
+        var aiResponse = await _aiChatService.SendMessageAsync(new AiChatRequest(
+            ConversationId: conversationId,
+            CompanyId: request.CompanyId,
+            Message: request.Message,
+            UserId: userId,
+            AssistantId: request.AssistantId,
+            File: request.File,
+            FileType: request.FileType));
+
+        if (!aiResponse.Success)
+        {
+            var message = string.IsNullOrWhiteSpace(aiResponse.Error)
+                ? "AI yanıtı üretilemedi."
+                : aiResponse.Error;
+
+            return BadRequest(ApiResponse<ConversationMessagesResponse>.Fail(message, 400));
+        }
+
+        var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
+        return Ok(ApiResponse<ConversationMessagesResponse>.Success(data));
+    }
+
     // ══════════════════════════════════════════════════════════════════════════════
     // CRUD ENDPOİNTLERİ
     // ══════════════════════════════════════════════════════════════════════════════
@@ -96,12 +134,12 @@ public class ConversationsController : ControllerBase
     }
 
     /// <summary>
-    /// UserIntegrationUserSocialMediaAccount'a ait konuşmaları getirir.
+    /// Şirkete ait konuşmaları getirir.
     /// </summary>
-    [HttpGet("by-user-int-sma/{userIntSmaId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<ConversationResponse>>>> GetByUserIntSmaIdAsync(Guid userIntSmaId)
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<ConversationResponse>>>> GetByCompanyIdAsync(Guid companyId)
     {
-        var data = await _conversationService.GetByUserIntSmaIdAsync(userIntSmaId);
+        var data = await _conversationService.GetByCompanyIdAsync(companyId);
         return Ok(ApiResponse<List<ConversationResponse>>.Success(data));
     }
 
@@ -256,3 +294,10 @@ public class ConversationsController : ControllerBase
         return userId;
     }
 }
+
+public record ConversationReplyRequest(
+    Guid CompanyId,
+    string Message,
+    Guid? AssistantId = null,
+    string? File = null,
+    string? FileType = null);

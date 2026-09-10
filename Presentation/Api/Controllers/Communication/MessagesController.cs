@@ -153,12 +153,10 @@ public class MessagesController : ControllerBase
         // Mesaj oluştur
         var messageRequest = new CreateMessageRequest(
             ConversationId: request.ConversationId,
-            PlatformMessageId: request.PlatformMessageId,
             MessageContent: request.MessageContent,
             File: fileUrl,
             FileType: fileType,
-            StoryUrl: request.StoryUrl,
-            Source: request.Source,
+            Source: request.CreatedUserId.HasValue ? "operator" : "customer",
             CreatedUserId: request.CreatedUserId
         );
 
@@ -232,12 +230,10 @@ public class MessagesController : ControllerBase
         // Mesaj oluştur
         var messageRequest = new CreateMessageRequest(
             ConversationId: request.ConversationId,
-            PlatformMessageId: null,
             MessageContent: request.MessageContent,
             File: fileUrl,
             FileType: request.File?.ContentType,
-            StoryUrl: null,
-            Source: request.Source,
+            Source: request.CreatedUserId.HasValue ? "operator" : "customer",
             CreatedUserId: request.CreatedUserId
         );
 
@@ -292,11 +288,6 @@ public class CreateMessageFormRequest
     public Guid? ConversationId { get; set; }
 
     /// <summary>
-    /// Platform mesaj ID'si.
-    /// </summary>
-    public string? PlatformMessageId { get; set; }
-
-    /// <summary>
     /// Mesaj içeriği.
     /// </summary>
     public string? MessageContent { get; set; }
@@ -305,16 +296,6 @@ public class CreateMessageFormRequest
     /// Yüklenecek dosya.
     /// </summary>
     public IFormFile? File { get; set; }
-
-    /// <summary>
-    /// Story URL'i.
-    /// </summary>
-    public string? StoryUrl { get; set; }
-
-    /// <summary>
-    /// Mesaj kaynağı (user, assistant, system vb.).
-    /// </summary>
-    public string? Source { get; set; }
 
     /// <summary>
     /// Oluşturan kullanıcı ID'si.
@@ -341,11 +322,6 @@ public class CreateMessageWithFileRequest
     /// Yüklenecek dosya.
     /// </summary>
     public IFormFile? File { get; set; }
-
-    /// <summary>
-    /// Mesaj kaynağı (user, assistant, system vb.).
-    /// </summary>
-    public string? Source { get; set; }
 
     /// <summary>
     /// Oluşturan kullanıcı ID'si.

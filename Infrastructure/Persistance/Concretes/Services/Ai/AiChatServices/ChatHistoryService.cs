@@ -64,7 +64,7 @@ public class ChatHistoryService : IChatHistoryService
                 m.Id,
                 m.CreatedDate,
                 ChatHistoryItemType.Message,
-                m.Source,
+                m.CreatedUserId.HasValue ? nameof(AiMessageSource.assistant) : nameof(AiMessageSource.user),
                 m.MessageContent,
                 m.File,
                 m.FileType,

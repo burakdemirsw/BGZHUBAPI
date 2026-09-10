@@ -1,9 +1,7 @@
 using Api.Common.Models;
-using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
@@ -12,19 +10,15 @@ namespace Api.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    private readonly IUserRepository _userRepository;
-    private readonly ITokenService _tokenService;
-    private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly IAuthService _authService;
 
-    public AuthController(IUserRepository userRepository, ITokenService tokenService)
+    public AuthController(IAuthService authService)
     {
-        _userRepository = userRepository;
-        _tokenService = tokenService;
-        _passwordHasher = new PasswordHasher<User>();
+        _authService = authService;
     }
 
     /// <summary>
-    /// Kullanıcı giriş işlemi yapar ve JWT token üretir.
+    /// Kullanıcı girişi yapar, AccessToken ve RefreshToken döner.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("login")]
@@ -33,57 +27,85 @@ public class AuthController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
             return BadRequest(ApiResponse<AuthResponse>.Fail("Email ve şifre zorunludur.", 400));
 
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var user = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail);
+        var (token, user, _) = await _authService.LoginAsync(request.Email, request.Password);
 
-        if (user is null)
-            return Unauthorized(ApiResponse<AuthResponse>.Fail("Geçersiz email veya şifre.", 401));
-
-        if (user.IsBlocked)
-            return Unauthorized(ApiResponse<AuthResponse>.Fail("Kullanıcı hesabı engellenmiş.", 401));
-
-        var passwordMatched = user.Password == request.Password || user.PasswordHashed == request.Password;
-
-        if (!passwordMatched && !string.IsNullOrWhiteSpace(user.PasswordHashed))
-        {
-            var verifyResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHashed, request.Password);
-            passwordMatched = verifyResult != PasswordVerificationResult.Failed;
-        }
-
-        if (!passwordMatched)
-            return Unauthorized(ApiResponse<AuthResponse>.Fail("Geçersiz email veya şifre.", 401));
-
-        var token = await _tokenService.CreateAccessTokenAsync(user);
-        var refreshToken = await _tokenService.CreateRefreshTokenAsync();
-
-        user.RefreshToken = refreshToken;
-        user.RefreshTokenEndDate = DateTime.Now.AddDays(14);
-        user.LastLoginDate = DateTime.Now;
-        user.UpdatedDate = DateTime.Now;
-
-        _userRepository.Update(user);
-        await _userRepository.SaveChangesAsync();
-
-        var data = new AuthResponse(
-            UserId: user.Id,
-            Name: user.Name,
-            LastName: user.LastName,
-            Email: user.Email,
-            AccessToken: token.AccessToken,
-            RefreshToken: refreshToken,
-            Expiration: token.Expiration);
-
+        var data = MapAuthResponse(user, token, token.RefreshToken);
         return Ok(ApiResponse<AuthResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni kullanıcı kaydı yapar, AccessToken ve RefreshToken döner.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("register")]
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> RegisterAsync([FromBody] RegisterRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
+            return BadRequest(ApiResponse<AuthResponse>.Fail("Email ve şifre zorunludur.", 400));
+
+        var user = new User
+        {
+            Name = request.Name,
+            LastName = request.LastName,
+            Email = request.Email.Trim(),
+            Gender = request.Gender,
+            CompanyId = request.CompanyId
+        };
+
+        var (token, registeredUser) = await _authService.RegisterAsync(user, request.Password);
+
+        var data = MapAuthResponse(registeredUser, token, token.RefreshToken);
+        return Ok(ApiResponse<AuthResponse>.Created(data));
+    }
+
+    /// <summary>
+    /// RefreshToken ile yeni AccessToken ve RefreshToken alır.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("refresh-token")]
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> RefreshTokenAsync([FromBody] RefreshTokenRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            return BadRequest(ApiResponse<AuthResponse>.Fail("RefreshToken zorunludur.", 400));
+
+        var (token, user, _) = await _authService.RefreshTokenLoginAsync(request.RefreshToken);
+
+        var data = MapAuthResponse(user, token, token.RefreshToken);
+        return Ok(ApiResponse<AuthResponse>.Success(data));
+    }
+
+    private static AuthResponse MapAuthResponse(User user, Token token, string refreshToken)
+    {
+        return new AuthResponse(
+            user.Id,
+            user.CompanyId,
+            token.AccessToken,
+            refreshToken,
+            token.Expiration,
+            user.Name,
+            user.LastName,
+            user.LastLoginDate);
     }
 }
 
 public record LoginRequest(string Email, string Password);
 
-public record AuthResponse(
-    Guid UserId,
+public record RegisterRequest(
     string Name,
     string LastName,
     string Email,
+    string Password,
+    string Gender,
+    Guid? CompanyId = null);
+
+public record RefreshTokenRequest(string RefreshToken);
+
+public record AuthResponse(
+    Guid UserId,
+    Guid? CompanyId,
     string AccessToken,
     string RefreshToken,
-    DateTime Expiration);
+    DateTime Expiration,
+    string Name,
+    string LastName,
+    DateTime LastLoginDate);

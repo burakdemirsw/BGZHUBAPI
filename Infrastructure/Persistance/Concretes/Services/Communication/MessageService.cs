@@ -81,11 +81,9 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 ConversationId = request.ConversationId,
-                PlatformMessageId = request.PlatformMessageId,
                 MessageContent = request.MessageContent,
                 File = request.File,
                 FileType = request.FileType,
-                StoryUrl = request.StoryUrl,
                 Source = request.Source,
                 IsRead = false,
                 CreatedUserId = request.CreatedUserId,
@@ -106,11 +104,9 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.MessageNotFound;
 
             message.ConversationId = request.ConversationId;
-            message.PlatformMessageId = request.PlatformMessageId;
             message.MessageContent = request.MessageContent;
             message.File = request.File;
             message.FileType = request.FileType;
-            message.StoryUrl = request.StoryUrl;
             message.Source = request.Source;
             message.IsRead = request.IsRead;
             message.CreatedUserId = request.CreatedUserId;
@@ -148,11 +144,9 @@ namespace Persistance.Concretes.Services
             return new MessageResponse(
                 m.Id,
                 m.ConversationId,
-                m.PlatformMessageId,
                 m.MessageContent,
                 m.File,
                 m.FileType,
-                m.StoryUrl,
                 m.Source,
                 m.IsRead,
                 m.CreatedUserId,

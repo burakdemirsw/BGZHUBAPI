@@ -31,6 +31,7 @@ namespace Persistance
 
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IUserService, UserService>();
+            services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IRoleRepository, RoleRepository>();
             services.AddScoped<IRoleService, RoleService>();
             services.AddScoped<IMenuRepository, MenuRepository>();
@@ -111,7 +112,13 @@ namespace Persistance
             // Nebim ERP
             services.AddScoped<Application.Repositories.IRepository<Domain.Entities.CompanyNebimConnection>, Persistance.Concretes.Repositories.Repository<Domain.Entities.CompanyNebimConnection>>();
             services.AddScoped<Application.Services.Nebim.INebimConnectionResolver, Persistance.Concretes.Services.Nebim.NebimConnectionResolver>();
+            services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
+            services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
+            services.AddScoped<INebimQueryExecutionLogRepository, NebimQueryExecutionLogRepository>();
             services.AddScoped<Application.Services.Nebim.INebimQueryService, Persistance.Concretes.Services.Nebim.NebimQueryService>();
+            services.AddScoped<Application.Services.Nebim.INebimReadModelService, Persistance.Concretes.Services.Nebim.NebimReadModelService>();
+            services.AddScoped<Application.Services.Nebim.INebimToolRouter, Persistance.Concretes.Services.Nebim.NebimToolRouter>();
+            services.AddScoped<Application.Services.Nebim.INebimQueryCatalogService, Persistance.Concretes.Services.Nebim.NebimQueryCatalogService>();
 
             services.AddScoped<IPromptRepository, PromptRepository>();
             services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();
@@ -148,6 +155,7 @@ namespace Persistance
 
             services.AddScoped<IPlanRepository, PlanRepository>();
             services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+            services.AddScoped<ISubscriptionService, Persistance.Concretes.Services.Subscription.SubscriptionService>();
             services.AddScoped<ISubscriptionPaymentRepository, SubscriptionPaymentRepository>();
             services.AddScoped<ISubscriptionUsageRepository, SubscriptionUsageRepository>();
 

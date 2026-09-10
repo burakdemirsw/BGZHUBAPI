@@ -1,0 +1,65 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<XtraReportsLayoutSerializer SerializerVersion="25.2.3.0" Ref="1" ControlType="DevExpress.XtraReports.UI.XtraReport, DevExpress.XtraReports.v25.2, Version=25.2.3.0, Culture=neutral, PublicKeyToken=b88d1754d700e49a" Name="RTS_ProductBarcode_ByHeaderId" Dpi="25.4" SnapGridSize="1" ReportUnit="Millimeters" Margins="0, 0, 0, 0" PaperKind="Custom" PageWidthF="60" PageHeightF="40" Version="25.2" DataMember="Query" DataSource="#Ref-0" Font="Arial, 9.75pt">
+  <Bands>
+    <Item1 Ref="2" ControlType="TopMarginBand" Name="TopMargin" Dpi="25.4" HeightF="0" />
+    <Item2 Ref="3" ControlType="BottomMarginBand" Name="BottomMargin" Dpi="25.4" HeightF="0" />
+    <Item3 Ref="4" ControlType="DetailBand" Name="Detail" Dpi="25.4" HeightF="55.70645" KeepTogether="true" Font="Arial, 8pt" ForeColor="Black">
+      <HierarchyPrintOptions Ref="5" Indent="5.08" />
+      <Controls>
+        <Item1 Ref="6" ControlType="XRLabel" Name="xrLabel7" Dpi="25.4" CanGrow="false" Text="Ürün Kodu : " TextAlignment="MiddleLeft" WordWrap="false" SizeF="17.78131,3.574142" LocationFloat="2.539998,17.59926" Font="Arial, 8pt, style=Bold" Padding="0.5291666,0.5291666,0,0,25.4">
+          <StylePriority Ref="7" UseFont="false" UseTextAlignment="false" />
+        </Item1>
+        <Item2 Ref="8" ControlType="XRLabel" Name="xrLabel8" Dpi="25.4" Multiline="true" CanGrow="false" Text="Renk : " TextAlignment="MiddleLeft" SizeF="37.1387,3.574142" LocationFloat="20.32131,17.59926" Font="Arial, 8pt" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="9" EventName="BeforePrint" PropertyName="Text" Expression="[ItemCode]" />
+          </ExpressionBindings>
+          <StylePriority Ref="10" UseFont="false" UseTextAlignment="false" />
+        </Item2>
+        <Item3 Ref="11" ControlType="XRLabel" Name="xrLabel6" Dpi="25.4" CanGrow="false" Text="Renk : " TextAlignment="MiddleCenter" SizeF="54.92002,8.780887" LocationFloat="2.539994,7.81837368" Font="Arial, 8pt" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="12" EventName="BeforePrint" PropertyName="Text" Expression="[ItemDescription]" />
+          </ExpressionBindings>
+          <StylePriority Ref="13" UseFont="false" UseTextAlignment="false" />
+        </Item3>
+        <Item4 Ref="14" ControlType="XRBarCode" Name="xrBarCode1" Dpi="25.4" Module="0.5" AutoModule="true" SizeF="54.92002,20.09772" LocationFloat="2.53998,33.06873" Font="Arial, 8pt" Padding="2.645833,2.645833,0,0,25.4">
+          <Symbology Ref="15" Name="EAN13" />
+          <ExpressionBindings>
+            <Item1 Ref="16" EventName="BeforePrint" PropertyName="Text" Expression="[Barcode]" />
+          </ExpressionBindings>
+          <StylePriority Ref="17" UseFont="false" />
+        </Item4>
+        <Item5 Ref="18" ControlType="XRLabel" Name="xrLabel5" Dpi="25.4" Multiline="true" CanGrow="false" Text="Beden : " TextAlignment="MiddleLeft" SizeF="37.1387,3.574142" LocationFloat="20.32131,27.78534" Font="Arial, 8pt" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="19" EventName="BeforePrint" PropertyName="Text" Expression="[ItemDim1Code]" />
+          </ExpressionBindings>
+          <StylePriority Ref="20" UseFont="false" UseTextAlignment="false" />
+        </Item5>
+        <Item6 Ref="21" ControlType="XRLabel" Name="xrLabel4" Dpi="25.4" Multiline="true" CanGrow="false" Text="Renk : " TextAlignment="MiddleLeft" SizeF="37.1387,3.574142" LocationFloat="20.3213,22.1734" Font="Arial, 8pt" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="22" EventName="BeforePrint" PropertyName="Text" Expression="[ColorDescription]" />
+          </ExpressionBindings>
+          <StylePriority Ref="23" UseFont="false" UseTextAlignment="false" />
+        </Item6>
+        <Item7 Ref="24" ControlType="XRLabel" Name="xrLabel3" Dpi="25.4" CanGrow="false" Text="Beden : " TextAlignment="MiddleLeft" WordWrap="false" SizeF="17.78131,3.574142" LocationFloat="2.53998,27.78534" Font="Arial, 8pt, style=Bold" Padding="0.5291666,0.5291666,0,0,25.4">
+          <StylePriority Ref="25" UseFont="false" UseTextAlignment="false" />
+        </Item7>
+        <Item8 Ref="26" ControlType="XRLabel" Name="xrLabel2" Dpi="25.4" CanGrow="false" Text="Renk : " TextAlignment="MiddleLeft" WordWrap="false" SizeF="17.78131,3.574142" LocationFloat="2.53998,22.1734" Font="Arial, 8pt, style=Bold" Padding="0.5291666,0.5291666,0,0,25.4">
+          <StylePriority Ref="27" UseFont="false" UseTextAlignment="false" />
+        </Item8>
+        <Item9 Ref="28" ControlType="XRLabel" Name="xrLabel1" Dpi="25.4" Multiline="true" Text="VOID" TextAlignment="MiddleCenter" SizeF="54.92002,5.818377" LocationFloat="2.53998,1.999997" Font="Arial, 10pt, style=Bold" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="29" EventName="BeforePrint" PropertyName="Text" Expression="[FirmDescription]" />
+          </ExpressionBindings>
+          <StylePriority Ref="30" UseFont="false" UseTextAlignment="false" />
+        </Item9>
+      </Controls>
+      <StylePriority Ref="31" UseFont="false" UseForeColor="false" />
+    </Item3>
+  </Bands>
+  <ComponentStorage>
+    <Item1 Ref="0" ObjectType="DevExpress.DataAccess.Sql.SqlDataSource,DevExpress.DataAccess.v25.2" Name="sqlDataSource1" Base64="PFNxbERhdGFTb3VyY2UgTmFtZT0ic3FsRGF0YVNvdXJjZTEiPjxDb25uZWN0aW9uIE5hbWU9IkhFTFZBQ0kiIEZyb21BcHBDb25maWc9InRydWUiIC8+PFF1ZXJ5IFR5cGU9IlN0b3JlZFByb2NRdWVyeSIgTmFtZT0iUXVlcnkiPjxQYXJhbWV0ZXIgTmFtZT0iQEhlYWRlcklkIiBUeXBlPSJTeXN0ZW0uR3VpZCI+YzRlNzQ1MDQtZjNhMS00YTE0LTljYTktNTVkMDg1ZWYzYjc0PC9QYXJhbWV0ZXI+PFByb2NOYW1lPk1TR19Qcm9kdWN0QmFyY29kZV9MYWJlbDwvUHJvY05hbWU+PC9RdWVyeT48UmVzdWx0U2NoZW1hPjxEYXRhU2V0IE5hbWU9InNxbERhdGFTb3VyY2UxIj48VmlldyBOYW1lPSJRdWVyeSI+PEZpZWxkIE5hbWU9IkZpcm1EZXNjcmlwdGlvbiIgVHlwZT0iU3RyaW5nIiAvPjxGaWVsZCBOYW1lPSJCYXJjb2RlIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9Ikl0ZW1Db2RlIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9IkNvbG9yRGVzY3JpcHRpb24iIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iSXRlbURlc2NyaXB0aW9uIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9Ikl0ZW1EaW0xQ29kZSIgVHlwZT0iU3RyaW5nIiAvPjxGaWVsZCBOYW1lPSJRdWFudGl0eSIgVHlwZT0iSW50MzIiIC8+PC9WaWV3PjwvRGF0YVNldD48L1Jlc3VsdFNjaGVtYT48Q29ubmVjdGlvbk9wdGlvbnMgQ2xvc2VDb25uZWN0aW9uPSJ0cnVlIiAvPjwvU3FsRGF0YVNvdXJjZT4=" />
+  </ComponentStorage>
+  <Watermarks>
+    <Item1 Ref="32" Id="Watermark1" />
+  </Watermarks>
+</XtraReportsLayoutSerializer>
