@@ -17,7 +17,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class HepsijetCargoService : IHepsijetCargoService
 {
-    private const string ProviderCode = MarketplaceProviders.HepsijetCargo;
+    private const string ProviderCode = "hepsijetcargo";
     private const string ToolName = "hepsijet_get_tracking";
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
@@ -46,8 +46,8 @@ public class HepsijetCargoService : IHepsijetCargoService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var userName = credentials.RequireAny(MarketplaceSettingKeys.UserName, MarketplaceSettingKeys.LegacyUserName);
-            var password = credentials.Require(MarketplaceSettingKeys.Password);
+            var userName = credentials.RequireAny("user_name", "username");
+            var password = credentials.Require("password");
 
             var token = await GetTokenAsync(userName, password, cancellationToken);
             if (string.IsNullOrWhiteSpace(token))

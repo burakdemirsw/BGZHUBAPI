@@ -14,7 +14,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class SuratCargoService : ISuratCargoService
 {
-    private const string ProviderCode = MarketplaceProviders.SuratCargo;
+    private const string ProviderCode = "suratcargo";
     private const string ToolName = "surat_get_tracking";
     private const string BaseUrl = "https://api01.suratkargo.com.tr/api/KargoTakipHareketDetayi";
 
@@ -46,16 +46,16 @@ public class SuratCargoService : ISuratCargoService
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
             var userName = credentials.RequireAny(
-                MarketplaceSettingKeys.ApiKeyGo,
-                MarketplaceSettingKeys.ApiKeyAo,
-                MarketplaceSettingKeys.UserName,
-                MarketplaceSettingKeys.LegacyUserName);
+                "api_key_go",
+                "api_key_ao",
+                "user_name",
+                "username");
             var password = credentials.RequireAny(
-                MarketplaceSettingKeys.PasswordGo,
-                MarketplaceSettingKeys.PasswordAo,
-                MarketplaceSettingKeys.ApiSecretGo,
-                MarketplaceSettingKeys.ApiSecretAo,
-                MarketplaceSettingKeys.Password);
+                "password_go",
+                "password_ao",
+                "api_secret_go",
+                "api_secret_ao",
+                "password");
 
             var requestUrl = $"{BaseUrl}?CariKodu={Uri.EscapeDataString(userName)}&Sifre={Uri.EscapeDataString(password)}&WebSiparisKodu={Uri.EscapeDataString(query.ReferenceId.Trim())}";
 

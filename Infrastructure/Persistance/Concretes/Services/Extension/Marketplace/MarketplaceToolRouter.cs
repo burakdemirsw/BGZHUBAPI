@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,6 +38,33 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
+    };
+
+    private static readonly Dictionary<string, string> ProviderCodeAliases = new(StringComparer.Ordinal)
+    {
+        ["ikas"] = "ikas",
+        ["trendyol"] = "trendyol",
+        ["ticimax"] = "ticimax",
+        ["beymen"] = "beymen",
+        ["boyner"] = "boyner",
+        ["ideasoft"] = "ideasoft",
+        ["shopify"] = "shopify",
+        ["hepsiburada"] = "hepsiburada",
+        ["mng"] = "mngcargo",
+        ["mngkargo"] = "mngcargo",
+        ["mngcargo"] = "mngcargo",
+        ["hepsijet"] = "hepsijetcargo",
+        ["hepsijetkargo"] = "hepsijetcargo",
+        ["hepsijetcargo"] = "hepsijetcargo",
+        ["yurtici"] = "yurticicargo",
+        ["yurticikargo"] = "yurticicargo",
+        ["yurticicargo"] = "yurticicargo",
+        ["aras"] = "arascargo",
+        ["araskargo"] = "arascargo",
+        ["arascargo"] = "arascargo",
+        ["surat"] = "suratcargo",
+        ["suratkargo"] = "suratcargo",
+        ["suratcargo"] = "suratcargo"
     };
 
     private readonly ITrendyolService _trendyolService;
@@ -84,47 +113,72 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
 
     public IReadOnlyList<OpenAiTool> GetTools(string providerCode)
     {
-        if (string.IsNullOrWhiteSpace(providerCode))
+        var canonicalCode = ResolveCanonicalProviderCode(providerCode);
+        if (canonicalCode is null)
             return [];
 
-        return providerCode.Trim().ToLowerInvariant() switch
+        return canonicalCode switch
         {
-            MarketplaceProviders.Trendyol =>
+            "ikas" => [BuildIkasOrdersTool()],
+            "trendyol" =>
             [
                 BuildTrendyolOrdersTool(),
                 BuildTrendyolOrdersByDateTool(),
                 BuildTrendyolOrderByOrderNumberTool(),
                 BuildTrendyolOrderByPackageNumberTool()
             ],
-            MarketplaceProviders.Beymen => [BuildBeymenOrdersTool()],
-            MarketplaceProviders.Boyner => [BuildBoynerOrdersTool()],
-            MarketplaceProviders.Ticimax =>
+            "ticimax" =>
             [
                 BuildTicimaxOrdersTool(),
                 BuildTicimaxOrderTool(),
                 BuildTicimaxUpdateOrderStatusTool()
             ],
-            MarketplaceProviders.Ideasoft => [BuildIdeasoftOrdersTool()],
-            "beymencom" => [BuildBeymenOrdersTool()],
-            MarketplaceProviders.Ikas => [BuildIkasOrdersTool()],
-            MarketplaceProviders.Shopify => [BuildShopifyOrdersTool()],
-            MarketplaceProviders.Hepsiburada => [BuildHepsiburadaOrdersTool()],
-            MarketplaceProviders.MngCargo => [BuildMngPackageStatusTool()],
-            MarketplaceProviders.HepsijetCargo => [BuildHepsijetTrackingTool()],
-            MarketplaceProviders.YurticiCargo => [BuildYurticiTrackingTool()],
-            MarketplaceProviders.ArasCargo => [BuildArasTrackingTool()],
-            "mng" => [BuildMngPackageStatusTool()],
-            "mng_kargo" => [BuildMngPackageStatusTool()],
-            "hepsijet" => [BuildHepsijetTrackingTool()],
-            "hepsijet_kargo" => [BuildHepsijetTrackingTool()],
-            "yurtici" => [BuildYurticiTrackingTool()],
-            "yk" => [BuildYurticiTrackingTool()],
-            "yurtici_kargo" => [BuildYurticiTrackingTool()],
-            "aras" => [BuildArasTrackingTool()],
-            "aras_kargo" => [BuildArasTrackingTool()],
-            "ideasoft_b2c" => [BuildIdeasoftOrdersTool()],
+            "beymen" => [BuildBeymenOrdersTool()],
+            "boyner" => [BuildBoynerOrdersTool()],
+            "ideasoft" => [BuildIdeasoftOrdersTool()],
+            "shopify" => [BuildShopifyOrdersTool()],
+            "hepsiburada" => [BuildHepsiburadaOrdersTool()],
+            "mngcargo" => [BuildMngPackageStatusTool()],
+            "hepsijetcargo" => [BuildHepsijetTrackingTool()],
+            "yurticicargo" => [BuildYurticiTrackingTool()],
+            "arascargo" => [BuildArasTrackingTool()],
+            "suratcargo" => [BuildSuratTrackingTool()],
             _ => []
         };
+    }
+
+    /// <summary>
+    /// Extension kodunu / mention takma adını router'ın tanıdığı kanonik provider koduna çevirir.
+    /// </summary>
+    private static string? ResolveCanonicalProviderCode(string providerCode)
+    {
+        var normalized = NormalizeProviderCode(providerCode);
+        if (string.IsNullOrEmpty(normalized))
+            return null;
+
+        return ProviderCodeAliases.TryGetValue(normalized, out var canonicalCode)
+            ? canonicalCode
+            : null;
+    }
+
+    private static string NormalizeProviderCode(string providerCode)
+    {
+        if (string.IsNullOrWhiteSpace(providerCode))
+            return string.Empty;
+
+        var decomposed = providerCode.Trim().TrimStart('@').Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+                continue;
+
+            if (char.IsLetterOrDigit(character))
+                builder.Append(char.ToLowerInvariant(character));
+        }
+
+        return builder.ToString();
     }
 
     public bool CanHandle(string toolName)
@@ -168,7 +222,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
             if (!query.StartDate.HasValue || !query.EndDate.HasValue)
-                return MarketplaceToolResult.Fail(MarketplaceProviders.Trendyol, TrendyolGetOrdersByDateTool, "startDate ve endDate zorunludur.");
+                return MarketplaceToolResult.Fail("trendyol", TrendyolGetOrdersByDateTool, "startDate ve endDate zorunludur.");
 
             return await _trendyolService.GetOrdersByDateRangeAsync(
                 companyId,

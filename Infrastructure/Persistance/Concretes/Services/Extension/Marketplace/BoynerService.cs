@@ -17,10 +17,15 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class BoynerService : IBoynerService
 {
-    private const string ProviderCode = MarketplaceProviders.Boyner;
+    private const string ProviderCode = "boyner";
     private const string ToolName = "boyner_get_orders";
     private const string DefaultBaseUrl = "https://merchantapi.boyner.com.tr/sapigw";
     private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
@@ -49,15 +54,15 @@ public class BoynerService : IBoynerService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var sellerId = credentials.Require(MarketplaceSettingKeys.SellerId);
-            var clientId = credentials.Get(MarketplaceSettingKeys.ClientId) ?? credentials.Get(MarketplaceSettingKeys.ApiKey);
-            var clientSecret = credentials.Get(MarketplaceSettingKeys.ClientSecret) ?? credentials.Get(MarketplaceSettingKeys.ApiSecret);
+            var sellerId = credentials.Require("seller_id");
+            var clientId = credentials.Get("client_id") ?? credentials.Get("api_key");
+            var clientSecret = credentials.Get("client_secret") ?? credentials.Get("api_secret");
 
             if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
                 return MarketplaceToolResult.Fail(ProviderCode, ToolName, "client_id/client_secret veya api_key/api_secret ayarları zorunludur.");
 
-            var baseUrl = credentials.Get(MarketplaceSettingKeys.BaseUrl) ?? credentials.Get(MarketplaceSettingKeys.SiteUrl) ?? DefaultBaseUrl;
-            var userAgent = credentials.Get(MarketplaceSettingKeys.UserAgent) ?? $"{sellerId} - SelfIntegration";
+            var baseUrl = credentials.Get("base_url") ?? credentials.Get("siteurl") ?? DefaultBaseUrl;
+            var userAgent = credentials.Get("user_agent") ?? $"{sellerId} - SelfIntegration";
 
             using var client = _httpClientFactory.CreateClient();
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
@@ -71,7 +76,7 @@ public class BoynerService : IBoynerService
             if (!response.IsSuccessStatusCode)
                 return MarketplaceToolResult.Fail(ProviderCode, ToolName, $"Boyner API hata: {(int)response.StatusCode} - {content}");
 
-            return MarketplaceToolResult.Ok(ProviderCode, ToolName, content, TryResolveArrayCount(content, "content"));
+            return MarketplaceToolResult.Ok(ProviderCode, ToolName, content, TryResolveOrderCount(content));
         }
         catch (Exception ex)
         {
@@ -122,27 +127,19 @@ public class BoynerService : IBoynerService
     private static long ToUnixTimeMilliseconds(DateTime dateTime)
         => new DateTimeOffset(dateTime, TurkeyOffset).ToUnixTimeMilliseconds();
 
-    private static int? TryResolveArrayCount(string json, string arrayPropertyName)
+    private static int? TryResolveOrderCount(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
             return null;
 
         try
         {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind == JsonValueKind.Object &&
-                document.RootElement.TryGetProperty(arrayPropertyName, out var arrayElement) &&
-                arrayElement.ValueKind == JsonValueKind.Array)
-                return arrayElement.GetArrayLength();
-
-            if (document.RootElement.ValueKind == JsonValueKind.Array)
-                return document.RootElement.GetArrayLength();
+            var response = JsonSerializer.Deserialize<BoynerOrderResponse>(json, JsonOptions);
+            return response?.Content.Count;
         }
         catch (JsonException)
         {
             return null;
         }
-
-        return null;
     }
 }

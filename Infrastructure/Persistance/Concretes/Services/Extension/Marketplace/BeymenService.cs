@@ -17,9 +17,14 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class BeymenService : IBeymenService
 {
-    private const string ProviderCode = MarketplaceProviders.Beymen;
+    private const string ProviderCode = "beymen";
     private const string ToolName = "beymen_get_orders";
     private const string DefaultBaseUrl = "https://partner-api.beymen.com/";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
@@ -45,9 +50,9 @@ public class BeymenService : IBeymenService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var clientId = credentials.Require(MarketplaceSettingKeys.ApiKey);
-            var clientSecret = credentials.Require(MarketplaceSettingKeys.ApiSecret);
-            var baseUrl = credentials.Get(MarketplaceSettingKeys.SiteUrl);
+            var clientId = credentials.Require("api_key");
+            var clientSecret = credentials.Require("api_secret");
+            var baseUrl = credentials.Get("siteurl");
 
             using var client = _httpClientFactory.CreateClient();
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
@@ -103,21 +108,12 @@ public class BeymenService : IBeymenService
 
         try
         {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-                return null;
-
-            if (document.RootElement.TryGetProperty("items", out var itemsElement) &&
-                itemsElement.ValueKind == JsonValueKind.Array)
-            {
-                return itemsElement.GetArrayLength();
-            }
+            var response = JsonSerializer.Deserialize<BeymenOrderResponse>(json, JsonOptions);
+            return response?.Items.Count;
         }
         catch (JsonException)
         {
             return null;
         }
-
-        return null;
     }
 }

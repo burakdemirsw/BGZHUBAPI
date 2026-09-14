@@ -199,7 +199,7 @@ public class AiChatService : IAiChatService
 
             var marketplaceTools = string.Equals(activeCompanyExtension.Extension.Code, "nebim", StringComparison.OrdinalIgnoreCase)
                 ? []
-                : _marketplaceToolRouter.GetTools(activeCompanyExtension.Extension.Code);
+                : ResolveMarketplaceTools(activeCompanyExtension.Extension);
 
             if (string.Equals(activeCompanyExtension.Extension.Code, "nebim", StringComparison.OrdinalIgnoreCase) &&
                 ShouldSaveMissingToolRequest(request.Message, toolSelection))
@@ -535,6 +535,26 @@ public class AiChatService : IAiChatService
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Extension kodu üzerinden tool bulunamazsa mention takma adlarıyla tekrar dener.
+    /// </summary>
+    private IReadOnlyList<OpenAiTool> ResolveMarketplaceTools(ExtensionDefinition extension)
+    {
+        var tools = _marketplaceToolRouter.GetTools(extension.Code);
+        if (tools.Count > 0)
+            return tools;
+
+        foreach (var alias in ParseMentionAliases(extension.Mention))
+        {
+            tools = _marketplaceToolRouter.GetTools(alias);
+            if (tools.Count > 0)
+                return tools;
+        }
+
+        _logger.LogWarning("Extension için marketplace tool bulunamadı. ExtensionCode={ExtensionCode}", extension.Code);
+        return [];
     }
 
     private static IEnumerable<string> ParseMentionAliases(string? mention)

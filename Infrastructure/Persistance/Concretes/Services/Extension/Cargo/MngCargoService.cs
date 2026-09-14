@@ -16,7 +16,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class MngCargoService : IMngCargoService
 {
-    private const string ProviderCode = MarketplaceProviders.MngCargo;
+    private const string ProviderCode = "mngcargo";
     private const string ToolName = "mng_get_package_status";
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
@@ -45,10 +45,10 @@ public class MngCargoService : IMngCargoService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var apiKey = credentials.Require(MarketplaceSettingKeys.ApiKey);
-            var apiSecret = credentials.Require(MarketplaceSettingKeys.ApiSecret);
-            var customerNumber = credentials.Require(MarketplaceSettingKeys.CustomerNumber);
-            var password = credentials.Require(MarketplaceSettingKeys.Password);
+            var apiKey = credentials.Require("api_key");
+            var apiSecret = credentials.Require("api_secret");
+            var customerNumber = credentials.Require("customer_number");
+            var password = credentials.Require("password");
 
             var token = await CreateTokenAsync(apiKey, apiSecret, customerNumber, password, cancellationToken);
             if (string.IsNullOrWhiteSpace(token))

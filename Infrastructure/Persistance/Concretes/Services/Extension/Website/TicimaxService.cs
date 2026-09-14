@@ -1,12 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.ServiceModel;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
 using Microsoft.Extensions.Logging;
+using TicimaxOrderService;
 
 namespace Persistance.Concretes.Services.Marketplace;
 
@@ -15,7 +18,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class TicimaxService : ITicimaxService
 {
-    private const string ProviderCode = MarketplaceProviders.Ticimax;
+    private const string ProviderCode = "ticimax";
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<TicimaxService> _logger;
@@ -38,6 +41,7 @@ public class TicimaxService : ITicimaxService
             companyId,
             query,
             "ticimax_select_orders",
+            includeDetails: false,
             cancellationToken);
     }
 
@@ -54,6 +58,7 @@ public class TicimaxService : ITicimaxService
             companyId,
             singleOrderQuery,
             "ticimax_get_order",
+            includeDetails: true,
             cancellationToken);
     }
 
@@ -70,8 +75,8 @@ public class TicimaxService : ITicimaxService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var siteUrl = credentials.Require(MarketplaceSettingKeys.SiteUrl);
-            var webServiceCode = credentials.Require(MarketplaceSettingKeys.WebServiceCode);
+            var siteUrl = credentials.Require("siteurl");
+            var webServiceCode = credentials.Require("web_service_code");
 
             using var client = _httpClientFactory.CreateClient();
             var endpoint = BuildEndpoint(siteUrl, "SiparisServis.svc");
@@ -104,6 +109,7 @@ public class TicimaxService : ITicimaxService
         Guid companyId,
         TicimaxOrderQuery query,
         string operationName,
+        bool includeDetails,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -111,28 +117,17 @@ public class TicimaxService : ITicimaxService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var siteUrl = credentials.Require(MarketplaceSettingKeys.SiteUrl);
-            var webServiceCode = credentials.Require(MarketplaceSettingKeys.WebServiceCode);
+            var siteUrl = credentials.Require("siteurl");
+            var webServiceCode = credentials.Require("web_service_code");
 
-            using var client = _httpClientFactory.CreateClient();
-            var endpoint = BuildEndpoint(siteUrl, "SiparisServis.svc");
-            var soapBody = BuildSelectOrderEnvelope(webServiceCode, query);
+            using var client = CreateClient(siteUrl);
+            var filtre = BuildSelectOrderFilter(query, includeDetails);
+            var sayfalama = BuildSelectOrderPaging(query);
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
-            {
-                Content = new StringContent(soapBody, Encoding.UTF8, "text/xml")
-            };
+            var siparisler = await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama);
+            var dataJson = JsonSerializer.Serialize(siparisler ?? new List<WebSiparis>());
 
-            request.Headers.TryAddWithoutValidation("SOAPAction", "http://tempuri.org/ISiparisServis/SelectSiparis");
-
-            using var response = await client.SendAsync(request, cancellationToken);
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-                return MarketplaceToolResult.Fail(ProviderCode, operationName, $"Ticimax SOAP hata: {(int)response.StatusCode} - {content}");
-
-            var wrapped = JsonSerializer.Serialize(new { soap = content });
-            return MarketplaceToolResult.Ok(ProviderCode, operationName, wrapped, null);
+            return MarketplaceToolResult.Ok(ProviderCode, operationName, dataJson, siparisler?.Count ?? 0);
         }
         catch (Exception ex)
         {
@@ -152,31 +147,73 @@ public class TicimaxService : ITicimaxService
         return $"{normalized}/Servis/{servicePath}";
     }
 
-    private static string BuildSelectOrderEnvelope(string webServiceCode, TicimaxOrderQuery query)
+    private static WebSiparisFiltre BuildSelectOrderFilter(TicimaxOrderQuery query, bool includeDetails)
     {
-        var startDate = query.StartDate?.ToString("yyyy-MM-ddTHH:mm:ss") ?? string.Empty;
-        var endDate = query.EndDate?.ToString("yyyy-MM-ddTHH:mm:ss") ?? string.Empty;
+        return new WebSiparisFiltre
+        {
+            SiparisTarihiBas = query.StartDate,
+            SiparisTarihiSon = query.EndDate,
+            EntegrasyonAktarildi = -1,
+            EntegrasyonParams = new WebSiparisEntegrasyon
+            {
+                AlanDeger = string.Empty,
+                Deger = string.Empty,
+                EntegrasyonKodu = string.Empty,
+                EntegrasyonParamsAktif = true,
+                TabloAlan = string.Empty,
+                Tanim = string.Empty
+            },
+            IptalEdilmisUrunler = true,
+            FaturaNo = string.Empty,
+            OdemeDurumu = -1,
+            OdemeTipi = -1,
+            SiparisDurumu = -1,
+            SiparisID = query.OrderId is > 0 ? query.OrderId.Value : -1,
+            SiparisKaynagi = string.Empty,
+            SiparisKodu = string.Empty,
+            TedarikciID = -1,
+            UyeID = -1,
+            SiparisNo = query.OrderNumber ?? string.Empty,
+            UyeTelefon = string.Empty,
+            UrunGetir = includeDetails,
+            OdemeGetir = includeDetails
+        };
+    }
 
-        return $"""
-<?xml version="1.0" encoding="utf-8"?>
-<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
-  <s:Body>
-    <SelectSiparis xmlns="http://tempuri.org/">
-      <UyeKodu>{System.Security.SecurityElement.Escape(webServiceCode)}</UyeKodu>
-      <f>
-        <SiparisID>{query.OrderId?.ToString() ?? string.Empty}</SiparisID>
-        <SiparisNo>{System.Security.SecurityElement.Escape(query.OrderNumber ?? string.Empty)}</SiparisNo>
-        <BaslangicTarihi>{startDate}</BaslangicTarihi>
-        <BitisTarihi>{endDate}</BitisTarihi>
-      </f>
-      <s>
-        <SayfaNo>{query.Page}</SayfaNo>
-        <SayfaKayitSayisi>{query.PageSize}</SayfaKayitSayisi>
-      </s>
-    </SelectSiparis>
-  </s:Body>
-</s:Envelope>
-""";
+    private static WebSiparisSayfalama BuildSelectOrderPaging(TicimaxOrderQuery query)
+    {
+        var page = query.Page <= 0 ? 1 : query.Page;
+        var pageSize = query.PageSize <= 0 ? 25 : query.PageSize;
+
+        return new WebSiparisSayfalama
+        {
+            BaslangicIndex = (page - 1) * pageSize,
+            KayitSayisi = pageSize,
+            SiralamaDegeri = "id",
+            SiralamaYonu = "Desc"
+        };
+    }
+
+    private static SiparisServisClient CreateClient(string siteUrl)
+    {
+        var endpoint = BuildEndpoint(siteUrl, "SiparisServis.svc");
+        var binding = new BasicHttpBinding(BasicHttpSecurityMode.Transport)
+        {
+            Security =
+            {
+                Transport = new HttpTransportSecurity
+                {
+                    ClientCredentialType = HttpClientCredentialType.None
+                }
+            },
+            MaxReceivedMessageSize = 104857600,
+            OpenTimeout = TimeSpan.FromMinutes(2),
+            CloseTimeout = TimeSpan.FromMinutes(2),
+            SendTimeout = TimeSpan.FromMinutes(2),
+            ReceiveTimeout = TimeSpan.FromMinutes(2)
+        };
+
+        return new SiparisServisClient(binding, new EndpointAddress(endpoint));
     }
 
     private static string BuildSetOrderStatusEnvelope(string webServiceCode, TicimaxOrderStatusUpdateQuery query)

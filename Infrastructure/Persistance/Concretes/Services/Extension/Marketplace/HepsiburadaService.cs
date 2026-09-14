@@ -17,7 +17,13 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class HepsiburadaService : IHepsiburadaService
 {
-    private const string ProviderCode = MarketplaceProviders.Hepsiburada;
+    private const string ProviderCode = "hepsiburada";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<HepsiburadaService> _logger;
@@ -39,9 +45,9 @@ public class HepsiburadaService : IHepsiburadaService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var sellerId = credentials.Require(MarketplaceSettingKeys.SellerId);
-            var apiKey = credentials.Require(MarketplaceSettingKeys.ApiKey);
-            var userAgent = credentials.Require(MarketplaceSettingKeys.UserAgent);
+            var sellerId = credentials.Require("seller_id");
+            var apiKey = credentials.Require("api_key");
+            var userAgent = credentials.Require("user_agent");
 
             using var client = _httpClientFactory.CreateClient();
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{sellerId}:{apiKey}"));
@@ -96,17 +102,13 @@ public class HepsiburadaService : IHepsiburadaService
             if (document.RootElement.ValueKind == JsonValueKind.Array)
                 return document.RootElement.GetArrayLength();
 
-            if (document.RootElement.ValueKind == JsonValueKind.Object &&
-                document.RootElement.TryGetProperty("items", out var itemsElement) &&
-                itemsElement.ValueKind == JsonValueKind.Array)
-                return itemsElement.GetArrayLength();
+            var response = JsonSerializer.Deserialize<HepsiburadaOrderListResponse>(json, JsonOptions);
+            return response?.Items.Count;
         }
         catch (JsonException)
         {
             return null;
         }
-
-        return null;
     }
 }
 

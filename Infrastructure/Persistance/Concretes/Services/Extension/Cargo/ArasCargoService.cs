@@ -17,7 +17,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class ArasCargoService : IArasCargoService
 {
-    private const string ProviderCode = MarketplaceProviders.ArasCargo;
+    private const string ProviderCode = "arascargo";
     private const string ToolName = "aras_get_tracking";
 
     private readonly IMarketplaceCredentialProvider _credentialProvider;
@@ -47,10 +47,10 @@ public class ArasCargoService : IArasCargoService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var userName = credentials.RequireAny(MarketplaceSettingKeys.UserName, MarketplaceSettingKeys.LegacyUserName);
-            var password = credentials.Require(MarketplaceSettingKeys.Password);
-            var customerCode = credentials.Require(MarketplaceSettingKeys.CustomerCode);
-            var wsUrl = credentials.Get(MarketplaceSettingKeys.WsUrl);
+            var userName = credentials.RequireAny("user_name", "username");
+            var password = credentials.Require("password");
+            var customerCode = credentials.Require("customer_code");
+            var wsUrl = credentials.Get("ws_url");
 
             if (!string.IsNullOrWhiteSpace(trackingNumber))
             {

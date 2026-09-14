@@ -17,7 +17,7 @@ namespace Persistance.Concretes.Services.Extensions;
 /// </summary>
 public class YurticiCargoService : IYurticiCargoService
 {
-    private const string ProviderCode = MarketplaceProviders.YurticiCargo;
+    private const string ProviderCode = "yurticicargo";
     private const string ToolName = "yurtici_get_tracking";
 
     private readonly IMarketplaceCredentialProvider _credentialProvider;
@@ -45,15 +45,15 @@ public class YurticiCargoService : IYurticiCargoService
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
             var userName = credentials.RequireAny(
-                MarketplaceSettingKeys.ApiKeyGo,
-                MarketplaceSettingKeys.ApiKeyAo,
-                MarketplaceSettingKeys.UserName,
-                MarketplaceSettingKeys.LegacyUserName);
+                "api_key_go",
+                "api_key_ao",
+                "user_name",
+                "username");
             var password = credentials.RequireAny(
-                MarketplaceSettingKeys.ApiSecretGo,
-                MarketplaceSettingKeys.ApiSecretAo,
-                MarketplaceSettingKeys.Password);
-            var wsUrl = credentials.Get(MarketplaceSettingKeys.WsUrl);
+                "api_secret_go",
+                "api_secret_ao",
+                "password");
+            var wsUrl = credentials.Get("ws_url");
 
             var client = CreateClient(wsUrl);
             try

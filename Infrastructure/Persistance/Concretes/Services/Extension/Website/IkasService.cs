@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -18,7 +19,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class IkasService : IIkasService
 {
-    private const string ProviderCode = MarketplaceProviders.Ikas;
+    private const string ProviderCode = "ikas";
     private const string ToolName = "ikas_get_orders";
     private const string DefaultApiVersion = "v1";
     private static readonly TimeSpan AccessTokenRefreshSkew = TimeSpan.FromSeconds(30);
@@ -56,10 +57,10 @@ public class IkasService : IIkasService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var storeName = credentials.Require(MarketplaceSettingKeys.StoreName);
-            var apiKey = credentials.Require(MarketplaceSettingKeys.ApiKey);
-            var apiSecret = credentials.Require(MarketplaceSettingKeys.ApiSecret);
-            var apiVersion = credentials.Get(MarketplaceSettingKeys.ApiVersion) ?? DefaultApiVersion;
+            var storeName = credentials.Require("store_name");
+            var apiKey = credentials.Require("api_key");
+            var apiSecret = credentials.Require("api_secret");
+            var apiVersion = credentials.Get("api_version") ?? DefaultApiVersion;
             var sanitizedQuery = SanitizeQuery(query);
             var accessToken = await GetAccessTokenAsync(storeName, apiKey, apiSecret, cancellationToken);
 
@@ -173,13 +174,22 @@ public class IkasService : IIkasService
             ? string.Empty
             : $"orderNumber: {{ in: [\"{EscapeGraphQlString(query.OrderNumber)}\"] }}";
 
+        var customerEmailFilter = string.IsNullOrWhiteSpace(query.CustomerEmail)
+            ? string.Empty
+            : $"customerEmail: {{ in: [\"{EscapeGraphQlString(query.CustomerEmail)}\"] }}";
+
         var orderedAtFilter = BuildOrderedAtFilter(query.StartDate, query.EndDate);
+        var packageStatusFilter = BuildEnumInFilter("orderPackageStatus", query.OrderPackageStatuses);
+        var paymentStatusFilter = BuildEnumInFilter("orderPaymentStatus", query.OrderPaymentStatuses);
 
         return $$"""
 query {
   listOrder(
     {{orderNumberFilter}}
+    {{customerEmailFilter}}
     {{orderedAtFilter}}
+    {{packageStatusFilter}}
+    {{paymentStatusFilter}}
     pagination: {
       page: {{query.Page}}
       limit: {{query.Limit}}
@@ -193,20 +203,69 @@ query {
     data {
       id
       orderNumber
-      orderedAt
       status
+      cancelReason
+      cancelledAt
+      createdAt
+      orderedAt
       orderPackageStatus
-      orderPaymentStatus
-      customer {
+      orderPackages {
         id
+        errorMessage
+        note
+        orderLineItemIds
+        orderPackageFulfillStatus
+        orderPackageNumber
+        sourceId
+        stockLocationId
+        trackingInfo {
+          barcode
+          cargoCompany
+          cargoCompanyId
+          isSendNotification
+          trackingLink
+          trackingNumber
+          shippingLabelImage
+        }
+      }
+      customer {
         email
         firstName
         lastName
+        phone
+      }
+      orderLineItems {
+        id
+        quantity
+        price
+        finalPrice
+        status
+        variant {
+          id
+          name
+          sku
+          barcodeList
+        }
       }
     }
   }
 }
 """;
+    }
+
+    private static string BuildEnumInFilter(string fieldName, IReadOnlyList<string>? values)
+    {
+        if (values is null || values.Count == 0)
+            return string.Empty;
+
+        var enumValues = values
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim().ToUpperInvariant())
+            .ToArray();
+
+        return enumValues.Length == 0
+            ? string.Empty
+            : $"{fieldName}: {{ in: [{string.Join(", ", enumValues)}] }}";
     }
 
     private static string BuildOrderedAtFilter(DateTime? startDate, DateTime? endDate)
@@ -280,30 +339,16 @@ query {
 
         try
         {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            var listOrder = JsonSerializer.Deserialize<IkasOrderResponse>(json, JsonOptions)?.Data?.ListOrder;
+            if (listOrder is null)
                 return null;
 
-            if (!document.RootElement.TryGetProperty("data", out var dataElement) || dataElement.ValueKind != JsonValueKind.Object)
-                return null;
-
-            if (!dataElement.TryGetProperty("listOrder", out var listOrderElement) || listOrderElement.ValueKind != JsonValueKind.Object)
-                return null;
-
-            if (listOrderElement.TryGetProperty("count", out var countElement) &&
-                countElement.ValueKind == JsonValueKind.Number &&
-                countElement.TryGetInt32(out var count))
-                return count;
-
-            if (listOrderElement.TryGetProperty("data", out var dataArrayElement) && dataArrayElement.ValueKind == JsonValueKind.Array)
-                return dataArrayElement.GetArrayLength();
+            return listOrder.Count ?? listOrder.Data.Count;
         }
         catch (JsonException)
         {
             return null;
         }
-
-        return null;
     }
 
     private sealed record IkasAccessTokenResponse(

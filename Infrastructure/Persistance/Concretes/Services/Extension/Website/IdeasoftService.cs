@@ -16,7 +16,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class IdeasoftService : IIdeasoftService
 {
-    private const string ProviderCode = MarketplaceProviders.Ideasoft;
+    private const string ProviderCode = "ideasoft";
     private const string ToolName = "ideasoft_get_orders";
 
     private readonly IHttpClientFactory _httpClientFactory;
@@ -49,8 +49,8 @@ public class IdeasoftService : IIdeasoftService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var siteUrl = credentials.Require(MarketplaceSettingKeys.SiteUrl);
-            var accessToken = credentials.Get(MarketplaceSettingKeys.AccessToken);
+            var siteUrl = credentials.Require("siteurl");
+            var accessToken = credentials.Get("access_token");
 
             if (string.IsNullOrWhiteSpace(accessToken))
                 return MarketplaceToolResult.Fail(ProviderCode, ToolName, "access_token ayarı tanımlı değil.");

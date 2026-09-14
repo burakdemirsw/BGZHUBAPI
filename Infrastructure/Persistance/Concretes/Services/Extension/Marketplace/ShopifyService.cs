@@ -17,7 +17,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class ShopifyService : IShopifyService
 {
-    private const string ProviderCode = MarketplaceProviders.Shopify;
+    private const string ProviderCode = "shopify";
     private const string ToolName = "shopify_get_orders";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -49,9 +49,9 @@ public class ShopifyService : IShopifyService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var shop = credentials.Require(MarketplaceSettingKeys.Shop);
-            var accessToken = credentials.Require(MarketplaceSettingKeys.AccessToken);
-            var apiVersion = credentials.Require(MarketplaceSettingKeys.ApiVersion);
+            var shop = credentials.Require("shop");
+            var accessToken = credentials.Require("access_token");
+            var apiVersion = credentials.Require("api_version");
 
             using var client = CreateClient(shop, accessToken, apiVersion);
 
@@ -235,20 +235,12 @@ public class ShopifyService : IShopifyService
 
         try
         {
-            var response = JsonSerializer.Deserialize<ShopifyOrdersCountResponse>(content, JsonOptions);
-            return response?.Data?.Orders?.Edges?.Count;
+            var response = JsonSerializer.Deserialize<ShopifyOrdersGraphqlResponse>(content, JsonOptions);
+            return response?.Data?.Orders?.Edges.Count;
         }
         catch (JsonException)
         {
             return null;
         }
     }
-
-    private sealed record ShopifyOrdersCountResponse(ShopifyOrdersData? Data);
-
-    private sealed record ShopifyOrdersData(ShopifyOrdersConnection? Orders);
-
-    private sealed record ShopifyOrdersConnection(List<ShopifyOrderEdge>? Edges);
-
-    private sealed record ShopifyOrderEdge(object? Node);
 }

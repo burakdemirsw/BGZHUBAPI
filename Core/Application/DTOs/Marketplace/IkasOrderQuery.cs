@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Application.DTOs.Marketplace;
 
@@ -11,4 +12,6 @@ public sealed record IkasOrderQuery(
     DateTime? StartDate = null,
     DateTime? EndDate = null,
     int Page = 1,
-    int Limit = 50);
+    int Limit = 50,
+    IReadOnlyList<string>? OrderPackageStatuses = null,
+    IReadOnlyList<string>? OrderPaymentStatuses = null);

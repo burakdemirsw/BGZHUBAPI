@@ -17,11 +17,17 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class TrendyolService : ITrendyolService
 {
-    private const string ProviderCode = MarketplaceProviders.Trendyol;
+    private const string ProviderCode = "trendyol";
     private const string TrendyolGetOrdersTool = "trendyol_get_orders";
     private const string TrendyolGetOrdersByDateTool = "trendyol_get_orders_by_date";
     private const string TrendyolGetOrderByOrderNumberTool = "trendyol_get_order_by_order_number";
     private const string TrendyolGetOrderByPackageNumberTool = "trendyol_get_order_by_package_number";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<TrendyolService> _logger;
@@ -116,7 +122,7 @@ public class TrendyolService : ITrendyolService
             if (!response.IsSuccessStatusCode)
                 return MarketplaceToolResult.Fail(ProviderCode, toolName, $"Trendyol API hata: {(int)response.StatusCode} - {content}");
 
-            return MarketplaceToolResult.Ok(ProviderCode, toolName, content, TryResolveArrayCount(content, "content"));
+            return MarketplaceToolResult.Ok(ProviderCode, toolName, content, TryResolveOrderCount(content));
         }
         catch (Exception ex)
         {
@@ -128,9 +134,9 @@ public class TrendyolService : ITrendyolService
     private async Task<TrendyolClientInfo> GetTrendyolClientAsync(Guid companyId, CancellationToken cancellationToken)
     {
         var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-        var apiKey = credentials.Require(MarketplaceSettingKeys.ApiKey);
-        var apiSecret = credentials.Require(MarketplaceSettingKeys.ApiSecret);
-        var sellerId = credentials.Require(MarketplaceSettingKeys.SellerId);
+        var apiKey = credentials.Require("api_key");
+        var apiSecret = credentials.Require("api_secret");
+        var sellerId = credentials.Require("seller_id");
 
         var client = _httpClientFactory.CreateClient();
         var authorizationHeader = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{apiKey}:{apiSecret}"));
@@ -166,28 +172,20 @@ public class TrendyolService : ITrendyolService
     private static long ToUnixTimeMilliseconds(DateTime dateTime)
         => new DateTimeOffset(dateTime.ToUniversalTime()).ToUnixTimeMilliseconds();
 
-    private static int? TryResolveArrayCount(string json, string arrayPropertyName)
+    private static int? TryResolveOrderCount(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
             return null;
 
         try
         {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind == JsonValueKind.Object &&
-                document.RootElement.TryGetProperty(arrayPropertyName, out var arrayElement) &&
-                arrayElement.ValueKind == JsonValueKind.Array)
-                return arrayElement.GetArrayLength();
-
-            if (document.RootElement.ValueKind == JsonValueKind.Array)
-                return document.RootElement.GetArrayLength();
+            var response = JsonSerializer.Deserialize<TrendyolOrderResponse>(json, JsonOptions);
+            return response?.Content.Count;
         }
         catch (JsonException)
         {
             return null;
         }
-
-        return null;
     }
 
     private readonly record struct TrendyolClientInfo(HttpClient Client, string SellerId);
