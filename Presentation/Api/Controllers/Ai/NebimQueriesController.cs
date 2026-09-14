@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Application.DTOs.Nebim;
+using Application.Services;
 using Application.Services.Nebim;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,11 +18,19 @@ public class NebimQueriesController : ControllerBase
 {
     private readonly INebimQueryCatalogService _catalogService;
     private readonly INebimToolRouter _toolRouter;
+    private readonly INebimPlannerTrainingService _plannerTrainingService;
+    private readonly INebimCustomQueryService _nebimCustomQueryService;
 
-    public NebimQueriesController(INebimQueryCatalogService catalogService, INebimToolRouter toolRouter)
+    public NebimQueriesController(
+        INebimQueryCatalogService catalogService,
+        INebimToolRouter toolRouter,
+        INebimPlannerTrainingService plannerTrainingService,
+        INebimCustomQueryService nebimCustomQueryService)
     {
         _catalogService = catalogService;
         _toolRouter = toolRouter;
+        _plannerTrainingService = plannerTrainingService;
+        _nebimCustomQueryService = nebimCustomQueryService;
     }
 
     [HttpPost("paged")]
@@ -29,6 +38,41 @@ public class NebimQueriesController : ControllerBase
     {
         var data = await _catalogService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<NebimQueryResponse>>.Success(data));
+    }
+
+    [HttpGet("categories")]
+    public async Task<ActionResult<ApiResponse<List<NebimQueryCategoryResponse>>>> GetCategoriesAsync()
+    {
+        var data = await _catalogService.GetCategoriesAsync();
+        return Ok(ApiResponse<List<NebimQueryCategoryResponse>>.Success(data));
+    }
+
+    [HttpGet("categories/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<NebimQueryCategoryResponse>>> GetCategoryByIdAsync(Guid id)
+    {
+        var data = await _catalogService.GetCategoryByIdAsync(id);
+        return Ok(ApiResponse<NebimQueryCategoryResponse>.Success(data));
+    }
+
+    [HttpPost("categories")]
+    public async Task<ActionResult<ApiResponse<NebimQueryCategoryResponse>>> CreateCategoryAsync([FromBody] CreateNebimQueryCategoryRequest request)
+    {
+        var data = await _catalogService.CreateCategoryAsync(request);
+        return Ok(ApiResponse<NebimQueryCategoryResponse>.Created(data));
+    }
+
+    [HttpPost("categories/update/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> UpdateCategoryAsync(Guid id, [FromBody] UpdateNebimQueryCategoryRequest request)
+    {
+        await _catalogService.UpdateCategoryAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("Nebim query kategorisi başarıyla güncellendi."));
+    }
+
+    [HttpPost("categories/delete/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteCategoryAsync(Guid id)
+    {
+        await _catalogService.DeleteCategoryAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Nebim query kategorisi başarıyla silindi."));
     }
 
     [HttpGet("{id:guid}")]
@@ -105,5 +149,42 @@ public class NebimQueriesController : ControllerBase
 
         var data = await _toolRouter.ExecuteToolAsync(request.CompanyId, request.ToolName, request.ArgumentsJson, request.ConversationId);
         return Ok(ApiResponse<NebimToolExecutionResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Başarılı NebimQueryExecutionLogs kayıtlarını kullanarak local planner için JSONL eğitim datası üretir.
+    /// İsteğe bağlı olarak konfigüre edilen trainer komutunu çalıştırır.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("planner/train-local")]
+    public async Task<ActionResult<ApiResponse<NebimPlannerTrainingResponse>>> TrainLocalPlannerAsync([FromBody] NebimPlannerTrainingRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<NebimPlannerTrainingResponse>.Fail("CompanyId zorunludur.", 400));
+
+        var data = await _plannerTrainingService.TrainFromExecutionLogsAsync(request);
+        return Ok(ApiResponse<NebimPlannerTrainingResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Local planner (sqlcoder) kullanarak OpenAI çağrısı yapmadan SQL/plan taslağı üretir.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("planner/generate-sql-local")]
+    public async Task<ActionResult<ApiResponse<NebimCustomQueryResult>>> GenerateSqlLocalAsync([FromBody] NebimLocalSqlGenerationRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<NebimCustomQueryResult>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(request.Message))
+            return BadRequest(ApiResponse<NebimCustomQueryResult>.Fail("Message zorunludur.", 400));
+
+        var context = new AiRequestLogContext(
+            request.CompanyId,
+            ConversationId: request.ConversationId,
+            Provider: "sqlcoder");
+
+        var data = await _nebimCustomQueryService.TryExecuteAsync(request.CompanyId, request.Message, context);
+        return Ok(ApiResponse<NebimCustomQueryResult>.Success(data));
     }
 }

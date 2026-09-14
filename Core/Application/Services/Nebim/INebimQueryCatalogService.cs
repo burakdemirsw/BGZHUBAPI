@@ -12,6 +12,11 @@ namespace Application.Services.Nebim;
 public interface INebimQueryCatalogService
 {
     Task<PagedResult<NebimQueryResponse>> GetPagedAsync(PaginationRequest request);
+    Task<List<NebimQueryCategoryResponse>> GetCategoriesAsync();
+    Task<NebimQueryCategoryResponse> GetCategoryByIdAsync(Guid id);
+    Task<NebimQueryCategoryResponse> CreateCategoryAsync(CreateNebimQueryCategoryRequest request);
+    Task UpdateCategoryAsync(Guid id, UpdateNebimQueryCategoryRequest request);
+    Task DeleteCategoryAsync(Guid id);
     Task<NebimQueryResponse> GetByIdAsync(Guid id);
     Task<List<NebimQueryResponse>> GetByCompanyIdAsync(Guid companyId);
     Task<NebimQueryResponse> CreateAsync(CreateNebimQueryRequest request);

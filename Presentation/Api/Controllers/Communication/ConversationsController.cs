@@ -5,6 +5,7 @@ using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.StaticFiles;
 using System.Security.Claims;
 
 namespace Api.Controllers;
@@ -16,11 +17,13 @@ public class ConversationsController : ControllerBase
 {
     private readonly IConversationService _conversationService;
     private readonly IAiChatService _aiChatService;
+    private readonly IWebHostEnvironment _webHostEnvironment;
 
-    public ConversationsController(IConversationService conversationService, IAiChatService aiChatService)
+    public ConversationsController(IConversationService conversationService, IAiChatService aiChatService, IWebHostEnvironment webHostEnvironment)
     {
         _conversationService = conversationService;
         _aiChatService = aiChatService;
+        _webHostEnvironment = webHostEnvironment;
     }
     /// <summary>
     /// Yeni bir konuşma oluşturur ve oluşturulan konuşmanın tam detayını döner.
@@ -75,15 +78,15 @@ public class ConversationsController : ControllerBase
     /// Conversation içine kullanıcı mesajını kaydeder, AI yanıtını üretir ve güncel konuşma detayını döner.
     /// </summary>
     [HttpPost("{conversationId:guid}/reply")]
-    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> ReplyAsync(
+    public async Task<ActionResult<ApiResponse<ConversationReplyResponse>>> ReplyAsync(
         Guid conversationId,
         [FromBody] ConversationReplyRequest request)
     {
         if (request.CompanyId == Guid.Empty)
-            return BadRequest(ApiResponse<ConversationMessagesResponse>.Fail("CompanyId zorunludur.", 400));
+            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("CompanyId zorunludur.", 400));
 
         if (string.IsNullOrWhiteSpace(request.Message))
-            return BadRequest(ApiResponse<ConversationMessagesResponse>.Fail("Message zorunludur.", 400));
+            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("Message zorunludur.", 400));
 
         var userId = GetUserIdFromClaims();
 
@@ -102,11 +105,39 @@ public class ConversationsController : ControllerBase
                 ? "AI yanıtı üretilemedi."
                 : aiResponse.Error;
 
-            return BadRequest(ApiResponse<ConversationMessagesResponse>.Fail(message, 400));
+            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail(message, 400));
         }
 
-        var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
-        return Ok(ApiResponse<ConversationMessagesResponse>.Success(data));
+        var conversation = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
+        var data = new ConversationReplyResponse(conversation, aiResponse);
+        return Ok(ApiResponse<ConversationReplyResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Konuşmaya ait excel export dosyasını indirir.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("{conversationId:guid}/exports/download")]
+    public ActionResult DownloadExport(Guid conversationId, [FromQuery] Guid companyId, [FromQuery] string fileName)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(fileName))
+            return BadRequest(ApiResponse<object>.Fail("fileName zorunludur.", 400));
+
+        var safeFileName = Path.GetFileName(fileName);
+        var webRoot = _webHostEnvironment.WebRootPath ?? Path.Combine(_webHostEnvironment.ContentRootPath, "wwwroot");
+        var filePath = Path.Combine(webRoot, "public", "exports", companyId.ToString("N"), conversationId.ToString("N"), safeFileName);
+
+        if (!System.IO.File.Exists(filePath))
+            return NotFound(ApiResponse<object>.Fail("Excel dosyası bulunamadı.", 404));
+
+        var contentTypeProvider = new FileExtensionContentTypeProvider();
+        if (!contentTypeProvider.TryGetContentType(safeFileName, out var contentType))
+            contentType = "application/octet-stream";
+
+        return PhysicalFile(filePath, contentType, safeFileName);
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Application.Services;
 using Domain.Enums;
 
 namespace Application.DTOs.Chat;
@@ -81,7 +82,14 @@ public record ChatMessage(
     string? ImageUrl,
     string? Source,           // customer | operator | ai
     bool IsRead,
-    DateTime CreatedDate);
+    DateTime CreatedDate,
+    string? ResponseType = null,
+    List<AiChatContentBlock>? Blocks = null,
+    List<AiChatToolPayload>? ToolPayloads = null,
+    bool HasImage = false,
+    string? AiImageUrl = null,
+    bool HasExcel = false,
+    string? ExcelUrl = null);
 
 /// <summary>
 /// Conversation detay bilgileri (mesajlar, etiketler, notlar, müşteri detayı, siparişler)
@@ -94,6 +102,13 @@ public record ConversationMessagesResponse(
     List<ConversationNoteItem> Notes,
     List<ConversationOrderSummary> Orders,
     int TotalCount);
+
+/// <summary>
+/// Conversation reply işleminden dönen detaylı yanıt.
+/// </summary>
+public record ConversationReplyResponse(
+    ConversationMessagesResponse Conversation,
+    AiChatResponse AiResponse);
 
 /// <summary>
 /// Conversation detayındaki müşteri bilgisi

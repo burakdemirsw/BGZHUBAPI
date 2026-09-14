@@ -58,9 +58,19 @@ namespace Persistance.Context
         public DbSet<Company> Companies { get; set; }
         public DbSet<CompanySetting> CompanySettings { get; set; }
         public DbSet<CompanyNebimConnection> CompanyNebimConnections { get; set; }
+        public DbSet<NebimMissingToolRequest> NebimMissingToolRequests { get; set; }
+        public DbSet<NebimCustomQueryExecutionLog> NebimCustomQueryExecutionLogs { get; set; }
         public DbSet<NebimQuery> NebimQueries { get; set; }
+        public DbSet<NebimQueryCategory> NebimQueryCategories { get; set; }
+        public DbSet<NebimQueryCategoryMap> NebimQueryCategoryMaps { get; set; }
         public DbSet<NebimQueryParameter> NebimQueryParameters { get; set; }
         public DbSet<NebimQueryExecutionLog> NebimQueryExecutionLogs { get; set; }
+        public DbSet<NebimSchemaObject> NebimSchemaObjects { get; set; }
+        public DbSet<NebimSchemaCategory> NebimSchemaCategories { get; set; }
+        public DbSet<NebimSchemaCategoryMap> NebimSchemaCategoryMaps { get; set; }
+        public DbSet<NebimSchemaColumn> NebimSchemaColumns { get; set; }
+        public DbSet<NebimSchemaRelation> NebimSchemaRelations { get; set; }
+        public DbSet<NebimSemanticRule> NebimSemanticRules { get; set; }
 
         // Segment
         public DbSet<Segment> Segments { get; set; }
@@ -492,6 +502,7 @@ namespace Persistance.Context
 
                 entity.Property(m => m.MessageContent).HasColumnName("Message");
                 entity.Property(m => m.FileType).HasMaxLength(255);
+                entity.Property(m => m.RenderPayloadJson).HasMaxLength(int.MaxValue);
                 entity.Property(m => m.Source).HasMaxLength(255);
                 entity.Property(m => m.IsRead).IsRequired();
                 entity.Property(m => m.CreatedDate).IsRequired();
@@ -1163,6 +1174,240 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_CompanyNebimConnections_CompanyId_IsActive");
             });
 
+            modelBuilder.Entity<NebimMissingToolRequest>(entity =>
+            {
+                entity.ToTable("NebimMissingToolRequests");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ConversationId).IsRequired();
+                entity.Property(e => e.UserMessageId).IsRequired();
+                entity.Property(e => e.UserId);
+                entity.Property(e => e.AssistantId);
+                entity.Property(e => e.RequestText).IsRequired().HasMaxLength(4000);
+                entity.Property(e => e.MatchedCategoryNamesJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.CandidateToolNamesJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.ReasonCode).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.IsResolved).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("IX_NebimMissingToolRequests_CompanyId");
+
+                entity.HasIndex(e => e.ConversationId)
+                    .HasDatabaseName("IX_NebimMissingToolRequests_ConversationId");
+
+                entity.HasIndex(e => e.UserMessageId)
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimMissingToolRequests_UserMessageId");
+
+                entity.HasIndex(e => new { e.IsResolved, e.CreatedDate })
+                    .HasDatabaseName("IX_NebimMissingToolRequests_IsResolved_CreatedDate");
+            });
+
+            modelBuilder.Entity<NebimCustomQueryExecutionLog>(entity =>
+            {
+                entity.ToTable("NebimCustomQueryExecutionLogs");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ConversationId).IsRequired();
+                entity.Property(e => e.UserId);
+                entity.Property(e => e.AssistantId);
+                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.RouteType).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.RequestText).IsRequired().HasMaxLength(4000);
+                entity.Property(e => e.TableName).HasMaxLength(256);
+                entity.Property(e => e.PlanJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.SqlQuery).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.ResponseJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.DurationMs);
+                entity.Property(e => e.RowCount);
+                entity.Property(e => e.IsSuccess).IsRequired();
+                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("IX_NebimCustomQueryExecutionLogs_CompanyId");
+
+                entity.HasIndex(e => e.ConversationId)
+                    .HasDatabaseName("IX_NebimCustomQueryExecutionLogs_ConversationId");
+
+                entity.HasIndex(e => new { e.IsSuccess, e.CreatedDate })
+                    .HasDatabaseName("IX_NebimCustomQueryExecutionLogs_IsSuccess_CreatedDate");
+            });
+
+            modelBuilder.Entity<NebimSchemaObject>(entity =>
+            {
+                entity.ToTable("NebimSchemaObjects");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.SchemaName).IsRequired().HasMaxLength(128);
+                entity.Property(e => e.ObjectName).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.ObjectType).IsRequired().HasMaxLength(60);
+                entity.Property(e => e.ProcedureCount).IsRequired();
+                entity.Property(e => e.Domain).HasMaxLength(100);
+                entity.Property(e => e.BusinessName).HasMaxLength(256);
+                entity.Property(e => e.Description).HasMaxLength(1000);
+                entity.Property(e => e.Priority).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IsAllowed).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.LastSyncedAt).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => new { e.CompanyId, e.SchemaName, e.ObjectName })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimSchemaObjects_Company_Schema_Object");
+
+                entity.HasIndex(e => new { e.CompanyId, e.Domain })
+                    .HasDatabaseName("IX_NebimSchemaObjects_CompanyId_Domain");
+            });
+
+            modelBuilder.Entity<NebimSchemaCategory>(entity =>
+            {
+                entity.ToTable("NebimSchemaCategories");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.Keywords).HasMaxLength(1000);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => e.Name)
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimSchemaCategories_Name");
+            });
+
+            modelBuilder.Entity<NebimSchemaCategoryMap>(entity =>
+            {
+                entity.ToTable("NebimSchemaCategoryMaps");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.NebimSchemaObjectId).IsRequired();
+                entity.Property(e => e.NebimSchemaCategoryId).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.NebimSchemaObject)
+                    .WithMany(o => o.CategoryMappings)
+                    .HasForeignKey(e => e.NebimSchemaObjectId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.NebimSchemaCategory)
+                    .WithMany(c => c.ObjectMappings)
+                    .HasForeignKey(e => e.NebimSchemaCategoryId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.NebimSchemaObjectId, e.NebimSchemaCategoryId })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimSchemaCategoryMaps_Object_Category");
+
+                entity.HasIndex(e => new { e.NebimSchemaCategoryId, e.NebimSchemaObjectId })
+                    .HasDatabaseName("IX_NebimSchemaCategoryMaps_Category_Object");
+            });
+
+            modelBuilder.Entity<NebimSchemaColumn>(entity =>
+            {
+                entity.ToTable("NebimSchemaColumns");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.SchemaObjectId).IsRequired();
+                entity.Property(e => e.ColumnName).IsRequired().HasMaxLength(128);
+                entity.Property(e => e.DataType).IsRequired().HasMaxLength(60);
+                entity.Property(e => e.MaxLength).IsRequired();
+                entity.Property(e => e.Precision).IsRequired();
+                entity.Property(e => e.Scale).IsRequired();
+                entity.Property(e => e.IsNullable).IsRequired();
+                entity.Property(e => e.ColumnOrder).IsRequired();
+                entity.Property(e => e.BusinessName).HasMaxLength(500);
+                entity.Property(e => e.Description).HasMaxLength(1000);
+                entity.Property(e => e.IsFilterable).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.IsSortable).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.IsGroupable).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.IsMetricSource).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.IsDateField).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.IsAllowed).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.IsCoreColumn).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.CoreOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.LastSyncedAt).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.SchemaObject)
+                    .WithMany(e => e.Columns)
+                    .HasForeignKey(e => e.SchemaObjectId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.SchemaObjectId, e.ColumnName })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimSchemaColumns_SchemaObjectId_ColumnName");
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("IX_NebimSchemaColumns_CompanyId");
+
+                entity.HasIndex(e => new { e.SchemaObjectId, e.IsCoreColumn, e.CoreOrder })
+                    .HasDatabaseName("IX_NebimSchemaColumns_SchemaObjectId_IsCoreColumn_CoreOrder");
+            });
+
+            modelBuilder.Entity<NebimSchemaRelation>(entity =>
+            {
+                entity.ToTable("NebimSchemaRelations");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.SourceObjectId).IsRequired();
+                entity.Property(e => e.SourceObjectName).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.SourceColumnName).IsRequired().HasMaxLength(128);
+                entity.Property(e => e.TargetSchemaName).IsRequired().HasMaxLength(128);
+                entity.Property(e => e.TargetObjectName).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.TargetColumnName).IsRequired().HasMaxLength(128);
+                entity.Property(e => e.ConstraintName).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.IsAllowed).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.LastSyncedAt).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.SourceObject)
+                    .WithMany()
+                    .HasForeignKey(e => e.SourceObjectId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.SourceObjectId, e.SourceColumnName, e.TargetObjectName, e.TargetColumnName })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimSchemaRelations_Source_Target");
+
+                entity.HasIndex(e => new { e.CompanyId, e.IsAllowed })
+                    .HasDatabaseName("IX_NebimSchemaRelations_CompanyId_IsAllowed");
+            });
+
+            modelBuilder.Entity<NebimSemanticRule>(entity =>
+            {
+                entity.ToTable("NebimSemanticRules");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.RuleType).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.RuleKey).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.RuleValue).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Priority).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => new { e.CompanyId, e.RuleType, e.RuleKey, e.RuleValue })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimSemanticRules_Company_Type_Key_Value");
+
+                entity.HasIndex(e => new { e.CompanyId, e.IsActive, e.Priority })
+                    .HasDatabaseName("IX_NebimSemanticRules_Company_IsActive_Priority");
+            });
+
             modelBuilder.Entity<NebimQuery>(entity =>
             {
                 entity.ToTable("NebimQueries");
@@ -1196,6 +1441,51 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.ToolName, e.CompanyId })
                     .IsUnique()
                     .HasDatabaseName("UX_NebimQueries_ToolName_CompanyId");
+            });
+
+            modelBuilder.Entity<NebimQueryCategory>(entity =>
+            {
+                entity.ToTable("NebimQueryCategories");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.Keywords).HasMaxLength(1000);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => e.Name)
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimQueryCategories_Name");
+            });
+
+            modelBuilder.Entity<NebimQueryCategoryMap>(entity =>
+            {
+                entity.ToTable("NebimQueryCategoryMaps");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.NebimQueryId).IsRequired();
+                entity.Property(e => e.NebimQueryCategoryId).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.NebimQuery)
+                    .WithMany(q => q.CategoryMappings)
+                    .HasForeignKey(e => e.NebimQueryId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.NebimQueryCategory)
+                    .WithMany(c => c.QueryMappings)
+                    .HasForeignKey(e => e.NebimQueryCategoryId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.NebimQueryId, e.NebimQueryCategoryId })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimQueryCategoryMaps_Query_Category");
+
+                entity.HasIndex(e => new { e.NebimQueryCategoryId, e.NebimQueryId })
+                    .HasDatabaseName("IX_NebimQueryCategoryMaps_Category_Query");
             });
 
             modelBuilder.Entity<NebimQueryParameter>(entity =>

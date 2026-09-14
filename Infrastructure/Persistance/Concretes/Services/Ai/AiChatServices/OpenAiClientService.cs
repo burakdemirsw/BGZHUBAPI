@@ -218,6 +218,16 @@ public class OpenAiClientService : IOpenAiClientService
     {
         if (logContext is null) return;
 
+        var endpointInfo = apiUrl ?? DefaultApiUrl;
+        if (logContext.IsFallbackAttempt && !string.IsNullOrWhiteSpace(logContext.FallbackFromProvider))
+            endpointInfo = $"{endpointInfo} (fallback_from={logContext.FallbackFromProvider})";
+
+        var hasProviderMetadata = !string.IsNullOrWhiteSpace(logContext.Provider) || logContext.IsFallbackAttempt;
+        var providerName = string.IsNullOrWhiteSpace(logContext.Provider) ? "openai" : logContext.Provider;
+        var modelInfo = hasProviderMetadata
+            ? (string.IsNullOrWhiteSpace(model) ? providerName : $"{providerName}:{model}")
+            : model;
+
         try
         {
             await _aiRequestLogService.CreateAsync(new CreateAiRequestLogRequest(
@@ -225,8 +235,8 @@ public class OpenAiClientService : IOpenAiClientService
                 UserId: logContext.UserId,
                 ConversationId: logContext.ConversationId,
                 AssistantId: logContext.AssistantId,
-                Endpoint: apiUrl ?? DefaultApiUrl,
-                Model: model,
+                Endpoint: endpointInfo,
+                Model: modelInfo,
                 RequestBody: requestBody,
                 ResponseBody: responseBody,
                 StatusCode: statusCode,

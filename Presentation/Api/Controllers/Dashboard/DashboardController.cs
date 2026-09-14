@@ -2,6 +2,7 @@ using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Api.Common.Models;
+using Application.DTOs.AiRequestLog;
 using Application.DTOs.Dashboard;
 using Application.Repositories;
 using Application.Services;
@@ -16,78 +17,69 @@ namespace Api.Controllers.Dashboard
     public class DashboardController : ControllerBase
     {
         private readonly IDashboardService _dashboardService;
+        private readonly IAiRequestLogService _aiRequestLogService;
         private readonly IUserRepository _userRepository;
 
-        public DashboardController(IDashboardService dashboardService, IUserRepository userRepository)
+        public DashboardController(
+            IDashboardService dashboardService,
+            IAiRequestLogService aiRequestLogService,
+            IUserRepository userRepository)
         {
             _dashboardService = dashboardService;
+            _aiRequestLogService = aiRequestLogService;
             _userRepository = userRepository;
         }
 
         /// <summary>
-        /// Bu ayki müşteri, ürün, sipariş sayısı ve ciro bilgisi.
+        /// Şirket ve tarih aralığına göre sohbet raporunu döner.
         /// </summary>
-        [HttpGet("{companyId:guid}/monthly-summary")]
-        public async Task<ActionResult<ApiResponse<MonthlySummaryResponse>>> GetMonthlySummary(Guid companyId)
+        [HttpGet("{companyId:guid}/reports/conversations")]
+        public async Task<ActionResult<ApiResponse<ConversationUsageReportResponse>>> GetConversationReport(
+            Guid companyId,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate)
         {
             await ValidateCompanyAccessAsync(companyId);
-            var data = await _dashboardService.GetMonthlySummaryAsync(companyId);
-            return Ok(ApiResponse<MonthlySummaryResponse>.Success(data));
+
+            var (normalizedStartDate, normalizedEndDate) = NormalizeDateRange(startDate, endDate);
+            var data = await _dashboardService.GetConversationUsageReportAsync(companyId, normalizedStartDate, normalizedEndDate);
+            return Ok(ApiResponse<ConversationUsageReportResponse>.Success(data));
         }
 
         /// <summary>
-        /// Son X günlük günlük satış istatistikleri. Varsayılan 7 gün.
+        /// Şirket ve tarih aralığına göre AI maliyet raporunu döner.
         /// </summary>
-        [HttpGet("{companyId:guid}/daily-sales")]
-        public async Task<ActionResult<ApiResponse<DailySalesResponse>>> GetDailySales(Guid companyId, [FromQuery] int days = 7)
+        [HttpGet("{companyId:guid}/reports/ai-cost")]
+        public async Task<ActionResult<ApiResponse<AiCostReportResponse>>> GetAiCostReport(
+            Guid companyId,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] string? model)
         {
             await ValidateCompanyAccessAsync(companyId);
-            var data = await _dashboardService.GetDailySalesAsync(companyId, days);
-            return Ok(ApiResponse<DailySalesResponse>.Success(data));
+
+            var (normalizedStartDate, normalizedEndDate) = NormalizeDateRange(startDate, endDate);
+            var filter = new AiReportFilterRequest(companyId, normalizedStartDate, normalizedEndDate, model);
+
+            var data = await _aiRequestLogService.GetCostReportAsync(filter);
+           return Ok(ApiResponse<AiCostReportResponse>.Success(data));
         }
 
         /// <summary>
-        /// Şirkete ait IntegrationUser ve SocialMediaAccount sayıları.
+        /// Şirket ve tarih aralığına göre cevaplanamayan işlem raporunu döner.
         /// </summary>
-        [HttpGet("{companyId:guid}/integration-counts")]
-        public async Task<ActionResult<ApiResponse<IntegrationCountsResponse>>> GetIntegrationCounts(Guid companyId)
+        [HttpGet("{companyId:guid}/reports/unanswered-operations")]
+        public async Task<ActionResult<ApiResponse<UnansweredOperationsReportResponse>>> GetUnansweredOperationsReport(
+            Guid companyId,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] int limit = 100)
         {
             await ValidateCompanyAccessAsync(companyId);
-            var data = await _dashboardService.GetIntegrationCountsAsync(companyId);
-            return Ok(ApiResponse<IntegrationCountsResponse>.Success(data));
-        }
 
-        /// <summary>
-        /// Son X günlük AI ile yanıtlanan mesaj sayısı. Varsayılan 7 gün.
-        /// </summary>
-        [HttpGet("{companyId:guid}/ai-replies")]
-        public async Task<ActionResult<ApiResponse<DailyAiRepliesResponse>>> GetDailyAiReplies(Guid companyId, [FromQuery] int days = 7)
-        {
-            await ValidateCompanyAccessAsync(companyId);
-            var data = await _dashboardService.GetDailyAiRepliesAsync(companyId, days);
-            return Ok(ApiResponse<DailyAiRepliesResponse>.Success(data));
-        }
-
-        /// <summary>
-        /// Şirkete ait aktif abonelik bilgisini döner.
-        /// </summary>
-        [HttpGet("{companyId:guid}/subscription-summary")]
-        public async Task<ActionResult<ApiResponse<SubscriptionSummaryResponse>>> GetSubscriptionSummary(Guid companyId)
-        {
-            await ValidateCompanyAccessAsync(companyId);
-            var data = await _dashboardService.GetSubscriptionSummaryAsync(companyId);
-            return Ok(ApiResponse<SubscriptionSummaryResponse>.Success(data));
-        }
-
-        /// <summary>
-        /// Son X günlük tarih bazında sohbet sayılarını döner. Varsayılan 7 gün.
-        /// </summary>
-        [HttpGet("{companyId:guid}/daily-conversations")]
-        public async Task<ActionResult<ApiResponse<DailyConversationsResponse>>> GetDailyConversations(Guid companyId, [FromQuery] int days = 7)
-        {
-            await ValidateCompanyAccessAsync(companyId);
-            var data = await _dashboardService.GetDailyConversationsAsync(companyId, days);
-            return Ok(ApiResponse<DailyConversationsResponse>.Success(data));
+            var (normalizedStartDate, normalizedEndDate) = NormalizeDateRange(startDate, endDate);
+            var data = await _dashboardService.GetUnansweredOperationsReportAsync(companyId, normalizedStartDate, normalizedEndDate, limit);
+            return Ok(ApiResponse<UnansweredOperationsReportResponse>.Success(data));
         }
 
         // ══════════════════════════════════════════════════════════════════════════════
@@ -119,6 +111,18 @@ namespace Api.Controllers.Dashboard
                 throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
             return userId;
+        }
+
+        private static (DateTime StartDate, DateTime EndDate) NormalizeDateRange(DateTime? startDate, DateTime? endDate)
+        {
+            var normalizedEndDay = (endDate ?? DateTime.UtcNow).Date;
+            var normalizedStartDate = (startDate ?? normalizedEndDay.AddDays(-6)).Date;
+
+            if (normalizedStartDate > normalizedEndDay)
+                throw new ArgumentException("Başlangıç tarihi, bitiş tarihinden büyük olamaz.");
+
+            var normalizedEndDate = normalizedEndDay.AddDays(1).AddTicks(-1);
+            return (normalizedStartDate, normalizedEndDate);
         }
     }
 }

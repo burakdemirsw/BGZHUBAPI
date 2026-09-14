@@ -36,3 +36,6 @@
 - Entity mapping'leri (ToTable, HasKey, Property constraints, HasOne/HasMany ilişkileri, Ignore ayarları) DbContext'te açıkça tanımlanmalı.
 - SQL şemasıyla entity arasında uyumsuzluk olmamalı (kolon adları, tipler, nullable durumlar, string length'leri, decimal precision).
 - Entity değişikliği yapıldığında ilgili Repository, Service ve DTO'ların da güncellenmesi gerekip gerekmediği kontrol edilmeli.
+
+## Kullanıcı Tercihleri
+- Kullanıcı, AI yanıtında ara tool sorguları ve tüm ara çıktılar yerine yalnızca hedeflenen nihai verinin gösterilmesini tercih ediyor.

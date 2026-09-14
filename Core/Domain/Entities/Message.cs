@@ -9,6 +9,7 @@ namespace Domain.Entities
         public string? MessageContent { get; set; }
         public string? File { get; set; }
         public string? FileType { get; set; }
+        public string? RenderPayloadJson { get; set; }
         public string? Source { get; set; }
         public bool IsRead { get; set; }
         public Guid? CreatedUserId { get; set; }

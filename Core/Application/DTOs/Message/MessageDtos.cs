@@ -8,6 +8,7 @@ public record MessageResponse(
     string? MessageContent,
     string? File,
     string? FileType,
+    string? RenderPayloadJson,
     string? Source,
     bool IsRead,
     Guid? CreatedUserId,
@@ -20,7 +21,8 @@ public record CreateMessageRequest(
     string? File,
     string? FileType,
     string? Source,
-    Guid? CreatedUserId);
+    Guid? CreatedUserId,
+    string? RenderPayloadJson = null);
 
 public record UpdateMessageRequest(
     Guid? ConversationId,
@@ -29,4 +31,5 @@ public record UpdateMessageRequest(
     string? FileType,
     string? Source,
     bool IsRead,
-    Guid? CreatedUserId);
+    Guid? CreatedUserId,
+    string? RenderPayloadJson = null);

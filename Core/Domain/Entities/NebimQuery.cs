@@ -24,5 +24,6 @@ public class NebimQuery : BaseEntity
     public int? MaxRows { get; set; }
 
     public virtual Company? Company { get; set; }
+    public virtual ICollection<NebimQueryCategoryMap> CategoryMappings { get; set; } = [];
     public virtual ICollection<NebimQueryParameter> Parameters { get; set; } = [];
 }

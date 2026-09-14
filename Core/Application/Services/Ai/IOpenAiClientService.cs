@@ -40,7 +40,10 @@ public record AiRequestLogContext(
     Guid CompanyId,
     Guid? UserId = null,
     Guid? ConversationId = null,
-    Guid? AssistantId = null);
+    Guid? AssistantId = null,
+    string? Provider = null,
+    bool IsFallbackAttempt = false,
+    string? FallbackFromProvider = null);
 
 /// <summary>
 /// OpenAI API çağrı sonucu.
@@ -138,6 +141,10 @@ public class OpenAiFunctionParameters
 public class OpenAiPropertyDefinition
 {
     public string Type { get; set; } = "string";
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Format { get; set; }
+
     public string? Description { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -84,6 +84,7 @@ namespace Persistance.Concretes.Services
                 MessageContent = request.MessageContent,
                 File = request.File,
                 FileType = request.FileType,
+                RenderPayloadJson = request.RenderPayloadJson,
                 Source = request.Source,
                 IsRead = false,
                 CreatedUserId = request.CreatedUserId,
@@ -107,6 +108,7 @@ namespace Persistance.Concretes.Services
             message.MessageContent = request.MessageContent;
             message.File = request.File;
             message.FileType = request.FileType;
+            message.RenderPayloadJson = request.RenderPayloadJson;
             message.Source = request.Source;
             message.IsRead = request.IsRead;
             message.CreatedUserId = request.CreatedUserId;
@@ -147,6 +149,7 @@ namespace Persistance.Concretes.Services
                 m.MessageContent,
                 m.File,
                 m.FileType,
+                m.RenderPayloadJson,
                 m.Source,
                 m.IsRead,
                 m.CreatedUserId,

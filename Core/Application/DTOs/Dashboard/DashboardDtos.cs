@@ -71,3 +71,43 @@ public record DailyConversationItem(
 public record DailyConversationsResponse(
     int Days,
     List<DailyConversationItem> Items);
+
+// ══════════════════════════════════════
+//  Endpoint 7: Tarih Aralığı Sohbet Kullanım Raporu
+// ══════════════════════════════════════
+
+public record ConversationUsageDailyItem(
+    DateOnly Date,
+    int ConversationCount,
+    int MessageCount,
+    int SuccessfulAiRequestCount,
+    int FailedAiRequestCount,
+    decimal AiCostUsd);
+
+public record ConversationUsageReportResponse(
+    DateTime StartDate,
+    DateTime EndDate,
+    int TotalConversationCount,
+    int TotalMessageCount,
+    int TotalAiRequestCount,
+    int TotalSuccessfulAiRequestCount,
+    int TotalFailedAiRequestCount,
+    decimal TotalAiCostUsd,
+    List<ConversationUsageDailyItem> Items);
+
+// ══════════════════════════════════════
+//  Endpoint 8: Cevaplanamayan İşlem Raporu
+// ══════════════════════════════════════
+
+public record UnansweredOperationItem(
+    Guid ConversationId,
+    DateTime LastActivityDate,
+    int MessageCount,
+    int FailedAiRequestCount,
+    string? LastErrorMessage);
+
+public record UnansweredOperationsReportResponse(
+    DateTime StartDate,
+    DateTime EndDate,
+    int TotalUnansweredOperationCount,
+    List<UnansweredOperationItem> Items);

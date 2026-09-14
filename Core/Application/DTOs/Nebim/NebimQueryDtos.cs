@@ -16,6 +16,25 @@ public record NebimQueryParameterResponse(
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
+public record NebimQueryCategoryResponse(
+    Guid Id,
+    string Name,
+    string? Description,
+    string? Keywords,
+    bool IsActive);
+
+public record CreateNebimQueryCategoryRequest(
+    string Name,
+    string? Description,
+    string? Keywords,
+    bool IsActive);
+
+public record UpdateNebimQueryCategoryRequest(
+    string Name,
+    string? Description,
+    string? Keywords,
+    bool IsActive);
+
 public record NebimQueryResponse(
     Guid Id,
     Guid? CompanyId,
@@ -33,6 +52,7 @@ public record NebimQueryResponse(
     int? MaxRows,
     DateTime CreatedDate,
     DateTime UpdatedDate,
+    List<NebimQueryCategoryResponse> Categories,
     List<NebimQueryParameterResponse> Parameters);
 
 public record CreateNebimQueryRequest(
@@ -48,7 +68,8 @@ public record CreateNebimQueryRequest(
     bool IsActive,
     bool IsReadOnly,
     int TimeoutSeconds,
-    int? MaxRows);
+    int? MaxRows,
+    List<Guid>? CategoryIds);
 
 public record UpdateNebimQueryRequest(
     Guid? CompanyId,
@@ -63,7 +84,8 @@ public record UpdateNebimQueryRequest(
     bool IsActive,
     bool IsReadOnly,
     int TimeoutSeconds,
-    int? MaxRows);
+    int? MaxRows,
+    List<Guid>? CategoryIds);
 
 public record CreateNebimQueryParameterRequest(
     Guid NebimQueryId,

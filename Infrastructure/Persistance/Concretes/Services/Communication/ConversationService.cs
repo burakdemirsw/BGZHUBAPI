@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Application.DTOs.Chat;
 using Application.DTOs.Common;
@@ -256,19 +257,34 @@ namespace Persistance.Concretes.Services
 
         public async Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId)
         {
-            var messages = await _context.Messages
+            var messageEntities = await _context.Messages
                 .AsNoTracking()
                 .Where(m => m.ConversationId == conversationId)
                 .OrderBy(m => m.CreatedDate)
-                .Select(m => new ChatMessage(
-                    m.Id,
-                    m.ConversationId ?? Guid.Empty,
-                    m.MessageContent,
-                    m.File,
-                    m.Source,
-                    m.IsRead,
-                    m.CreatedDate))
                 .ToListAsync();
+
+            var messages = messageEntities
+                .Select(m =>
+                {
+                    var renderPayload = DeserializeRenderPayload(m.RenderPayloadJson);
+
+                    return new ChatMessage(
+                        m.Id,
+                        m.ConversationId ?? Guid.Empty,
+                        m.MessageContent,
+                        m.File,
+                        m.Source,
+                        m.IsRead,
+                        m.CreatedDate,
+                        renderPayload?.ResponseType,
+                        renderPayload?.Blocks,
+                        renderPayload?.ToolPayloads,
+                        renderPayload?.HasImage ?? false,
+                        renderPayload?.ImageUrl,
+                        renderPayload?.HasExcel ?? false,
+                        renderPayload?.ExcelUrl);
+                })
+                .ToList();
 
             return new ConversationMessagesResponse(
                 ConversationId: conversationId,
@@ -289,6 +305,24 @@ namespace Persistance.Concretes.Services
 
             apply(entity);
             await _context.SaveChangesAsync();
+        }
+
+        private static AiChatRenderPayload? DeserializeRenderPayload(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+
+            try
+            {
+                return JsonSerializer.Deserialize<AiChatRenderPayload>(value, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
 
         private static ConversationResponse Map(Conversation c) => new(

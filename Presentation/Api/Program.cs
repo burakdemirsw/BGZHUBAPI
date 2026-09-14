@@ -5,6 +5,7 @@ using Api.Services;
 using Application.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Persistance;
@@ -23,6 +24,7 @@ builder.Services.AddCors(options =>
                 "http://localhost:4200",
                 "https://localhost:4200",
                 "http://localhost:5000",
+                "http://192.168.1.160:8080",
                 "https://localhost:5001",
                 "https://sellenticai.com")
               .AllowAnyMethod()
@@ -33,6 +35,7 @@ builder.Services.AddCors(options =>
 
 // SignalR
 builder.Services.AddSignalR();
+builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi(options =>
@@ -121,11 +124,34 @@ app.UseHttpsRedirection();
 // Static files (uploads için)
 app.UseStaticFiles();
 
+var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+var publicRoot = Path.Combine(webRoot, "public");
+
+if (!Directory.Exists(publicRoot))
+    Directory.CreateDirectory(publicRoot);
+
+var publicContentTypeProvider = new FileExtensionContentTypeProvider();
+publicContentTypeProvider.Mappings[".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+publicContentTypeProvider.Mappings[".xls"] = "application/vnd.ms-excel";
+publicContentTypeProvider.Mappings[".csv"] = "text/csv";
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(publicRoot),
+    RequestPath = "/public",
+    ContentTypeProvider = publicContentTypeProvider,
+    ServeUnknownFileTypes = false,
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers.CacheControl = "public, max-age=604800";
+    }
+});
+
 // Uploads klasörü için özel static file konfigürasyonu
 // LocalStorage provider kullanıldığında dosyalar bu yoldan sunulur
 var uploadBasePath = app.Configuration["FileStorage:LocalStorage:BasePath"];
 var uploadRoot = string.IsNullOrWhiteSpace(uploadBasePath)
-    ? Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads")
+    ? Path.Combine(webRoot, "uploads")
     : uploadBasePath;
 
 if (!Directory.Exists(uploadRoot))

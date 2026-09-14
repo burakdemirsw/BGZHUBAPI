@@ -1,0 +1,13 @@
+{
+  "companyId": "aca432f9-ec4b-41ad-87ef-22c946769bdf",
+  "sourceDataset": "App_Data\\nebim-planner-training\\nebim-planner-train-aca432f9ec4b41ad87ef22c946769bdf-20260913004233.jsonl",
+  "baseModel": "qwen2.5:7b",
+  "ollamaModel": "nebim-planner:latest",
+  "modelfilePath": "App_Data\\nebim-planner-training\\models\\aca432f9-ec4b-41ad-87ef-22c946769bdf_20260913133306\\Modelfile",
+  "embeddedExamples": 24,
+  "trainSamples": 1627,
+  "valSamples": 85,
+  "ollamaExitCode": 0,
+  "createdUtc": "2026-09-13T13:33:06.810035+00:00",
+  "note": "Few-shot Modelfile pipeline. Replace with a LoRA fine-tune for weight-level training."
+}

@@ -51,8 +51,68 @@ namespace Application.Services
         decimal? CostUsd,
         Guid? UserMessageId = null,
         Guid? AssistantMessageId = null,
-        Guid? AiMessageId = null
+        Guid? AiMessageId = null,
+        string ResponseType = "text",
+        List<AiChatContentBlock>? Blocks = null,
+        List<AiChatToolPayload>? ToolPayloads = null,
+        bool HasImage = false,
+        string? ImageUrl = null,
+        bool HasExcel = false,
+        string? ExcelUrl = null
     );
+
+    /// <summary>
+    /// Frontend'in render edeceği içerik bloğu.
+    /// </summary>
+    public record AiChatContentBlock(
+        string Type,
+        string? Title = null,
+        int Order = 0,
+        string? Text = null,
+        AiChatTableData? Table = null,
+        List<AiChatImageData>? Images = null);
+
+    /// <summary>
+    /// Tablo gösterim verisi.
+    /// </summary>
+    public record AiChatTableData(
+        List<string> Columns,
+        List<Dictionary<string, string?>> Rows,
+        int? TotalRowCount = null,
+        bool IsTruncated = false);
+
+    /// <summary>
+    /// Görsel gösterim verisi.
+    /// </summary>
+    public record AiChatImageData(
+        string Url,
+        string? Caption = null,
+        string? Alt = null);
+
+    /// <summary>
+    /// Tool çıktısının ham hali.
+    /// </summary>
+    public record AiChatToolPayload(
+        bool Success,
+        string ToolName,
+        string QueryKey,
+        string RouteType,
+        string ResponseJson,
+        int? RowCount,
+        int? DurationMs,
+        string? Error);
+
+    /// <summary>
+    /// Kalıcı olarak saklanan AI render verisi.
+    /// </summary>
+    public record AiChatRenderPayload(
+        string ResponseType,
+        List<AiChatContentBlock>? Blocks,
+        List<AiChatToolPayload>? ToolPayloads,
+        bool HasImage,
+        string? ImageUrl,
+        bool HasExcel,
+        string? ExcelUrl);
 
     /// <summary>
     /// Ürün arama isteği (AI function tool).
