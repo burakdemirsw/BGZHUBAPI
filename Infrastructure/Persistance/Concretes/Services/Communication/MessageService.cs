@@ -87,6 +87,7 @@ namespace Persistance.Concretes.Services
                 RenderPayloadJson = request.RenderPayloadJson,
                 Source = request.Source,
                 IsRead = false,
+                IsLiked = request.IsLiked,
                 CreatedUserId = request.CreatedUserId,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -111,6 +112,7 @@ namespace Persistance.Concretes.Services
             message.RenderPayloadJson = request.RenderPayloadJson;
             message.Source = request.Source;
             message.IsRead = request.IsRead;
+            message.IsLiked = request.IsLiked;
             message.CreatedUserId = request.CreatedUserId;
             message.UpdatedDate = DateTime.Now;
 
@@ -152,6 +154,7 @@ namespace Persistance.Concretes.Services
                 m.RenderPayloadJson,
                 m.Source,
                 m.IsRead,
+                m.IsLiked,
                 m.CreatedUserId,
                 m.CreatedDate,
                 m.UpdatedDate);

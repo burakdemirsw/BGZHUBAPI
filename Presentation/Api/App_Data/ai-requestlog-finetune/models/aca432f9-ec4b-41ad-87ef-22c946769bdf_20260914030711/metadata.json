@@ -1,0 +1,11 @@
+{
+  "companyId": "aca432f9-ec4b-41ad-87ef-22c946769bdf",
+  "sourceDataset": "C:\\Users\\ASUS\\source\\repos\\AıMessage\\Presentation\\Api\\App_Data\\ai-requestlog-finetune\\ai-requestlog-qwen-train-aca432f9ec4b41ad87ef22c946769bdf-20260914030709.jsonl",
+  "baseModel": "qwen2.5:7b",
+  "ollamaModel": "qwen2.5:7b-finetuned",
+  "modelfilePath": "App_Data\\ai-requestlog-finetune\\models\\aca432f9-ec4b-41ad-87ef-22c946769bdf_20260914030711\\Modelfile",
+  "embeddedExamples": 6,
+  "trainSamples": 698,
+  "valSamples": 123,
+  "ollamaExitCode": 0
+}

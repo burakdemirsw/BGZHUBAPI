@@ -89,6 +89,7 @@ namespace Persistance
             services.AddScoped<IAiKnowledgeRepository, AiKnowledgeRepository>();
             services.AddScoped<IAiKnowledgeTypeRepository, AiKnowledgeTypeRepository>();
             services.AddScoped<IAiMessageRepository, AiMessageRepository>();
+            services.AddScoped<IAiService, AiService>();
             services.AddScoped<IAiMessageService, AiMessageService>();
             services.AddScoped<IAiModelRepository, AiModelRepository>();
             services.AddScoped<IAiModelService, AiModelService>();
@@ -100,6 +101,7 @@ namespace Persistance
             services.AddScoped<IAiProviderSettingService, AiProviderSettingService>();
             services.AddScoped<IAiChatService, AiChatService>();
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();
+            services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));
             services.Configure<LlmPlannerOptions>(configuration.GetSection("LlmPlanner"));
             services.Configure<NebimPlannerTrainingOptions>(configuration.GetSection("NebimPlannerTraining"));
             services.AddScoped<OpenAiPlannerClient>();
@@ -114,6 +116,8 @@ namespace Persistance
             services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.WorkHoursValidator>();
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
             services.AddScoped<IAiRequestLogService, AiRequestLogService>();
+            services.AddScoped<IAiRequestLogFineTuneService, Persistance.Concretes.Services.Ai.AiRequestLogFineTuneService>();
+            services.Configure<AiRequestLogFineTuneOptions>(configuration.GetSection("AiRequestLogFineTune"));
 
             // Nebim ERP
             services.AddScoped<Application.Repositories.IRepository<Domain.Entities.CompanyNebimConnection>, Persistance.Concretes.Repositories.Repository<Domain.Entities.CompanyNebimConnection>>();

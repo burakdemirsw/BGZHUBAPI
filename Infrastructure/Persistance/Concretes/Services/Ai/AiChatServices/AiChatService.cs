@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Application.DTOs.Ai;
 using Application.DTOs.Nebim;
@@ -96,6 +97,13 @@ public class AiChatService : IAiChatService
     public async Task<AiChatResponse> SendMessageAsync(AiChatRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        var canAccessNebimDb = await _nebimQueryService.CanAccessAsync();
+        if (!canAccessNebimDb)
+        {
+            _logger.LogWarning("SendMessageAsync başlamadan NebimDb erişim kontrolü başarısız oldu. ConversationId={ConversationId}", request.ConversationId);
+            return new AiChatResponse(false, null, "Nebim veritabanına erişilemiyor. Lütfen bağlantı ayarlarını kontrol edin.", null, null, null, null, null);
+        }
 
         try
         {
@@ -204,7 +212,7 @@ public class AiChatService : IAiChatService
                         Arguments = toolCall.Function?.Arguments
                     });
 
-                    var toolExecution = await HandleToolCallAsync(toolCall, request, logContext);
+                    var toolExecution = await HandleToolCallAsync(toolCall, request, logContext, toolExecutions);
                     toolExecutions.Add(toolExecution);
                     var toolResult = BuildToolResultForModel(toolExecution);
 
@@ -429,7 +437,11 @@ public class AiChatService : IAiChatService
         return tools;
     }
 
-    private async Task<NebimToolExecutionResponse> HandleToolCallAsync(OpenAiToolCall toolCall, AiChatRequest request, AiRequestLogContext logContext)
+    private async Task<NebimToolExecutionResponse> HandleToolCallAsync(
+        OpenAiToolCall toolCall,
+        AiChatRequest request,
+        AiRequestLogContext logContext,
+        IReadOnlyList<NebimToolExecutionResponse> previousExecutions)
     {
         var functionName = toolCall.Function?.Name;
         if (string.IsNullOrWhiteSpace(functionName))
@@ -450,11 +462,173 @@ public class AiChatService : IAiChatService
                 "Custom query geçici olarak devre dışı bırakıldı. Yalnızca tanımlı hazır tool'lar kullanılabilir.");
         }
 
+        var resolvedArguments = ResolveToolArguments(toolCall.Function.Arguments, previousExecutions);
+
         return await _nebimToolRouter.ExecuteToolAsync(
             request.CompanyId,
             functionName,
-            toolCall.Function.Arguments ?? "{}",
+            resolvedArguments,
             request.ConversationId);
+    }
+
+    private string ResolveToolArguments(string? argumentsJson, IReadOnlyList<NebimToolExecutionResponse> previousExecutions)
+    {
+        var payload = string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson;
+
+        JsonNode? rootNode;
+        try
+        {
+            rootNode = JsonNode.Parse(payload);
+        }
+        catch (JsonException)
+        {
+            return payload;
+        }
+
+        if (rootNode is null)
+            return payload;
+
+        var isChanged = ResolveCallbackValuesRecursive(rootNode, previousExecutions);
+        return isChanged ? rootNode.ToJsonString() : payload;
+    }
+
+    private bool ResolveCallbackValuesRecursive(JsonNode node, IReadOnlyList<NebimToolExecutionResponse> previousExecutions)
+    {
+        var changed = false;
+
+        if (node is JsonObject jsonObject)
+        {
+            foreach (var property in jsonObject.ToList())
+            {
+                if (property.Value is null)
+                    continue;
+
+                if (property.Value is JsonValue valueNode &&
+                    valueNode.TryGetValue<string>(out var placeholder) &&
+                    TryResolveCallbackPlaceholder(placeholder, previousExecutions, out var resolvedValue))
+                {
+                    jsonObject[property.Key] = resolvedValue;
+                    changed = true;
+                    continue;
+                }
+
+                changed |= ResolveCallbackValuesRecursive(property.Value, previousExecutions);
+            }
+        }
+        else if (node is JsonArray jsonArray)
+        {
+            for (var i = 0; i < jsonArray.Count; i++)
+            {
+                var item = jsonArray[i];
+                if (item is null)
+                    continue;
+
+                if (item is JsonValue valueNode &&
+                    valueNode.TryGetValue<string>(out var placeholder) &&
+                    TryResolveCallbackPlaceholder(placeholder, previousExecutions, out var resolvedValue))
+                {
+                    jsonArray[i] = resolvedValue;
+                    changed = true;
+                    continue;
+                }
+
+                changed |= ResolveCallbackValuesRecursive(item, previousExecutions);
+            }
+        }
+
+        return changed;
+    }
+
+    private bool TryResolveCallbackPlaceholder(string? placeholder, IReadOnlyList<NebimToolExecutionResponse> previousExecutions, out string resolvedValue)
+    {
+        resolvedValue = string.Empty;
+        if (string.IsNullOrWhiteSpace(placeholder) || !placeholder.StartsWith("CALLBACK_PARAM_", StringComparison.Ordinal))
+            return false;
+
+        var parameterName = placeholder["CALLBACK_PARAM_".Length..];
+        if (string.IsNullOrWhiteSpace(parameterName))
+            return false;
+
+        for (var index = previousExecutions.Count - 1; index >= 0; index--)
+        {
+            var execution = previousExecutions[index];
+            if (!execution.Success || string.IsNullOrWhiteSpace(execution.ResponseJson))
+                continue;
+
+            if (TryResolveValueFromJson(execution.ResponseJson, parameterName, out resolvedValue))
+                return true;
+        }
+
+        _logger.LogWarning("Callback param resolve edilemedi. Placeholder={Placeholder}", placeholder);
+        return false;
+    }
+
+    private static bool TryResolveValueFromJson(string responseJson, string parameterName, out string value)
+    {
+        value = string.Empty;
+        try
+        {
+            using var document = JsonDocument.Parse(responseJson);
+            return TryResolveValueFromElement(document.RootElement, parameterName, out value);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryResolveValueFromElement(JsonElement element, string parameterName, out string value)
+    {
+        value = string.Empty;
+
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                if (string.Equals(property.Name, parameterName, StringComparison.OrdinalIgnoreCase) &&
+                    TryReadScalarAsString(property.Value, out value))
+                {
+                    return true;
+                }
+
+                if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array &&
+                    TryResolveValueFromElement(property.Value, parameterName, out value))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+            return false;
+
+        foreach (var item in element.EnumerateArray())
+        {
+            if (TryResolveValueFromElement(item, parameterName, out value))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryReadScalarAsString(JsonElement element, out string value)
+    {
+        value = string.Empty;
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.String:
+                value = element.GetString() ?? string.Empty;
+                return !string.IsNullOrWhiteSpace(value);
+            case JsonValueKind.Number:
+            case JsonValueKind.True:
+            case JsonValueKind.False:
+                value = element.ToString();
+                return !string.IsNullOrWhiteSpace(value);
+            default:
+                return false;
+        }
     }
 
     private static OpenAiTool BuildCustomQueryToolDefinition()
@@ -490,8 +664,6 @@ public class AiChatService : IAiChatService
                 {
                     success = true,
                     toolName = execution.ToolName,
-                    queryKey = execution.QueryKey,
-                    routeType = execution.RouteType,
                     rowCount = execution.RowCount,
                     preview = (object?)null
                 });
@@ -510,13 +682,7 @@ public class AiChatService : IAiChatService
                 {
                     success = true,
                     toolName = execution.ToolName,
-                    queryKey = execution.QueryKey,
-                    routeType = execution.RouteType,
                     rowCount = execution.RowCount,
-                    previewRowCount = previewItemCount,
-                    omittedRowCount,
-                    isTruncatedForModel = preview.IsTruncated || (omittedRowCount ?? 0) > 0,
-                    note = "Tool result may be truncated for model input. Use rowCount and preview data; if omittedRowCount is greater than zero, treat the preview as partial.",
                     preview = preview.Value
                 });
             }
@@ -530,10 +696,7 @@ public class AiChatService : IAiChatService
                 {
                     success = true,
                     toolName = execution.ToolName,
-                    queryKey = execution.QueryKey,
-                    routeType = execution.RouteType,
                     rowCount = execution.RowCount,
-                    isTruncatedForModel = execution.ResponseJson.Length > MaxToolPreviewStringLengthForModel,
                     previewText = fallbackText
                 });
             }
@@ -1107,7 +1270,7 @@ public class AiChatService : IAiChatService
 
     private static string AppendTurkishSummaryGuidance(string? instructions)
     {
-        const string turkishSummaryGuidance = "Respond in Turkish (tr-TR). The top summary text must always be Turkish. Keep tool names/keys unchanged, but all explanatory narrative must be Turkish.";
+        const string turkishSummaryGuidance = "Respond in English (en-US). The top summary text must always be English. Keep tool names/keys unchanged, and keep all explanatory narrative in English.";
 
         return string.IsNullOrWhiteSpace(instructions)
             ? turkishSummaryGuidance
@@ -1289,7 +1452,7 @@ public class AiChatService : IAiChatService
 
     private static string? AppendCustomQueryGuidance(string? instructions)
     {
-        const string customQueryGuidance = "Hazır Nebim tool'ları kullanıcının istediği veriyi karşılamıyorsa veya eksik kalıyorsa, veri yok demeden önce mutlaka nebim_custom_query tool'unu çağır. Bu tool'un request parametresine kullanıcının isteğini tüm kısıtlarıyla (ürün kodu, tarih aralığı, müşteri, depo gibi) tek cümlede yaz. Tool sonuç döndüremezse bunu kullanıcıya açıkça belirt ve veri uydurma. nebim_custom_query sonuç döndürdüyse aynı soru için başka hiçbir tool çağırma; cevabı yalnızca bu sonuçtan üret.";
+        const string customQueryGuidance = "If built-in Nebim tools cannot fully satisfy the user request, call the nebim_custom_query tool before saying no data is available. Put the full request (product code, date range, customer, warehouse, and other constraints) into the tool's request parameter as a single sentence. If the tool cannot return data, state that clearly and do not invent results. If nebim_custom_query returns a result, do not call any additional tools for the same question; generate the answer only from that result.";
 
         return string.IsNullOrWhiteSpace(instructions)
             ? customQueryGuidance
@@ -1298,7 +1461,7 @@ public class AiChatService : IAiChatService
 
     private static string? AppendInnerProcessCodeResolutionGuidance(string? instructions)
     {
-        const string innerProcessCodeResolutionGuidance = "Depolar arası transfer gibi InnerProcessCode gerektiren sorgularda get_inner_list_by_innerprocesscode_startdate_enddate çağrısından önce doğru kodu doğrula. Önce get_inner_process_lines ile ilgili dönemdeki işlem satırlarını kontrol et, gerekiyorsa list_all_inner_process_description ile kod-açıklama eşlemesini doğrula ve yalnızca doğrulanmış InnerProcessCode ile devam et. Doğrulanamıyorsa veri uydurma ve kullanıcıdan net kodu iste.";
+        const string innerProcessCodeResolutionGuidance = "For queries that require InnerProcessCode (such as warehouse transfer scenarios), validate the code before calling get_inner_list_by_innerprocesscode_startdate_enddate. First inspect related transaction lines with get_inner_process_lines for the relevant period; if needed, verify code-description mapping with list_all_inner_process_description. Continue only with a verified InnerProcessCode. If it cannot be verified, do not invent data and ask the user for the exact code.";
 
         return string.IsNullOrWhiteSpace(instructions)
             ? innerProcessCodeResolutionGuidance

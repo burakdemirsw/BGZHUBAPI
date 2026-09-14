@@ -34,5 +34,6 @@ namespace Application.Services
         Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId);
         Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request);
         Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId);
+        Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked);
     }
 }

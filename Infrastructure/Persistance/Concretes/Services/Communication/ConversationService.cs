@@ -282,7 +282,8 @@ namespace Persistance.Concretes.Services
                         renderPayload?.HasImage ?? false,
                         renderPayload?.ImageUrl,
                         renderPayload?.HasExcel ?? false,
-                        renderPayload?.ExcelUrl);
+                        renderPayload?.ExcelUrl,
+                        m.IsLiked);
                 })
                 .ToList();
 
@@ -294,6 +295,18 @@ namespace Persistance.Concretes.Services
                 Notes: new List<ConversationNoteItem>(),
                 Orders: new List<ConversationOrderSummary>(),
                 TotalCount: messages.Count);
+        }
+
+        public async Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked)
+        {
+            var message = await _context.Messages
+                .FirstOrDefaultAsync(m => m.Id == messageId && m.ConversationId == conversationId)
+                ?? throw new InvalidOperationException($"Mesaj bulunamadı: {messageId}");
+
+            message.IsLiked = isLiked;
+            message.UpdatedDate = DateTime.Now;
+
+            await _context.SaveChangesAsync();
         }
 
         // ---- Helpers ----

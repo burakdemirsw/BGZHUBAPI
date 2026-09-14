@@ -1,4 +1,5 @@
 using Application.DTOs.Ai;
+using Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
 using Api.Common.Models;
 using Application.Services;
@@ -14,11 +15,16 @@ public class AiController : ControllerBase
 {
     private readonly IAiService _aiService;
     private readonly IAiChatService _aiChatService;
+    private readonly IAiRequestLogFineTuneService _aiRequestLogFineTuneService;
 
-    public AiController(IAiService aiService, IAiChatService aiChatService)
+    public AiController(
+        IAiService aiService,
+        IAiChatService aiChatService,
+        IAiRequestLogFineTuneService aiRequestLogFineTuneService)
     {
         _aiService = aiService;
         _aiChatService = aiChatService;
+        _aiRequestLogFineTuneService = aiRequestLogFineTuneService;
     }
 
     // ══════════════════════════════════════
@@ -168,6 +174,23 @@ public class AiController : ControllerBase
 
         var response = await _aiChatService.SendMessageAsync(request);
         return Ok(ApiResponse<AiChatResponse>.Success(response));
+    }
+
+
+    [HttpPost("chat/fine-tune/qwen/prepare")]
+    public async Task<ActionResult<ApiResponse<AiRequestLogFineTunePrepareResponse>>> PrepareQwenFineTuneDatasetAsync([FromBody] AiRequestLogFineTunePrepareRequest request)
+    {
+        if (request is null)
+            return BadRequest(ApiResponse<AiRequestLogFineTunePrepareResponse>.Fail("Request body zorunludur.", 400));
+
+        if (request.CompanyId == Guid.Empty)
+            return BadRequest(ApiResponse<AiRequestLogFineTunePrepareResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (request.Take.HasValue && request.Take.Value <= 0)
+            return BadRequest(ApiResponse<AiRequestLogFineTunePrepareResponse>.Fail("Take değeri 0'dan büyük olmalıdır.", 400));
+
+        var response = await _aiRequestLogFineTuneService.PrepareQwenDatasetAsync(request);
+        return Ok(ApiResponse<AiRequestLogFineTunePrepareResponse>.Success(response));
     }
 
     [HttpPost("update/messages/{id:guid}")]

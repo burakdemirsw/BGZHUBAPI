@@ -89,7 +89,8 @@ public record ChatMessage(
     bool HasImage = false,
     string? AiImageUrl = null,
     bool HasExcel = false,
-    string? ExcelUrl = null);
+    string? ExcelUrl = null,
+    bool? IsLiked = null);
 
 /// <summary>
 /// Conversation detay bilgileri (mesajlar, etiketler, notlar, müşteri detayı, siparişler)

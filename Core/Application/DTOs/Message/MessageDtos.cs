@@ -11,6 +11,7 @@ public record MessageResponse(
     string? RenderPayloadJson,
     string? Source,
     bool IsRead,
+    bool? IsLiked,
     Guid? CreatedUserId,
     DateTime CreatedDate,
     DateTime UpdatedDate);
@@ -22,7 +23,8 @@ public record CreateMessageRequest(
     string? FileType,
     string? Source,
     Guid? CreatedUserId,
-    string? RenderPayloadJson = null);
+    string? RenderPayloadJson = null,
+    bool? IsLiked = null);
 
 public record UpdateMessageRequest(
     Guid? ConversationId,
@@ -32,4 +34,5 @@ public record UpdateMessageRequest(
     string? Source,
     bool IsRead,
     Guid? CreatedUserId,
-    string? RenderPayloadJson = null);
+    string? RenderPayloadJson = null,
+    bool? IsLiked = null);

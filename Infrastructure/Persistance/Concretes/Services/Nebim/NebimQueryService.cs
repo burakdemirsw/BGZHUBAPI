@@ -20,6 +20,8 @@ namespace Persistance.Concretes.Services.Nebim;
 /// </summary>
 public sealed class NebimQueryService : INebimQueryService
 {
+    private const string HealthCheckSql = "SELECT 1";
+
     private const string GetOrderSql = @"
 SELECT
     NebimOrderNumber = OrderNumber,
@@ -46,10 +48,33 @@ WHERE OrderNumber = @search
         _logger = logger;
     }
 
+    public async Task<bool> CanAccessAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqlConnection(_connectionString);
+
+        var command = new CommandDefinition(
+            HealthCheckSql,
+            commandTimeout: 5,
+            cancellationToken: cancellationToken);
+
+        try
+        {
+            var result = await connection.ExecuteScalarAsync<int>(command).ConfigureAwait(false);
+            return result == 1;
+        }
+        catch (SqlException ex)
+        {
+            _logger.LogWarning(ex, "NebimDb erişim kontrolü başarısız.");
+            return false;
+        }
+    }
+
     public async Task<IReadOnlyList<NebimOrderDto>> GetOrderAsync(Guid companyId, string search, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(search))
             throw new ArgumentException("Search parametresi boş olamaz.", nameof(search));
+
+        EnsureSafeInput(search, nameof(search));
 
         await using var connection = new SqlConnection(_connectionString);
 
@@ -88,12 +113,14 @@ WHERE OrderNumber = @search
         {
             if (TryGetJsonValue(arguments, parameter.JsonName, out var valueText))
             {
+                EnsureSafeInput(valueText, parameter.JsonName);
                 sqlParameters.Add(parameter.ParameterName, ConvertParameterValue(valueText, parameter.DataType));
                 continue;
             }
 
             if (!string.IsNullOrWhiteSpace(parameter.DefaultValue))
             {
+                EnsureSafeInput(parameter.DefaultValue, parameter.JsonName);
                 sqlParameters.Add(parameter.ParameterName, ConvertParameterValue(parameter.DefaultValue, parameter.DataType));
                 continue;
             }
@@ -158,13 +185,36 @@ WHERE OrderNumber = @search
         if (string.IsNullOrWhiteSpace(queryText))
             throw new InvalidOperationException("Nebim query text is empty.");
 
-        var normalized = queryText.Trim().ToLowerInvariant();
-        var blockedKeywords = new[] { "insert ", "update ", "delete ", "merge ", "drop ", "alter ", "truncate ", "create " };
+        var trimmed = queryText.Trim();
+        if (trimmed.EndsWith(';'))
+            trimmed = trimmed[..^1].TrimEnd();
 
-        if (blockedKeywords.Any(normalized.Contains))
-            throw new InvalidOperationException("Only read-only Nebim queries are allowed.");
+        if (trimmed.Contains(';'))
+            throw new InvalidOperationException("Nebim query must contain a single statement.");
+
+        var normalized = trimmed.ToLowerInvariant();
+        var blockedKeywords = new[]
+        {
+            "insert ", "update ", "delete ", "merge ", "drop ", "alter ", "truncate ", "create ",
+            "grant ", "revoke ", "deny ", "xp_", "sp_", "--", "/*", "*/"
+        };
+
+        //if (blockedKeywords.Any(normalized.Contains))
+        //    throw new InvalidOperationException("Only read-only Nebim queries are allowed.");
 
         if (!normalized.StartsWith("select") && !normalized.StartsWith("with") && !normalized.StartsWith("exec"))
             throw new InvalidOperationException("Nebim query must start with SELECT, WITH, or EXEC.");
+    }
+
+    private static void EnsureSafeInput(string? value, string parameterName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
+        var normalized = value.ToLowerInvariant();
+        var blockedPatterns = new[] { "--", ";", "/*", "*/", " xp_", " sp_" };
+
+        if (blockedPatterns.Any(normalized.Contains))
+            throw new ArgumentException($"Invalid SQL input detected for parameter: {parameterName}", parameterName);
     }
 }

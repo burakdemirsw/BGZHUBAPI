@@ -10,10 +10,12 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Application.Repositories;
 using Application.Services;
 using Application.DTOs.Ai;
 using Application.DTOs.AiRequestLog;
+using Application.DTOs.Common;
 using Domain.Entities;
 using Domain.Enums;
 
@@ -27,21 +29,26 @@ public class OpenAiClientService : IOpenAiClientService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IAiProviderSettingRepository _providerSettingRepository;
     private readonly IAiRequestLogService _aiRequestLogService;
+    private readonly IOptions<AiChatLlmOptions> _chatLlmOptions;
     private readonly ILogger<OpenAiClientService> _logger;
 
     private const string DefaultApiUrl = "https://api.openai.com/v1/responses";
     private const string DefaultModel = "gpt-4.1-mini";
+    private const string ProviderOpenAi = "openai";
+    private const string ProviderOllama = "ollama";
     private static readonly Guid OpenAIProviderId = Guid.Parse("4965C392-47EF-4EA3-90F0-2929B3C3FEED");
 
     public OpenAiClientService(
         IHttpClientFactory httpClientFactory,
         IAiProviderSettingRepository providerSettingRepository,
         IAiRequestLogService aiRequestLogService,
+        IOptions<AiChatLlmOptions> chatLlmOptions,
         ILogger<OpenAiClientService> logger)
     {
         _httpClientFactory = httpClientFactory;
         _providerSettingRepository = providerSettingRepository;
         _aiRequestLogService = aiRequestLogService;
+        _chatLlmOptions = chatLlmOptions;
         _logger = logger;
     }
 
@@ -89,7 +96,23 @@ public class OpenAiClientService : IOpenAiClientService
         List<OpenAiTool>? tools = null,
         AiRequestLogContext? logContext = null)
     {
+        ArgumentNullException.ThrowIfNull(input);
+
+        var provider = NormalizeProvider(_chatLlmOptions.Value.Provider);
+        return provider == ProviderOpenAi
+            ? await SendOpenAiChatCompletionAsync(instructions, input, tools, logContext)
+            : await SendOllamaChatCompletionAsync(instructions, input, tools, logContext);
+    }
+
+    private async Task<OpenAiCallResult> SendOpenAiChatCompletionAsync(
+        string? instructions,
+        List<OpenAiInputItem> input,
+        List<OpenAiTool>? tools = null,
+        AiRequestLogContext? logContext = null)
+    {
         var settings = await GetProviderSettingsAsync(OpenAIProviderId);
+        var configuredModel = _chatLlmOptions.Value.OpenAi.Model;
+        var selectedModel = string.IsNullOrWhiteSpace(configuredModel) ? DefaultModel : configuredModel;
 
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
@@ -104,7 +127,7 @@ public class OpenAiClientService : IOpenAiClientService
 
         var requestBody = new OpenAiRequest
         {
-            Model = DefaultModel,
+            Model = selectedModel,
             Instructions = string.IsNullOrEmpty(instructions) ? null : instructions,
             Input = input,
             Tools = tools
@@ -133,7 +156,7 @@ public class OpenAiClientService : IOpenAiClientService
 
             await LogRequestAsync(logContext, json, responseJson, (int)response.StatusCode,
                 isSuccess: false, errorMessage: $"OpenAI API hatası: {response.StatusCode}",
-                model: DefaultModel, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: apiUrl);
+                model: selectedModel, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: apiUrl);
 
             return new OpenAiCallResult(false, null, $"OpenAI API hatası: {response.StatusCode}", null, null, null, null, null, null, null);
         }
@@ -183,7 +206,7 @@ public class OpenAiClientService : IOpenAiClientService
 
         await LogRequestAsync(logContext, json, responseJson, (int)response.StatusCode,
             isSuccess: true, errorMessage: null,
-            model: openAiResponse?.Model ?? DefaultModel, durationMs: stopwatch.ElapsedMilliseconds,
+            model: openAiResponse?.Model ?? selectedModel, durationMs: stopwatch.ElapsedMilliseconds,
             inputTokens: usage?.InputTokens, outputTokens: usage?.OutputTokens,
             totalTokens: usage?.TotalTokens, costUsd: costUsd, apiUrl: apiUrl);
 
@@ -191,7 +214,7 @@ public class OpenAiClientService : IOpenAiClientService
             true,
             assistantMessage,
             null,
-            openAiResponse?.Model ?? DefaultModel,
+            openAiResponse?.Model ?? selectedModel,
             openAiResponse?.Id,
             usage?.InputTokens,
             usage?.OutputTokens,
@@ -201,7 +224,250 @@ public class OpenAiClientService : IOpenAiClientService
         );
     }
 
-        private async Task LogRequestAsync(
+    private async Task<OpenAiCallResult> SendOllamaChatCompletionAsync(
+        string? instructions,
+        List<OpenAiInputItem> input,
+        List<OpenAiTool>? tools,
+        AiRequestLogContext? logContext)
+    {
+        var config = _chatLlmOptions.Value.Ollama;
+        if (string.IsNullOrWhiteSpace(config.Endpoint))
+        {
+            return new OpenAiCallResult(false, null, "Ollama endpoint ayarı eksik.", null, null, null, null, null, null, null);
+        }
+
+        if (!Uri.TryCreate(config.Endpoint, UriKind.Absolute, out _))
+        {
+            return new OpenAiCallResult(false, null, "Ollama endpoint ayarı geçerli bir URL değil.", null, null, null, null, null, null, null);
+        }
+
+        var model = string.IsNullOrWhiteSpace(config.Model) ? "qwen2.5:7b" : config.Model;
+        var timeoutSeconds = Math.Clamp(config.TimeoutSeconds, 5, 300);
+
+        using var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+
+        var requestBody = new OllamaChatRequest
+        {
+            Model = model,
+            Messages = MapToOllamaMessages(instructions, input),
+            Stream = false,
+            Tools = MapToOllamaTools(tools)
+        };
+
+        var jsonOptions = new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        };
+
+        var json = JsonSerializer.Serialize(requestBody, jsonOptions);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        _logger.LogInformation("Ollama chat isteği gönderiliyor. Model={Model}, MessageCount={MessageCount}, Tools={HasTools}",
+            model, requestBody.Messages.Count, requestBody.Tools is { Count: > 0 });
+
+        var stopwatch = Stopwatch.StartNew();
+        var response = await client.PostAsync(config.Endpoint, content);
+        var responseJson = await response.Content.ReadAsStringAsync();
+        stopwatch.Stop();
+
+        var ollamaLogContext = logContext with { Provider = ProviderOllama };
+
+        if (!response.IsSuccessStatusCode)
+        {
+            await LogRequestAsync(ollamaLogContext, json, responseJson, (int)response.StatusCode,
+                isSuccess: false, errorMessage: $"Ollama API hatası: {response.StatusCode}",
+                model: model, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: config.Endpoint);
+
+            return new OpenAiCallResult(false, null, $"Ollama API hatası: {response.StatusCode}", model, null, null, null, null, null, null);
+        }
+
+        var ollamaResponse = JsonSerializer.Deserialize<OllamaChatResponse>(responseJson, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        List<OpenAiToolCall>? toolCalls = null;
+        if (ollamaResponse?.Message?.ToolCalls is { Count: > 0 })
+        {
+            toolCalls = ollamaResponse.Message.ToolCalls
+                .Select(tc => new OpenAiToolCall
+                {
+                    Id = tc.Id ?? $"call_{Guid.NewGuid():N}"[..24],
+                    Type = "function_call",
+                    Function = new OpenAiFunctionCall
+                    {
+                        Name = tc.Function?.Name,
+                        Arguments = tc.Function?.Arguments.ValueKind == JsonValueKind.Undefined
+                            ? "{}"
+                            : tc.Function?.Arguments.GetRawText()
+                    }
+                })
+                .ToList();
+        }
+
+        var promptTokens = ollamaResponse?.PromptEvalCount;
+        var completionTokens = ollamaResponse?.EvalCount;
+        var totalTokens = (promptTokens ?? 0) + (completionTokens ?? 0);
+
+        await LogRequestAsync(ollamaLogContext, json, responseJson, (int)response.StatusCode,
+            isSuccess: true, errorMessage: null,
+            model: ollamaResponse?.Model ?? model, durationMs: stopwatch.ElapsedMilliseconds,
+            inputTokens: promptTokens, outputTokens: completionTokens,
+            totalTokens: totalTokens, costUsd: null, apiUrl: config.Endpoint);
+
+        var assistantMessage = toolCalls is { Count: > 0 }
+            ? null
+            : ollamaResponse?.Message?.Content;
+
+        return new OpenAiCallResult(
+            true,
+            assistantMessage,
+            null,
+            ollamaResponse?.Model ?? model,
+            ollamaResponse?.CreatedAt,
+            promptTokens,
+            completionTokens,
+            totalTokens,
+            null,
+            toolCalls);
+    }
+
+    private static string NormalizeProvider(string? provider)
+    {
+        if (string.IsNullOrWhiteSpace(provider))
+            return ProviderOpenAi;
+
+        return provider
+            .Replace("-", string.Empty, StringComparison.Ordinal)
+            .Replace("_", string.Empty, StringComparison.Ordinal)
+            .Replace(" ", string.Empty, StringComparison.Ordinal)
+            .ToLowerInvariant();
+    }
+
+    private static List<OllamaChatMessage> MapToOllamaMessages(string? instructions, List<OpenAiInputItem> input)
+    {
+        var messages = new List<OllamaChatMessage>();
+
+        if (!string.IsNullOrWhiteSpace(instructions))
+        {
+            messages.Add(new OllamaChatMessage
+            {
+                Role = "system",
+                Content = instructions
+            });
+        }
+
+        foreach (var item in input)
+        {
+            if (!string.IsNullOrWhiteSpace(item.Role))
+            {
+                messages.Add(new OllamaChatMessage
+                {
+                    Role = item.Role,
+                    Content = ConvertInputContentToText(item.Content)
+                });
+
+                continue;
+            }
+
+            if (string.Equals(item.Type, nameof(AiMessageSource.function_call), StringComparison.OrdinalIgnoreCase))
+            {
+                messages.Add(new OllamaChatMessage
+                {
+                    Role = "assistant",
+                    Content = string.Empty,
+                    ToolCalls =
+                    [
+                        new OllamaToolCall
+                        {
+                            Id = item.CallId,
+                            Function = new OllamaToolCallFunction
+                            {
+                                Name = item.Name,
+                                Arguments = TryParseToolArguments(item.Arguments)
+                            }
+                        }
+                    ]
+                });
+
+                continue;
+            }
+
+            if (string.Equals(item.Type, nameof(AiMessageSource.function_call_output), StringComparison.OrdinalIgnoreCase))
+            {
+                messages.Add(new OllamaChatMessage
+                {
+                    Role = "tool",
+                    Content = item.Output ?? string.Empty,
+                    ToolCallId = item.CallId
+                });
+            }
+        }
+
+        return messages;
+    }
+
+    private static List<OllamaTool>? MapToOllamaTools(List<OpenAiTool>? tools)
+    {
+        if (tools is null or { Count: 0 })
+            return null;
+
+        return tools
+            .Select(tool => new OllamaTool
+            {
+                Function = new OllamaToolDefinition
+                {
+                    Name = tool.Name,
+                    Description = tool.Description,
+                    Parameters = tool.Parameters
+                }
+            })
+            .ToList();
+    }
+
+    private static string ConvertInputContentToText(object? content)
+    {
+        if (content is null)
+            return string.Empty;
+
+        if (content is string text)
+            return text;
+
+        if (content is List<OpenAiContentPart> parts)
+        {
+            var textParts = parts
+                .Where(part => !string.IsNullOrWhiteSpace(part.Text))
+                .Select(part => part.Text!);
+
+            return string.Join("\n", textParts);
+        }
+
+        return content.ToString() ?? string.Empty;
+    }
+
+    private static JsonElement TryParseToolArguments(string? arguments)
+    {
+        if (string.IsNullOrWhiteSpace(arguments))
+        {
+            return JsonSerializer.SerializeToElement(new Dictionary<string, object?>());
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(arguments);
+            return document.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return JsonSerializer.SerializeToElement(new Dictionary<string, object?>
+            {
+                ["raw"] = arguments
+            });
+        }
+    }
+
+    private async Task LogRequestAsync(
         AiRequestLogContext? logContext,
         string? requestBody,
         string? responseBody,
@@ -420,8 +686,95 @@ public class OpenAiClientService : IOpenAiClientService
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
-    // INTERNAL MODELS (OpenAI Responses API request/response deserialization)
+    // INTERNAL MODELS (OpenAI/Ollama request/response deserialization)
     // ══════════════════════════════════════════════════════════════════════════════
+
+    private sealed class OllamaChatRequest
+    {
+        [JsonPropertyName("model")]
+        public string Model { get; set; } = string.Empty;
+
+        [JsonPropertyName("messages")]
+        public List<OllamaChatMessage> Messages { get; set; } = [];
+
+        [JsonPropertyName("stream")]
+        public bool Stream { get; set; }
+
+        [JsonPropertyName("tools")]
+        public List<OllamaTool>? Tools { get; set; }
+    }
+
+    private sealed class OllamaChatMessage
+    {
+        [JsonPropertyName("role")]
+        public string Role { get; set; } = string.Empty;
+
+        [JsonPropertyName("content")]
+        public string Content { get; set; } = string.Empty;
+
+        [JsonPropertyName("tool_calls")]
+        public List<OllamaToolCall>? ToolCalls { get; set; }
+
+        [JsonPropertyName("tool_call_id")]
+        public string? ToolCallId { get; set; }
+    }
+
+    private sealed class OllamaTool
+    {
+        [JsonPropertyName("type")]
+        public string Type { get; set; } = "function";
+
+        [JsonPropertyName("function")]
+        public OllamaToolDefinition Function { get; set; } = new();
+    }
+
+    private sealed class OllamaToolDefinition
+    {
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = string.Empty;
+
+        [JsonPropertyName("description")]
+        public string? Description { get; set; }
+
+        [JsonPropertyName("parameters")]
+        public OpenAiFunctionParameters? Parameters { get; set; }
+    }
+
+    private sealed class OllamaChatResponse
+    {
+        [JsonPropertyName("model")]
+        public string? Model { get; set; }
+
+        [JsonPropertyName("created_at")]
+        public string? CreatedAt { get; set; }
+
+        [JsonPropertyName("message")]
+        public OllamaChatMessage? Message { get; set; }
+
+        [JsonPropertyName("prompt_eval_count")]
+        public int? PromptEvalCount { get; set; }
+
+        [JsonPropertyName("eval_count")]
+        public int? EvalCount { get; set; }
+    }
+
+    private sealed class OllamaToolCall
+    {
+        [JsonPropertyName("id")]
+        public string? Id { get; set; }
+
+        [JsonPropertyName("function")]
+        public OllamaToolCallFunction? Function { get; set; }
+    }
+
+    private sealed class OllamaToolCallFunction
+    {
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("arguments")]
+        public JsonElement Arguments { get; set; }
+    }
 
     private class OpenAiRequest
     {

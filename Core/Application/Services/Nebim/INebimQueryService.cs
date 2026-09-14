@@ -15,6 +15,11 @@ namespace Application.Services.Nebim;
 public interface INebimQueryService
 {
     /// <summary>
+    /// Nebim veritabanına erişim kontrolü yapar.
+    /// </summary>
+    Task<bool> CanAccessAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Sipariş numarası veya belge numarası ile Nebim ERP'den sipariş bilgisini getirir.
     /// </summary>
     Task<IReadOnlyList<NebimOrderDto>> GetOrderAsync(Guid companyId, string search, CancellationToken cancellationToken = default);

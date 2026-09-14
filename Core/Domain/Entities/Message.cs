@@ -12,6 +12,7 @@ namespace Domain.Entities
         public string? RenderPayloadJson { get; set; }
         public string? Source { get; set; }
         public bool IsRead { get; set; }
+        public bool? IsLiked { get; set; }
         public Guid? CreatedUserId { get; set; }
 
         // Navigation

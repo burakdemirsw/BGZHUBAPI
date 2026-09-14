@@ -39,3 +39,4 @@
 
 ## Kullanıcı Tercihleri
 - Kullanıcı, AI yanıtında ara tool sorguları ve tüm ara çıktılar yerine yalnızca hedeflenen nihai verinin gösterilmesini tercih ediyor.
+- Kullanıcı, asistanın yanıt tonunun sıcak, samimi ve daha fazla emoji içermesini, ancak yine de kısa ve profesyonel olmasını tercih ediyor. 😊

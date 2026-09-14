@@ -499,6 +499,8 @@ namespace Persistance.Context
                 entity.Property(m => m.RenderPayloadJson).HasMaxLength(int.MaxValue);
                 entity.Property(m => m.Source).HasMaxLength(255);
                 entity.Property(m => m.IsRead).IsRequired();
+                entity.Property(m => m.IsLiked)
+                    .HasColumnType("bit");
                 entity.Property(m => m.CreatedDate).IsRequired();
                 entity.Property(m => m.UpdatedDate).IsRequired();
 

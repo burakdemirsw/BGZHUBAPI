@@ -114,6 +114,21 @@ public class ConversationsController : ControllerBase
     }
 
     /// <summary>
+    /// Mesaja like/dislike reaction uygular.
+    /// </summary>
+    [HttpPost("{conversationId:guid}/messages/{messageId:guid}/reaction")]
+    public async Task<ActionResult<ApiResponse<object>>> SetMessageReactionAsync(
+        Guid conversationId,
+        Guid messageId,
+        [FromBody] ConversationMessageReactionRequest request)
+    {
+        var userId = GetUserIdFromClaims();
+        await _conversationService.SetMessageReactionAsync(userId, conversationId, messageId, request.IsLiked);
+
+        return Ok(ApiResponse<object>.NoContent("Mesaj reaction güncellendi."));
+    }
+
+    /// <summary>
     /// Konuşmaya ait excel export dosyasını indirir.
     /// </summary>
     [AllowAnonymous]
@@ -332,3 +347,6 @@ public record ConversationReplyRequest(
     Guid? AssistantId = null,
     string? File = null,
     string? FileType = null);
+
+public record ConversationMessageReactionRequest(
+    bool? IsLiked);
