@@ -121,15 +121,6 @@ namespace Persistance
             services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
             services.AddScoped<INebimMissingToolRequestRepository, NebimMissingToolRequestRepository>();
             services.AddScoped<INebimCustomQueryExecutionLogRepository, NebimCustomQueryExecutionLogRepository>();
-            services.AddScoped<INebimSchemaObjectRepository, NebimSchemaObjectRepository>();
-            services.AddScoped<INebimSchemaCategoryRepository, NebimSchemaCategoryRepository>();
-            services.AddScoped<INebimSchemaCategoryMapRepository, NebimSchemaCategoryMapRepository>();
-            services.AddScoped<INebimSchemaColumnRepository, NebimSchemaColumnRepository>();
-            services.AddScoped<INebimSchemaRelationRepository, NebimSchemaRelationRepository>();
-            services.AddScoped<INebimSemanticRuleRepository, NebimSemanticRuleRepository>();
-            services.AddScoped<Application.Services.Nebim.INebimSchemaSemanticService, Persistance.Concretes.Services.Nebim.NebimSchemaSemanticService>();
-            services.AddScoped<Application.Services.Nebim.INebimSchemaSyncService, Persistance.Concretes.Services.Nebim.NebimSchemaSyncService>();
-            services.AddScoped<Application.Services.Nebim.INebimSchemaCatalogService, Persistance.Concretes.Services.Nebim.NebimSchemaCatalogService>();
             services.AddScoped<Application.Services.Nebim.INebimCustomQueryService, Persistance.Concretes.Services.Nebim.NebimCustomQueryService>();
             services.AddScoped<INebimQueryCategoryRepository, NebimQueryCategoryRepository>();
             services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
