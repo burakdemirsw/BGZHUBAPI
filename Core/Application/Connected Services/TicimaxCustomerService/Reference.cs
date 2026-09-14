@@ -97,7 +97,7 @@ namespace TicimaxCustomerService
         
         private bool OtpZorunluField;
         
-        private System.Collections.Generic.List<string> RollerField;
+        private string[] RollerField;
         
         private bool SifreSifirlaField;
         
@@ -180,7 +180,7 @@ namespace TicimaxCustomerService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<string> Roller
+        public string[] Roller
         {
             get
             {
@@ -695,7 +695,7 @@ namespace TicimaxCustomerService
         
         private System.Nullable<bool> AlisverissizOdemeField;
         
-        private System.Collections.Generic.List<TicimaxCustomerService.UyeBakiyeBilgisi> BakiyeBilgisiField;
+        private TicimaxCustomerService.UyeBakiyeBilgisi[] BakiyeBilgisiField;
         
         private string CepTelefonuField;
         
@@ -753,7 +753,7 @@ namespace TicimaxCustomerService
         
         private string SoyisimField;
         
-        private System.Collections.Generic.List<TicimaxCustomerService.UyeSozlesmeBilgisi> SozlesmeBilgisiField;
+        private TicimaxCustomerService.UyeSozlesmeBilgisi[] SozlesmeBilgisiField;
         
         private string TelefonField;
         
@@ -800,7 +800,7 @@ namespace TicimaxCustomerService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxCustomerService.UyeBakiyeBilgisi> BakiyeBilgisi
+        public TicimaxCustomerService.UyeBakiyeBilgisi[] BakiyeBilgisi
         {
             get
             {
@@ -1177,7 +1177,7 @@ namespace TicimaxCustomerService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxCustomerService.UyeSozlesmeBilgisi> SozlesmeBilgisi
+        public TicimaxCustomerService.UyeSozlesmeBilgisi[] SozlesmeBilgisi
         {
             get
             {
@@ -2435,10 +2435,10 @@ namespace TicimaxCustomerService
     public partial class UyeIzinGecmisiResponse : TicimaxCustomerService.WebServisResponse
     {
         
-        private System.Collections.Generic.List<TicimaxCustomerService.UyeIzinGecmisi> IzinGecmisiListField;
+        private TicimaxCustomerService.UyeIzinGecmisi[] IzinGecmisiListField;
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxCustomerService.UyeIzinGecmisi> IzinGecmisiList
+        public TicimaxCustomerService.UyeIzinGecmisi[] IzinGecmisiList
         {
             get
             {
@@ -3012,10 +3012,10 @@ namespace TicimaxCustomerService
     public partial class BulkUpdateUyeIzinRequest : object
     {
         
-        private System.Collections.Generic.List<TicimaxCustomerService.UpdateUyeIzinRequest> UpdateUyeIzinListField;
+        private TicimaxCustomerService.UpdateUyeIzinRequest[] UpdateUyeIzinListField;
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxCustomerService.UpdateUyeIzinRequest> UpdateUyeIzinList
+        public TicimaxCustomerService.UpdateUyeIzinRequest[] UpdateUyeIzinList
         {
             get
             {
@@ -3037,22 +3037,22 @@ namespace TicimaxCustomerService
         System.Threading.Tasks.Task<TicimaxCustomerService.UyeGirisiSonuc> GirisYapAsync(TicimaxCustomerService.UyeGirisi ug);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUyeServis/SelectUyeler", ReplyAction="http://tempuri.org/IUyeServis/SelectUyelerResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxCustomerService.Uye>> SelectUyelerAsync(string UyeKodu, TicimaxCustomerService.UyeFiltre filtre, TicimaxCustomerService.UyeSayfalama sayfalama);
+        System.Threading.Tasks.Task<TicimaxCustomerService.Uye[]> SelectUyelerAsync(string UyeKodu, TicimaxCustomerService.UyeFiltre filtre, TicimaxCustomerService.UyeSayfalama sayfalama);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUyeServis/SelectUyeIdByMailOrTel", ReplyAction="http://tempuri.org/IUyeServis/SelectUyeIdByMailOrTelResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<int>> SelectUyeIdByMailOrTelAsync(string UyeKodu, string uyeMail, string tel, System.Nullable<int> uyelikTipi);
+        System.Threading.Tasks.Task<int[]> SelectUyeIdByMailOrTelAsync(string UyeKodu, string uyeMail, string tel, System.Nullable<int> uyelikTipi);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUyeServis/SaveUye", ReplyAction="http://tempuri.org/IUyeServis/SaveUyeResponse")]
         System.Threading.Tasks.Task<int> SaveUyeAsync(string UyeKodu, TicimaxCustomerService.Uye u, TicimaxCustomerService.UyeAyar ayar);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUyeServis/SelectUyeAdres", ReplyAction="http://tempuri.org/IUyeServis/SelectUyeAdresResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxCustomerService.UyeAdres>> SelectUyeAdresAsync(string UyeKodu, int adresId, int uyeId);
+        System.Threading.Tasks.Task<TicimaxCustomerService.UyeAdres[]> SelectUyeAdresAsync(string UyeKodu, int adresId, int uyeId);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUyeServis/SaveUyeAdres", ReplyAction="http://tempuri.org/IUyeServis/SaveUyeAdresResponse")]
         System.Threading.Tasks.Task<int> SaveUyeAdresAsync(string UyeKodu, TicimaxCustomerService.UyeAdres adres);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUyeServis/SelectUyeTuru", ReplyAction="http://tempuri.org/IUyeServis/SelectUyeTuruResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxCustomerService.UyeTuru>> SelectUyeTuruAsync(string UyeKodu, int uyeTuruId);
+        System.Threading.Tasks.Task<TicimaxCustomerService.UyeTuru[]> SelectUyeTuruAsync(string UyeKodu, int uyeTuruId);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUyeServis/SaveUyeTuru", ReplyAction="http://tempuri.org/IUyeServis/SaveUyeTuruResponse")]
         System.Threading.Tasks.Task<int> SaveUyeTuruAsync(string UyeKodu, TicimaxCustomerService.UyeTuru u);
@@ -3131,12 +3131,12 @@ namespace TicimaxCustomerService
             return base.Channel.GirisYapAsync(ug);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxCustomerService.Uye>> SelectUyelerAsync(string UyeKodu, TicimaxCustomerService.UyeFiltre filtre, TicimaxCustomerService.UyeSayfalama sayfalama)
+        public System.Threading.Tasks.Task<TicimaxCustomerService.Uye[]> SelectUyelerAsync(string UyeKodu, TicimaxCustomerService.UyeFiltre filtre, TicimaxCustomerService.UyeSayfalama sayfalama)
         {
             return base.Channel.SelectUyelerAsync(UyeKodu, filtre, sayfalama);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<int>> SelectUyeIdByMailOrTelAsync(string UyeKodu, string uyeMail, string tel, System.Nullable<int> uyelikTipi)
+        public System.Threading.Tasks.Task<int[]> SelectUyeIdByMailOrTelAsync(string UyeKodu, string uyeMail, string tel, System.Nullable<int> uyelikTipi)
         {
             return base.Channel.SelectUyeIdByMailOrTelAsync(UyeKodu, uyeMail, tel, uyelikTipi);
         }
@@ -3146,7 +3146,7 @@ namespace TicimaxCustomerService
             return base.Channel.SaveUyeAsync(UyeKodu, u, ayar);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxCustomerService.UyeAdres>> SelectUyeAdresAsync(string UyeKodu, int adresId, int uyeId)
+        public System.Threading.Tasks.Task<TicimaxCustomerService.UyeAdres[]> SelectUyeAdresAsync(string UyeKodu, int adresId, int uyeId)
         {
             return base.Channel.SelectUyeAdresAsync(UyeKodu, adresId, uyeId);
         }
@@ -3156,7 +3156,7 @@ namespace TicimaxCustomerService
             return base.Channel.SaveUyeAdresAsync(UyeKodu, adres);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxCustomerService.UyeTuru>> SelectUyeTuruAsync(string UyeKodu, int uyeTuruId)
+        public System.Threading.Tasks.Task<TicimaxCustomerService.UyeTuru[]> SelectUyeTuruAsync(string UyeKodu, int uyeTuruId)
         {
             return base.Channel.SelectUyeTuruAsync(UyeKodu, uyeTuruId);
         }

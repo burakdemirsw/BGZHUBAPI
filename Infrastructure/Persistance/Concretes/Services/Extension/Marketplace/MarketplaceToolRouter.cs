@@ -15,12 +15,23 @@ namespace Persistance.Concretes.Services.Marketplace;
 public class MarketplaceToolRouter : IMarketplaceToolRouter
 {
     private const string TrendyolGetOrdersTool = "trendyol_get_orders";
+    private const string TrendyolGetOrdersByDateTool = "trendyol_get_orders_by_date";
+    private const string TrendyolGetOrderByOrderNumberTool = "trendyol_get_order_by_order_number";
+    private const string TrendyolGetOrderByPackageNumberTool = "trendyol_get_order_by_package_number";
+    private const string BeymenGetOrdersTool = "beymen_get_orders";
+    private const string BoynerGetOrdersTool = "boyner_get_orders";
     private const string TicimaxGetOrdersTool = "ticimax_get_orders";
+    private const string TicimaxGetOrderTool = "ticimax_get_order";
+    private const string TicimaxUpdateOrderStatusTool = "ticimax_update_order_status";
+    private const string IdeasoftGetOrdersTool = "ideasoft_get_orders";
+    private const string ShopifyGetOrdersTool = "shopify_get_orders";
     private const string IkasGetOrdersTool = "ikas_get_orders";
     private const string HepsiburadaGetOrdersTool = "hepsiburada_get_orders";
     private const string MngGetPackageStatusTool = "mng_get_package_status";
     private const string HepsijetGetTrackingTool = "hepsijet_get_tracking";
     private const string YurticiGetTrackingTool = "yurtici_get_tracking";
+    private const string ArasGetTrackingTool = "aras_get_tracking";
+    private const string SuratGetTrackingTool = "surat_get_tracking";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -28,29 +39,47 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     };
 
     private readonly ITrendyolService _trendyolService;
+    private readonly IBeymenService _beymenService;
+    private readonly IBoynerService _boynerService;
     private readonly ITicimaxService _ticimaxService;
+    private readonly IIdeasoftService _ideasoftService;
     private readonly IIkasService _ikasService;
+    private readonly IShopifyService _shopifyService;
     private readonly IHepsiburadaService _hepsiburadaService;
     private readonly IMngCargoService _mngCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
     private readonly IYurticiCargoService _yurticiCargoService;
+    private readonly IArasCargoService _arasCargoService;
+    private readonly ISuratCargoService _suratCargoService;
 
     public MarketplaceToolRouter(
         ITrendyolService trendyolService,
+        IBeymenService beymenService,
+        IBoynerService boynerService,
         ITicimaxService ticimaxService,
+        IIdeasoftService ideasoftService,
         IIkasService ikasService,
+        IShopifyService shopifyService,
         IHepsiburadaService hepsiburadaService,
         IMngCargoService mngCargoService,
         IHepsijetCargoService hepsijetCargoService,
-        IYurticiCargoService yurticiCargoService)
+        IYurticiCargoService yurticiCargoService,
+        IArasCargoService arasCargoService,
+        ISuratCargoService suratCargoService)
     {
         _trendyolService = trendyolService;
+        _beymenService = beymenService;
+        _boynerService = boynerService;
         _ticimaxService = ticimaxService;
+        _ideasoftService = ideasoftService;
         _ikasService = ikasService;
+        _shopifyService = shopifyService;
         _hepsiburadaService = hepsiburadaService;
         _mngCargoService = mngCargoService;
         _hepsijetCargoService = hepsijetCargoService;
         _yurticiCargoService = yurticiCargoService;
+        _arasCargoService = arasCargoService;
+        _suratCargoService = suratCargoService;
     }
 
     public IReadOnlyList<OpenAiTool> GetTools(string providerCode)
@@ -60,13 +89,30 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
 
         return providerCode.Trim().ToLowerInvariant() switch
         {
-            MarketplaceProviders.Trendyol => [BuildTrendyolOrdersTool()],
-            MarketplaceProviders.Ticimax => [BuildTicimaxOrdersTool()],
+            MarketplaceProviders.Trendyol =>
+            [
+                BuildTrendyolOrdersTool(),
+                BuildTrendyolOrdersByDateTool(),
+                BuildTrendyolOrderByOrderNumberTool(),
+                BuildTrendyolOrderByPackageNumberTool()
+            ],
+            MarketplaceProviders.Beymen => [BuildBeymenOrdersTool()],
+            MarketplaceProviders.Boyner => [BuildBoynerOrdersTool()],
+            MarketplaceProviders.Ticimax =>
+            [
+                BuildTicimaxOrdersTool(),
+                BuildTicimaxOrderTool(),
+                BuildTicimaxUpdateOrderStatusTool()
+            ],
+            MarketplaceProviders.Ideasoft => [BuildIdeasoftOrdersTool()],
+            "beymencom" => [BuildBeymenOrdersTool()],
             MarketplaceProviders.Ikas => [BuildIkasOrdersTool()],
+            MarketplaceProviders.Shopify => [BuildShopifyOrdersTool()],
             MarketplaceProviders.Hepsiburada => [BuildHepsiburadaOrdersTool()],
             MarketplaceProviders.MngCargo => [BuildMngPackageStatusTool()],
             MarketplaceProviders.HepsijetCargo => [BuildHepsijetTrackingTool()],
             MarketplaceProviders.YurticiCargo => [BuildYurticiTrackingTool()],
+            MarketplaceProviders.ArasCargo => [BuildArasTrackingTool()],
             "mng" => [BuildMngPackageStatusTool()],
             "mng_kargo" => [BuildMngPackageStatusTool()],
             "hepsijet" => [BuildHepsijetTrackingTool()],
@@ -74,6 +120,9 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             "yurtici" => [BuildYurticiTrackingTool()],
             "yk" => [BuildYurticiTrackingTool()],
             "yurtici_kargo" => [BuildYurticiTrackingTool()],
+            "aras" => [BuildArasTrackingTool()],
+            "aras_kargo" => [BuildArasTrackingTool()],
+            "ideasoft_b2c" => [BuildIdeasoftOrdersTool()],
             _ => []
         };
     }
@@ -81,12 +130,21 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     public bool CanHandle(string toolName)
     {
         return toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetOrdersByDateTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TicimaxGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetOrderTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase);
+            || toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(ArasGetTrackingTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<MarketplaceToolResult> ExecuteToolAsync(
@@ -106,16 +164,80 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             return await _trendyolService.GetOrdersAsync(companyId, query, cancellationToken);
         }
 
+        if (toolName.Equals(TrendyolGetOrdersByDateTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
+            if (!query.StartDate.HasValue || !query.EndDate.HasValue)
+                return MarketplaceToolResult.Fail(MarketplaceProviders.Trendyol, TrendyolGetOrdersByDateTool, "startDate ve endDate zorunludur.");
+
+            return await _trendyolService.GetOrdersByDateRangeAsync(
+                companyId,
+                query.StartDate.Value,
+                query.EndDate.Value,
+                query.Page,
+                query.Size,
+                query.Status,
+                cancellationToken);
+        }
+
+        if (toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
+            return await _trendyolService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber ?? string.Empty, cancellationToken);
+        }
+
+        if (toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
+            return await _trendyolService.GetOrderByPackageNumberAsync(companyId, query.PackageNumber ?? string.Empty, cancellationToken);
+        }
+
+        if (toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<BeymenOrderQuery>(payload) ?? new BeymenOrderQuery();
+            return await _beymenService.GetOrdersAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<BoynerOrderQuery>(payload) ?? new BoynerOrderQuery();
+            return await _boynerService.GetOrdersAsync(companyId, query, cancellationToken);
+        }
+
         if (toolName.Equals(TicimaxGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TicimaxOrderQuery>(payload) ?? new TicimaxOrderQuery();
             return await _ticimaxService.GetOrdersAsync(companyId, query, cancellationToken);
         }
 
+        if (toolName.Equals(TicimaxGetOrderTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TicimaxOrderQuery>(payload) ?? new TicimaxOrderQuery();
+            return await _ticimaxService.GetOrderAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(TicimaxUpdateOrderStatusTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TicimaxOrderStatusUpdateQuery>(payload) ?? new TicimaxOrderStatusUpdateQuery();
+            return await _ticimaxService.UpdateOrderStatusAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<IdeasoftOrderQuery>(payload) ?? new IdeasoftOrderQuery();
+            return await _ideasoftService.GetOrdersAsync(companyId, query, cancellationToken);
+        }
+
         if (toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<IkasOrderQuery>(payload) ?? new IkasOrderQuery();
             return await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<ShopifyOrderQuery>(payload) ?? new ShopifyOrderQuery();
+            return await _shopifyService.GetOrdersAsync(companyId, query, cancellationToken);
         }
 
         if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -140,6 +262,18 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             var query = DeserializeOrDefault<YurticiTrackingQuery>(payload) ?? new YurticiTrackingQuery();
             return await _yurticiCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(ArasGetTrackingTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<ArasTrackingQuery>(payload) ?? new ArasTrackingQuery();
+            return await _arasCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<SuratTrackingQuery>(payload) ?? new SuratTrackingQuery();
+            return await _suratCargoService.GetTrackingAsync(companyId, query, cancellationToken);
         }
 
         return MarketplaceToolResult.Fail("unknown", toolName, "Marketplace tool bulunamadı.");
@@ -179,6 +313,185 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         };
 
+    private static OpenAiTool BuildTicimaxUpdateOrderStatusTool()
+        => new()
+        {
+            Type = "function",
+            Name = TicimaxUpdateOrderStatusTool,
+            Description = "Ticimax sipariş durumunu günceller. Gerekli ayarlar: siteurl, web_service_code.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderId"] = new() { Type = "integer", Description = "Sipariş ID (opsiyonel)." },
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
+                    ["status"] = new() { Type = "integer", Description = "Yeni sipariş durumu (0-18)." },
+                    ["cargoTrackingNo"] = new() { Type = "string", Description = "Kargo takip numarası (opsiyonel)." },
+                    ["cargoTrackingLink"] = new() { Type = "string", Description = "Kargo takip linki (opsiyonel)." },
+                    ["sendMailNotification"] = new() { Type = "boolean", Description = "Durum değişiminde mail gönderimi (opsiyonel)." }
+                },
+                Required = ["status"]
+            }
+        };
+
+    private static OpenAiTool BuildShopifyOrdersTool()
+        => new()
+        {
+            Type = "function",
+            Name = ShopifyGetOrdersTool,
+            Description = "Shopify siparişlerini çeker (select). Gerekli ayarlar: shop, access_token, api_version.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderNumber"] = new() { Type = "integer", Description = "Sipariş numarası (opsiyonel)." },
+                    ["financialStatus"] = new() { Type = "string", Description = "Ödeme durumu (opsiyonel): authorized, pending, paid, partially_paid, refunded, partially_refunded, voided." },
+                    ["orderStatus"] = new() { Type = "string", Description = "Sipariş durumu (opsiyonel): open, closed, cancelled." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
+                    ["limit"] = new() { Type = "integer", Description = "Dönecek maksimum sipariş adedi. Varsayılan 50, üst sınır 250." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildIdeasoftOrdersTool()
+        => new()
+        {
+            Type = "function",
+            Name = IdeasoftGetOrdersTool,
+            Description = "Ideasoft siparişlerini çeker (select). Gerekli ayarlar: siteurl, access_token.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
+                    ["status"] = new() { Type = "string", Description = "Sipariş durumu (opsiyonel)." },
+                    ["paymentStatus"] = new() { Type = "string", Description = "Ödeme durumu (opsiyonel). Varsayılan success." },
+                    ["startCreatedAt"] = new() { Type = "string", Format = "date-time", Description = "Oluşturulma başlangıç tarihi (opsiyonel)." },
+                    ["endCreatedAt"] = new() { Type = "string", Format = "date-time", Description = "Oluşturulma bitiş tarihi (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." },
+                    ["limit"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 100." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildBeymenOrdersTool()
+        => new()
+        {
+            Type = "function",
+            Name = BeymenGetOrdersTool,
+            Description = "Beymen siparişlerini çeker (select). Gerekli ayarlar: api_key (client_id), api_secret (client_secret), siteurl (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
+                    ["shipmentStatus"] = new() { Type = "string", Description = "Gönderi durumu (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 100." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildBoynerOrdersTool()
+        => new()
+        {
+            Type = "function",
+            Name = BoynerGetOrdersTool,
+            Description = "Boyner siparişlerini çeker (select). Gerekli ayarlar: seller_id, client_id/client_secret (veya api_key/api_secret), user_agent (opsiyonel), base_url (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
+                    ["status"] = new() { Type = "string", Description = "Paket durumu (opsiyonel). Örn: Created, Picking, Shipped." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildTicimaxOrderTool()
+        => new()
+        {
+            Type = "function",
+            Name = TicimaxGetOrderTool,
+            Description = "Ticimax'ta orderId veya orderNumber ile tek sipariş çeker. Gerekli ayarlar: siteurl, web_service_code.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderId"] = new() { Type = "integer", Description = "Sipariş ID (opsiyonel)." },
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolOrdersByDateTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolGetOrdersByDateTool,
+            Description = "Trendyol siparişlerini tarih aralığına göre çeker. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (zorunlu)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (zorunlu)." },
+                    ["status"] = new() { Type = "string", Description = "Sipariş durumu (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
+                },
+                Required = ["startDate", "endDate"]
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolOrderByOrderNumberTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolGetOrderByOrderNumberTool,
+            Description = "Trendyol'da sipariş numarasına göre sipariş çeker. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (zorunlu)." }
+                },
+                Required = ["orderNumber"]
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolOrderByPackageNumberTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolGetOrderByPackageNumberTool,
+            Description = "Trendyol'da paket numarasına göre sipariş/paket çeker. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["packageNumber"] = new() { Type = "string", Description = "Paket numarası (zorunlu)." }
+                },
+                Required = ["packageNumber"]
+            }
+        };
+
     private static OpenAiTool BuildTicimaxOrdersTool()
         => new()
         {
@@ -205,7 +518,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = IkasGetOrdersTool,
-            Description = "İkas siparişlerini çeker (select). Gerekli ayarlar: store_name, api_key, api_secret, authorized_app_id.",
+            Description = "İkas siparişlerini çeker (select). Gerekli ayarlar: store_name, api_key, api_secret. Opsiyonel: api_version.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
@@ -289,6 +602,40 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["cargoBarcode"] = new() { Type = "string", Description = "Yurtiçi takipte kullanılacak kargo barkodu (zorunlu)." }
                 },
                 Required = ["cargoBarcode"]
+            }
+        };
+
+    private static OpenAiTool BuildArasTrackingTool()
+        => new()
+        {
+            Type = "function",
+            Name = ArasGetTrackingTool,
+            Description = "Aras Kargo gönderi takip bilgisini çeker. Gerekli ayarlar: username, password, customer_code, ws_url (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["trackingNumber"] = new() { Type = "string", Description = "Aras takip numarası (opsiyonel, öncelikli)." },
+                    ["integrationCode"] = new() { Type = "string", Description = "Aras entegrasyon kodu (opsiyonel)." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildSuratTrackingTool()
+        => new()
+        {
+            Type = "function",
+            Name = SuratGetTrackingTool,
+            Description = "Sürat Kargo gönderi takip bilgisini referenceId (WebSiparisKodu) ile çeker. Gerekli ayarlar: username, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["referenceId"] = new() { Type = "string", Description = "Sürat takipte kullanılacak referenceId/WebSiparisKodu (zorunlu)." }
+                },
+                Required = ["referenceId"]
             }
         };
 }

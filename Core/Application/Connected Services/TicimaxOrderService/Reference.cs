@@ -9,11 +9,12 @@
 
 namespace TicimaxOrderService
 {
+    using System;
     using System.Runtime.Serialization;
     
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisFiltre", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisFiltre : object
     {
@@ -26,8 +27,6 @@ namespace TicimaxOrderService
         
         private System.Nullable<System.DateTime> DuzenlemeTarihiSonField;
         
-        private System.Nullable<int> EFaturaURLField;
-        
         private int EntegrasyonAktarildiField;
         
         private TicimaxOrderService.WebSiparisEntegrasyon EntegrasyonParamsField;
@@ -38,11 +37,7 @@ namespace TicimaxOrderService
         
         private bool KampanyaGetirField;
         
-        private System.Nullable<int> KargoEntegrasyonTakipDurumuField;
-        
         private int KargoFirmaIDField;
-        
-        private string KargoTakipNoField;
         
         private int OdemeDurumuField;
         
@@ -143,19 +138,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<int> EFaturaURL
-        {
-            get
-            {
-                return this.EFaturaURLField;
-            }
-            set
-            {
-                this.EFaturaURLField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public int EntegrasyonAktarildi
         {
             get
@@ -221,19 +203,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<int> KargoEntegrasyonTakipDurumu
-        {
-            get
-            {
-                return this.KargoEntegrasyonTakipDurumuField;
-            }
-            set
-            {
-                this.KargoEntegrasyonTakipDurumuField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public int KargoFirmaID
         {
             get
@@ -243,19 +212,6 @@ namespace TicimaxOrderService
             set
             {
                 this.KargoFirmaIDField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string KargoTakipNo
-        {
-            get
-            {
-                return this.KargoTakipNoField;
-            }
-            set
-            {
-                this.KargoTakipNoField = value;
             }
         }
         
@@ -560,7 +516,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisEntegrasyon", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisEntegrasyon : object
     {
@@ -657,7 +613,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisSayfalama", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisSayfalama : object
     {
@@ -724,7 +680,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparis", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparis : object
     {
@@ -769,10 +725,6 @@ namespace TicimaxOrderService
         
         private double HediyeCekiTutariField;
         
-        private string HediyePaketiAliciAdiField;
-        
-        private string HediyePaketiGondericiAdiField;
-        
         private string HediyePaketiNotuField;
         
         private double HediyePaketiTutariField;
@@ -807,19 +759,13 @@ namespace TicimaxOrderService
         
         private string KargoFirmaTanimField;
         
-        private TicimaxOrderService.WebSiparisKargoGondericiBilgi KargoGondericiBilgiField;
-        
         private string KargoKatkiPayiFaturaNoField;
         
         private string KargoTakipLinkField;
         
         private string KargoTakipNoField;
         
-        private System.Collections.Generic.List<TicimaxOrderService.WebSiparisKargo> KargoTakipNumaralariField;
-        
         private double KargoTutariField;
-        
-        private System.Nullable<System.DateTime> KargoyaSonVerilmeTarihiField;
         
         private int KaynakField;
         
@@ -858,8 +804,6 @@ namespace TicimaxOrderService
         private string OzelAlan2Field;
         
         private string OzelAlan3Field;
-        
-        private System.Collections.Generic.List<TicimaxOrderService.WebServisOzelBakiyeBilgisi> OzelBakiyeKullanimField;
         
         private double OzellestirmeTutariField;
         
@@ -1198,32 +1142,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public string HediyePaketiAliciAdi
-        {
-            get
-            {
-                return this.HediyePaketiAliciAdiField;
-            }
-            set
-            {
-                this.HediyePaketiAliciAdiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string HediyePaketiGondericiAdi
-        {
-            get
-            {
-                return this.HediyePaketiGondericiAdiField;
-            }
-            set
-            {
-                this.HediyePaketiGondericiAdiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public string HediyePaketiNotu
         {
             get
@@ -1445,19 +1363,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public TicimaxOrderService.WebSiparisKargoGondericiBilgi KargoGondericiBilgi
-        {
-            get
-            {
-                return this.KargoGondericiBilgiField;
-            }
-            set
-            {
-                this.KargoGondericiBilgiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public string KargoKatkiPayiFaturaNo
         {
             get
@@ -1497,19 +1402,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxOrderService.WebSiparisKargo> KargoTakipNumaralari
-        {
-            get
-            {
-                return this.KargoTakipNumaralariField;
-            }
-            set
-            {
-                this.KargoTakipNumaralariField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public double KargoTutari
         {
             get
@@ -1519,19 +1411,6 @@ namespace TicimaxOrderService
             set
             {
                 this.KargoTutariField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<System.DateTime> KargoyaSonVerilmeTarihi
-        {
-            get
-            {
-                return this.KargoyaSonVerilmeTarihiField;
-            }
-            set
-            {
-                this.KargoyaSonVerilmeTarihiField = value;
             }
         }
         
@@ -1779,19 +1658,6 @@ namespace TicimaxOrderService
             set
             {
                 this.OzelAlan3Field = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxOrderService.WebServisOzelBakiyeBilgisi> OzelBakiyeKullanim
-        {
-            get
-            {
-                return this.OzelBakiyeKullanimField;
-            }
-            set
-            {
-                this.OzelBakiyeKullanimField = value;
             }
         }
         
@@ -2291,7 +2157,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="FaturaAdres", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class FaturaAdres : object
     {
@@ -2323,8 +2189,6 @@ namespace TicimaxOrderService
         private int MahalleIDField;
         
         private string MahalleKoduField;
-        
-        private string PostaKoduField;
         
         private string SemtField;
         
@@ -2523,19 +2387,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public string PostaKodu
-        {
-            get
-            {
-                return this.PostaKoduField;
-            }
-            set
-            {
-                this.PostaKoduField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public string Semt
         {
             get
@@ -2628,53 +2479,10 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisKargoGondericiBilgi", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class WebSiparisKargoGondericiBilgi : object
-    {
-        
-        private string KargoUnvanField;
-        
-        private string KargoVknField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string KargoUnvan
-        {
-            get
-            {
-                return this.KargoUnvanField;
-            }
-            set
-            {
-                this.KargoUnvanField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string KargoVkn
-        {
-            get
-            {
-                return this.KargoVknField;
-            }
-            set
-            {
-                this.KargoVknField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="PuanKullanim", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class PuanKullanim : object
     {
-        
-        private string CustomDiscountCodeField;
-        
-        private int CustomDiscountTypeField;
-        
-        private string DiscountPointTypeCodeField;
         
         private string KartNumarasiField;
         
@@ -2691,45 +2499,6 @@ namespace TicimaxOrderService
         private bool PuanBildirildiField;
         
         private int TipField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string CustomDiscountCode
-        {
-            get
-            {
-                return this.CustomDiscountCodeField;
-            }
-            set
-            {
-                this.CustomDiscountCodeField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int CustomDiscountType
-        {
-            get
-            {
-                return this.CustomDiscountTypeField;
-            }
-            set
-            {
-                this.CustomDiscountTypeField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string DiscountPointTypeCode
-        {
-            get
-            {
-                return this.DiscountPointTypeCodeField;
-            }
-            set
-            {
-                this.DiscountPointTypeCodeField = value;
-            }
-        }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
         public string KartNumarasi
@@ -2837,7 +2606,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="TeslimatAdres", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class TeslimatAdres : object
     {
@@ -3129,7 +2898,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisKampanya", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisKampanya : object
     {
@@ -3226,29 +2995,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisKargo", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class WebSiparisKargo : object
-    {
-        
-        private string KargoTakipNoField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string KargoTakipNo
-        {
-            get
-            {
-                return this.KargoTakipNoField;
-            }
-            set
-            {
-                this.KargoTakipNoField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisOdeme", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisOdeme : object
     {
@@ -3570,44 +3317,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="WebServisOzelBakiyeBilgisi", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class WebServisOzelBakiyeBilgisi : object
-    {
-        
-        private string KodField;
-        
-        private double KullanilanTutarField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string Kod
-        {
-            get
-            {
-                return this.KodField;
-            }
-            set
-            {
-                this.KodField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double KullanilanTutar
-        {
-            get
-            {
-                return this.KullanilanTutarField;
-            }
-            set
-            {
-                this.KullanilanTutarField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisUrun", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisUrun : object
     {
@@ -3655,8 +3365,6 @@ namespace TicimaxOrderService
         private System.DateTime IslemTarihiField;
         
         private int KampanyaIDField;
-        
-        private System.Collections.Generic.List<int> KampanyaIDListField;
         
         private double KampanyaIndirimOraniField;
         
@@ -4023,19 +3731,6 @@ namespace TicimaxOrderService
             set
             {
                 this.KampanyaIDField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<int> KampanyaIDList
-        {
-            get
-            {
-                return this.KampanyaIDListField;
-            }
-            set
-            {
-                this.KampanyaIDListField = value;
             }
         }
         
@@ -4574,7 +4269,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebUlke", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebUlke : object
     {
@@ -4656,7 +4351,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="OdemeEkBilgi", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class OdemeEkBilgi : object
     {
@@ -4666,8 +4361,6 @@ namespace TicimaxOrderService
         private string HostRefNumField;
         
         private string IssuerField;
-        
-        private TicimaxOrderService.OdemeKampanyasi OdemeKampanyasiField;
         
         private string PaymentTypeField;
         
@@ -4711,19 +4404,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public TicimaxOrderService.OdemeKampanyasi OdemeKampanyasi
-        {
-            get
-            {
-                return this.OdemeKampanyasiField;
-            }
-            set
-            {
-                this.OdemeKampanyasiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public string PaymentType
         {
             get
@@ -4738,44 +4418,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="OdemeKampanyasi", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class OdemeKampanyasi : object
-    {
-        
-        private double ToplamKargoIndirimiField;
-        
-        private double ToplamOdemeIndirimiField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double ToplamKargoIndirimi
-        {
-            get
-            {
-                return this.ToplamKargoIndirimiField;
-            }
-            set
-            {
-                this.ToplamKargoIndirimiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double ToplamOdemeIndirimi
-        {
-            get
-            {
-                return this.ToplamOdemeIndirimiField;
-            }
-            set
-            {
-                this.ToplamOdemeIndirimiField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisUrunEkSecenekOzellik", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisUrunEkSecenekOzellik : object
     {
@@ -4827,29 +4470,14 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSepetOzellestirme", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSepetOzellestirme : object
     {
         
-        private TicimaxOrderService.FormDesignService FormDesignField;
-        
         private int FormIdField;
         
         private System.Collections.Generic.List<TicimaxOrderService.WebOzellestirmeItem> OzellestirmeItemField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public TicimaxOrderService.FormDesignService FormDesign
-        {
-            get
-            {
-                return this.FormDesignField;
-            }
-            set
-            {
-                this.FormDesignField = value;
-            }
-        }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
         public int FormId
@@ -4878,7 +4506,7 @@ namespace TicimaxOrderService
         }
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebUrunTipi", Namespace="http://schemas.datacontract.org/2004/07/")]
     public enum WebUrunTipi : int
     {
@@ -4894,233 +4522,12 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="FormDesignService", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class FormDesignService : object
-    {
-        
-        private double FormDesignNotDiscountedTotalPriceField;
-        
-        private double FormDesignTotalPriceField;
-        
-        private double FormDesignUnitNotDiscountedPriceField;
-        
-        private double FormDesignUnitPriceField;
-        
-        private string NameToBePrintedField;
-        
-        private double NameToBePrintedTotalPriceField;
-        
-        private double NameToBePrintedUnitPriceField;
-        
-        private string NumberToBePrintedField;
-        
-        private double NumberToBePrintedTotalPriceField;
-        
-        private double NumberToBePrintedUnitPriceField;
-        
-        private TicimaxOrderService.SelectedPlayerService SelectedPlayerField;
-        
-        private System.Collections.Generic.List<TicimaxOrderService.SelectedSignature> SelectedSignaturesField;
-        
-        private double SignatureTotalPriceField;
-        
-        private double SignatureUnitPriceField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double FormDesignNotDiscountedTotalPrice
-        {
-            get
-            {
-                return this.FormDesignNotDiscountedTotalPriceField;
-            }
-            set
-            {
-                this.FormDesignNotDiscountedTotalPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double FormDesignTotalPrice
-        {
-            get
-            {
-                return this.FormDesignTotalPriceField;
-            }
-            set
-            {
-                this.FormDesignTotalPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double FormDesignUnitNotDiscountedPrice
-        {
-            get
-            {
-                return this.FormDesignUnitNotDiscountedPriceField;
-            }
-            set
-            {
-                this.FormDesignUnitNotDiscountedPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double FormDesignUnitPrice
-        {
-            get
-            {
-                return this.FormDesignUnitPriceField;
-            }
-            set
-            {
-                this.FormDesignUnitPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string NameToBePrinted
-        {
-            get
-            {
-                return this.NameToBePrintedField;
-            }
-            set
-            {
-                this.NameToBePrintedField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double NameToBePrintedTotalPrice
-        {
-            get
-            {
-                return this.NameToBePrintedTotalPriceField;
-            }
-            set
-            {
-                this.NameToBePrintedTotalPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double NameToBePrintedUnitPrice
-        {
-            get
-            {
-                return this.NameToBePrintedUnitPriceField;
-            }
-            set
-            {
-                this.NameToBePrintedUnitPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string NumberToBePrinted
-        {
-            get
-            {
-                return this.NumberToBePrintedField;
-            }
-            set
-            {
-                this.NumberToBePrintedField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double NumberToBePrintedTotalPrice
-        {
-            get
-            {
-                return this.NumberToBePrintedTotalPriceField;
-            }
-            set
-            {
-                this.NumberToBePrintedTotalPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double NumberToBePrintedUnitPrice
-        {
-            get
-            {
-                return this.NumberToBePrintedUnitPriceField;
-            }
-            set
-            {
-                this.NumberToBePrintedUnitPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public TicimaxOrderService.SelectedPlayerService SelectedPlayer
-        {
-            get
-            {
-                return this.SelectedPlayerField;
-            }
-            set
-            {
-                this.SelectedPlayerField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxOrderService.SelectedSignature> SelectedSignatures
-        {
-            get
-            {
-                return this.SelectedSignaturesField;
-            }
-            set
-            {
-                this.SelectedSignaturesField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double SignatureTotalPrice
-        {
-            get
-            {
-                return this.SignatureTotalPriceField;
-            }
-            set
-            {
-                this.SignatureTotalPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double SignatureUnitPrice
-        {
-            get
-            {
-                return this.SignatureUnitPriceField;
-            }
-            set
-            {
-                this.SignatureUnitPriceField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebOzellestirmeItem", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebOzellestirmeItem : object
     {
         
         private string CevapField;
-        
-        private double KdvTutariField;
-        
-        private string KdvTutariStrField;
         
         private string SoruField;
         
@@ -5140,32 +4547,6 @@ namespace TicimaxOrderService
             set
             {
                 this.CevapField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double KdvTutari
-        {
-            get
-            {
-                return this.KdvTutariField;
-            }
-            set
-            {
-                this.KdvTutariField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string KdvTutariStr
-        {
-            get
-            {
-                return this.KdvTutariStrField;
-            }
-            set
-            {
-                this.KdvTutariStrField = value;
             }
         }
         
@@ -5223,176 +4604,10 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="SelectedPlayerService", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class SelectedPlayerService : object
-    {
-        
-        private string FormNameField;
-        
-        private int IdField;
-        
-        private string NameField;
-        
-        private int NumberField;
-        
-        private double TotalPriceField;
-        
-        private double UnitPriceField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string FormName
-        {
-            get
-            {
-                return this.FormNameField;
-            }
-            set
-            {
-                this.FormNameField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int Id
-        {
-            get
-            {
-                return this.IdField;
-            }
-            set
-            {
-                this.IdField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string Name
-        {
-            get
-            {
-                return this.NameField;
-            }
-            set
-            {
-                this.NameField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int Number
-        {
-            get
-            {
-                return this.NumberField;
-            }
-            set
-            {
-                this.NumberField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double TotalPrice
-        {
-            get
-            {
-                return this.TotalPriceField;
-            }
-            set
-            {
-                this.TotalPriceField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double UnitPrice
-        {
-            get
-            {
-                return this.UnitPriceField;
-            }
-            set
-            {
-                this.UnitPriceField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="SelectedSignature", Namespace="http://schemas.datacontract.org/2004/07/Ticimax.BL")]
-    public partial class SelectedSignature : object
-    {
-        
-        private string FormNameField;
-        
-        private int IdField;
-        
-        private string NameField;
-        
-        private int NumberField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string FormName
-        {
-            get
-            {
-                return this.FormNameField;
-            }
-            set
-            {
-                this.FormNameField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int Id
-        {
-            get
-            {
-                return this.IdField;
-            }
-            set
-            {
-                this.IdField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string Name
-        {
-            get
-            {
-                return this.NameField;
-            }
-            set
-            {
-                this.NameField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int Number
-        {
-            get
-            {
-                return this.NumberField;
-            }
-            set
-            {
-                this.NumberField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisOdemeFiltre", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisOdemeFiltre : object
     {
-        
-        private string GuidField;
         
         private System.Nullable<bool> IsAktarildiField;
         
@@ -5409,19 +4624,6 @@ namespace TicimaxOrderService
         private int SiparisIDField;
         
         private int UyeIDField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string Guid
-        {
-            get
-            {
-                return this.GuidField;
-            }
-            set
-            {
-                this.GuidField = value;
-            }
-        }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
         public System.Nullable<bool> IsAktarildi
@@ -5529,7 +4731,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisSaveRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisSaveRequest : object
     {
@@ -5541,16 +4743,6 @@ namespace TicimaxOrderService
         private int FaturaAdresIdField;
         
         private string HediyeCekiField;
-        
-        private string HediyePaketiAliciAdiField;
-        
-        private string HediyePaketiGondericiAdiField;
-        
-        private string HediyePaketiNotuField;
-        
-        private double HediyePaketiTutariField;
-        
-        private System.Nullable<bool> HediyePaketiVarField;
         
         private double IndirimTutariField;
         
@@ -5566,13 +4758,7 @@ namespace TicimaxOrderService
         
         private double KargoTutariField;
         
-        private System.Nullable<System.DateTime> KargoyaSonVerilmeTarihiField;
-        
         private System.Nullable<bool> KdvOraniniSiparisUrundenAlField;
-        
-        private System.Nullable<bool> MagazadanStokDusurField;
-        
-        private bool MailGonderField;
         
         private System.Nullable<bool> MaliyetiSiparisUrundenAlField;
         
@@ -5604,19 +4790,13 @@ namespace TicimaxOrderService
         
         private string ReferansNoField;
         
-        private System.Nullable<int> SiparisDurumuField;
-        
         private string SiparisKaynagiField;
         
         private string SiparisNoField;
         
         private string SiparisNotuField;
         
-        private System.Nullable<System.DateTime> SiparisTarihiField;
-        
         private bool SmsGonderField;
-        
-        private System.Nullable<bool> StokDusurField;
         
         private TicimaxOrderService.WebTeslimatAdres TeslimatAdresField;
         
@@ -5689,71 +4869,6 @@ namespace TicimaxOrderService
             set
             {
                 this.HediyeCekiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string HediyePaketiAliciAdi
-        {
-            get
-            {
-                return this.HediyePaketiAliciAdiField;
-            }
-            set
-            {
-                this.HediyePaketiAliciAdiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string HediyePaketiGondericiAdi
-        {
-            get
-            {
-                return this.HediyePaketiGondericiAdiField;
-            }
-            set
-            {
-                this.HediyePaketiGondericiAdiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string HediyePaketiNotu
-        {
-            get
-            {
-                return this.HediyePaketiNotuField;
-            }
-            set
-            {
-                this.HediyePaketiNotuField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double HediyePaketiTutari
-        {
-            get
-            {
-                return this.HediyePaketiTutariField;
-            }
-            set
-            {
-                this.HediyePaketiTutariField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> HediyePaketiVar
-        {
-            get
-            {
-                return this.HediyePaketiVarField;
-            }
-            set
-            {
-                this.HediyePaketiVarField = value;
             }
         }
         
@@ -5849,19 +4964,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<System.DateTime> KargoyaSonVerilmeTarihi
-        {
-            get
-            {
-                return this.KargoyaSonVerilmeTarihiField;
-            }
-            set
-            {
-                this.KargoyaSonVerilmeTarihiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public System.Nullable<bool> KdvOraniniSiparisUrundenAl
         {
             get
@@ -5871,32 +4973,6 @@ namespace TicimaxOrderService
             set
             {
                 this.KdvOraniniSiparisUrundenAlField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> MagazadanStokDusur
-        {
-            get
-            {
-                return this.MagazadanStokDusurField;
-            }
-            set
-            {
-                this.MagazadanStokDusurField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public bool MailGonder
-        {
-            get
-            {
-                return this.MailGonderField;
-            }
-            set
-            {
-                this.MailGonderField = value;
             }
         }
         
@@ -6096,19 +5172,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<int> SiparisDurumu
-        {
-            get
-            {
-                return this.SiparisDurumuField;
-            }
-            set
-            {
-                this.SiparisDurumuField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public string SiparisKaynagi
         {
             get
@@ -6148,19 +5211,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<System.DateTime> SiparisTarihi
-        {
-            get
-            {
-                return this.SiparisTarihiField;
-            }
-            set
-            {
-                this.SiparisTarihiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public bool SmsGonder
         {
             get
@@ -6170,19 +5220,6 @@ namespace TicimaxOrderService
             set
             {
                 this.SmsGonderField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> StokDusur
-        {
-            get
-            {
-                return this.StokDusurField;
-            }
-            set
-            {
-                this.StokDusurField = value;
             }
         }
         
@@ -6331,7 +5368,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebFaturaAdres", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebFaturaAdres : object
     {
@@ -6548,7 +5585,44 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
+    [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisKargoGondericiBilgi", Namespace="http://schemas.datacontract.org/2004/07/")]
+    public partial class WebSiparisKargoGondericiBilgi : object
+    {
+        
+        private string KargoUnvanField;
+        
+        private string KargoVknField;
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string KargoUnvan
+        {
+            get
+            {
+                return this.KargoUnvanField;
+            }
+            set
+            {
+                this.KargoUnvanField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string KargoVkn
+        {
+            get
+            {
+                return this.KargoVknField;
+            }
+            set
+            {
+                this.KargoVknField = value;
+            }
+        }
+    }
+    
+    [System.Diagnostics.DebuggerStepThroughAttribute()]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisSaveOdeme", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisSaveOdeme : object
     {
@@ -6720,7 +5794,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebTeslimatAdres", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebTeslimatAdres : object
     {
@@ -6877,7 +5951,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisSaveUrun", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisSaveUrun : object
     {
@@ -6899,8 +5973,6 @@ namespace TicimaxOrderService
         private double TutarField;
         
         private int UrunIDField;
-        
-        private double UrunIndirimsizFiyatiField;
         
         [System.Runtime.Serialization.DataMemberAttribute()]
         public double Adet
@@ -7018,23 +6090,10 @@ namespace TicimaxOrderService
                 this.UrunIDField = value;
             }
         }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double UrunIndirimsizFiyati
-        {
-            get
-            {
-                return this.UrunIndirimsizFiyatiField;
-            }
-            set
-            {
-                this.UrunIndirimsizFiyatiField = value;
-            }
-        }
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebServisResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.SetSiparisOzelAlanlarResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.WebHediyeCekiUygulaResponse))]
@@ -7054,7 +6113,6 @@ namespace TicimaxOrderService
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.SaveEFaturaResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.EFaturaIptalResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.SelectIadeOdemeResponse))]
-    [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.CariOdemeIadeResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.SaveBekleyenAramaResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.UpdateTelefonlaSiparisDurumResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.SelectSiparisDurumlariResponse))]
@@ -7071,8 +6129,6 @@ namespace TicimaxOrderService
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.SetSiparisFaturaUrlResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.SiparisUrunIptalIadeResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.OdemeOnProvizyonKapatResponse))]
-    [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.SaveSiparisOdemeResponse))]
-    [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.WebCancelRefundReasonResponse))]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.WebSiparisSaveResponse))]
     public partial class WebServisResponse : object
     {
@@ -7124,21 +6180,21 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisOzelAlanlarResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisOzelAlanlarResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebHediyeCekiUygulaResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebHediyeCekiUygulaResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebHediyeCekiOlusturResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebHediyeCekiOlusturResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7175,14 +6231,14 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetHediyeCekiKullanildiResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetHediyeCekiKullanildiResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebHediyeCekiResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebHediyeCekiResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7196,8 +6252,6 @@ namespace TicimaxOrderService
         private string DiscountValueField;
         
         private System.DateTime EndDateField;
-        
-        private string GrupAdiField;
         
         private int IdField;
         
@@ -7279,19 +6333,6 @@ namespace TicimaxOrderService
             set
             {
                 this.EndDateField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string GrupAdi
-        {
-            get
-            {
-                return this.GrupAdiField;
-            }
-            set
-            {
-                this.GrupAdiField = value;
             }
         }
         
@@ -7414,14 +6455,14 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisDurumResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisDurumResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisUrunDurumResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisUrunDurumResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7458,7 +6499,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisKargoTakipNoKontrolResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisKargoTakipNoKontrolResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7495,7 +6536,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="UrunIdaneNedenleriResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class UrunIdaneNedenleriResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7515,30 +6556,34 @@ namespace TicimaxOrderService
             }
         }
     }
-    
+
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="SaveSiparisKargoPaketKargoTakipNoResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
+    [System.Runtime.Serialization.DataContractAttribute(Name = "SaveSiparisKargoPaketKargoTakipNoResponse", Namespace = "http://schemas.datacontract.org/2004/07/")]
     public partial class SaveSiparisKargoPaketKargoTakipNoResponse : TicimaxOrderService.WebServisResponse
     {
+        public static implicit operator SaveSiparisKargoPaketKargoTakipNoResponse(string v)
+        {
+            throw new NotImplementedException();
+        }
     }
-    
+
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebUpdateSepetResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebUpdateSepetResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSepetKampanyaResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSepetKampanyaResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSaveMagazaResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSaveMagazaResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7560,14 +6605,14 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisOdemeDurumResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisOdemeDurumResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectEFaturaResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectEFaturaResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7589,21 +6634,21 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SaveEFaturaResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SaveEFaturaResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="EFaturaIptalResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class EFaturaIptalResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectIadeOdemeResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectIadeOdemeResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7625,29 +6670,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="CariOdemeIadeResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class CariOdemeIadeResponse : TicimaxOrderService.WebServisResponse
-    {
-        
-        private System.Collections.Generic.List<TicimaxOrderService.CariIadeOdeme> IadeOdemeListField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxOrderService.CariIadeOdeme> IadeOdemeList
-        {
-            get
-            {
-                return this.IadeOdemeListField;
-            }
-            set
-            {
-                this.IadeOdemeListField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SaveBekleyenAramaResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SaveBekleyenAramaResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7669,14 +6692,14 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="UpdateTelefonlaSiparisDurumResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class UpdateTelefonlaSiparisDurumResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectSiparisDurumlariResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectSiparisDurumlariResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7698,7 +6721,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectOdemeTipleriResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectOdemeTipleriResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7720,14 +6743,14 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetReferansNoResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetReferansNoResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisDurumListeResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisDurumListeResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7779,7 +6802,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisDurumListError", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisDurumListError : TicimaxOrderService.WebServisResponse
     {
@@ -7801,7 +6824,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectSiparisDurumResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectSiparisDurumResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7883,7 +6906,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectSiparisDurumLogListResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectSiparisDurumLogListResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7905,42 +6928,42 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="UpdateEfaturaResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class UpdateEfaturaResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="IadeOdemeResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class IadeOdemeResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisAnonimlestirResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisAnonimlestirResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="UpdateMarketPlaceAreasResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class UpdateMarketPlaceAreasResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisFaturaUrlResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisFaturaUrlResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisUrunIptalIadeResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisUrunIptalIadeResponse : TicimaxOrderService.WebServisResponse
     {
@@ -7977,43 +7000,14 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="OdemeOnProvizyonKapatResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class OdemeOnProvizyonKapatResponse : TicimaxOrderService.WebServisResponse
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="SaveSiparisOdemeResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class SaveSiparisOdemeResponse : TicimaxOrderService.WebServisResponse
-    {
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="WebCancelRefundReasonResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class WebCancelRefundReasonResponse : TicimaxOrderService.WebServisResponse
-    {
-        
-        private System.Collections.Generic.List<TicimaxOrderService.IptalIadeNeden> CancelRefundReasonsField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Collections.Generic.List<TicimaxOrderService.IptalIadeNeden> CancelRefundReasons
-        {
-            get
-            {
-                return this.CancelRefundReasonsField;
-            }
-            set
-            {
-                this.CancelRefundReasonsField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisSaveResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisSaveResponse : TicimaxOrderService.WebServisResponse
     {
@@ -8049,7 +7043,7 @@ namespace TicimaxOrderService
         }
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="BLEnums.OdemeDurumlari", Namespace="http://schemas.datacontract.org/2004/07/Ticimax.BL")]
     public enum BLEnumsOdemeDurumlari : int
     {
@@ -8077,7 +7071,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="UrunIadeNeden", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class UrunIadeNeden : object
     {
@@ -8144,7 +7138,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebMagaza", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebMagaza : object
     {
@@ -8526,7 +7520,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="EFatura", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class EFatura : TicimaxOrderService.SaveEFatura
     {
@@ -8623,7 +7617,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SaveEFatura", Namespace="http://schemas.datacontract.org/2004/07/")]
     [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.EFatura))]
     public partial class SaveEFatura : object
@@ -8885,7 +7879,7 @@ namespace TicimaxOrderService
         }
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="EFaturaTuru", Namespace="http://schemas.datacontract.org/2004/07/")]
     public enum EFaturaTuru : int
     {
@@ -8901,9 +7895,8 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="IadeOdeme", Namespace="http://schemas.datacontract.org/2004/07/")]
-    [System.Runtime.Serialization.KnownTypeAttribute(typeof(TicimaxOrderService.CariIadeOdeme))]
     public partial class IadeOdeme : object
     {
         
@@ -9119,14 +8112,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="CariIadeOdeme", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class CariIadeOdeme : TicimaxOrderService.IadeOdeme
-    {
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebIadeOdemeSiparisUrunBilgi", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebIadeOdemeSiparisUrunBilgi : object
     {
@@ -9178,7 +8164,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="EnumKeyValue", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class EnumKeyValue : object
     {
@@ -9214,7 +8200,7 @@ namespace TicimaxOrderService
         }
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisDurumlari", Namespace="http://schemas.datacontract.org/2004/07/")]
     public enum WebSiparisDurumlari : int
     {
@@ -9278,7 +8264,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisDurumLog", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisDurumLog : object
     {
@@ -9360,59 +8346,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="IptalIadeNeden", Namespace="http://schemas.datacontract.org/2004/07/Ticimax.BL")]
-    public partial class IptalIadeNeden : object
-    {
-        
-        private bool AktifField;
-        
-        private int IDField;
-        
-        private string TanimField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public bool Aktif
-        {
-            get
-            {
-                return this.AktifField;
-            }
-            set
-            {
-                this.AktifField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int ID
-        {
-            get
-            {
-                return this.IDField;
-            }
-            set
-            {
-                this.IDField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string Tanim
-        {
-            get
-            {
-                return this.TanimField;
-            }
-            set
-            {
-                this.TanimField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisOzelAlanlarRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisOzelAlanlarRequest : object
     {
@@ -9524,7 +8458,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSepetResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSepetResponse : object
     {
@@ -9561,7 +8495,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSepet", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSepet : object
     {
@@ -9673,12 +8607,16 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSepetUrun", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSepetUrun : object
     {
         
         private double AdetField;
+        
+        private double DesiField;
+        
+        private double FiyatiField;
         
         private string GuidSepetIDField;
         
@@ -9724,6 +8662,32 @@ namespace TicimaxOrderService
             set
             {
                 this.AdetField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public double Desi
+        {
+            get
+            {
+                return this.DesiField;
+            }
+            set
+            {
+                this.DesiField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public double Fiyati
+        {
+            get
+            {
+                return this.FiyatiField;
+            }
+            set
+            {
+                this.FiyatiField = value;
             }
         }
         
@@ -9950,7 +8914,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebHediyeCekiUygulaRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebHediyeCekiUygulaRequest : object
     {
@@ -10002,7 +8966,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebHediyeCekiOlusturRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebHediyeCekiOlusturRequest : object
     {
@@ -10012,10 +8976,6 @@ namespace TicimaxOrderService
         private bool BaskaKampanyalarlaBilestirilebilirField;
         
         private System.Collections.Generic.List<TicimaxOrderService.BLHediyeCekiKampanya> BirlestirilebilirKampanyalarField;
-        
-        private string GrupAdiField;
-        
-        private System.Nullable<bool> HediyeCekiniOdemeOlarakKaydetField;
         
         private bool IOSAktifField;
         
@@ -10035,27 +8995,15 @@ namespace TicimaxOrderService
         
         private int MarkaIDField;
         
-        private int MaxUrunAdediField;
-        
         private bool MinTutarKosuldaGecerliField;
-        
-        private int MinUrunAdediField;
         
         private double MinimumUrunTutariField;
         
         private bool MobilAktifField;
         
-        private System.Nullable<bool> ParcaliIadeAktifField;
-        
-        private System.Nullable<bool> ParcaliIptalAktifField;
-        
         private System.DateTime TarihBaslagicField;
         
         private System.DateTime TarihBitisField;
-        
-        private System.Nullable<bool> TumuIadeAktifField;
-        
-        private System.Nullable<bool> TumuIptalAktifField;
         
         private string UyeAdiField;
         
@@ -10101,32 +9049,6 @@ namespace TicimaxOrderService
             set
             {
                 this.BirlestirilebilirKampanyalarField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string GrupAdi
-        {
-            get
-            {
-                return this.GrupAdiField;
-            }
-            set
-            {
-                this.GrupAdiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> HediyeCekiniOdemeOlarakKaydet
-        {
-            get
-            {
-                return this.HediyeCekiniOdemeOlarakKaydetField;
-            }
-            set
-            {
-                this.HediyeCekiniOdemeOlarakKaydetField = value;
             }
         }
         
@@ -10248,19 +9170,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public int MaxUrunAdedi
-        {
-            get
-            {
-                return this.MaxUrunAdediField;
-            }
-            set
-            {
-                this.MaxUrunAdediField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public bool MinTutarKosuldaGecerli
         {
             get
@@ -10270,19 +9179,6 @@ namespace TicimaxOrderService
             set
             {
                 this.MinTutarKosuldaGecerliField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int MinUrunAdedi
-        {
-            get
-            {
-                return this.MinUrunAdediField;
-            }
-            set
-            {
-                this.MinUrunAdediField = value;
             }
         }
         
@@ -10313,32 +9209,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> ParcaliIadeAktif
-        {
-            get
-            {
-                return this.ParcaliIadeAktifField;
-            }
-            set
-            {
-                this.ParcaliIadeAktifField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> ParcaliIptalAktif
-        {
-            get
-            {
-                return this.ParcaliIptalAktifField;
-            }
-            set
-            {
-                this.ParcaliIptalAktifField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public System.DateTime TarihBaslagic
         {
             get
@@ -10361,32 +9231,6 @@ namespace TicimaxOrderService
             set
             {
                 this.TarihBitisField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> TumuIadeAktif
-        {
-            get
-            {
-                return this.TumuIadeAktifField;
-            }
-            set
-            {
-                this.TumuIadeAktifField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> TumuIptalAktif
-        {
-            get
-            {
-                return this.TumuIptalAktifField;
-            }
-            set
-            {
-                this.TumuIptalAktifField = value;
             }
         }
         
@@ -10444,7 +9288,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="BLHediyeCekiKampanya", Namespace="http://schemas.datacontract.org/2004/07/Ticimax.BL")]
     public partial class BLHediyeCekiKampanya : object
     {
@@ -10481,7 +9325,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetHediyeCekiKullanildiRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetHediyeCekiKullanildiRequest : object
     {
@@ -10503,7 +9347,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisDurumRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisDurumRequest : object
     {
@@ -10515,8 +9359,6 @@ namespace TicimaxOrderService
         private string KargoTakipNoField;
         
         private bool MailBilgilendirField;
-        
-        private bool PreventStockOperationField;
         
         private int SiparisIDField;
         
@@ -10575,19 +9417,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public bool PreventStockOperation
-        {
-            get
-            {
-                return this.PreventStockOperationField;
-            }
-            set
-            {
-                this.PreventStockOperationField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public int SiparisID
         {
             get
@@ -10615,7 +9444,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisUrunDurumRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisUrunDurumRequest : object
     {
@@ -10633,8 +9462,6 @@ namespace TicimaxOrderService
         private bool KargoTutariIadeField;
         
         private bool KartaIadeYapField;
-        
-        private bool MailGonderField;
         
         private int SiparisIDField;
         
@@ -10732,19 +9559,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public bool MailGonder
-        {
-            get
-            {
-                return this.MailGonderField;
-            }
-            set
-            {
-                this.MailGonderField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public int SiparisID
         {
             get
@@ -10772,7 +9586,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisiKargoyaGonderRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisiKargoyaGonderRequest : object
     {
@@ -10914,7 +9728,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisiKargoyaGonderResponse", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisiKargoyaGonderResponse : object
     {
@@ -11011,7 +9825,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisUrunDurumlari", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisUrunDurumlari : object
     {
@@ -11078,7 +9892,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisKargoPaketFiltre", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisKargoPaketFiltre : object
     {
@@ -11205,7 +10019,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebKargoPaket", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebKargoPaket : object
     {
@@ -11229,8 +10043,6 @@ namespace TicimaxOrderService
         private int SiparisDurumField;
         
         private int SiparisIDField;
-        
-        private string SiparisKaynagiField;
         
         private int SiparisUrunDurumIDField;
         
@@ -11371,19 +10183,6 @@ namespace TicimaxOrderService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
-        public string SiparisKaynagi
-        {
-            get
-            {
-                return this.SiparisKaynagiField;
-            }
-            set
-            {
-                this.SiparisKaynagiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
         public int SiparisUrunDurumID
         {
             get
@@ -11437,7 +10236,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisKargoPaketUrun", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisKargoPaketUrun : object
     {
@@ -11534,7 +10333,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="GetKargoSecenekRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class GetKargoSecenekRequest : object
     {
@@ -11631,7 +10430,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="ServisSepet", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class ServisSepet : object
     {
@@ -11968,7 +10767,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="ServisSepetUrun", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class ServisSepetUrun : object
     {
@@ -12770,7 +11569,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebKargoFirma", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebKargoFirma : object
     {
@@ -12882,7 +11681,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectWebSepetRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectWebSepetRequest : object
     {
@@ -12964,7 +11763,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="CreateSepetRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class CreateSepetRequest : object
     {
@@ -12986,7 +11785,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebUpdateSepetRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebUpdateSepetRequest : object
     {
@@ -13098,7 +11897,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="GetSepetRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class GetSepetRequest : object
     {
@@ -13150,7 +11949,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisOdemeTipleri", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisOdemeTipleri : object
     {
@@ -13187,7 +11986,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSepetKampanyaRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSepetKampanyaRequest : object
     {
@@ -13239,7 +12038,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="BLPaketlemeDurum", Namespace="http://schemas.datacontract.org/2004/07/Ticimax.BL")]
     public partial class BLPaketlemeDurum : object
     {
@@ -13306,7 +12105,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebMagazaFiltre", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebMagazaFiltre : object
     {
@@ -13448,7 +12247,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebMagazaAyar", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebMagazaAyar : object
     {
@@ -13785,7 +12584,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisOdemeDurumRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisOdemeDurumRequest : object
     {
@@ -13851,7 +12650,7 @@ namespace TicimaxOrderService
         }
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebOdemeDurumlari", Namespace="http://schemas.datacontract.org/2004/07/")]
     public enum WebOdemeDurumlari : int
     {
@@ -13873,7 +12672,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectEFaturaRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectEFaturaRequest : object
     {
@@ -14060,7 +12859,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SaveEFaturaRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SaveEFaturaRequest : object
     {
@@ -14097,7 +12896,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="EFaturaIptalRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class EFaturaIptalRequest : object
     {
@@ -14119,7 +12918,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectIadeOdemeFiltre", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectIadeOdemeFiltre : object
     {
@@ -14215,7 +13014,7 @@ namespace TicimaxOrderService
         }
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="OdemeIadeIslemTip", Namespace="http://schemas.datacontract.org/2004/07/")]
     public enum OdemeIadeIslemTip : int
     {
@@ -14231,74 +13030,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="SelectCariOdemeIadeRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class SelectCariOdemeIadeRequest : object
-    {
-        
-        private string GuidField;
-        
-        private TicimaxOrderService.OdemeIadeIslemTip IslemTipField;
-        
-        private System.Nullable<TicimaxOrderService.BLEnumsOdemeDurumlari> OdemeDurumField;
-        
-        private int OdemeIdField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string Guid
-        {
-            get
-            {
-                return this.GuidField;
-            }
-            set
-            {
-                this.GuidField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public TicimaxOrderService.OdemeIadeIslemTip IslemTip
-        {
-            get
-            {
-                return this.IslemTipField;
-            }
-            set
-            {
-                this.IslemTipField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<TicimaxOrderService.BLEnumsOdemeDurumlari> OdemeDurum
-        {
-            get
-            {
-                return this.OdemeDurumField;
-            }
-            set
-            {
-                this.OdemeDurumField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int OdemeId
-        {
-            get
-            {
-                return this.OdemeIdField;
-            }
-            set
-            {
-                this.OdemeIdField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SaveBekleyenAramaRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SaveBekleyenAramaRequest : object
     {
@@ -14484,7 +13216,7 @@ namespace TicimaxOrderService
         }
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebMusteriHizmetleriDurum", Namespace="http://schemas.datacontract.org/2004/07/")]
     public enum WebMusteriHizmetleriDurum : int
     {
@@ -14499,7 +13231,7 @@ namespace TicimaxOrderService
         TekrarAranacak = 3,
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebMusteriHizmetleriTip", Namespace="http://schemas.datacontract.org/2004/07/")]
     public enum WebMusteriHizmetleriTip : int
     {
@@ -14518,7 +13250,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebTelefonSiparisFiltre", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebTelefonSiparisFiltre : object
     {
@@ -14615,7 +13347,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebTelefonSiparisSayfalama", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebTelefonSiparisSayfalama : object
     {
@@ -14682,7 +13414,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="BLTelefonSiparis", Namespace="http://schemas.datacontract.org/2004/07/Ticimax.BL")]
     public partial class BLTelefonSiparis : object
     {
@@ -14944,7 +13676,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="UpdateTelefonlaSiparisDurumRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class UpdateTelefonlaSiparisDurumRequest : object
     {
@@ -14996,7 +13728,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SelectSiparisDurumRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SelectSiparisDurumRequest : object
     {
@@ -15033,7 +13765,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="WebSiparisDurumLogFiltre", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class WebSiparisDurumLogFiltre : object
     {
@@ -15085,7 +13817,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="UpdateEfaturaRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class UpdateEfaturaRequest : object
     {
@@ -15167,7 +13899,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="IadeOdemeRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class IadeOdemeRequest : object
     {
@@ -15249,59 +13981,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="SaveCariOdemeIadeRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class SaveCariOdemeIadeRequest : object
-    {
-        
-        private string GuidField;
-        
-        private int OdemeIdField;
-        
-        private double TutarField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string Guid
-        {
-            get
-            {
-                return this.GuidField;
-            }
-            set
-            {
-                this.GuidField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int OdemeId
-        {
-            get
-            {
-                return this.OdemeIdField;
-            }
-            set
-            {
-                this.OdemeIdField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double Tutar
-        {
-            get
-            {
-                return this.TutarField;
-            }
-            set
-            {
-                this.TutarField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisAnonimlestirRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisAnonimlestirRequest : object
     {
@@ -15368,7 +14048,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="UpdateMarketPlaceAreasRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class UpdateMarketPlaceAreasRequest : object
     {
@@ -15392,10 +14072,6 @@ namespace TicimaxOrderService
         private System.Nullable<bool> KargoKatkiPayiFaturaNoGuncelleField;
         
         private System.Nullable<bool> KargoKatkiPayiGuncelleField;
-        
-        private System.Nullable<System.DateTime> KargoyaSonVerilmeTarihiField;
-        
-        private System.Nullable<bool> KargoyaSonVerilmeTarihiGuncelleField;
         
         private string KomisyonFaturaNoField;
         
@@ -15554,32 +14230,6 @@ namespace TicimaxOrderService
             set
             {
                 this.KargoKatkiPayiGuncelleField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<System.DateTime> KargoyaSonVerilmeTarihi
-        {
-            get
-            {
-                return this.KargoyaSonVerilmeTarihiField;
-            }
-            set
-            {
-                this.KargoyaSonVerilmeTarihiField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<bool> KargoyaSonVerilmeTarihiGuncelle
-        {
-            get
-            {
-                return this.KargoyaSonVerilmeTarihiGuncelleField;
-            }
-            set
-            {
-                this.KargoyaSonVerilmeTarihiGuncelleField = value;
             }
         }
         
@@ -15780,7 +14430,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SetSiparisFaturaUrlRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SetSiparisFaturaUrlRequest : object
     {
@@ -15847,7 +14497,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="MarketPlaceParamsRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class MarketPlaceParamsRequest : object
     {
@@ -15944,7 +14594,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="BLHataliOdeme", Namespace="http://schemas.datacontract.org/2004/07/Ticimax.BL")]
     public partial class BLHataliOdeme : object
     {
@@ -16056,7 +14706,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="SiparisUrunIptalIadeRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class SiparisUrunIptalIadeRequest : object
     {
@@ -16198,7 +14848,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="IptalIadeSiparisUrun", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class IptalIadeSiparisUrun : object
     {
@@ -16280,7 +14930,7 @@ namespace TicimaxOrderService
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.Runtime.Serialization.DataContractAttribute(Name="OdemeOnProvizyonKapatRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class OdemeOnProvizyonKapatRequest : object
     {
@@ -16316,201 +14966,7 @@ namespace TicimaxOrderService
         }
     }
     
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="SaveSiparisOdemeRequest", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class SaveSiparisOdemeRequest : object
-    {
-        
-        private System.Nullable<int> HavaleHesapIdField;
-        
-        private System.Nullable<int> OdemeSecenekIdField;
-        
-        private string OrderNumberField;
-        
-        private string RefNoField;
-        
-        private int SiparisIdField;
-        
-        private bool SiparisMailGonderField;
-        
-        private bool SiparisSmsGonderField;
-        
-        private int TipField;
-        
-        private double TutarField;
-        
-        private int UyeIdField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<int> HavaleHesapId
-        {
-            get
-            {
-                return this.HavaleHesapIdField;
-            }
-            set
-            {
-                this.HavaleHesapIdField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public System.Nullable<int> OdemeSecenekId
-        {
-            get
-            {
-                return this.OdemeSecenekIdField;
-            }
-            set
-            {
-                this.OdemeSecenekIdField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string OrderNumber
-        {
-            get
-            {
-                return this.OrderNumberField;
-            }
-            set
-            {
-                this.OrderNumberField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public string RefNo
-        {
-            get
-            {
-                return this.RefNoField;
-            }
-            set
-            {
-                this.RefNoField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int SiparisId
-        {
-            get
-            {
-                return this.SiparisIdField;
-            }
-            set
-            {
-                this.SiparisIdField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public bool SiparisMailGonder
-        {
-            get
-            {
-                return this.SiparisMailGonderField;
-            }
-            set
-            {
-                this.SiparisMailGonderField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public bool SiparisSmsGonder
-        {
-            get
-            {
-                return this.SiparisSmsGonderField;
-            }
-            set
-            {
-                this.SiparisSmsGonderField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int Tip
-        {
-            get
-            {
-                return this.TipField;
-            }
-            set
-            {
-                this.TipField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public double Tutar
-        {
-            get
-            {
-                return this.TutarField;
-            }
-            set
-            {
-                this.TutarField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int UyeId
-        {
-            get
-            {
-                return this.UyeIdField;
-            }
-            set
-            {
-                this.UyeIdField = value;
-            }
-        }
-    }
-    
-    [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
-    [System.Runtime.Serialization.DataContractAttribute(Name="WebCancelRefundReasonFilter", Namespace="http://schemas.datacontract.org/2004/07/")]
-    public partial class WebCancelRefundReasonFilter : object
-    {
-        
-        private int ActiveField;
-        
-        private int IdField;
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int Active
-        {
-            get
-            {
-                return this.ActiveField;
-            }
-            set
-            {
-                this.ActiveField = value;
-            }
-        }
-        
-        [System.Runtime.Serialization.DataMemberAttribute()]
-        public int Id
-        {
-            get
-            {
-                return this.IdField;
-            }
-            set
-            {
-                this.IdField = value;
-            }
-        }
-    }
-    
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     [System.ServiceModel.ServiceContractAttribute(ConfigurationName="TicimaxOrderService.ISiparisServis")]
     public interface ISiparisServis
     {
@@ -16653,9 +15109,6 @@ namespace TicimaxOrderService
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/SelectIadeOdeme", ReplyAction="http://tempuri.org/ISiparisServis/SelectIadeOdemeResponse")]
         System.Threading.Tasks.Task<TicimaxOrderService.SelectIadeOdemeResponse> SelectIadeOdemeAsync(string UyeKodu, TicimaxOrderService.SelectIadeOdemeFiltre filtre);
         
-        [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/SelectCariOdemeIade", ReplyAction="http://tempuri.org/ISiparisServis/SelectCariOdemeIadeResponse")]
-        System.Threading.Tasks.Task<TicimaxOrderService.CariOdemeIadeResponse> SelectCariOdemeIadeAsync(string UyeKodu, TicimaxOrderService.SelectCariOdemeIadeRequest filtre);
-        
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/SaveBekleyenArama", ReplyAction="http://tempuri.org/ISiparisServis/SaveBekleyenAramaResponse")]
         System.Threading.Tasks.Task<TicimaxOrderService.SaveBekleyenAramaResponse> SaveBekleyenAramaAsync(string UyeKodu, TicimaxOrderService.SaveBekleyenAramaRequest request);
         
@@ -16689,9 +15142,6 @@ namespace TicimaxOrderService
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/SaveIadeOdeme", ReplyAction="http://tempuri.org/ISiparisServis/SaveIadeOdemeResponse")]
         System.Threading.Tasks.Task<TicimaxOrderService.IadeOdemeResponse> SaveIadeOdemeAsync(string UyeKodu, TicimaxOrderService.IadeOdemeRequest request);
         
-        [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/SaveCariOdemeIade", ReplyAction="http://tempuri.org/ISiparisServis/SaveCariOdemeIadeResponse")]
-        System.Threading.Tasks.Task<TicimaxOrderService.IadeOdemeResponse> SaveCariOdemeIadeAsync(string UyeKodu, TicimaxOrderService.SaveCariOdemeIadeRequest request);
-        
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/SiparisAnonimlestir", ReplyAction="http://tempuri.org/ISiparisServis/SiparisAnonimlestirResponse")]
         System.Threading.Tasks.Task<TicimaxOrderService.SiparisAnonimlestirResponse> SiparisAnonimlestirAsync(string UyeKodu, TicimaxOrderService.SiparisAnonimlestirRequest request);
         
@@ -16712,21 +15162,15 @@ namespace TicimaxOrderService
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/OdemeOnProvizyonKapat", ReplyAction="http://tempuri.org/ISiparisServis/OdemeOnProvizyonKapatResponse")]
         System.Threading.Tasks.Task<TicimaxOrderService.OdemeOnProvizyonKapatResponse> OdemeOnProvizyonKapatAsync(string UyeKodu, TicimaxOrderService.OdemeOnProvizyonKapatRequest request);
-        
-        [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/SaveSiparisOdeme", ReplyAction="http://tempuri.org/ISiparisServis/SaveSiparisOdemeResponse")]
-        System.Threading.Tasks.Task<TicimaxOrderService.SaveSiparisOdemeResponse> SaveSiparisOdemeAsync(string UyeKodu, TicimaxOrderService.SaveSiparisOdemeRequest request);
-        
-        [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/ISiparisServis/SelectCancelRefundReason", ReplyAction="http://tempuri.org/ISiparisServis/SelectCancelRefundReasonResponse")]
-        System.Threading.Tasks.Task<TicimaxOrderService.WebCancelRefundReasonResponse> SelectCancelRefundReasonAsync(string UyeKodu, TicimaxOrderService.WebCancelRefundReasonFilter filtre);
     }
     
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     public interface ISiparisServisChannel : TicimaxOrderService.ISiparisServis, System.ServiceModel.IClientChannel
     {
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
-    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "2.2.0-preview1.23462.5")]
     public partial class SiparisServisClient : System.ServiceModel.ClientBase<TicimaxOrderService.ISiparisServis>, TicimaxOrderService.ISiparisServis
     {
         
@@ -17000,11 +15444,6 @@ namespace TicimaxOrderService
             return base.Channel.SelectIadeOdemeAsync(UyeKodu, filtre);
         }
         
-        public System.Threading.Tasks.Task<TicimaxOrderService.CariOdemeIadeResponse> SelectCariOdemeIadeAsync(string UyeKodu, TicimaxOrderService.SelectCariOdemeIadeRequest filtre)
-        {
-            return base.Channel.SelectCariOdemeIadeAsync(UyeKodu, filtre);
-        }
-        
         public System.Threading.Tasks.Task<TicimaxOrderService.SaveBekleyenAramaResponse> SaveBekleyenAramaAsync(string UyeKodu, TicimaxOrderService.SaveBekleyenAramaRequest request)
         {
             return base.Channel.SaveBekleyenAramaAsync(UyeKodu, request);
@@ -17060,11 +15499,6 @@ namespace TicimaxOrderService
             return base.Channel.SaveIadeOdemeAsync(UyeKodu, request);
         }
         
-        public System.Threading.Tasks.Task<TicimaxOrderService.IadeOdemeResponse> SaveCariOdemeIadeAsync(string UyeKodu, TicimaxOrderService.SaveCariOdemeIadeRequest request)
-        {
-            return base.Channel.SaveCariOdemeIadeAsync(UyeKodu, request);
-        }
-        
         public System.Threading.Tasks.Task<TicimaxOrderService.SiparisAnonimlestirResponse> SiparisAnonimlestirAsync(string UyeKodu, TicimaxOrderService.SiparisAnonimlestirRequest request)
         {
             return base.Channel.SiparisAnonimlestirAsync(UyeKodu, request);
@@ -17100,27 +15534,10 @@ namespace TicimaxOrderService
             return base.Channel.OdemeOnProvizyonKapatAsync(UyeKodu, request);
         }
         
-        public System.Threading.Tasks.Task<TicimaxOrderService.SaveSiparisOdemeResponse> SaveSiparisOdemeAsync(string UyeKodu, TicimaxOrderService.SaveSiparisOdemeRequest request)
-        {
-            return base.Channel.SaveSiparisOdemeAsync(UyeKodu, request);
-        }
-        
-        public System.Threading.Tasks.Task<TicimaxOrderService.WebCancelRefundReasonResponse> SelectCancelRefundReasonAsync(string UyeKodu, TicimaxOrderService.WebCancelRefundReasonFilter filtre)
-        {
-            return base.Channel.SelectCancelRefundReasonAsync(UyeKodu, filtre);
-        }
-        
         public virtual System.Threading.Tasks.Task OpenAsync()
         {
             return System.Threading.Tasks.Task.Factory.FromAsync(((System.ServiceModel.ICommunicationObject)(this)).BeginOpen(null, null), new System.Action<System.IAsyncResult>(((System.ServiceModel.ICommunicationObject)(this)).EndOpen));
         }
-        
-        #if !NET6_0_OR_GREATER
-        public virtual System.Threading.Tasks.Task CloseAsync()
-        {
-            return System.Threading.Tasks.Task.Factory.FromAsync(((System.ServiceModel.ICommunicationObject)(this)).BeginClose(null, null), new System.Action<System.IAsyncResult>(((System.ServiceModel.ICommunicationObject)(this)).EndClose));
-        }
-        #endif
         
         private static System.ServiceModel.Channels.Binding GetBindingForEndpoint(EndpointConfiguration endpointConfiguration)
         {
@@ -17140,7 +15557,7 @@ namespace TicimaxOrderService
         {
             if ((endpointConfiguration == EndpointConfiguration.BasicHttpBinding_ISiparisServis))
             {
-                return new System.ServiceModel.EndpointAddress("http://www.outfit-man.com/Servis/SiparisServis.svc");
+                return new System.ServiceModel.EndpointAddress("http://www.antiochmen.com/Servis/SiparisServis.svc");
             }
             throw new System.InvalidOperationException(string.Format("\'{0}\' adlı uç nokta bulunamadı.", endpointConfiguration));
         }

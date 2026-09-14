@@ -34,6 +34,80 @@ public class TicimaxService : ITicimaxService
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        return await ExecuteSelectSiparisAsync(
+            companyId,
+            query,
+            "ticimax_select_orders",
+            cancellationToken);
+    }
+
+    public async Task<MarketplaceToolResult> GetOrderAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.OrderId is null or <= 0 && string.IsNullOrWhiteSpace(query.OrderNumber))
+            return MarketplaceToolResult.Fail(ProviderCode, "ticimax_get_order", "orderId veya orderNumber zorunludur.");
+
+        var singleOrderQuery = query with { Page = 1, PageSize = 1 };
+
+        return await ExecuteSelectSiparisAsync(
+            companyId,
+            singleOrderQuery,
+            "ticimax_get_order",
+            cancellationToken);
+    }
+
+    public async Task<MarketplaceToolResult> UpdateOrderStatusAsync(Guid companyId, TicimaxOrderStatusUpdateQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.OrderId is null or <= 0 && string.IsNullOrWhiteSpace(query.OrderNumber))
+            return MarketplaceToolResult.Fail(ProviderCode, "ticimax_update_order_status", "orderId veya orderNumber zorunludur.");
+
+        if (query.Status < 0 || query.Status > 18)
+            return MarketplaceToolResult.Fail(ProviderCode, "ticimax_update_order_status", "status 0-18 aralığında olmalıdır.");
+
+        try
+        {
+            var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var siteUrl = credentials.Require(MarketplaceSettingKeys.SiteUrl);
+            var webServiceCode = credentials.Require(MarketplaceSettingKeys.WebServiceCode);
+
+            using var client = _httpClientFactory.CreateClient();
+            var endpoint = BuildEndpoint(siteUrl, "SiparisServis.svc");
+            var soapBody = BuildSetOrderStatusEnvelope(webServiceCode, query);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
+            {
+                Content = new StringContent(soapBody, Encoding.UTF8, "text/xml")
+            };
+
+            request.Headers.TryAddWithoutValidation("SOAPAction", "http://tempuri.org/ISiparisServis/SetSiparisDurum");
+
+            using var response = await client.SendAsync(request, cancellationToken);
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+                return MarketplaceToolResult.Fail(ProviderCode, "ticimax_update_order_status", $"Ticimax SOAP hata: {(int)response.StatusCode} - {content}");
+
+            var wrapped = JsonSerializer.Serialize(new { soap = content });
+            return MarketplaceToolResult.Ok(ProviderCode, "ticimax_update_order_status", wrapped, null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ticimax sipariş durum güncelleme başarısız. CompanyId={CompanyId}", companyId);
+            return MarketplaceToolResult.Fail(ProviderCode, "ticimax_update_order_status", ex.Message);
+        }
+    }
+
+    private async Task<MarketplaceToolResult> ExecuteSelectSiparisAsync(
+        Guid companyId,
+        TicimaxOrderQuery query,
+        string operationName,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
@@ -55,15 +129,15 @@ public class TicimaxService : ITicimaxService
             var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
             if (!response.IsSuccessStatusCode)
-                return MarketplaceToolResult.Fail(ProviderCode, "ticimax_select_orders", $"Ticimax SOAP hata: {(int)response.StatusCode} - {content}");
+                return MarketplaceToolResult.Fail(ProviderCode, operationName, $"Ticimax SOAP hata: {(int)response.StatusCode} - {content}");
 
             var wrapped = JsonSerializer.Serialize(new { soap = content });
-            return MarketplaceToolResult.Ok(ProviderCode, "ticimax_select_orders", wrapped, null);
+            return MarketplaceToolResult.Ok(ProviderCode, operationName, wrapped, null);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ticimax sipariş select başarısız. CompanyId={CompanyId}", companyId);
-            return MarketplaceToolResult.Fail(ProviderCode, "ticimax_select_orders", ex.Message);
+            return MarketplaceToolResult.Fail(ProviderCode, operationName, ex.Message);
         }
     }
 
@@ -100,6 +174,28 @@ public class TicimaxService : ITicimaxService
         <SayfaKayitSayisi>{query.PageSize}</SayfaKayitSayisi>
       </s>
     </SelectSiparis>
+  </s:Body>
+</s:Envelope>
+""";
+    }
+
+    private static string BuildSetOrderStatusEnvelope(string webServiceCode, TicimaxOrderStatusUpdateQuery query)
+    {
+        return $"""
+<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <SetSiparisDurum xmlns="http://tempuri.org/">
+      <UyeKodu>{System.Security.SecurityElement.Escape(webServiceCode)}</UyeKodu>
+      <request>
+        <Durum>{query.Status}</Durum>
+        <KargoTakipLink>{System.Security.SecurityElement.Escape(query.CargoTrackingLink ?? string.Empty)}</KargoTakipLink>
+        <KargoTakipNo>{System.Security.SecurityElement.Escape(query.CargoTrackingNo ?? string.Empty)}</KargoTakipNo>
+        <MailBilgilendir>{(query.SendMailNotification ? "true" : "false")}</MailBilgilendir>
+        <SiparisID>{query.OrderId?.ToString() ?? "0"}</SiparisID>
+        <SiparisNo>{System.Security.SecurityElement.Escape(query.OrderNumber ?? string.Empty)}</SiparisNo>
+      </request>
+    </SetSiparisDurum>
   </s:Body>
 </s:Envelope>
 """;

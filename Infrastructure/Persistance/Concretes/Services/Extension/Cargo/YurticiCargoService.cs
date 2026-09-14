@@ -1,12 +1,14 @@
 using System;
-using System.Net.Http;
-using System.Text;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
 using Microsoft.Extensions.Logging;
+using System.ServiceModel;
+using System.Xml;
+using YKSoap;
 
 namespace Persistance.Concretes.Services.Extensions;
 
@@ -17,18 +19,14 @@ public class YurticiCargoService : IYurticiCargoService
 {
     private const string ProviderCode = MarketplaceProviders.YurticiCargo;
     private const string ToolName = "yurtici_get_tracking";
-    private const string DefaultWsUrl = "https://ws.yurticikargo.com/KOPSWebServices/ShippingOrderDispatcherServices";
 
-    private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<YurticiCargoService> _logger;
 
     public YurticiCargoService(
-        IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
         ILogger<YurticiCargoService> logger)
     {
-        _httpClientFactory = httpClientFactory;
         _credentialProvider = credentialProvider;
         _logger = logger;
     }
@@ -46,28 +44,52 @@ public class YurticiCargoService : IYurticiCargoService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var userName = credentials.Require(MarketplaceSettingKeys.UserName);
-            var password = credentials.Require(MarketplaceSettingKeys.Password);
+            var userName = credentials.RequireAny(
+                MarketplaceSettingKeys.ApiKeyGo,
+                MarketplaceSettingKeys.ApiKeyAo,
+                MarketplaceSettingKeys.UserName,
+                MarketplaceSettingKeys.LegacyUserName);
+            var password = credentials.RequireAny(
+                MarketplaceSettingKeys.ApiSecretGo,
+                MarketplaceSettingKeys.ApiSecretAo,
+                MarketplaceSettingKeys.Password);
             var wsUrl = credentials.Get(MarketplaceSettingKeys.WsUrl);
 
-            var requestXml = BuildQueryShipmentSoapEnvelope(userName, password, query.CargoBarcode.Trim());
-
-            using var client = _httpClientFactory.CreateClient();
-            using var request = new HttpRequestMessage(HttpMethod.Post, string.IsNullOrWhiteSpace(wsUrl) ? DefaultWsUrl : wsUrl)
+            var client = CreateClient(wsUrl);
+            try
             {
-                Content = new StringContent(requestXml, Encoding.UTF8, "text/xml")
-            };
+                var request = new queryShipmentRequest
+                {
+                    queryShipment = new queryShipment
+                    {
+                        wsUserName = userName,
+                        wsPassword = password,
+                        wsLanguage = "TR",
+                        keyType = 0,
+                        keys = [query.CargoBarcode.Trim()]
+                    }
+                };
 
-            request.Headers.TryAddWithoutValidation("SOAPAction", "queryShipment");
+                var response = await client.queryShipmentAsync(request).WaitAsync(cancellationToken);
+                var result = response.queryShipmentResponse?.ShippingDeliveryVO;
+                var details = result?.shippingDeliveryDetailVO;
 
-            using var response = await client.SendAsync(request, cancellationToken);
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+                if (!string.Equals(result?.outFlag, "0", StringComparison.Ordinal))
+                {
+                    var errorMessage = details?.FirstOrDefault()?.errMessage;
+                    if (string.IsNullOrWhiteSpace(errorMessage))
+                        errorMessage = result?.outResult;
 
-            if (!response.IsSuccessStatusCode)
-                return MarketplaceToolResult.Fail(ProviderCode, ToolName, $"Yurtiçi API hata: {(int)response.StatusCode} - {content}");
+                    return MarketplaceToolResult.Fail(ProviderCode, ToolName, errorMessage ?? "Yurtiçi Kargo servisi hata döndürdü.");
+                }
 
-            var wrapped = JsonSerializer.Serialize(new { soap = content });
-            return MarketplaceToolResult.Ok(ProviderCode, ToolName, wrapped, null);
+                var content = JsonSerializer.Serialize(response.queryShipmentResponse);
+                return MarketplaceToolResult.Ok(ProviderCode, ToolName, content, details?.Length);
+            }
+            finally
+            {
+                SafeClose(client);
+            }
         }
         catch (Exception ex)
         {
@@ -76,24 +98,45 @@ public class YurticiCargoService : IYurticiCargoService
         }
     }
 
-    private static string BuildQueryShipmentSoapEnvelope(string userName, string password, string cargoBarcode)
+    private static ShippingOrderDispatcherServicesClient CreateClient(string? wsUrl)
     {
-        return $"""
-<?xml version="1.0" encoding="utf-8"?>
-<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/">
-  <soapenv:Header/>
-  <soapenv:Body>
-    <tem:queryShipment>
-      <wsUserName>{System.Security.SecurityElement.Escape(userName)}</wsUserName>
-      <wsPassword>{System.Security.SecurityElement.Escape(password)}</wsPassword>
-      <wsLanguage>TR</wsLanguage>
-      <keyType>0</keyType>
-      <keys>
-        <string>{System.Security.SecurityElement.Escape(cargoBarcode)}</string>
-      </keys>
-    </tem:queryShipment>
-  </soapenv:Body>
-</soapenv:Envelope>
-""";
+        if (string.IsNullOrWhiteSpace(wsUrl))
+            return new ShippingOrderDispatcherServicesClient();
+
+        var endpointAddress = new EndpointAddress(wsUrl);
+        var binding = new BasicHttpBinding
+        {
+            MaxBufferSize = int.MaxValue,
+            MaxReceivedMessageSize = int.MaxValue,
+            ReaderQuotas = XmlDictionaryReaderQuotas.Max,
+            AllowCookies = true
+        };
+
+        if (Uri.TryCreate(wsUrl, UriKind.Absolute, out var uri) && uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            binding.Security.Mode = BasicHttpSecurityMode.Transport;
+
+        return new ShippingOrderDispatcherServicesClient(binding, endpointAddress);
+    }
+
+    private static void SafeClose(ShippingOrderDispatcherServicesClient client)
+    {
+        try
+        {
+            if (client.State == CommunicationState.Faulted)
+            {
+                client.Abort();
+                return;
+            }
+
+            client.Close();
+        }
+        catch (CommunicationException)
+        {
+            client.Abort();
+        }
+        catch (TimeoutException)
+        {
+            client.Abort();
+        }
     }
 }

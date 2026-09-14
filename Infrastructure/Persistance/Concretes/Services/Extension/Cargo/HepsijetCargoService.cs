@@ -46,7 +46,7 @@ public class HepsijetCargoService : IHepsijetCargoService
         try
         {
             var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var userName = credentials.Require(MarketplaceSettingKeys.UserName);
+            var userName = credentials.RequireAny(MarketplaceSettingKeys.UserName, MarketplaceSettingKeys.LegacyUserName);
             var password = credentials.Require(MarketplaceSettingKeys.Password);
 
             var token = await GetTokenAsync(userName, password, cancellationToken);

@@ -106,17 +106,10 @@ public class TrendyolService : ITrendyolService
     {
         try
         {
-            var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var apiKey = credentials.Require(MarketplaceSettingKeys.ApiKey);
-            var apiSecret = credentials.Require(MarketplaceSettingKeys.ApiSecret);
-            var sellerId = credentials.Require(MarketplaceSettingKeys.SellerId);
+            var trendyolClientInfo = await GetTrendyolClientAsync(companyId, cancellationToken);
+            using var client = trendyolClientInfo.Client;
 
-            using var client = _httpClientFactory.CreateClient();
-            var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{apiKey}:{apiSecret}"));
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd($"{sellerId}-SelfIntegration");
-
-            var url = $"https://apigw.trendyol.com/integration/order/sellers/{Uri.EscapeDataString(sellerId)}{requestPath}";
+            var url = $"https://apigw.trendyol.com/integration/order/sellers/{Uri.EscapeDataString(trendyolClientInfo.SellerId)}{requestPath}";
             using var response = await client.GetAsync(url, cancellationToken);
             var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
@@ -130,6 +123,21 @@ public class TrendyolService : ITrendyolService
             _logger.LogError(ex, "Trendyol sipariş select başarısız. CompanyId={CompanyId}, ToolName={ToolName}", companyId, toolName);
             return MarketplaceToolResult.Fail(ProviderCode, toolName, ex.Message);
         }
+    }
+
+    private async Task<TrendyolClientInfo> GetTrendyolClientAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+        var apiKey = credentials.Require(MarketplaceSettingKeys.ApiKey);
+        var apiSecret = credentials.Require(MarketplaceSettingKeys.ApiSecret);
+        var sellerId = credentials.Require(MarketplaceSettingKeys.SellerId);
+
+        var client = _httpClientFactory.CreateClient();
+        var authorizationHeader = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{apiKey}:{apiSecret}"));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authorizationHeader);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"{sellerId}-SelfIntegration");
+
+        return new TrendyolClientInfo(client, sellerId);
     }
 
     private static string BuildOrdersPath(int page, int size, string? orderNumber, string? status, DateTime? startDate, DateTime? endDate)
@@ -181,4 +189,6 @@ public class TrendyolService : ITrendyolService
 
         return null;
     }
+
+    private readonly record struct TrendyolClientInfo(HttpClient Client, string SellerId);
 }

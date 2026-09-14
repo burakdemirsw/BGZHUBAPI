@@ -15,6 +15,7 @@ using Persistance.Context;
 using Persistance.Concretes.Services.Ai.AiChatServices;
 using Application.Services.Marketplace;
 using Persistance.Concretes.Services.Marketplace;
+using Persistance.Concretes.Services.Extensions;
 
 namespace Persistance
 {
@@ -162,12 +163,18 @@ namespace Persistance
 
             services.AddScoped<IMarketplaceCredentialProvider, MarketplaceCredentialProvider>();
             services.AddScoped<ITrendyolService, TrendyolService>();
+            services.AddScoped<IBeymenService, BeymenService>();
+            services.AddScoped<IBoynerService, BoynerService>();
             services.AddScoped<ITicimaxService, TicimaxService>();
+            services.AddScoped<IIdeasoftService, IdeasoftService>();
             services.AddScoped<IIkasService, IkasService>();
+            services.AddScoped<IShopifyService, ShopifyService>();
             services.AddScoped<IHepsiburadaService, HepsiburadaService>();
             services.AddScoped<IMngCargoService, MngCargoService>();
             services.AddScoped<IHepsijetCargoService, HepsijetCargoService>();
             services.AddScoped<IYurticiCargoService, YurticiCargoService>();
+            services.AddScoped<IArasCargoService, ArasCargoService>();
+            services.AddScoped<ISuratCargoService, SuratCargoService>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
 
             services.AddScoped<IDashboardService, DashboardService>();
