@@ -36,15 +36,9 @@
     <EmbeddedResource Include="EmailTemplates\*.txt" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Customer\" />
-    <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Order\" />
-    <Folder Include="Concretes\Services\E-Commerce\Ideasoft\Product\" />
-    <Folder Include="Concretes\Services\E-Commerce\Ikas\Customer\" />
-    <Folder Include="Concretes\Services\E-Commerce\Ikas\Order\" />
-    <Folder Include="Concretes\Services\E-Commerce\Ikas\Product\" />
-    <Folder Include="Concretes\Services\E-Commerce\Shopify\Customer\" />
-    <Folder Include="Concretes\Services\E-Commerce\Shopify\Order\" />
-    <Folder Include="Concretes\Services\E-Commerce\Shopify\Product\" />
+    <Compile Remove="Concretes\Services\E-Commerce\**" />
+    <EmbeddedResource Remove="Concretes\Services\E-Commerce\**" />
+    <None Remove="Concretes\Services\E-Commerce\**" />
   </ItemGroup>
   <ItemGroup>
     <None Include="ServiceRegistration.cs.new" />

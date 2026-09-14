@@ -12,6 +12,8 @@ public static class MarketplaceProviders
     public const string Ticimax = "ticimax";
     public const string Ikas = "ikas";
     public const string Hepsiburada = "hepsiburada";
+    public const string MngCargo = "mngcargo";
+    public const string HepsijetCargo = "hepsijetcargo";
 }
 
 /// <summary>
@@ -27,6 +29,9 @@ public static class MarketplaceSettingKeys
     public const string WebServiceCode = "web_service_code";
     public const string StoreName = "store_name";
     public const string AuthorizedAppId = "authorized_app_id";
+    public const string UserName = "username";
+    public const string Password = "password";
+    public const string CustomerNumber = "customer_number";
 }
 
 /// <summary>

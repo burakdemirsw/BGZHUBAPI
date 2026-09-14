@@ -7,6 +7,7 @@ namespace Application.DTOs.Marketplace;
 /// </summary>
 public sealed record TrendyolOrderQuery(
     string? OrderNumber = null,
+    string? PackageNumber = null,
     string? Status = null,
     DateTime? StartDate = null,
     DateTime? EndDate = null,

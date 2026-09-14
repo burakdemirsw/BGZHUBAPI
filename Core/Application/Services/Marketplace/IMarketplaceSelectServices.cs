@@ -21,7 +21,25 @@ public interface IMarketplaceCredentialProvider
 /// </summary>
 public interface ITrendyolService
 {
+    /// <summary>
+    /// Trendyol siparişlerini filtre parametreleriyle çeker.
+    /// </summary>
     Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol siparişlerini tarih aralığına göre çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int page = 0, int size = 50, string? status = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da sipariş numarasına göre sipariş çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da paket numarasına göre sipariş/paket çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetOrderByPackageNumberAsync(Guid companyId, string packageNumber, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -43,7 +61,29 @@ public interface IIkasService
 /// <summary>
 /// Hepsiburada okuma (select) operasyonları.
 /// </summary>
-public interface IHepsiburadaSelectService
+public interface IHepsiburadaService
 {
     Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, HepsiburadaOrderQuery query, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// MNG Kargo okuma (select) operasyonları.
+/// </summary>
+public interface IMngCargoService
+{
+    /// <summary>
+    /// MNG Kargo gönderi durumunu shipmentId ile çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetPackageStatusAsync(Guid companyId, MngPackageStatusQuery query, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Hepsijet Kargo okuma (select) operasyonları.
+/// </summary>
+public interface IHepsijetCargoService
+{
+    /// <summary>
+    /// Hepsijet gönderi takip bilgisini barkod ile çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, HepsijetTrackingQuery query, CancellationToken cancellationToken = default);
 }

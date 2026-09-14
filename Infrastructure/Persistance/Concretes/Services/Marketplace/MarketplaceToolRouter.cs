@@ -18,6 +18,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string TicimaxGetOrdersTool = "ticimax_get_orders";
     private const string IkasGetOrdersTool = "ikas_get_orders";
     private const string HepsiburadaGetOrdersTool = "hepsiburada_get_orders";
+    private const string MngGetPackageStatusTool = "mng_get_package_status";
+    private const string HepsijetGetTrackingTool = "hepsijet_get_tracking";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -27,18 +29,24 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly ITrendyolService _trendyolService;
     private readonly ITicimaxService _ticimaxService;
     private readonly IIkasService _ikasService;
-    private readonly IHepsiburadaSelectService _hepsiburadaSelectService;
+    private readonly IHepsiburadaService _hepsiburadaService;
+    private readonly IMngCargoService _mngCargoService;
+    private readonly IHepsijetCargoService _hepsijetCargoService;
 
     public MarketplaceToolRouter(
         ITrendyolService trendyolService,
         ITicimaxService ticimaxService,
         IIkasService ikasService,
-        IHepsiburadaSelectService hepsiburadaSelectService)
+        IHepsiburadaService hepsiburadaService,
+        IMngCargoService mngCargoService,
+        IHepsijetCargoService hepsijetCargoService)
     {
         _trendyolService = trendyolService;
         _ticimaxService = ticimaxService;
         _ikasService = ikasService;
-        _hepsiburadaSelectService = hepsiburadaSelectService;
+        _hepsiburadaService = hepsiburadaService;
+        _mngCargoService = mngCargoService;
+        _hepsijetCargoService = hepsijetCargoService;
     }
 
     public IReadOnlyList<OpenAiTool> GetTools(string providerCode)
@@ -52,6 +60,12 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             MarketplaceProviders.Ticimax => [BuildTicimaxOrdersTool()],
             MarketplaceProviders.Ikas => [BuildIkasOrdersTool()],
             MarketplaceProviders.Hepsiburada => [BuildHepsiburadaOrdersTool()],
+            MarketplaceProviders.MngCargo => [BuildMngPackageStatusTool()],
+            MarketplaceProviders.HepsijetCargo => [BuildHepsijetTrackingTool()],
+            "mng" => [BuildMngPackageStatusTool()],
+            "mng_kargo" => [BuildMngPackageStatusTool()],
+            "hepsijet" => [BuildHepsijetTrackingTool()],
+            "hepsijet_kargo" => [BuildHepsijetTrackingTool()],
             _ => []
         };
     }
@@ -61,7 +75,9 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         return toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TicimaxGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase);
+            || toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<MarketplaceToolResult> ExecuteToolAsync(
@@ -96,7 +112,19 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<HepsiburadaOrderQuery>(payload) ?? new HepsiburadaOrderQuery();
-            return await _hepsiburadaSelectService.GetOrdersAsync(companyId, query, cancellationToken);
+            return await _hepsiburadaService.GetOrdersAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<MngPackageStatusQuery>(payload) ?? new MngPackageStatusQuery();
+            return await _mngCargoService.GetPackageStatusAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<HepsijetTrackingQuery>(payload) ?? new HepsijetTrackingQuery();
+            return await _hepsijetCargoService.GetTrackingAsync(companyId, query, cancellationToken);
         }
 
         return MarketplaceToolResult.Fail("unknown", toolName, "Marketplace tool bulunamadı.");
@@ -126,6 +154,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
                     ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
+                    ["packageNumber"] = new() { Type = "string", Description = "Paket numarası (opsiyonel). Doluysa paket bazlı sorgu yapılır." },
                     ["status"] = new() { Type = "string", Description = "Sipariş durumu (opsiyonel)." },
                     ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
                     ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
@@ -194,6 +223,40 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["offset"] = new() { Type = "integer", Description = "Ofset. Varsayılan 0." },
                     ["limit"] = new() { Type = "integer", Description = "Limit. Varsayılan 50." }
                 }
+            }
+        };
+
+    private static OpenAiTool BuildMngPackageStatusTool()
+        => new()
+        {
+            Type = "function",
+            Name = MngGetPackageStatusTool,
+            Description = "MNG Kargo gönderi durumunu çeker. Gerekli ayarlar: api_key, api_secret, customer_number, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["shipmentId"] = new() { Type = "string", Description = "MNG shipmentId değeri (zorunlu)." }
+                },
+                Required = ["shipmentId"]
+            }
+        };
+
+    private static OpenAiTool BuildHepsijetTrackingTool()
+        => new()
+        {
+            Type = "function",
+            Name = HepsijetGetTrackingTool,
+            Description = "Hepsijet gönderi takip bilgisini barkod ile çeker. Gerekli ayarlar: username, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["barcode"] = new() { Type = "string", Description = "Takip sorgusunda kullanılacak gönderi barkodu (zorunlu)." }
+                },
+                Required = ["barcode"]
             }
         };
 }
