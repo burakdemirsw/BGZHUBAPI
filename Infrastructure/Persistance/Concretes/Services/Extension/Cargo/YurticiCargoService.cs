@@ -8,7 +8,7 @@ using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Marketplace;
+namespace Persistance.Concretes.Services.Extensions;
 
 /// <summary>
 /// Yurtiçi Kargo için GET odaklı okuma operasyonları.
