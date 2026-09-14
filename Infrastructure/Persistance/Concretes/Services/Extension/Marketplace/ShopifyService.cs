@@ -93,7 +93,7 @@ public class ShopifyService : IShopifyService
         if (!normalizedShop.Contains('.', StringComparison.Ordinal))
             normalizedShop = $"{normalizedShop}.myshopify.com";
 
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient("extension-http-logger");
         client.BaseAddress = new Uri($"https://{normalizedShop}/admin/api/{normalizedVersion}/graphql.json");
         client.DefaultRequestHeaders.Add("X-Shopify-Access-Token", accessToken.Trim());
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

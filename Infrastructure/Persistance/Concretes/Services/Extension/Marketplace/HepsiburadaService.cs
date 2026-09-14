@@ -49,7 +49,7 @@ public class HepsiburadaService : IHepsiburadaService
             var apiKey = credentials.Require("api_key");
             var userAgent = credentials.Require("user_agent");
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{sellerId}:{apiKey}"));
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
             client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);

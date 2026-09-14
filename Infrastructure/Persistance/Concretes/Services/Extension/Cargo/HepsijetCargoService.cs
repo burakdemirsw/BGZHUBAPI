@@ -53,7 +53,7 @@ public class HepsijetCargoService : IHepsijetCargoService
             if (string.IsNullOrWhiteSpace(token))
                 return MarketplaceToolResult.Fail(ProviderCode, ToolName, "Hepsijet token alınamadı.");
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             client.DefaultRequestHeaders.Add("X-Auth-Token", token);
 
@@ -87,7 +87,7 @@ public class HepsijetCargoService : IHepsijetCargoService
     {
         var authToken = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{password}"));
 
-        using var client = _httpClientFactory.CreateClient();
+        using var client = _httpClientFactory.CreateClient("extension-http-logger");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authToken);
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 

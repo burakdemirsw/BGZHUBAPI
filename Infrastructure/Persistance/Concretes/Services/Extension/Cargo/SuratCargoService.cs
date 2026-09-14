@@ -59,7 +59,7 @@ public class SuratCargoService : ISuratCargoService
 
             var requestUrl = $"{BaseUrl}?CariKodu={Uri.EscapeDataString(userName)}&Sifre={Uri.EscapeDataString(password)}&WebSiparisKodu={Uri.EscapeDataString(query.ReferenceId.Trim())}";
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             using var response = await client.GetAsync(requestUrl, cancellationToken);
             var content = await response.Content.ReadAsStringAsync(cancellationToken);
 

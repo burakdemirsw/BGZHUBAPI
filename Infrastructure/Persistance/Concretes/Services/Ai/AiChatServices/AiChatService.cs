@@ -910,6 +910,10 @@ public class AiChatService : IAiChatService
                     success = true,
                     toolName = execution.ToolName,
                     rowCount = execution.RowCount,
+                    previewType = "none",
+                    previewRowCount = (int?)null,
+                    omittedRowCount = (int?)null,
+                    isPreviewTruncated = false,
                     preview = (object?)null
                 });
             }
@@ -918,22 +922,28 @@ public class AiChatService : IAiChatService
             {
                 using var document = JsonDocument.Parse(execution.ResponseJson);
                 var preview = BuildToolPreview(document.RootElement);
-                var previewItemCount = preview.Value is List<object?> list ? list.Count : (int?)null;
+                var previewItemCount = TryResolvePreviewItemCount(preview.Value);
                 int? omittedRowCount = execution.RowCount.HasValue && previewItemCount.HasValue
                     ? Math.Max(execution.RowCount.Value - previewItemCount.Value, 0)
                     : null;
+                var previewType = ResolvePreviewType(document.RootElement.ValueKind);
 
                 return JsonSerializer.Serialize(new
                 {
                     success = true,
                     toolName = execution.ToolName,
                     rowCount = execution.RowCount,
+                    previewType,
+                    previewRowCount = previewItemCount,
+                    omittedRowCount,
+                    isPreviewTruncated = preview.IsTruncated,
                     preview = preview.Value
                 });
             }
             catch (JsonException)
             {
-                var fallbackText = execution.ResponseJson.Length > MaxToolPreviewStringLengthForModel
+                var isPreviewTruncated = execution.ResponseJson.Length > MaxToolPreviewStringLengthForModel;
+                var fallbackText = isPreviewTruncated
                     ? execution.ResponseJson[..MaxToolPreviewStringLengthForModel] + "..."
                     : execution.ResponseJson;
 
@@ -942,6 +952,10 @@ public class AiChatService : IAiChatService
                     success = true,
                     toolName = execution.ToolName,
                     rowCount = execution.RowCount,
+                    previewType = "text",
+                    previewRowCount = (int?)null,
+                    omittedRowCount = (int?)null,
+                    isPreviewTruncated,
                     previewText = fallbackText
                 });
             }
@@ -953,6 +967,23 @@ public class AiChatService : IAiChatService
             toolName = execution.ToolName,
             error = execution.Error ?? "Tool execution failed."
         });
+    }
+
+    private static int? TryResolvePreviewItemCount(object? previewValue)
+        => previewValue is List<object?> list ? list.Count : null;
+
+    private static string ResolvePreviewType(JsonValueKind valueKind)
+    {
+        return valueKind switch
+        {
+            JsonValueKind.Array => "array",
+            JsonValueKind.Object => "object",
+            JsonValueKind.String => "string",
+            JsonValueKind.Number => "number",
+            JsonValueKind.True or JsonValueKind.False => "boolean",
+            JsonValueKind.Null => "null",
+            _ => "unknown"
+        };
     }
 
     private static (object? Value, bool IsTruncated) BuildToolPreview(JsonElement element)
@@ -1507,7 +1538,7 @@ public class AiChatService : IAiChatService
 
     private static string AppendToolResultCompressionGuidance(string? instructions, IReadOnlyDictionary<string, string>? instructionGuidanceMap = null)
     {
-        const string defaultCompressionGuidance = "Nebim tool outputs can be truncated for model input safety. When a tool response contains rowCount, previewRowCount or omittedRowCount metadata, clearly state that only a preview is shown and rely on the structured table or Excel export for the full dataset.";
+        const string defaultCompressionGuidance = "Tool outputs can be truncated for model input safety. When a tool response contains rowCount, previewRowCount or omittedRowCount metadata, clearly state that only a preview is shown. If previewType is array, rely on structured table or Excel export for the full dataset; if previewType is object/scalar/text, summarize the single payload directly instead of forcing list/table wording.";
         var compressionGuidance = TryResolveInstructionGuidance(instructionGuidanceMap, ToolResultCompressionGuidanceProp) ?? defaultCompressionGuidance;
 
         return string.IsNullOrWhiteSpace(instructions)

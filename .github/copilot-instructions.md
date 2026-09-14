@@ -4,9 +4,7 @@
 - Proje mimari kurallarına (Onion Architecture, Clean Code, DI, Auth yapısı, Middleware/hata yakalama) aykırı kod veya komut yazılırsa kullanıcıyı uyar. Instructions dosyasındaki kurallara kesinlikle uyulmalı.
 - Detaylı mimari kurallar, katman sorumlulukları, auth akışı, middleware yapısı ve kodlama standartları için `.github/instructions/project-overview.instructions.md` dosyasına başvur.
 - Projede nebim dışındaki extension tool tanımları veritabanından yönetilmeyecek; diğer tool'lar kod içinde hardcoded olarak tanımlanmalı.
-
-## DTO Kuralları
-- Kullanıcı, marketplace entegrasyonlarında DTO'ların tek dosyada birleştirilmesini istemiyor; provider bazlı ayrı DTO dosyaları tercih ediyor.
+- Extension tool yanıtları her zaman liste şeklinde olmayabilir; uygulama, liste olmayan veya tek nesne yüklerini düzgün bir şekilde ele almalıdır.
 
 ## HTTP Method Kuralları
 - **KESİNLİKLE HttpPut veya HttpDelete kullanılmamalı!**
@@ -25,7 +23,7 @@
 ## Yüksek Ölçeklenebilirlik Kuralları (10,000+ Eşzamanlı Kullanıcı)
 - **Async/Await:** Her zaman `async/await` pattern kullanılmalı, `sync-over-async` kesinlikle yapılmamalı (`.Result`, `.Wait()` kullanılmamalı)
 - **DbContext Lifetime:** DbContext **Scoped** olmalı, asla Singleton olmamalı
-- **Lock Kullanımı:** `lock` statement kullanımından kaçınılmalı, gerekirse `SemaphoreSlim` tercih edilmeli
+- **Lock Kullanımı:** `lock` statement kullanımından kaçınılmalı, gerekirse `SemaphoreSlim` tercih edilmelidir
 - **Connection Pooling:** SQL connection pooling aktif olmalı, connection string'de `Max Pool Size` ayarlanmalı
 - **Response Compression:** Gzip/Brotli compression middleware aktif olmalı
 - **Rate Limiting:** Rate limiting middleware uygulanmalı (IP bazlı, kullanıcı bazlı)

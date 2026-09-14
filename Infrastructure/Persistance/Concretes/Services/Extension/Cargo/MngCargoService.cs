@@ -54,7 +54,7 @@ public class MngCargoService : IMngCargoService
             if (string.IsNullOrWhiteSpace(token))
                 return MarketplaceToolResult.Fail(ProviderCode, ToolName, "MNG token alınamadı.");
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             client.DefaultRequestHeaders.Add("X-IBM-Client-Id", apiKey.Trim());
             client.DefaultRequestHeaders.Add("X-IBM-Client-Secret", apiSecret);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -77,7 +77,7 @@ public class MngCargoService : IMngCargoService
 
     private async Task<string?> CreateTokenAsync(string apiKey, string apiSecret, string customerNumber, string password, CancellationToken cancellationToken)
     {
-        using var client = _httpClientFactory.CreateClient();
+        using var client = _httpClientFactory.CreateClient("extension-http-logger");
         client.DefaultRequestHeaders.Add("X-IBM-Client-Id", apiKey.Trim());
         client.DefaultRequestHeaders.Add("X-IBM-Client-Secret", apiSecret);
 

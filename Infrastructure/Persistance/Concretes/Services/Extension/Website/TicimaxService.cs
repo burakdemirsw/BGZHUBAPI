@@ -78,7 +78,7 @@ public class TicimaxService : ITicimaxService
             var siteUrl = credentials.Require("siteurl");
             var webServiceCode = credentials.Require("web_service_code");
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             var endpoint = BuildEndpoint(siteUrl, "SiparisServis.svc");
             var soapBody = BuildSetOrderStatusEnvelope(webServiceCode, query);
 

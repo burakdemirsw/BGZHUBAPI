@@ -138,7 +138,7 @@ public class TrendyolService : ITrendyolService
         var apiSecret = credentials.Require("api_secret");
         var sellerId = credentials.Require("seller_id");
 
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient("extension-http-logger");
         var authorizationHeader = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{apiKey}:{apiSecret}"));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authorizationHeader);
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"{sellerId}-SelfIntegration");

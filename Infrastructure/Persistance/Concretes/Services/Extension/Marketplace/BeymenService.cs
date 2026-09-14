@@ -54,7 +54,7 @@ public class BeymenService : IBeymenService
             var clientSecret = credentials.Require("api_secret");
             var baseUrl = credentials.Get("siteurl");
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
 

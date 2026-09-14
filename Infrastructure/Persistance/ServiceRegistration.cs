@@ -58,6 +58,10 @@ namespace Persistance
             services.AddMemoryCache();
             services.AddSingleton<ILocationCacheService, LocationCacheService>();
 
+            services.AddScoped<IExtensionRequestLogContextAccessor, ExtensionRequestLogContextAccessor>();
+            services.AddTransient<ExtensionHttpRequestLoggingHandler>();
+            services.AddHttpClient("extension-http-logger")
+                .AddHttpMessageHandler<ExtensionHttpRequestLoggingHandler>();
             services.AddHttpClient();
             services.AddScoped<IAwsS3SettingRepository, AwsS3SettingRepository>();
             services.AddScoped<IMailSettingRepository, MailSettingRepository>();
@@ -175,6 +179,7 @@ namespace Persistance
             services.AddScoped<IYurticiCargoService, YurticiCargoService>();
             services.AddScoped<IArasCargoService, ArasCargoService>();
             services.AddScoped<ISuratCargoService, SuratCargoService>();
+            services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
 
             services.AddScoped<IDashboardService, DashboardService>();

@@ -119,7 +119,7 @@ public class IkasService : IIkasService
 
             tokenRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             using var tokenResponse = await client.SendAsync(tokenRequest, cancellationToken);
             var tokenContent = await tokenResponse.Content.ReadAsStringAsync(cancellationToken);
 
@@ -144,7 +144,7 @@ public class IkasService : IIkasService
     private HttpClient CreateGraphQlClient(string apiVersion, string accessToken)
     {
         var normalizedVersion = string.IsNullOrWhiteSpace(apiVersion) ? DefaultApiVersion : apiVersion.Trim().Trim('/');
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient("extension-http-logger");
         client.BaseAddress = new Uri($"https://api.myikas.com/api/{normalizedVersion}/admin/graphql");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

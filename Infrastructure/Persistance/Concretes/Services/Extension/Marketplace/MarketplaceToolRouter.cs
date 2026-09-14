@@ -80,6 +80,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly IYurticiCargoService _yurticiCargoService;
     private readonly IArasCargoService _arasCargoService;
     private readonly ISuratCargoService _suratCargoService;
+    private readonly IExtensionRequestLogContextAccessor _extensionRequestLogContextAccessor;
 
     public MarketplaceToolRouter(
         ITrendyolService trendyolService,
@@ -94,7 +95,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         IHepsijetCargoService hepsijetCargoService,
         IYurticiCargoService yurticiCargoService,
         IArasCargoService arasCargoService,
-        ISuratCargoService suratCargoService)
+        ISuratCargoService suratCargoService,
+        IExtensionRequestLogContextAccessor extensionRequestLogContextAccessor)
     {
         _trendyolService = trendyolService;
         _beymenService = beymenService;
@@ -109,6 +111,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         _yurticiCargoService = yurticiCargoService;
         _arasCargoService = arasCargoService;
         _suratCargoService = suratCargoService;
+        _extensionRequestLogContextAccessor = extensionRequestLogContextAccessor;
     }
 
     public IReadOnlyList<OpenAiTool> GetTools(string providerCode)
@@ -210,6 +213,73 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (string.IsNullOrWhiteSpace(toolName))
             return MarketplaceToolResult.Fail("unknown", string.Empty, "Tool adı zorunludur.");
 
+        var providerCode = ResolveProviderCodeByToolName(toolName);
+        _extensionRequestLogContextAccessor.Set(companyId, providerCode, toolName);
+        try
+        {
+            return await ExecuteToolCoreAsync(companyId, toolName, argumentsJson, cancellationToken);
+        }
+        finally
+        {
+            _extensionRequestLogContextAccessor.Clear();
+        }
+    }
+
+    private static string ResolveProviderCodeByToolName(string toolName)
+    {
+        if (toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetOrdersByDateTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase))
+            return "trendyol";
+
+        if (toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+            return "beymen";
+
+        if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+            return "boyner";
+
+        if (toolName.Equals(TicimaxGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetOrderTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxUpdateOrderStatusTool, StringComparison.OrdinalIgnoreCase))
+            return "ticimax";
+
+        if (toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+            return "ideasoft";
+
+        if (toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+            return "ikas";
+
+        if (toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+            return "shopify";
+
+        if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+            return "hepsiburada";
+
+        if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
+            return "mngcargo";
+
+        if (toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase))
+            return "hepsijetcargo";
+
+        if (toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase))
+            return "yurticicargo";
+
+        if (toolName.Equals(ArasGetTrackingTool, StringComparison.OrdinalIgnoreCase))
+            return "arascargo";
+
+        if (toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase))
+            return "suratcargo";
+
+        return "unknown";
+    }
+
+    private async Task<MarketplaceToolResult> ExecuteToolCoreAsync(
+        Guid companyId,
+        string toolName,
+        string argumentsJson,
+        CancellationToken cancellationToken)
+    {
         var payload = string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson;
 
         if (toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase))

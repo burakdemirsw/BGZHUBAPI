@@ -64,7 +64,7 @@ public class BoynerService : IBoynerService
             var baseUrl = credentials.Get("base_url") ?? credentials.Get("siteurl") ?? DefaultBaseUrl;
             var userAgent = credentials.Get("user_agent") ?? $"{sellerId} - SelfIntegration";
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
             client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);

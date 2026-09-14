@@ -101,6 +101,9 @@ namespace Persistance.Context
         // AI Request Logs
         public DbSet<AiRequestLog> AiRequestLogs { get; set; }
 
+        // Extension Request Logs
+        public DbSet<ExtensionRequestLog> ExtensionRequestLogs { get; set; }
+
         // Feed Sync Jobs
 
         // Register Invitations
@@ -1862,6 +1865,56 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.IsSuccess)
                     .HasDatabaseName("idx_AiRequestLogs_IsSuccess");
+            });
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // EXTENSION REQUEST LOG CONFIGURATION
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<ExtensionRequestLog>(entity =>
+            {
+                entity.ToTable("ExtensionRequestLogs");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ProviderCode).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.IsSuccess).IsRequired();
+                entity.Property(e => e.ErrorMessage).HasMaxLength(1000);
+                entity.Property(e => e.RowCount).HasColumnName("ResultCount");
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.User)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Conversation)
+                    .WithMany()
+                    .HasForeignKey(e => e.ConversationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("idx_ExtensionRequestLogs_CompanyId");
+
+                entity.HasIndex(e => e.ConversationId)
+                    .HasDatabaseName("idx_ExtensionRequestLogs_ConversationId");
+
+                entity.HasIndex(e => new { e.ProviderCode, e.ToolName })
+                    .HasDatabaseName("idx_ExtensionRequestLogs_Provider_Tool");
+
+                entity.HasIndex(e => e.CreatedDate)
+                    .IsDescending()
+                    .HasDatabaseName("idx_ExtensionRequestLogs_CreatedDate");
+
+                entity.HasIndex(e => e.IsSuccess)
+                    .HasDatabaseName("idx_ExtensionRequestLogs_IsSuccess");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

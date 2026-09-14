@@ -55,7 +55,7 @@ public class IdeasoftService : IIdeasoftService
             if (string.IsNullOrWhiteSpace(accessToken))
                 return MarketplaceToolResult.Fail(ProviderCode, ToolName, "access_token ayarı tanımlı değil.");
 
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient("extension-http-logger");
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken.Trim());
             client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
