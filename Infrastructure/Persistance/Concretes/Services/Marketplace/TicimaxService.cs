@@ -13,17 +13,17 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Ticimax için temel select (okuma) operasyonları.
 /// </summary>
-public class TicimaxSelectService : ITicimaxSelectService
+public class TicimaxService : ITicimaxService
 {
     private const string ProviderCode = MarketplaceProviders.Ticimax;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
-    private readonly ILogger<TicimaxSelectService> _logger;
+    private readonly ILogger<TicimaxService> _logger;
 
-    public TicimaxSelectService(
+    public TicimaxService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        ILogger<TicimaxSelectService> logger)
+        ILogger<TicimaxService> logger)
     {
         _httpClientFactory = httpClientFactory;
         _credentialProvider = credentialProvider;

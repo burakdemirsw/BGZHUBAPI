@@ -161,10 +161,10 @@ namespace Persistance
             services.AddScoped<ICompanyExtensionSettingRepository, CompanyExtensionSettingRepository>();
 
             services.AddScoped<IMarketplaceCredentialProvider, MarketplaceCredentialProvider>();
-            services.AddScoped<ITrendyolQueryService, TrendyolQueryService>();
-            services.AddScoped<ITicimaxQueryService, TicimaxQueryService>();
-            services.AddScoped<IIkasQueryService, IkasQueryService>();
-            services.AddScoped<IHepsiburadaQueryService, HepsiburadaQueryService>();
+            services.AddScoped<ITrendyolService, TrendyolService>();
+            services.AddScoped<ITicimaxService, TicimaxService>();
+            services.AddScoped<IIkasService, IkasService>();
+            services.AddScoped<IHepsiburadaSelectService, HepsiburadaSelectService>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
 
             services.AddScoped<IDashboardService, DashboardService>();

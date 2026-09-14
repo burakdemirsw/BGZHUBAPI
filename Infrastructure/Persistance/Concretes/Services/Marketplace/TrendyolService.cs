@@ -15,17 +15,17 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Trendyol için temel select (okuma) operasyonları.
 /// </summary>
-public class TrendyolSelectService : ITrendyolSelectService
+public class TrendyolService : ITrendyolService
 {
     private const string ProviderCode = MarketplaceProviders.Trendyol;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
-    private readonly ILogger<TrendyolSelectService> _logger;
+    private readonly ILogger<TrendyolService> _logger;
 
-    public TrendyolSelectService(
+    public TrendyolService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        ILogger<TrendyolSelectService> logger)
+        ILogger<TrendyolService> logger)
     {
         _httpClientFactory = httpClientFactory;
         _credentialProvider = credentialProvider;

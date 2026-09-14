@@ -19,7 +19,7 @@ public interface IMarketplaceCredentialProvider
 /// <summary>
 /// Trendyol okuma (select) operasyonları.
 /// </summary>
-public interface ITrendyolSelectService
+public interface ITrendyolService
 {
     Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken = default);
 }
@@ -27,7 +27,7 @@ public interface ITrendyolSelectService
 /// <summary>
 /// Ticimax okuma (select) operasyonları.
 /// </summary>
-public interface ITicimaxSelectService
+public interface ITicimaxService
 {
     Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default);
 }
@@ -35,7 +35,7 @@ public interface ITicimaxSelectService
 /// <summary>
 /// İkas okuma (select) operasyonları.
 /// </summary>
-public interface IIkasSelectService
+public interface IIkasService
 {
     Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, IkasOrderQuery query, CancellationToken cancellationToken = default);
 }

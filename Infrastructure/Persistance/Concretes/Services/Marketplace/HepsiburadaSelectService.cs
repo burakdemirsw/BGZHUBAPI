@@ -15,17 +15,17 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Hepsiburada için temel select (okuma) operasyonları.
 /// </summary>
-public class HepsiburadaQueryService : IHepsiburadaQueryService
+public class HepsiburadaSelectService : IHepsiburadaSelectService
 {
     private const string ProviderCode = MarketplaceProviders.Hepsiburada;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
-    private readonly ILogger<HepsiburadaQueryService> _logger;
+    private readonly ILogger<HepsiburadaSelectService> _logger;
 
-    public HepsiburadaQueryService(
+    public HepsiburadaSelectService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        ILogger<HepsiburadaQueryService> logger)
+        ILogger<HepsiburadaSelectService> logger)
     {
         _httpClientFactory = httpClientFactory;
         _credentialProvider = credentialProvider;

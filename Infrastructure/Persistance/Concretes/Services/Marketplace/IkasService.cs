@@ -13,17 +13,17 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// İkas için temel select (okuma) operasyonları.
 /// </summary>
-public class IkasQueryService : IIkasQueryService
+public class IkasService : IIkasService
 {
     private const string ProviderCode = MarketplaceProviders.Ikas;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
-    private readonly ILogger<IkasQueryService> _logger;
+    private readonly ILogger<IkasService> _logger;
 
-    public IkasQueryService(
+    public IkasService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        ILogger<IkasQueryService> logger)
+        ILogger<IkasService> logger)
     {
         _httpClientFactory = httpClientFactory;
         _credentialProvider = credentialProvider;

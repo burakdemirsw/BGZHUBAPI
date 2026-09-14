@@ -24,21 +24,21 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         PropertyNameCaseInsensitive = true
     };
 
-    private readonly ITrendyolQueryService _trendyolQueryService;
-    private readonly ITicimaxQueryService _ticimaxQueryService;
-    private readonly IIkasQueryService _ikasQueryService;
-    private readonly IHepsiburadaQueryService _hepsiburadaQueryService;
+    private readonly ITrendyolService _trendyolService;
+    private readonly ITicimaxService _ticimaxService;
+    private readonly IIkasService _ikasService;
+    private readonly IHepsiburadaSelectService _hepsiburadaSelectService;
 
     public MarketplaceToolRouter(
-        ITrendyolQueryService trendyolQueryService,
-        ITicimaxQueryService ticimaxQueryService,
-        IIkasQueryService ikasQueryService,
-        IHepsiburadaQueryService hepsiburadaQueryService)
+        ITrendyolService trendyolService,
+        ITicimaxService ticimaxService,
+        IIkasService ikasService,
+        IHepsiburadaSelectService hepsiburadaSelectService)
     {
-        _trendyolQueryService = trendyolQueryService;
-        _ticimaxQueryService = ticimaxQueryService;
-        _ikasQueryService = ikasQueryService;
-        _hepsiburadaQueryService = hepsiburadaQueryService;
+        _trendyolService = trendyolService;
+        _ticimaxService = ticimaxService;
+        _ikasService = ikasService;
+        _hepsiburadaSelectService = hepsiburadaSelectService;
     }
 
     public IReadOnlyList<OpenAiTool> GetTools(string providerCode)
@@ -78,25 +78,25 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
-            return await _trendyolQueryService.GetOrdersAsync(companyId, query, cancellationToken);
+            return await _trendyolService.GetOrdersAsync(companyId, query, cancellationToken);
         }
 
         if (toolName.Equals(TicimaxGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TicimaxOrderQuery>(payload) ?? new TicimaxOrderQuery();
-            return await _ticimaxQueryService.GetOrdersAsync(companyId, query, cancellationToken);
+            return await _ticimaxService.GetOrdersAsync(companyId, query, cancellationToken);
         }
 
         if (toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<IkasOrderQuery>(payload) ?? new IkasOrderQuery();
-            return await _ikasQueryService.GetOrdersAsync(companyId, query, cancellationToken);
+            return await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
         }
 
         if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<HepsiburadaOrderQuery>(payload) ?? new HepsiburadaOrderQuery();
-            return await _hepsiburadaQueryService.GetOrdersAsync(companyId, query, cancellationToken);
+            return await _hepsiburadaSelectService.GetOrdersAsync(companyId, query, cancellationToken);
         }
 
         return MarketplaceToolResult.Fail("unknown", toolName, "Marketplace tool bulunamadı.");
