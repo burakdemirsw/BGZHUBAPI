@@ -167,6 +167,7 @@ namespace Persistance.Concretes.Services
                 CompanyId = request.CompanyId,
                 UserId = request.UserId,
                 AiAssistantId = request.AiAssistantId,
+                ExtensionId = request.ExtensionId,
                 AiKnowledgeTypeId = request.AiKnowledgeTypeId,
                 Prop = request.Prop,
                 Value = request.Value,
@@ -195,6 +196,7 @@ namespace Persistance.Concretes.Services
             knowledge.CompanyId = request.CompanyId;
             knowledge.UserId = request.UserId;
             knowledge.AiAssistantId = request.AiAssistantId;
+            knowledge.ExtensionId = request.ExtensionId;
             knowledge.AiKnowledgeTypeId = request.AiKnowledgeTypeId;
             knowledge.Prop = request.Prop;
             knowledge.Value = request.Value;
@@ -262,6 +264,7 @@ namespace Persistance.Concretes.Services
                 entity.CompanyId,
                 entity.UserId,
                 entity.AiAssistantId,
+                entity.ExtensionId,
                 entity.AiKnowledgeTypeId,
                 entity.KnowledgeType?.Type,
                 entity.Prop,

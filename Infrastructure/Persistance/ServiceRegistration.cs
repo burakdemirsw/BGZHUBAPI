@@ -152,6 +152,11 @@ namespace Persistance
             services.AddScoped<ICompanyService, CompanyService>();
             services.AddScoped<ICompanySettingRepository, CompanySettingRepository>();
             services.AddScoped<ICompanySettingService, CompanySettingService>();
+            services.AddScoped<ICompanyExtensionService, CompanyExtensionService>();
+            services.AddScoped<IExtensionDefinitionRepository, ExtensionDefinitionRepository>();
+            services.AddScoped<IExtensionSettingDefinitionRepository, ExtensionSettingDefinitionRepository>();
+            services.AddScoped<ICompanyExtensionRepository, CompanyExtensionRepository>();
+            services.AddScoped<ICompanyExtensionSettingRepository, CompanyExtensionSettingRepository>();
 
             services.AddScoped<IDashboardService, DashboardService>();
 

@@ -84,7 +84,11 @@ namespace Persistance.Context
         // User Types
         public DbSet<UserType> UserTypes { get; set; }
 
-        // Integration Customers
+        // Extension Management
+        public DbSet<ExtensionDefinition> ExtensionDefinitions { get; set; }
+        public DbSet<ExtensionSettingDefinition> ExtensionSettingDefinitions { get; set; }
+        public DbSet<CompanyExtension> CompanyExtensions { get; set; }
+        public DbSet<CompanyExtensionSetting> CompanyExtensionSettings { get; set; }
 
         // Subscription Management
         public DbSet<Plan> Plans { get; set; }
@@ -528,6 +532,7 @@ namespace Persistance.Context
                 entity.Property(a => a.UserId).IsRequired();
                 entity.Property(a => a.CompanyId).IsRequired();
                 entity.Property(a => a.Name).IsRequired().HasMaxLength(191);
+                entity.Property(a => a.Order).IsRequired().HasDefaultValue(0);
                 entity.Property(a => a.AiProviderId).IsRequired();
                 entity.Property(a => a.IsBlocked).IsRequired();
                 entity.Property(a => a.AiModelId).IsRequired();
@@ -568,6 +573,7 @@ namespace Persistance.Context
                 entity.Property(k => k.CompanyId).IsRequired();
                 entity.Property(k => k.UserId).IsRequired();
                 entity.Property(k => k.AiAssistantId).IsRequired();
+                entity.Property(k => k.ExtensionId).IsRequired();
                 entity.Property(k => k.AiKnowledgeTypeId);
                 entity.Property(k => k.Prop).IsRequired();
                 entity.Property(k => k.Value).IsRequired();
@@ -590,6 +596,11 @@ namespace Persistance.Context
                     .HasForeignKey(k => k.AiAssistantId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.HasOne(k => k.Extension)
+                    .WithMany(e => e.AiKnowledges)
+                    .HasForeignKey(k => k.ExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasOne(k => k.KnowledgeType)
                     .WithMany()
                     .HasForeignKey(k => k.AiKnowledgeTypeId)
@@ -600,6 +611,9 @@ namespace Persistance.Context
 
                 entity.HasIndex(k => k.AiAssistantId)
                     .HasDatabaseName("idx_AiKnowledge_AiAssistantId");
+
+                entity.HasIndex(k => k.ExtensionId)
+                    .HasDatabaseName("idx_AiKnowledge_ExtensionId");
 
                 entity.HasIndex(k => k.AiKnowledgeTypeId)
                     .HasDatabaseName("idx_AiKnowledge_AiKnowledgeTypeId");
@@ -628,6 +642,7 @@ namespace Persistance.Context
                 entity.HasKey(m => m.Id);
 
                 entity.Property(m => m.AiProviderId).IsRequired();
+                entity.Property(m => m.PriorityOrder).IsRequired().HasDefaultValue(0);
                 entity.Property(m => m.Name).IsRequired().HasMaxLength(100);
                 entity.Property(m => m.ModelCode).IsRequired().HasMaxLength(64);
                 entity.Property(m => m.InputTokenLimit);
@@ -640,6 +655,8 @@ namespace Persistance.Context
                 entity.Property(m => m.UpdatedDate).IsRequired();
 
                 entity.HasIndex(m => m.ModelCode).IsUnique().HasDatabaseName("UQ_AiModels_ModelCode");
+                entity.HasIndex(m => new { m.AiProviderId, m.PriorityOrder })
+                    .HasDatabaseName("IX_AiModels_AiProviderId_PriorityOrder");
 
                 entity.HasOne(m => m.AiProvider)
                     .WithMany(p => p.AiModels)
@@ -666,12 +683,21 @@ namespace Persistance.Context
                 entity.ToTable("AiSettings");
                 entity.HasKey(s => s.Id);
 
+                entity.Property(s => s.AiModelId);
                 entity.Property(s => s.SettingDescription).IsRequired().HasMaxLength(500);
                 entity.Property(s => s.Definition).HasMaxLength(int.MaxValue);
                 entity.Property(s => s.Value).HasMaxLength(50);
                 entity.Property(s => s.IsBlocked).IsRequired();
                 entity.Property(s => s.CreatedDate).IsRequired();
                 entity.Property(s => s.UpdatedDate).IsRequired();
+
+                entity.HasIndex(s => s.AiModelId)
+                    .HasDatabaseName("IX_AiSettings_AiModelId");
+
+                entity.HasOne(s => s.AiModel)
+                    .WithMany(m => m.AiSettings)
+                    .HasForeignKey(s => s.AiModelId)
+                    .OnDelete(DeleteBehavior.SetNull);
             });
 
             // AiProviderSetting configuration
@@ -1143,6 +1169,118 @@ namespace Persistance.Context
                 entity.HasIndex(e => e.CompanyId)
                     .IsUnique()
                     .HasDatabaseName("UQ_CompanySettings_CompanyId");
+            });
+
+            // ======================================================================
+            // COMPANY EXTENSION CONFIGURATION
+            // ======================================================================
+
+            modelBuilder.Entity<ExtensionDefinition>(entity =>
+            {
+                entity.ToTable("ExtensionDefinitions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Category).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.PhotoUrl).HasMaxLength(600);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => e.Code)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ExtensionDefinitions_Code");
+            });
+
+            modelBuilder.Entity<ExtensionSettingDefinition>(entity =>
+            {
+                entity.ToTable("ExtensionSettingDefinitions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ExtensionId).IsRequired();
+                entity.Property(e => e.Key).IsRequired().HasMaxLength(120);
+                entity.Property(e => e.DisplayName).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.InputType).IsRequired().HasMaxLength(40);
+                entity.Property(e => e.IsRequired).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.Placeholder).HasMaxLength(300);
+                entity.Property(e => e.DefaultValue).HasMaxLength(1000);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany(e => e.SettingDefinitions)
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.ExtensionId, e.Key })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ExtensionSettingDefinitions_ExtensionId_Key");
+
+                entity.HasIndex(e => new { e.ExtensionId, e.IsActive, e.SortOrder })
+                    .HasDatabaseName("idx_ExtensionSettingDefinitions_ExtensionId_IsActive_SortOrder");
+            });
+
+            modelBuilder.Entity<CompanyExtension>(entity =>
+            {
+                entity.ToTable("CompanyExtensions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ExtensionId).IsRequired();
+                entity.Property(e => e.IsEnabled).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.Priority).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.CompanyExtensions)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany(e => e.CompanyExtensions)
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyId, e.ExtensionId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CompanyExtensions_CompanyId_ExtensionId");
+
+                entity.HasIndex(e => new { e.CompanyId, e.IsEnabled, e.Priority })
+                    .HasDatabaseName("idx_CompanyExtensions_CompanyId_IsEnabled_Priority");
+            });
+
+            modelBuilder.Entity<CompanyExtensionSetting>(entity =>
+            {
+                entity.ToTable("CompanyExtensionSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ExtensionId).IsRequired();
+                entity.Property(e => e.Key).IsRequired().HasMaxLength(120);
+                entity.Property(e => e.Value).IsRequired().HasMaxLength(4000);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany(c => c.CompanyExtensionSettings)
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyId, e.ExtensionId, e.Key })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CompanyExtensionSettings_CompanyId_ExtensionId_Key");
+
+                entity.HasIndex(e => new { e.CompanyId, e.ExtensionId })
+                    .HasDatabaseName("idx_CompanyExtensionSettings_CompanyId_ExtensionId");
             });
 
             // ==============================================================================

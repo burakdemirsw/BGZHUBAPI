@@ -20,7 +20,8 @@ public interface IOpenAiClientService
         string? instructions,
         List<OpenAiInputItem> input,
         List<OpenAiTool>? tools = null,
-        AiRequestLogContext? logContext = null);
+        AiRequestLogContext? logContext = null,
+        IReadOnlyList<string>? modelCandidates = null);
 
     /// <summary>
     /// Prompt listesi, chat geçmişi ve yeni mesajı OpenAI Responses API formatına dönüştürür.

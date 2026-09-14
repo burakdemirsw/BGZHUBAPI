@@ -1,0 +1,389 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Application.DTOs.Company;
+using Application.Repositories;
+using Application.Services;
+using Domain.Entities;
+using Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Persistance.Concretes.Services
+{
+    public class CompanyExtensionService : ICompanyExtensionService
+    {
+        private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
+        private readonly ICompanyExtensionRepository _companyExtensionRepository;
+        private readonly ICompanyExtensionSettingRepository _companyExtensionSettingRepository;
+        private readonly IExtensionSettingDefinitionRepository _extensionSettingDefinitionRepository;
+        private readonly ICompanyRepository _companyRepository;
+
+        public CompanyExtensionService(
+            IExtensionDefinitionRepository extensionDefinitionRepository,
+            ICompanyExtensionRepository companyExtensionRepository,
+            ICompanyExtensionSettingRepository companyExtensionSettingRepository,
+            IExtensionSettingDefinitionRepository extensionSettingDefinitionRepository,
+            ICompanyRepository companyRepository)
+        {
+            _extensionDefinitionRepository = extensionDefinitionRepository;
+            _companyExtensionRepository = companyExtensionRepository;
+            _companyExtensionSettingRepository = companyExtensionSettingRepository;
+            _extensionSettingDefinitionRepository = extensionSettingDefinitionRepository;
+            _companyRepository = companyRepository;
+        }
+
+        public async Task<List<ExtensionDefinitionResponse>> GetDefinitionsAsync()
+        {
+            var items = await _extensionDefinitionRepository
+                .GetAll(tracking: false)
+                .OrderBy(x => x.Name)
+                .ToListAsync();
+
+            return items.Select(MapToDefinitionResponse).ToList();
+        }
+
+        public async Task<ExtensionDefinitionResponse> CreateDefinitionAsync(CreateExtensionDefinitionRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Code))
+                throw new AppException("EXT_003", "Extension code zorunludur.", 400);
+
+            var normalizedCode = request.Code.Trim().ToLowerInvariant();
+            var exists = await _extensionDefinitionRepository
+                .GetWhere(x => x.Code == normalizedCode, tracking: false)
+                .AnyAsync();
+
+            if (exists)
+                throw AppErrors.ExtensionDefinitionCodeAlreadyExists;
+
+            var entity = new ExtensionDefinition
+            {
+                Id = Guid.NewGuid(),
+                Code = normalizedCode,
+                Name = request.Name,
+                Category = request.Category,
+                PhotoUrl = request.PhotoUrl,
+                IsActive = request.IsActive,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _extensionDefinitionRepository.AddAsync(entity);
+            await _extensionDefinitionRepository.SaveChangesAsync();
+
+            return MapToDefinitionResponse(entity);
+        }
+
+        public async Task UpdateDefinitionAsync(Guid id, UpdateExtensionDefinitionRequest request)
+        {
+            var entity = await _extensionDefinitionRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ExtensionDefinitionNotFound;
+
+            entity.Name = request.Name;
+            entity.Category = request.Category;
+            entity.PhotoUrl = request.PhotoUrl;
+            entity.IsActive = request.IsActive;
+            entity.UpdatedDate = DateTime.Now;
+
+            _extensionDefinitionRepository.Update(entity);
+            await _extensionDefinitionRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteDefinitionAsync(Guid id)
+        {
+            var entity = await _extensionDefinitionRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ExtensionDefinitionNotFound;
+
+            _extensionDefinitionRepository.Remove(entity);
+            await _extensionDefinitionRepository.SaveChangesAsync();
+        }
+
+        public async Task<List<CompanyExtensionResponse>> GetCompanyExtensionsAsync(Guid companyId)
+        {
+            var items = await _companyExtensionRepository
+                .GetWhere(x => x.CompanyId == companyId, tracking: false)
+                .Include(x => x.Extension)
+                .OrderByDescending(x => x.Priority)
+                .ThenBy(x => x.Extension.Name)
+                .ToListAsync();
+
+            return items.Select(MapToCompanyExtensionResponse).ToList();
+        }
+
+        public async Task<CompanyExtensionResponse> CreateCompanyExtensionAsync(CreateCompanyExtensionRequest request)
+        {
+            var companyExists = await _companyRepository
+                .GetWhere(x => x.Id == request.CompanyId, tracking: false)
+                .AnyAsync();
+
+            if (!companyExists)
+                throw AppErrors.CompanyNotFound;
+
+            var extensionExists = await _extensionDefinitionRepository
+                .GetWhere(x => x.Id == request.ExtensionId, tracking: false)
+                .AnyAsync();
+
+            if (!extensionExists)
+                throw AppErrors.ExtensionDefinitionNotFound;
+
+            var exists = await _companyExtensionRepository
+                .GetWhere(x => x.CompanyId == request.CompanyId && x.ExtensionId == request.ExtensionId, tracking: false)
+                .AnyAsync();
+
+            if (exists)
+                throw AppErrors.CompanyExtensionAlreadyExists;
+
+            var entity = new CompanyExtension
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = request.CompanyId,
+                ExtensionId = request.ExtensionId,
+                IsEnabled = request.IsEnabled,
+                Priority = request.Priority,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _companyExtensionRepository.AddAsync(entity);
+            await _companyExtensionRepository.SaveChangesAsync();
+
+            var created = await _companyExtensionRepository
+                .GetWhere(x => x.Id == entity.Id, tracking: false)
+                .Include(x => x.Extension)
+                .FirstOrDefaultAsync();
+
+            return MapToCompanyExtensionResponse(created ?? entity);
+        }
+
+        public async Task UpdateCompanyExtensionAsync(Guid id, UpdateCompanyExtensionRequest request)
+        {
+            var entity = await _companyExtensionRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.CompanyExtensionNotFound;
+
+            entity.IsEnabled = request.IsEnabled;
+            entity.Priority = request.Priority;
+            entity.UpdatedDate = DateTime.Now;
+
+            _companyExtensionRepository.Update(entity);
+            await _companyExtensionRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteCompanyExtensionAsync(Guid id)
+        {
+            var entity = await _companyExtensionRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.CompanyExtensionNotFound;
+
+            _companyExtensionRepository.Remove(entity);
+            await _companyExtensionRepository.SaveChangesAsync();
+        }
+
+        public async Task<List<CompanyExtensionSettingResponse>> GetSettingsAsync(Guid companyId, Guid extensionId)
+        {
+            var items = await _companyExtensionSettingRepository
+                .GetWhere(x => x.CompanyId == companyId && x.ExtensionId == extensionId, tracking: false)
+                .OrderBy(x => x.Key)
+                .ToListAsync();
+
+            return items.Select(MapToSettingResponse).ToList();
+        }
+
+        public async Task<CompanyExtensionSettingResponse> CreateSettingAsync(CreateCompanyExtensionSettingRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Key))
+                throw new AppException("EXT_004", "Setting key zorunludur.", 400);
+
+            var key = request.Key.Trim();
+            var exists = await _companyExtensionSettingRepository
+                .GetWhere(
+                    x => x.CompanyId == request.CompanyId &&
+                         x.ExtensionId == request.ExtensionId &&
+                         x.Key == key,
+                    tracking: false)
+                .AnyAsync();
+
+            if (exists)
+                throw AppErrors.CompanyExtensionSettingAlreadyExists;
+
+            var entity = new CompanyExtensionSetting
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = request.CompanyId,
+                ExtensionId = request.ExtensionId,
+                Key = key,
+                Value = request.Value,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _companyExtensionSettingRepository.AddAsync(entity);
+            await _companyExtensionSettingRepository.SaveChangesAsync();
+
+            return MapToSettingResponse(entity);
+        }
+
+        public async Task UpdateSettingAsync(Guid id, UpdateCompanyExtensionSettingRequest request)
+        {
+            var entity = await _companyExtensionSettingRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.CompanyExtensionSettingNotFound;
+
+            entity.Value = request.Value;
+            entity.UpdatedDate = DateTime.Now;
+
+            _companyExtensionSettingRepository.Update(entity);
+            await _companyExtensionSettingRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteSettingAsync(Guid id)
+        {
+            var entity = await _companyExtensionSettingRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.CompanyExtensionSettingNotFound;
+
+            _companyExtensionSettingRepository.Remove(entity);
+            await _companyExtensionSettingRepository.SaveChangesAsync();
+        }
+
+        public async Task<List<ExtensionSettingDefinitionResponse>> GetSettingDefinitionsAsync(Guid extensionId)
+        {
+            var items = await _extensionSettingDefinitionRepository
+                .GetWhere(x => x.ExtensionId == extensionId, tracking: false)
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.DisplayName)
+                .ToListAsync();
+
+            return items.Select(MapToSettingDefinitionResponse).ToList();
+        }
+
+        public async Task<ExtensionSettingDefinitionResponse> CreateSettingDefinitionAsync(CreateExtensionSettingDefinitionRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Key))
+                throw new AppException("EXT_007", "Setting key zorunludur.", 400);
+
+            var extensionExists = await _extensionDefinitionRepository
+                .GetWhere(x => x.Id == request.ExtensionId, tracking: false)
+                .AnyAsync();
+
+            if (!extensionExists)
+                throw AppErrors.ExtensionDefinitionNotFound;
+
+            var normalizedKey = request.Key.Trim();
+            var exists = await _extensionSettingDefinitionRepository
+                .GetWhere(x => x.ExtensionId == request.ExtensionId && x.Key == normalizedKey, tracking: false)
+                .AnyAsync();
+
+            if (exists)
+                throw AppErrors.ExtensionSettingDefinitionKeyAlreadyExists;
+
+            var entity = new ExtensionSettingDefinition
+            {
+                Id = Guid.NewGuid(),
+                ExtensionId = request.ExtensionId,
+                Key = normalizedKey,
+                DisplayName = request.DisplayName,
+                InputType = request.InputType,
+                IsRequired = request.IsRequired,
+                Placeholder = request.Placeholder,
+                DefaultValue = request.DefaultValue,
+                SortOrder = request.SortOrder,
+                IsActive = request.IsActive,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+
+            await _extensionSettingDefinitionRepository.AddAsync(entity);
+            await _extensionSettingDefinitionRepository.SaveChangesAsync();
+
+            return MapToSettingDefinitionResponse(entity);
+        }
+
+        public async Task UpdateSettingDefinitionAsync(Guid id, UpdateExtensionSettingDefinitionRequest request)
+        {
+            var entity = await _extensionSettingDefinitionRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ExtensionSettingDefinitionNotFound;
+
+            entity.DisplayName = request.DisplayName;
+            entity.InputType = request.InputType;
+            entity.IsRequired = request.IsRequired;
+            entity.Placeholder = request.Placeholder;
+            entity.DefaultValue = request.DefaultValue;
+            entity.SortOrder = request.SortOrder;
+            entity.IsActive = request.IsActive;
+            entity.UpdatedDate = DateTime.Now;
+
+            _extensionSettingDefinitionRepository.Update(entity);
+            await _extensionSettingDefinitionRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteSettingDefinitionAsync(Guid id)
+        {
+            var entity = await _extensionSettingDefinitionRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ExtensionSettingDefinitionNotFound;
+
+            _extensionSettingDefinitionRepository.Remove(entity);
+            await _extensionSettingDefinitionRepository.SaveChangesAsync();
+        }
+
+        private static ExtensionDefinitionResponse MapToDefinitionResponse(ExtensionDefinition entity)
+        {
+            return new ExtensionDefinitionResponse(
+                entity.Id,
+                entity.Code,
+                entity.Name,
+                entity.Category,
+                entity.PhotoUrl,
+                entity.IsActive,
+                entity.CreatedDate,
+                entity.UpdatedDate);
+        }
+
+        private static CompanyExtensionResponse MapToCompanyExtensionResponse(CompanyExtension entity)
+        {
+            return new CompanyExtensionResponse(
+                entity.Id,
+                entity.CompanyId,
+                entity.ExtensionId,
+                entity.Extension?.Code ?? string.Empty,
+                entity.Extension?.Name ?? string.Empty,
+                entity.IsEnabled,
+                entity.Priority,
+                entity.CreatedDate,
+                entity.UpdatedDate);
+        }
+
+        private static CompanyExtensionSettingResponse MapToSettingResponse(CompanyExtensionSetting entity)
+        {
+            return new CompanyExtensionSettingResponse(
+                entity.Id,
+                entity.CompanyId,
+                entity.ExtensionId,
+                entity.Key,
+                entity.Value,
+                entity.CreatedDate,
+                entity.UpdatedDate);
+        }
+
+        private static ExtensionSettingDefinitionResponse MapToSettingDefinitionResponse(ExtensionSettingDefinition entity)
+        {
+            return new ExtensionSettingDefinitionResponse(
+                entity.Id,
+                entity.ExtensionId,
+                entity.Key,
+                entity.DisplayName,
+                entity.InputType,
+                entity.IsRequired,
+                entity.Placeholder,
+                entity.DefaultValue,
+                entity.SortOrder,
+                entity.IsActive,
+                entity.CreatedDate,
+                entity.UpdatedDate);
+        }
+    }
+}

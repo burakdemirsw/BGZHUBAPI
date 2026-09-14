@@ -7,6 +7,7 @@ public record AiAssistantResponse(
     Guid UserId,
     Guid CompanyId,
     string Name,
+    int Order,
     Guid AiProviderId,
     Guid AiModelId,
     bool IsBlocked,
@@ -17,6 +18,7 @@ public record CreateAiAssistantRequest(
     Guid UserId,
     Guid CompanyId,
     string Name,
+    int Order,
     Guid AiProviderId,
     Guid AiModelId);
 
@@ -24,6 +26,7 @@ public record UpdateAiAssistantRequest(
     Guid UserId,
     Guid CompanyId,
     string Name,
+    int Order,
     Guid AiProviderId,
     Guid AiModelId,
     bool IsBlocked);

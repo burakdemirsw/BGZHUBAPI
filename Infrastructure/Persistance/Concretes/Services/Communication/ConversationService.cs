@@ -299,14 +299,14 @@ namespace Persistance.Concretes.Services
 
         public async Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked)
         {
-            var message = await _context.Messages
-                .FirstOrDefaultAsync(m => m.Id == messageId && m.ConversationId == conversationId)
-                ?? throw new InvalidOperationException($"Mesaj bulunamadı: {messageId}");
+            var affectedRows = await _context.Messages
+                .Where(m => m.Id == messageId && m.ConversationId == conversationId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(m => m.IsLiked, isLiked)
+                    .SetProperty(m => m.UpdatedDate, DateTime.Now));
 
-            message.IsLiked = isLiked;
-            message.UpdatedDate = DateTime.Now;
-
-            await _context.SaveChangesAsync();
+            if (affectedRows == 0)
+                throw new InvalidOperationException($"Mesaj bulunamadı: {messageId}");
         }
 
         // ---- Helpers ----

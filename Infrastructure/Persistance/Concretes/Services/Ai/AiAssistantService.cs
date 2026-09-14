@@ -76,6 +76,7 @@ namespace Persistance.Concretes.Services
                 UserId = request.UserId,
                 CompanyId = request.CompanyId,
                 Name = request.Name,
+                Order = request.Order,
                 AiProviderId = request.AiProviderId,
                 AiModelId = request.AiModelId,
                 IsBlocked = false,
@@ -98,6 +99,7 @@ namespace Persistance.Concretes.Services
             assistant.UserId = request.UserId;
             assistant.CompanyId = request.CompanyId;
             assistant.Name = request.Name;
+            assistant.Order = request.Order;
             assistant.AiProviderId = request.AiProviderId;
             assistant.AiModelId = request.AiModelId;
             assistant.IsBlocked = request.IsBlocked;
@@ -129,7 +131,7 @@ namespace Persistance.Concretes.Services
         private static AiAssistantResponse MapToResponse(AiAssistant a)
         {
             return new AiAssistantResponse(
-                a.Id, a.UserId, a.CompanyId, a.Name, a.AiProviderId,
+                a.Id, a.UserId, a.CompanyId, a.Name, a.Order, a.AiProviderId,
                 a.AiModelId, a.IsBlocked,
                 a.CreatedDate, a.UpdatedDate);
         }

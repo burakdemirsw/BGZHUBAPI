@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+
+namespace Application.DTOs.Company;
+
+public record ExtensionDefinitionResponse(
+    Guid Id,
+    string Code,
+    string Name,
+    string Category,
+    string? PhotoUrl,
+    bool IsActive,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);
+
+public record CreateExtensionDefinitionRequest(
+    string Code,
+    string Name,
+    string Category,
+    string? PhotoUrl,
+    bool IsActive = true);
+
+public record UpdateExtensionDefinitionRequest(
+    string Name,
+    string Category,
+    string? PhotoUrl,
+    bool IsActive);
+
+public record CompanyExtensionResponse(
+    Guid Id,
+    Guid CompanyId,
+    Guid ExtensionId,
+    string ExtensionCode,
+    string ExtensionName,
+    bool IsEnabled,
+    int Priority,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);
+
+public record CreateCompanyExtensionRequest(
+    Guid CompanyId,
+    Guid ExtensionId,
+    bool IsEnabled,
+    int Priority);
+
+public record UpdateCompanyExtensionRequest(
+    bool IsEnabled,
+    int Priority);
+
+public record CompanyExtensionSettingResponse(
+    Guid Id,
+    Guid CompanyId,
+    Guid ExtensionId,
+    string Key,
+    string Value,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);
+
+public record CreateCompanyExtensionSettingRequest(
+    Guid CompanyId,
+    Guid ExtensionId,
+    string Key,
+    string Value);
+
+public record UpdateCompanyExtensionSettingRequest(
+    string Value);
+
+public record CompanyExtensionDetailResponse(
+    CompanyExtensionResponse Extension,
+    List<CompanyExtensionSettingResponse> Settings);
+
+public record ExtensionSettingDefinitionResponse(
+    Guid Id,
+    Guid ExtensionId,
+    string Key,
+    string DisplayName,
+    string InputType,
+    bool IsRequired,
+    string? Placeholder,
+    string? DefaultValue,
+    int SortOrder,
+    bool IsActive,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);
+
+public record CreateExtensionSettingDefinitionRequest(
+    Guid ExtensionId,
+    string Key,
+    string DisplayName,
+    string InputType,
+    bool IsRequired,
+    string? Placeholder,
+    string? DefaultValue,
+    int SortOrder,
+    bool IsActive = true);
+
+public record UpdateExtensionSettingDefinitionRequest(
+    string DisplayName,
+    string InputType,
+    bool IsRequired,
+    string? Placeholder,
+    string? DefaultValue,
+    int SortOrder,
+    bool IsActive);

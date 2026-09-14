@@ -1,0 +1,30 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Application.DTOs.Company;
+
+namespace Application.Services
+{
+    public interface ICompanyExtensionService
+    {
+        Task<List<ExtensionDefinitionResponse>> GetDefinitionsAsync();
+        Task<ExtensionDefinitionResponse> CreateDefinitionAsync(CreateExtensionDefinitionRequest request);
+        Task UpdateDefinitionAsync(Guid id, UpdateExtensionDefinitionRequest request);
+        Task DeleteDefinitionAsync(Guid id);
+
+        Task<List<CompanyExtensionResponse>> GetCompanyExtensionsAsync(Guid companyId);
+        Task<CompanyExtensionResponse> CreateCompanyExtensionAsync(CreateCompanyExtensionRequest request);
+        Task UpdateCompanyExtensionAsync(Guid id, UpdateCompanyExtensionRequest request);
+        Task DeleteCompanyExtensionAsync(Guid id);
+
+        Task<List<CompanyExtensionSettingResponse>> GetSettingsAsync(Guid companyId, Guid extensionId);
+        Task<CompanyExtensionSettingResponse> CreateSettingAsync(CreateCompanyExtensionSettingRequest request);
+        Task UpdateSettingAsync(Guid id, UpdateCompanyExtensionSettingRequest request);
+        Task DeleteSettingAsync(Guid id);
+
+        Task<List<ExtensionSettingDefinitionResponse>> GetSettingDefinitionsAsync(Guid extensionId);
+        Task<ExtensionSettingDefinitionResponse> CreateSettingDefinitionAsync(CreateExtensionSettingDefinitionRequest request);
+        Task UpdateSettingDefinitionAsync(Guid id, UpdateExtensionSettingDefinitionRequest request);
+        Task DeleteSettingDefinitionAsync(Guid id);
+    }
+}

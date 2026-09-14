@@ -37,10 +37,11 @@ namespace Persistance.Concretes.Services
 
             query = request.SortBy?.ToLowerInvariant() switch
             {
+                "priorityorder" => request.SortDescending ? query.OrderByDescending(m => m.PriorityOrder) : query.OrderBy(m => m.PriorityOrder),
                 "name" => request.SortDescending ? query.OrderByDescending(m => m.Name) : query.OrderBy(m => m.Name),
                 "modelcode" => request.SortDescending ? query.OrderByDescending(m => m.ModelCode) : query.OrderBy(m => m.ModelCode),
                 "createddate" => request.SortDescending ? query.OrderByDescending(m => m.CreatedDate) : query.OrderBy(m => m.CreatedDate),
-                _ => query.OrderBy(m => m.Name)
+                _ => query.OrderBy(m => m.PriorityOrder).ThenBy(m => m.Name)
             };
 
             var items = await query
@@ -65,6 +66,8 @@ namespace Persistance.Concretes.Services
         {
             var models = await _aiModelRepository
                 .GetWhere(m => m.AiProviderId == providerId, tracking: false)
+                .OrderBy(m => m.PriorityOrder)
+                .ThenBy(m => m.Name)
                 .ToListAsync();
             return models.Select(MapToResponse).ToList();
         }
@@ -85,6 +88,7 @@ namespace Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 AiProviderId = request.AiProviderId,
+                PriorityOrder = request.PriorityOrder,
                 Name = request.Name,
                 ModelCode = request.ModelCode,
                 InputTokenLimit = request.InputTokenLimit,
@@ -110,6 +114,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.AiModelNotFound;
 
             model.AiProviderId = request.AiProviderId;
+            model.PriorityOrder = request.PriorityOrder;
             model.Name = request.Name;
             model.ModelCode = request.ModelCode;
             model.InputTokenLimit = request.InputTokenLimit;
@@ -139,6 +144,7 @@ namespace Persistance.Concretes.Services
             return new AiModelResponse(
                 model.Id,
                 model.AiProviderId,
+                model.PriorityOrder,
                 model.Name,
                 model.ModelCode,
                 model.InputTokenLimit,

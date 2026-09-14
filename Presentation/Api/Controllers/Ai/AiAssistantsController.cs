@@ -52,7 +52,7 @@ public class AiAssistantsController : ControllerBase
     {
         var data = await _aiAssistantService.CreateAsync(request);
         var response = ApiResponse<AiAssistantResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return StatusCode(StatusCodes.Status201Created, response);
     }
 
     [HttpPost("update/{id:guid}")]

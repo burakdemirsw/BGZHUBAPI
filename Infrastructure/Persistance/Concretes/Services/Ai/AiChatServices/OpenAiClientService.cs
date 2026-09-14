@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -28,6 +29,7 @@ public class OpenAiClientService : IOpenAiClientService
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IAiProviderSettingRepository _providerSettingRepository;
+    private readonly IAiSettingRepository _aiSettingRepository;
     private readonly IAiRequestLogService _aiRequestLogService;
     private readonly IOptions<AiChatLlmOptions> _chatLlmOptions;
     private readonly ILogger<OpenAiClientService> _logger;
@@ -41,12 +43,14 @@ public class OpenAiClientService : IOpenAiClientService
     public OpenAiClientService(
         IHttpClientFactory httpClientFactory,
         IAiProviderSettingRepository providerSettingRepository,
+        IAiSettingRepository aiSettingRepository,
         IAiRequestLogService aiRequestLogService,
         IOptions<AiChatLlmOptions> chatLlmOptions,
         ILogger<OpenAiClientService> logger)
     {
         _httpClientFactory = httpClientFactory;
         _providerSettingRepository = providerSettingRepository;
+        _aiSettingRepository = aiSettingRepository;
         _aiRequestLogService = aiRequestLogService;
         _chatLlmOptions = chatLlmOptions;
         _logger = logger;
@@ -58,6 +62,7 @@ public class OpenAiClientService : IOpenAiClientService
             .GetWhere(ps => ps.AiProviderId == providerId, tracking: false)
             .Include(ps => ps.AiSetting)
             .ToListAsync();
+        var globalSettings = await GetGlobalAiSettingsAsync();
 
         var settings = new AiProviderSettings();
 
@@ -86,7 +91,98 @@ public class OpenAiClientService : IOpenAiClientService
             }
         }
 
+        if (string.IsNullOrWhiteSpace(settings.ApiKey)
+            && TryGetSettingValue(globalSettings, out var globalApiKey, "apikey", "api-key", "api_key", "key"))
+        {
+            settings.ApiKey = globalApiKey;
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.ApiUrl)
+            && TryGetSettingValue(globalSettings, out var globalApiUrl, "openaiapiurl", "apiurl", "api_url", "url", "endpoint"))
+        {
+            settings.ApiUrl = globalApiUrl;
+        }
+
+        if (!settings.Temperature.HasValue
+            && TryGetSettingDecimal(globalSettings, out var globalTemperature, "temperature", "temparature"))
+        {
+            settings.Temperature = globalTemperature;
+        }
+
+        if (!settings.TopP.HasValue
+            && TryGetSettingDecimal(globalSettings, out var globalTopP, "top_p", "topp", "top-p"))
+        {
+            settings.TopP = globalTopP;
+        }
+
         return settings;
+    }
+
+    private async Task<Dictionary<string, string>> GetGlobalAiSettingsAsync()
+    {
+        var settings = await _aiSettingRepository
+            .GetWhere(s => !s.IsBlocked && s.AiModelId == null, tracking: false)
+            .OrderBy(s => s.UpdatedDate)
+            .ToListAsync();
+
+        return settings
+            .Where(s => !string.IsNullOrWhiteSpace(s.SettingDescription) && !string.IsNullOrWhiteSpace(s.Value))
+            .GroupBy(s => NormalizeSettingKey(s.SettingDescription))
+            .ToDictionary(g => g.Key, g => g.Last().Value!, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool TryGetSettingValue(
+        IReadOnlyDictionary<string, string> settings,
+        out string? value,
+        params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (settings.TryGetValue(NormalizeSettingKey(key), out var configuredValue)
+                && !string.IsNullOrWhiteSpace(configuredValue))
+            {
+                value = configuredValue;
+                return true;
+            }
+        }
+
+        value = null;
+        return false;
+    }
+
+    private static bool TryGetSettingDecimal(
+        IReadOnlyDictionary<string, string> settings,
+        out decimal value,
+        params string[] keys)
+    {
+        value = default;
+        if (!TryGetSettingValue(settings, out var rawValue, keys) || string.IsNullOrWhiteSpace(rawValue))
+            return false;
+
+        return decimal.TryParse(rawValue, NumberStyles.Any, CultureInfo.InvariantCulture, out value)
+            || decimal.TryParse(rawValue, NumberStyles.Any, CultureInfo.CurrentCulture, out value);
+    }
+
+    private static bool TryGetSettingInt(
+        IReadOnlyDictionary<string, string> settings,
+        out int value,
+        params string[] keys)
+    {
+        value = default;
+        if (!TryGetSettingValue(settings, out var rawValue, keys) || string.IsNullOrWhiteSpace(rawValue))
+            return false;
+
+        return int.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)
+            || int.TryParse(rawValue, NumberStyles.Integer, CultureInfo.CurrentCulture, out value);
+    }
+
+    private static string NormalizeSettingKey(string key)
+    {
+        return key
+            .Replace("-", string.Empty, StringComparison.Ordinal)
+            .Replace("_", string.Empty, StringComparison.Ordinal)
+            .Replace(" ", string.Empty, StringComparison.Ordinal)
+            .ToLowerInvariant();
     }
 
     /// <inheritdoc />
@@ -94,25 +190,37 @@ public class OpenAiClientService : IOpenAiClientService
         string? instructions,
         List<OpenAiInputItem> input,
         List<OpenAiTool>? tools = null,
-        AiRequestLogContext? logContext = null)
+        AiRequestLogContext? logContext = null,
+        IReadOnlyList<string>? modelCandidates = null)
     {
         ArgumentNullException.ThrowIfNull(input);
 
         var provider = NormalizeProvider(_chatLlmOptions.Value.Provider);
         return provider == ProviderOpenAi
-            ? await SendOpenAiChatCompletionAsync(instructions, input, tools, logContext)
-            : await SendOllamaChatCompletionAsync(instructions, input, tools, logContext);
+            ? await SendOpenAiChatCompletionAsync(instructions, input, tools, logContext, modelCandidates)
+            : await SendOllamaChatCompletionAsync(instructions, input, tools, logContext, modelCandidates);
     }
 
     private async Task<OpenAiCallResult> SendOpenAiChatCompletionAsync(
         string? instructions,
         List<OpenAiInputItem> input,
         List<OpenAiTool>? tools = null,
-        AiRequestLogContext? logContext = null)
+        AiRequestLogContext? logContext = null,
+        IReadOnlyList<string>? modelCandidates = null)
     {
         var settings = await GetProviderSettingsAsync(OpenAIProviderId);
         var configuredModel = _chatLlmOptions.Value.OpenAi.Model;
-        var selectedModel = string.IsNullOrWhiteSpace(configuredModel) ? DefaultModel : configuredModel;
+        var fallbackModel = string.IsNullOrWhiteSpace(configuredModel) ? DefaultModel : configuredModel;
+        var orderedModels = (modelCandidates ?? Array.Empty<string>())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (orderedModels.Count == 0)
+            orderedModels.Add(fallbackModel);
+
+        var selectedModel = orderedModels[0];
 
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
@@ -130,7 +238,9 @@ public class OpenAiClientService : IOpenAiClientService
             Model = selectedModel,
             Instructions = string.IsNullOrEmpty(instructions) ? null : instructions,
             Input = input,
-            Tools = tools
+            Tools = tools,
+            Temperature = settings.Temperature,
+            TopP = settings.TopP
         };
 
         var jsonOptions = new JsonSerializerOptions
@@ -157,6 +267,30 @@ public class OpenAiClientService : IOpenAiClientService
             await LogRequestAsync(logContext, json, responseJson, (int)response.StatusCode,
                 isSuccess: false, errorMessage: $"OpenAI API hatası: {response.StatusCode}",
                 model: selectedModel, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: apiUrl);
+
+            if (orderedModels.Count > 1)
+            {
+                _logger.LogWarning(
+                    "OpenAI model isteği başarısız. Sonraki modele geçiliyor. FailedModel={FailedModel}, NextModel={NextModel}, StatusCode={StatusCode}",
+                    selectedModel,
+                    orderedModels[1],
+                    (int)response.StatusCode);
+
+                var nextLogContext = logContext is null
+                    ? null
+                    : logContext with
+                    {
+                        IsFallbackAttempt = true,
+                        FallbackFromProvider = selectedModel
+                    };
+
+                return await SendOpenAiChatCompletionAsync(
+                    instructions,
+                    input,
+                    tools,
+                    nextLogContext,
+                    orderedModels.Skip(1).ToList());
+            }
 
             return new OpenAiCallResult(false, null, $"OpenAI API hatası: {response.StatusCode}", null, null, null, null, null, null, null);
         }
@@ -228,21 +362,33 @@ public class OpenAiClientService : IOpenAiClientService
         string? instructions,
         List<OpenAiInputItem> input,
         List<OpenAiTool>? tools,
-        AiRequestLogContext? logContext)
+        AiRequestLogContext? logContext,
+        IReadOnlyList<string>? modelCandidates)
     {
         var config = _chatLlmOptions.Value.Ollama;
-        if (string.IsNullOrWhiteSpace(config.Endpoint))
+        var globalSettings = await GetGlobalAiSettingsAsync();
+        var endpoint = TryGetSettingValue(globalSettings, out var configuredEndpoint, "ollamaendpoint")
+            ? configuredEndpoint!
+            : config.Endpoint;
+
+        if (string.IsNullOrWhiteSpace(endpoint))
         {
             return new OpenAiCallResult(false, null, "Ollama endpoint ayarı eksik.", null, null, null, null, null, null, null);
         }
 
-        if (!Uri.TryCreate(config.Endpoint, UriKind.Absolute, out _))
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out _))
         {
             return new OpenAiCallResult(false, null, "Ollama endpoint ayarı geçerli bir URL değil.", null, null, null, null, null, null, null);
         }
 
-        var model = string.IsNullOrWhiteSpace(config.Model) ? "qwen2.5:7b" : config.Model;
-        var timeoutSeconds = Math.Clamp(config.TimeoutSeconds, 5, 300);
+        var configuredModel = string.IsNullOrWhiteSpace(config.Model) ? "qwen2.5:7b" : config.Model;
+        var model = (modelCandidates ?? Array.Empty<string>())
+            .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
+            ?.Trim() ?? configuredModel;
+        var configuredTimeout = TryGetSettingInt(globalSettings, out var timeoutFromSettings, "ollamatimeoutseconds")
+            ? timeoutFromSettings
+            : config.TimeoutSeconds;
+        var timeoutSeconds = Math.Clamp(configuredTimeout, 5, 300);
 
         using var client = _httpClientFactory.CreateClient();
         client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
@@ -267,7 +413,7 @@ public class OpenAiClientService : IOpenAiClientService
             model, requestBody.Messages.Count, requestBody.Tools is { Count: > 0 });
 
         var stopwatch = Stopwatch.StartNew();
-        var response = await client.PostAsync(config.Endpoint, content);
+        var response = await client.PostAsync(endpoint, content);
         var responseJson = await response.Content.ReadAsStringAsync();
         stopwatch.Stop();
 
@@ -277,7 +423,7 @@ public class OpenAiClientService : IOpenAiClientService
         {
             await LogRequestAsync(ollamaLogContext, json, responseJson, (int)response.StatusCode,
                 isSuccess: false, errorMessage: $"Ollama API hatası: {response.StatusCode}",
-                model: model, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: config.Endpoint);
+                model: model, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: endpoint);
 
             return new OpenAiCallResult(false, null, $"Ollama API hatası: {response.StatusCode}", model, null, null, null, null, null, null);
         }
@@ -314,7 +460,7 @@ public class OpenAiClientService : IOpenAiClientService
             isSuccess: true, errorMessage: null,
             model: ollamaResponse?.Model ?? model, durationMs: stopwatch.ElapsedMilliseconds,
             inputTokens: promptTokens, outputTokens: completionTokens,
-            totalTokens: totalTokens, costUsd: null, apiUrl: config.Endpoint);
+            totalTokens: totalTokens, costUsd: null, apiUrl: endpoint);
 
         var assistantMessage = toolCalls is { Count: > 0 }
             ? null
@@ -782,6 +928,8 @@ public class OpenAiClientService : IOpenAiClientService
         public string? Instructions { get; set; }
         public List<OpenAiInputItem> Input { get; set; } = [];
         public List<OpenAiTool>? Tools { get; set; }
+        public decimal? Temperature { get; set; }
+        public decimal? TopP { get; set; }
     }
 
     private class OpenAiResponseBody

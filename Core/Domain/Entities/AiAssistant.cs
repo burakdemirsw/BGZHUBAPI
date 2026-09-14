@@ -9,6 +9,7 @@ namespace Domain.Entities
         public Guid UserId { get; set; }
         public Guid CompanyId { get; set; }
         public string Name { get; set; }
+        public int Order { get; set; }
         public Guid AiProviderId { get; set; }
         public bool IsBlocked { get; set; }
         public Guid AiModelId { get; set; }

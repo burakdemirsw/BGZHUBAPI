@@ -176,6 +176,16 @@ namespace Domain.Exceptions
         public static AppException CompanySettingNotFound => new("COMPANY_SETTING_001", "Şirket ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CompanySettingAlreadyExists => new("COMPANY_SETTING_002", "Bu şirket için ayar zaten mevcut.", (int)HttpStatusCode.Conflict);
 
+        // ── Extension ──
+        public static AppException ExtensionDefinitionNotFound => new("EXTENSION_001", "Extension tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionDefinitionCodeAlreadyExists => new("EXTENSION_002", "Bu extension kodu zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException CompanyExtensionNotFound => new("EXTENSION_003", "Şirket extension kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException CompanyExtensionAlreadyExists => new("EXTENSION_004", "Bu şirket için extension kaydı zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException CompanyExtensionSettingNotFound => new("EXTENSION_005", "Şirket extension ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException CompanyExtensionSettingAlreadyExists => new("EXTENSION_006", "Bu key için extension ayarı zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionSettingDefinitionNotFound => new("EXTENSION_007", "Extension ayar alanı tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionSettingDefinitionKeyAlreadyExists => new("EXTENSION_008", "Bu extension için setting key zaten mevcut.", (int)HttpStatusCode.Conflict);
+
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);
 

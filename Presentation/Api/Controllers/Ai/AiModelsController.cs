@@ -51,8 +51,7 @@ public class AiModelsController : ControllerBase
     public async Task<ActionResult<ApiResponse<AiModelResponse>>> CreateAsync([FromBody] CreateAiModelRequest request)
     {
         var data = await _aiModelService.CreateAsync(request);
-        var response = ApiResponse<AiModelResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<AiModelResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]

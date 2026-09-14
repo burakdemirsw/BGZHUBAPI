@@ -88,6 +88,9 @@ public class ConversationsController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Message))
             return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("Message zorunludur.", 400));
 
+        if (!request.AssistantId.HasValue || request.AssistantId.Value == Guid.Empty)
+            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("AssistantId zorunludur.", 400));
+
         var userId = GetUserIdFromClaims();
 
         var aiResponse = await _aiChatService.SendMessageAsync(new AiChatRequest(

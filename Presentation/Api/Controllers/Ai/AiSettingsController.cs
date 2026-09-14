@@ -37,8 +37,7 @@ public class AiSettingsController : ControllerBase
     public async Task<ActionResult<ApiResponse<AiSettingResponse>>> CreateAsync([FromBody] CreateAiSettingRequest request)
     {
         var data = await _aiSettingService.CreateAsync(request);
-        var response = ApiResponse<AiSettingResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return Ok(ApiResponse<AiSettingResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]

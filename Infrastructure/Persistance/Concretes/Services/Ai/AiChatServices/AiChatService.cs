@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using System.Net.Http;
 using Application.DTOs.Ai;
 using Application.DTOs.Nebim;
 using Application.Repositories;
@@ -13,6 +14,7 @@ using Application.Services.Nebim;
 using ClosedXML.Excel;
 using Domain.Entities;
 using Domain.Enums;
+using Microsoft.Data.SqlClient;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -33,10 +35,21 @@ public class AiChatService : IAiChatService
     private const int MaxToolPreviewNestedArrayItemsForModel = 5;
     private const int MaxToolPreviewDepthForModel = 4;
     private const int MaxToolPreviewStringLengthForModel = 300;
-    private const int MaxToolExecutionRounds = 5;
-    private const string BaseAssistantKnowledgeProp = "assistant_base_knowledge";
-    private const string CustomQueryToolName = "nebim_custom_query";
-    private const string CustomQueryRouteType = "custom_query";
+    private const int MaxToolExecutionRounds = 10;
+    private const string MissingToolGuidanceProp = "assistant_missing_tool_guidance";
+    private const string ToolResultCompressionGuidanceProp = "assistant_tool_result_compression_guidance";
+    private const string TurkishSummaryGuidanceProp = "assistant_turkish_summary_guidance";
+    private const string InvoicePdfWorkflowGuidanceProp = "assistant_invoice_pdf_workflow_guidance";
+    private const string InnerProcessCodeResolutionGuidanceProp = "assistant_inner_process_code_resolution_guidance";
+
+    private static readonly string[] DynamicInstructionGuidanceProps =
+    [
+        MissingToolGuidanceProp,
+        ToolResultCompressionGuidanceProp,
+        TurkishSummaryGuidanceProp,
+        InvoicePdfWorkflowGuidanceProp,
+        InnerProcessCodeResolutionGuidanceProp
+    ];
 
     private readonly IChatHistoryService _chatHistoryService;
     private readonly IMessageService _messageService;
@@ -44,13 +57,13 @@ public class AiChatService : IAiChatService
     private readonly IOpenAiClientService _openAiClientService;
     private readonly IConversationRepository _conversationRepository;
     private readonly IAiKnowledgeRepository _aiKnowledgeRepository;
-    private readonly IAiKnowledgeTypeRepository _aiKnowledgeTypeRepository;
     private readonly IAiAssistantRepository _aiAssistantRepository;
+    private readonly IAiModelRepository _aiModelRepository;
+    private readonly ICompanyExtensionRepository _companyExtensionRepository;
+    private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
     private readonly INebimQueryService _nebimQueryService;
     private readonly INebimToolRouter _nebimToolRouter;
     private readonly INebimMissingToolRequestRepository _nebimMissingToolRequestRepository;
-    private readonly INebimCustomQueryExecutionLogRepository _nebimCustomQueryExecutionLogRepository;
-    private readonly INebimCustomQueryService _nebimCustomQueryService;
     private readonly IAiChatValidationService _aiChatValidationService;
     private readonly IWebHostEnvironment _webHostEnvironment;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -63,13 +76,13 @@ public class AiChatService : IAiChatService
         IOpenAiClientService openAiClientService,
         IConversationRepository conversationRepository,
         IAiKnowledgeRepository aiKnowledgeRepository,
-        IAiKnowledgeTypeRepository aiKnowledgeTypeRepository,
         IAiAssistantRepository aiAssistantRepository,
+        IAiModelRepository aiModelRepository,
+        ICompanyExtensionRepository companyExtensionRepository,
+        IExtensionDefinitionRepository extensionDefinitionRepository,
         INebimQueryService nebimQueryService,
         INebimToolRouter nebimToolRouter,
         INebimMissingToolRequestRepository nebimMissingToolRequestRepository,
-        INebimCustomQueryExecutionLogRepository nebimCustomQueryExecutionLogRepository,
-        INebimCustomQueryService nebimCustomQueryService,
         IAiChatValidationService aiChatValidationService,
         IWebHostEnvironment webHostEnvironment,
         IHttpContextAccessor httpContextAccessor,
@@ -81,13 +94,13 @@ public class AiChatService : IAiChatService
         _openAiClientService = openAiClientService;
         _conversationRepository = conversationRepository;
         _aiKnowledgeRepository = aiKnowledgeRepository;
-        _aiKnowledgeTypeRepository = aiKnowledgeTypeRepository;
         _aiAssistantRepository = aiAssistantRepository;
+        _aiModelRepository = aiModelRepository;
+        _companyExtensionRepository = companyExtensionRepository;
+        _extensionDefinitionRepository = extensionDefinitionRepository;
         _nebimQueryService = nebimQueryService;
         _nebimToolRouter = nebimToolRouter;
         _nebimMissingToolRequestRepository = nebimMissingToolRequestRepository;
-        _nebimCustomQueryExecutionLogRepository = nebimCustomQueryExecutionLogRepository;
-        _nebimCustomQueryService = nebimCustomQueryService;
         _aiChatValidationService = aiChatValidationService;
         _webHostEnvironment = webHostEnvironment;
         _httpContextAccessor = httpContextAccessor;
@@ -97,13 +110,6 @@ public class AiChatService : IAiChatService
     public async Task<AiChatResponse> SendMessageAsync(AiChatRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-
-        var canAccessNebimDb = await _nebimQueryService.CanAccessAsync();
-        if (!canAccessNebimDb)
-        {
-            _logger.LogWarning("SendMessageAsync başlamadan NebimDb erişim kontrolü başarısız oldu. ConversationId={ConversationId}", request.ConversationId);
-            return new AiChatResponse(false, null, "Nebim veritabanına erişilemiyor. Lütfen bağlantı ayarlarını kontrol edin.", null, null, null, null, null);
-        }
 
         try
         {
@@ -123,8 +129,35 @@ public class AiChatService : IAiChatService
                 return new AiChatResponse(false, null, "Conversation not found.", null, null, null, null, null);
             }
 
+            if (TryParseReplyExtensionCommand(request.Message, out var extensionCodeFromReply, out var effectiveMessage, out var replyValidationError))
+            {
+                if (!string.IsNullOrWhiteSpace(replyValidationError))
+                    return new AiChatResponse(false, null, replyValidationError, null, null, null, null, null);
+
+                request = request with { Message = effectiveMessage };
+            }
+
+            var activeCompanyExtension = await ResolveCompanyExtensionAsync(request.CompanyId, extensionCodeFromReply);
+            if (activeCompanyExtension is null)
+            {
+                var extensionError = string.IsNullOrWhiteSpace(extensionCodeFromReply)
+                    ? "Şirket için aktif bir extension bulunamadı."
+                    : $"'{extensionCodeFromReply}' extension'ı şirket için aktif değil veya tanımlı değil.";
+                return new AiChatResponse(false, null, extensionError, null, null, null, null, null);
+            }
+
+            if (string.Equals(activeCompanyExtension.Extension.Code, "nebim", StringComparison.OrdinalIgnoreCase))
+            {
+                var canAccessNebimDb = await _nebimQueryService.CanAccessAsync();
+                if (!canAccessNebimDb)
+                {
+                    _logger.LogWarning("Nebim extension için erişim kontrolü başarısız oldu. ConversationId={ConversationId}", request.ConversationId);
+                    return new AiChatResponse(false, null, "Nebim veritabanına erişilemiyor. Lütfen bağlantı ayarlarını kontrol edin.", null, null, null, null, null);
+                }
+            }
+
             var assistant = await ResolveAssistantAsync(request);
-            await EnsureBaseKnowledgeAsync(request, assistant.Id);
+            var orderedModelCodes = await GetOrderedModelCodesAsync(assistant.AiProviderId);
 
             var userMessage = await _messageService.CreateAsync(new Application.DTOs.Message.CreateMessageRequest(
                 ConversationId: request.ConversationId,
@@ -135,22 +168,27 @@ public class AiChatService : IAiChatService
                 CreatedUserId: null));
 
             var chatHistory = await _chatHistoryService.GetChatHistoryAsync(request.ConversationId, MaxChatHistory);
-            var prompts = await BuildPromptsAsync(request.CompanyId, assistant.Id);
+            var prompts = await BuildPromptsAsync(request.CompanyId, assistant.Id, activeCompanyExtension.ExtensionId);
             var (baseInstructions, input) = _openAiClientService.BuildOpenAiMessages(prompts, chatHistory, request.Message, request.File, request.FileType);
-            var toolSelection = await _nebimToolRouter.SelectToolsAsync(request.CompanyId, request.Message);
+            var toolSelection = string.Equals(activeCompanyExtension.Extension.Code, "nebim", StringComparison.OrdinalIgnoreCase)
+                ? await _nebimToolRouter.SelectToolsAsync(request.CompanyId, request.Message)
+                : new NebimToolSelectionResponse([], [], [], false, false);
 
-            if (ShouldSaveMissingToolRequest(request.Message, toolSelection))
+            if (string.Equals(activeCompanyExtension.Extension.Code, "nebim", StringComparison.OrdinalIgnoreCase) &&
+                ShouldSaveMissingToolRequest(request.Message, toolSelection))
                 await SaveMissingToolRequestAsync(request, assistant.Id, userMessage.Id, toolSelection);
 
+            var instructionGuidanceMap = await GetInstructionGuidanceMapAsync(request.CompanyId, assistant.Id, activeCompanyExtension.ExtensionId);
             var instructions = AppendToolResultCompressionGuidance(
-                AppendCustomQueryGuidance(
-                    AppendInnerProcessCodeResolutionGuidance(
-                        AppendMissingToolGuidance(baseInstructions, toolSelection))));
-            instructions = AppendInvoicePdfWorkflowGuidance(instructions);
-            instructions = AppendTurkishSummaryGuidance(instructions);
+                AppendInnerProcessCodeResolutionGuidance(
+                    AppendMissingToolGuidance(baseInstructions, toolSelection, instructionGuidanceMap),
+                    instructionGuidanceMap),
+                instructionGuidanceMap);
+            instructions = AppendInvoicePdfWorkflowGuidance(instructions, instructionGuidanceMap);
+            instructions = AppendTurkishSummaryGuidance(instructions, instructionGuidanceMap);
             var toolDefinitions = BuildToolDefinitions(toolSelection);
             var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, assistant.Id);
-            var openAiResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext);
+            var openAiResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes);
 
             if (!openAiResult.Success)
             {
@@ -239,7 +277,7 @@ public class AiChatService : IAiChatService
                     });
                 }
 
-                var followUpResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext);
+                var followUpResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes);
                 if (!followUpResult.Success)
                 {
                     return new AiChatResponse(
@@ -328,8 +366,82 @@ public class AiChatService : IAiChatService
         catch (Exception ex)
         {
             _logger.LogError(ex, "AI chat failed for conversation {ConversationId}", request.ConversationId);
-            return new AiChatResponse(false, null, ex.Message, null, null, null, null, null);
+            return new AiChatResponse(false, null, BuildInfrastructureErrorMessage(ex), null, null, null, null, null);
         }
+    }
+
+    private static string BuildInfrastructureErrorMessage(Exception ex)
+    {
+        if (ex is HttpRequestException)
+            return "AI servisine bağlanılamadı (Ollama/API). Lütfen servis çalıştığını ve endpoint ayarlarını kontrol edin.";
+
+        if (ex is SqlException || ex is DbUpdateException)
+            return "Nebim veritabanına erişilemiyor. Lütfen veritabanı bağlantı ayarlarını kontrol edin.";
+
+        return ex.Message;
+    }
+
+    private async Task<CompanyExtension?> ResolveCompanyExtensionAsync(Guid companyId, string? extensionCode)
+    {
+        if (!string.IsNullOrWhiteSpace(extensionCode))
+        {
+            var extension = await _extensionDefinitionRepository
+                .GetWhere(x => x.IsActive && x.Code == extensionCode, tracking: false)
+                .FirstOrDefaultAsync();
+
+            if (extension is null)
+                return null;
+
+            return await _companyExtensionRepository
+                .GetWhere(x => x.CompanyId == companyId && x.ExtensionId == extension.Id && x.IsEnabled, tracking: false)
+                .Include(x => x.Extension)
+                .FirstOrDefaultAsync();
+        }
+
+        return await _companyExtensionRepository
+            .GetWhere(x => x.CompanyId == companyId && x.IsEnabled, tracking: false)
+            .Include(x => x.Extension)
+            .Where(x => x.Extension.IsActive)
+            .OrderByDescending(x => x.Priority)
+            .ThenByDescending(x => x.UpdatedDate)
+            .FirstOrDefaultAsync();
+    }
+
+    private static bool TryParseReplyExtensionCommand(string message, out string? extensionCode, out string effectiveMessage, out string? validationError)
+    {
+        extensionCode = null;
+        effectiveMessage = message;
+        validationError = null;
+
+        if (string.IsNullOrWhiteSpace(message))
+            return false;
+
+        var trimmed = message.Trim();
+        if (!trimmed.StartsWith("/reply", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var parts = trimmed.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length < 2)
+        {
+            validationError = "'/reply' komutunda extension zorunludur. Örnek: /reply trendyol Siparişimi kontrol et";
+            return true;
+        }
+
+        if (parts.Length < 3 || string.IsNullOrWhiteSpace(parts[2]))
+        {
+            validationError = "'/reply' komutunda mesaj zorunludur. Örnek: /reply trendyol Siparişimi kontrol et";
+            return true;
+        }
+
+        extensionCode = parts[1].Trim().TrimStart('/').ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(extensionCode))
+        {
+            validationError = "'/reply' komutunda geçerli bir extension değeri gönderilmelidir.";
+            return true;
+        }
+
+        effectiveMessage = parts[2].Trim();
+        return true;
     }
 
     public Task<ProductSearchResult> SearchProductsAsync(ProductSearchRequest request)
@@ -358,56 +470,30 @@ public class AiChatService : IAiChatService
         throw new InvalidOperationException("No active AI assistant found for the company.");
     }
 
-    private async Task EnsureBaseKnowledgeAsync(AiChatRequest request, Guid assistantId)
+    private async Task<List<string>> GetOrderedModelCodesAsync(Guid aiProviderId)
     {
-        var existingKnowledge = await _aiKnowledgeRepository
-            .GetWhere(k => k.CompanyId == request.CompanyId && k.AiAssistantId == assistantId && k.Prop == BaseAssistantKnowledgeProp, tracking: false)
-            .FirstOrDefaultAsync();
-
-        if (existingKnowledge is not null)
-            return;
-
-        var knowledgeTypeId = await ResolveKnowledgeTypeIdAsync();
-        var now = DateTime.Now;
-        var knowledge = new AiKnowledge
-        {
-            Id = Guid.NewGuid(),
-            CompanyId = request.CompanyId,
-            UserId = request.UserId ?? Guid.Empty,
-            AiAssistantId = assistantId,
-            AiKnowledgeTypeId = knowledgeTypeId,
-            Prop = BaseAssistantKnowledgeProp,
-            Value = AiAssistantBaseKnowledgeBuilder.BuildStoredKnowledgeText(),
-            ShortDescription = "Base assistant operating instructions.",
-            CreatedDate = now,
-            UpdatedDate = now
-        };
-
-        await _aiKnowledgeRepository.AddAsync(knowledge);
-        await _aiKnowledgeRepository.SaveChangesAsync();
+        return await _aiModelRepository
+            .GetWhere(m => m.AiProviderId == aiProviderId && !m.IsBlocked, tracking: false)
+            .OrderBy(m => m.PriorityOrder)
+            .ThenBy(m => m.Name)
+            .Select(m => m.ModelCode)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct()
+            .ToListAsync();
     }
 
-    private async Task<Guid> ResolveKnowledgeTypeIdAsync()
-    {
-        var knowledgeType = await _aiKnowledgeTypeRepository
-            .GetWhere(x => !x.IsBlocked, tracking: false)
-            .OrderBy(x => x.CreatedDate)
-            .FirstOrDefaultAsync();
-
-        if (knowledgeType is null)
-            throw new InvalidOperationException("No active AI knowledge type found for base assistant knowledge.");
-
-        return knowledgeType.Id;
-    }
-
-    private async Task<List<Prompt>> BuildPromptsAsync(Guid companyId, Guid assistantId)
+    private async Task<List<Prompt>> BuildPromptsAsync(Guid companyId, Guid assistantId, Guid extensionId)
     {
         var knowledgeItems = await _aiKnowledgeRepository
-            .GetWhere(k => k.CompanyId == companyId && k.AiAssistantId == assistantId, tracking: false)
+            .GetWhere(k => k.CompanyId == companyId && k.AiAssistantId == assistantId && k.ExtensionId == extensionId, tracking: false)
             .OrderBy(k => k.CreatedDate)
             .ToListAsync();
 
-        var promptText = AiAssistantBaseKnowledgeBuilder.BuildPromptText(knowledgeItems.Select(k => k.Value));
+        var promptKnowledgeItems = knowledgeItems
+            .Where(k => !DynamicInstructionGuidanceProps.Contains(k.Prop, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+        var promptText = AiAssistantBaseKnowledgeBuilder.BuildPromptText(promptKnowledgeItems.Select(k => k.Value));
 
         return
         [
@@ -422,6 +508,32 @@ public class AiChatService : IAiChatService
                 IsFirst = true
             }
         ];
+    }
+
+    private async Task<Dictionary<string, string>> GetInstructionGuidanceMapAsync(Guid companyId, Guid assistantId, Guid extensionId)
+    {
+        var guidanceItems = await _aiKnowledgeRepository
+            .GetWhere(
+                k => k.CompanyId == companyId &&
+                     k.AiAssistantId == assistantId &&
+                     k.ExtensionId == extensionId &&
+                     DynamicInstructionGuidanceProps.Contains(k.Prop),
+                tracking: false)
+            .OrderByDescending(k => k.UpdatedDate)
+            .ToListAsync();
+
+        var guidanceMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in guidanceItems)
+        {
+            if (string.IsNullOrWhiteSpace(item.Prop) || string.IsNullOrWhiteSpace(item.Value))
+                continue;
+
+            if (!guidanceMap.ContainsKey(item.Prop))
+                guidanceMap[item.Prop] = item.Value.Trim();
+        }
+
+        return guidanceMap;
     }
 
     /// <summary>
@@ -447,19 +559,6 @@ public class AiChatService : IAiChatService
         if (string.IsNullOrWhiteSpace(functionName))
         {
             return new NebimToolExecutionResponse(false, string.Empty, string.Empty, string.Empty, "{}", null, null, "Tool name is required.");
-        }
-
-        if (string.Equals(functionName, CustomQueryToolName, StringComparison.OrdinalIgnoreCase))
-        {
-            return new NebimToolExecutionResponse(
-                false,
-                CustomQueryToolName,
-                CustomQueryToolName,
-                CustomQueryRouteType,
-                "[]",
-                null,
-                null,
-                "Custom query geçici olarak devre dışı bırakıldı. Yalnızca tanımlı hazır tool'lar kullanılabilir.");
         }
 
         var resolvedArguments = ResolveToolArguments(toolCall.Function.Arguments, previousExecutions);
@@ -629,29 +728,6 @@ public class AiChatService : IAiChatService
             default:
                 return false;
         }
-    }
-
-    private static OpenAiTool BuildCustomQueryToolDefinition()
-    {
-        return new OpenAiTool
-        {
-            Type = "function",
-            Name = CustomQueryToolName,
-            Description = "Hazır Nebim tool'ları yeterli değilse şema kataloğuna dayalı güvenli custom query çalıştırır.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Type = "object",
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["request"] = new OpenAiPropertyDefinition
-                    {
-                        Type = "string",
-                        Description = "Kullanıcının Nebim veri isteğini (tarih aralığı, ürün, müşteri, depo vb.) tek cümlede yaz."
-                    }
-                },
-                Required = ["request"]
-            }
-        };
     }
 
     private static string BuildToolResultForModel(NebimToolExecutionResponse execution)
@@ -1247,39 +1323,43 @@ public class AiChatService : IAiChatService
         return cleaned.Length <= 31 ? cleaned : cleaned[..31];
     }
 
-    private static string? AppendMissingToolGuidance(string? instructions, NebimToolSelectionResponse toolSelection)
+    private static string? AppendMissingToolGuidance(string? instructions, NebimToolSelectionResponse toolSelection, IReadOnlyDictionary<string, string>? instructionGuidanceMap = null)
     {
         if (toolSelection.HasToolMatch)
             return instructions;
 
-        const string missingToolGuidance = "If the user requests Nebim data but no suitable Nebim tool exists, clearly explain that this query is not yet defined in the system. Do not invent data or tool results.";
+        const string defaultMissingToolGuidance = "If the user requests Nebim data but no suitable Nebim tool exists, clearly explain that this query is not yet defined in the system. Do not invent data or tool results.";
+        var missingToolGuidance = TryResolveInstructionGuidance(instructionGuidanceMap, MissingToolGuidanceProp) ?? defaultMissingToolGuidance;
 
         return string.IsNullOrWhiteSpace(instructions)
             ? missingToolGuidance
             : $"{instructions}\n\n{missingToolGuidance}";
     }
 
-    private static string AppendToolResultCompressionGuidance(string? instructions)
+    private static string AppendToolResultCompressionGuidance(string? instructions, IReadOnlyDictionary<string, string>? instructionGuidanceMap = null)
     {
-        const string compressionGuidance = "Nebim tool outputs can be truncated for model input safety. When a tool response contains rowCount, previewRowCount or omittedRowCount metadata, clearly state that only a preview is shown and rely on the structured table or Excel export for the full dataset.";
+        const string defaultCompressionGuidance = "Nebim tool outputs can be truncated for model input safety. When a tool response contains rowCount, previewRowCount or omittedRowCount metadata, clearly state that only a preview is shown and rely on the structured table or Excel export for the full dataset.";
+        var compressionGuidance = TryResolveInstructionGuidance(instructionGuidanceMap, ToolResultCompressionGuidanceProp) ?? defaultCompressionGuidance;
 
         return string.IsNullOrWhiteSpace(instructions)
             ? compressionGuidance
             : $"{instructions}\n\n{compressionGuidance}";
     }
 
-    private static string AppendTurkishSummaryGuidance(string? instructions)
+    private static string AppendTurkishSummaryGuidance(string? instructions, IReadOnlyDictionary<string, string>? instructionGuidanceMap = null)
     {
-        const string turkishSummaryGuidance = "Respond in English (en-US). The top summary text must always be English. Keep tool names/keys unchanged, and keep all explanatory narrative in English.";
+        const string defaultTurkishSummaryGuidance = "Respond in English (en-US). The top summary text must always be English. Keep tool names/keys unchanged, and keep all explanatory narrative in English.";
+        var turkishSummaryGuidance = TryResolveInstructionGuidance(instructionGuidanceMap, TurkishSummaryGuidanceProp) ?? defaultTurkishSummaryGuidance;
 
         return string.IsNullOrWhiteSpace(instructions)
             ? turkishSummaryGuidance
             : $"{instructions}\n\n{turkishSummaryGuidance}";
     }
 
-    private static string AppendInvoicePdfWorkflowGuidance(string? instructions)
+    private static string AppendInvoicePdfWorkflowGuidance(string? instructions, IReadOnlyDictionary<string, string>? instructionGuidanceMap = null)
     {
-        const string invoicePdfWorkflowGuidance = "If the user asks for an invoice PDF/e-document, continue calling relevant tools until the request is fully resolved. If an intermediate tool returns invoice numbers, do not stop at listing invoices; call the invoice-detail tool with that invoice number to retrieve PDF/e-document fields when available.";
+        const string defaultInvoicePdfWorkflowGuidance = "If the user asks for an invoice PDF/e-document, continue calling relevant tools until the request is fully resolved. If an intermediate tool returns invoice numbers, do not stop at listing invoices; call the invoice-detail tool with that invoice number to retrieve PDF/e-document fields when available.";
+        var invoicePdfWorkflowGuidance = TryResolveInstructionGuidance(instructionGuidanceMap, InvoicePdfWorkflowGuidanceProp) ?? defaultInvoicePdfWorkflowGuidance;
 
         return string.IsNullOrWhiteSpace(instructions)
             ? invoicePdfWorkflowGuidance
@@ -1318,154 +1398,24 @@ public class AiChatService : IAiChatService
         await _nebimMissingToolRequestRepository.SaveChangesAsync();
     }
 
-    private async Task SaveCustomQueryExecutionLogAsync(AiChatRequest request, string customRequest, NebimCustomQueryResult result)
+    private static string? AppendInnerProcessCodeResolutionGuidance(string? instructions, IReadOnlyDictionary<string, string>? instructionGuidanceMap = null)
     {
-        var now = DateTime.Now;
-        var entity = new NebimCustomQueryExecutionLog
-        {
-            Id = Guid.NewGuid(),
-            CompanyId = request.CompanyId,
-            ConversationId = request.ConversationId,
-            UserId = request.UserId,
-            AssistantId = request.AssistantId,
-            ToolName = CustomQueryToolName,
-            RouteType = CustomQueryRouteType,
-            RequestText = customRequest,
-            TableName = result.Table,
-            PlanJson = result.PlanJson,
-            SqlQuery = result.Sql,
-            ResponseJson = result.ResponseJson,
-            DurationMs = result.DurationMs,
-            RowCount = result.RowCount,
-            IsSuccess = result.Success,
-            ErrorMessage = result.Error,
-            CreatedDate = now,
-            UpdatedDate = now
-        };
-
-        await _nebimCustomQueryExecutionLogRepository.AddAsync(entity);
-        await _nebimCustomQueryExecutionLogRepository.SaveChangesAsync();
-    }
-
-    /// <summary>
-    /// Hazır tool bulunamadığında şema kataloğuna dayalı custom query akışını dener.
-    /// Başarısız olursa null döner ve model normal akışla yanıt üretir.
-    /// </summary>
-    private async Task<NebimToolExecutionResponse> ExecuteCustomQueryToolAsync(
-        OpenAiToolCall toolCall,
-        AiChatRequest request,
-        AiRequestLogContext logContext)
-    {
-        var customRequest = ExtractCustomQueryRequestText(toolCall.Function?.Arguments) ?? request.Message;
-
-        try
-        {
-            var plannerContext = logContext with
-            {
-                Provider = "sqlcoder",
-                IsFallbackAttempt = false,
-                FallbackFromProvider = null
-            };
-
-            var result = await _nebimCustomQueryService.TryExecuteAsync(request.CompanyId, customRequest, plannerContext);
-
-            await SaveCustomQueryExecutionLogAsync(request, customRequest, result);
-
-            if (!result.Success)
-            {
-                _logger.LogInformation(
-                    "Nebim custom query üretilemedi. ConversationId={ConversationId}, Error={Error}",
-                    request.ConversationId,
-                    result.Error);
-
-                return new NebimToolExecutionResponse(
-                    false,
-                    CustomQueryToolName,
-                    result.Table ?? CustomQueryToolName,
-                    CustomQueryRouteType,
-                    "[]",
-                    null,
-                    result.DurationMs,
-                    result.Error);
-            }
-
-            _logger.LogInformation(
-                "Nebim custom query çalıştırıldı. ConversationId={ConversationId}, Table={Table}, RowCount={RowCount}",
-                request.ConversationId,
-                result.Table,
-                result.RowCount);
-
-            return new NebimToolExecutionResponse(
-                true,
-                CustomQueryToolName,
-                result.Table ?? CustomQueryToolName,
-                CustomQueryRouteType,
-                result.ResponseJson,
-                result.RowCount,
-                result.DurationMs,
-                null);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Nebim custom query akışı başarısız. ConversationId={ConversationId}", request.ConversationId);
-
-            await SaveCustomQueryExecutionLogAsync(
-                request,
-                customRequest,
-                NebimCustomQueryResult.Failed(ex.Message));
-
-            return new NebimToolExecutionResponse(
-                false,
-                CustomQueryToolName,
-                CustomQueryToolName,
-                CustomQueryRouteType,
-                "[]",
-                null,
-                null,
-                ex.Message);
-        }
-    }
-
-    private static string? ExtractCustomQueryRequestText(string? argumentsJson)
-    {
-        if (string.IsNullOrWhiteSpace(argumentsJson))
-            return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(argumentsJson);
-            if (document.RootElement.ValueKind == JsonValueKind.Object &&
-                document.RootElement.TryGetProperty("request", out var requestElement) &&
-                requestElement.ValueKind == JsonValueKind.String)
-            {
-                var text = requestElement.GetString();
-                return string.IsNullOrWhiteSpace(text) ? null : text;
-            }
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        return null;
-    }
-
-    private static string? AppendCustomQueryGuidance(string? instructions)
-    {
-        const string customQueryGuidance = "If built-in Nebim tools cannot fully satisfy the user request, call the nebim_custom_query tool before saying no data is available. Put the full request (product code, date range, customer, warehouse, and other constraints) into the tool's request parameter as a single sentence. If the tool cannot return data, state that clearly and do not invent results. If nebim_custom_query returns a result, do not call any additional tools for the same question; generate the answer only from that result.";
-
-        return string.IsNullOrWhiteSpace(instructions)
-            ? customQueryGuidance
-            : $"{instructions}\n\n{customQueryGuidance}";
-    }
-
-    private static string? AppendInnerProcessCodeResolutionGuidance(string? instructions)
-    {
-        const string innerProcessCodeResolutionGuidance = "For queries that require InnerProcessCode (such as warehouse transfer scenarios), validate the code before calling get_inner_list_by_innerprocesscode_startdate_enddate. First inspect related transaction lines with get_inner_process_lines for the relevant period; if needed, verify code-description mapping with list_all_inner_process_description. Continue only with a verified InnerProcessCode. If it cannot be verified, do not invent data and ask the user for the exact code.";
+        const string defaultInnerProcessCodeResolutionGuidance = "For queries that require InnerProcessCode (such as warehouse transfer scenarios), validate the code before calling get_inner_list_by_innerprocesscode_startdate_enddate. First inspect related transaction lines with get_inner_process_lines for the relevant period; if needed, verify code-description mapping with list_all_inner_process_description. Continue only with a verified InnerProcessCode. If it cannot be verified, do not invent data and ask the user for the exact code.";
+        var innerProcessCodeResolutionGuidance = TryResolveInstructionGuidance(instructionGuidanceMap, InnerProcessCodeResolutionGuidanceProp) ?? defaultInnerProcessCodeResolutionGuidance;
 
         return string.IsNullOrWhiteSpace(instructions)
             ? innerProcessCodeResolutionGuidance
             : $"{instructions}\n\n{innerProcessCodeResolutionGuidance}";
+    }
+
+    private static string? TryResolveInstructionGuidance(IReadOnlyDictionary<string, string>? instructionGuidanceMap, string prop)
+    {
+        if (instructionGuidanceMap is null)
+            return null;
+
+        return instructionGuidanceMap.TryGetValue(prop, out var value)
+            ? value
+            : null;
     }
 
     private static bool IsPotentialNebimDataRequest(string message)

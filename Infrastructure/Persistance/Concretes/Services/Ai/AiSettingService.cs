@@ -63,6 +63,7 @@ namespace Persistance.Concretes.Services
             var setting = new AiSetting
             {
                 Id = Guid.NewGuid(),
+                AiModelId = request.AiModelId,
                 SettingDescription = request.SettingDescription,
                 Definition = request.Definition,
                 Value = request.Value,
@@ -84,6 +85,7 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.AiSettingNotFound;
 
             setting.SettingDescription = request.SettingDescription;
+            setting.AiModelId = request.AiModelId;
             setting.Definition = request.Definition;
             setting.Value = request.Value;
             setting.IsBlocked = request.IsBlocked;
@@ -107,6 +109,7 @@ namespace Persistance.Concretes.Services
         {
             return new AiSettingResponse(
                 setting.Id,
+                setting.AiModelId,
                 setting.SettingDescription,
                 setting.Definition,
                 setting.Value,

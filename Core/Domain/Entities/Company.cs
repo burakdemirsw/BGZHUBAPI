@@ -1,4 +1,4 @@
-using System;
+ using System;
 using System.Collections.Generic;
 using Domain.Entities.Common;
 
@@ -41,6 +41,8 @@ namespace Domain.Entities
         public virtual ICollection<Team> Teams { get; set; } = [];
         public virtual ICollection<TeamUser> TeamUsers { get; set; } = [];
         public virtual ICollection<CompanySetting> CompanySettings { get; set; } = [];
+        public virtual ICollection<CompanyExtension> CompanyExtensions { get; set; } = [];
+        public virtual ICollection<CompanyExtensionSetting> CompanyExtensionSettings { get; set; } = [];
         public virtual ICollection<Shortcut> Shortcuts { get; set; } = [];
         public virtual ICollection<AiAssistant> AiAssistants { get; set; } = [];
         public virtual ICollection<QdrantCollection> QdrantCollections { get; set; } = [];

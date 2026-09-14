@@ -5,6 +5,7 @@ namespace Application.DTOs.AiModel;
 public record AiModelResponse(
     Guid Id,
     Guid AiProviderId,
+    int PriorityOrder,
     string Name,
     string ModelCode,
     int? InputTokenLimit,
@@ -18,6 +19,7 @@ public record AiModelResponse(
 
 public record CreateAiModelRequest(
     Guid AiProviderId,
+    int PriorityOrder,
     string Name,
     string ModelCode,
     int? InputTokenLimit,
@@ -28,6 +30,7 @@ public record CreateAiModelRequest(
 
 public record UpdateAiModelRequest(
     Guid AiProviderId,
+    int PriorityOrder,
     string Name,
     string ModelCode,
     int? InputTokenLimit,
