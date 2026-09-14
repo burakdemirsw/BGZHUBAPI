@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Net.Http;
 using Application.DTOs.Ai;
@@ -11,6 +12,7 @@ using Application.DTOs.Nebim;
 using Application.Repositories;
 using Application.Services;
 using Application.Services.Nebim;
+using Application.Services.Marketplace;
 using ClosedXML.Excel;
 using Domain.Entities;
 using Domain.Enums;
@@ -51,6 +53,8 @@ public class AiChatService : IAiChatService
         InnerProcessCodeResolutionGuidanceProp
     ];
 
+    private static readonly Regex MentionRegex = new(@"@[a-zA-Z0-9_]+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     private readonly IChatHistoryService _chatHistoryService;
     private readonly IMessageService _messageService;
     private readonly IAiMessageService _aiMessageService;
@@ -63,6 +67,7 @@ public class AiChatService : IAiChatService
     private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
     private readonly INebimQueryService _nebimQueryService;
     private readonly INebimToolRouter _nebimToolRouter;
+    private readonly IMarketplaceToolRouter _marketplaceToolRouter;
     private readonly INebimMissingToolRequestRepository _nebimMissingToolRequestRepository;
     private readonly IAiChatValidationService _aiChatValidationService;
     private readonly IWebHostEnvironment _webHostEnvironment;
@@ -82,6 +87,7 @@ public class AiChatService : IAiChatService
         IExtensionDefinitionRepository extensionDefinitionRepository,
         INebimQueryService nebimQueryService,
         INebimToolRouter nebimToolRouter,
+        IMarketplaceToolRouter marketplaceToolRouter,
         INebimMissingToolRequestRepository nebimMissingToolRequestRepository,
         IAiChatValidationService aiChatValidationService,
         IWebHostEnvironment webHostEnvironment,
@@ -100,6 +106,7 @@ public class AiChatService : IAiChatService
         _extensionDefinitionRepository = extensionDefinitionRepository;
         _nebimQueryService = nebimQueryService;
         _nebimToolRouter = nebimToolRouter;
+        _marketplaceToolRouter = marketplaceToolRouter;
         _nebimMissingToolRequestRepository = nebimMissingToolRequestRepository;
         _aiChatValidationService = aiChatValidationService;
         _webHostEnvironment = webHostEnvironment;
@@ -129,15 +136,31 @@ public class AiChatService : IAiChatService
                 return new AiChatResponse(false, null, "Conversation not found.", null, null, null, null, null);
             }
 
+            var hasExplicitExtensionSelection = false;
+
             if (TryParseReplyExtensionCommand(request.Message, out var extensionCodeFromReply, out var effectiveMessage, out var replyValidationError))
             {
                 if (!string.IsNullOrWhiteSpace(replyValidationError))
                     return new AiChatResponse(false, null, replyValidationError, null, null, null, null, null);
 
+                hasExplicitExtensionSelection = !string.IsNullOrWhiteSpace(extensionCodeFromReply);
                 request = request with { Message = effectiveMessage };
             }
 
-            var activeCompanyExtension = await ResolveCompanyExtensionAsync(request.CompanyId, extensionCodeFromReply);
+            if (!hasExplicitExtensionSelection)
+            {
+                var mentionResolution = await ResolveExtensionCodeFromMentionAsync(request.CompanyId, request.Message);
+                if (!mentionResolution.IsSuccess)
+                    return new AiChatResponse(false, null, mentionResolution.ErrorMessage, null, null, null, null, null);
+
+                if (mentionResolution.HasMention)
+                {
+                    hasExplicitExtensionSelection = true;
+                    extensionCodeFromReply = mentionResolution.ExtensionCode;
+                }
+            }
+
+            var activeCompanyExtension = await ResolveCompanyExtensionAsync(request.CompanyId, extensionCodeFromReply, hasExplicitExtensionSelection);
             if (activeCompanyExtension is null)
             {
                 var extensionError = string.IsNullOrWhiteSpace(extensionCodeFromReply)
@@ -174,6 +197,10 @@ public class AiChatService : IAiChatService
                 ? await _nebimToolRouter.SelectToolsAsync(request.CompanyId, request.Message)
                 : new NebimToolSelectionResponse([], [], [], false, false);
 
+            var marketplaceTools = string.Equals(activeCompanyExtension.Extension.Code, "nebim", StringComparison.OrdinalIgnoreCase)
+                ? []
+                : _marketplaceToolRouter.GetTools(activeCompanyExtension.Extension.Code);
+
             if (string.Equals(activeCompanyExtension.Extension.Code, "nebim", StringComparison.OrdinalIgnoreCase) &&
                 ShouldSaveMissingToolRequest(request.Message, toolSelection))
                 await SaveMissingToolRequestAsync(request, assistant.Id, userMessage.Id, toolSelection);
@@ -186,7 +213,7 @@ public class AiChatService : IAiChatService
                 instructionGuidanceMap);
             instructions = AppendInvoicePdfWorkflowGuidance(instructions, instructionGuidanceMap);
             instructions = AppendTurkishSummaryGuidance(instructions, instructionGuidanceMap);
-            var toolDefinitions = BuildToolDefinitions(toolSelection);
+            var toolDefinitions = BuildToolDefinitions(toolSelection, marketplaceTools);
             var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, assistant.Id);
             var openAiResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes);
 
@@ -250,7 +277,7 @@ public class AiChatService : IAiChatService
                         Arguments = toolCall.Function?.Arguments
                     });
 
-                    var toolExecution = await HandleToolCallAsync(toolCall, request, logContext, toolExecutions);
+                    var toolExecution = await HandleToolCallAsync(toolCall, request, logContext, toolExecutions, activeCompanyExtension.Extension.Code);
                     toolExecutions.Add(toolExecution);
                     var toolResult = BuildToolResultForModel(toolExecution);
 
@@ -381,7 +408,7 @@ public class AiChatService : IAiChatService
         return ex.Message;
     }
 
-    private async Task<CompanyExtension?> ResolveCompanyExtensionAsync(Guid companyId, string? extensionCode)
+    private async Task<CompanyExtension?> ResolveCompanyExtensionAsync(Guid companyId, string? extensionCode, bool hasExplicitExtensionSelection)
     {
         if (!string.IsNullOrWhiteSpace(extensionCode))
         {
@@ -397,6 +424,9 @@ public class AiChatService : IAiChatService
                 .Include(x => x.Extension)
                 .FirstOrDefaultAsync();
         }
+
+        if (hasExplicitExtensionSelection)
+            return null;
 
         return await _companyExtensionRepository
             .GetWhere(x => x.CompanyId == companyId && x.IsEnabled, tracking: false)
@@ -442,6 +472,101 @@ public class AiChatService : IAiChatService
 
         effectiveMessage = parts[2].Trim();
         return true;
+    }
+
+    private async Task<MentionResolution> ResolveExtensionCodeFromMentionAsync(Guid companyId, string message)
+    {
+        var mentions = ExtractMentions(message);
+        if (mentions.Count == 0)
+            return MentionResolution.NoMention;
+
+        var activeCompanyExtensions = await _companyExtensionRepository
+            .GetWhere(x => x.CompanyId == companyId && x.IsEnabled, tracking: false)
+            .Include(x => x.Extension)
+            .Where(x => x.Extension.IsActive)
+            .OrderByDescending(x => x.Priority)
+            .ThenByDescending(x => x.UpdatedDate)
+            .ToListAsync();
+
+        if (activeCompanyExtensions.Count == 0)
+            return MentionResolution.Fail("Şirket için aktif bir extension bulunamadı.");
+
+        foreach (var mention in mentions)
+        {
+            var matchedExtension = activeCompanyExtensions
+                .FirstOrDefault(companyExtension => IsMentionMatch(companyExtension.Extension, mention));
+
+            if (matchedExtension is not null)
+                return MentionResolution.Success(matchedExtension.Extension.Code);
+        }
+
+        return MentionResolution.Fail($"Mesajdaki mention için aktif extension bulunamadı: {string.Join(", ", mentions)}");
+    }
+
+    private static List<string> ExtractMentions(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return [];
+
+        return MentionRegex.Matches(message)
+            .Select(x => NormalizeMentionToken(x.Value))
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static bool IsMentionMatch(ExtensionDefinition extension, string mention)
+    {
+        if (extension is null)
+            return false;
+
+        var normalizedMention = NormalizeMentionToken(mention);
+        if (string.IsNullOrWhiteSpace(normalizedMention))
+            return false;
+
+        var extensionCodeMention = NormalizeMentionToken($"@{extension.Code}");
+        if (string.Equals(normalizedMention, extensionCodeMention, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        foreach (var alias in ParseMentionAliases(extension.Mention))
+        {
+            if (string.Equals(normalizedMention, alias, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<string> ParseMentionAliases(string? mention)
+    {
+        if (string.IsNullOrWhiteSpace(mention))
+            yield break;
+
+        var tokens = mention.Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var token in tokens)
+        {
+            var normalizedToken = NormalizeMentionToken(token);
+            if (!string.IsNullOrWhiteSpace(normalizedToken))
+                yield return normalizedToken;
+        }
+    }
+
+    private static string NormalizeMentionToken(string token)
+    {
+        var trimmed = token?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return string.Empty;
+
+        return trimmed.StartsWith('@')
+            ? trimmed.ToLowerInvariant()
+            : $"@{trimmed.ToLowerInvariant()}";
+    }
+
+    private readonly record struct MentionResolution(bool HasMention, bool IsSuccess, string? ExtensionCode, string? ErrorMessage)
+    {
+        public static MentionResolution NoMention => new(false, true, null, null);
+        public static MentionResolution Success(string extensionCode) => new(true, true, extensionCode, null);
+        public static MentionResolution Fail(string message) => new(true, false, null, message);
     }
 
     public Task<ProductSearchResult> SearchProductsAsync(ProductSearchRequest request)
@@ -539,12 +664,15 @@ public class AiChatService : IAiChatService
     /// <summary>
     /// Router'ın seçtiği hazır tool'ları modele sunar.
     /// </summary>
-    private static List<OpenAiTool>? BuildToolDefinitions(NebimToolSelectionResponse toolSelection)
+    private static List<OpenAiTool>? BuildToolDefinitions(NebimToolSelectionResponse toolSelection, IReadOnlyList<OpenAiTool>? marketplaceTools)
     {
         var tools = new List<OpenAiTool>();
 
         if (toolSelection.HasToolMatch && toolSelection.Tools is { Count: > 0 })
             tools.AddRange(toolSelection.Tools);
+
+        if (marketplaceTools is { Count: > 0 })
+            tools.AddRange(marketplaceTools);
 
         return tools;
     }
@@ -553,7 +681,8 @@ public class AiChatService : IAiChatService
         OpenAiToolCall toolCall,
         AiChatRequest request,
         AiRequestLogContext logContext,
-        IReadOnlyList<NebimToolExecutionResponse> previousExecutions)
+        IReadOnlyList<NebimToolExecutionResponse> previousExecutions,
+        string activeExtensionCode)
     {
         var functionName = toolCall.Function?.Name;
         if (string.IsNullOrWhiteSpace(functionName))
@@ -562,6 +691,26 @@ public class AiChatService : IAiChatService
         }
 
         var resolvedArguments = ResolveToolArguments(toolCall.Function.Arguments, previousExecutions);
+
+        if (!string.Equals(activeExtensionCode, "nebim", StringComparison.OrdinalIgnoreCase) &&
+            _marketplaceToolRouter.CanHandle(functionName))
+        {
+            var marketplaceResult = await _marketplaceToolRouter.ExecuteToolAsync(
+                request.CompanyId,
+                functionName,
+                resolvedArguments,
+                default);
+
+            return new NebimToolExecutionResponse(
+                marketplaceResult.Success,
+                marketplaceResult.ToolName,
+                marketplaceResult.ToolName,
+                "marketplace_select",
+                marketplaceResult.DataJson ?? "{}",
+                marketplaceResult.RowCount,
+                null,
+                marketplaceResult.ErrorMessage);
+        }
 
         return await _nebimToolRouter.ExecuteToolAsync(
             request.CompanyId,

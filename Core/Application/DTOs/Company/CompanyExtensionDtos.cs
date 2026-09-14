@@ -9,6 +9,7 @@ public record ExtensionDefinitionResponse(
     string Name,
     string Category,
     string? PhotoUrl,
+    string? Mention,
     bool IsActive,
     DateTime CreatedDate,
     DateTime UpdatedDate);
@@ -18,13 +19,16 @@ public record CreateExtensionDefinitionRequest(
     string Name,
     string Category,
     string? PhotoUrl,
+    string? Mention = null,
     bool IsActive = true);
 
 public record UpdateExtensionDefinitionRequest(
+
     string Name,
     string Category,
     string? PhotoUrl,
-    bool IsActive);
+    bool IsActive,
+    string? Mention = null);
 
 public record CompanyExtensionResponse(
     Guid Id,
@@ -95,6 +99,7 @@ public record CreateExtensionSettingDefinitionRequest(
     bool IsActive = true);
 
 public record UpdateExtensionSettingDefinitionRequest(
+     string Key,
     string DisplayName,
     string InputType,
     bool IsRequired,

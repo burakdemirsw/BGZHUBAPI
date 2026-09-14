@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Domain.Entities.Common;
 
 namespace Domain.Entities
@@ -18,5 +19,6 @@ namespace Domain.Entities
         // Navigation
         public virtual Conversation? Conversation { get; set; }
         public virtual User? CreatedUser { get; set; }
+        public virtual ICollection<ConversationMessageExtension> MessageExtensions { get; set; } = [];
     }
 }

@@ -89,6 +89,8 @@ namespace Persistance.Context
         public DbSet<ExtensionSettingDefinition> ExtensionSettingDefinitions { get; set; }
         public DbSet<CompanyExtension> CompanyExtensions { get; set; }
         public DbSet<CompanyExtensionSetting> CompanyExtensionSettings { get; set; }
+        public DbSet<ConversationMessageExtension> ConversationMessageExtensions { get; set; }
+        public DbSet<ConversationToolCall> ConversationToolCalls { get; set; }
 
         // Subscription Management
         public DbSet<Plan> Plans { get; set; }
@@ -1184,6 +1186,7 @@ namespace Persistance.Context
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
                 entity.Property(e => e.Category).IsRequired().HasMaxLength(50);
                 entity.Property(e => e.PhotoUrl).HasMaxLength(600);
+                entity.Property(e => e.Mention).HasMaxLength(500);
                 entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
@@ -1281,6 +1284,66 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => new { e.CompanyId, e.ExtensionId })
                     .HasDatabaseName("idx_CompanyExtensionSettings_CompanyId_ExtensionId");
+            });
+
+            modelBuilder.Entity<ConversationMessageExtension>(entity =>
+            {
+                entity.ToTable("ConversationMessageExtensions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.MessageId).IsRequired();
+                entity.Property(e => e.ExtensionId).IsRequired();
+                entity.Property(e => e.MentionText).IsRequired().HasMaxLength(80);
+                entity.Property(e => e.MentionOrder).IsRequired();
+                entity.Property(e => e.StartIndex);
+                entity.Property(e => e.Length);
+                entity.Property(e => e.SelectionSource).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.Confidence).HasColumnType("decimal(5,2)");
+                entity.Property(e => e.IsPrimary).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Message)
+                    .WithMany(m => m.MessageExtensions)
+                    .HasForeignKey(e => e.MessageId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany(e => e.ConversationMessageExtensions)
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.MessageId, e.MentionOrder })
+                    .HasDatabaseName("idx_ConversationMessageExtensions_MessageId_MentionOrder");
+
+                entity.HasIndex(e => new { e.MessageId, e.ExtensionId, e.MentionOrder })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ConversationMessageExtensions_MessageId_ExtensionId_MentionOrder");
+            });
+
+            modelBuilder.Entity<ConversationToolCall>(entity =>
+            {
+                entity.ToTable("ConversationToolCalls");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ConversationMessageExtensionId).IsRequired();
+                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(120);
+                entity.Property(e => e.RequestJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.ResponseJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.LatencyMs);
+                entity.Property(e => e.ErrorCode).HasMaxLength(80);
+                entity.Property(e => e.ErrorMessage).HasMaxLength(1000);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.ConversationMessageExtension)
+                    .WithMany(e => e.ToolCalls)
+                    .HasForeignKey(e => e.ConversationMessageExtensionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.ConversationMessageExtensionId, e.CreatedDate })
+                    .HasDatabaseName("idx_ConversationToolCalls_MessageExtensionId_CreatedDate");
             });
 
             // ==============================================================================

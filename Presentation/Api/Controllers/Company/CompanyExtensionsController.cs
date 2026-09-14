@@ -108,10 +108,13 @@ namespace Api.Controllers.Company
             return Ok(ApiResponse<object>.NoContent("Şirket extension ayarı başarıyla silindi."));
         }
 
-        [HttpGet("definitions/{extensionId:guid}/setting-keys")]
-        public async Task<ActionResult<ApiResponse<List<ExtensionSettingDefinitionResponse>>>> GetSettingDefinitions(Guid extensionId)
+        [HttpGet("definitions/{extensionId}/setting-keys")]
+        public async Task<ActionResult<ApiResponse<List<ExtensionSettingDefinitionResponse>>>> GetSettingDefinitions(string extensionId)
         {
-            var data = await _service.GetSettingDefinitionsAsync(extensionId);
+            if (!Guid.TryParse(extensionId, out var parsedExtensionId))
+                return BadRequest(ApiResponse<object>.Fail("Geçersiz extension id.", 400));
+
+            var data = await _service.GetSettingDefinitionsAsync(parsedExtensionId);
             return Ok(ApiResponse<List<ExtensionSettingDefinitionResponse>>.Success(data));
         }
 

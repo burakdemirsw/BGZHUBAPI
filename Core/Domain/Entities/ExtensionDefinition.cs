@@ -9,10 +9,12 @@ namespace Domain.Entities
         public string Name { get; set; } = string.Empty;
         public string Category { get; set; } = string.Empty;
         public string? PhotoUrl { get; set; }
+        public string? Mention { get; set; }
         public bool IsActive { get; set; } = true;
 
         public virtual ICollection<CompanyExtension> CompanyExtensions { get; set; } = [];
         public virtual ICollection<ExtensionSettingDefinition> SettingDefinitions { get; set; } = [];
         public virtual ICollection<AiKnowledge> AiKnowledges { get; set; } = [];
+        public virtual ICollection<ConversationMessageExtension> ConversationMessageExtensions { get; set; } = [];
     }
 }

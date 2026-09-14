@@ -63,6 +63,7 @@ namespace Persistance.Concretes.Services
                 Name = request.Name,
                 Category = request.Category,
                 PhotoUrl = request.PhotoUrl,
+                Mention = NormalizeMention(request.Mention),
                 IsActive = request.IsActive,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -83,6 +84,7 @@ namespace Persistance.Concretes.Services
             entity.Name = request.Name;
             entity.Category = request.Category;
             entity.PhotoUrl = request.PhotoUrl;
+            entity.Mention = NormalizeMention(request.Mention);
             entity.IsActive = request.IsActive;
             entity.UpdatedDate = DateTime.Now;
 
@@ -307,6 +309,7 @@ namespace Persistance.Concretes.Services
             if (entity is null)
                 throw AppErrors.ExtensionSettingDefinitionNotFound;
 
+            entity.Key = request.Key.Trim();
             entity.DisplayName = request.DisplayName;
             entity.InputType = request.InputType;
             entity.IsRequired = request.IsRequired;
@@ -338,9 +341,18 @@ namespace Persistance.Concretes.Services
                 entity.Name,
                 entity.Category,
                 entity.PhotoUrl,
+                entity.Mention,
                 entity.IsActive,
                 entity.CreatedDate,
                 entity.UpdatedDate);
+        }
+
+        private static string? NormalizeMention(string? mention)
+        {
+            if (string.IsNullOrWhiteSpace(mention))
+                return null;
+
+            return mention.Trim();
         }
 
         private static CompanyExtensionResponse MapToCompanyExtensionResponse(CompanyExtension entity)

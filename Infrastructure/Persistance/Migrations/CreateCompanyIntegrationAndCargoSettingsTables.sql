@@ -20,6 +20,7 @@ BEGIN
 		Name NVARCHAR(150) NOT NULL,
 		Category NVARCHAR(50) NOT NULL,
 		PhotoUrl NVARCHAR(600) NULL,
+		Mention NVARCHAR(500) NULL,
 		IsActive BIT NOT NULL CONSTRAINT DF_ExtensionDefinitions_IsActive DEFAULT(1),
 		CreatedDate DATETIME2 NOT NULL,
 		UpdatedDate DATETIME2 NOT NULL,
@@ -34,6 +35,13 @@ IF OBJECT_ID(N'dbo.ExtensionDefinitions', N'U') IS NOT NULL
 BEGIN
 	ALTER TABLE dbo.ExtensionDefinitions
 	ADD PhotoUrl NVARCHAR(600) NULL;
+END;
+
+IF OBJECT_ID(N'dbo.ExtensionDefinitions', N'U') IS NOT NULL
+	AND COL_LENGTH(N'dbo.ExtensionDefinitions', N'Mention') IS NULL
+BEGIN
+	ALTER TABLE dbo.ExtensionDefinitions
+	ADD Mention NVARCHAR(500) NULL;
 END;
 
 IF OBJECT_ID(N'dbo.ExtensionSettingDefinitions', N'U') IS NULL

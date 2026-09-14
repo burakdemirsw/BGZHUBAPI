@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace Api.Controllers;
 
@@ -87,6 +88,9 @@ public class ConversationsController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(request.Message))
             return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("Message zorunludur.", 400));
+
+        if (!HasAtLeastOneMention(request.Message))
+            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("Message içinde en az bir extension mention (@nebim, @ticimax vb.) zorunludur.", 400));
 
         if (!request.AssistantId.HasValue || request.AssistantId.Value == Guid.Empty)
             return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("AssistantId zorunludur.", 400));
@@ -341,6 +345,11 @@ public class ConversationsController : ControllerBase
         }
 
         return userId;
+    }
+
+    private static bool HasAtLeastOneMention(string message)
+    {
+        return Regex.IsMatch(message, @"@[a-zA-Z0-9_]+", RegexOptions.CultureInvariant);
     }
 }
 

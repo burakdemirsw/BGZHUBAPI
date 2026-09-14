@@ -13,6 +13,8 @@ using Persistance.Concretes.Services.Common;
 using Persistance.Concretes.Services.Settings;
 using Persistance.Context;
 using Persistance.Concretes.Services.Ai.AiChatServices;
+using Application.Services.Marketplace;
+using Persistance.Concretes.Services.Marketplace;
 
 namespace Persistance
 {
@@ -157,6 +159,13 @@ namespace Persistance
             services.AddScoped<IExtensionSettingDefinitionRepository, ExtensionSettingDefinitionRepository>();
             services.AddScoped<ICompanyExtensionRepository, CompanyExtensionRepository>();
             services.AddScoped<ICompanyExtensionSettingRepository, CompanyExtensionSettingRepository>();
+
+            services.AddScoped<IMarketplaceCredentialProvider, MarketplaceCredentialProvider>();
+            services.AddScoped<ITrendyolQueryService, TrendyolQueryService>();
+            services.AddScoped<ITicimaxQueryService, TicimaxQueryService>();
+            services.AddScoped<IIkasQueryService, IkasQueryService>();
+            services.AddScoped<IHepsiburadaQueryService, HepsiburadaQueryService>();
+            services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
 
             services.AddScoped<IDashboardService, DashboardService>();
 

@@ -3,6 +3,10 @@
 ## Proje Yönergeleri
 - Proje mimari kurallarına (Onion Architecture, Clean Code, DI, Auth yapısı, Middleware/hata yakalama) aykırı kod veya komut yazılırsa kullanıcıyı uyar. Instructions dosyasındaki kurallara kesinlikle uyulmalı.
 - Detaylı mimari kurallar, katman sorumlulukları, auth akışı, middleware yapısı ve kodlama standartları için `.github/instructions/project-overview.instructions.md` dosyasına başvur.
+- Projede nebim dışındaki extension tool tanımları veritabanından yönetilmeyecek; diğer tool'lar kod içinde hardcoded olarak tanımlanmalı.
+
+## DTO Kuralları
+- Kullanıcı, marketplace entegrasyonlarında DTO'ların tek dosyada birleştirilmesini istemiyor; provider bazlı ayrı DTO dosyaları tercih ediyor.
 
 ## HTTP Method Kuralları
 - **KESİNLİKLE HttpPut veya HttpDelete kullanılmamalı!**
