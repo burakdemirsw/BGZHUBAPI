@@ -14,6 +14,7 @@ public static class MarketplaceProviders
     public const string Hepsiburada = "hepsiburada";
     public const string MngCargo = "mngcargo";
     public const string HepsijetCargo = "hepsijetcargo";
+    public const string YurticiCargo = "yurticicargo";
 }
 
 /// <summary>
@@ -32,6 +33,7 @@ public static class MarketplaceSettingKeys
     public const string UserName = "username";
     public const string Password = "password";
     public const string CustomerNumber = "customer_number";
+    public const string WsUrl = "ws_url";
 }
 
 /// <summary>

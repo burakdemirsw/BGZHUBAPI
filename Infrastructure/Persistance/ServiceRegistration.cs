@@ -167,6 +167,7 @@ namespace Persistance
             services.AddScoped<IHepsiburadaService, HepsiburadaService>();
             services.AddScoped<IMngCargoService, MngCargoService>();
             services.AddScoped<IHepsijetCargoService, HepsijetCargoService>();
+            services.AddScoped<IYurticiCargoService, YurticiCargoService>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
 
             services.AddScoped<IDashboardService, DashboardService>();

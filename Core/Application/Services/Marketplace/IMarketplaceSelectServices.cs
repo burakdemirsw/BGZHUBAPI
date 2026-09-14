@@ -87,3 +87,14 @@ public interface IHepsijetCargoService
     /// </summary>
     Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, HepsijetTrackingQuery query, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Yurtiçi Kargo okuma (select) operasyonları.
+/// </summary>
+public interface IYurticiCargoService
+{
+    /// <summary>
+    /// Yurtiçi Kargo gönderi takip bilgisini kargo barkodu ile çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, YurticiTrackingQuery query, CancellationToken cancellationToken = default);
+}

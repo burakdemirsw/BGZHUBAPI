@@ -20,6 +20,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string HepsiburadaGetOrdersTool = "hepsiburada_get_orders";
     private const string MngGetPackageStatusTool = "mng_get_package_status";
     private const string HepsijetGetTrackingTool = "hepsijet_get_tracking";
+    private const string YurticiGetTrackingTool = "yurtici_get_tracking";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -32,6 +33,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly IHepsiburadaService _hepsiburadaService;
     private readonly IMngCargoService _mngCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
+    private readonly IYurticiCargoService _yurticiCargoService;
 
     public MarketplaceToolRouter(
         ITrendyolService trendyolService,
@@ -39,7 +41,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         IIkasService ikasService,
         IHepsiburadaService hepsiburadaService,
         IMngCargoService mngCargoService,
-        IHepsijetCargoService hepsijetCargoService)
+        IHepsijetCargoService hepsijetCargoService,
+        IYurticiCargoService yurticiCargoService)
     {
         _trendyolService = trendyolService;
         _ticimaxService = ticimaxService;
@@ -47,6 +50,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         _hepsiburadaService = hepsiburadaService;
         _mngCargoService = mngCargoService;
         _hepsijetCargoService = hepsijetCargoService;
+        _yurticiCargoService = yurticiCargoService;
     }
 
     public IReadOnlyList<OpenAiTool> GetTools(string providerCode)
@@ -62,10 +66,14 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             MarketplaceProviders.Hepsiburada => [BuildHepsiburadaOrdersTool()],
             MarketplaceProviders.MngCargo => [BuildMngPackageStatusTool()],
             MarketplaceProviders.HepsijetCargo => [BuildHepsijetTrackingTool()],
+            MarketplaceProviders.YurticiCargo => [BuildYurticiTrackingTool()],
             "mng" => [BuildMngPackageStatusTool()],
             "mng_kargo" => [BuildMngPackageStatusTool()],
             "hepsijet" => [BuildHepsijetTrackingTool()],
             "hepsijet_kargo" => [BuildHepsijetTrackingTool()],
+            "yurtici" => [BuildYurticiTrackingTool()],
+            "yk" => [BuildYurticiTrackingTool()],
+            "yurtici_kargo" => [BuildYurticiTrackingTool()],
             _ => []
         };
     }
@@ -77,7 +85,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase);
+            || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<MarketplaceToolResult> ExecuteToolAsync(
@@ -125,6 +134,12 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             var query = DeserializeOrDefault<HepsijetTrackingQuery>(payload) ?? new HepsijetTrackingQuery();
             return await _hepsijetCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<YurticiTrackingQuery>(payload) ?? new YurticiTrackingQuery();
+            return await _yurticiCargoService.GetTrackingAsync(companyId, query, cancellationToken);
         }
 
         return MarketplaceToolResult.Fail("unknown", toolName, "Marketplace tool bulunamadı.");
@@ -257,6 +272,23 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["barcode"] = new() { Type = "string", Description = "Takip sorgusunda kullanılacak gönderi barkodu (zorunlu)." }
                 },
                 Required = ["barcode"]
+            }
+        };
+
+    private static OpenAiTool BuildYurticiTrackingTool()
+        => new()
+        {
+            Type = "function",
+            Name = YurticiGetTrackingTool,
+            Description = "Yurtiçi Kargo gönderi takip bilgisini çeker. Gerekli ayarlar: username, password, ws_url (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["cargoBarcode"] = new() { Type = "string", Description = "Yurtiçi takipte kullanılacak kargo barkodu (zorunlu)." }
+                },
+                Required = ["cargoBarcode"]
             }
         };
 }
