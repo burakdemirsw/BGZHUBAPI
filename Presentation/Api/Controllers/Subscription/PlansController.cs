@@ -23,28 +23,28 @@ namespace Api.Controllers.Subscription
         }
 
         [HttpPost("paged")]
-        public async Task<ActionResult<ApiResponse<PagedResult<PlanResponse>>>> GetPaged([FromBody] PaginationRequest request)
+        public async Task<ActionResult<ApiResponse<PagedResult<PlanResponse>>>> GetPaged([FromBody] PaginationRequest request, CancellationToken cancellationToken)
         {
             var data = await _service.GetPagedAsync(request);
             return Ok(ApiResponse<PagedResult<PlanResponse>>.Success(data));
         }
 
         [HttpGet("active")]
-        public async Task<ActionResult<ApiResponse<List<PlanResponse>>>> GetActivePlans()
+        public async Task<ActionResult<ApiResponse<List<PlanResponse>>>> GetActivePlans(CancellationToken cancellationToken)
         {
             var data = await _service.GetActivePlansAsync();
             return Ok(ApiResponse<List<PlanResponse>>.Success(data));
         }
 
         [HttpGet("{id:guid}")]
-        public async Task<ActionResult<ApiResponse<PlanResponse>>> GetById(Guid id)
+        public async Task<ActionResult<ApiResponse<PlanResponse>>> GetById(Guid id, CancellationToken cancellationToken)
         {
             var data = await _service.GetByIdAsync(id);
             return Ok(ApiResponse<PlanResponse>.Success(data));
         }
 
         [HttpPost]
-        public async Task<ActionResult<ApiResponse<PlanResponse>>> Create([FromBody] CreatePlanRequest request)
+        public async Task<ActionResult<ApiResponse<PlanResponse>>> Create([FromBody] CreatePlanRequest request, CancellationToken cancellationToken)
         {
             var data = await _service.CreateAsync(request);
             var response = ApiResponse<PlanResponse>.Created(data);
@@ -52,14 +52,14 @@ namespace Api.Controllers.Subscription
         }
 
         [HttpPost("update/{id:guid}")]
-        public async Task<ActionResult<ApiResponse<object>>> Update(Guid id, [FromBody] UpdatePlanRequest request)
+        public async Task<ActionResult<ApiResponse<object>>> Update(Guid id, [FromBody] UpdatePlanRequest request, CancellationToken cancellationToken)
         {
             await _service.UpdateAsync(id, request);
             return Ok(ApiResponse<object>.NoContent("Plan başarıyla güncellendi."));
         }
 
         [HttpPost("delete/{id:guid}")]
-        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
+        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id, CancellationToken cancellationToken)
         {
             await _service.DeleteAsync(id);
             return Ok(ApiResponse<object>.NoContent("Plan başarıyla silindi."));

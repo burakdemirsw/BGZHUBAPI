@@ -37,7 +37,8 @@ namespace Api.Controllers.Dashboard
         public async Task<ActionResult<ApiResponse<ConversationUsageReportResponse>>> GetConversationReport(
             Guid companyId,
             [FromQuery] DateTime? startDate,
-            [FromQuery] DateTime? endDate)
+            [FromQuery] DateTime? endDate,
+            CancellationToken cancellationToken)
         {
             await ValidateCompanyAccessAsync(companyId);
 
@@ -54,7 +55,8 @@ namespace Api.Controllers.Dashboard
             Guid companyId,
             [FromQuery] DateTime? startDate,
             [FromQuery] DateTime? endDate,
-            [FromQuery] string? model)
+            [FromQuery] string? model,
+            CancellationToken cancellationToken)
         {
             await ValidateCompanyAccessAsync(companyId);
 
@@ -73,7 +75,8 @@ namespace Api.Controllers.Dashboard
             Guid companyId,
             [FromQuery] DateTime? startDate,
             [FromQuery] DateTime? endDate,
-            [FromQuery] int limit = 100)
+            [FromQuery] int limit = 100,
+            CancellationToken cancellationToken = default)
         {
             await ValidateCompanyAccessAsync(companyId);
 

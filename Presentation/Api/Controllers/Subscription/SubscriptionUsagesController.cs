@@ -22,21 +22,21 @@ namespace Api.Controllers.Subscription
         }
 
         [HttpPost("paged")]
-        public async Task<ActionResult<ApiResponse<PagedResult<SubscriptionUsageResponse>>>> GetPaged([FromBody] PaginationRequest request)
+        public async Task<ActionResult<ApiResponse<PagedResult<SubscriptionUsageResponse>>>> GetPaged([FromBody] PaginationRequest request, CancellationToken cancellationToken)
         {
             var data = await _service.GetPagedAsync(request);
             return Ok(ApiResponse<PagedResult<SubscriptionUsageResponse>>.Success(data));
         }
 
         [HttpGet("{id:guid}")]
-        public async Task<ActionResult<ApiResponse<SubscriptionUsageResponse>>> GetById(Guid id)
+        public async Task<ActionResult<ApiResponse<SubscriptionUsageResponse>>> GetById(Guid id, CancellationToken cancellationToken)
         {
             var data = await _service.GetByIdAsync(id);
             return Ok(ApiResponse<SubscriptionUsageResponse>.Success(data));
         }
 
         [HttpGet("company/{companyId:guid}/current")]
-        public async Task<ActionResult<ApiResponse<SubscriptionUsageResponse>>> GetCurrentByCompanyId(Guid companyId)
+        public async Task<ActionResult<ApiResponse<SubscriptionUsageResponse>>> GetCurrentByCompanyId(Guid companyId, CancellationToken cancellationToken)
         {
             var data = await _service.GetCurrentByCompanyIdAsync(companyId);
             if (data is null)
@@ -46,7 +46,7 @@ namespace Api.Controllers.Subscription
         }
 
         [HttpPost]
-        public async Task<ActionResult<ApiResponse<SubscriptionUsageResponse>>> Create([FromBody] CreateSubscriptionUsageRequest request)
+        public async Task<ActionResult<ApiResponse<SubscriptionUsageResponse>>> Create([FromBody] CreateSubscriptionUsageRequest request, CancellationToken cancellationToken)
         {
             var data = await _service.CreateAsync(request);
             var response = ApiResponse<SubscriptionUsageResponse>.Created(data);
@@ -54,14 +54,14 @@ namespace Api.Controllers.Subscription
         }
 
         [HttpPost("update/{id:guid}")]
-        public async Task<ActionResult<ApiResponse<object>>> Update(Guid id, [FromBody] UpdateSubscriptionUsageRequest request)
+        public async Task<ActionResult<ApiResponse<object>>> Update(Guid id, [FromBody] UpdateSubscriptionUsageRequest request, CancellationToken cancellationToken)
         {
             await _service.UpdateAsync(id, request);
             return Ok(ApiResponse<object>.NoContent("Kullanım kaydı başarıyla güncellendi."));
         }
 
         [HttpPost("delete/{id:guid}")]
-        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
+        public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id, CancellationToken cancellationToken)
         {
             await _service.DeleteAsync(id);
             return Ok(ApiResponse<object>.NoContent("Kullanım kaydı başarıyla silindi."));
