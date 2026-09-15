@@ -10,15 +10,8 @@ namespace Application.Services.Marketplace;
 /// </summary>
 public interface IHepsiburadaService
 {
-    Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, HepsiburadaOrderQuery query, CancellationToken cancellationToken = default);
-
     /// <summary>
-    /// Hepsiburada siparişlerini tarih aralığına göre çeker.
+    /// Hepsiburada siparişlerini sipariş numarası veya paket numarasına göre çeker.
     /// </summary>
-    Task<MarketplaceToolResult> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int offset = 0, int limit = 50, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Hepsiburada'da sipariş numarasına göre sipariş çeker.
-    /// </summary>
-    Task<MarketplaceToolResult> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
+    Task<HepsiburadaOrderListResponse?> GetOrdersAsync(Guid companyId, HepsiburadaOrderQuery query, CancellationToken cancellationToken = default);
 }

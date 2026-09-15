@@ -18,9 +18,6 @@ namespace Persistance.Concretes.Services.Marketplace;
 public class HepsiburadaService : IHepsiburadaService
 {
     private const string ProviderCode = "hepsiburada";
-    private const string HepsiburadaGetOrdersTool = "hepsiburada_get_orders";
-    private const string HepsiburadaGetOrdersByDateTool = "hepsiburada_get_orders_by_date";
-    private const string HepsiburadaGetOrderByOrderNumberTool = "hepsiburada_get_order_by_order_number";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -41,72 +38,41 @@ public class HepsiburadaService : IHepsiburadaService
         _logger = logger;
     }
 
-    public async Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, HepsiburadaOrderQuery query, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Hepsiburada siparişlerini sipariş numarası veya paket numarasına göre çeker.
+    /// </summary>
+    public async Task<HepsiburadaOrderListResponse?> GetOrdersAsync(Guid companyId, HepsiburadaOrderQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        if (!string.IsNullOrWhiteSpace(query.OrderNumber))
-            return await GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
-
-        if (query.StartDate.HasValue || query.EndDate.HasValue)
-        {
-            var startDate = query.StartDate ?? DateTime.UtcNow.AddDays(-1);
-            var endDate = query.EndDate ?? DateTime.UtcNow;
-            return await GetOrdersByDateRangeAsync(companyId, startDate, endDate, query.Offset, query.Limit, cancellationToken);
-        }
+        if (string.IsNullOrWhiteSpace(query.OrderNumber) && string.IsNullOrWhiteSpace(query.PackageNumber))
+            throw new ArgumentException("orderNumber veya packageNumber zorunludur.", nameof(query));
 
         return await GetOrdersCoreAsync(
             companyId,
-            BuildQueryString(query.Offset, query.Limit, null, null, null),
-            HepsiburadaGetOrdersTool,
+            BuildQueryString(query.OrderNumber, query.PackageNumber),
             cancellationToken);
     }
 
-    /// <summary>
-    /// Hepsiburada siparişlerini tarih aralığına göre çeker.
-    /// </summary>
-    public async Task<MarketplaceToolResult> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int offset = 0, int limit = 50, CancellationToken cancellationToken = default)
-    {
-        if (startDate > endDate)
-            return MarketplaceToolResult.Fail(ProviderCode, HepsiburadaGetOrdersByDateTool, "StartDate, EndDate değerinden büyük olamaz.");
-
-        return await GetOrdersCoreAsync(
-            companyId,
-            BuildQueryString(offset, limit, null, startDate, endDate),
-            HepsiburadaGetOrdersByDateTool,
-            cancellationToken);
-    }
-
-    /// <summary>
-    /// Hepsiburada'da sipariş numarasına göre sipariş çeker.
-    /// </summary>
-    public async Task<MarketplaceToolResult> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(orderNumber))
-            return MarketplaceToolResult.Fail(ProviderCode, HepsiburadaGetOrderByOrderNumberTool, "orderNumber zorunludur.");
-
-        return await GetOrdersCoreAsync(
-            companyId,
-            BuildQueryString(0, 50, orderNumber.Trim(), null, null),
-            HepsiburadaGetOrderByOrderNumberTool,
-            cancellationToken);
-    }
-
-    private async Task<MarketplaceToolResult> GetOrdersCoreAsync(Guid companyId, string queryString, string toolName, CancellationToken cancellationToken)
+    private async Task<HepsiburadaOrderListResponse?> GetOrdersCoreAsync(Guid companyId, string queryString, CancellationToken cancellationToken)
     {
         try
         {
             var (content, statusCode, isSuccess) = await ExecuteApiRequestAsync(companyId, queryString, cancellationToken);
 
             if (!isSuccess)
-                return MarketplaceToolResult.Fail(ProviderCode, toolName, $"Hepsiburada API hata: {statusCode} - {content}");
+                throw new InvalidOperationException($"Hepsiburada API hata: {statusCode} - {content}");
 
-            return MarketplaceToolResult.Ok(ProviderCode, toolName, content, TryResolveArrayCount(content));
+            if (string.IsNullOrWhiteSpace(content))
+                return null;
+
+            var response = JsonSerializer.Deserialize<HepsiburadaOrderListResponse>(content, JsonOptions);
+            return response;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Hepsiburada sipariş select başarısız. CompanyId={CompanyId}, ToolName={ToolName}", companyId, toolName);
-            return MarketplaceToolResult.Fail(ProviderCode, toolName, ex.Message);
+            _logger.LogError(ex, "Hepsiburada sipariş listesi select başarısız. CompanyId={CompanyId}", companyId);
+            throw;
         }
     }
 
@@ -128,44 +94,17 @@ public class HepsiburadaService : IHepsiburadaService
         return (content, (int)response.StatusCode, response.IsSuccessStatusCode);
     }
 
-    private static string BuildQueryString(int offset, int limit, string? orderNumber, DateTime? startDate, DateTime? endDate)
+    private static string BuildQueryString(string? orderNumber, string? packageNumber)
     {
-        var parts = new List<string>
-        {
-            $"offset={offset}",
-            $"limit={limit}"
-        };
+        var parts = new List<string>();
 
         if (!string.IsNullOrWhiteSpace(orderNumber))
-            parts.Add($"orderNumber={Uri.EscapeDataString(orderNumber)}");
+            parts.Add($"orderNumber={Uri.EscapeDataString(orderNumber.Trim())}");
 
-        if (startDate.HasValue)
-            parts.Add($"startDate={Uri.EscapeDataString(startDate.Value.ToUniversalTime().ToString("O"))}");
-
-        if (endDate.HasValue)
-            parts.Add($"endDate={Uri.EscapeDataString(endDate.Value.ToUniversalTime().ToString("O"))}");
+        if (!string.IsNullOrWhiteSpace(packageNumber))
+            parts.Add($"packageNumber={Uri.EscapeDataString(packageNumber.Trim())}");
 
         return $"?{string.Join("&", parts)}";
-    }
-
-    private static int? TryResolveArrayCount(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind == JsonValueKind.Array)
-                return document.RootElement.GetArrayLength();
-
-            var response = JsonSerializer.Deserialize<HepsiburadaOrderListResponse>(json, JsonOptions);
-            return response?.Items.Count;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 }
 

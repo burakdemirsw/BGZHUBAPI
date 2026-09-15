@@ -7,7 +7,4 @@ namespace Application.DTOs.Marketplace;
 /// </summary>
 public sealed record HepsiburadaOrderQuery(
     string? OrderNumber = null,
-    DateTime? StartDate = null,
-    DateTime? EndDate = null,
-    int Offset = 0,
-    int Limit = 50);
+    string? PackageNumber = null);

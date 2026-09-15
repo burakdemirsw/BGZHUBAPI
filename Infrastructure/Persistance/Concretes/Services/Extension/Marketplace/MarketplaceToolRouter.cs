@@ -391,7 +391,15 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<HepsiburadaOrderQuery>(payload) ?? new HepsiburadaOrderQuery();
-            return await _hepsiburadaService.GetOrdersAsync(companyId, query, cancellationToken);
+            if (string.IsNullOrWhiteSpace(query.OrderNumber) && string.IsNullOrWhiteSpace(query.PackageNumber))
+                return MarketplaceToolResult.Fail("hepsiburada", HepsiburadaGetOrdersTool, "orderNumber veya packageNumber zorunludur.");
+
+            var result = await _hepsiburadaService.GetOrdersAsync(companyId, query, cancellationToken);
+            return MarketplaceToolResult.Ok(
+                "hepsiburada",
+                HepsiburadaGetOrdersTool,
+                JsonSerializer.Serialize(result),
+                result?.Items.Count ?? 0);
         }
 
         if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
@@ -663,11 +671,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
-                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
-                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
-                    ["offset"] = new() { Type = "integer", Description = "Ofset. Varsayılan 0." },
-                    ["limit"] = new() { Type = "integer", Description = "Limit. Varsayılan 50." }
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası. orderNumber veya packageNumber alanlarından en az biri zorunludur." },
+                    ["packageNumber"] = new() { Type = "string", Description = "Paket numarası. orderNumber veya packageNumber alanlarından en az biri zorunludur." }
                 }
             }
         };

@@ -32,6 +32,26 @@ public class IkasService(
     private string _cachedAccessToken = string.Empty;
     private DateTime _cachedAccessTokenExpiresAtUtc = DateTime.MinValue;
 
+    private const string AddressFieldsFragment = """
+        id
+        addressLine1
+        addressLine2
+        city { id code name }
+        company
+        country { id code iso2 iso3 name }
+        district { id code name }
+        firstName
+        identityNumber
+        isDefault
+        lastName
+        phone
+        postalCode
+        region { id name }
+        state { id code name }
+        taxNumber
+        taxOffice
+    """;
+
     /// <summary>
     /// İkas üzerinde order number ile tekil siparişi getirir.
     /// </summary>
@@ -47,7 +67,7 @@ public class IkasService(
             var responseData = await RunGraphQlQueryAsync<IkasOrderResponse>(companyId, graphQlQuery, cancellationToken);
             var orders = responseData?.Data?.ListOrder?.Data;
 
-            return orders is null or { Count: 0 } ? [] : [orders[0]];
+            return orders is { Count: > 0 } ? [orders[0]] : [];
         }
         catch (Exception ex)
         {
@@ -201,189 +221,115 @@ query {
     limit
     count
     data {
-     id
-orderNumber
-status
-cancelReason
-cancelledAt
-createdAt
-orderedAt
-dueDate
-currencyCode
-customerId
-customerOrderCount
-orderPackageStatus
-orderPaymentStatus
-totalFinalPrice
-totalPrice
-salesChannel {
-    id
-    name
-    type
-}
-shippingMethod
-note
-isGiftPackage
-giftPackageNote
-giftPackageLines {
-    isRefunded
-    price
-    priceListId
-    taxValue
-}
-shippingLines {
-    finalPrice
-    isRefunded
-    paymentMethod
-    price
-    priceListId
-    shippingSettingsId
-    shippingZoneRateId
-    taxValue
-    title
-    transactionId
-}
-paymentMethods {
-    paymentGatewayCode
-    paymentGatewayId
-    paymentGatewayName
-    price
-    type
-}
-billingAddress {
-    id
-    addressLine1
-    addressLine2
-    city {
-        id
-        code
-        name
-    }
-    company
-    country {
-        id
-        code
-        iso2
-        iso3
-        name
-    }
-    district {
-        id
-        code
-        name
-    }
-    firstName
-    identityNumber
-    isDefault
-    lastName
-    phone
-    postalCode
-    region {
+      id
+      orderNumber
+      status
+      cancelReason
+      cancelledAt
+      createdAt
+      orderedAt
+      dueDate
+      currencyCode
+      customerId
+      customerOrderCount
+      orderPackageStatus
+      orderPaymentStatus
+      totalFinalPrice
+      totalPrice
+      salesChannel {
         id
         name
-    }
-    state {
+        type
+      }
+      shippingMethod
+      note
+      isGiftPackage
+      giftPackageNote
+      giftPackageLines {
+        isRefunded
+        price
+        priceListId
+        taxValue
+      }
+      shippingLines {
+        finalPrice
+        isRefunded
+        paymentMethod
+        price
+        priceListId
+        shippingSettingsId
+        shippingZoneRateId
+        taxValue
+        title
+        transactionId
+      }
+      paymentMethods {
+        paymentGatewayCode
+        paymentGatewayId
+        paymentGatewayName
+        price
+        type
+      }
+      billingAddress {
+        {{AddressFieldsFragment}}
+      }
+      shippingAddress {
+        {{AddressFieldsFragment}}
+      }
+      orderPackages {
         id
-        code
-        name
-    }
-    taxNumber
-    taxOffice
-}
-shippingAddress {
-    id
-    addressLine1
-    addressLine2
-    city {
+        errorMessage
+        note
+        orderLineItemIds
+        orderPackageFulfillStatus
+        orderPackageNumber
+        sourceId
+        stockLocationId
+        trackingInfo {
+          barcode
+          cargoCompany
+          cargoCompanyId
+          isSendNotification
+          trackingLink
+          trackingNumber
+          shippingLabelImage
+        }
+      }
+      customer {
         id
-        code
-        name
-    }
-    company
-    country {
+        email
+        firstName
+        fullName
+        isGuestCheckout
+        lastName
+        notificationsAccepted
+        phone
+        preferredLanguage
+      }
+      orderLineItems {
         id
-        code
-        iso2
-        iso3
-        name
-    }
-    district {
+        quantity
+        price
+        finalPrice
+        status
+        variant {
+          id
+          name
+          sku
+          barcodeList
+        }
+      }
+      invoices {
         id
-        code
-        name
-    }
-    firstName
-    identityNumber
-    isDefault
-    lastName
-    phone
-    postalCode
-    region {
-        id
-        name
-    }
-    state {
-        id
-        code
-        name
-    }
-    taxNumber
-    taxOffice
-}
-orderPackages {
-    id
-    errorMessage
-    note
-    orderLineItemIds
-    orderPackageFulfillStatus
-    orderPackageNumber
-    sourceId
-    stockLocationId
-    trackingInfo {
-        barcode
-        cargoCompany
-        cargoCompanyId
-        isSendNotification
-        trackingLink
-        trackingNumber
-        shippingLabelImage
-    }
-}
-customer {
-    id
-    email
-    firstName
-    fullName
-    isGuestCheckout
-    lastName
-    notificationsAccepted
-    phone
-    preferredLanguage
-}
-orderLineItems {
-    id
-    quantity
-    price
-    finalPrice
-    status
-    variant {
-        id
-        name
-        sku
-        barcodeList
-    }
-}
-invoices {
-    id
-    appId
-    appName
-    hasPdf
-    invoiceData
-    invoiceNumber
-    storeAppId
-    type
-}
-orderTagIds
+        appId
+        appName
+        hasPdf
+        invoiceData
+        invoiceNumber
+        storeAppId
+        type
+      }
+      orderTagIds
     }
   }
 }
@@ -413,10 +359,13 @@ orderTagIds
         return $"orderedAt: {{ {string.Join(" ", parts)} }}";
     }
 
-    private static string NormalizeStoreName(string storeName) =>
-        storeName.Trim().EndsWith(".myikas.com", StringComparison.OrdinalIgnoreCase)
-            ? storeName.Trim()[..^11]
-            : storeName.Trim();
+    private static string NormalizeStoreName(string storeName)
+    {
+        var trimmed = storeName.Trim();
+        return trimmed.EndsWith(".myikas.com", StringComparison.OrdinalIgnoreCase)
+            ? trimmed[..^11]
+            : trimmed;
+    }
 
     private static string EscapeGraphQlString(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)

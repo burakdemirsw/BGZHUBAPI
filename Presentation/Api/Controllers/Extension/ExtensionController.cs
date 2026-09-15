@@ -21,17 +21,20 @@ public class ExtensionController : ControllerBase
     private readonly IShopifyService _shopifyService;
     private readonly ITicimaxService _ticimaxService;
     private readonly ITrendyolService _trendyolService;
+    private readonly IHepsiburadaService _hepsiburadaService;
 
     public ExtensionController(
         IIkasService ikasService,
         IShopifyService shopifyService,
         ITicimaxService ticimaxService,
-        ITrendyolService trendyolService)
+        ITrendyolService trendyolService,
+        IHepsiburadaService hepsiburadaService)
     {
         _ikasService = ikasService;
         _shopifyService = shopifyService;
         _ticimaxService = ticimaxService;
         _trendyolService = trendyolService;
+        _hepsiburadaService = hepsiburadaService;
     }
 
     /// <summary>
@@ -156,5 +159,32 @@ public class ExtensionController : ControllerBase
 
         var result = await _trendyolService.GetOrderByPackageNumberAsync(companyId, packageNumber, cancellationToken);
         return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsiburada siparişlerini sipariş numarası veya paket numarası bazlı getirir.
+    /// </summary>
+    [HttpPost("hepsiburada/orders")]
+    public async Task<ActionResult<ApiResponse<HepsiburadaOrderListResponse?>>> GetHepsiburadaOrdersAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string? orderNumber,
+        [FromQuery] string? packageNumber,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<HepsiburadaOrderListResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(orderNumber) && string.IsNullOrWhiteSpace(packageNumber))
+            return BadRequest(ApiResponse<HepsiburadaOrderListResponse?>.Fail("OrderNumber veya PackageNumber zorunludur.", 400));
+
+        var result = await _hepsiburadaService.GetOrdersAsync(
+            companyId,
+            new HepsiburadaOrderQuery(orderNumber, packageNumber),
+            cancellationToken);
+
+        if (result is null || result.Items.Count == 0)
+            return NotFound(ApiResponse<HepsiburadaOrderListResponse?>.Fail("Sipariş bulunamadı.", 404));
+
+        return Ok(ApiResponse<HepsiburadaOrderListResponse?>.Success(result));
     }
 }
