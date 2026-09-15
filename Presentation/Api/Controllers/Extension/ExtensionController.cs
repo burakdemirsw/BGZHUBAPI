@@ -22,19 +22,22 @@ public class ExtensionController : ControllerBase
     private readonly ITicimaxService _ticimaxService;
     private readonly ITrendyolService _trendyolService;
     private readonly IHepsiburadaService _hepsiburadaService;
+    private readonly IBoynerService _boynerService;
 
     public ExtensionController(
         IIkasService ikasService,
         IShopifyService shopifyService,
         ITicimaxService ticimaxService,
         ITrendyolService trendyolService,
-        IHepsiburadaService hepsiburadaService)
+        IHepsiburadaService hepsiburadaService,
+        IBoynerService boynerService)
     {
         _ikasService = ikasService;
         _shopifyService = shopifyService;
         _ticimaxService = ticimaxService;
         _trendyolService = trendyolService;
         _hepsiburadaService = hepsiburadaService;
+        _boynerService = boynerService;
     }
 
     /// <summary>
@@ -186,5 +189,36 @@ public class ExtensionController : ControllerBase
             return NotFound(ApiResponse<HepsiburadaOrderListResponse?>.Fail("Sipariş bulunamadı.", 404));
 
         return Ok(ApiResponse<HepsiburadaOrderListResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Boyner siparişlerini filtre parametreleriyle getirir.
+    /// </summary>
+    [HttpPost("boyner/orders")]
+    public async Task<ActionResult<ApiResponse<BoynerOrderResponse?>>> GetBoynerOrdersAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string? orderNumber,
+        [FromQuery] string? status,
+        [FromQuery] DateTime? startDate,
+        [FromQuery] DateTime? endDate,
+        [FromQuery] int page = 0,
+        [FromQuery] int size = 50,
+        CancellationToken cancellationToken = default)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<BoynerOrderResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            return BadRequest(ApiResponse<BoynerOrderResponse?>.Fail("StartDate, EndDate değerinden büyük olamaz.", 400));
+
+        var result = await _boynerService.GetOrdersAsync(
+            companyId,
+            new BoynerOrderQuery(orderNumber, status, startDate, endDate, page, size),
+            cancellationToken);
+
+        if (result is null || result.Content.Count == 0)
+            return NotFound(ApiResponse<BoynerOrderResponse?>.Fail("Sipariş bulunamadı.", 404));
+
+        return Ok(ApiResponse<BoynerOrderResponse?>.Success(result));
     }
 }

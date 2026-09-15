@@ -323,7 +323,12 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<BoynerOrderQuery>(payload) ?? new BoynerOrderQuery();
-            return await _boynerService.GetOrdersAsync(companyId, query, cancellationToken);
+            var result = await _boynerService.GetOrdersAsync(companyId, query, cancellationToken);
+            return MarketplaceToolResult.Ok(
+                "boyner",
+                BoynerGetOrdersTool,
+                JsonSerializer.Serialize(result),
+                result?.Content.Count ?? 0);
         }
 
         if (toolName.Equals(TicimaxGetOrderByOrderIdTool, StringComparison.OrdinalIgnoreCase))

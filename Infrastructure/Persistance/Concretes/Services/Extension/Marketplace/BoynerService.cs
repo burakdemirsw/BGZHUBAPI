@@ -12,104 +12,90 @@ using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services.Marketplace;
 
-/// <summary>
-/// Boyner için temel select (okuma) operasyonları.
-/// </summary>
-public class BoynerService : IBoynerService
+public class BoynerService(
+    IHttpClientFactory httpClientFactory,
+    IMarketplaceCredentialProvider credentialProvider,
+    ILogger<BoynerService> logger) : IBoynerService
 {
     private const string ProviderCode = "boyner";
-    private const string ToolName = "boyner_get_orders";
     private const string DefaultBaseUrl = "https://merchantapi.boyner.com.tr/sapigw";
     private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
-
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IMarketplaceCredentialProvider _credentialProvider;
-    private readonly ILogger<BoynerService> _logger;
-
-    public BoynerService(
-        IHttpClientFactory httpClientFactory,
-        IMarketplaceCredentialProvider credentialProvider,
-        ILogger<BoynerService> logger)
-    {
-        _httpClientFactory = httpClientFactory;
-        _credentialProvider = credentialProvider;
-        _logger = logger;
-    }
-
-    /// <summary>
-    /// Boyner siparişlerini filtre parametreleriyle getirir.
-    /// </summary>
-    public async Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, BoynerOrderQuery query, CancellationToken cancellationToken = default)
+    public async Task<BoynerOrderResponse?> GetOrdersAsync(Guid companyId, BoynerOrderQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate.Value > query.EndDate.Value)
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, "startDate, endDate değerinden büyük olamaz.");
+        if (query.StartDate > query.EndDate)
+            throw new ArgumentException("startDate, endDate değerinden büyük olamaz.", nameof(query));
 
         try
         {
-            var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var sellerId = credentials.Require("seller_id");
-            var clientId = credentials.Get("client_id") ?? credentials.Get("api_key");
-            var clientSecret = credentials.Get("client_secret") ?? credentials.Get("api_secret");
-
-            if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
-                return MarketplaceToolResult.Fail(ProviderCode, ToolName, "client_id/client_secret veya api_key/api_secret ayarları zorunludur.");
-
-            var baseUrl = credentials.Get("base_url") ?? credentials.Get("siteurl") ?? DefaultBaseUrl;
-            var userAgent = credentials.Get("user_agent") ?? $"{sellerId} - SelfIntegration";
-
-            using var client = _httpClientFactory.CreateClient("extension-http-logger");
-            var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
-
-            var endpoint = BuildOrdersEndpoint(baseUrl, sellerId, query);
-            using var response = await client.GetAsync(endpoint, cancellationToken);
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-                return MarketplaceToolResult.Fail(ProviderCode, ToolName, $"Boyner API hata: {(int)response.StatusCode} - {content}");
-
-            return MarketplaceToolResult.Ok(ProviderCode, ToolName, content, TryResolveOrderCount(content));
+            return await SendRequestAsync<BoynerOrderResponse>(
+                companyId,
+                (baseUrl, sellerId) => BuildOrdersEndpoint(baseUrl, sellerId, query),
+                cancellationToken);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Boyner sipariş select başarısız. CompanyId={CompanyId}", companyId);
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, ex.Message);
+            logger.LogError(ex, "Boyner sipariş select başarısız. CompanyId={CompanyId}", companyId);
+            throw;
         }
+    }
+
+    /// <summary>
+    /// Credential alma, HTTP yetkilendirme ve GET isteği gönderme adımlarını tek noktada birleştirir.
+    /// </summary>
+    private async Task<T?> SendRequestAsync<T>(Guid companyId, Func<string, string, string> endpointBuilder, CancellationToken cancellationToken)
+    {
+        var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+        var sellerId = credentials.Require("seller_id");
+        var clientId = credentials.Get("client_id") ?? credentials.Get("api_key");
+        var clientSecret = credentials.Get("client_secret") ?? credentials.Get("api_secret");
+
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+            throw new InvalidOperationException("client_id/client_secret veya api_key/api_secret ayarları zorunludur.");
+
+        var baseUrl = credentials.Get("base_url") ?? credentials.Get("siteurl") ?? DefaultBaseUrl;
+        var userAgent = credentials.Get("user_agent") ?? $"{sellerId} - SelfIntegration";
+
+        using var client = httpClientFactory.CreateClient("extension-http-logger");
+        var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+
+        var endpoint = endpointBuilder(baseUrl, sellerId);
+        using var response = await client.GetAsync(endpoint, cancellationToken);
+        var content = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Boyner API hata: {(int)response.StatusCode} - {content}");
+
+        return string.IsNullOrWhiteSpace(content) ? default : JsonSerializer.Deserialize<T>(content, JsonOptions);
     }
 
     private static string BuildOrdersEndpoint(string baseUrl, string sellerId, BoynerOrderQuery query)
     {
         var normalizedBaseUrl = NormalizeBaseUrl(baseUrl);
-        var page = query.Page < 0 ? 0 : query.Page;
-        var size = query.Size <= 0 ? 50 : query.Size;
-
-        var parts = new List<string>
+        var queryParams = new List<string>
         {
-            $"page={page}",
-            $"size={size}"
+            $"page={Math.Max(0, query.Page)}",
+            $"size={(query.Size <= 0 ? 50 : query.Size)}"
         };
 
         if (!string.IsNullOrWhiteSpace(query.OrderNumber))
-            parts.Add($"orderNumber={Uri.EscapeDataString(query.OrderNumber.Trim())}");
+            queryParams.Add($"orderNumber={Uri.EscapeDataString(query.OrderNumber.Trim())}");
 
         if (!string.IsNullOrWhiteSpace(query.Status))
-            parts.Add($"shipmentPackageStatus={Uri.EscapeDataString(query.Status.Trim())}");
+            queryParams.Add($"shipmentPackageStatus={Uri.EscapeDataString(query.Status.Trim())}");
 
         if (query.StartDate.HasValue)
-            parts.Add($"startDate={ToUnixTimeMilliseconds(query.StartDate.Value)}");
+            queryParams.Add($"startDate={ToUnixTimeMilliseconds(query.StartDate.Value)}");
 
         if (query.EndDate.HasValue)
-            parts.Add($"endDate={ToUnixTimeMilliseconds(query.EndDate.Value)}");
+            queryParams.Add($"endDate={ToUnixTimeMilliseconds(query.EndDate.Value)}");
 
-        return $"{normalizedBaseUrl}/suppliers/{Uri.EscapeDataString(sellerId)}/orders?{string.Join("&", parts)}";
+        return $"{normalizedBaseUrl}/suppliers/{Uri.EscapeDataString(sellerId)}/orders?{string.Join("&", queryParams)}";
     }
 
     private static string NormalizeBaseUrl(string baseUrl)
@@ -124,22 +110,6 @@ public class BoynerService : IBoynerService
         return normalized.TrimEnd('/');
     }
 
-    private static long ToUnixTimeMilliseconds(DateTime dateTime)
-        => new DateTimeOffset(dateTime, TurkeyOffset).ToUnixTimeMilliseconds();
-
-    private static int? TryResolveOrderCount(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-
-        try
-        {
-            var response = JsonSerializer.Deserialize<BoynerOrderResponse>(json, JsonOptions);
-            return response?.Content.Count;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+    private static long ToUnixTimeMilliseconds(DateTime dateTime) =>
+        new DateTimeOffset(dateTime, TurkeyOffset).ToUnixTimeMilliseconds();
 }

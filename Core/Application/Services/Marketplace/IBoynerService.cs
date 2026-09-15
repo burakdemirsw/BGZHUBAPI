@@ -13,5 +13,5 @@ public interface IBoynerService
     /// <summary>
     /// Boyner siparişlerini filtre parametreleriyle çeker.
     /// </summary>
-    Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, BoynerOrderQuery query, CancellationToken cancellationToken = default);
+    Task<BoynerOrderResponse?> GetOrdersAsync(Guid companyId, BoynerOrderQuery query, CancellationToken cancellationToken = default);
 }
