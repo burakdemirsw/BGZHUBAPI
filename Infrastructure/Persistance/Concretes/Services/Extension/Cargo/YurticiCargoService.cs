@@ -1,49 +1,56 @@
 using System;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
+using Application.Repositories;
 using Microsoft.Extensions.Logging;
 using System.ServiceModel;
 using System.Xml;
 using YKSoap;
+using System.Text.Json;
+using Persistance.Concretes.Services.Marketplace;
 
 namespace Persistance.Concretes.Services.Extensions;
 
 /// <summary>
 /// Yurtiçi Kargo için GET odaklı okuma operasyonları.
 /// </summary>
-public class YurticiCargoService : IYurticiCargoService
+public class YurticiCargoService : BaseCargoService, IYurticiCargoService
 {
     private const string ProviderCode = "yurticicargo";
     private const string ToolName = "yurtici_get_tracking";
-
-    private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<YurticiCargoService> _logger;
 
     public YurticiCargoService(
         IMarketplaceCredentialProvider credentialProvider,
+        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IExtensionRequestLogContextAccessor contextAccessor,
         ILogger<YurticiCargoService> logger)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor)
     {
-        _credentialProvider = credentialProvider;
         _logger = logger;
     }
 
     /// <summary>
     /// Yurtiçi Kargo gönderi takip bilgisini kargo barkodu ile getirir.
     /// </summary>
-    public async Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, YurticiTrackingQuery query, CancellationToken cancellationToken = default)
+    public async Task<YurticiTrackingResponse> GetTrackingAsync(Guid companyId, YurticiTrackingQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
         if (string.IsNullOrWhiteSpace(query.CargoBarcode))
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, "cargoBarcode zorunludur.");
+            throw new ArgumentException("cargoBarcode zorunludur.", nameof(query));
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var requestPayload = JsonSerializer.Serialize(query);
+        YurticiTrackingResponse? responseModel = null;
+        string? errorMessage = null;
 
         try
         {
-            var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
             var userName = credentials.RequireAny(
                 "api_key_go",
                 "api_key_ao",
@@ -74,17 +81,22 @@ public class YurticiCargoService : IYurticiCargoService
                 var result = response.queryShipmentResponse?.ShippingDeliveryVO;
                 var details = result?.shippingDeliveryDetailVO;
 
-                if (!string.Equals(result?.outFlag, "0", StringComparison.Ordinal))
+                responseModel = new YurticiTrackingResponse
                 {
-                    var errorMessage = details?.FirstOrDefault()?.errMessage;
-                    if (string.IsNullOrWhiteSpace(errorMessage))
-                        errorMessage = result?.outResult;
+                    ShippingDeliveryVO = result == null ? null : new YurticiShippingDeliveryVO
+                    {
+                        OutFlag = result.outFlag,
+                        OutResult = result.outResult,
+                        ShippingDeliveryDetailVO = details?.Select(d => new YurticiShippingDeliveryDetailVO
+                        {
+                            CargoKey = d.cargoKey,
+                            ErrMessage = d.errMessage,
+                            OperationStatus = d.operationStatus
+                        }).ToList()
+                    }
+                };
 
-                    return MarketplaceToolResult.Fail(ProviderCode, ToolName, errorMessage ?? "Yurtiçi Kargo servisi hata döndürdü.");
-                }
-
-                var content = JsonSerializer.Serialize(response.queryShipmentResponse);
-                return MarketplaceToolResult.Ok(ProviderCode, ToolName, content, details?.Length);
+                return responseModel;
             }
             finally
             {
@@ -93,8 +105,23 @@ public class YurticiCargoService : IYurticiCargoService
         }
         catch (Exception ex)
         {
+            errorMessage = ex.Message;
             _logger.LogError(ex, "Yurtiçi takip sorgusu başarısız. CompanyId={CompanyId}", companyId);
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, ex.Message);
+            throw;
+        }
+        finally
+        {
+            stopwatch.Stop();
+            var responsePayload = responseModel != null ? JsonSerializer.Serialize(responseModel) : null;
+            await LogExternalCallAsync(
+                companyId,
+                ProviderCode,
+                ToolName,
+                requestPayload,
+                responsePayload,
+                responseModel != null,
+                errorMessage,
+                stopwatch.ElapsedMilliseconds);
         }
     }
 

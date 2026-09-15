@@ -20,21 +20,21 @@ public class AiProvidersController : ControllerBase
     }
 
     [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiProviderResponse>>>> GetPaged([FromBody] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<AiProviderResponse>>>> GetPaged([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _aiProviderService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<AiProviderResponse>>.Success(data));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<AiProviderResponse>>> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<AiProviderResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _aiProviderService.GetByIdAsync(id);
         return Ok(ApiResponse<AiProviderResponse>.Success(data));
     }
 
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<AiProviderResponse>>> CreateAsync([FromBody] CreateAiProviderRequest request)
+    public async Task<ActionResult<ApiResponse<AiProviderResponse>>> CreateAsync([FromBody] CreateAiProviderRequest request, CancellationToken cancellationToken)
     {
         var data = await _aiProviderService.CreateAsync(request);
         var response = ApiResponse<AiProviderResponse>.Created(data);
@@ -42,14 +42,14 @@ public class AiProvidersController : ControllerBase
     }
 
     [HttpPost("update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateAiProviderRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateAiProviderRequest request, CancellationToken cancellationToken)
     {
         await _aiProviderService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("AI sağlayıcı başarıyla güncellendi."));
     }
 
     [HttpPost("delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await _aiProviderService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("AI sağlayıcı başarıyla silindi."));

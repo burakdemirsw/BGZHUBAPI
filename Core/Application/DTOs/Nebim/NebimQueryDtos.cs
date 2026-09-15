@@ -50,6 +50,7 @@ public record NebimQueryResponse(
     bool IsReadOnly,
     int TimeoutSeconds,
     int? MaxRows,
+    string? ProcedureName,
     DateTime CreatedDate,
     DateTime UpdatedDate,
     List<NebimQueryCategoryResponse> Categories,
@@ -69,6 +70,7 @@ public record CreateNebimQueryRequest(
     bool IsReadOnly,
     int TimeoutSeconds,
     int? MaxRows,
+    string? ProcedureName,
     List<Guid>? CategoryIds);
 
 public record UpdateNebimQueryRequest(
@@ -85,6 +87,7 @@ public record UpdateNebimQueryRequest(
     bool IsReadOnly,
     int TimeoutSeconds,
     int? MaxRows,
+    string? ProcedureName,
     List<Guid>? CategoryIds);
 
 public record CreateNebimQueryParameterRequest(

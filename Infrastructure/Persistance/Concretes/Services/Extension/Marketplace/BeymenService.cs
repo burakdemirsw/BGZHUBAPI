@@ -29,15 +29,18 @@ public class BeymenService : IBeymenService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<BeymenService> _logger;
+    private readonly IExtensionRequestLogContextAccessor _contextAccessor;
 
     public BeymenService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        ILogger<BeymenService> logger)
+        ILogger<BeymenService> logger,
+        IExtensionRequestLogContextAccessor contextAccessor)
     {
         _httpClientFactory = httpClientFactory;
         _credentialProvider = credentialProvider;
         _logger = logger;
+        _contextAccessor = contextAccessor;
     }
 
     /// <summary>
@@ -46,6 +49,13 @@ public class BeymenService : IBeymenService
     public async Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, BeymenOrderQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
+
+        var isLocalContext = false;
+        if (_contextAccessor.Current == null)
+        {
+            _contextAccessor.Set(companyId, ProviderCode, ToolName);
+            isLocalContext = true;
+        }
 
         try
         {
@@ -71,6 +81,13 @@ public class BeymenService : IBeymenService
         {
             _logger.LogError(ex, "Beymen sipariş select başarısız. CompanyId={CompanyId}", companyId);
             return MarketplaceToolResult.Fail(ProviderCode, ToolName, ex.Message);
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                _contextAccessor.Clear();
+            }
         }
     }
 

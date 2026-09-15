@@ -16,6 +16,9 @@ namespace Domain.Entities
         public bool IsLocked { get; set; }
         public bool IsEscalateToHuman { get; set; }
         public bool IsTest { get; set; }
+        public int TotalUsedTokens { get; set; }
+        public int TotalPromptTokens { get; set; }
+        public int TotalCompletionTokens { get; set; }
 
         // Navigation
         public virtual Company Company { get; set; }

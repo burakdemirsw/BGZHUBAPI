@@ -9,7 +9,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Nebim;
+namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 /// <summary>
 /// CompanyId → Nebim connection string çözümleyicisi.

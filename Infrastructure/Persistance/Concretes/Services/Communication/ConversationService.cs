@@ -297,7 +297,7 @@ namespace Persistance.Concretes.Services
                 TotalCount: messages.Count);
         }
 
-        public async Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked)
+        public async Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked, string? reason = null, string? description = null)
         {
             var affectedRows = await _context.Messages
                 .Where(m => m.Id == messageId && m.ConversationId == conversationId)
@@ -307,6 +307,24 @@ namespace Persistance.Concretes.Services
 
             if (affectedRows == 0)
                 throw new InvalidOperationException($"Mesaj bulunamadı: {messageId}");
+
+            if (isLiked.HasValue && !string.IsNullOrWhiteSpace(reason))
+            {
+                var reactionReason = new Domain.Entities.MessageReactionReason
+                {
+                    Id = Guid.NewGuid(),
+                    MessageId = messageId,
+                    UserId = userId,
+                    IsLiked = isLiked.Value,
+                    Reason = reason.Trim(),
+                    Description = description?.Trim(),
+                    CreatedDate = DateTime.Now,
+                    UpdatedDate = DateTime.Now
+                };
+
+                await _context.MessageReactionReasons.AddAsync(reactionReason);
+                await _context.SaveChangesAsync();
+            }
         }
 
         // ---- Helpers ----

@@ -30,7 +30,7 @@ public class AiRequestLogsController : ControllerBase
     /// AI istek loglarını sayfalanmış olarak getirir.
     /// </summary>
     [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiRequestLogSummaryResponse>>>> GetPagedAsync([FromBody] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<AiRequestLogSummaryResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _aiRequestLogService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<AiRequestLogSummaryResponse>>.Success(data));
@@ -40,7 +40,7 @@ public class AiRequestLogsController : ControllerBase
     /// Id'ye göre AI istek logu getirir (detaylı - request/response body dahil).
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<AiRequestLogResponse>>> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<AiRequestLogResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _aiRequestLogService.GetByIdAsync(id);
         return Ok(ApiResponse<AiRequestLogResponse>.Success(data));
@@ -50,7 +50,7 @@ public class AiRequestLogsController : ControllerBase
     /// Company'ye ait AI istek loglarını getirir.
     /// </summary>
     [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromQuery] int limit = 100)
+    public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromQuery] int limit = 100, CancellationToken cancellationToken = default)
     {
         var data = await _aiRequestLogService.GetByCompanyIdAsync(companyId, limit);
         return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
@@ -60,7 +60,7 @@ public class AiRequestLogsController : ControllerBase
     /// Conversation'a ait AI istek loglarını getirir.
     /// </summary>
     [HttpGet("by-conversation/{conversationId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetByConversationIdAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetByConversationIdAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         var data = await _aiRequestLogService.GetByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
@@ -70,7 +70,7 @@ public class AiRequestLogsController : ControllerBase
     /// Başarısız AI istek loglarını getirir.
     /// </summary>
     [HttpGet("failed/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetFailedLogsAsync(Guid companyId, [FromQuery] int limit = 100)
+    public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetFailedLogsAsync(Guid companyId, [FromQuery] int limit = 100, CancellationToken cancellationToken = default)
     {
         var data = await _aiRequestLogService.GetFailedLogsAsync(companyId, limit);
         return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
@@ -80,7 +80,7 @@ public class AiRequestLogsController : ControllerBase
     /// AI istek logunu siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await _aiRequestLogService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("AI istek logu başarıyla silindi."));
@@ -101,7 +101,7 @@ public class AiRequestLogsController : ControllerBase
     /// - model: Model bazlı filtreleme (örn: gpt-4o)
     /// </remarks>
     [HttpGet("reports/usage")]
-    public async Task<ActionResult<ApiResponse<AiUsageReportResponse>>> GetUsageReportAsync([FromQuery] AiReportFilterRequest filter)
+    public async Task<ActionResult<ApiResponse<AiUsageReportResponse>>> GetUsageReportAsync([FromQuery] AiReportFilterRequest filter, CancellationToken cancellationToken)
     {
         var data = await _aiRequestLogService.GetUsageReportAsync(filter);
         return Ok(ApiResponse<AiUsageReportResponse>.Success(data));
@@ -118,7 +118,7 @@ public class AiRequestLogsController : ControllerBase
     /// - model: Model bazlı filtreleme
     /// </remarks>
     [HttpGet("reports/errors")]
-    public async Task<ActionResult<ApiResponse<AiErrorReportResponse>>> GetErrorReportAsync([FromQuery] AiReportFilterRequest filter)
+    public async Task<ActionResult<ApiResponse<AiErrorReportResponse>>> GetErrorReportAsync([FromQuery] AiReportFilterRequest filter, CancellationToken cancellationToken)
     {
         var data = await _aiRequestLogService.GetErrorReportAsync(filter);
         return Ok(ApiResponse<AiErrorReportResponse>.Success(data));
@@ -135,7 +135,7 @@ public class AiRequestLogsController : ControllerBase
     /// - model: Model bazlı filtreleme
     /// </remarks>
     [HttpGet("reports/costs")]
-    public async Task<ActionResult<ApiResponse<AiCostReportResponse>>> GetCostReportAsync([FromQuery] AiReportFilterRequest filter)
+    public async Task<ActionResult<ApiResponse<AiCostReportResponse>>> GetCostReportAsync([FromQuery] AiReportFilterRequest filter, CancellationToken cancellationToken)
     {
         var data = await _aiRequestLogService.GetCostReportAsync(filter);
         return Ok(ApiResponse<AiCostReportResponse>.Success(data));

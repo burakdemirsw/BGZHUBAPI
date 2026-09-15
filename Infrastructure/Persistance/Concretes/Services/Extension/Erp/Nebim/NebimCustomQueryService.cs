@@ -6,7 +6,7 @@ using Application.Services;
 using Application.Services.Nebim;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Nebim;
+namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 /// <summary>
 /// Nebim şema katalog modülü devre dışı bırakıldığında custom query taleplerini güvenli şekilde sonlandırır.

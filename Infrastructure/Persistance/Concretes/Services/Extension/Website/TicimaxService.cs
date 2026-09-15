@@ -2,10 +2,13 @@ using System;
 using System.ServiceModel;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
+using Application.Repositories;
 using Microsoft.Extensions.Logging;
 using TicimaxOrderService;
+using System.Text.Json;
 
 namespace Persistance.Concretes.Services.Marketplace;
 
@@ -14,6 +17,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public class TicimaxService(
     IMarketplaceCredentialProvider credentialProvider,
+    IExtensionRequestLogRepository extensionRequestLogRepository,
     ILogger<TicimaxService> logger) : ITicimaxService
 {
     private const string ProviderCode = "ticimax";
@@ -40,6 +44,11 @@ public class TicimaxService(
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var requestPayload = JsonSerializer.Serialize(query);
+        WebSiparis? result = null;
+        string? errorMessage = null;
+
         try
         {
             var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
@@ -51,12 +60,45 @@ public class TicimaxService(
             var sayfalama = BuildSelectOrderPaging(query);
 
             var siparisler = await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama);
-            return siparisler is { Count: > 0 } ? siparisler[0] : null;
+            result = siparisler is { Count: > 0 } ? siparisler[0] : null;
+            return result;
         }
         catch (Exception ex)
         {
+            errorMessage = ex.Message;
             logger.LogError(ex, "Ticimax sipariş select başarısız. CompanyId={CompanyId}", companyId);
             return null;
+        }
+        finally
+        {
+            stopwatch.Stop();
+            var responsePayload = result != null ? JsonSerializer.Serialize(result) : null;
+            try
+            {
+                var now = DateTime.UtcNow;
+                var startedAt = now.AddMilliseconds(-stopwatch.ElapsedMilliseconds);
+                var log = new Domain.Entities.ExtensionRequestLog
+                {
+                    Id = Guid.NewGuid(),
+                    CompanyId = companyId,
+                    ProviderCode = ProviderCode,
+                    ToolName = "ticimax_get_orders",
+                    RequestJson = requestPayload,
+                    ResponseJson = responsePayload != null && responsePayload.Length > 10000 ? responsePayload.Substring(0, 10000) : responsePayload,
+                    IsSuccess = result != null,
+                    ErrorMessage = errorMessage != null && errorMessage.Length > 1000 ? errorMessage.Substring(0, 1000) : errorMessage,
+                    RowCount = result != null ? 1 : 0,
+                    DurationMs = stopwatch.ElapsedMilliseconds,
+                    CreatedDate = startedAt,
+                    UpdatedDate = now
+                };
+                await extensionRequestLogRepository.AddAsync(log);
+                await extensionRequestLogRepository.SaveChangesAsync();
+            }
+            catch
+            {
+                // Swallowed
+            }
         }
     }
 
@@ -98,24 +140,23 @@ public class TicimaxService(
         {
             BaslangicIndex = (page - 1) * pageSize,
             KayitSayisi = pageSize,
-            SiralamaDegeri = "id",
-            SiralamaYonu = "Desc"
         };
     }
 
     private static SiparisServisClient CreateClient(string siteUrl)
     {
-        var endpoint = BuildEndpoint(siteUrl, "SiparisServis.svc");
-        var binding = new BasicHttpBinding(BasicHttpSecurityMode.Transport)
+        var address = BuildEndpoint(siteUrl, "SiparisServis.svc");
+        var binding = new BasicHttpBinding
         {
-            Security = { Transport = { ClientCredentialType = HttpClientCredentialType.None } },
-            MaxReceivedMessageSize = 104_857_600,
-            OpenTimeout = TimeSpan.FromMinutes(2),
-            CloseTimeout = TimeSpan.FromMinutes(2),
-            SendTimeout = TimeSpan.FromMinutes(2),
-            ReceiveTimeout = TimeSpan.FromMinutes(2)
+            MaxBufferSize = int.MaxValue,
+            MaxReceivedMessageSize = int.MaxValue,
+            ReaderQuotas = XmlDictionaryReaderQuotas.Max,
+            AllowCookies = true
         };
 
-        return new SiparisServisClient(binding, new EndpointAddress(endpoint));
+        if (address.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            binding.Security.Mode = BasicHttpSecurityMode.Transport;
+
+        return new SiparisServisClient(binding, new EndpointAddress(address));
     }
 }

@@ -18,6 +18,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 public class ShopifyService(
     IHttpClientFactory httpClientFactory,
     IMarketplaceCredentialProvider credentialProvider,
+    IExtensionRequestLogContextAccessor contextAccessor,
     ILogger<ShopifyService> logger) : IShopifyService
 {
     private const string ProviderCode = "shopify";
@@ -34,6 +35,13 @@ public class ShopifyService(
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentException.ThrowIfNullOrWhiteSpace(query.OrderId);
+
+        var isLocalContext = false;
+        if (contextAccessor.Current == null)
+        {
+            contextAccessor.Set(companyId, ProviderCode, "shopify_get_orders");
+            isLocalContext = true;
+        }
 
         try
         {
@@ -53,6 +61,13 @@ public class ShopifyService(
         {
             logger.LogError(ex, "Shopify sipariş select başarısız. CompanyId={CompanyId}", companyId);
             return null;
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                contextAccessor.Clear();
+            }
         }
     }
 

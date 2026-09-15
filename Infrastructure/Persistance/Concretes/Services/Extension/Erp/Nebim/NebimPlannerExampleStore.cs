@@ -12,7 +12,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Persistance.Concretes.Services.Nebim;
+namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 /// <summary>
 /// Eğitim dataset'indeki MSG_ prosedür örneklerini diskten okuyup token örtüşmesine göre arar.

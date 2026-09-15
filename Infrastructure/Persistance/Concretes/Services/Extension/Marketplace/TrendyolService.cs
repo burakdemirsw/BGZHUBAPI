@@ -18,6 +18,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 public class TrendyolService(
     IHttpClientFactory httpClientFactory,
     IMarketplaceCredentialProvider credentialProvider,
+    IExtensionRequestLogContextAccessor contextAccessor,
     ILogger<TrendyolService> logger) : ITrendyolService
 {
     private const string ProviderCode = "trendyol";
@@ -31,7 +32,24 @@ public class TrendyolService(
         if (validationError is not null)
             return MarketplaceToolResult.Fail(ProviderCode, toolName, validationError);
 
-        return await ExecuteApiRequestAsync(companyId, path, toolName, cancellationToken);
+        var isLocalContext = false;
+        if (contextAccessor.Current == null)
+        {
+            contextAccessor.Set(companyId, ProviderCode, toolName);
+            isLocalContext = true;
+        }
+
+        try
+        {
+            return await ExecuteApiRequestAsync(companyId, path, toolName, cancellationToken);
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                contextAccessor.Clear();
+            }
+        }
     }
 
     public Task<MarketplaceToolResult> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int page = 0, int size = 50, string? status = null, CancellationToken cancellationToken = default)

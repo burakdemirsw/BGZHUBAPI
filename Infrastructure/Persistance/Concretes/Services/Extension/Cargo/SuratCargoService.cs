@@ -1,50 +1,53 @@
 using System;
-using System.Net.Http;
-using System.Text.Json;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
+using Application.Repositories;
 using Microsoft.Extensions.Logging;
+using SuratCargo;
+using System.Text.Json;
 
 namespace Persistance.Concretes.Services.Marketplace;
 
 /// <summary>
-/// Sürat Kargo için GET odaklı okuma operasyonları.
+/// Sürat Kargo için GET odaklı okuma operasyonları (SOAP).
 /// </summary>
-public class SuratCargoService : ISuratCargoService
+public class SuratCargoService : BaseCargoService, ISuratCargoService
 {
     private const string ProviderCode = "suratcargo";
     private const string ToolName = "surat_get_tracking";
-    private const string BaseUrl = "https://api01.suratkargo.com.tr/api/KargoTakipHareketDetayi";
-
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<SuratCargoService> _logger;
 
     public SuratCargoService(
-        IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
+        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IExtensionRequestLogContextAccessor contextAccessor,
         ILogger<SuratCargoService> logger)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor)
     {
-        _httpClientFactory = httpClientFactory;
-        _credentialProvider = credentialProvider;
         _logger = logger;
     }
 
     /// <summary>
     /// Sürat Kargo gönderi takip bilgisini referenceId ile getirir.
     /// </summary>
-    public async Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, SuratTrackingQuery query, CancellationToken cancellationToken = default)
+    public async Task<SuratTrackingResponse> GetTrackingAsync(Guid companyId, SuratTrackingQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
         if (string.IsNullOrWhiteSpace(query.ReferenceId))
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, "referenceId zorunludur.");
+            throw new ArgumentException("referenceId zorunludur.", nameof(query));
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var requestPayload = JsonSerializer.Serialize(query);
+        SuratTrackingResponse? responseModel = null;
+        string? errorMessage = null;
 
         try
         {
-            var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
             var userName = credentials.RequireAny(
                 "api_key_go",
                 "api_key_ao",
@@ -56,44 +59,52 @@ public class SuratCargoService : ISuratCargoService
                 "api_secret_go",
                 "api_secret_ao",
                 "password");
+            var wsUrl = credentials.Get("ws_url");
 
-            var requestUrl = $"{BaseUrl}?CariKodu={Uri.EscapeDataString(userName)}&Sifre={Uri.EscapeDataString(password)}&WebSiparisKodu={Uri.EscapeDataString(query.ReferenceId.Trim())}";
+            var endpoint = servicesSoapClient.EndpointConfiguration.servicesSoap;
+            using var client = string.IsNullOrWhiteSpace(wsUrl)
+                ? new servicesSoapClient(endpoint)
+                : new servicesSoapClient(endpoint, wsUrl.Trim());
 
-            using var client = _httpClientFactory.CreateClient("extension-http-logger");
-            using var response = await client.GetAsync(requestUrl, cancellationToken);
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            var response = await client.WebSiparisKoduAsync(userName, password, query.ReferenceId.Trim());
 
-            if (!response.IsSuccessStatusCode)
-                return MarketplaceToolResult.Fail(ProviderCode, ToolName, $"Sürat API hata: {(int)response.StatusCode} - {content}");
+            var gonderiler = response?.Nodes?
+                .Select(node => new SuratShipmentData
+                {
+                    KargoNo = node.Element("HalKargoNo")?.Value ?? node.Element("KargoNo")?.Value ?? node.Element("TakipNo")?.Value,
+                    Durum = node.Element("SonDurum")?.Value ?? node.Element("Durum")?.Value ?? node.Element("HareketTipi")?.Value,
+                    AliciAdi = node.Element("AliciAliciAdi")?.Value ?? node.Element("AliciAdi")?.Value,
+                    GondericiAdi = node.Element("GonderenSubeAdi")?.Value ?? node.Element("GondericiAdi")?.Value
+                })
+                .Where(x => x.KargoNo != null || x.Durum != null)
+                .ToList();
 
-            return MarketplaceToolResult.Ok(ProviderCode, ToolName, content, TryResolveShipmentCount(content));
+            responseModel = new SuratTrackingResponse
+            {
+                Gonderiler = gonderiler
+            };
+
+            return responseModel;
         }
         catch (Exception ex)
         {
+            errorMessage = ex.Message;
             _logger.LogError(ex, "Sürat takip sorgusu başarısız. CompanyId={CompanyId}", companyId);
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, ex.Message);
+            throw;
         }
-    }
-
-    private static int? TryResolveShipmentCount(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-
-        try
+        finally
         {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-                return null;
-
-            if (!document.RootElement.TryGetProperty("Gonderiler", out var shipmentsElement) || shipmentsElement.ValueKind != JsonValueKind.Array)
-                return null;
-
-            return shipmentsElement.GetArrayLength();
-        }
-        catch (JsonException)
-        {
-            return null;
+            stopwatch.Stop();
+            var responsePayload = responseModel != null ? JsonSerializer.Serialize(responseModel) : null;
+            await LogExternalCallAsync(
+                companyId,
+                ProviderCode,
+                ToolName,
+                requestPayload,
+                responsePayload,
+                responseModel != null,
+                errorMessage,
+                stopwatch.ElapsedMilliseconds);
         }
     }
 }

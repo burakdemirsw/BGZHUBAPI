@@ -13,5 +13,5 @@ public interface ISuratCargoService
     /// <summary>
     /// Sürat Kargo gönderi takip bilgisini referenceId ile çeker.
     /// </summary>
-    Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, SuratTrackingQuery query, CancellationToken cancellationToken = default);
+    Task<SuratTrackingResponse> GetTrackingAsync(Guid companyId, SuratTrackingQuery query, CancellationToken cancellationToken = default);
 }

@@ -12,7 +12,7 @@ using Application.Services.Nebim;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace Persistance.Concretes.Services.Nebim;
+namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 /// <summary>
 /// Veritabanındaki Nebim query kayıtlarından tool listesi üretir ve tool çalıştırır.

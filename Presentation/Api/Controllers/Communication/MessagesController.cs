@@ -48,7 +48,7 @@ public class MessagesController : ControllerBase
     /// Mesajları sayfalanmış olarak getirir.
     /// </summary>
     [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<MessageResponse>>>> GetPaged([FromBody] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<MessageResponse>>>> GetPaged([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _messageService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<MessageResponse>>.Success(data));
@@ -58,7 +58,7 @@ public class MessagesController : ControllerBase
     /// Id'ye göre mesaj getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<MessageResponse>>> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<MessageResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _messageService.GetByIdAsync(id);
         return Ok(ApiResponse<MessageResponse>.Success(data));
@@ -68,7 +68,7 @@ public class MessagesController : ControllerBase
     /// Konuşmaya ait mesajları getirir.
     /// </summary>
     [HttpGet("by-conversation/{conversationId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<MessageResponse>>>> GetByConversationIdAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<List<MessageResponse>>>> GetByConversationIdAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         var data = await _messageService.GetByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<MessageResponse>>.Success(data));
@@ -78,7 +78,7 @@ public class MessagesController : ControllerBase
     /// Konuşmaya ait okunmamış mesajları getirir.
     /// </summary>
     [HttpGet("unread/by-conversation/{conversationId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<MessageResponse>>>> GetUnreadByConversationIdAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<List<MessageResponse>>>> GetUnreadByConversationIdAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         var data = await _messageService.GetUnreadByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<MessageResponse>>.Success(data));
@@ -246,7 +246,7 @@ public class MessagesController : ControllerBase
     /// Mesajı günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateMessageRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateMessageRequest request, CancellationToken cancellationToken)
     {
         await _messageService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Mesaj başarıyla güncellendi."));
@@ -256,7 +256,7 @@ public class MessagesController : ControllerBase
     /// Mesajı siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await _messageService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Mesaj başarıyla silindi."));
@@ -266,7 +266,7 @@ public class MessagesController : ControllerBase
     /// Mesajı okundu olarak işaretler.
     /// </summary>
     [HttpPost("{id:guid}/mark-read")]
-    public async Task<ActionResult<ApiResponse<object>>> MarkAsReadAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> MarkAsReadAsync(Guid id, CancellationToken cancellationToken)
     {
         await _messageService.MarkAsReadAsync(id);
         return Ok(ApiResponse<object>.NoContent("Mesaj okundu olarak işaretlendi."));

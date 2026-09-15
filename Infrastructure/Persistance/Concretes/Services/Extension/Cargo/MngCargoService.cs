@@ -1,12 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
+using Application.Repositories;
 using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services.Marketplace;
@@ -14,37 +15,43 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// MNG Kargo için GET odaklı okuma operasyonları.
 /// </summary>
-public class MngCargoService : IMngCargoService
+public class MngCargoService : BaseCargoService, IMngCargoService
 {
     private const string ProviderCode = "mngcargo";
     private const string ToolName = "mng_get_package_status";
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<MngCargoService> _logger;
 
     public MngCargoService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
+        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IExtensionRequestLogContextAccessor contextAccessor,
         ILogger<MngCargoService> logger)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, httpClientFactory)
     {
-        _httpClientFactory = httpClientFactory;
-        _credentialProvider = credentialProvider;
         _logger = logger;
     }
 
     /// <summary>
     /// MNG gönderi durumunu shipmentId ile getirir.
     /// </summary>
-    public async Task<MarketplaceToolResult> GetPackageStatusAsync(Guid companyId, MngPackageStatusQuery query, CancellationToken cancellationToken = default)
+    public async Task<MngPackageStatusResponse> GetPackageStatusAsync(Guid companyId, MngPackageStatusQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
         if (string.IsNullOrWhiteSpace(query.ShipmentId))
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, "shipmentId zorunludur.");
+            throw new ArgumentException("shipmentId zorunludur.", nameof(query));
+
+        var isLocalContext = false;
+        if (ContextAccessor.Current == null)
+        {
+            ContextAccessor.Set(companyId, ProviderCode, ToolName);
+            isLocalContext = true;
+        }
 
         try
         {
-            var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
             var apiKey = credentials.Require("api_key");
             var apiSecret = credentials.Require("api_secret");
             var customerNumber = credentials.Require("customer_number");
@@ -52,34 +59,47 @@ public class MngCargoService : IMngCargoService
 
             var token = await CreateTokenAsync(apiKey, apiSecret, customerNumber, password, cancellationToken);
             if (string.IsNullOrWhiteSpace(token))
-                return MarketplaceToolResult.Fail(ProviderCode, ToolName, "MNG token alınamadı.");
+                throw new InvalidOperationException("MNG token alınamadı.");
 
-            using var client = _httpClientFactory.CreateClient("extension-http-logger");
-            client.DefaultRequestHeaders.Add("X-IBM-Client-Id", apiKey.Trim());
-            client.DefaultRequestHeaders.Add("X-IBM-Client-Secret", apiSecret);
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var headers = new Dictionary<string, string>
+            {
+                { "X-IBM-Client-Id", apiKey.Trim() },
+                { "X-IBM-Client-Secret", apiSecret }
+            };
+            var authHeader = new AuthenticationHeaderValue("Bearer", token);
 
             var requestUrl = $"https://api.mngkargo.com.tr/mngapi/api/standardqueryapi/getshipmentstatus/{Uri.EscapeDataString(query.ShipmentId.Trim())}";
-            using var response = await client.GetAsync(requestUrl, cancellationToken);
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            var content = await SendRequestAsync(requestUrl, HttpMethod.Get, null, headers, authHeader, cancellationToken);
 
-            if (!response.IsSuccessStatusCode)
-                return MarketplaceToolResult.Fail(ProviderCode, ToolName, $"MNG API hata: {(int)response.StatusCode} - {content}");
+            var statuses = JsonSerializer.Deserialize<List<MngShipmentStatus>>(content);
 
-            return MarketplaceToolResult.Ok(ProviderCode, ToolName, content, TryResolveArrayCount(content));
+            return new MngPackageStatusResponse
+            {
+                Statuses = statuses,
+                RawJson = content
+            };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "MNG paket durum sorgusu başarısız. CompanyId={CompanyId}", companyId);
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, ex.Message);
+            throw;
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                ContextAccessor.Clear();
+            }
         }
     }
 
     private async Task<string?> CreateTokenAsync(string apiKey, string apiSecret, string customerNumber, string password, CancellationToken cancellationToken)
     {
-        using var client = _httpClientFactory.CreateClient("extension-http-logger");
-        client.DefaultRequestHeaders.Add("X-IBM-Client-Id", apiKey.Trim());
-        client.DefaultRequestHeaders.Add("X-IBM-Client-Secret", apiSecret);
+        var headers = new Dictionary<string, string>
+        {
+            { "X-IBM-Client-Id", apiKey.Trim() },
+            { "X-IBM-Client-Secret", apiSecret }
+        };
 
         var payload = JsonSerializer.Serialize(new
         {
@@ -88,19 +108,9 @@ public class MngCargoService : IMngCargoService
             IdentityType = 1
         });
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.mngkargo.com.tr/mngapi/api/token")
-        {
-            Content = new StringContent(payload, Encoding.UTF8, "application/json")
-        };
-
-        using var response = await client.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            return null;
-
-        var content = await response.Content.ReadAsStringAsync(cancellationToken);
-
         try
         {
+            var content = await SendRequestAsync("https://api.mngkargo.com.tr/mngapi/api/token", HttpMethod.Post, payload, headers, null, cancellationToken);
             using var document = JsonDocument.Parse(content);
             if (document.RootElement.ValueKind == JsonValueKind.Object &&
                 document.RootElement.TryGetProperty("jwt", out var jwtElement) &&
@@ -109,28 +119,9 @@ public class MngCargoService : IMngCargoService
                 return jwtElement.GetString();
             }
         }
-        catch (JsonException)
+        catch (Exception ex)
         {
-            return null;
-        }
-
-        return null;
-    }
-
-    private static int? TryResolveArrayCount(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind == JsonValueKind.Array)
-                return document.RootElement.GetArrayLength();
-        }
-        catch (JsonException)
-        {
-            return null;
+            _logger.LogError(ex, "MNG token alma api çağrısı başarısız.");
         }
 
         return null;

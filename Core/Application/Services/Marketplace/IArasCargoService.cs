@@ -13,5 +13,5 @@ public interface IArasCargoService
     /// <summary>
     /// Aras Kargo gönderi takip bilgisini trackingNumber veya integrationCode ile çeker.
     /// </summary>
-    Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, ArasTrackingQuery query, CancellationToken cancellationToken = default);
+    Task<ArasTrackingResponse> GetTrackingAsync(Guid companyId, ArasTrackingQuery query, CancellationToken cancellationToken = default);
 }

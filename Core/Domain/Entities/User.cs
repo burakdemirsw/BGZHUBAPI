@@ -35,6 +35,5 @@ namespace Domain.Entities
         public virtual ICollection<UserRequest> AssignedUserRequests { get; set; }
         public virtual ICollection<UserRequestMessage> UserRequestMessages { get; set; }
         public virtual ICollection<NotificationUser> NotificationUsers { get; set; }
-        public virtual ICollection<TeamUser> TeamUsers { get; set; }
     }
 }

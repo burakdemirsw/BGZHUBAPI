@@ -13,5 +13,5 @@ public interface IMngCargoService
     /// <summary>
     /// MNG Kargo gönderi durumunu shipmentId ile çeker.
     /// </summary>
-    Task<MarketplaceToolResult> GetPackageStatusAsync(Guid companyId, MngPackageStatusQuery query, CancellationToken cancellationToken = default);
+    Task<MngPackageStatusResponse> GetPackageStatusAsync(Guid companyId, MngPackageStatusQuery query, CancellationToken cancellationToken = default);
 }

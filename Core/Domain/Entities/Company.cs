@@ -38,8 +38,6 @@ namespace Domain.Entities
         public virtual ICollection<ConversationSegment> ConversationSegments { get; set; } = [];
         public virtual ICollection<ConversationTag> ConversationTags { get; set; } = [];
         public virtual ICollection<ConversationListDescription> ConversationListDescriptions { get; set; } = [];
-        public virtual ICollection<Team> Teams { get; set; } = [];
-        public virtual ICollection<TeamUser> TeamUsers { get; set; } = [];
         public virtual ICollection<CompanySetting> CompanySettings { get; set; } = [];
         public virtual ICollection<CompanyExtension> CompanyExtensions { get; set; } = [];
         public virtual ICollection<CompanyExtensionSetting> CompanyExtensionSettings { get; set; } = [];

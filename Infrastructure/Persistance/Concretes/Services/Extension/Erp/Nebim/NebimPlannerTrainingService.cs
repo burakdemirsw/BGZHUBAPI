@@ -17,7 +17,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Persistance.Concretes.Services.Nebim;
+namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 /// <summary>
 /// Nebim execution log kayıtlarını yerel planner için JSONL eğitim datasına dönüştürür.

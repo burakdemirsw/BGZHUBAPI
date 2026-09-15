@@ -17,6 +17,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 public class IkasService(
     IHttpClientFactory httpClientFactory,
     IMarketplaceCredentialProvider credentialProvider,
+    IExtensionRequestLogContextAccessor contextAccessor,
     ILogger<IkasService> logger) : IIkasService
 {
     private const string ProviderCode = "ikas";
@@ -59,6 +60,13 @@ public class IkasService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
 
+        var isLocalContext = false;
+        if (contextAccessor.Current == null)
+        {
+            contextAccessor.Set(companyId, ProviderCode, "ikas_get_order");
+            isLocalContext = true;
+        }
+
         try
         {
             var query = SanitizeQuery(new IkasOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, Limit: 1));
@@ -73,6 +81,13 @@ public class IkasService(
         {
             logger.LogError(ex, "İkas tekil sipariş getirme başarısız. CompanyId={CompanyId}, OrderNumber={OrderNumber}", companyId, orderNumber);
             throw;
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                contextAccessor.Clear();
+            }
         }
     }
 

@@ -9,7 +9,7 @@ using Application.Services.Nebim;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace Persistance.Concretes.Services.Nebim;
+namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 /// <summary>
 /// Nebim query catalog yönetim servisi.
@@ -202,6 +202,7 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
             IsReadOnly = request.IsReadOnly,
             TimeoutSeconds = request.TimeoutSeconds,
             MaxRows = request.MaxRows,
+            ProcedureName = request.ProcedureName,
             CreatedDate = DateTime.Now,
             UpdatedDate = DateTime.Now
         };
@@ -234,6 +235,7 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
         entity.IsReadOnly = request.IsReadOnly;
         entity.TimeoutSeconds = request.TimeoutSeconds;
         entity.MaxRows = request.MaxRows;
+        entity.ProcedureName = request.ProcedureName;
         entity.UpdatedDate = DateTime.Now;
 
         await ReplaceCategoryMappingsAsync(entity.Id, request.CategoryIds);
@@ -331,6 +333,7 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
             entity.IsReadOnly,
             entity.TimeoutSeconds,
             entity.MaxRows,
+            entity.ProcedureName,
             entity.CreatedDate,
             entity.UpdatedDate,
             entity.CategoryMappings

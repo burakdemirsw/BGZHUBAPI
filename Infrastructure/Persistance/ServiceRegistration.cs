@@ -16,6 +16,7 @@ using Persistance.Concretes.Services.Ai.AiChatServices;
 using Application.Services.Marketplace;
 using Persistance.Concretes.Services.Marketplace;
 using Persistance.Concretes.Services.Extensions;
+using Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 namespace Persistance
 {
@@ -69,12 +70,6 @@ namespace Persistance
             services.AddScoped<IEmailTemplateService, EmailTemplateService>();
             services.AddScoped<INetGsmSettingRepository, NetGsmSettingRepository>();
 
-            services.AddScoped<ITeamRepository, TeamRepository>();
-            services.AddScoped<ITeamInvitationRepository, TeamInvitationRepository>();
-            services.AddScoped<ITeamSettingRepository, TeamSettingRepository>();
-            services.AddScoped<ITeamService, TeamService>();
-            services.AddScoped<ITeamUserRepository, TeamUserRepository>();
-            services.AddScoped<ITeamUserService, TeamUserService>();
             services.AddScoped<IRegisterInvitationRepository, RegisterInvitationRepository>();
 
             services.AddScoped<IConversationTypeRepository, ConversationTypeRepository>();
@@ -128,21 +123,21 @@ namespace Persistance
 
             // Nebim ERP
             services.AddScoped<Application.Repositories.IRepository<Domain.Entities.CompanyNebimConnection>, Persistance.Concretes.Repositories.Repository<Domain.Entities.CompanyNebimConnection>>();
-            services.AddScoped<Application.Services.Nebim.INebimConnectionResolver, Persistance.Concretes.Services.Nebim.NebimConnectionResolver>();
+            services.AddScoped<Application.Services.Nebim.INebimConnectionResolver, NebimConnectionResolver>();
             services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
             services.AddScoped<INebimMissingToolRequestRepository, NebimMissingToolRequestRepository>();
             services.AddScoped<INebimCustomQueryExecutionLogRepository, NebimCustomQueryExecutionLogRepository>();
-            services.AddScoped<Application.Services.Nebim.INebimCustomQueryService, Persistance.Concretes.Services.Nebim.NebimCustomQueryService>();
+            services.AddScoped<Application.Services.Nebim.INebimCustomQueryService, NebimCustomQueryService>();
             services.AddScoped<INebimQueryCategoryRepository, NebimQueryCategoryRepository>();
             services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
             services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
             services.AddScoped<INebimQueryExecutionLogRepository, NebimQueryExecutionLogRepository>();
-            services.AddScoped<Application.Services.Nebim.INebimQueryService, Persistance.Concretes.Services.Nebim.NebimQueryService>();
-            services.AddScoped<Application.Services.Nebim.INebimReadModelService, Persistance.Concretes.Services.Nebim.NebimReadModelService>();
-            services.AddScoped<Application.Services.Nebim.INebimToolRouter, Persistance.Concretes.Services.Nebim.NebimToolRouter>();
-            services.AddScoped<Application.Services.Nebim.INebimQueryCatalogService, Persistance.Concretes.Services.Nebim.NebimQueryCatalogService>();
-            services.AddScoped<Application.Services.Nebim.INebimPlannerTrainingService, Persistance.Concretes.Services.Nebim.NebimPlannerTrainingService>();
-            services.AddSingleton<Application.Services.Nebim.INebimPlannerExampleStore, Persistance.Concretes.Services.Nebim.NebimPlannerExampleStore>();
+            services.AddScoped<Application.Services.Nebim.INebimQueryService, NebimQueryService>();
+            services.AddScoped<Application.Services.Nebim.INebimReadModelService, NebimReadModelService>();
+            services.AddScoped<Application.Services.Nebim.INebimToolRouter, NebimToolRouter>();
+            services.AddScoped<Application.Services.Nebim.INebimQueryCatalogService, NebimQueryCatalogService>();
+            services.AddScoped<Application.Services.Nebim.INebimPlannerTrainingService, NebimPlannerTrainingService>();
+            services.AddSingleton<Application.Services.Nebim.INebimPlannerExampleStore, NebimPlannerExampleStore>();
 
             services.AddScoped<IPromptRepository, PromptRepository>();
             services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();

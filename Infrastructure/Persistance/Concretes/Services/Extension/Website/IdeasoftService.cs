@@ -22,15 +22,18 @@ public class IdeasoftService : IIdeasoftService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<IdeasoftService> _logger;
+    private readonly IExtensionRequestLogContextAccessor _contextAccessor;
 
     public IdeasoftService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        ILogger<IdeasoftService> logger)
+        ILogger<IdeasoftService> logger,
+        IExtensionRequestLogContextAccessor contextAccessor)
     {
         _httpClientFactory = httpClientFactory;
         _credentialProvider = credentialProvider;
         _logger = logger;
+        _contextAccessor = contextAccessor;
     }
 
     public async Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, IdeasoftOrderQuery query, CancellationToken cancellationToken = default)
@@ -45,6 +48,13 @@ public class IdeasoftService : IIdeasoftService
 
         if (query.StartCreatedAt.HasValue && query.EndCreatedAt.HasValue && query.StartCreatedAt.Value > query.EndCreatedAt.Value)
             return MarketplaceToolResult.Fail(ProviderCode, ToolName, "startCreatedAt, endCreatedAt değerinden büyük olamaz.");
+
+        var isLocalContext = false;
+        if (_contextAccessor.Current == null)
+        {
+            _contextAccessor.Set(companyId, ProviderCode, ToolName);
+            isLocalContext = true;
+        }
 
         try
         {
@@ -72,6 +82,13 @@ public class IdeasoftService : IIdeasoftService
         {
             _logger.LogError(ex, "Ideasoft sipariş select başarısız. CompanyId={CompanyId}", companyId);
             return MarketplaceToolResult.Fail(ProviderCode, ToolName, ex.Message);
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                _contextAccessor.Clear();
+            }
         }
     }
 

@@ -43,4 +43,7 @@
   <ItemGroup>
     <None Include="ServiceRegistration.cs.new" />
   </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Concretes\Services\Team\" />
+  </ItemGroup>
 </Project>

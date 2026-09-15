@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using Application.Services.Nebim;
 using Domain.Entities;
 
-namespace Persistance.Concretes.Services.Nebim;
+namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 /// <summary>
 /// Read model route edilen Nebim sorgularını yürütür.

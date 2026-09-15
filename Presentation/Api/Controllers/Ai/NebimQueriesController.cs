@@ -34,112 +34,112 @@ public class NebimQueriesController : ControllerBase
     }
 
     [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<NebimQueryResponse>>>> GetPagedAsync([FromBody] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<NebimQueryResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _catalogService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<NebimQueryResponse>>.Success(data));
     }
 
     [HttpGet("categories")]
-    public async Task<ActionResult<ApiResponse<List<NebimQueryCategoryResponse>>>> GetCategoriesAsync()
+    public async Task<ActionResult<ApiResponse<List<NebimQueryCategoryResponse>>>> GetCategoriesAsync(CancellationToken cancellationToken)
     {
         var data = await _catalogService.GetCategoriesAsync();
         return Ok(ApiResponse<List<NebimQueryCategoryResponse>>.Success(data));
     }
 
     [HttpGet("categories/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<NebimQueryCategoryResponse>>> GetCategoryByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<NebimQueryCategoryResponse>>> GetCategoryByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _catalogService.GetCategoryByIdAsync(id);
         return Ok(ApiResponse<NebimQueryCategoryResponse>.Success(data));
     }
 
     [HttpPost("categories")]
-    public async Task<ActionResult<ApiResponse<NebimQueryCategoryResponse>>> CreateCategoryAsync([FromBody] CreateNebimQueryCategoryRequest request)
+    public async Task<ActionResult<ApiResponse<NebimQueryCategoryResponse>>> CreateCategoryAsync([FromBody] CreateNebimQueryCategoryRequest request, CancellationToken cancellationToken)
     {
         var data = await _catalogService.CreateCategoryAsync(request);
         return Ok(ApiResponse<NebimQueryCategoryResponse>.Created(data));
     }
 
     [HttpPost("categories/update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateCategoryAsync(Guid id, [FromBody] UpdateNebimQueryCategoryRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateCategoryAsync(Guid id, [FromBody] UpdateNebimQueryCategoryRequest request, CancellationToken cancellationToken)
     {
         await _catalogService.UpdateCategoryAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Nebim query kategorisi başarıyla güncellendi."));
     }
 
     [HttpPost("categories/delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteCategoryAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteCategoryAsync(Guid id, CancellationToken cancellationToken)
     {
         await _catalogService.DeleteCategoryAsync(id);
         return Ok(ApiResponse<object>.NoContent("Nebim query kategorisi başarıyla silindi."));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<NebimQueryResponse>>> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<NebimQueryResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _catalogService.GetByIdAsync(id);
         return Ok(ApiResponse<NebimQueryResponse>.Success(data));
     }
 
     [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<NebimQueryResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    public async Task<ActionResult<ApiResponse<List<NebimQueryResponse>>>> GetByCompanyIdAsync(Guid companyId, CancellationToken cancellationToken)
     {
         var data = await _catalogService.GetByCompanyIdAsync(companyId);
         return Ok(ApiResponse<List<NebimQueryResponse>>.Success(data));
     }
 
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<NebimQueryResponse>>> CreateAsync([FromBody] CreateNebimQueryRequest request)
+    public async Task<ActionResult<ApiResponse<NebimQueryResponse>>> CreateAsync([FromBody] CreateNebimQueryRequest request, CancellationToken cancellationToken)
     {
         var data = await _catalogService.CreateAsync(request);
         return Ok(ApiResponse<NebimQueryResponse>.Created(data));
     }
 
     [HttpPost("update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateNebimQueryRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateNebimQueryRequest request, CancellationToken cancellationToken)
     {
         await _catalogService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Nebim query başarıyla güncellendi."));
     }
 
     [HttpPost("delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await _catalogService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Nebim query başarıyla silindi."));
     }
 
     [HttpGet("parameters/by-query/{nebimQueryId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<NebimQueryParameterResponse>>>> GetParametersByQueryIdAsync(Guid nebimQueryId)
+    public async Task<ActionResult<ApiResponse<List<NebimQueryParameterResponse>>>> GetParametersByQueryIdAsync(Guid nebimQueryId, CancellationToken cancellationToken)
     {
         var data = await _catalogService.GetParametersByQueryIdAsync(nebimQueryId);
         return Ok(ApiResponse<List<NebimQueryParameterResponse>>.Success(data));
     }
 
     [HttpPost("parameters")]
-    public async Task<ActionResult<ApiResponse<NebimQueryParameterResponse>>> CreateParameterAsync([FromBody] CreateNebimQueryParameterRequest request)
+    public async Task<ActionResult<ApiResponse<NebimQueryParameterResponse>>> CreateParameterAsync([FromBody] CreateNebimQueryParameterRequest request, CancellationToken cancellationToken)
     {
         var data = await _catalogService.CreateParameterAsync(request);
         return Ok(ApiResponse<NebimQueryParameterResponse>.Created(data));
     }
 
     [HttpPost("parameters/update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateParameterAsync(Guid id, [FromBody] UpdateNebimQueryParameterRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateParameterAsync(Guid id, [FromBody] UpdateNebimQueryParameterRequest request, CancellationToken cancellationToken)
     {
         await _catalogService.UpdateParameterAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Nebim query parametresi başarıyla güncellendi."));
     }
 
     [HttpPost("parameters/delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteParameterAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteParameterAsync(Guid id, CancellationToken cancellationToken)
     {
         await _catalogService.DeleteParameterAsync(id);
         return Ok(ApiResponse<object>.NoContent("Nebim query parametresi başarıyla silindi."));
     }
 
     [HttpPost("execute")]
-    public async Task<ActionResult<ApiResponse<NebimToolExecutionResponse>>> ExecuteAsync([FromBody] NebimQueryExecutionRequest request)
+    public async Task<ActionResult<ApiResponse<NebimToolExecutionResponse>>> ExecuteAsync([FromBody] NebimQueryExecutionRequest request, CancellationToken cancellationToken)
     {
         if (request.CompanyId == Guid.Empty)
             return BadRequest(ApiResponse<NebimToolExecutionResponse>.Fail("CompanyId zorunludur.", 400));
@@ -157,7 +157,7 @@ public class NebimQueriesController : ControllerBase
     /// </summary>
     [AllowAnonymous]
     [HttpPost("planner/train-local")]
-    public async Task<ActionResult<ApiResponse<NebimPlannerTrainingResponse>>> TrainLocalPlannerAsync([FromBody] NebimPlannerTrainingRequest request)
+    public async Task<ActionResult<ApiResponse<NebimPlannerTrainingResponse>>> TrainLocalPlannerAsync([FromBody] NebimPlannerTrainingRequest request, CancellationToken cancellationToken)
     {
         if (request.CompanyId == Guid.Empty)
             return BadRequest(ApiResponse<NebimPlannerTrainingResponse>.Fail("CompanyId zorunludur.", 400));
@@ -171,7 +171,7 @@ public class NebimQueriesController : ControllerBase
     /// </summary>
     [AllowAnonymous]
     [HttpPost("planner/generate-sql-local")]
-    public async Task<ActionResult<ApiResponse<NebimCustomQueryResult>>> GenerateSqlLocalAsync([FromBody] NebimLocalSqlGenerationRequest request)
+    public async Task<ActionResult<ApiResponse<NebimCustomQueryResult>>> GenerateSqlLocalAsync([FromBody] NebimLocalSqlGenerationRequest request, CancellationToken cancellationToken)
     {
         if (request.CompanyId == Guid.Empty)
             return BadRequest(ApiResponse<NebimCustomQueryResult>.Fail("CompanyId zorunludur.", 400));

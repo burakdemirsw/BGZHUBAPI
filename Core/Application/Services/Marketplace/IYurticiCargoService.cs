@@ -13,5 +13,5 @@ public interface IYurticiCargoService
     /// <summary>
     /// Yurtiçi Kargo gönderi takip bilgisini kargo barkodu ile çeker.
     /// </summary>
-    Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, YurticiTrackingQuery query, CancellationToken cancellationToken = default);
+    Task<YurticiTrackingResponse> GetTrackingAsync(Guid companyId, YurticiTrackingQuery query, CancellationToken cancellationToken = default);
 }

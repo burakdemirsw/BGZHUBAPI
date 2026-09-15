@@ -1,0 +1,169 @@
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace Application.DTOs.Marketplace;
+
+/// <summary>
+/// MNG Kargo takip durum detayları.
+/// </summary>
+public sealed class MngShipmentStatus
+{
+    [JsonPropertyName("shipmentId")]
+    public string? ShipmentId { get; set; }
+
+    [JsonPropertyName("statusCode")]
+    public string? StatusCode { get; set; }
+
+    [JsonPropertyName("statusName")]
+    public string? StatusName { get; set; }
+
+    [JsonPropertyName("statusDate")]
+    public string? StatusDate { get; set; }
+
+    [JsonPropertyName("recipientName")]
+    public string? RecipientName { get; set; }
+
+    [JsonPropertyName("deliveryDate")]
+    public string? DeliveryDate { get; set; }
+}
+
+/// <summary>
+/// MNG Kargo paket durum servis cevabı.
+/// </summary>
+public sealed class MngPackageStatusResponse
+{
+    [JsonPropertyName("statuses")]
+    public List<MngShipmentStatus>? Statuses { get; set; }
+
+    [JsonPropertyName("rawJson")]
+    public string? RawJson { get; set; }
+}
+
+/// <summary>
+/// Hepsijet Kargo takip detay verisi.
+/// </summary>
+public sealed class HepsijetTrackingData
+{
+    [JsonPropertyName("barcode")]
+    public string? Barcode { get; set; }
+
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("statusDate")]
+    public string? StatusDate { get; set; }
+
+    [JsonPropertyName("senderName")]
+    public string? SenderName { get; set; }
+
+    [JsonPropertyName("receiverName")]
+    public string? ReceiverName { get; set; }
+}
+
+/// <summary>
+/// Hepsijet Kargo takip servis cevabı.
+/// </summary>
+public sealed class HepsijetTrackingResponse
+{
+    [JsonPropertyName("data")]
+    public List<HepsijetTrackingData>? Data { get; set; }
+}
+
+/// <summary>
+/// Sürat Kargo gönderi detay verisi.
+/// </summary>
+public sealed class SuratShipmentData
+{
+    [JsonPropertyName("KargoNo")]
+    public string? KargoNo { get; set; }
+
+    [JsonPropertyName("Durum")]
+    public string? Durum { get; set; }
+
+    [JsonPropertyName("AliciAdi")]
+    public string? AliciAdi { get; set; }
+
+    [JsonPropertyName("GondericiAdi")]
+    public string? GondericiAdi { get; set; }
+}
+
+/// <summary>
+/// Sürat Kargo takip servis cevabı.
+/// </summary>
+public sealed class SuratTrackingResponse
+{
+    [JsonPropertyName("Gonderiler")]
+    public List<SuratShipmentData>? Gonderiler { get; set; }
+}
+
+/// <summary>
+/// Yurtiçi Kargo gönderi teslimat detay verileri.
+/// </summary>
+public sealed class YurticiShippingDeliveryDetailVO
+{
+    [JsonPropertyName("cargoKey")]
+    public string? CargoKey { get; set; }
+
+    [JsonPropertyName("errMessage")]
+    public string? ErrMessage { get; set; }
+
+    [JsonPropertyName("operationStatus")]
+    public string? OperationStatus { get; set; }
+}
+
+/// <summary>
+/// Yurtiçi Kargo gönderi teslimat ana verisi.
+/// </summary>
+public sealed class YurticiShippingDeliveryVO
+{
+    [JsonPropertyName("outFlag")]
+    public string? OutFlag { get; set; }
+
+    [JsonPropertyName("outResult")]
+    public string? OutResult { get; set; }
+
+    [JsonPropertyName("shippingDeliveryDetailVO")]
+    public List<YurticiShippingDeliveryDetailVO>? ShippingDeliveryDetailVO { get; set; }
+}
+
+/// <summary>
+/// Yurtiçi Kargo takip servis cevabı.
+/// </summary>
+public sealed class YurticiTrackingResponse
+{
+    [JsonPropertyName("shippingDeliveryVO")]
+    public YurticiShippingDeliveryVO? ShippingDeliveryVO { get; set; }
+}
+
+/// <summary>
+/// Aras Kargo takip servis cevabı.
+/// </summary>
+public sealed class ArasTrackingResponse
+{
+    [JsonPropertyName("source")]
+    public string? Source { get; set; }
+
+    [JsonPropertyName("queryType")]
+    public int? QueryType { get; set; }
+
+    [JsonPropertyName("trackingNumber")]
+    public string? TrackingNumber { get; set; }
+
+    [JsonPropertyName("integrationCode")]
+    public string? IntegrationCode { get; set; }
+
+    [JsonPropertyName("xml")]
+    public string? Xml { get; set; }
+
+    [JsonPropertyName("schemaXml")]
+    public string? SchemaXml { get; set; }
+
+    [JsonPropertyName("diffgramXml")]
+    public string? DiffgramXml { get; set; }
+
+    [JsonPropertyName("tableTypeName")]
+    public string? TableTypeName { get; set; }
+
+    [JsonPropertyName("xmlNamespace")]
+    public string? XmlNamespace { get; set; }
+}

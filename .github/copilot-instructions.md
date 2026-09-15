@@ -19,6 +19,7 @@
 - Hata yanıtları: `ApiResponse<object>.Fail("mesaj", statusCode)`
 - Silme/güncelleme: `ApiResponse<object>.NoContent("mesaj")`
 - Oluşturma: `ApiResponse<T>.Created(data)`
+- **SÖZLEŞME VE KURAL:** Projedeki tüm controller metotlarında (Action metodlarında) asenkron işlemler için mutlaka `CancellationToken` kabul edilmeli ve alt katmanlardaki çağrılara iletilmelidir. Bu kural asenkron çalışan tüm endpoint'ler için zorunludur.
 
 ## Yüksek Ölçeklenebilirlik Kuralları (10,000+ Eşzamanlı Kullanıcı)
 - **Async/Await:** Her zaman `async/await` pattern kullanılmalı, `sync-over-async` kesinlikle yapılmamalı (`.Result`, `.Wait()` kullanılmamalı)

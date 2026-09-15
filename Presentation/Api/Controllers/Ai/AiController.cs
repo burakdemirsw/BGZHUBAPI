@@ -32,21 +32,21 @@ public class AiController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpGet("knowledge-types")]
-    public async Task<ActionResult<ApiResponse<List<AiKnowledgeTypeResponse>>>> GetAllKnowledgeTypesAsync()
+    public async Task<ActionResult<ApiResponse<List<AiKnowledgeTypeResponse>>>> GetAllKnowledgeTypesAsync(CancellationToken cancellationToken)
     {
         var data = await _aiService.GetAllKnowledgeTypesAsync();
         return Ok(ApiResponse<List<AiKnowledgeTypeResponse>>.Success(data));
     }
 
     [HttpGet("knowledge-types/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<AiKnowledgeTypeResponse>>> GetKnowledgeTypeByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<AiKnowledgeTypeResponse>>> GetKnowledgeTypeByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _aiService.GetKnowledgeTypeByIdAsync(id);
         return Ok(ApiResponse<AiKnowledgeTypeResponse>.Success(data));
     }
 
     [HttpPost("knowledge-types")]
-    public async Task<ActionResult<ApiResponse<AiKnowledgeTypeResponse>>> CreateKnowledgeTypeAsync([FromBody] CreateAiKnowledgeTypeRequest request)
+    public async Task<ActionResult<ApiResponse<AiKnowledgeTypeResponse>>> CreateKnowledgeTypeAsync([FromBody] CreateAiKnowledgeTypeRequest request, CancellationToken cancellationToken)
     {
         var data = await _aiService.CreateKnowledgeTypeAsync(request);
         var response = ApiResponse<AiKnowledgeTypeResponse>.Created(data);
@@ -54,14 +54,14 @@ public class AiController : ControllerBase
     }
 
     [HttpPost("update/knowledge-types/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateKnowledgeTypeAsync(Guid id, [FromBody] UpdateAiKnowledgeTypeRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateKnowledgeTypeAsync(Guid id, [FromBody] UpdateAiKnowledgeTypeRequest request, CancellationToken cancellationToken)
     {
         await _aiService.UpdateKnowledgeTypeAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Bilgi tipi başarıyla güncellendi."));
     }
 
     [HttpPost("delete/knowledge-types/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteKnowledgeTypeAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteKnowledgeTypeAsync(Guid id, CancellationToken cancellationToken)
     {
         await _aiService.DeleteKnowledgeTypeAsync(id);
         return Ok(ApiResponse<object>.NoContent("Bilgi tipi başarıyla silindi."));
@@ -72,7 +72,7 @@ public class AiController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpPost("knowledge/paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiKnowledgeResponse>>>> GetPagedKnowledgeAsync([FromBody] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<AiKnowledgeResponse>>>> GetPagedKnowledgeAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         if (request.CompanyId == Guid.Empty)
             return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
@@ -82,14 +82,14 @@ public class AiController : ControllerBase
     }
 
     [HttpGet("knowledge/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<AiKnowledgeResponse>>> GetKnowledgeByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<AiKnowledgeResponse>>> GetKnowledgeByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _aiService.GetKnowledgeByIdAsync(id);
         return Ok(ApiResponse<AiKnowledgeResponse>.Success(data));
     }
 
     [HttpGet("knowledge/by-assistant/{assistantId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<AiKnowledgeResponse>>>> GetKnowledgeByAssistantIdAsync(Guid assistantId)
+    public async Task<ActionResult<ApiResponse<List<AiKnowledgeResponse>>>> GetKnowledgeByAssistantIdAsync(Guid assistantId, CancellationToken cancellationToken)
     {
         var data = await _aiService.GetKnowledgeByAssistantIdAsync(assistantId);
         return Ok(ApiResponse<List<AiKnowledgeResponse>>.Success(data));
@@ -99,14 +99,14 @@ public class AiController : ControllerBase
     /// Company'ye ait AI bilgilerini getirir.
     /// </summary>
     [HttpGet("knowledge/by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<AiKnowledgeResponse>>>> GetKnowledgeByCompanyIdAsync(Guid companyId)
+    public async Task<ActionResult<ApiResponse<List<AiKnowledgeResponse>>>> GetKnowledgeByCompanyIdAsync(Guid companyId, CancellationToken cancellationToken)
     {
         var data = await _aiService.GetKnowledgeByCompanyIdAsync(companyId);
         return Ok(ApiResponse<List<AiKnowledgeResponse>>.Success(data));
     }
 
     [HttpPost("knowledge")]
-    public async Task<ActionResult<ApiResponse<AiKnowledgeResponse>>> CreateKnowledgeAsync([FromBody] CreateAiKnowledgeRequest request)
+    public async Task<ActionResult<ApiResponse<AiKnowledgeResponse>>> CreateKnowledgeAsync([FromBody] CreateAiKnowledgeRequest request, CancellationToken cancellationToken)
     {
         var data = await _aiService.CreateKnowledgeAsync(request);
         var response = ApiResponse<AiKnowledgeResponse>.Created(data);
@@ -114,14 +114,14 @@ public class AiController : ControllerBase
     }
 
     [HttpPost("update/knowledge/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateKnowledgeAsync(Guid id, [FromBody] UpdateAiKnowledgeRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateKnowledgeAsync(Guid id, [FromBody] UpdateAiKnowledgeRequest request, CancellationToken cancellationToken)
     {
         await _aiService.UpdateKnowledgeAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("AI bilgisi başarıyla güncellendi."));
     }
 
     [HttpPost("delete/knowledge/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteKnowledgeAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteKnowledgeAsync(Guid id, CancellationToken cancellationToken)
     {
         await _aiService.DeleteKnowledgeAsync(id);
         return Ok(ApiResponse<object>.NoContent("AI bilgisi başarıyla silindi."));
@@ -132,28 +132,28 @@ public class AiController : ControllerBase
     // ══════════════════════════════════════
 
     [HttpPost("messages/paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiMessageResponse>>>> GetPagedMessagesAsync([FromBody] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<AiMessageResponse>>>> GetPagedMessagesAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _aiService.GetPagedMessagesAsync(request);
         return Ok(ApiResponse<PagedResult<AiMessageResponse>>.Success(data));
     }
 
     [HttpGet("messages/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<AiMessageResponse>>> GetMessageByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<AiMessageResponse>>> GetMessageByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _aiService.GetMessageByIdAsync(id);
         return Ok(ApiResponse<AiMessageResponse>.Success(data));
     }
 
     [HttpGet("messages/by-conversation/{conversationId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<AiMessageResponse>>>> GetMessagesByConversationIdAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<List<AiMessageResponse>>>> GetMessagesByConversationIdAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         var data = await _aiService.GetMessagesByConversationIdAsync(conversationId);
         return Ok(ApiResponse<List<AiMessageResponse>>.Success(data));
     }
 
     [HttpPost("messages")]
-    public async Task<ActionResult<ApiResponse<AiMessageResponse>>> CreateMessageAsync([FromBody] CreateAiMessageRequest request)
+    public async Task<ActionResult<ApiResponse<AiMessageResponse>>> CreateMessageAsync([FromBody] CreateAiMessageRequest request, CancellationToken cancellationToken)
     {
         var data = await _aiService.CreateMessageAsync(request);
         var response = ApiResponse<AiMessageResponse>.Created(data);
@@ -161,7 +161,7 @@ public class AiController : ControllerBase
     }
 
     [HttpPost("chat/completions")]
-    public async Task<ActionResult<ApiResponse<AiChatResponse>>> ChatCompletionsAsync([FromBody] AiChatRequest request)
+    public async Task<ActionResult<ApiResponse<AiChatResponse>>> ChatCompletionsAsync([FromBody] AiChatRequest request, CancellationToken cancellationToken)
     {
         if (request.CompanyId == Guid.Empty)
             return BadRequest(ApiResponse<AiChatResponse>.Fail("CompanyId zorunludur.", 400));
@@ -178,7 +178,7 @@ public class AiController : ControllerBase
 
 
     [HttpPost("chat/fine-tune/qwen/prepare")]
-    public async Task<ActionResult<ApiResponse<AiRequestLogFineTunePrepareResponse>>> PrepareQwenFineTuneDatasetAsync([FromBody] AiRequestLogFineTunePrepareRequest request)
+    public async Task<ActionResult<ApiResponse<AiRequestLogFineTunePrepareResponse>>> PrepareQwenFineTuneDatasetAsync([FromBody] AiRequestLogFineTunePrepareRequest request, CancellationToken cancellationToken)
     {
         if (request is null)
             return BadRequest(ApiResponse<AiRequestLogFineTunePrepareResponse>.Fail("Request body zorunludur.", 400));
@@ -194,14 +194,14 @@ public class AiController : ControllerBase
     }
 
     [HttpPost("update/messages/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateMessageAsync(Guid id, [FromBody] UpdateAiMessageRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateMessageAsync(Guid id, [FromBody] UpdateAiMessageRequest request, CancellationToken cancellationToken)
     {
         await _aiService.UpdateMessageAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("AI mesajı başarıyla güncellendi."));
     }
 
     [HttpPost("delete/messages/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteMessageAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteMessageAsync(Guid id, CancellationToken cancellationToken)
     {
         await _aiService.DeleteMessageAsync(id);
         return Ok(ApiResponse<object>.NoContent("AI mesajı başarıyla silindi."));

@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
+using Application.Repositories;
 using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services.Marketplace;
@@ -15,47 +16,54 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Hepsijet için GET odaklı okuma operasyonları.
 /// </summary>
-public class HepsijetCargoService : IHepsijetCargoService
+public class HepsijetCargoService : BaseCargoService, IHepsijetCargoService
 {
     private const string ProviderCode = "hepsijetcargo";
     private const string ToolName = "hepsijet_get_tracking";
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<HepsijetCargoService> _logger;
 
     public HepsijetCargoService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
+        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IExtensionRequestLogContextAccessor contextAccessor,
         ILogger<HepsijetCargoService> logger)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, httpClientFactory)
     {
-        _httpClientFactory = httpClientFactory;
-        _credentialProvider = credentialProvider;
         _logger = logger;
     }
 
     /// <summary>
     /// Hepsijet takip bilgisini barkod ile getirir.
     /// </summary>
-    public async Task<MarketplaceToolResult> GetTrackingAsync(Guid companyId, HepsijetTrackingQuery query, CancellationToken cancellationToken = default)
+    public async Task<HepsijetTrackingResponse> GetTrackingAsync(Guid companyId, HepsijetTrackingQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
         if (string.IsNullOrWhiteSpace(query.Barcode))
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, "barcode zorunludur.");
+            throw new ArgumentException("barcode zorununludur.", nameof(query));
+
+        var isLocalContext = false;
+        if (ContextAccessor.Current == null)
+        {
+            ContextAccessor.Set(companyId, ProviderCode, ToolName);
+            isLocalContext = true;
+        }
 
         try
         {
-            var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
             var userName = credentials.RequireAny("user_name", "username");
             var password = credentials.Require("password");
 
             var token = await GetTokenAsync(userName, password, cancellationToken);
             if (string.IsNullOrWhiteSpace(token))
-                return MarketplaceToolResult.Fail(ProviderCode, ToolName, "Hepsijet token alınamadı.");
+                throw new InvalidOperationException("Hepsijet token alınamadı.");
 
-            using var client = _httpClientFactory.CreateClient("extension-http-logger");
-            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            client.DefaultRequestHeaders.Add("X-Auth-Token", token);
+            var headers = new Dictionary<string, string>
+            {
+                { "X-Auth-Token", token }
+            };
 
             var payload = JsonSerializer.Serialize(new
             {
@@ -63,42 +71,46 @@ public class HepsijetCargoService : IHepsijetCargoService
                 IsTrackAdded = true
             });
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, "https://integration.hepsijet.com/delivery/integration/track")
-            {
-                Content = new StringContent(payload, Encoding.UTF8, "application/json")
-            };
+            var content = await SendRequestAsync(
+                "https://integration.hepsijet.com/delivery/integration/track",
+                HttpMethod.Post,
+                payload,
+                headers,
+                null,
+                cancellationToken);
 
-            using var response = await client.SendAsync(request, cancellationToken);
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-                return MarketplaceToolResult.Fail(ProviderCode, ToolName, $"Hepsijet API hata: {(int)response.StatusCode} - {content}");
-
-            return MarketplaceToolResult.Ok(ProviderCode, ToolName, content, TryResolveTrackingCount(content));
+            var trackingResponse = JsonSerializer.Deserialize<HepsijetTrackingResponse>(content);
+            return trackingResponse ?? new HepsijetTrackingResponse();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Hepsijet takip sorgusu başarısız. CompanyId={CompanyId}", companyId);
-            return MarketplaceToolResult.Fail(ProviderCode, ToolName, ex.Message);
+            throw;
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                ContextAccessor.Clear();
+            }
         }
     }
 
     private async Task<string?> GetTokenAsync(string userName, string password, CancellationToken cancellationToken)
     {
         var authToken = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{password}"));
-
-        using var client = _httpClientFactory.CreateClient("extension-http-logger");
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authToken);
-        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using var response = await client.GetAsync("https://integration.hepsijet.com/auth/getToken", cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            return null;
-
-        var content = await response.Content.ReadAsStringAsync(cancellationToken);
+        var authHeader = new AuthenticationHeaderValue("Basic", authToken);
 
         try
         {
+            var content = await SendRequestAsync(
+                "https://integration.hepsijet.com/auth/getToken",
+                HttpMethod.Get,
+                null,
+                null,
+                authHeader,
+                cancellationToken);
+
             using var document = JsonDocument.Parse(content);
             if (document.RootElement.ValueKind != JsonValueKind.Object)
                 return null;
@@ -111,31 +123,11 @@ public class HepsijetCargoService : IHepsijetCargoService
 
             return tokenElement.GetString();
         }
-        catch (JsonException)
+        catch (Exception ex)
         {
-            return null;
+            _logger.LogError(ex, "Hepsijet token alma api çağrısı başarısız.");
         }
-    }
 
-    private static int? TryResolveTrackingCount(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-                return null;
-
-            if (!document.RootElement.TryGetProperty("data", out var dataElement) || dataElement.ValueKind != JsonValueKind.Array)
-                return null;
-
-            return dataElement.GetArrayLength();
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return null;
     }
 }

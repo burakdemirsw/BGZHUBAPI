@@ -73,15 +73,6 @@ namespace Domain.Exceptions
         // ── NetGsmSetting ──
         public static AppException NetGsmSettingNotFound => new("NETGSM_001", "NetGSM ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
 
-        // ── Team ──
-        public static AppException TeamNotFound => new("TEAM_001", "Takım bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException TeamInvitationNotFound => new("TEAM_002", "Takım daveti bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException TeamSettingNotFound => new("TEAM_003", "Takım ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException TeamInvitationExpired => new("TEAM_004", "Takım davetinin süresi dolmuş.", (int)HttpStatusCode.BadRequest);
-        public static AppException TeamInvitationBlocked => new("TEAM_005", "Takım daveti engellenmiştir.", (int)HttpStatusCode.Forbidden);
-        public static AppException TeamUserNotFound => new("TEAM_006", "Takım kullanıcısı bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException TeamUserAlreadyExists => new("TEAM_007", "Bu kullanıcı zaten bu takımda.", (int)HttpStatusCode.Conflict);
-
         // ── SocialMedia ──
         public static AppException SocialMediaAccountNotFound => new("SOCIALMEDIA_001", "Sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException SocialMediaDescriptionNotFound => new("SOCIALMEDIA_002", "Sosyal medya açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);

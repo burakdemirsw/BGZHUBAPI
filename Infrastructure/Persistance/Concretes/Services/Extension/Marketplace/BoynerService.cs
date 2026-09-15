@@ -15,6 +15,7 @@ namespace Persistance.Concretes.Services.Marketplace;
 public class BoynerService(
     IHttpClientFactory httpClientFactory,
     IMarketplaceCredentialProvider credentialProvider,
+    IExtensionRequestLogContextAccessor contextAccessor,
     ILogger<BoynerService> logger) : IBoynerService
 {
     private const string ProviderCode = "boyner";
@@ -29,6 +30,13 @@ public class BoynerService(
         if (query.StartDate > query.EndDate)
             throw new ArgumentException("startDate, endDate değerinden büyük olamaz.", nameof(query));
 
+        var isLocalContext = false;
+        if (contextAccessor.Current == null)
+        {
+            contextAccessor.Set(companyId, ProviderCode, "boyner_get_orders");
+            isLocalContext = true;
+        }
+
         try
         {
             return await SendRequestAsync<BoynerOrderResponse>(
@@ -40,6 +48,13 @@ public class BoynerService(
         {
             logger.LogError(ex, "Boyner sipariş select başarısız. CompanyId={CompanyId}", companyId);
             throw;
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                contextAccessor.Clear();
+            }
         }
     }
 

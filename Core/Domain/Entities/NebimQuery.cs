@@ -22,6 +22,7 @@ public class NebimQuery : BaseEntity
     public bool IsReadOnly { get; set; }
     public int TimeoutSeconds { get; set; }
     public int? MaxRows { get; set; }
+    public string? ProcedureName { get; set; }
 
     public virtual Company? Company { get; set; }
     public virtual ICollection<NebimQueryCategoryMap> CategoryMappings { get; set; } = [];

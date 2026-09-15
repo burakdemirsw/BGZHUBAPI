@@ -14,12 +14,10 @@ namespace Domain.Entities
         public DateTime ExpiredDate { get; set; }
         public bool IsActive { get; set; }
         public Guid? RoleId { get; set; }
-        public Guid? TeamId { get; set; }
 
         // Navigation
         public virtual Company Company { get; set; } = null!;
         public virtual User InvitedByUser { get; set; } = null!;
         public virtual Role? Role { get; set; }
-        public virtual Team? Team { get; set; }
     }
 }

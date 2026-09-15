@@ -27,15 +27,18 @@ public class HepsiburadaService : IHepsiburadaService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMarketplaceCredentialProvider _credentialProvider;
     private readonly ILogger<HepsiburadaService> _logger;
+    private readonly IExtensionRequestLogContextAccessor _contextAccessor;
 
     public HepsiburadaService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        ILogger<HepsiburadaService> logger)
+        ILogger<HepsiburadaService> logger,
+        IExtensionRequestLogContextAccessor contextAccessor)
     {
         _httpClientFactory = httpClientFactory;
         _credentialProvider = credentialProvider;
         _logger = logger;
+        _contextAccessor = contextAccessor;
     }
 
     /// <summary>
@@ -48,10 +51,27 @@ public class HepsiburadaService : IHepsiburadaService
         if (string.IsNullOrWhiteSpace(query.OrderNumber) && string.IsNullOrWhiteSpace(query.PackageNumber))
             throw new ArgumentException("orderNumber veya packageNumber zorunludur.", nameof(query));
 
-        return await GetOrdersCoreAsync(
-            companyId,
-            BuildQueryString(query.OrderNumber, query.PackageNumber),
-            cancellationToken);
+        var isLocalContext = false;
+        if (_contextAccessor.Current == null)
+        {
+            _contextAccessor.Set(companyId, ProviderCode, "hepsiburada_get_orders");
+            isLocalContext = true;
+        }
+
+        try
+        {
+            return await GetOrdersCoreAsync(
+                companyId,
+                BuildQueryString(query.OrderNumber, query.PackageNumber),
+                cancellationToken);
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                _contextAccessor.Clear();
+            }
+        }
     }
 
     private async Task<HepsiburadaOrderListResponse?> GetOrdersCoreAsync(Guid companyId, string queryString, CancellationToken cancellationToken)

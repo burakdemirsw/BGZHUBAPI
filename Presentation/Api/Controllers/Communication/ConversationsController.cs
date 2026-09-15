@@ -30,7 +30,7 @@ public class ConversationsController : ControllerBase
     /// Yeni bir konuşma oluşturur ve oluşturulan konuşmanın tam detayını döner.
     /// </summary>
     [HttpPost("create-conversation")]
-    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> CreateConversationAsync([FromBody] CreateTestConversationRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> CreateConversationAsync([FromBody] CreateTestConversationRequest request, CancellationToken cancellationToken)
     {
         var userId = GetUserIdFromClaims();
         var conversationId = await _conversationService.CreateConversationAsync(request.CompanyId, userId, request.FirstName, request.LastName);
@@ -46,7 +46,7 @@ public class ConversationsController : ControllerBase
     /// (Gelen Mesajlar, Arşivlenenler, Kilitlenenler)
     /// </summary>
     [HttpGet("sidebar")]
-    public async Task<ActionResult<ApiResponse<ConversationSidebarResponse>>> GetSidebarAsync()
+    public async Task<ActionResult<ApiResponse<ConversationSidebarResponse>>> GetSidebarAsync(CancellationToken cancellationToken)
     {
         var userId = GetUserIdFromClaims();
         var data = await _conversationService.GetSidebarCountsAsync(userId);
@@ -57,7 +57,7 @@ public class ConversationsController : ControllerBase
     /// Kullanıcının sohbet listesini getirir.
     /// </summary>
     [HttpGet("list")]
-    public async Task<ActionResult<ApiResponse<ConversationListResponse>>> GetConversationListAsync([FromQuery] GetConversationsRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationListResponse>>> GetConversationListAsync([FromQuery] GetConversationsRequest request, CancellationToken cancellationToken)
     {
         var userId = GetUserIdFromClaims();
         var data = await _conversationService.GetUserConversationsAsync(userId, request);
@@ -68,7 +68,7 @@ public class ConversationsController : ControllerBase
     /// Conversation'a ait mesajları getirir.
     /// </summary>
     [HttpGet("{conversationId:guid}/messages")]
-    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> GetConversationMessagesAsync(Guid conversationId)
+    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> GetConversationMessagesAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         var userId = GetUserIdFromClaims();
         var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
@@ -81,7 +81,8 @@ public class ConversationsController : ControllerBase
     [HttpPost("{conversationId:guid}/reply")]
     public async Task<ActionResult<ApiResponse<ConversationReplyResponse>>> ReplyAsync(
         Guid conversationId,
-        [FromBody] ConversationReplyRequest request)
+        [FromBody] ConversationReplyRequest request,
+        CancellationToken cancellationToken)
     {
         if (request.CompanyId == Guid.Empty)
             return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("CompanyId zorunludur.", 400));
@@ -127,10 +128,11 @@ public class ConversationsController : ControllerBase
     public async Task<ActionResult<ApiResponse<object>>> SetMessageReactionAsync(
         Guid conversationId,
         Guid messageId,
-        [FromBody] ConversationMessageReactionRequest request)
+        [FromBody] ConversationMessageReactionRequest request,
+        CancellationToken cancellationToken)
     {
         var userId = GetUserIdFromClaims();
-        await _conversationService.SetMessageReactionAsync(userId, conversationId, messageId, request.IsLiked);
+        await _conversationService.SetMessageReactionAsync(userId, conversationId, messageId, request.IsLiked, request.Reason, request.Description);
 
         return Ok(ApiResponse<object>.NoContent("Mesaj reaction güncellendi."));
     }
@@ -140,7 +142,7 @@ public class ConversationsController : ControllerBase
     /// </summary>
     [AllowAnonymous]
     [HttpGet("{conversationId:guid}/exports/download")]
-    public ActionResult DownloadExport(Guid conversationId, [FromQuery] Guid companyId, [FromQuery] string fileName)
+    public ActionResult DownloadExport(Guid conversationId, [FromQuery] Guid companyId, [FromQuery] string fileName, CancellationToken cancellationToken)
     {
         if (companyId == Guid.Empty)
             return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
@@ -170,7 +172,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmaları sayfalanmış olarak getirir.
     /// </summary>
     [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<ConversationResponse>>>> GetPaged([FromBody] PaginationRequest request)
+    public async Task<ActionResult<ApiResponse<PagedResult<ConversationResponse>>>> GetPaged([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _conversationService.GetPagedAsync(request);
         return Ok(ApiResponse<PagedResult<ConversationResponse>>.Success(data));
@@ -180,7 +182,7 @@ public class ConversationsController : ControllerBase
     /// Id'ye göre konuşma getirir.
     /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<ConversationResponse>>> GetByIdAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<ConversationResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _conversationService.GetByIdAsync(id);
         return Ok(ApiResponse<ConversationResponse>.Success(data));
@@ -190,7 +192,7 @@ public class ConversationsController : ControllerBase
     /// Şirkete ait konuşmaları getirir.
     /// </summary>
     [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<ConversationResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    public async Task<ActionResult<ApiResponse<List<ConversationResponse>>>> GetByCompanyIdAsync(Guid companyId, CancellationToken cancellationToken)
     {
         var data = await _conversationService.GetByCompanyIdAsync(companyId);
         return Ok(ApiResponse<List<ConversationResponse>>.Success(data));
@@ -200,7 +202,7 @@ public class ConversationsController : ControllerBase
     /// Yeni konuşma oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<ConversationResponse>>> CreateAsync([FromBody] CreateConversationRequest request)
+    public async Task<ActionResult<ApiResponse<ConversationResponse>>> CreateAsync([FromBody] CreateConversationRequest request, CancellationToken cancellationToken)
     {
         var data = await _conversationService.CreateAsync(request);
         var response = ApiResponse<ConversationResponse>.Created(data);
@@ -211,7 +213,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateConversationRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateConversationRequest request, CancellationToken cancellationToken)
     {
         await _conversationService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent("Konuşma başarıyla güncellendi."));
@@ -221,7 +223,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma başarıyla silindi."));
@@ -231,7 +233,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı arşivler.
     /// </summary>
     [HttpPost("{id:guid}/archive")]
-    public async Task<ActionResult<ApiResponse<object>>> ArchiveAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> ArchiveAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.ArchiveAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma arşivlendi."));
@@ -241,7 +243,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı arşivden çıkarır.
     /// </summary>
     [HttpPost("{id:guid}/unarchive")]
-    public async Task<ActionResult<ApiResponse<object>>> UnarchiveAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> UnarchiveAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.UnarchiveAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma arşivden çıkarıldı."));
@@ -251,7 +253,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı engeller.
     /// </summary>
     [HttpPost("{id:guid}/block")]
-    public async Task<ActionResult<ApiResponse<object>>> BlockAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> BlockAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.BlockAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma engellendi."));
@@ -261,7 +263,7 @@ public class ConversationsController : ControllerBase
     /// Konuşma engelini kaldırır.
     /// </summary>
     [HttpPost("{id:guid}/unblock")]
-    public async Task<ActionResult<ApiResponse<object>>> UnblockAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> UnblockAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.UnblockAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma engeli kaldırıldı."));
@@ -271,7 +273,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı favorilere ekler.
     /// </summary>
     [HttpPost("{id:guid}/favorite")]
-    public async Task<ActionResult<ApiResponse<object>>> FavoriteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> FavoriteAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.FavoriteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma favorilere eklendi."));
@@ -281,7 +283,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı favorilerden çıkarır.
     /// </summary>
     [HttpPost("{id:guid}/unfavorite")]
-    public async Task<ActionResult<ApiResponse<object>>> UnfavoriteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> UnfavoriteAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.UnfavoriteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma favorilerden çıkarıldı."));
@@ -291,7 +293,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı kilitler.
     /// </summary>
     [HttpPost("{id:guid}/lock")]
-    public async Task<ActionResult<ApiResponse<object>>> LockAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> LockAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.LockAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma kilitlendi."));
@@ -301,7 +303,7 @@ public class ConversationsController : ControllerBase
     /// Konuşma kilidini kaldırır.
     /// </summary>
     [HttpPost("{id:guid}/unlock")]
-    public async Task<ActionResult<ApiResponse<object>>> UnlockAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> UnlockAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.UnlockAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma kilidi kaldırıldı."));
@@ -311,7 +313,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı satış temsilcisine aktarır.
     /// </summary>
     [HttpPost("{id:guid}/escalate")]
-    public async Task<ActionResult<ApiResponse<object>>> EscalateToHumanAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> EscalateToHumanAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.EscalateToHumanAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma satış temsilcisine aktarıldı."));
@@ -321,7 +323,7 @@ public class ConversationsController : ControllerBase
     /// Konuşmayı satış temsilcisinden geri alır (AI'a devreder).
     /// </summary>
     [HttpPost("{id:guid}/unescalate")]
-    public async Task<ActionResult<ApiResponse<object>>> UnescalateToHumanAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> UnescalateToHumanAsync(Guid id, CancellationToken cancellationToken)
     {
         await _conversationService.UnescalateToHumanAsync(id);
         return Ok(ApiResponse<object>.NoContent("Konuşma AI'a geri devredildi."));
@@ -361,4 +363,6 @@ public record ConversationReplyRequest(
     string? FileType = null);
 
 public record ConversationMessageReactionRequest(
-    bool? IsLiked);
+    bool? IsLiked,
+    string? Reason = null,
+    string? Description = null);

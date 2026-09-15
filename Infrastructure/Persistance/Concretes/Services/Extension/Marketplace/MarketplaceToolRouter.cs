@@ -409,32 +409,72 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
 
         if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
         {
-            var query = DeserializeOrDefault<MngPackageStatusQuery>(payload) ?? new MngPackageStatusQuery();
-            return await _mngCargoService.GetPackageStatusAsync(companyId, query, cancellationToken);
+            try
+            {
+                var query = DeserializeOrDefault<MngPackageStatusQuery>(payload) ?? new MngPackageStatusQuery();
+                var result = await _mngCargoService.GetPackageStatusAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("mngcargo", MngGetPackageStatusTool, JsonSerializer.Serialize(result), result.Statuses?.Count);
+            }
+            catch (Exception ex)
+            {
+                return MarketplaceToolResult.Fail("mngcargo", MngGetPackageStatusTool, ex.Message);
+            }
         }
 
         if (toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase))
         {
-            var query = DeserializeOrDefault<HepsijetTrackingQuery>(payload) ?? new HepsijetTrackingQuery();
-            return await _hepsijetCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+            try
+            {
+                var query = DeserializeOrDefault<HepsijetTrackingQuery>(payload) ?? new HepsijetTrackingQuery();
+                var result = await _hepsijetCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("hepsijetcargo", HepsijetGetTrackingTool, JsonSerializer.Serialize(result), result.Data?.Count);
+            }
+            catch (Exception ex)
+            {
+                return MarketplaceToolResult.Fail("hepsijetcargo", HepsijetGetTrackingTool, ex.Message);
+            }
         }
 
         if (toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase))
         {
-            var query = DeserializeOrDefault<YurticiTrackingQuery>(payload) ?? new YurticiTrackingQuery();
-            return await _yurticiCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+            try
+            {
+                var query = DeserializeOrDefault<YurticiTrackingQuery>(payload) ?? new YurticiTrackingQuery();
+                var result = await _yurticiCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("yurticicargo", YurticiGetTrackingTool, JsonSerializer.Serialize(result), result.ShippingDeliveryVO?.ShippingDeliveryDetailVO?.Count);
+            }
+            catch (Exception ex)
+            {
+                return MarketplaceToolResult.Fail("yurticicargo", YurticiGetTrackingTool, ex.Message);
+            }
         }
 
         if (toolName.Equals(ArasGetTrackingTool, StringComparison.OrdinalIgnoreCase))
         {
-            var query = DeserializeOrDefault<ArasTrackingQuery>(payload) ?? new ArasTrackingQuery();
-            return await _arasCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+            try
+            {
+                var query = DeserializeOrDefault<ArasTrackingQuery>(payload) ?? new ArasTrackingQuery();
+                var result = await _arasCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("arascargo", ArasGetTrackingTool, JsonSerializer.Serialize(result), 1);
+            }
+            catch (Exception ex)
+            {
+                return MarketplaceToolResult.Fail("arascargo", ArasGetTrackingTool, ex.Message);
+            }
         }
 
         if (toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase))
         {
-            var query = DeserializeOrDefault<SuratTrackingQuery>(payload) ?? new SuratTrackingQuery();
-            return await _suratCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+            try
+            {
+                var query = DeserializeOrDefault<SuratTrackingQuery>(payload) ?? new SuratTrackingQuery();
+                var result = await _suratCargoService.GetTrackingAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("suratcargo", SuratGetTrackingTool, JsonSerializer.Serialize(result), result.Gonderiler?.Count);
+            }
+            catch (Exception ex)
+            {
+                return MarketplaceToolResult.Fail("suratcargo", SuratGetTrackingTool, ex.Message);
+            }
         }
 
         return MarketplaceToolResult.Fail("unknown", toolName, "Marketplace tool bulunamadı.");

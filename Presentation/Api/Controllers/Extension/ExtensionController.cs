@@ -23,6 +23,11 @@ public class ExtensionController : ControllerBase
     private readonly ITrendyolService _trendyolService;
     private readonly IHepsiburadaService _hepsiburadaService;
     private readonly IBoynerService _boynerService;
+    private readonly IArasCargoService _arasCargoService;
+    private readonly IYurticiCargoService _yurticiCargoService;
+    private readonly IMngCargoService _mngCargoService;
+    private readonly ISuratCargoService _suratCargoService;
+    private readonly IHepsijetCargoService _hepsijetCargoService;
 
     public ExtensionController(
         IIkasService ikasService,
@@ -30,7 +35,12 @@ public class ExtensionController : ControllerBase
         ITicimaxService ticimaxService,
         ITrendyolService trendyolService,
         IHepsiburadaService hepsiburadaService,
-        IBoynerService boynerService)
+        IBoynerService boynerService,
+        IArasCargoService arasCargoService,
+        IYurticiCargoService yurticiCargoService,
+        IMngCargoService mngCargoService,
+        ISuratCargoService suratCargoService,
+        IHepsijetCargoService hepsijetCargoService)
     {
         _ikasService = ikasService;
         _shopifyService = shopifyService;
@@ -38,6 +48,11 @@ public class ExtensionController : ControllerBase
         _trendyolService = trendyolService;
         _hepsiburadaService = hepsiburadaService;
         _boynerService = boynerService;
+        _arasCargoService = arasCargoService;
+        _yurticiCargoService = yurticiCargoService;
+        _mngCargoService = mngCargoService;
+        _suratCargoService = suratCargoService;
+        _hepsijetCargoService = hepsijetCargoService;
     }
 
     /// <summary>
@@ -220,5 +235,101 @@ public class ExtensionController : ControllerBase
             return NotFound(ApiResponse<BoynerOrderResponse?>.Fail("Sipariş bulunamadı.", 404));
 
         return Ok(ApiResponse<BoynerOrderResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Aras Kargo takip bilgisini trackingNumber veya integrationCode ile getirir.
+    /// </summary>
+    [HttpPost("aras/tracking")]
+    public async Task<ActionResult<ApiResponse<ArasTrackingResponse>>> GetArasTrackingAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string? trackingNumber,
+        [FromQuery] string? integrationCode,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<ArasTrackingResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(trackingNumber) && string.IsNullOrWhiteSpace(integrationCode))
+            return BadRequest(ApiResponse<ArasTrackingResponse>.Fail("TrackingNumber veya IntegrationCode zorunludur.", 400));
+
+        var result = await _arasCargoService.GetTrackingAsync(companyId, new ArasTrackingQuery(trackingNumber, integrationCode), cancellationToken);
+        return Ok(ApiResponse<ArasTrackingResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Yurtiçi Kargo gönderi takip bilgisini kargo barkodu ile getirir.
+    /// </summary>
+    [HttpPost("yurtici/tracking")]
+    public async Task<ActionResult<ApiResponse<YurticiTrackingResponse>>> GetYurticiTrackingAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string cargoBarcode,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<YurticiTrackingResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(cargoBarcode))
+            return BadRequest(ApiResponse<YurticiTrackingResponse>.Fail("CargoBarcode zorunludur.", 400));
+
+        var result = await _yurticiCargoService.GetTrackingAsync(companyId, new YurticiTrackingQuery(cargoBarcode), cancellationToken);
+        return Ok(ApiResponse<YurticiTrackingResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// MNG gönderi durumunu shipmentId ile getirir.
+    /// </summary>
+    [HttpPost("mng/package-status")]
+    public async Task<ActionResult<ApiResponse<MngPackageStatusResponse>>> GetMngPackageStatusAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string shipmentId,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<MngPackageStatusResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(shipmentId))
+            return BadRequest(ApiResponse<MngPackageStatusResponse>.Fail("ShipmentId zorunludur.", 400));
+
+        var result = await _mngCargoService.GetPackageStatusAsync(companyId, new MngPackageStatusQuery(shipmentId), cancellationToken);
+        return Ok(ApiResponse<MngPackageStatusResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Sürat Kargo gönderi takip bilgisini referenceId ile getirir.
+    /// </summary>
+    [HttpPost("surat/tracking")]
+    public async Task<ActionResult<ApiResponse<SuratTrackingResponse>>> GetSuratTrackingAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string referenceId,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<SuratTrackingResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(referenceId))
+            return BadRequest(ApiResponse<SuratTrackingResponse>.Fail("ReferenceId zorunludur.", 400));
+
+        var result = await _suratCargoService.GetTrackingAsync(companyId, new SuratTrackingQuery(referenceId), cancellationToken);
+        return Ok(ApiResponse<SuratTrackingResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsijet takip bilgisini barkod ile getirir.
+    /// </summary>
+    [HttpPost("hepsijet/tracking")]
+    public async Task<ActionResult<ApiResponse<HepsijetTrackingResponse>>> GetHepsijetTrackingAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string barcode,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<HepsijetTrackingResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(barcode))
+            return BadRequest(ApiResponse<HepsijetTrackingResponse>.Fail("Barcode zorunludur.", 400));
+
+        var result = await _hepsijetCargoService.GetTrackingAsync(companyId, new HepsijetTrackingQuery(barcode), cancellationToken);
+        return Ok(ApiResponse<HepsijetTrackingResponse>.Success(result));
     }
 }
