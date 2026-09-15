@@ -22,9 +22,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string TrendyolGetOrderByPackageNumberTool = "trendyol_get_order_by_package_number";
     private const string BeymenGetOrdersTool = "beymen_get_orders";
     private const string BoynerGetOrdersTool = "boyner_get_orders";
-    private const string TicimaxGetOrdersTool = "ticimax_get_orders";
-    private const string TicimaxGetOrderTool = "ticimax_get_order";
-    private const string TicimaxUpdateOrderStatusTool = "ticimax_update_order_status";
+    private const string TicimaxGetOrderByOrderIdTool = "ticimax_get_order_by_order_id";
+    private const string TicimaxGetOrderByOrderNumberTool = "ticimax_get_order_by_order_number";
     private const string IdeasoftGetOrdersTool = "ideasoft_get_orders";
     private const string ShopifyGetOrdersTool = "shopify_get_orders";
     private const string IkasGetOrdersTool = "ikas_get_orders";
@@ -132,9 +131,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             ],
             "ticimax" =>
             [
-                BuildTicimaxOrdersTool(),
-                BuildTicimaxOrderTool(),
-                BuildTicimaxUpdateOrderStatusTool()
+                BuildTicimaxOrderByOrderIdTool(),
+                BuildTicimaxOrderByOrderNumberTool()
             ],
             "beymen" => [BuildBeymenOrdersTool()],
             "boyner" => [BuildBoynerOrdersTool()],
@@ -192,10 +190,11 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TicimaxGetOrdersTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TicimaxGetOrderTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetOrderByOrderIdTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase)
@@ -239,9 +238,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase))
             return "boyner";
 
-        if (toolName.Equals(TicimaxGetOrdersTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TicimaxGetOrderTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TicimaxUpdateOrderStatusTool, StringComparison.OrdinalIgnoreCase))
+        if (toolName.Equals(TicimaxGetOrderByOrderIdTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase))
             return "ticimax";
 
         if (toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -328,22 +326,32 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             return await _boynerService.GetOrdersAsync(companyId, query, cancellationToken);
         }
 
-        if (toolName.Equals(TicimaxGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        if (toolName.Equals(TicimaxGetOrderByOrderIdTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TicimaxOrderQuery>(payload) ?? new TicimaxOrderQuery();
-            return await _ticimaxService.GetOrdersAsync(companyId, query, cancellationToken);
+            if (query.OrderId is null or <= 0)
+                return MarketplaceToolResult.Fail("ticimax", TicimaxGetOrderByOrderIdTool, "orderId zorunludur.");
+
+            var order = await _ticimaxService.GetOrderByOrderIdAsync(companyId, query.OrderId.Value, cancellationToken);
+            return MarketplaceToolResult.Ok(
+                "ticimax",
+                TicimaxGetOrderByOrderIdTool,
+                JsonSerializer.Serialize(order),
+                order is null ? 0 : 1);
         }
 
-        if (toolName.Equals(TicimaxGetOrderTool, StringComparison.OrdinalIgnoreCase))
+        if (toolName.Equals(TicimaxGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TicimaxOrderQuery>(payload) ?? new TicimaxOrderQuery();
-            return await _ticimaxService.GetOrderAsync(companyId, query, cancellationToken);
-        }
+            if (string.IsNullOrWhiteSpace(query.OrderNumber))
+                return MarketplaceToolResult.Fail("ticimax", TicimaxGetOrderByOrderNumberTool, "orderNumber zorunludur.");
 
-        if (toolName.Equals(TicimaxUpdateOrderStatusTool, StringComparison.OrdinalIgnoreCase))
-        {
-            var query = DeserializeOrDefault<TicimaxOrderStatusUpdateQuery>(payload) ?? new TicimaxOrderStatusUpdateQuery();
-            return await _ticimaxService.UpdateOrderStatusAsync(companyId, query, cancellationToken);
+            var order = await _ticimaxService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
+            return MarketplaceToolResult.Ok(
+                "ticimax",
+                TicimaxGetOrderByOrderNumberTool,
+                JsonSerializer.Serialize(order),
+                order is null ? 0 : 1);
         }
 
         if (toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -355,13 +363,29 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<IkasOrderQuery>(payload) ?? new IkasOrderQuery();
-            return await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
+            if (string.IsNullOrWhiteSpace(query.OrderNumber))
+                return MarketplaceToolResult.Fail("ikas", IkasGetOrdersTool, "ikas_get_orders için orderNumber zorunludur.");
+
+            var result = await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
+            return MarketplaceToolResult.Ok(
+                "ikas",
+                IkasGetOrdersTool,
+                JsonSerializer.Serialize(result),
+                result.Count);
         }
 
         if (toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<ShopifyOrderQuery>(payload) ?? new ShopifyOrderQuery();
-            return await _shopifyService.GetOrdersAsync(companyId, query, cancellationToken);
+            if (string.IsNullOrWhiteSpace(query.OrderId))
+                return MarketplaceToolResult.Fail("shopify", ShopifyGetOrdersTool, "orderId zorunludur.");
+
+            var order = await _shopifyService.GetOrdersAsync(companyId, query, cancellationToken);
+            return MarketplaceToolResult.Ok(
+                "shopify",
+                ShopifyGetOrdersTool,
+                JsonSerializer.Serialize(order),
+                order is null ? 0 : 1);
         }
 
         if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -437,25 +461,20 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         };
 
-    private static OpenAiTool BuildTicimaxUpdateOrderStatusTool()
+    private static OpenAiTool BuildTicimaxOrderByOrderIdTool()
         => new()
         {
             Type = "function",
-            Name = TicimaxUpdateOrderStatusTool,
-            Description = "Ticimax sipariş durumunu günceller. Gerekli ayarlar: siteurl, web_service_code.",
+            Name = TicimaxGetOrderByOrderIdTool,
+            Description = "Ticimax'ta sipariş ID ile tek sipariş çeker. Gerekli ayarlar: siteurl, web_service_code.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["orderId"] = new() { Type = "integer", Description = "Sipariş ID (opsiyonel)." },
-                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
-                    ["status"] = new() { Type = "integer", Description = "Yeni sipariş durumu (0-18)." },
-                    ["cargoTrackingNo"] = new() { Type = "string", Description = "Kargo takip numarası (opsiyonel)." },
-                    ["cargoTrackingLink"] = new() { Type = "string", Description = "Kargo takip linki (opsiyonel)." },
-                    ["sendMailNotification"] = new() { Type = "boolean", Description = "Durum değişiminde mail gönderimi (opsiyonel)." }
+                    ["orderId"] = new() { Type = "integer", Description = "Sipariş ID (zorunlu)." }
                 },
-                Required = ["status"]
+                Required = ["orderId"]
             }
         };
 
@@ -464,19 +483,15 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = ShopifyGetOrdersTool,
-            Description = "Shopify siparişlerini çeker (select). Gerekli ayarlar: shop, access_token, api_version.",
+            Description = "Shopify'da orderId ile tek sipariş çeker (select). Gerekli ayarlar: shop, access_token, api_version.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["orderNumber"] = new() { Type = "integer", Description = "Sipariş numarası (opsiyonel)." },
-                    ["financialStatus"] = new() { Type = "string", Description = "Ödeme durumu (opsiyonel): authorized, pending, paid, partially_paid, refunded, partially_refunded, voided." },
-                    ["orderStatus"] = new() { Type = "string", Description = "Sipariş durumu (opsiyonel): open, closed, cancelled." },
-                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
-                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
-                    ["limit"] = new() { Type = "integer", Description = "Dönecek maksimum sipariş adedi. Varsayılan 50, üst sınır 250." }
-                }
+                    ["orderId"] = new() { Type = "string", Description = "Shopify GraphQL Order ID (zorunlu). Örn: gid://shopify/Order/123456789" }
+                },
+                Required = ["orderId"]
             }
         };
 
@@ -544,20 +559,20 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         };
 
-    private static OpenAiTool BuildTicimaxOrderTool()
+    private static OpenAiTool BuildTicimaxOrderByOrderNumberTool()
         => new()
         {
             Type = "function",
-            Name = TicimaxGetOrderTool,
-            Description = "Ticimax'ta orderId veya orderNumber ile tek sipariş çeker. Gerekli ayarlar: siteurl, web_service_code.",
+            Name = TicimaxGetOrderByOrderNumberTool,
+            Description = "Ticimax'ta sipariş numarası ile tek sipariş çeker. Gerekli ayarlar: siteurl, web_service_code.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["orderId"] = new() { Type = "integer", Description = "Sipariş ID (opsiyonel)." },
-                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." }
-                }
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (zorunlu)." }
+                },
+                Required = ["orderNumber"]
             }
         };
 
@@ -613,27 +628,6 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["packageNumber"] = new() { Type = "string", Description = "Paket numarası (zorunlu)." }
                 },
                 Required = ["packageNumber"]
-            }
-        };
-
-    private static OpenAiTool BuildTicimaxOrdersTool()
-        => new()
-        {
-            Type = "function",
-            Name = TicimaxGetOrdersTool,
-            Description = "Ticimax siparişlerini SelectSiparis operasyonu ile çeker (select). Gerekli ayarlar: siteurl, web_service_code.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Type = "object",
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["orderId"] = new() { Type = "integer", Description = "Sipariş ID (opsiyonel)." },
-                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
-                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
-                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
-                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." },
-                    ["pageSize"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 25." }
-                }
             }
         };
 

@@ -12,7 +12,7 @@ public sealed class ShopifyOrdersGraphqlResponse
     public ShopifyOrdersData? Data { get; set; }
 
     [JsonPropertyName("errors")]
-    public List<ShopifyGraphqlError> Errors { get; set; } = [];
+    public List<ShopifyGraphqlError>? Errors { get; set; }
 }
 
 public sealed class ShopifyGraphqlError
@@ -23,6 +23,9 @@ public sealed class ShopifyGraphqlError
 
 public sealed class ShopifyOrdersData
 {
+    [JsonPropertyName("order")]
+    public ShopifyOrder? Order { get; set; }
+
     [JsonPropertyName("orders")]
     public ShopifyOrderConnection? Orders { get; set; }
 }
@@ -30,7 +33,7 @@ public sealed class ShopifyOrdersData
 public sealed class ShopifyOrderConnection
 {
     [JsonPropertyName("edges")]
-    public List<ShopifyOrderEdge> Edges { get; set; } = [];
+    public List<ShopifyOrderEdge>? Edges { get; set; }
 
     [JsonPropertyName("pageInfo")]
     public ShopifyPageInfo? PageInfo { get; set; }
@@ -63,10 +66,13 @@ public sealed class ShopifyOrder
     public string? Name { get; set; }
 
     [JsonPropertyName("number")]
-    public int Number { get; set; }
+    public int? Number { get; set; }
 
     [JsonPropertyName("createdAt")]
     public string? CreatedAt { get; set; }
+
+    [JsonPropertyName("processedAt")]
+    public string? ProcessedAt { get; set; }
 
     [JsonPropertyName("updatedAt")]
     public string? UpdatedAt { get; set; }
@@ -93,7 +99,7 @@ public sealed class ShopifyOrder
     public string? Note { get; set; }
 
     [JsonPropertyName("tags")]
-    public List<string> Tags { get; set; } = [];
+    public List<string>? Tags { get; set; }
 
     [JsonPropertyName("currencyCode")]
     public string? CurrencyCode { get; set; }
@@ -126,7 +132,7 @@ public sealed class ShopifyOrder
     public ShopifyLineItemConnection? LineItems { get; set; }
 
     [JsonPropertyName("fulfillments")]
-    public List<ShopifyFulfillment> Fulfillments { get; set; } = [];
+    public List<ShopifyFulfillment>? Fulfillments { get; set; }
 }
 
 public sealed class ShopifyMoneyBag
@@ -149,6 +155,12 @@ public sealed class ShopifyCustomer
     [JsonPropertyName("id")]
     public string? Id { get; set; }
 
+    [JsonPropertyName("displayName")]
+    public string? DisplayName { get; set; }
+
+    [JsonPropertyName("defaultEmailAddress")]
+    public ShopifyCustomerEmailAddress? DefaultEmailAddress { get; set; }
+
     [JsonPropertyName("firstName")]
     public string? FirstName { get; set; }
 
@@ -162,8 +174,17 @@ public sealed class ShopifyCustomer
     public string? Phone { get; set; }
 }
 
+public sealed class ShopifyCustomerEmailAddress
+{
+    [JsonPropertyName("emailAddress")]
+    public string? EmailAddress { get; set; }
+}
+
 public sealed class ShopifyAddress
 {
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
     [JsonPropertyName("firstName")]
     public string? FirstName { get; set; }
 
@@ -185,6 +206,9 @@ public sealed class ShopifyAddress
     [JsonPropertyName("country")]
     public string? Country { get; set; }
 
+    [JsonPropertyName("countryCodeV2")]
+    public string? CountryCodeV2 { get; set; }
+
     [JsonPropertyName("zip")]
     public string? Zip { get; set; }
 
@@ -195,7 +219,7 @@ public sealed class ShopifyAddress
 public sealed class ShopifyLineItemConnection
 {
     [JsonPropertyName("edges")]
-    public List<ShopifyLineItemEdge> Edges { get; set; } = [];
+    public List<ShopifyLineItemEdge>? Edges { get; set; }
 }
 
 public sealed class ShopifyLineItemEdge
@@ -212,11 +236,14 @@ public sealed class ShopifyLineItem
     [JsonPropertyName("title")]
     public string? Title { get; set; }
 
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
     [JsonPropertyName("variantTitle")]
     public string? VariantTitle { get; set; }
 
     [JsonPropertyName("quantity")]
-    public int Quantity { get; set; }
+    public int? Quantity { get; set; }
 
     [JsonPropertyName("sku")]
     public string? Sku { get; set; }
@@ -258,7 +285,7 @@ public sealed class ShopifyFulfillment
     public string? CreatedAt { get; set; }
 
     [JsonPropertyName("trackingInfo")]
-    public List<ShopifyTrackingInfo> TrackingInfo { get; set; } = [];
+    public List<ShopifyTrackingInfo>? TrackingInfo { get; set; }
 }
 
 public sealed class ShopifyTrackingInfo

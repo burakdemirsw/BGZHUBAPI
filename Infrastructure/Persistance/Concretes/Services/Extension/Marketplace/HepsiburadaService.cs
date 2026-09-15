@@ -18,6 +18,9 @@ namespace Persistance.Concretes.Services.Marketplace;
 public class HepsiburadaService : IHepsiburadaService
 {
     private const string ProviderCode = "hepsiburada";
+    private const string HepsiburadaGetOrdersTool = "hepsiburada_get_orders";
+    private const string HepsiburadaGetOrdersByDateTool = "hepsiburada_get_orders_by_date";
+    private const string HepsiburadaGetOrderByOrderNumberTool = "hepsiburada_get_order_by_order_number";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -42,51 +45,105 @@ public class HepsiburadaService : IHepsiburadaService
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        if (!string.IsNullOrWhiteSpace(query.OrderNumber))
+            return await GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
+
+        if (query.StartDate.HasValue || query.EndDate.HasValue)
+        {
+            var startDate = query.StartDate ?? DateTime.UtcNow.AddDays(-1);
+            var endDate = query.EndDate ?? DateTime.UtcNow;
+            return await GetOrdersByDateRangeAsync(companyId, startDate, endDate, query.Offset, query.Limit, cancellationToken);
+        }
+
+        return await GetOrdersCoreAsync(
+            companyId,
+            BuildQueryString(query.Offset, query.Limit, null, null, null),
+            HepsiburadaGetOrdersTool,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Hepsiburada siparişlerini tarih aralığına göre çeker.
+    /// </summary>
+    public async Task<MarketplaceToolResult> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int offset = 0, int limit = 50, CancellationToken cancellationToken = default)
+    {
+        if (startDate > endDate)
+            return MarketplaceToolResult.Fail(ProviderCode, HepsiburadaGetOrdersByDateTool, "StartDate, EndDate değerinden büyük olamaz.");
+
+        return await GetOrdersCoreAsync(
+            companyId,
+            BuildQueryString(offset, limit, null, startDate, endDate),
+            HepsiburadaGetOrdersByDateTool,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Hepsiburada'da sipariş numarasına göre sipariş çeker.
+    /// </summary>
+    public async Task<MarketplaceToolResult> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber))
+            return MarketplaceToolResult.Fail(ProviderCode, HepsiburadaGetOrderByOrderNumberTool, "orderNumber zorunludur.");
+
+        return await GetOrdersCoreAsync(
+            companyId,
+            BuildQueryString(0, 50, orderNumber.Trim(), null, null),
+            HepsiburadaGetOrderByOrderNumberTool,
+            cancellationToken);
+    }
+
+    private async Task<MarketplaceToolResult> GetOrdersCoreAsync(Guid companyId, string queryString, string toolName, CancellationToken cancellationToken)
+    {
         try
         {
-            var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var sellerId = credentials.Require("seller_id");
-            var apiKey = credentials.Require("api_key");
-            var userAgent = credentials.Require("user_agent");
+            var (content, statusCode, isSuccess) = await ExecuteApiRequestAsync(companyId, queryString, cancellationToken);
 
-            using var client = _httpClientFactory.CreateClient("extension-http-logger");
-            var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{sellerId}:{apiKey}"));
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+            if (!isSuccess)
+                return MarketplaceToolResult.Fail(ProviderCode, toolName, $"Hepsiburada API hata: {statusCode} - {content}");
 
-            var queryString = BuildQueryString(query);
-            var url = $"https://mpop.hepsiburada.com/order/merchantid/{Uri.EscapeDataString(sellerId)}{queryString}";
-            using var response = await client.GetAsync(url, cancellationToken);
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-                return MarketplaceToolResult.Fail(ProviderCode, "hepsiburada_get_orders", $"Hepsiburada API hata: {(int)response.StatusCode} - {content}");
-
-            return MarketplaceToolResult.Ok(ProviderCode, "hepsiburada_get_orders", content, TryResolveArrayCount(content));
+            return MarketplaceToolResult.Ok(ProviderCode, toolName, content, TryResolveArrayCount(content));
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Hepsiburada sipariş select başarısız. CompanyId={CompanyId}", companyId);
-            return MarketplaceToolResult.Fail(ProviderCode, "hepsiburada_get_orders", ex.Message);
+            _logger.LogError(ex, "Hepsiburada sipariş select başarısız. CompanyId={CompanyId}, ToolName={ToolName}", companyId, toolName);
+            return MarketplaceToolResult.Fail(ProviderCode, toolName, ex.Message);
         }
     }
 
-    private static string BuildQueryString(HepsiburadaOrderQuery query)
+    private async Task<(string Content, int StatusCode, bool IsSuccess)> ExecuteApiRequestAsync(Guid companyId, string queryString, CancellationToken cancellationToken)
+    {
+        var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+        var sellerId = credentials.Require("seller_id");
+        var apiKey = credentials.Require("api_key");
+        var userAgent = credentials.Require("user_agent");
+
+        using var client = _httpClientFactory.CreateClient("extension-http-logger");
+        var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{sellerId}:{apiKey}"));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+
+        var url = $"https://mpop.hepsiburada.com/order/merchantid/{Uri.EscapeDataString(sellerId)}{queryString}";
+        using var response = await client.GetAsync(url, cancellationToken);
+        var content = await response.Content.ReadAsStringAsync(cancellationToken);
+        return (content, (int)response.StatusCode, response.IsSuccessStatusCode);
+    }
+
+    private static string BuildQueryString(int offset, int limit, string? orderNumber, DateTime? startDate, DateTime? endDate)
     {
         var parts = new List<string>
         {
-            $"offset={query.Offset}",
-            $"limit={query.Limit}"
+            $"offset={offset}",
+            $"limit={limit}"
         };
 
-        if (!string.IsNullOrWhiteSpace(query.OrderNumber))
-            parts.Add($"orderNumber={Uri.EscapeDataString(query.OrderNumber)}");
+        if (!string.IsNullOrWhiteSpace(orderNumber))
+            parts.Add($"orderNumber={Uri.EscapeDataString(orderNumber)}");
 
-        if (query.StartDate.HasValue)
-            parts.Add($"startDate={Uri.EscapeDataString(query.StartDate.Value.ToUniversalTime().ToString("O"))}");
+        if (startDate.HasValue)
+            parts.Add($"startDate={Uri.EscapeDataString(startDate.Value.ToUniversalTime().ToString("O"))}");
 
-        if (query.EndDate.HasValue)
-            parts.Add($"endDate={Uri.EscapeDataString(query.EndDate.Value.ToUniversalTime().ToString("O"))}");
+        if (endDate.HasValue)
+            parts.Add($"endDate={Uri.EscapeDataString(endDate.Value.ToUniversalTime().ToString("O"))}");
 
         return $"?{string.Join("&", parts)}";
     }

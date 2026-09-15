@@ -11,7 +11,7 @@ namespace Application.Services.Marketplace;
 public interface IShopifyService
 {
     /// <summary>
-    /// Shopify siparişlerini filtre parametreleri ile çeker.
+    /// Shopify siparişini orderId parametresi ile çeker.
     /// </summary>
-    Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, ShopifyOrderQuery query, CancellationToken cancellationToken = default);
+    Task<ShopifyOrder?> GetOrdersAsync(Guid companyId, ShopifyOrderQuery query, CancellationToken cancellationToken = default);
 }

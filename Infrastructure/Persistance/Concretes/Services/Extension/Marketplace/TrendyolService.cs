@@ -15,107 +15,52 @@ namespace Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Trendyol için temel select (okuma) operasyonları.
 /// </summary>
-public class TrendyolService : ITrendyolService
+public class TrendyolService(
+    IHttpClientFactory httpClientFactory,
+    IMarketplaceCredentialProvider credentialProvider,
+    ILogger<TrendyolService> logger) : ITrendyolService
 {
     private const string ProviderCode = "trendyol";
-    private const string TrendyolGetOrdersTool = "trendyol_get_orders";
-    private const string TrendyolGetOrdersByDateTool = "trendyol_get_orders_by_date";
-    private const string TrendyolGetOrderByOrderNumberTool = "trendyol_get_order_by_order_number";
-    private const string TrendyolGetOrderByPackageNumberTool = "trendyol_get_order_by_package_number";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
-
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IMarketplaceCredentialProvider _credentialProvider;
-    private readonly ILogger<TrendyolService> _logger;
-
-    public TrendyolService(
-        IHttpClientFactory httpClientFactory,
-        IMarketplaceCredentialProvider credentialProvider,
-        ILogger<TrendyolService> logger)
-    {
-        _httpClientFactory = httpClientFactory;
-        _credentialProvider = credentialProvider;
-        _logger = logger;
-    }
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     public async Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        if (!string.IsNullOrWhiteSpace(query.PackageNumber))
-            return await GetOrderByPackageNumberAsync(companyId, query.PackageNumber, cancellationToken);
+        var (toolName, path, validationError) = ResolveRequestParameters(query);
+        if (validationError is not null)
+            return MarketplaceToolResult.Fail(ProviderCode, toolName, validationError);
 
-        if (!string.IsNullOrWhiteSpace(query.OrderNumber))
-            return await GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
-
-        if (query.StartDate.HasValue || query.EndDate.HasValue)
-        {
-            var startDate = query.StartDate ?? DateTime.UtcNow.AddDays(-1);
-            var endDate = query.EndDate ?? DateTime.UtcNow;
-            return await GetOrdersByDateRangeAsync(companyId, startDate, endDate, query.Page, query.Size, query.Status, cancellationToken);
-        }
-
-        return await GetOrdersCoreAsync(
-            companyId,
-            BuildOrdersPath(query.Page, query.Size, query.OrderNumber, query.Status, query.StartDate, query.EndDate),
-            TrendyolGetOrdersTool,
-            cancellationToken);
+        return await ExecuteApiRequestAsync(companyId, path, toolName, cancellationToken);
     }
+
+    public Task<MarketplaceToolResult> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int page = 0, int size = 50, string? status = null, CancellationToken cancellationToken = default)
+        => GetOrdersAsync(companyId, new TrendyolOrderQuery(StartDate: startDate, EndDate: endDate, Page: page, Size: size, Status: status), cancellationToken);
+
+    public Task<MarketplaceToolResult> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
+        => GetOrdersAsync(companyId, new TrendyolOrderQuery(OrderNumber: orderNumber), cancellationToken);
+
+    public Task<MarketplaceToolResult> GetOrderByPackageNumberAsync(Guid companyId, string packageNumber, CancellationToken cancellationToken = default)
+        => GetOrdersAsync(companyId, new TrendyolOrderQuery(PackageNumber: packageNumber), cancellationToken);
 
     /// <summary>
-    /// Trendyol siparişlerini tarih aralığına göre çeker.
+    /// Tüm HTTP isteklerini ve yanıt basımını üstlenen tek merkezi metot.
     /// </summary>
-    public async Task<MarketplaceToolResult> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int page = 0, int size = 50, string? status = null, CancellationToken cancellationToken = default)
-    {
-        if (startDate > endDate)
-            return MarketplaceToolResult.Fail(ProviderCode, TrendyolGetOrdersByDateTool, "StartDate, EndDate değerinden büyük olamaz.");
-
-        return await GetOrdersCoreAsync(
-            companyId,
-            BuildOrdersPath(page, size, null, status, startDate, endDate),
-            TrendyolGetOrdersByDateTool,
-            cancellationToken);
-    }
-
-    /// <summary>
-    /// Trendyol'da sipariş numarasına göre sipariş çeker.
-    /// </summary>
-    public async Task<MarketplaceToolResult> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(orderNumber))
-            return MarketplaceToolResult.Fail(ProviderCode, TrendyolGetOrderByOrderNumberTool, "orderNumber zorunludur.");
-
-        return await GetOrdersCoreAsync(
-            companyId,
-            BuildOrdersPath(0, 50, orderNumber.Trim(), null, null, null),
-            TrendyolGetOrderByOrderNumberTool,
-            cancellationToken);
-    }
-
-    /// <summary>
-    /// Trendyol'da paket numarasına göre sipariş/paket çeker.
-    /// </summary>
-    public async Task<MarketplaceToolResult> GetOrderByPackageNumberAsync(Guid companyId, string packageNumber, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(packageNumber))
-            return MarketplaceToolResult.Fail(ProviderCode, TrendyolGetOrderByPackageNumberTool, "packageNumber zorunludur.");
-
-        var path = $"/shipment-packages?packageNumber={Uri.EscapeDataString(packageNumber.Trim())}";
-        return await GetOrdersCoreAsync(companyId, path, TrendyolGetOrderByPackageNumberTool, cancellationToken);
-    }
-
-    private async Task<MarketplaceToolResult> GetOrdersCoreAsync(Guid companyId, string requestPath, string toolName, CancellationToken cancellationToken)
+    private async Task<MarketplaceToolResult> ExecuteApiRequestAsync(Guid companyId, string requestPath, string toolName, CancellationToken cancellationToken)
     {
         try
         {
-            var trendyolClientInfo = await GetTrendyolClientAsync(companyId, cancellationToken);
-            using var client = trendyolClientInfo.Client;
+            var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var apiKey = credentials.Require("api_key");
+            var apiSecret = credentials.Require("api_secret");
+            var sellerId = credentials.Require("seller_id");
 
-            var url = $"https://apigw.trendyol.com/integration/order/sellers/{Uri.EscapeDataString(trendyolClientInfo.SellerId)}{requestPath}";
+            using var client = httpClientFactory.CreateClient("extension-http-logger");
+            var authHeader = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{apiKey}:{apiSecret}"));
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authHeader);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd($"{sellerId}-SelfIntegration");
+
+            var url = $"https://apigw.trendyol.com/integration/order/sellers/{Uri.EscapeDataString(sellerId)}{requestPath}";
             using var response = await client.GetAsync(url, cancellationToken);
             var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
@@ -126,33 +71,44 @@ public class TrendyolService : ITrendyolService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Trendyol sipariş select başarısız. CompanyId={CompanyId}, ToolName={ToolName}", companyId, toolName);
+            logger.LogError(ex, "Trendyol sipariş select başarısız. CompanyId={CompanyId}, ToolName={ToolName}", companyId, toolName);
             return MarketplaceToolResult.Fail(ProviderCode, toolName, ex.Message);
         }
     }
 
-    private async Task<TrendyolClientInfo> GetTrendyolClientAsync(Guid companyId, CancellationToken cancellationToken)
+    private static (string ToolName, string Path, string? ValidationError) ResolveRequestParameters(TrendyolOrderQuery query)
     {
-        var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-        var apiKey = credentials.Require("api_key");
-        var apiSecret = credentials.Require("api_secret");
-        var sellerId = credentials.Require("seller_id");
+        if (!string.IsNullOrWhiteSpace(query.PackageNumber))
+        {
+            return ("trendyol_get_order_by_package_number",
+                    $"/shipment-packages?packageNumber={Uri.EscapeDataString(query.PackageNumber.Trim())}",
+                    null);
+        }
 
-        var client = _httpClientFactory.CreateClient("extension-http-logger");
-        var authorizationHeader = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{apiKey}:{apiSecret}"));
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authorizationHeader);
-        client.DefaultRequestHeaders.UserAgent.ParseAdd($"{sellerId}-SelfIntegration");
+        if (!string.IsNullOrWhiteSpace(query.OrderNumber))
+        {
+            return ("trendyol_get_order_by_order_number",
+                    BuildOrdersPath(0, 50, query.OrderNumber.Trim(), null, null, null),
+                    null);
+        }
 
-        return new TrendyolClientInfo(client, sellerId);
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
+        {
+            return ("trendyol_get_orders_by_date", string.Empty, "StartDate, EndDate değerinden büyük olamaz.");
+        }
+
+        var isDateSearch = query.StartDate.HasValue || query.EndDate.HasValue;
+        var toolName = isDateSearch ? "trendyol_get_orders_by_date" : "trendyol_get_orders";
+
+        var startDate = query.StartDate ?? (isDateSearch ? DateTime.UtcNow.AddDays(-1) : null);
+        var endDate = query.EndDate ?? (isDateSearch ? DateTime.UtcNow : null);
+
+        return (toolName, BuildOrdersPath(query.Page, query.Size, null, query.Status, startDate, endDate), null);
     }
 
     private static string BuildOrdersPath(int page, int size, string? orderNumber, string? status, DateTime? startDate, DateTime? endDate)
     {
-        var parts = new List<string>
-        {
-            $"page={page}",
-            $"size={size}"
-        };
+        var parts = new List<string> { $"page={page}", $"size={size}" };
 
         if (!string.IsNullOrWhiteSpace(orderNumber))
             parts.Add($"orderNumber={Uri.EscapeDataString(orderNumber)}");
@@ -174,19 +130,15 @@ public class TrendyolService : ITrendyolService
 
     private static int? TryResolveOrderCount(string json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
+        if (string.IsNullOrWhiteSpace(json)) return null;
 
         try
         {
-            var response = JsonSerializer.Deserialize<TrendyolOrderResponse>(json, JsonOptions);
-            return response?.Content.Count;
+            return JsonSerializer.Deserialize<TrendyolOrderResponse>(json, JsonOptions)?.Content?.Count;
         }
         catch (JsonException)
         {
             return null;
         }
     }
-
-    private readonly record struct TrendyolClientInfo(HttpClient Client, string SellerId);
 }

@@ -6,9 +6,5 @@ namespace Application.DTOs.Marketplace;
 /// Shopify sipariş select sorgu parametreleri.
 /// </summary>
 public sealed record ShopifyOrderQuery(
-    int? OrderNumber = null,
-    string? FinancialStatus = null,
-    string? OrderStatus = null,
-    DateTime? StartDate = null,
-    DateTime? EndDate = null,
-    int Limit = 50);
+    string? OrderId = null,
+    int Limit = 1);

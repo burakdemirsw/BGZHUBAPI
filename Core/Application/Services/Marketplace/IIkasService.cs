@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
@@ -10,5 +11,8 @@ namespace Application.Services.Marketplace;
 /// </summary>
 public interface IIkasService
 {
-    Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, IkasOrderQuery query, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Order number bazlı tek siparişi getirir.
+    /// </summary>
+    Task<List<IkasOrder>> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
 }

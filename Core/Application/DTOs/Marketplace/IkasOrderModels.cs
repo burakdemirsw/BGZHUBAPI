@@ -4,191 +4,735 @@ using System.Text.Json.Serialization;
 
 namespace Application.DTOs.Marketplace;
 
-/// <summary>
-/// İkas listOrder GraphQL response kök modeli.
-/// </summary>
-public sealed class IkasOrderResponse
+public enum IkasOrderPackageFulfillStatus
 {
-    [JsonPropertyName("data")]
-    public IkasOrderData? Data { get; set; }
+    CREATED,
+    READY_FOR_SHIPMENT,
+    SHIPPED,
+    DELIVERED,
+    CANCELLED
 }
 
-public sealed class IkasOrderData
-{
-    [JsonPropertyName("listOrder")]
-    public IkasOrderList? ListOrder { get; set; }
-}
-
-public sealed class IkasOrderList
-{
-    [JsonPropertyName("data")]
-    public List<IkasOrder> Data { get; set; } = [];
-
-    [JsonPropertyName("hasNext")]
-    public bool HasNext { get; set; }
-
-    [JsonPropertyName("page")]
-    public int? Page { get; set; }
-
-    [JsonPropertyName("limit")]
-    public int? Limit { get; set; }
-
-    [JsonPropertyName("count")]
-    public int? Count { get; set; }
-}
-
-public sealed class IkasOrder
-{
-    [JsonPropertyName("id")]
-    public string? Id { get; set; }
-
-    [JsonPropertyName("orderNumber")]
-    public string? OrderNumber { get; set; }
-
-    [JsonPropertyName("status")]
-    public string? Status { get; set; }
-
-    [JsonPropertyName("cancelReason")]
-    public string? CancelReason { get; set; }
-
-    [JsonPropertyName("cancelledAt")]
-    public long? CancelledAt { get; set; }
-
-    [JsonPropertyName("createdAt")]
-    public long CreatedAt { get; set; }
-
-    [JsonPropertyName("orderedAt")]
-    public long OrderedAt { get; set; }
-
-    [JsonPropertyName("orderPackageStatus")]
-    public string? OrderPackageStatus { get; set; }
-
-    [JsonPropertyName("orderPackages")]
-    public List<IkasOrderPackage> OrderPackages { get; set; } = [];
-
-    [JsonPropertyName("customer")]
-    public IkasCustomer? Customer { get; set; }
-
-    [JsonPropertyName("orderLineItems")]
-    public List<IkasOrderLineItem> OrderLineItems { get; set; } = [];
-}
-
-public sealed class IkasCustomer
-{
-    [JsonPropertyName("email")]
-    public string? Email { get; set; }
-
-    [JsonPropertyName("firstName")]
-    public string? FirstName { get; set; }
-
-    [JsonPropertyName("lastName")]
-    public string? LastName { get; set; }
-
-    [JsonPropertyName("phone")]
-    public string? Phone { get; set; }
-}
-
-public sealed class IkasOrderLineItem
-{
-    [JsonPropertyName("id")]
-    public string? Id { get; set; }
-
-    [JsonPropertyName("quantity")]
-    public decimal Quantity { get; set; }
-
-    [JsonPropertyName("price")]
-    public decimal Price { get; set; }
-
-    [JsonPropertyName("finalPrice")]
-    public decimal FinalPrice { get; set; }
-
-    [JsonPropertyName("status")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
-    public IkasOrderLineItemStatus Status { get; set; }
-
-    [JsonPropertyName("variant")]
-    public IkasVariant? Variant { get; set; }
-}
-
-public enum IkasOrderLineItemStatus
+public enum OrderPackageFulfillStatusEnum
 {
     CANCELLED,
     CANCEL_REJECTED,
     CANCEL_REQUESTED,
     DELIVERED,
+    ERROR,
     FULFILLED,
+    READY_FOR_PICK_UP,
+    READY_FOR_SHIPMENT,
     REFUNDED,
     REFUND_REJECTED,
     REFUND_REQUESTED,
     REFUND_REQUEST_ACCEPTED,
+    UNABLE_TO_DELIVER
+}
+
+public enum OrderStatusEnum
+{
+    CANCELLED,
+    CREATED,
+    DRAFT,
+    PARTIALLY_CANCELLED,
+    PARTIALLY_REFUNDED,
+    REFUNDED,
+    REFUND_REJECTED,
+    REFUND_REQUESTED,
+    WAITING_UPSELL_ACTION
+}
+
+public enum OrderShippingMethodEnum
+{
+    CLICK_AND_COLLECT,
+    DIGITAL_DELIVERY,
+    NO_SHIPMENT,
+    SHIPMENT
+}
+
+public enum OrderPaymentStatusEnum
+{
+    FAILED,
+    OVER_PAID,
+    PAID,
+    PARTIALLY_PAID,
+    REFUNDED,
+    WAITING
+}
+
+public enum OrderLineItemStatusEnum
+{
+    CANCELLED,
+    CANCEL_REJECTED,
+    CANCEL_REQUESTED,
+    CREATED,
+    DELIVERED,
+    FULFILLED,
+    PARTIALLY_CANCELLED,
+    PARTIALLY_DELIVERED,
+    PARTIALLY_FULFILLED,
+    PARTIALLY_REFUNDED,
+    REFUNDED,
+    REFUND_REJECTED,
+    REFUND_REQUESTED,
+    REFUND_REQUEST_ACCEPTED,
+    UNABLE_TO_DELIVER,
     UNFULFILLED
 }
 
-public sealed class IkasVariant
+public sealed record IkasOrderPackageStatusOption(
+    string Code,
+    string Name);
+
+public sealed record IkasOrderStatusOption(
+    string Code,
+    string Name);
+
+public sealed record IkasOrderPaymentStatusOption(
+    string Code,
+    string Name);
+
+public sealed record IkasOrderInvoiceSyncItem(
+    string OrderNumber,
+    string OrderId);
+
+public sealed record IkasTokenResponse
 {
-    [JsonPropertyName("id")]
-    public string? Id { get; set; }
+    [JsonPropertyName("access_token")]
+    public string AccessToken { get; init; } = string.Empty;
 
-    [JsonPropertyName("name")]
+    [JsonPropertyName("token_type")]
+    public string TokenType { get; init; } = string.Empty;
+
+    [JsonPropertyName("expires_in")]
+    public int ExpiresIn { get; init; }
+}
+
+public sealed class IkasOrderResponse
+{
+    public IkasOrderResponseData? Data { get; set; }
+}
+
+public sealed class IkasOrderResponseData
+{
+    public IkasOrderPagination? ListOrder { get; set; }
+}
+
+public sealed class IkasOrderPagination
+{
+    public bool HasNext { get; set; }
+    public int Page { get; set; }
+    public int Limit { get; set; }
+    public int Count { get; set; }
+    public List<IkasOrder> Data { get; set; } = [];
+}
+
+public sealed class IkasOrder
+{
+    public string Id { get; set; } = string.Empty;
+    public string OrderNumber { get; set; } = string.Empty;
+    public OrderStatusEnum Status { get; set; }
+    public string? CancelReason { get; set; }
+    public long? CancelledAt { get; set; }
+    public long CreatedAt { get; set; }
+    public long OrderedAt { get; set; }
+    public long? DueDate { get; set; }
+    public string CurrencyCode { get; set; } = string.Empty;
+    public string? CustomerId { get; set; }
+    public double? CustomerOrderCount { get; set; }
+    public string OrderPackageStatus { get; set; } = string.Empty;
+    public OrderPaymentStatusEnum? OrderPaymentStatus { get; set; }
+    public decimal? TotalFinalPrice { get; set; }
+    public decimal? TotalPrice { get; set; }
+    public IkasOrderSalesChannel? SalesChannel { get; set; }
+    public OrderShippingMethodEnum? ShippingMethod { get; set; }
+    public string? Note { get; set; }
+    public bool? IsGiftPackage { get; set; }
+    public string? GiftPackageNote { get; set; }
+    public List<IkasOrderGiftPackageLine> GiftPackageLines { get; set; } = [];
+    public List<IkasOrderShippingLine> ShippingLines { get; set; } = [];
+    public IkasOrderAddress? BillingAddress { get; set; }
+    public IkasOrderAddress? ShippingAddress { get; set; }
+    public List<IkasOrderPackage> OrderPackages { get; set; } = [];
+    public IkasOrderCustomer? Customer { get; set; }
+    public List<IkasOrderLineItem> OrderLineItems { get; set; } = [];
+    public List<IkasOrderPaymentMethod> PaymentMethods { get; set; } = [];
+    public List<Invoice> Invoices { get; set; } = [];
+    public List<string> OrderTagIds { get; set; } = [];
+}
+
+public sealed class Invoice
+{
+    public string Id { get; set; } = string.Empty;
+    public string AppId { get; set; } = string.Empty;
+    public string AppName { get; set; } = string.Empty;
+    public bool? HasPdf { get; set; }
+    public object? InvoiceData { get; set; }
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public string StoreAppId { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+}
+
+public sealed class IkasOrderGiftPackageLine
+{
+    public bool? IsRefunded { get; set; }
+    public decimal Price { get; set; }
+    public string? PriceListId { get; set; }
+    public decimal? TaxValue { get; set; }
+}
+
+public sealed class IkasOrderShippingLine
+{
+    public decimal FinalPrice { get; set; }
+    public bool? IsRefunded { get; set; }
+    public PaymentMethodTypeEnum? PaymentMethod { get; set; }
+    public decimal Price { get; set; }
+    public string? PriceListId { get; set; }
+    public string? ShippingSettingsId { get; set; }
+    public string? ShippingZoneRateId { get; set; }
+    public decimal? TaxValue { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? TransactionId { get; set; }
+}
+
+public sealed class IkasOrderSalesChannel
+{
+    public string Id { get; set; } = string.Empty;
     public string? Name { get; set; }
+    public double? Type { get; set; }
+}
 
-    [JsonPropertyName("sku")]
-    public string? Sku { get; set; }
+public enum PaymentMethodTypeEnum
+{
+    APP_PAYMENT,
+    BANK_REDIRECT,
+    BUY_ONLINE_PAY_AT_STORE,
+    CASH,
+    CASH_ON_DELIVERY,
+    CREDIT_CARD,
+    CREDIT_CARD_ON_DELIVERY,
+    DIRECT_DEBIT,
+    GIFT_CARD,
+    MONEY_ORDER,
+    OTHER,
+    PAY_LATER,
+    SLICE_IT,
+    WALLET
+}
 
-    [JsonPropertyName("barcodeList")]
-    public List<string> BarcodeList { get; set; } = [];
+public sealed class IkasOrderPaymentMethod
+{
+    public string? PaymentGatewayCode { get; set; }
+    public string? PaymentGatewayId { get; set; }
+    public string? PaymentGatewayName { get; set; }
+    public decimal Price { get; set; }
+    public PaymentMethodTypeEnum Type { get; set; }
+}
+
+public sealed class IkasOrderAddress
+{
+    public string? Id { get; set; }
+    public string AddressLine1 { get; set; } = string.Empty;
+    public string? AddressLine2 { get; set; }
+    public IkasOrderAddressRef? City { get; set; }
+    public string? Company { get; set; }
+    public IkasOrderAddressRef? Country { get; set; }
+    public IkasOrderAddressRef? District { get; set; }
+    public string FirstName { get; set; } = string.Empty;
+    public string? IdentityNumber { get; set; }
+    public bool IsDefault { get; set; }
+    public string LastName { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string? PostalCode { get; set; }
+    public IkasOrderAddressRef? Region { get; set; }
+    public IkasOrderAddressRef? State { get; set; }
+    public string? TaxNumber { get; set; }
+    public string? TaxOffice { get; set; }
+}
+
+public sealed class IkasOrderAddressRef
+{
+    public string? Id { get; set; }
+    public string? Code { get; set; }
+    public string? Name { get; set; }
+    public string? Iso2 { get; set; }
+    public string? Iso3 { get; set; }
 }
 
 public sealed class IkasOrderPackage
 {
-    [JsonPropertyName("id")]
-    public string? Id { get; set; }
-
-    [JsonPropertyName("errorMessage")]
+    public string Id { get; set; } = string.Empty;
     public string? ErrorMessage { get; set; }
-
-    [JsonPropertyName("note")]
     public string? Note { get; set; }
-
-    [JsonPropertyName("orderLineItemIds")]
     public List<string> OrderLineItemIds { get; set; } = [];
-
-    [JsonPropertyName("orderPackageFulfillStatus")]
-    public string? OrderPackageFulfillStatus { get; set; }
-
-    [JsonPropertyName("orderPackageNumber")]
+    public OrderPackageFulfillStatusEnum? OrderPackageFulfillStatus { get; set; }
     public string? OrderPackageNumber { get; set; }
-
-    [JsonPropertyName("sourceId")]
     public string? SourceId { get; set; }
-
-    [JsonPropertyName("stockLocationId")]
     public string? StockLocationId { get; set; }
-
-    [JsonPropertyName("trackingInfo")]
-    public IkasTrackingInfo? TrackingInfo { get; set; }
+    public IkasTrackingInfoDetail? TrackingInfo { get; set; }
 }
 
-public sealed class IkasTrackingInfo
+public sealed class IkasTrackingInfoDetail
 {
-    [JsonPropertyName("barcode")]
     public string? Barcode { get; set; }
-
-    [JsonPropertyName("cargoCompany")]
     public string? CargoCompany { get; set; }
-
-    [JsonPropertyName("cargoCompanyId")]
     public string? CargoCompanyId { get; set; }
-
-    [JsonPropertyName("isSendNotification")]
     public bool? IsSendNotification { get; set; }
-
-    [JsonPropertyName("trackingLink")]
     public string? TrackingLink { get; set; }
-
-    [JsonPropertyName("trackingNumber")]
     public string? TrackingNumber { get; set; }
-
-    [JsonPropertyName("shippingLabelImage")]
     public string? ShippingLabelImage { get; set; }
 }
+
+public sealed class IkasOrderCustomer
+{
+    public string? Id { get; set; }
+    public string? Email { get; set; }
+    public string? FirstName { get; set; }
+    public string? FullName { get; set; }
+    public bool? IsGuestCheckout { get; set; }
+    public string? LastName { get; set; }
+    public bool? NotificationsAccepted { get; set; }
+    public string? Phone { get; set; }
+    public string? PreferredLanguage { get; set; }
+}
+
+public sealed class IkasOrderLineItem
+{
+    public string Id { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal? Price { get; set; }
+    public decimal? FinalPrice { get; set; }
+    public OrderLineItemStatusEnum? Status { get; set; }
+    public IkasOrderVariant? Variant { get; set; }
+}
+
+public sealed class IkasOrderVariant
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public List<string> BarcodeList { get; set; } = [];
+}
+
+public sealed class IkasProductResponse
+{
+    public IkasProductResponseData? Data { get; set; }
+}
+
+public sealed class IkasProductResponseData
+{
+    public IkasProductPagination? ListProduct { get; set; }
+    public ProductStockLocationPaginationResponse? ListProductStockLocation { get; set; }
+    public List<StockLocation>? ListStockLocation { get; set; }
+    public IkasProduct? SaveProduct { get; set; }
+    public string? BulkUpdateProducts { get; set; }
+    public bool? SaveProductStockLocations { get; set; }
+    public bool? SaveVariantPrices { get; set; }
+}
+
+public sealed class IkasProductPagination
+{
+    public bool HasNext { get; set; }
+    public int Page { get; set; }
+    public int Limit { get; set; }
+    public int Count { get; set; }
+    public List<IkasProduct> Data { get; set; } = [];
+}
+
+public enum ProductTypeEnum
+{
+    BUNDLE,
+    DIGITAL,
+    MEMBERSHIP,
+    PHYSICAL
+}
+
+public enum CategoryProductsOrderTypeEnum
+{
+    BEST_SELLER,
+    HIGHEST_DISCOUNT_RATIO,
+    HIGHEST_PRICE,
+    LOWEST_DISCOUNT_RATIO,
+    LOWEST_PRICE,
+    MANUALLY,
+    NAME_ASC,
+    NAME_DESC,
+    NEWEST,
+    OLDEST
+}
+
+public enum SalesChannelStatusEnum
+{
+    HIDDEN,
+    VISIBLE
+}
+
+public sealed class IkasProduct
+{
+    public string Id { get; set; } = string.Empty;
+    public List<ProductAttributeValue> Attributes { get; set; } = [];
+    public ProductBaseUnitModel? BaseUnit { get; set; }
+    public SimpleProductBrand? Brand { get; set; }
+    public string? BrandId { get; set; }
+    public List<SimpleCategory> Categories { get; set; } = [];
+    public List<string> CategoryIds { get; set; } = [];
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public List<string> DynamicPriceListIds { get; set; } = [];
+    public string? GoogleTaxonomyId { get; set; }
+    public string? GroupVariantsByVariantTypeId { get; set; }
+    public List<string> HiddenSalesChannelIds { get; set; } = [];
+    public double? MaxQuantityPerCart { get; set; }
+    public HTMLMetaData? MetaData { get; set; }
+    public string? ProductOptionSetId { get; set; }
+    public List<ProductVariantType> ProductVariantTypes { get; set; } = [];
+    public string? ProductVolumeDiscountId { get; set; }
+    public List<string> SalesChannelIds { get; set; } = [];
+    public string? ShortDescription { get; set; }
+    public List<string> TagIds { get; set; } = [];
+    public List<SimpleProductTag> Tags { get; set; } = [];
+    public double? TotalStock { get; set; }
+    public List<ProductTranslation> Translations { get; set; } = [];
+    public ProductTypeEnum Type { get; set; }
+    public List<IkasProductVariant> Variants { get; set; } = [];
+    public string? VendorId { get; set; }
+    public double? Weight { get; set; }
+}
+
+public sealed class ProductAttributeValue
+{
+    public List<string> ImageIds { get; set; } = [];
+    public string? ProductAttributeId { get; set; }
+    public string? ProductAttributeOptionId { get; set; }
+    public string? Value { get; set; }
+}
+
+public sealed class ProductBaseUnitModel
+{
+    public string? Id { get; set; }
+    public string? Name { get; set; }
+}
+
+public sealed class SimpleProductBrand
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class SimpleCategory
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? ParentId { get; set; }
+}
+
+public sealed class ProductVariantType
+{
+    public double Order { get; set; }
+    public string VariantTypeId { get; set; } = string.Empty;
+    public List<string> VariantValueIds { get; set; } = [];
+}
+
+public sealed class SimpleProductTag
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class ProductTranslation
+{
+    public string? Description { get; set; }
+    public string Locale { get; set; } = string.Empty;
+    public string? Name { get; set; }
+}
+
+public sealed class ProductTag
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public List<ProductTagTranslation> Translations { get; set; } = [];
+}
+
+public sealed class ProductTagTranslation
+{
+    public string Locale { get; set; } = string.Empty;
+    public string? Name { get; set; }
+}
+
+public sealed class Category
+{
+    public string Id { get; set; } = string.Empty;
+    public List<string> CategoryPath { get; set; } = [];
+    public List<CategoryPathItem> CategoryPathItems { get; set; } = [];
+    public List<CategoryCondition> Conditions { get; set; } = [];
+    public string? Description { get; set; }
+    public string? ImageId { get; set; }
+    public bool? IsAutomated { get; set; }
+    public HTMLMetaData? MetaData { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public CategoryProductsOrderTypeEnum? OrderType { get; set; }
+    public string? ParentId { get; set; }
+    public List<string> SalesChannelIds { get; set; } = [];
+    public List<CategorySalesChannel> SalesChannels { get; set; } = [];
+    public bool? ShouldMatchAllConditions { get; set; }
+    public List<CategoryTranslation> Translations { get; set; } = [];
+}
+
+public sealed class CategoryPathItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? ImageId { get; set; }
+    public bool? IsAutomated { get; set; }
+    public HTMLMetaData? MetaData { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public List<CategoryTranslation> Translations { get; set; } = [];
+}
+
+public sealed class CategoryCondition
+{
+    public string ConditionType { get; set; } = string.Empty;
+    public string? Method { get; set; }
+    public List<string> ValueList { get; set; } = [];
+}
+
+public sealed class HTMLMetaData
+{
+    public string Id { get; set; } = string.Empty;
+    public List<string> Canonicals { get; set; } = [];
+    public string? Description { get; set; }
+    public bool? DisableIndex { get; set; }
+    public List<HTMLMetaDataOverride> MetadataOverrides { get; set; } = [];
+    public string? PageTitle { get; set; }
+    public string? RedirectTo { get; set; }
+    public string Slug { get; set; } = string.Empty;
+    public string? TargetId { get; set; }
+    public string? TargetType { get; set; }
+    public List<HTMLMetaDataTranslation> Translations { get; set; } = [];
+}
+
+public sealed class HTMLMetaDataOverride
+{
+    public string? Key { get; set; }
+    public string? Value { get; set; }
+}
+
+public sealed class HTMLMetaDataTranslation
+{
+    public string Locale { get; set; } = string.Empty;
+    public string? PageTitle { get; set; }
+    public string? Description { get; set; }
+    public string? Slug { get; set; }
+}
+
+public sealed class CategorySalesChannel
+{
+    public string Id { get; set; } = string.Empty;
+    public SalesChannelStatusEnum Status { get; set; }
+}
+
+public sealed class CategoryTranslation
+{
+    public string? Description { get; set; }
+    public string Locale { get; set; } = string.Empty;
+    public string? Name { get; set; }
+}
+
+public sealed class IkasProductVariant
+{
+    public string Id { get; set; } = string.Empty;
+    public List<ProductAttributeValue> Attributes { get; set; } = [];
+    public string Sku { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public List<string> BarcodeList { get; set; } = [];
+    public BundleSettingsModel? BundleSettings { get; set; }
+    public string? FileId { get; set; }
+    public string? HsCode { get; set; }
+    public List<ProductImage> Images { get; set; } = [];
+    public bool IsActive { get; set; }
+    public List<ProductPrice> Prices { get; set; } = [];
+    public bool? SellIfOutOfStock { get; set; }
+    public List<ProductStockLocation> Stocks { get; set; } = [];
+    public VariantUnitModel? Unit { get; set; }
+    public List<VariantValueRelation> VariantValueIds { get; set; } = [];
+    public double? Weight { get; set; }
+}
+
+public sealed class BundleSettingsModel
+{
+    public double? MaxBundleQuantity { get; set; }
+    public double? MinBundleQuantity { get; set; }
+    public List<BundleProductModel> Products { get; set; } = [];
+}
+
+public sealed class BundleProductModel
+{
+    public string Id { get; set; } = string.Empty;
+    public bool? AddToBundleBasePrice { get; set; }
+    public double? DiscountRatio { get; set; }
+    public List<string> FilteredVariantIds { get; set; } = [];
+    public double? MaxQuantity { get; set; }
+    public double? MinQuantity { get; set; }
+    public double Order { get; set; }
+    public string ProductId { get; set; } = string.Empty;
+    public double Quantity { get; set; }
+}
+
+public sealed class ProductImage
+{
+    public string? FileName { get; set; }
+    public string? ImageId { get; set; }
+    public bool IsMain { get; set; }
+    public bool? IsVideo { get; set; }
+    public double Order { get; set; }
+}
+
+public sealed class ProductPrice
+{
+    public double? BuyPrice { get; set; }
+    public string? Currency { get; set; }
+    public string? CurrencyCode { get; set; }
+    public string? CurrencySymbol { get; set; }
+    public double? DiscountPrice { get; set; }
+    public string? PriceListId { get; set; }
+    public double SellPrice { get; set; }
+}
+
+public sealed class ProductStockLocation
+{
+    public string Id { get; set; } = string.Empty;
+    public string ProductId { get; set; } = string.Empty;
+    public double StockCount { get; set; }
+    public string StockLocationId { get; set; } = string.Empty;
+    public string VariantId { get; set; } = string.Empty;
+}
+
+public sealed class ProductStockLocationPaginationResponse
+{
+    public bool HasNext { get; set; }
+    public int Page { get; set; }
+    public int Limit { get; set; }
+    public int Count { get; set; }
+    public List<ProductStockLocation> Data { get; set; } = [];
+}
+
+public sealed class StockLocation
+{
+    public string Id { get; set; } = string.Empty;
+    public StockLocationAddress? Address { get; set; }
+    public StockLocationDeliveryTimeEnum? DeliveryTime { get; set; }
+    public string? Description { get; set; }
+    public bool? IsRemindOutOfStockEnabled { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public List<string> OutOfStockMailList { get; set; } = [];
+    public StockLocationTypeEnum? Type { get; set; }
+}
+
+public sealed class StockLocationAddress
+{
+    public string? Address { get; set; }
+    public StockLocationAddressCity? City { get; set; }
+    public StockLocationAddressCountry? Country { get; set; }
+    public StockLocationAddressDistrict? District { get; set; }
+    public string? Phone { get; set; }
+    public string? PostalCode { get; set; }
+    public StockLocationAddressState? State { get; set; }
+}
+
+public sealed class StockLocationAddressCity
+{
+    public string? Id { get; set; }
+    public string? Code { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class StockLocationAddressCountry
+{
+    public string? Id { get; set; }
+    public string? Code { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class StockLocationAddressDistrict
+{
+    public string? Id { get; set; }
+    public string? Code { get; set; }
+    public string? Name { get; set; }
+}
+
+public sealed class StockLocationAddressState
+{
+    public string? Id { get; set; }
+    public string? Code { get; set; }
+    public string? Name { get; set; }
+}
+
+public enum StockLocationDeliveryTimeEnum
+{
+    TWO_IN_FOUR_DAYS,
+    WITHIN_FOUR_HOURS,
+    WITHIN_ONE_HOUR,
+    WITHIN_PLUS_FIVE_DAYS,
+    WITHIN_TWENTY_FOUR_HOURS,
+    WITHIN_TWO_HOURS
+}
+
+public enum StockLocationTypeEnum
+{
+    PHYSICAL,
+    VIRTUAL
+}
+
+public enum ProductUnitTypeEnum
+{
+    PIECE,
+    WEIGHT,
+    VOLUME,
+    LENGTH,
+    AREA,
+    UNKNOWN
+}
+
+public sealed class VariantUnitModel
+{
+    public double? Amount { get; set; }
+    public ProductUnitTypeEnum Type { get; set; }
+}
+
+public sealed class VariantValueRelation
+{
+    public string VariantTypeId { get; set; } = string.Empty;
+    public string VariantValueId { get; set; } = string.Empty;
+}
+
+public sealed class IkasPackAndShipResponse
+{
+    public IkasPackAndShipResponseData? Data { get; set; }
+}
+
+public sealed class IkasPackAndShipResponseData
+{
+    public IkasCallAuthorizedAppActionResult? CallAuthorizedAppAction { get; set; }
+}
+
+public sealed class IkasCallAuthorizedAppActionResult
+{
+    public string? ActionIFrameUrl { get; set; }
+    public string? ActionRunId { get; set; }
+    public bool Success { get; set; }
+}
+
+public record IkasNebimTransferResult(
+    string OrderId,
+    string OrderNumber,
+    bool IsSuccess,
+    string NebimOrderNumber,
+    string ErrorMessage);
+
+public record IkasOrderForTransferNebimResult(
+    IkasOrder Order,
+    bool? IsInNebim,
+    string NebimOrderNumber,
+    bool? IsErpCancelOrder,
+    bool? IsInvoiced);

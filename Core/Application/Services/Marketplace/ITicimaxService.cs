@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
+using TicimaxOrderService;
 
 namespace Application.Services.Marketplace;
 
@@ -10,9 +10,7 @@ namespace Application.Services.Marketplace;
 /// </summary>
 public interface ITicimaxService
 {
-    Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default);
+    Task<WebSiparis?> GetOrderByOrderIdAsync(Guid companyId, int orderId, CancellationToken cancellationToken = default);
 
-    Task<MarketplaceToolResult> GetOrderAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default);
-
-    Task<MarketplaceToolResult> UpdateOrderStatusAsync(Guid companyId, TicimaxOrderStatusUpdateQuery query, CancellationToken cancellationToken = default);
+    Task<WebSiparis?> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
 }
