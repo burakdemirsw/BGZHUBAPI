@@ -29,4 +29,14 @@ public interface ITrendyolService
     /// Trendyol'da paket numarasına göre sipariş/paket çeker.
     /// </summary>
     Task<MarketplaceToolResult> GetOrderByPackageNumberAsync(Guid companyId, string packageNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol onaylı ürünlerin stok ve fiyat bilgilerini filtre parametreleriyle çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetProductsInventoryAndPriceAsync(Guid companyId, TrendyolProductInventoryQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da barkoda göre ürün temel bilgisini (onay/arşiv durumu, contentId) çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetProductBaseByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default);
 }

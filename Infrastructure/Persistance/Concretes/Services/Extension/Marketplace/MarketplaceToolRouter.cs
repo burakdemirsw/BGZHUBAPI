@@ -20,13 +20,22 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string TrendyolGetOrdersByDateTool = "trendyol_get_orders_by_date";
     private const string TrendyolGetOrderByOrderNumberTool = "trendyol_get_order_by_order_number";
     private const string TrendyolGetOrderByPackageNumberTool = "trendyol_get_order_by_package_number";
+    private const string TrendyolGetProductsInventoryTool = "trendyol_get_products_inventory";
+    private const string TrendyolGetProductByBarcodeTool = "trendyol_get_product_by_barcode";
     private const string BeymenGetOrdersTool = "beymen_get_orders";
     private const string BoynerGetOrdersTool = "boyner_get_orders";
+    private const string BoynerGetProductsTool = "boyner_get_products";
+    private const string BoynerGetProductStockTool = "boyner_get_product_stock";
+    private const string BoynerGetBatchRequestResultTool = "boyner_get_batch_request_result";
     private const string TicimaxGetOrderByOrderIdTool = "ticimax_get_order_by_order_id";
     private const string TicimaxGetOrderByOrderNumberTool = "ticimax_get_order_by_order_number";
+    private const string TicimaxGetProductsTool = "ticimax_get_products";
+    private const string TicimaxGetStocksTool = "ticimax_get_stocks";
     private const string IdeasoftGetOrdersTool = "ideasoft_get_orders";
     private const string ShopifyGetOrdersTool = "shopify_get_orders";
     private const string IkasGetOrdersTool = "ikas_get_orders";
+    private const string IkasGetProductsTool = "ikas_get_products";
+    private const string IkasGetStocksTool = "ikas_get_stocks";
     private const string HepsiburadaGetOrdersTool = "hepsiburada_get_orders";
     private const string MngGetPackageStatusTool = "mng_get_package_status";
     private const string HepsijetGetTrackingTool = "hepsijet_get_tracking";
@@ -121,21 +130,36 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
 
         return canonicalCode switch
         {
-            "ikas" => [BuildIkasOrdersTool()],
+            "ikas" =>
+            [
+                BuildIkasOrdersTool(),
+                BuildIkasProductsTool(),
+                BuildIkasStocksTool()
+            ],
             "trendyol" =>
             [
                 BuildTrendyolOrdersTool(),
                 BuildTrendyolOrdersByDateTool(),
                 BuildTrendyolOrderByOrderNumberTool(),
-                BuildTrendyolOrderByPackageNumberTool()
+                BuildTrendyolOrderByPackageNumberTool(),
+                BuildTrendyolProductsInventoryTool(),
+                BuildTrendyolProductByBarcodeTool()
             ],
             "ticimax" =>
             [
                 BuildTicimaxOrderByOrderIdTool(),
-                BuildTicimaxOrderByOrderNumberTool()
+                BuildTicimaxOrderByOrderNumberTool(),
+                BuildTicimaxProductsTool(),
+                BuildTicimaxStocksTool()
             ],
             "beymen" => [BuildBeymenOrdersTool()],
-            "boyner" => [BuildBoynerOrdersTool()],
+            "boyner" =>
+            [
+                BuildBoynerOrdersTool(),
+                BuildBoynerProductStockTool(),
+                BuildBoynerProductsTool(),
+                BuildBoynerBatchRequestResultTool()
+            ],
             "ideasoft" => [BuildIdeasoftOrdersTool()],
             "shopify" => [BuildShopifyOrdersTool()],
             "hepsiburada" => [BuildHepsiburadaOrdersTool()],
@@ -188,12 +212,21 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(TrendyolGetOrdersByDateTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetProductsInventoryTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BoynerGetProductsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BoynerGetProductStockTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BoynerGetBatchRequestResultTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TicimaxGetOrderByOrderIdTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TicimaxGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetProductsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetStocksTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(IkasGetProductsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(IkasGetStocksTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
@@ -229,23 +262,32 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrdersByDateTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase))
+            || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetProductsInventoryTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase))
             return "trendyol";
 
         if (toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase))
             return "beymen";
 
-        if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BoynerGetProductsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BoynerGetProductStockTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BoynerGetBatchRequestResultTool, StringComparison.OrdinalIgnoreCase))
             return "boyner";
 
         if (toolName.Equals(TicimaxGetOrderByOrderIdTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TicimaxGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase))
+            || toolName.Equals(TicimaxGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetProductsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TicimaxGetStocksTool, StringComparison.OrdinalIgnoreCase))
             return "ticimax";
 
         if (toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase))
             return "ideasoft";
 
-        if (toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        if (toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(IkasGetProductsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(IkasGetStocksTool, StringComparison.OrdinalIgnoreCase))
             return "ikas";
 
         if (toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -314,6 +356,18 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             return await _trendyolService.GetOrderByPackageNumberAsync(companyId, query.PackageNumber ?? string.Empty, cancellationToken);
         }
 
+        if (toolName.Equals(TrendyolGetProductsInventoryTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolProductInventoryQuery>(payload) ?? new TrendyolProductInventoryQuery();
+            return await _trendyolService.GetProductsInventoryAndPriceAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolProductBaseQuery>(payload) ?? new TrendyolProductBaseQuery();
+            return await _trendyolService.GetProductBaseByBarcodeAsync(companyId, query.Barcode ?? string.Empty, cancellationToken);
+        }
+
         if (toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<BeymenOrderQuery>(payload) ?? new BeymenOrderQuery();
@@ -329,6 +383,48 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 BoynerGetOrdersTool,
                 JsonSerializer.Serialize(result),
                 result?.Content.Count ?? 0);
+        }
+
+        if (toolName.Equals(BoynerGetProductsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var query = DeserializeOrDefault<BoynerProductQuery>(payload) ?? new BoynerProductQuery();
+                var result = await _boynerService.GetProductsAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("boyner", BoynerGetProductsTool, JsonSerializer.Serialize(result), result?.Content.Count ?? 0);
+            }
+            catch (Exception ex)
+            {
+                return MarketplaceToolResult.Fail("boyner", BoynerGetProductsTool, ex.Message);
+            }
+        }
+
+        if (toolName.Equals(BoynerGetProductStockTool, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var query = DeserializeOrDefault<BoynerProductStockQuery>(payload) ?? new BoynerProductStockQuery();
+                var result = await _boynerService.GetProductStockAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("boyner", BoynerGetProductStockTool, JsonSerializer.Serialize(result), result.Items.Count);
+            }
+            catch (Exception ex)
+            {
+                return MarketplaceToolResult.Fail("boyner", BoynerGetProductStockTool, ex.Message);
+            }
+        }
+
+        if (toolName.Equals(BoynerGetBatchRequestResultTool, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var query = DeserializeOrDefault<BoynerBatchRequestQuery>(payload) ?? new BoynerBatchRequestQuery();
+                var result = await _boynerService.GetBatchRequestResultAsync(companyId, query.BatchRequestId ?? string.Empty, cancellationToken);
+                return MarketplaceToolResult.Ok("boyner", BoynerGetBatchRequestResultTool, JsonSerializer.Serialize(result), result?.Items.Count ?? 0);
+            }
+            catch (Exception ex)
+            {
+                return MarketplaceToolResult.Fail("boyner", BoynerGetBatchRequestResultTool, ex.Message);
+            }
         }
 
         if (toolName.Equals(TicimaxGetOrderByOrderIdTool, StringComparison.OrdinalIgnoreCase))
@@ -359,6 +455,37 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 order is null ? 0 : 1);
         }
 
+        if (toolName.Equals(TicimaxGetProductsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var query = DeserializeOrDefault<TicimaxProductQuery>(payload) ?? new TicimaxProductQuery();
+                var products = await _ticimaxService.GetProductsAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("ticimax", TicimaxGetProductsTool, JsonSerializer.Serialize(products), products.Count);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return MarketplaceToolResult.Fail("ticimax", TicimaxGetProductsTool, ex.Message);
+            }
+        }
+
+        if (toolName.Equals(TicimaxGetStocksTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TicimaxStockQuery>(payload) ?? new TicimaxStockQuery();
+            if (!query.HasAnyFilter)
+                return MarketplaceToolResult.Fail("ticimax", TicimaxGetStocksTool, "barcode veya productCode zorunludur.");
+
+            try
+            {
+                var stocks = await _ticimaxService.GetStocksAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("ticimax", TicimaxGetStocksTool, JsonSerializer.Serialize(stocks), stocks.Count);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return MarketplaceToolResult.Fail("ticimax", TicimaxGetStocksTool, ex.Message);
+            }
+        }
+
         if (toolName.Equals(IdeasoftGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<IdeasoftOrderQuery>(payload) ?? new IdeasoftOrderQuery();
@@ -377,6 +504,34 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 IkasGetOrdersTool,
                 JsonSerializer.Serialize(result),
                 result.Count);
+        }
+
+        if (toolName.Equals(IkasGetProductsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var query = DeserializeOrDefault<IkasProductQuery>(payload) ?? new IkasProductQuery();
+                var products = await _ikasService.GetProductsAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("ikas", IkasGetProductsTool, JsonSerializer.Serialize(products), products.Count);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return MarketplaceToolResult.Fail("ikas", IkasGetProductsTool, ex.Message);
+            }
+        }
+
+        if (toolName.Equals(IkasGetStocksTool, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var query = DeserializeOrDefault<IkasStockQuery>(payload) ?? new IkasStockQuery();
+                var stocks = await _ikasService.GetStocksAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("ikas", IkasGetStocksTool, JsonSerializer.Serialize(stocks), stocks.Count);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return MarketplaceToolResult.Fail("ikas", IkasGetStocksTool, ex.Message);
+            }
         }
 
         if (toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -612,6 +767,63 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         };
 
+    private static OpenAiTool BuildBoynerProductStockTool()
+        => new()
+        {
+            Type = "function",
+            Name = BoynerGetProductStockTool,
+            Description = "Boyner'de bir ürünün stok ve fiyat bilgisini barkod veya ürün kodu ile çeker. Ürün kodu verilirse tüm varyantlar (beden/renk) ve toplam stok döner. Stok sorularında öncelikli olarak bu tool kullanılmalıdır. Gerekli ayarlar: seller_id, client_id/client_secret (veya api_key/api_secret).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["barcode"] = new() { Type = "string", Description = "Ürün barkodu. barcode veya productCode alanlarından en az biri zorunludur." },
+                    ["productCode"] = new() { Type = "string", Description = "Ürün kodu (model kodu veya stok kodu). barcode veya productCode alanlarından en az biri zorunludur." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildBoynerProductsTool()
+        => new()
+        {
+            Type = "function",
+            Name = BoynerGetProductsTool,
+            Description = "Boyner'deki ürünleri stok (quantity) ve fiyat (salePrice, listPrice) bilgileriyle listeler. Gerekli ayarlar: seller_id, client_id/client_secret (veya api_key/api_secret).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["barcode"] = new() { Type = "string", Description = "Barkod (opsiyonel)." },
+                    ["stockCode"] = new() { Type = "string", Description = "Stok kodu (opsiyonel)." },
+                    ["productMainId"] = new() { Type = "string", Description = "Ana ürün kodu (opsiyonel)." },
+                    ["isApproved"] = new() { Type = "boolean", Description = "Onaylı ürün filtresi (opsiyonel)." },
+                    ["isOnSale"] = new() { Type = "boolean", Description = "Satıştaki ürün filtresi (opsiyonel)." },
+                    ["isArchived"] = new() { Type = "boolean", Description = "Arşivlenmiş ürün filtresi (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 200. Varsayılan 50." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildBoynerBatchRequestResultTool()
+        => new()
+        {
+            Type = "function",
+            Name = BoynerGetBatchRequestResultTool,
+            Description = "Boyner stok/fiyat güncellemesinin batch sonucunu (satır bazlı başarı/hata) çeker. Gerekli ayarlar: seller_id, client_id/client_secret (veya api_key/api_secret).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["batchRequestId"] = new() { Type = "string", Description = "Güncelleme isteğinden dönen batchRequestId (zorunlu)." }
+                },
+                Required = ["batchRequestId"]
+            }
+        };
+
     private static OpenAiTool BuildTicimaxOrderByOrderNumberTool()
         => new()
         {
@@ -626,6 +838,46 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (zorunlu)." }
                 },
                 Required = ["orderNumber"]
+            }
+        };
+
+    private static OpenAiTool BuildTicimaxProductsTool()
+        => new()
+        {
+            Type = "function",
+            Name = TicimaxGetProductsTool,
+            Description = "Ticimax'tan ürün kartlarını varyasyonları (stok adedi, satış/indirimli fiyat, beden/renk) ile birlikte çeker. Ürün bilgisi sorulduğunda kullan. Gerekli ayarlar: siteurl, web_service_code.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["productCardId"] = new() { Type = "integer", Description = "Ürün kartı ID (opsiyonel)." },
+                    ["productCode"] = new() { Type = "string", Description = "Ürün (stok) kodu (opsiyonel)." },
+                    ["barcode"] = new() { Type = "string", Description = "Barkod (opsiyonel)." },
+                    ["isActive"] = new() { Type = "boolean", Description = "Sadece aktif (true) / pasif (false) ürünler. Boşsa tümü." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." },
+                    ["pageSize"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 20, en fazla 100." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildTicimaxStocksTool()
+        => new()
+        {
+            Type = "function",
+            Name = TicimaxGetStocksTool,
+            Description = "Ticimax'ta barkod veya ürün koduna göre stok durumunu çeker. Müşteri bir ürünün stokta olup olmadığını sorduğunda kullan. "
+                + "Ürünün tüm varyasyonları (beden/renk) döner; aranan varyasyon isMatched=true ile işaretlidir. "
+                + "Aranan varyasyon tükendiyse stokta olan diğer varyasyonları öner. barcode veya productCode'dan en az biri zorunludur. Gerekli ayarlar: siteurl, web_service_code.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["barcode"] = new() { Type = "string", Description = "Ürün barkodu (örn. 8690000000001)." },
+                    ["productCode"] = new() { Type = "string", Description = "Ürün (stok) kodu." }
+                }
             }
         };
 
@@ -684,6 +936,42 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         };
 
+    private static OpenAiTool BuildTrendyolProductsInventoryTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolGetProductsInventoryTool,
+            Description = "Trendyol'daki ürünün stok (quantity) ve fiyat (salePrice, listPrice) bilgilerini barkod veya ürün koduna göre çeker. barcode veya productCode alanlarından en az biri zorunludur. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["barcode"] = new() { Type = "string", Description = "Varyant barkodu. Tek bir beden/renk varyantının stoğunu döner." },
+                    ["productCode"] = new() { Type = "string", Description = "Ürün (model) kodu. Ürünün tüm varyantlarının stoğunu döner." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 100. Varsayılan 50." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolProductByBarcodeTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolGetProductByBarcodeTool,
+            Description = "Trendyol'da barkoda göre ürünün temel bilgilerini (onay durumu, arşiv durumu, contentId, listingId) çeker. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["barcode"] = new() { Type = "string", Description = "Ürün barkodu (zorunlu)." }
+                },
+                Required = ["barcode"]
+            }
+        };
+
     private static OpenAiTool BuildIkasOrdersTool()
         => new()
         {
@@ -701,6 +989,51 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
                     ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." },
                     ["limit"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildIkasProductsTool()
+        => new()
+        {
+            Type = "function",
+            Name = IkasGetProductsTool,
+            Description = "İkas'ta ürün arar; varyantları (renk/beden), satış/indirimli fiyatı ve depo bazlı stok adediyle döner. Ürün, fiyat veya belirli bir ürünün stoğu sorulduğunda kullan. Gerekli ayarlar: store_name, api_key, api_secret.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["search"] = new() { Type = "string", Description = "Serbest metin arama (ürün adı, örn. 'kırmızı elbise')." },
+                    ["sku"] = new() { Type = "string", Description = "Varyant SKU (tam eşleşme)." },
+                    ["barcode"] = new() { Type = "string", Description = "Varyant barkodu (tam eşleşme)." },
+                    ["productId"] = new() { Type = "string", Description = "İkas ürün ID." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." },
+                    ["limit"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 20, en fazla 50." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildIkasStocksTool()
+        => new()
+        {
+            Type = "function",
+            Name = IkasGetStocksTool,
+            Description = "İkas'ta barkod veya ürün kodu (SKU) ile varyant stoğunu depo dağılımıyla çeker. Stok sorulduğunda kullan; kullanıcının verdiği barkod/ürün kodlarını codes'a yaz, hangisi olduğunu ayırt etme. Kod yoksa ve kritik/azalan stok soruluyorsa sadece maxStockCount ver (örn. 'stoğu 5'in altında olanlar' → 5). Ürün adıyla sorgu için ikas_get_products kullan. Gerekli ayarlar: store_name, api_key, api_secret.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["codes"] = new()
+                    {
+                        Type = "array",
+                        Items = new() { Type = "string" },
+                        Description = "Barkod veya ürün kodu listesi (en fazla 50). codes veya maxStockCount alanlarından en az biri zorunludur."
+                    },
+                    ["maxStockCount"] = new() { Type = "number", Description = "Yalnızca toplam stoğu bu değere eşit veya altında olan varyantlar (opsiyonel)." },
+                    ["stockLocationId"] = new() { Type = "string", Description = "Stoğu yalnızca bu depo için hesapla (opsiyonel)." },
+                    ["limit"] = new() { Type = "integer", Description = "Dönülecek en fazla varyant. Varsayılan 50, en fazla 200." }
                 }
             }
         };

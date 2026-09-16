@@ -22,34 +22,22 @@ public class TrendyolService(
     ILogger<TrendyolService> logger) : ITrendyolService
 {
     private const string ProviderCode = "trendyol";
+    private const string OrderModule = "order";
+    private const string ProductModule = "product";
+    private const string ProductsInventoryToolName = "trendyol_get_products_inventory";
+    private const string ProductBaseToolName = "trendyol_get_product_by_barcode";
+    private const int MaxInventoryPageSize = 100;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public async Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken = default)
+    public Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
         var (toolName, path, validationError) = ResolveRequestParameters(query);
         if (validationError is not null)
-            return MarketplaceToolResult.Fail(ProviderCode, toolName, validationError);
+            return Task.FromResult(MarketplaceToolResult.Fail(ProviderCode, toolName, validationError));
 
-        var isLocalContext = false;
-        if (contextAccessor.Current == null)
-        {
-            contextAccessor.Set(companyId, ProviderCode, toolName);
-            isLocalContext = true;
-        }
-
-        try
-        {
-            return await ExecuteApiRequestAsync(companyId, path, toolName, cancellationToken);
-        }
-        finally
-        {
-            if (isLocalContext)
-            {
-                contextAccessor.Clear();
-            }
-        }
+        return ExecuteWithLogContextAsync(companyId, OrderModule, path, toolName, TryResolveOrderCount, cancellationToken);
     }
 
     public Task<MarketplaceToolResult> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int page = 0, int size = 50, string? status = null, CancellationToken cancellationToken = default)
@@ -61,10 +49,67 @@ public class TrendyolService(
     public Task<MarketplaceToolResult> GetOrderByPackageNumberAsync(Guid companyId, string packageNumber, CancellationToken cancellationToken = default)
         => GetOrdersAsync(companyId, new TrendyolOrderQuery(PackageNumber: packageNumber), cancellationToken);
 
+    public Task<MarketplaceToolResult> GetProductsInventoryAndPriceAsync(Guid companyId, TrendyolProductInventoryQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var validationError = ValidateInventoryQuery(query);
+        if (validationError is not null)
+            return Task.FromResult(MarketplaceToolResult.Fail(ProviderCode, ProductsInventoryToolName, validationError));
+
+        return ExecuteWithLogContextAsync(companyId, ProductModule, BuildInventoryPath(query), ProductsInventoryToolName, TryResolveInventoryCount, cancellationToken);
+    }
+
+    public Task<MarketplaceToolResult> GetProductBaseByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(barcode))
+            return Task.FromResult(MarketplaceToolResult.Fail(ProviderCode, ProductBaseToolName, "barcode zorunludur."));
+
+        var path = $"/product/{Uri.EscapeDataString(barcode.Trim())}";
+        return ExecuteWithLogContextAsync(companyId, ProductModule, path, ProductBaseToolName, _ => 1, cancellationToken);
+    }
+
+    /// <summary>
+    /// Router dışından (ör. controller) gelen çağrılarda da istek loglarının doğru tool adıyla yazılmasını sağlar.
+    /// </summary>
+    private async Task<MarketplaceToolResult> ExecuteWithLogContextAsync(
+        Guid companyId,
+        string apiModule,
+        string requestPath,
+        string toolName,
+        Func<string, int?> countResolver,
+        CancellationToken cancellationToken)
+    {
+        var isLocalContext = false;
+        if (contextAccessor.Current == null)
+        {
+            contextAccessor.Set(companyId, ProviderCode, toolName);
+            isLocalContext = true;
+        }
+
+        try
+        {
+            return await ExecuteApiRequestAsync(companyId, apiModule, requestPath, toolName, countResolver, cancellationToken);
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                contextAccessor.Clear();
+            }
+        }
+    }
+
     /// <summary>
     /// Tüm HTTP isteklerini ve yanıt basımını üstlenen tek merkezi metot.
     /// </summary>
-    private async Task<MarketplaceToolResult> ExecuteApiRequestAsync(Guid companyId, string requestPath, string toolName, CancellationToken cancellationToken)
+    private async Task<MarketplaceToolResult> ExecuteApiRequestAsync(
+        Guid companyId,
+        string apiModule,
+        string requestPath,
+        string toolName,
+        Func<string, int?> countResolver,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -78,18 +123,18 @@ public class TrendyolService(
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authHeader);
             client.DefaultRequestHeaders.UserAgent.ParseAdd($"{sellerId}-SelfIntegration");
 
-            var url = $"https://apigw.trendyol.com/integration/order/sellers/{Uri.EscapeDataString(sellerId)}{requestPath}";
+            var url = $"https://apigw.trendyol.com/integration/{apiModule}/sellers/{Uri.EscapeDataString(sellerId)}{requestPath}";
             using var response = await client.GetAsync(url, cancellationToken);
             var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
             if (!response.IsSuccessStatusCode)
                 return MarketplaceToolResult.Fail(ProviderCode, toolName, $"Trendyol API hata: {(int)response.StatusCode} - {content}");
 
-            return MarketplaceToolResult.Ok(ProviderCode, toolName, content, TryResolveOrderCount(content));
+            return MarketplaceToolResult.Ok(ProviderCode, toolName, content, countResolver(content));
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Trendyol sipariş select başarısız. CompanyId={CompanyId}, ToolName={ToolName}", companyId, toolName);
+            logger.LogError(ex, "Trendyol select başarısız. CompanyId={CompanyId}, ToolName={ToolName}", companyId, toolName);
             return MarketplaceToolResult.Fail(ProviderCode, toolName, ex.Message);
         }
     }
@@ -146,17 +191,54 @@ public class TrendyolService(
     private static long ToUnixTimeMilliseconds(DateTime dateTime)
         => new DateTimeOffset(dateTime.ToUniversalTime()).ToUnixTimeMilliseconds();
 
-    private static int? TryResolveOrderCount(string json)
+    private static string? ValidateInventoryQuery(TrendyolProductInventoryQuery query)
     {
-        if (string.IsNullOrWhiteSpace(json)) return null;
+        // Filtresiz sorgu tüm kataloğu sayfalayarak döner; stok sorgusu her zaman belirli bir ürüne yöneliktir.
+        if (string.IsNullOrWhiteSpace(query.Barcode) && string.IsNullOrWhiteSpace(query.ProductCode))
+            return "barcode veya productCode zorunludur.";
+
+        if (query.Page < 0)
+            return "page 0'dan küçük olamaz.";
+
+        if (query.Size is < 1 or > MaxInventoryPageSize)
+            return $"size 1 ile {MaxInventoryPageSize} arasında olmalıdır.";
+
+        return null;
+    }
+
+    private static string BuildInventoryPath(TrendyolProductInventoryQuery query)
+    {
+        var parts = new List<string> { $"page={query.Page}", $"size={query.Size}" };
+
+        AddIfNotEmpty(parts, "barcode", query.Barcode);
+        AddIfNotEmpty(parts, "productMainId", query.ProductCode);
+
+        return $"/products/approved/inventory-and-price?{string.Join("&", parts)}";
+    }
+
+    private static void AddIfNotEmpty(List<string> parts, string key, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+            parts.Add($"{key}={Uri.EscapeDataString(value.Trim())}");
+    }
+
+    private static int? TryResolveOrderCount(string json)
+        => TryDeserialize<TrendyolOrderResponse>(json)?.Content?.Count;
+
+    private static int? TryResolveInventoryCount(string json)
+        => TryDeserialize<TrendyolProductInventoryResponse>(json)?.Content?.Count;
+
+    private static T? TryDeserialize<T>(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return default;
 
         try
         {
-            return JsonSerializer.Deserialize<TrendyolOrderResponse>(json, JsonOptions)?.Content?.Count;
+            return JsonSerializer.Deserialize<T>(json, JsonOptions);
         }
         catch (JsonException)
         {
-            return null;
+            return default;
         }
     }
 }

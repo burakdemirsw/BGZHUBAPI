@@ -109,7 +109,40 @@ public record ConversationMessagesResponse(
 /// </summary>
 public record ConversationReplyResponse(
     ConversationMessagesResponse Conversation,
-    AiChatResponse AiResponse);
+    AiChatResponse AiResponse,
+    ConversationStatsResponse Stats);
+
+/// <summary>
+/// Conversation'ın kümülatif kullanım istatistikleri (chat header / kullanım paneli için).
+/// </summary>
+public record ConversationStatsResponse(
+    Guid ConversationId,
+    int TotalMessageCount,
+    int UserMessageCount,
+    int AssistantMessageCount,
+    int ToolCallCount,
+    long TotalInputTokens,
+    long TotalOutputTokens,
+    long TotalTokens,
+    decimal TotalCostUsd,
+    int AiRequestCount,
+    int FailedAiRequestCount,
+    long? AverageAiRequestDurationMs,
+    string? LastModel,
+    DateTime? FirstMessageDate,
+    DateTime? LastMessageDate,
+    ConversationQuotaInfo? Quota);
+
+/// <summary>
+/// Firmanın aktif abonelik planına göre mesaj kotası. Aktif abonelik yoksa null döner.
+/// </summary>
+public record ConversationQuotaInfo(
+    string PlanName,
+    int MaxMessageCount,
+    int UsedMessageCount,
+    int RemainingMessageCount,
+    bool IsUnlimited,
+    DateTime SubscriptionEndDate);
 
 /// <summary>
 /// Conversation detayındaki müşteri bilgisi
@@ -158,6 +191,18 @@ public record ConversationOrderSummary(
     int ItemCount,
     bool IsCompleted,
     bool IsCancel,
+    DateTime CreatedDate);
+
+/// <summary>
+/// Mesaja verilen like/dislike geri bildiriminin gerekçesi
+/// </summary>
+public record MessageReactionReasonResponse(
+    Guid Id,
+    Guid MessageId,
+    Guid UserId,
+    bool IsLiked,
+    string Reason,
+    string? Description,
     DateTime CreatedDate);
 
 // ══════════════════════════════════════

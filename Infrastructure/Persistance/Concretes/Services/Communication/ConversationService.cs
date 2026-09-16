@@ -10,6 +10,7 @@ using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 using Domain.Enums;
+using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Persistance.Context;
 
@@ -297,6 +298,91 @@ namespace Persistance.Concretes.Services
                 TotalCount: messages.Count);
         }
 
+        /// <summary>
+        /// Conversation'a ait mesaj, token, maliyet ve kota istatistiklerini döner.
+        /// </summary>
+        public async Task<ConversationStatsResponse> GetConversationStatsAsync(Guid conversationId)
+        {
+            var companyId = await _context.Conversations
+                .AsNoTracking()
+                .Where(c => c.Id == conversationId)
+                .Select(c => (Guid?)c.CompanyId)
+                .FirstOrDefaultAsync()
+                ?? throw new InvalidOperationException($"Konuşma bulunamadı: {conversationId}");
+
+            var userSource = nameof(AiMessageSource.user);
+            var assistantSource = nameof(AiMessageSource.assistant);
+            var functionCallRole = nameof(AiMessageSource.function_call);
+
+            // GroupBy(constant) → tüm aggregate'ler tek SQL sorgusunda hesaplanır
+            var messageStats = await _context.Messages
+                .AsNoTracking()
+                .Where(m => m.ConversationId == conversationId)
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    User = g.Count(m => m.Source == userSource),
+                    Assistant = g.Count(m => m.Source == assistantSource),
+                    FirstDate = g.Min(m => (DateTime?)m.CreatedDate),
+                    LastDate = g.Max(m => (DateTime?)m.CreatedDate)
+                })
+                .FirstOrDefaultAsync();
+
+            var tokenStats = await _context.AiMessages
+                .AsNoTracking()
+                .Where(m => m.ConversationId == conversationId)
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    ToolCalls = g.Count(m => m.Role == functionCallRole),
+                    InputTokens = g.Sum(m => (long)(m.InputTokens ?? 0)),
+                    OutputTokens = g.Sum(m => (long)(m.OutputTokens ?? 0)),
+                    TotalTokens = g.Sum(m => (long)(m.TotalTokens ?? 0)),
+                    CostUsd = g.Sum(m => m.CostUsd ?? 0m)
+                })
+                .FirstOrDefaultAsync();
+
+            var requestStats = await _context.AiRequestLogs
+                .AsNoTracking()
+                .Where(l => l.ConversationId == conversationId)
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    Failed = g.Count(l => !l.IsSuccess),
+                    AverageDurationMs = g.Average(l => (double?)l.DurationMs)
+                })
+                .FirstOrDefaultAsync();
+
+            var lastModel = await _context.AiRequestLogs
+                .AsNoTracking()
+                .Where(l => l.ConversationId == conversationId && l.IsSuccess && l.Model != null)
+                .OrderByDescending(l => l.CreatedDate)
+                .Select(l => l.Model)
+                .FirstOrDefaultAsync();
+
+            var quota = await GetQuotaInfoAsync(companyId);
+
+            return new ConversationStatsResponse(
+                ConversationId: conversationId,
+                TotalMessageCount: messageStats?.Total ?? 0,
+                UserMessageCount: messageStats?.User ?? 0,
+                AssistantMessageCount: messageStats?.Assistant ?? 0,
+                ToolCallCount: tokenStats?.ToolCalls ?? 0,
+                TotalInputTokens: tokenStats?.InputTokens ?? 0,
+                TotalOutputTokens: tokenStats?.OutputTokens ?? 0,
+                TotalTokens: tokenStats?.TotalTokens ?? 0,
+                TotalCostUsd: tokenStats?.CostUsd ?? 0m,
+                AiRequestCount: requestStats?.Total ?? 0,
+                FailedAiRequestCount: requestStats?.Failed ?? 0,
+                AverageAiRequestDurationMs: requestStats?.AverageDurationMs is double avg ? (long)Math.Round(avg) : null,
+                LastModel: lastModel,
+                FirstMessageDate: messageStats?.FirstDate,
+                LastMessageDate: messageStats?.LastDate,
+                Quota: quota);
+        }
+
         public async Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked, string? reason = null, string? description = null)
         {
             var affectedRows = await _context.Messages
@@ -327,6 +413,46 @@ namespace Persistance.Concretes.Services
             }
         }
 
+        public async Task<List<MessageReactionReasonResponse>> GetMessageReactionReasonsAsync(Guid conversationId, Guid messageId)
+        {
+            var messageExists = await _context.Messages
+                .AnyAsync(m => m.Id == messageId && m.ConversationId == conversationId);
+
+            if (!messageExists)
+                throw AppErrors.MessageNotFound;
+
+            return await _context.MessageReactionReasons
+                .AsNoTracking()
+                .Where(r => r.MessageId == messageId)
+                .OrderByDescending(r => r.CreatedDate)
+                .Select(r => MapReactionReason(r))
+                .ToListAsync();
+        }
+
+        public async Task<List<MessageReactionReasonResponse>> GetConversationReactionReasonsAsync(Guid conversationId)
+        {
+            var conversationExists = await _context.Conversations.AnyAsync(c => c.Id == conversationId);
+
+            if (!conversationExists)
+                throw AppErrors.ConversationNotFound;
+
+            return await _context.MessageReactionReasons
+                .AsNoTracking()
+                .Where(r => r.Message!.ConversationId == conversationId)
+                .OrderByDescending(r => r.CreatedDate)
+                .Select(r => MapReactionReason(r))
+                .ToListAsync();
+        }
+
+        public async Task DeleteMessageReactionReasonAsync(Guid id)
+        {
+            var entity = await _context.MessageReactionReasons.FirstOrDefaultAsync(r => r.Id == id)
+                ?? throw AppErrors.MessageReactionReasonNotFound;
+
+            _context.MessageReactionReasons.Remove(entity);
+            await _context.SaveChangesAsync();
+        }
+
         // ---- Helpers ----
 
         private async Task SetFlagAsync(Guid id, Action<Conversation> apply)
@@ -336,6 +462,50 @@ namespace Persistance.Concretes.Services
 
             apply(entity);
             await _context.SaveChangesAsync();
+        }
+
+        // Kullanım sayımı SubscriptionValidator ile aynı kurala dayanır (başarılı AiRequestLog adedi),
+        // böylece UI'da görünen kalan hak ile limit kontrolü tutarlı kalır.
+        private async Task<ConversationQuotaInfo?> GetQuotaInfoAsync(Guid companyId)
+        {
+            var now = DateTime.UtcNow;
+
+            var subscription = await _context.Subscriptions
+                .AsNoTracking()
+                .Where(s => s.CompanyId == companyId
+                         && s.IsActive
+                         && !s.IsCancelled
+                         && s.StartDate <= now
+                         && s.EndDate >= now)
+                .OrderByDescending(s => s.EndDate)
+                .Select(s => new
+                {
+                    s.StartDate,
+                    s.EndDate,
+                    PlanName = s.Plan != null ? s.Plan.Name : string.Empty,
+                    MaxMessageCount = s.Plan != null ? s.Plan.MaxMessageCount : 0
+                })
+                .FirstOrDefaultAsync();
+
+            if (subscription is null)
+                return null;
+
+            var usedMessageCount = await _context.AiRequestLogs
+                .AsNoTracking()
+                .CountAsync(l => l.CompanyId == companyId
+                              && l.IsSuccess
+                              && l.CreatedDate >= subscription.StartDate
+                              && l.CreatedDate <= subscription.EndDate);
+
+            var isUnlimited = subscription.MaxMessageCount <= 0;
+
+            return new ConversationQuotaInfo(
+                PlanName: subscription.PlanName,
+                MaxMessageCount: subscription.MaxMessageCount,
+                UsedMessageCount: usedMessageCount,
+                RemainingMessageCount: isUnlimited ? 0 : Math.Max(0, subscription.MaxMessageCount - usedMessageCount),
+                IsUnlimited: isUnlimited,
+                SubscriptionEndDate: subscription.EndDate);
         }
 
         private static AiChatRenderPayload? DeserializeRenderPayload(string? value)
@@ -370,5 +540,14 @@ namespace Persistance.Concretes.Services
             IsTest: c.IsTest,
             CreatedDate: c.CreatedDate,
             UpdatedDate: c.UpdatedDate);
+
+        private static MessageReactionReasonResponse MapReactionReason(MessageReactionReason r) => new(
+            Id: r.Id,
+            MessageId: r.MessageId,
+            UserId: r.UserId,
+            IsLiked: r.IsLiked,
+            Reason: r.Reason,
+            Description: r.Description,
+            CreatedDate: r.CreatedDate);
     }
 }

@@ -26,6 +26,27 @@ public class PresenceHub : Hub
         _userRepository = userRepository;
     }
 
+    /// <summary>Konuşma bazlı bildirim grubu adı.</summary>
+    public static string ConversationGroup(Guid conversationId) => $"conversation_{conversationId}";
+
+    /// <summary>Kullanıcı bazlı bildirim grubu adı.</summary>
+    public static string UserGroup(Guid userId) => $"user_{userId}";
+
+    /// <summary>Sosyal medya hesabı bazlı bildirim grubu adı.</summary>
+    public static string SocialMediaAccountGroup(Guid userIntSmaId) => $"sma_{userIntSmaId}";
+
+    /// <summary>
+    /// Client, açık olan konuşmanın AI yanıtlarını almak için gruba katılır.
+    /// </summary>
+    public Task JoinConversation(Guid conversationId)
+        => Groups.AddToGroupAsync(Context.ConnectionId, ConversationGroup(conversationId));
+
+    /// <summary>
+    /// Client, konuşmayı kapattığında gruptan ayrılır.
+    /// </summary>
+    public Task LeaveConversation(Guid conversationId)
+        => Groups.RemoveFromGroupAsync(Context.ConnectionId, ConversationGroup(conversationId));
+
     public override async Task OnConnectedAsync()
     {
         var userId = GetUserId();
@@ -56,8 +77,9 @@ public class PresenceHub : Hub
             ConnectedAt: DateTime.Now
         );
 
-        // Şirket grubuna katıl
+        // Şirket ve kullanıcı gruplarına katıl
         await Groups.AddToGroupAsync(Context.ConnectionId, $"company_{companyId}");
+        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId.Value));
 
         // Presence tracker'a ekle
         var isNewConnection = await _presenceTracker.UserConnectedAsync(

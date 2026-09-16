@@ -23,6 +23,7 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(
                 "http://localhost:4200",
                 "https://localhost:4200",
+"http://localhost:8990",
                 "http://localhost:5000",
                 "http://192.168.1.160:8080",
                 "https://localhost:5001",
@@ -56,6 +57,9 @@ builder.Services.Configure<Application.DTOs.Common.ClientAppSettings>(
 
 // Auth services
 builder.Services.AddScoped<ITokenService, TokenService>();
+
+// Real-time chat notifications (SignalR) — arka plan AI işleyicisi tarafından kullanılır
+builder.Services.AddScoped<IChatNotificationService, ChatNotificationService>();
 
 // JWT Authentication
 builder.Services

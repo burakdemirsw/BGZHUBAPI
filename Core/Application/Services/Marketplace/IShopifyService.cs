@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
@@ -14,4 +15,14 @@ public interface IShopifyService
     /// Shopify siparişini orderId parametresi ile çeker.
     /// </summary>
     Task<ShopifyOrder?> GetOrdersAsync(Guid companyId, ShopifyOrderQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Shopify ürünlerini arama filtresi ve cursor sayfalama ile listeler.
+    /// </summary>
+    Task<ShopifyProductPage?> GetProductsAsync(Guid companyId, ShopifyProductQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Barkod veya ürün koduna göre varyantların lokasyon bazlı stok bilgisini çeker.
+    /// </summary>
+    Task<IReadOnlyList<ShopifyStockResponse>?> GetStockAsync(Guid companyId, ShopifyStockQuery query, CancellationToken cancellationToken = default);
 }

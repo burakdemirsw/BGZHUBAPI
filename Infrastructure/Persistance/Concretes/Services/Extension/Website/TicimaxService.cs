@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.ServiceModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -6,8 +8,10 @@ using System.Xml;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
 using Application.Repositories;
+using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 using TicimaxOrderService;
+using TicimaxProductService;
 using System.Text.Json;
 
 namespace Persistance.Concretes.Services.Marketplace;
@@ -21,6 +25,14 @@ public class TicimaxService(
     ILogger<TicimaxService> logger) : ITicimaxService
 {
     private const string ProviderCode = "ticimax";
+    private const string OrdersToolName = "ticimax_get_orders";
+    private const string ProductsToolName = "ticimax_get_products";
+    private const string StocksToolName = "ticimax_get_stocks";
+    private const int DefaultProductPageSize = 20;
+    private const int MaxProductPageSize = 100;
+    private const int MaxStockLookupResults = 10;
+    private const int MaxResponseLogLength = 10000;
+    private const int MaxErrorLogLength = 1000;
 
     public Task<WebSiparis?> GetOrderByOrderIdAsync(Guid companyId, int orderId, CancellationToken cancellationToken = default)
     {
@@ -35,6 +47,41 @@ public class TicimaxService(
         ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
 
         return ExecuteSelectSiparisAsync(companyId, new TicimaxOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, PageSize: 1), cancellationToken);
+    }
+
+    /// <summary>
+    /// Ürün kartlarını varyasyonları (stok, fiyat) ile birlikte getirir.
+    /// </summary>
+    public async Task<List<TicimaxProductResponse>> GetProductsAsync(Guid companyId, TicimaxProductQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var products = await ExecuteProductSelectAsync(companyId, ProductsToolName, query, cancellationToken, async (client, webServiceCode) =>
+            await client.SelectUrunAsync(webServiceCode, BuildProductFilter(query), BuildProductPaging(query.Page, query.PageSize)));
+
+        return products.Select(MapToProductResponse).ToList();
+    }
+
+    /// <summary>
+    /// Barkod veya ürün koduna göre ürünün varyasyon bazlı stok bilgisini getirir.
+    /// </summary>
+    public async Task<List<TicimaxProductStockResponse>> GetStocksAsync(Guid companyId, TicimaxStockQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        // Filtresiz sorgu tüm kataloğu tarar; bilinçli olarak engellenir.
+        if (!query.HasAnyFilter)
+            throw new InvalidOperationException("Stok sorgusu için barkod veya ürün kodu zorunludur.");
+
+        var barcode = query.Barcode?.Trim();
+        var productCode = query.ProductCode?.Trim();
+
+        // SelectVaryasyon ürün adını dönmediği için kart üzerinden sorgulanır; kart tüm varyasyonlarıyla gelir.
+        var filter = BuildProductFilter(new TicimaxProductQuery(ProductCode: productCode, Barcode: barcode));
+        var products = await ExecuteProductSelectAsync(companyId, StocksToolName, query, cancellationToken, async (client, webServiceCode) =>
+            await client.SelectUrunAsync(webServiceCode, filter, BuildProductPaging(1, MaxStockLookupResults)));
+
+        return products.Select(urun => MapToProductStockResponse(urun, barcode, productCode)).ToList();
     }
 
     private async Task<WebSiparis?> ExecuteSelectSiparisAsync(
@@ -72,35 +119,105 @@ public class TicimaxService(
         finally
         {
             stopwatch.Stop();
-            var responsePayload = result != null ? JsonSerializer.Serialize(result) : null;
-            try
-            {
-                var now = DateTime.UtcNow;
-                var startedAt = now.AddMilliseconds(-stopwatch.ElapsedMilliseconds);
-                var log = new Domain.Entities.ExtensionRequestLog
-                {
-                    Id = Guid.NewGuid(),
-                    CompanyId = companyId,
-                    ProviderCode = ProviderCode,
-                    ToolName = "ticimax_get_orders",
-                    RequestJson = requestPayload,
-                    ResponseJson = responsePayload != null && responsePayload.Length > 10000 ? responsePayload.Substring(0, 10000) : responsePayload,
-                    IsSuccess = result != null,
-                    ErrorMessage = errorMessage != null && errorMessage.Length > 1000 ? errorMessage.Substring(0, 1000) : errorMessage,
-                    RowCount = result != null ? 1 : 0,
-                    DurationMs = stopwatch.ElapsedMilliseconds,
-                    CreatedDate = startedAt,
-                    UpdatedDate = now
-                };
-                await extensionRequestLogRepository.AddAsync(log);
-                await extensionRequestLogRepository.SaveChangesAsync();
-            }
-            catch
-            {
-                // Swallowed
-            }
+            await WriteRequestLogAsync(
+                companyId,
+                OrdersToolName,
+                requestPayload,
+                result != null ? JsonSerializer.Serialize(result) : null,
+                errorMessage,
+                result != null ? 1 : 0,
+                result != null,
+                stopwatch.ElapsedMilliseconds);
         }
     }
+
+    // Sipariş select'ten farklı olarak hata yutulmaz: "ürün yok" ile "servis hatası" ayırt edilebilmeli.
+    private async Task<List<T>> ExecuteProductSelectAsync<T>(
+        Guid companyId,
+        string toolName,
+        object query,
+        CancellationToken cancellationToken,
+        Func<UrunServisClient, string, Task<List<T>?>> select)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        List<T>? result = null;
+        string? errorMessage = null;
+
+        try
+        {
+            var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var siteUrl = credentials.Require("siteurl");
+            var webServiceCode = credentials.Require("web_service_code");
+
+            using var client = CreateProductClient(siteUrl);
+            result = await select(client, webServiceCode) ?? [];
+            return result;
+        }
+        catch (Exception ex) when (ex is AppException or InvalidOperationException or OperationCanceledException)
+        {
+            errorMessage = ex.Message;
+            throw;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+            logger.LogError(ex, "Ticimax ürün servisi çağrısı başarısız. CompanyId={CompanyId}, Tool={ToolName}", companyId, toolName);
+            throw AppErrors.TicimaxApiError(ex.Message);
+        }
+        finally
+        {
+            stopwatch.Stop();
+            await WriteRequestLogAsync(
+                companyId,
+                toolName,
+                JsonSerializer.Serialize(query),
+                result is null ? null : JsonSerializer.Serialize(result),
+                errorMessage,
+                result?.Count ?? 0,
+                result is not null,
+                stopwatch.ElapsedMilliseconds);
+        }
+    }
+
+    private async Task WriteRequestLogAsync(
+        Guid companyId,
+        string toolName,
+        string requestPayload,
+        string? responsePayload,
+        string? errorMessage,
+        int rowCount,
+        bool isSuccess,
+        long durationMs)
+    {
+        try
+        {
+            var now = DateTime.UtcNow;
+            var log = new Domain.Entities.ExtensionRequestLog
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                ProviderCode = ProviderCode,
+                ToolName = toolName,
+                RequestJson = requestPayload,
+                ResponseJson = Truncate(responsePayload, MaxResponseLogLength),
+                IsSuccess = isSuccess,
+                ErrorMessage = Truncate(errorMessage, MaxErrorLogLength),
+                RowCount = rowCount,
+                DurationMs = durationMs,
+                CreatedDate = now.AddMilliseconds(-durationMs),
+                UpdatedDate = now
+            };
+            await extensionRequestLogRepository.AddAsync(log);
+            await extensionRequestLogRepository.SaveChangesAsync();
+        }
+        catch
+        {
+            // Log yazılamaması asıl isteği bozmamalı.
+        }
+    }
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is not null && value.Length > maxLength ? value[..maxLength] : value;
 
     private static string BuildEndpoint(string siteUrl, string servicePath)
     {
@@ -143,9 +260,119 @@ public class TicimaxService(
         };
     }
 
+    // Ticimax int filtrelerinde -1 "tümü", 0 "filtre uygulanmaz" anlamına gelir.
+    private static UrunFiltre BuildProductFilter(TicimaxProductQuery query) =>
+        new()
+        {
+            Aktif = query.IsActive switch { true => 1, false => 0, null => -1 },
+            Firsat = -1,
+            Indirimli = -1,
+            Vitrin = -1,
+            KasaOnuFirsatlari = -1,
+            UrunKartiID = query.ProductCardId is > 0 ? query.ProductCardId.Value : 0,
+            StokKodu = query.ProductCode?.Trim() ?? string.Empty,
+            Barkod = query.Barcode?.Trim() ?? string.Empty
+        };
+
+    private static UrunSayfalama BuildProductPaging(int page, int pageSize)
+    {
+        var safePage = page <= 0 ? 1 : page;
+        var safePageSize = pageSize <= 0 ? DefaultProductPageSize : Math.Min(pageSize, MaxProductPageSize);
+
+        return new UrunSayfalama
+        {
+            BaslangicIndex = (safePage - 1) * safePageSize,
+            KayitSayisi = safePageSize,
+            KayitSayisinaGoreGetir = true,
+            SiralamaDegeri = "ID",
+            SiralamaYonu = "DESC"
+        };
+    }
+
+    private static TicimaxProductResponse MapToProductResponse(UrunKarti urun) =>
+        new(
+            urun.ID,
+            urun.UrunAdi,
+            urun.Marka,
+            urun.AnaKategori,
+            urun.Aktif,
+            urun.ToplamStokAdedi,
+            urun.UrunSayfaAdresi,
+            urun.EklemeTarihi,
+            urun.Resimler ?? [],
+            (urun.Varyasyonlar ?? []).Select(MapToVariantResponse).ToList());
+
+    private static TicimaxVariantResponse MapToVariantResponse(Varyasyon varyasyon) =>
+        new(
+            varyasyon.ID,
+            varyasyon.UrunKartiID,
+            varyasyon.StokKodu,
+            varyasyon.Barkod,
+            varyasyon.StokAdedi,
+            varyasyon.StokGuncellemeTarihi,
+            varyasyon.SatisFiyati,
+            varyasyon.IndirimliFiyati,
+            varyasyon.PiyasaFiyati,
+            varyasyon.KdvDahil,
+            varyasyon.KdvOrani,
+            varyasyon.ParaBirimiKodu ?? varyasyon.ParaBirimi,
+            varyasyon.Aktif,
+            MapToAttributes(varyasyon));
+
+    private static TicimaxProductStockResponse MapToProductStockResponse(UrunKarti urun, string? barcode, string? productCode) =>
+        new(
+            urun.ID,
+            urun.UrunAdi,
+            urun.Marka,
+            urun.Aktif,
+            urun.ToplamStokAdedi,
+            (urun.Varyasyonlar ?? [])
+                .Select(v => new TicimaxVariantStockResponse(
+                    v.ID,
+                    v.StokKodu,
+                    v.Barkod,
+                    v.StokAdedi,
+                    v.StokAdedi > 0,
+                    IsVariantMatched(v, barcode, productCode),
+                    v.SatisFiyati,
+                    v.IndirimliFiyati,
+                    v.ParaBirimiKodu ?? v.ParaBirimi,
+                    v.Aktif,
+                    MapToAttributes(v)))
+                .ToList());
+
+    // Bir varyasyonun birden fazla barkodu olabilir; ek barkodlar da eşleşme sayılır.
+    private static bool IsVariantMatched(Varyasyon varyasyon, string? barcode, string? productCode)
+    {
+        var isBarcodeMatched = string.IsNullOrEmpty(barcode)
+            || string.Equals(varyasyon.Barkod?.Trim(), barcode, StringComparison.OrdinalIgnoreCase)
+            || (varyasyon.Barkodlar ?? []).Any(b => string.Equals(b?.Trim(), barcode, StringComparison.OrdinalIgnoreCase));
+
+        var isProductCodeMatched = string.IsNullOrEmpty(productCode)
+            || string.Equals(varyasyon.StokKodu?.Trim(), productCode, StringComparison.OrdinalIgnoreCase);
+
+        return isBarcodeMatched && isProductCodeMatched;
+    }
+
+    private static List<TicimaxVariantAttributeResponse> MapToAttributes(Varyasyon varyasyon) =>
+        (varyasyon.Ozellikler ?? [])
+            .Select(o => new TicimaxVariantAttributeResponse(o.Tanim, o.Deger))
+            .ToList();
+
     private static SiparisServisClient CreateClient(string siteUrl)
     {
         var address = BuildEndpoint(siteUrl, "SiparisServis.svc");
+        return new SiparisServisClient(CreateBinding(address), new EndpointAddress(address));
+    }
+
+    private static UrunServisClient CreateProductClient(string siteUrl)
+    {
+        var address = BuildEndpoint(siteUrl, "UrunServis.svc");
+        return new UrunServisClient(CreateBinding(address), new EndpointAddress(address));
+    }
+
+    private static BasicHttpBinding CreateBinding(string address)
+    {
         var binding = new BasicHttpBinding
         {
             MaxBufferSize = int.MaxValue,
@@ -157,6 +384,6 @@ public class TicimaxService(
         if (address.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             binding.Security.Mode = BasicHttpSecurityMode.Transport;
 
-        return new SiparisServisClient(binding, new EndpointAddress(address));
+        return binding;
     }
 }

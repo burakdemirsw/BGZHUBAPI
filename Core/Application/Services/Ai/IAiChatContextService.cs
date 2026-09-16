@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Application.Services;
+
+/// <summary>
+/// AI chat turu için gereken, nadiren değişen konfigürasyon verilerini sağlar
+/// (asistan, model sırası, bilgi tabanı, aktif extension'lar, Nebim erişimi).
+/// Implementasyon bu verileri kısa süreli önbellekte tutar; böylece her mesajda
+/// aynı sorgular tekrar çalışmaz.
+/// </summary>
+public interface IAiChatContextService
+{
+    /// <summary>
+    /// Şirketin aktif extension'larını öncelik sırasına göre döner.
+    /// </summary>
+    Task<IReadOnlyList<AiChatExtensionInfo>> GetActiveExtensionsAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Belirtilen asistanı; verilmemişse şirketin ilk aktif asistanını döner. Bulunamazsa null.
+    /// </summary>
+    Task<AiChatAssistantInfo?> GetAssistantAsync(Guid companyId, Guid? assistantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sağlayıcıya ait aktif model kodlarını öncelik sırasına göre döner.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetOrderedModelCodesAsync(Guid aiProviderId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asistan + extension için bilgi tabanı metinlerini ve dinamik yönerge haritasını döner.
+    /// </summary>
+    Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid assistantId, Guid extensionId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Şirketin Nebim Integrator'a bağlanabildiğini doğrular. Başarılı sonuç kısa süre önbelleklenir.
+    /// </summary>
+    Task<bool> CanAccessNebimAsync(Guid companyId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Şirkete tanımlı aktif extension özeti.
+/// </summary>
+public record AiChatExtensionInfo(
+    Guid ExtensionId,
+    string Code,
+    string? Mention,
+    int Priority);
+
+/// <summary>
+/// Sohbet turunda kullanılacak asistan özeti.
+/// </summary>
+public record AiChatAssistantInfo(
+    Guid Id,
+    Guid CompanyId,
+    Guid AiProviderId);
+
+/// <summary>
+/// Asistan bilgi tabanı: prompt'a eklenecek metinler ve prop bazlı dinamik yönergeler.
+/// </summary>
+public record AiChatKnowledgeInfo(
+    IReadOnlyList<string> KnowledgeTexts,
+    IReadOnlyDictionary<string, string> GuidanceMap);

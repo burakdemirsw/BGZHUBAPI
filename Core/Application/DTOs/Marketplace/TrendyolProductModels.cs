@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace Application.DTOs.Marketplace;
+
+/// <summary>
+/// Trendyol onaylı ürün stok ve fiyat listesi response modeli.
+/// </summary>
+public sealed class TrendyolProductInventoryResponse
+{
+    [JsonPropertyName("page")]
+    public int? Page { get; set; }
+
+    [JsonPropertyName("size")]
+    public int? Size { get; set; }
+
+    [JsonPropertyName("totalPages")]
+    public int? TotalPages { get; set; }
+
+    [JsonPropertyName("totalElements")]
+    public int? TotalElements { get; set; }
+
+    [JsonPropertyName("nextPageToken")]
+    public string? NextPageToken { get; set; }
+
+    [JsonPropertyName("content")]
+    public List<TrendyolProductInventory> Content { get; set; } = [];
+}
+
+public sealed class TrendyolProductInventory
+{
+    [JsonPropertyName("contentId")]
+    public long? ContentId { get; set; }
+
+    [JsonPropertyName("productMainId")]
+    public string? ProductMainId { get; set; }
+
+    [JsonPropertyName("variants")]
+    public List<TrendyolProductVariantInventory> Variants { get; set; } = [];
+}
+
+public sealed class TrendyolProductVariantInventory
+{
+    [JsonPropertyName("variantId")]
+    public long? VariantId { get; set; }
+
+    [JsonPropertyName("barcode")]
+    public string? Barcode { get; set; }
+
+    [JsonPropertyName("salePrice")]
+    public decimal? SalePrice { get; set; }
+
+    [JsonPropertyName("listPrice")]
+    public decimal? ListPrice { get; set; }
+
+    [JsonPropertyName("quantity")]
+    public int? Quantity { get; set; }
+
+    [JsonPropertyName("stockCode")]
+    public string? StockCode { get; set; }
+
+    // Ürün hiç stok güncellemesi almadıysa Trendyol null döner.
+    [JsonPropertyName("stockLastModifiedDate")]
+    public long? StockLastModifiedDate { get; set; }
+}
+
+/// <summary>
+/// Trendyol barkod bazlı ürün temel bilgisi response modeli.
+/// </summary>
+public sealed class TrendyolProductBaseResponse
+{
+    [JsonPropertyName("barcode")]
+    public string? Barcode { get; set; }
+
+    [JsonPropertyName("approved")]
+    public bool? IsApproved { get; set; }
+
+    [JsonPropertyName("approvedDate")]
+    public long? ApprovedDate { get; set; }
+
+    [JsonPropertyName("archived")]
+    public bool? IsArchived { get; set; }
+
+    [JsonPropertyName("listingId")]
+    public string? ListingId { get; set; }
+
+    [JsonPropertyName("contentId")]
+    public long? ContentId { get; set; }
+}

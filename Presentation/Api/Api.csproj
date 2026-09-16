@@ -26,7 +26,6 @@
 
   <ItemGroup>
     <Folder Include="Controllers\Common\" />
-    <Folder Include="Controllers\Team\" />
     <Folder Include="Controllers\Webhook\DTOs\Role\" />
   </ItemGroup>
 

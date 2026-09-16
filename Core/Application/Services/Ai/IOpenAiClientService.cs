@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json.Serialization;
 using Application.DTOs.Ai;
@@ -14,17 +15,19 @@ public interface IOpenAiClientService
 {
     /// <summary>
     /// OpenAI Responses API'sine istek gönderir ve sonucu loglar.
-    /// Provider ayarları dahili olarak GetProviderSettingsAsync ile alınır.
+    /// Provider ayarları dahili olarak alınır ve önbelleklenir; global LLM eşzamanlılık limiti uygulanır.
     /// </summary>
     Task<OpenAiCallResult> SendChatCompletionAsync(
         string? instructions,
         List<OpenAiInputItem> input,
         List<OpenAiTool>? tools = null,
         AiRequestLogContext? logContext = null,
-        IReadOnlyList<string>? modelCandidates = null);
+        IReadOnlyList<string>? modelCandidates = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Prompt listesi, chat geçmişi ve yeni mesajı OpenAI Responses API formatına dönüştürür.
+    /// chatHistory, bu turda yanıtlanacak kullanıcı mesajlarını içermemelidir; newMessage ayrıca eklenir.
     /// </summary>
     (string? Instructions, List<OpenAiInputItem> Input) BuildOpenAiMessages(
         List<Prompt> prompts,

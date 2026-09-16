@@ -34,6 +34,26 @@ namespace Application.Services
         Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId);
         Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request);
         Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId);
+
+        /// <summary>
+        /// Conversation'a ait mesaj, token, maliyet ve kota istatistiklerini döner.
+        /// </summary>
+        Task<ConversationStatsResponse> GetConversationStatsAsync(Guid conversationId);
         Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked, string? reason = null, string? description = null);
+
+        /// <summary>
+        /// Mesaja ait like/dislike gerekçelerini döner.
+        /// </summary>
+        Task<List<MessageReactionReasonResponse>> GetMessageReactionReasonsAsync(Guid conversationId, Guid messageId);
+
+        /// <summary>
+        /// Conversation'daki tüm mesajlara ait like/dislike gerekçelerini döner.
+        /// </summary>
+        Task<List<MessageReactionReasonResponse>> GetConversationReactionReasonsAsync(Guid conversationId);
+
+        /// <summary>
+        /// Like/dislike gerekçesini siler.
+        /// </summary>
+        Task DeleteMessageReactionReasonAsync(Guid id);
     }
 }

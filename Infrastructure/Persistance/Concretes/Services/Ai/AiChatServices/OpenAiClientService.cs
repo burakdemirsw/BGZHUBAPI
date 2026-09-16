@@ -3,13 +3,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Application.Repositories;
@@ -23,22 +26,55 @@ using Domain.Enums;
 namespace Persistance.Concretes.Services.Ai.AiChatServices;
 
 /// <summary>
-/// OpenAI Chat Completions API istemci servisi.
+/// OpenAI Responses API / Ollama istemci servisi.
+/// Sağlayıcı ayarları önbelleklenir, HTTP çağrıları global LLM slotu altında ve 429/5xx için
+/// sınırlı tekrar denemeyle yapılır; JsonSerializerOptions örnekleri statik olarak paylaşılır.
 /// </summary>
 public class OpenAiClientService : IOpenAiClientService
 {
+    /// <summary>
+    /// ServiceRegistration'da bağlantı havuzu ayarlarıyla kaydedilen named HttpClient.
+    /// </summary>
+    public const string LlmHttpClientName = "ai-chat-llm";
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IAiProviderSettingRepository _providerSettingRepository;
     private readonly IAiSettingRepository _aiSettingRepository;
     private readonly IAiRequestLogService _aiRequestLogService;
     private readonly IOptions<AiChatLlmOptions> _chatLlmOptions;
+    private readonly IMemoryCache _cache;
+    private readonly IAiChatConcurrencyLimiter _concurrencyLimiter;
+    private readonly AiChatProcessingOptions _processingOptions;
     private readonly ILogger<OpenAiClientService> _logger;
 
     private const string DefaultApiUrl = "https://api.openai.com/v1/responses";
     private const string DefaultModel = "gpt-4.1-mini";
     private const string ProviderOpenAi = "openai";
     private const string ProviderOllama = "ollama";
+    private const string ProviderSettingsCacheKeyPrefix = "aichat:llm:provider:";
+    private const string GlobalSettingsCacheKey = "aichat:llm:global";
     private static readonly Guid OpenAIProviderId = Guid.Parse("4965C392-47EF-4EA3-90F0-2929B3C3FEED");
+
+    private static readonly JsonSerializerOptions SnakeCaseWriteOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    private static readonly JsonSerializerOptions SnakeCaseReadOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+    };
+
+    private static readonly JsonSerializerOptions IgnoreNullWriteOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    private static readonly JsonSerializerOptions CaseInsensitiveReadOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
 
     public OpenAiClientService(
         IHttpClientFactory httpClientFactory,
@@ -46,6 +82,9 @@ public class OpenAiClientService : IOpenAiClientService
         IAiSettingRepository aiSettingRepository,
         IAiRequestLogService aiRequestLogService,
         IOptions<AiChatLlmOptions> chatLlmOptions,
+        IMemoryCache cache,
+        IAiChatConcurrencyLimiter concurrencyLimiter,
+        IOptions<AiChatProcessingOptions> processingOptions,
         ILogger<OpenAiClientService> logger)
     {
         _httpClientFactory = httpClientFactory;
@@ -53,10 +92,33 @@ public class OpenAiClientService : IOpenAiClientService
         _aiSettingRepository = aiSettingRepository;
         _aiRequestLogService = aiRequestLogService;
         _chatLlmOptions = chatLlmOptions;
+        _cache = cache;
+        _concurrencyLimiter = concurrencyLimiter;
+        _processingOptions = processingOptions.Value;
         _logger = logger;
     }
 
-    private async Task<AiProviderSettings> GetProviderSettingsAsync(Guid providerId)
+    // ══════════════════════════════════════════════════════════════════════════════
+    // PROVIDER SETTINGS (cached)
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    private Task<AiProviderSettings> GetProviderSettingsAsync(Guid providerId)
+        => GetOrCreateCachedAsync($"{ProviderSettingsCacheKeyPrefix}{providerId}", () => LoadProviderSettingsAsync(providerId));
+
+    private Task<Dictionary<string, string>> GetGlobalAiSettingsAsync()
+        => GetOrCreateCachedAsync(GlobalSettingsCacheKey, LoadGlobalAiSettingsAsync);
+
+    private async Task<T> GetOrCreateCachedAsync<T>(string key, Func<Task<T>> factory) where T : class
+    {
+        if (_cache.TryGetValue(key, out T? cached) && cached is not null)
+            return cached;
+
+        var value = await factory();
+        _cache.Set(key, value, TimeSpan.FromSeconds(Math.Max(1, _processingOptions.ConfigCacheSeconds)));
+        return value;
+    }
+
+    private async Task<AiProviderSettings> LoadProviderSettingsAsync(Guid providerId)
     {
         var providerSettings = await _providerSettingRepository
             .GetWhere(ps => ps.AiProviderId == providerId, tracking: false)
@@ -118,7 +180,7 @@ public class OpenAiClientService : IOpenAiClientService
         return settings;
     }
 
-    private async Task<Dictionary<string, string>> GetGlobalAiSettingsAsync()
+    private async Task<Dictionary<string, string>> LoadGlobalAiSettingsAsync()
     {
         var settings = await _aiSettingRepository
             .GetWhere(s => !s.IsBlocked && s.AiModelId == null, tracking: false)
@@ -185,28 +247,34 @@ public class OpenAiClientService : IOpenAiClientService
             .ToLowerInvariant();
     }
 
+    // ══════════════════════════════════════════════════════════════════════════════
+    // CHAT COMPLETION
+    // ══════════════════════════════════════════════════════════════════════════════
+
     /// <inheritdoc />
     public async Task<OpenAiCallResult> SendChatCompletionAsync(
         string? instructions,
         List<OpenAiInputItem> input,
         List<OpenAiTool>? tools = null,
         AiRequestLogContext? logContext = null,
-        IReadOnlyList<string>? modelCandidates = null)
+        IReadOnlyList<string>? modelCandidates = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
 
         var provider = NormalizeProvider(_chatLlmOptions.Value.Provider);
         return provider == ProviderOpenAi
-            ? await SendOpenAiChatCompletionAsync(instructions, input, tools, logContext, modelCandidates)
-            : await SendOllamaChatCompletionAsync(instructions, input, tools, logContext, modelCandidates);
+            ? await SendOpenAiChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, cancellationToken)
+            : await SendOllamaChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, cancellationToken);
     }
 
     private async Task<OpenAiCallResult> SendOpenAiChatCompletionAsync(
         string? instructions,
         List<OpenAiInputItem> input,
-        List<OpenAiTool>? tools = null,
-        AiRequestLogContext? logContext = null,
-        IReadOnlyList<string>? modelCandidates = null)
+        List<OpenAiTool>? tools,
+        AiRequestLogContext? logContext,
+        IReadOnlyList<string>? modelCandidates,
+        CancellationToken cancellationToken)
     {
         var settings = await GetProviderSettingsAsync(OpenAIProviderId);
         var configuredModel = _chatLlmOptions.Value.OpenAi.Model;
@@ -220,142 +288,104 @@ public class OpenAiClientService : IOpenAiClientService
         if (orderedModels.Count == 0)
             orderedModels.Add(fallbackModel);
 
-        var selectedModel = orderedModels[0];
-
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            return new OpenAiCallResult(false, null, "OpenAI API Key bulunamadı.", null, null, null, null, null, null, null);
-        }
+            return Failure("OpenAI API Key bulunamadı.");
 
         var apiUrl = !string.IsNullOrWhiteSpace(settings.ApiUrl) ? settings.ApiUrl : DefaultApiUrl;
 
-        using var client = _httpClientFactory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
-        client.Timeout = TimeSpan.FromSeconds(60);
-
-        var requestBody = new OpenAiRequest
+        // Model adayları sırayla denenir; her aday için 429/5xx durumunda sınırlı tekrar deneme yapılır.
+        for (var modelIndex = 0; modelIndex < orderedModels.Count; modelIndex++)
         {
-            Model = selectedModel,
-            Instructions = string.IsNullOrEmpty(instructions) ? null : instructions,
-            Input = input,
-            Tools = tools,
-            Temperature = settings.Temperature,
-            TopP = settings.TopP
-        };
+            var selectedModel = orderedModels[modelIndex];
+            var attemptLogContext = modelIndex == 0 || logContext is null
+                ? logContext
+                : logContext with { IsFallbackAttempt = true, FallbackFromProvider = orderedModels[modelIndex - 1] };
 
-        var jsonOptions = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-        };
-
-        var json = JsonSerializer.Serialize(requestBody, jsonOptions);
-        var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-        _logger.LogInformation("OpenAI Responses API isteği gönderiliyor: {InputCount} item, Tools={HasTools}",
-            input.Count, tools is not null);
-
-        var stopwatch = Stopwatch.StartNew();
-        var response = await client.PostAsync(apiUrl, content);
-        var responseJson = await response.Content.ReadAsStringAsync();
-        stopwatch.Stop();
-
-        if (!response.IsSuccessStatusCode)
-        {
-           // _logger.LogError("OpenAI hatası: {StatusCode} - {Response}", response.StatusCode, responseJson);
-
-            await LogRequestAsync(logContext, json, responseJson, (int)response.StatusCode,
-                isSuccess: false, errorMessage: $"OpenAI API hatası: {response.StatusCode}",
-                model: selectedModel, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: apiUrl);
-
-            if (orderedModels.Count > 1)
+            var requestBody = new OpenAiRequest
             {
-                _logger.LogWarning(
-                    "OpenAI model isteği başarısız. Sonraki modele geçiliyor. FailedModel={FailedModel}, NextModel={NextModel}, StatusCode={StatusCode}",
-                    selectedModel,
-                    orderedModels[1],
-                    (int)response.StatusCode);
+                Model = selectedModel,
+                Instructions = string.IsNullOrEmpty(instructions) ? null : instructions,
+                Input = input,
+                Tools = tools,
+                Temperature = settings.Temperature,
+                TopP = settings.TopP
+            };
 
-                var nextLogContext = logContext is null
-                    ? null
-                    : logContext with
-                    {
-                        IsFallbackAttempt = true,
-                        FallbackFromProvider = selectedModel
-                    };
+            var json = JsonSerializer.Serialize(requestBody, SnakeCaseWriteOptions);
 
-                return await SendOpenAiChatCompletionAsync(
-                    instructions,
-                    input,
-                    tools,
-                    nextLogContext,
-                    orderedModels.Skip(1).ToList());
+            _logger.LogInformation("OpenAI Responses API isteği gönderiliyor: Model={Model}, {InputCount} item, Tools={HasTools}",
+                selectedModel, input.Count, tools is { Count: > 0 });
+
+            var http = await PostWithRetryAsync(apiUrl, json, settings.ApiKey, _processingOptions.LlmTimeoutSeconds, cancellationToken);
+
+            if (!http.IsSuccess)
+            {
+                await LogRequestAsync(attemptLogContext, json, http.Body, (int)http.StatusCode,
+                    isSuccess: false, errorMessage: $"OpenAI API hatası: {http.StatusCode}",
+                    model: selectedModel, durationMs: http.DurationMs, apiUrl: apiUrl);
+
+                if (modelIndex < orderedModels.Count - 1)
+                {
+                    _logger.LogWarning(
+                        "OpenAI model isteği başarısız. Sonraki modele geçiliyor. FailedModel={FailedModel}, NextModel={NextModel}, StatusCode={StatusCode}",
+                        selectedModel, orderedModels[modelIndex + 1], (int)http.StatusCode);
+                    continue;
+                }
+
+                return Failure($"OpenAI API hatası: {http.StatusCode}");
             }
 
-            return new OpenAiCallResult(false, null, $"OpenAI API hatası: {response.StatusCode}", null, null, null, null, null, null, null);
-        }
+            var openAiResponse = JsonSerializer.Deserialize<OpenAiResponseBody>(http.Body, SnakeCaseReadOptions);
 
-        var openAiResponse = JsonSerializer.Deserialize<OpenAiResponseBody>(responseJson, new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
-        });
-
-        // Tool call'ları output[type=function_call] itemlarından al
-        List<OpenAiToolCall>? toolCalls = null;
-        var functionCallItems = openAiResponse?.Output?.Where(o => o.Type == "function_call").ToList();
-        if (functionCallItems is { Count: > 0 })
-        {
-            toolCalls = functionCallItems.Select(fc => new OpenAiToolCall
+            // Tool call'ları output[type=function_call] itemlarından al
+            List<OpenAiToolCall>? toolCalls = null;
+            var functionCallItems = openAiResponse?.Output?.Where(o => o.Type == "function_call").ToList();
+            if (functionCallItems is { Count: > 0 })
             {
-                Id = fc.CallId,  // call_id, function_call_output ile eşleşmek için kullanılır
-                Type = "function_call",
-                Function = new OpenAiFunctionCall
+                toolCalls = functionCallItems.Select(fc => new OpenAiToolCall
                 {
-                    Name = fc.Name,
-                    Arguments = fc.Arguments
-                }
-            }).ToList();
+                    Id = fc.CallId,  // call_id, function_call_output ile eşleşmek için kullanılır
+                    Type = "function_call",
+                    Function = new OpenAiFunctionCall { Name = fc.Name, Arguments = fc.Arguments }
+                }).ToList();
+            }
+
+            // Yanıt metnini al — function_call varsa message'ı yoksay
+            string? assistantMessage = null;
+            if (toolCalls is null or { Count: 0 })
+            {
+                var messageItem = openAiResponse?.Output?.FirstOrDefault(o => o.Type == "message");
+                assistantMessage = messageItem?.Content?.FirstOrDefault(c => c.Type == "output_text")?.Text;
+            }
+
+            var usage = openAiResponse?.Usage;
+            decimal? costUsd = usage is null
+                ? null
+                : (usage.InputTokens ?? 0) * 0.00000015m + (usage.OutputTokens ?? 0) * 0.0000006m;
+
+            _logger.LogInformation("OpenAI Responses API yanıtı alındı: {InputTokens} input, {OutputTokens} output, ToolCalls={ToolCallCount}, Duration={DurationMs}ms",
+                usage?.InputTokens, usage?.OutputTokens, toolCalls?.Count ?? 0, http.DurationMs);
+
+            await LogRequestAsync(attemptLogContext, json, http.Body, (int)http.StatusCode,
+                isSuccess: true, errorMessage: null,
+                model: openAiResponse?.Model ?? selectedModel, durationMs: http.DurationMs,
+                inputTokens: usage?.InputTokens, outputTokens: usage?.OutputTokens,
+                totalTokens: usage?.TotalTokens, costUsd: costUsd, apiUrl: apiUrl);
+
+            return new OpenAiCallResult(
+                true,
+                assistantMessage,
+                null,
+                openAiResponse?.Model ?? selectedModel,
+                openAiResponse?.Id,
+                usage?.InputTokens,
+                usage?.OutputTokens,
+                usage?.TotalTokens,
+                costUsd,
+                toolCalls);
         }
 
-        // Yanıt metnini al — function_call varsa message'ı yoksay
-        string? assistantMessage = null;
-        if (toolCalls is null or { Count: 0 })
-        {
-            var messageItem = openAiResponse?.Output?.FirstOrDefault(o => o.Type == "message");
-            var textContent = messageItem?.Content?.FirstOrDefault(c => c.Type == "output_text");
-            assistantMessage = textContent?.Text;
-        }
-
-        var usage = openAiResponse?.Usage;
-        decimal? costUsd = null;
-        if (usage is not null)
-        {
-            var inputCost = (usage.InputTokens ?? 0) * 0.00000015m;
-            var outputCost = (usage.OutputTokens ?? 0) * 0.0000006m;
-            costUsd = inputCost + outputCost;
-        }
-
-        _logger.LogInformation("OpenAI Responses API yanıtı alındı: {InputTokens} input, {OutputTokens} output, ToolCalls={ToolCallCount}, Duration={DurationMs}ms",
-            usage?.InputTokens, usage?.OutputTokens, toolCalls?.Count ?? 0, stopwatch.ElapsedMilliseconds);
-
-        await LogRequestAsync(logContext, json, responseJson, (int)response.StatusCode,
-            isSuccess: true, errorMessage: null,
-            model: openAiResponse?.Model ?? selectedModel, durationMs: stopwatch.ElapsedMilliseconds,
-            inputTokens: usage?.InputTokens, outputTokens: usage?.OutputTokens,
-            totalTokens: usage?.TotalTokens, costUsd: costUsd, apiUrl: apiUrl);
-
-        return new OpenAiCallResult(
-            true,
-            assistantMessage,
-            null,
-            openAiResponse?.Model ?? selectedModel,
-            openAiResponse?.Id,
-            usage?.InputTokens,
-            usage?.OutputTokens,
-            usage?.TotalTokens,
-            costUsd,
-            toolCalls
-        );
+        return Failure("OpenAI model adayı bulunamadı.");
     }
 
     private async Task<OpenAiCallResult> SendOllamaChatCompletionAsync(
@@ -363,7 +393,8 @@ public class OpenAiClientService : IOpenAiClientService
         List<OpenAiInputItem> input,
         List<OpenAiTool>? tools,
         AiRequestLogContext? logContext,
-        IReadOnlyList<string>? modelCandidates)
+        IReadOnlyList<string>? modelCandidates,
+        CancellationToken cancellationToken)
     {
         var config = _chatLlmOptions.Value.Ollama;
         var globalSettings = await GetGlobalAiSettingsAsync();
@@ -372,14 +403,10 @@ public class OpenAiClientService : IOpenAiClientService
             : config.Endpoint;
 
         if (string.IsNullOrWhiteSpace(endpoint))
-        {
-            return new OpenAiCallResult(false, null, "Ollama endpoint ayarı eksik.", null, null, null, null, null, null, null);
-        }
+            return Failure("Ollama endpoint ayarı eksik.");
 
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out _))
-        {
-            return new OpenAiCallResult(false, null, "Ollama endpoint ayarı geçerli bir URL değil.", null, null, null, null, null, null, null);
-        }
+            return Failure("Ollama endpoint ayarı geçerli bir URL değil.");
 
         var configuredModel = string.IsNullOrWhiteSpace(config.Model) ? "qwen2.5:7b" : config.Model;
         var model = (modelCandidates ?? Array.Empty<string>())
@@ -390,9 +417,6 @@ public class OpenAiClientService : IOpenAiClientService
             : config.TimeoutSeconds;
         var timeoutSeconds = Math.Clamp(configuredTimeout, 5, 300);
 
-        using var client = _httpClientFactory.CreateClient();
-        client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
-
         var requestBody = new OllamaChatRequest
         {
             Model = model,
@@ -401,37 +425,24 @@ public class OpenAiClientService : IOpenAiClientService
             Tools = MapToOllamaTools(tools)
         };
 
-        var jsonOptions = new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-        };
-
-        var json = JsonSerializer.Serialize(requestBody, jsonOptions);
-        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var json = JsonSerializer.Serialize(requestBody, IgnoreNullWriteOptions);
 
         _logger.LogInformation("Ollama chat isteği gönderiliyor. Model={Model}, MessageCount={MessageCount}, Tools={HasTools}",
             model, requestBody.Messages.Count, requestBody.Tools is { Count: > 0 });
 
-        var stopwatch = Stopwatch.StartNew();
-        var response = await client.PostAsync(endpoint, content);
-        var responseJson = await response.Content.ReadAsStringAsync();
-        stopwatch.Stop();
+        var http = await PostWithRetryAsync(endpoint, json, apiKey: null, timeoutSeconds, cancellationToken);
+        var ollamaLogContext = logContext is null ? null : logContext with { Provider = ProviderOllama };
 
-        var ollamaLogContext = logContext with { Provider = ProviderOllama };
-
-        if (!response.IsSuccessStatusCode)
+        if (!http.IsSuccess)
         {
-            await LogRequestAsync(ollamaLogContext, json, responseJson, (int)response.StatusCode,
-                isSuccess: false, errorMessage: $"Ollama API hatası: {response.StatusCode}",
-                model: model, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: endpoint);
+            await LogRequestAsync(ollamaLogContext, json, http.Body, (int)http.StatusCode,
+                isSuccess: false, errorMessage: $"Ollama API hatası: {http.StatusCode}",
+                model: model, durationMs: http.DurationMs, apiUrl: endpoint);
 
-            return new OpenAiCallResult(false, null, $"Ollama API hatası: {response.StatusCode}", model, null, null, null, null, null, null);
+            return Failure($"Ollama API hatası: {http.StatusCode}", model);
         }
 
-        var ollamaResponse = JsonSerializer.Deserialize<OllamaChatResponse>(responseJson, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        });
+        var ollamaResponse = JsonSerializer.Deserialize<OllamaChatResponse>(http.Body, CaseInsensitiveReadOptions);
 
         List<OpenAiToolCall>? toolCalls = null;
         if (ollamaResponse?.Message?.ToolCalls is { Count: > 0 })
@@ -456,15 +467,13 @@ public class OpenAiClientService : IOpenAiClientService
         var completionTokens = ollamaResponse?.EvalCount;
         var totalTokens = (promptTokens ?? 0) + (completionTokens ?? 0);
 
-        await LogRequestAsync(ollamaLogContext, json, responseJson, (int)response.StatusCode,
+        await LogRequestAsync(ollamaLogContext, json, http.Body, (int)http.StatusCode,
             isSuccess: true, errorMessage: null,
-            model: ollamaResponse?.Model ?? model, durationMs: stopwatch.ElapsedMilliseconds,
+            model: ollamaResponse?.Model ?? model, durationMs: http.DurationMs,
             inputTokens: promptTokens, outputTokens: completionTokens,
             totalTokens: totalTokens, costUsd: null, apiUrl: endpoint);
 
-        var assistantMessage = toolCalls is { Count: > 0 }
-            ? null
-            : ollamaResponse?.Message?.Content;
+        var assistantMessage = toolCalls is { Count: > 0 } ? null : ollamaResponse?.Message?.Content;
 
         return new OpenAiCallResult(
             true,
@@ -477,6 +486,77 @@ public class OpenAiClientService : IOpenAiClientService
             totalTokens,
             null,
             toolCalls);
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // HTTP TRANSPORT (limiter + retry)
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// LLM endpoint'ine POST atar. Global LLM slotu yalnızca istek süresince tutulur;
+    /// 429/5xx, bağlantı hatası ve timeout durumlarında üstel bekleme ile tekrar dener.
+    /// </summary>
+    private async Task<LlmHttpResult> PostWithRetryAsync(string url, string json, string? apiKey, int timeoutSeconds, CancellationToken cancellationToken)
+    {
+        var maxRetries = Math.Max(0, _processingOptions.LlmMaxRetries);
+
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var slot = await _concurrencyLimiter.AcquireLlmSlotAsync(cancellationToken);
+                using var client = _httpClientFactory.CreateClient(LlmHttpClientName);
+                client.Timeout = TimeSpan.FromSeconds(Math.Max(5, timeoutSeconds));
+                if (!string.IsNullOrWhiteSpace(apiKey))
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+
+                using var content = new StringContent(json, Encoding.UTF8, "application/json");
+                var stopwatch = Stopwatch.StartNew();
+                using var response = await client.PostAsync(url, content, cancellationToken);
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                stopwatch.Stop();
+
+                var result = new LlmHttpResult(response.StatusCode, body, stopwatch.ElapsedMilliseconds);
+                if (result.IsSuccess || attempt >= maxRetries || !IsRetryableStatus(response.StatusCode))
+                    return result;
+
+                var delay = ResolveRetryDelay(response.Headers.RetryAfter, attempt);
+                _logger.LogWarning("LLM isteği {StatusCode} döndü; {Delay}s sonra tekrar denenecek. Attempt={Attempt}", (int)response.StatusCode, delay.TotalSeconds, attempt + 1);
+                await Task.Delay(delay, cancellationToken);
+            }
+            catch (HttpRequestException ex) when (attempt < maxRetries)
+            {
+                var delay = ResolveRetryDelay(null, attempt);
+                _logger.LogWarning(ex, "LLM bağlantı hatası; {Delay}s sonra tekrar denenecek. Attempt={Attempt}", delay.TotalSeconds, attempt + 1);
+                await Task.Delay(delay, cancellationToken);
+            }
+            catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested && attempt < maxRetries)
+            {
+                // HttpClient timeout (kullanıcı iptali değil)
+                var delay = ResolveRetryDelay(null, attempt);
+                _logger.LogWarning(ex, "LLM isteği zaman aşımına uğradı; {Delay}s sonra tekrar denenecek. Attempt={Attempt}", delay.TotalSeconds, attempt + 1);
+                await Task.Delay(delay, cancellationToken);
+            }
+        }
+    }
+
+    private static bool IsRetryableStatus(HttpStatusCode statusCode)
+        => statusCode == HttpStatusCode.TooManyRequests || (int)statusCode >= 500;
+
+    private static TimeSpan ResolveRetryDelay(RetryConditionHeaderValue? retryAfter, int attempt)
+    {
+        if (retryAfter?.Delta is { } delta && delta > TimeSpan.Zero && delta <= TimeSpan.FromSeconds(30))
+            return delta;
+
+        return TimeSpan.FromSeconds(Math.Pow(2, attempt));
+    }
+
+    private static OpenAiCallResult Failure(string error, string? model = null)
+        => new(false, null, error, model, null, null, null, null, null, null);
+
+    private readonly record struct LlmHttpResult(HttpStatusCode StatusCode, string Body, long DurationMs)
+    {
+        public bool IsSuccess => (int)StatusCode is >= 200 and < 300;
     }
 
     private static string NormalizeProvider(string? provider)
@@ -692,18 +772,11 @@ public class OpenAiClientService : IOpenAiClientService
 
         var instructions = systemParts.Count > 0 ? string.Join("\n\n", systemParts) : null;
 
-        // Son user mesajını bul (aşağıda newMessage olarak ekleniyor)
-        var lastUserItem = chatHistory
-            .LastOrDefault(h => h.ItemType == ChatHistoryItemType.Message && h.Source?.ToLowerInvariant() == nameof(AiMessageSource.user));
-
         // function_call/output çiftleri için geçici call_id takibi
         string? lastFunctionCallId = null;
 
         foreach (var item in chatHistory)
         {
-            if (item == lastUserItem)
-                continue;
-
             // function_call → Responses API function_call item
             if (item.ItemType == ChatHistoryItemType.FunctionCall)
             {
@@ -777,11 +850,11 @@ public class OpenAiClientService : IOpenAiClientService
 
         input.RemoveAll(i => i.Type == "function_call" && !outputCallIds.Contains(i.CallId));
 
-        // Yeni kullanıcı mesajını ekle (request'te dosya yoksa history'deki son user mesajının dosyasını kullan)
-        var effectiveFile = !string.IsNullOrEmpty(newMessageFile) ? newMessageFile : lastUserItem?.File;
-        var effectiveFileType = !string.IsNullOrEmpty(newMessageFile) ? newMessageFileType : lastUserItem?.FileType;
+        // Yeni kullanıcı mesajını ekle
+        var effectiveFile = newMessageFile;
+        var effectiveFileType = newMessageFileType;
 
-        // Fallback: Son user mesajında da resim yoksa, geçmişteki en son resimli user mesajını bul
+        // Fallback: bu turda resim yoksa, geçmişteki en son resimli user mesajı bağlam olarak eklenir
         if (string.IsNullOrEmpty(effectiveFile) || !IsImageFile(effectiveFileType))
         {
             var recentImageItem = chatHistory

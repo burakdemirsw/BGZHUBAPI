@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Application.DTOs.Marketplace;
+
+namespace Persistance.Concretes.Services.Marketplace.GraphQl;
+
+/// <summary>
+/// Shopify Admin GraphQL sorgu tanımları. Servis sadece HTTP/akış yönetir; sorgu metni burada yaşar.
+/// </summary>
+internal static class ShopifyGraphQlQueries
+{
+    /// <summary>
+    /// Ürünleri güncellenme tarihine göre cursor sayfalama ile listeler. Değişkenler: first, after, query.
+    /// </summary>
+    public const string Products = """
+        query GetProducts($first: Int!, $after: String, $query: String) {
+          products(first: $first, after: $after, query: $query, sortKey: UPDATED_AT, reverse: true) {
+            nodes {
+              id
+              title
+              handle
+              status
+              vendor
+              productType
+              tags
+              totalInventory
+              onlineStoreUrl
+              priceRangeV2 {
+                minVariantPrice { amount currencyCode }
+                maxVariantPrice { amount currencyCode }
+              }
+              variants(first: 10) {
+                nodes {
+                  id
+                  title
+                  sku
+                  barcode
+                  price
+                  inventoryQuantity
+                }
+              }
+            }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Varyantların lokasyon bazlı stok bilgisini getirir. Değişkenler: first, query.
+    /// </summary>
+    public const string Stock = """
+        query GetStock($first: Int!, $query: String!) {
+          productVariants(first: $first, query: $query) {
+            nodes {
+              id
+              title
+              displayName
+              sku
+              barcode
+              price
+              inventoryQuantity
+              product { id title handle }
+              inventoryItem {
+                id
+                tracked
+                inventoryLevels(first: 10) {
+                  nodes {
+                    location { id name }
+                    quantities(names: ["available", "on_hand", "committed", "incoming"]) {
+                      name
+                      quantity
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        """;
+
+    private const string OrderFields = """
+        id
+        name
+        createdAt
+        processedAt
+        cancelledAt
+        updatedAt
+        displayFulfillmentStatus
+        displayFinancialStatus
+        currencyCode
+
+        subtotalPriceSet { shopMoney { amount currencyCode } }
+        totalPriceSet { shopMoney { amount currencyCode } }
+        currentSubtotalPriceSet { shopMoney { amount currencyCode } }
+        currentTotalPriceSet { shopMoney { amount currencyCode } }
+        totalShippingPriceSet { shopMoney { amount currencyCode } }
+        totalTaxSet { shopMoney { amount currencyCode } }
+
+        customer {
+          id
+          displayName
+          defaultEmailAddress { emailAddress }
+        }
+
+        shippingAddress {
+          name
+          address1
+          address2
+          city
+          province
+          provinceCode
+          country
+          countryCodeV2
+          zip
+          phone
+        }
+
+        billingAddress {
+          name
+          address1
+          address2
+          city
+          province
+          provinceCode
+          country
+          countryCodeV2
+          zip
+          phone
+        }
+
+        lineItems(first: 50) {
+          nodes {
+            id
+            name
+            sku
+            quantity
+            requiresShipping
+            originalUnitPriceSet { shopMoney { amount currencyCode } }
+            taxLines {
+              rate
+              title
+              channelLiable
+              priceSet { shopMoney { amount currencyCode } }
+            }
+            fulfillmentStatus # (deprecated uyarısı var; ileride FulfillmentOrderLineItem tarafına geçebilirsin)
+          }
+        }
+
+        shippingLines(first: 50) {
+          nodes {
+            code
+            originalPriceSet { shopMoney { amount currencyCode } }
+            taxLines {
+              rate
+              title
+              priceSet { shopMoney { amount currencyCode } }
+            }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Sipariş ID'si (GID/sayısal) ise order(id), aksi halde sipariş numarası ile orders(query) sorgusu üretir.
+    /// </summary>
+    public static string BuildOrderByIdQuery(ShopifyOrderQuery query)
+    {
+        var orderId = query.OrderId?.Replace("\"", "\\\"", StringComparison.Ordinal) ?? string.Empty;
+
+        // Sipariş numaraları küçük olduğundan 8 haneyi aşan sayılar veritabanı ID'si kabul edilir.
+        if (orderId.StartsWith("gid://", StringComparison.OrdinalIgnoreCase) ||
+            (long.TryParse(orderId, out var parsedId) && parsedId > 99999999))
+        {
+            var formattedGid = orderId.StartsWith("gid://", StringComparison.OrdinalIgnoreCase)
+                ? orderId
+                : $"gid://shopify/Order/{orderId}";
+
+            return $$"""
+        {
+          order(id: "{{formattedGid}}") {
+            {{OrderFields}}
+          }
+        }
+        """;
+        }
+
+        var searchName = orderId.StartsWith("#", StringComparison.Ordinal) ? orderId : $"#{orderId}";
+
+        return $$"""
+    {
+      orders(first: 1, query: "name:{{searchName}}") {
+        nodes {
+          {{OrderFields}}
+        }
+      }
+    }
+    """;
+    }
+
+    /// <summary>
+    /// Stok sorgusu için barkod ve ürün kodu (SKU) tam eşleşme filtresi üretir; filtreler OR ile bağlanır.
+    /// </summary>
+    public static string BuildStockExactSearchQuery(ShopifyStockQuery query)
+    {
+        var filters = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(query.Barcode))
+            filters.Add($"barcode:{QuoteSearchValue(query.Barcode)}");
+
+        if (!string.IsNullOrWhiteSpace(query.ProductCode))
+            filters.Add($"sku:{QuoteSearchValue(query.ProductCode)}");
+
+        return string.Join(" OR ", filters);
+    }
+
+    /// <summary>
+    /// Ürün kodu model kodu olarak verildiğinde varyant SKU'larını önek ile arar (örn. ABC123 → ABC123-RED-M).
+    /// Kod önek aramaya uygun değilse null döner.
+    /// </summary>
+    public static string? BuildStockPrefixSearchQuery(string? productCode)
+    {
+        var code = productCode?.Trim();
+
+        // Önek araması tırnaksız yazılmak zorunda; arama söz dizimini bozabilecek kodlarda fallback yapılmaz.
+        if (string.IsNullOrEmpty(code) || code.StartsWith('-') || !code.All(IsSafePrefixChar))
+            return null;
+
+        return $"sku:{code}*";
+    }
+
+    private static bool IsSafePrefixChar(char c) =>
+        char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.';
+
+    // Değer, Shopify arama söz dizimini (boşluk, :, OR vb.) bozmasın diye tırnak içine alınır.
+    private static string QuoteSearchValue(string value)
+    {
+        var escaped = value.Trim()
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\\\"", StringComparison.Ordinal);
+        return $"\"{escaped}\"";
+    }
+}

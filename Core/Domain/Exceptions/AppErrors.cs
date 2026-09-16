@@ -81,6 +81,9 @@ namespace Domain.Exceptions
         // ── Message ──
         public static AppException MessageNotFound => new("MESSAGE_001", "Mesaj bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── MessageReactionReason ──
+        public static AppException MessageReactionReasonNotFound => new("MESSAGE_002", "Mesaj geri bildirim gerekçesi bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── AiAssistant ──
         public static AppException AiAssistantNotFound => new("AI_001", "AI asistan bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -271,6 +274,40 @@ namespace Domain.Exceptions
         /// </summary>
         public static AppException TicimaxApiError(string? detail = null) =>
             new("TICIMAX_API", detail ?? "Ticimax API hatası.", (int)HttpStatusCode.BadGateway);
+
+        // ── İkas ──
+        public static AppException IkasUpdateItemsRequired => new("IKAS_001", "Güncellenecek en az bir kayıt gönderilmelidir.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasProductVariantIdRequired => new("IKAS_002", "Her kayıt için productId ve variantId zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasStockLocationIdRequired => new("IKAS_003", "Her stok kaydı için stockLocationId zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasNegativeValueNotAllowed => new("IKAS_004", "Stok ve fiyat değerleri negatif olamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasStockFilterRequired => new("IKAS_005", "Stok sorgusu için barkod/ürün kodu veya kritik stok eşiği (maxStockCount) zorunludur.", (int)HttpStatusCode.BadRequest);
+
+        // ── Hepsiburada ──
+        public static AppException HepsiburadaStockFilterRequired => new("HEPSIBURADA_001", "barcode veya productCode alanlarından en az biri zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException HepsiburadaUpdateItemsRequired => new("HEPSIBURADA_002", "Güncellenecek en az bir satır gönderilmelidir.", (int)HttpStatusCode.BadRequest);
+        public static AppException HepsiburadaUploadIdRequired => new("HEPSIBURADA_003", "uploadId zorunludur.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Hepsiburada isteklerinde parametre doğrulama hataları için factory method.
+        /// </summary>
+        public static AppException HepsiburadaInvalidRequest(string detail) =>
+            new("HEPSIBURADA_004", detail, (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Hepsiburada API'den dönen dinamik hata mesajları için factory method.
+        /// </summary>
+        public static AppException HepsiburadaApiError(string? detail = null) =>
+            new("HEPSIBURADA_API", detail ?? "Hepsiburada API hatası.", (int)HttpStatusCode.BadGateway);
+
+        // ── Nebim Integrator ──
+        public static AppException NebimIntegratorConnectionFailed => new("NEBIM_001", "Nebim Integrator bağlantısı kurulamadı.", (int)HttpStatusCode.BadGateway);
+        public static AppException NebimProcNameRequired => new("NEBIM_002", "Çalıştırılacak sorgu adı (ProcName) zorunludur.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Nebim Integrator'dan dönen dinamik hata mesajları için factory method.
+        /// </summary>
+        public static AppException NebimIntegratorError(string? detail = null) =>
+            new("NEBIM_API", detail ?? "Nebim Integrator hatası.", (int)HttpStatusCode.BadGateway);
 
         // ── CloudinarySetting ──
         public static AppException CloudinarySettingNotFound => new("CLOUDINARY_001", "Cloudinary ayarı bulunamadı.", (int)HttpStatusCode.NotFound);

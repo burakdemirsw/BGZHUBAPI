@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
@@ -20,33 +23,139 @@ public class BoynerService(
 {
     private const string ProviderCode = "boyner";
     private const string DefaultBaseUrl = "https://merchantapi.boyner.com.tr/sapigw";
+    private const int MaxProductPageSize = 200;
+    private const int MaxPriceAndInventoryItemCount = 1000;
+    private const int MaxStockLookupPageCount = 10;
     private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public async Task<BoynerOrderResponse?> GetOrdersAsync(Guid companyId, BoynerOrderQuery query, CancellationToken cancellationToken = default)
+    // Sadece stok güncellenirken fiyatın boş/0 olarak ezilmemesi için null alanlar gövdeye yazılmaz.
+    private static readonly JsonSerializerOptions RequestJsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    public Task<BoynerOrderResponse?> GetOrdersAsync(Guid companyId, BoynerOrderQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
         if (query.StartDate > query.EndDate)
-            throw new ArgumentException("startDate, endDate değerinden büyük olamaz.", nameof(query));
+            throw new InvalidOperationException("startDate, endDate değerinden büyük olamaz.");
 
+        return ExecuteWithLogContextAsync<BoynerOrderResponse>(
+            companyId,
+            "boyner_get_orders",
+            sellerId => BuildOrdersPath(sellerId, query),
+            body: null,
+            cancellationToken);
+    }
+
+    public Task<BoynerProductResponse?> GetProductsAsync(Guid companyId, BoynerProductQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.Page < 0)
+            throw new InvalidOperationException("page 0'dan küçük olamaz.");
+
+        if (query.Size is < 1 or > MaxProductPageSize)
+            throw new InvalidOperationException($"size 1 ile {MaxProductPageSize} arasında olmalıdır.");
+
+        return ExecuteWithLogContextAsync<BoynerProductResponse>(
+            companyId,
+            "boyner_get_products",
+            sellerId => BuildProductsPath(sellerId, query),
+            body: null,
+            cancellationToken);
+    }
+
+    public Task<BoynerProductStockResponse> GetProductStockAsync(Guid companyId, BoynerProductStockQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var barcode = query.Barcode?.Trim();
+        var productCode = query.ProductCode?.Trim();
+
+        if (string.IsNullOrEmpty(barcode) && string.IsNullOrEmpty(productCode))
+            throw new InvalidOperationException("barcode veya productCode alanlarından en az biri zorunludur.");
+
+        return RunWithLogContextAsync(companyId, "boyner_get_product_stock", async () =>
+        {
+            var products = !string.IsNullOrEmpty(barcode)
+                ? await GetAllProductPagesAsync(companyId, new BoynerProductQuery(Barcode: barcode), cancellationToken)
+                : await GetProductsByProductCodeAsync(companyId, productCode!, cancellationToken);
+
+            var items = products.Select(MapToStockItem).ToList();
+            return new BoynerProductStockResponse(barcode, productCode, items.Sum(item => item.Quantity), items);
+        });
+    }
+
+    public Task<BoynerBatchRequestResponse?> UpdatePriceAndInventoryAsync(Guid companyId, BoynerPriceAndInventoryRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ValidatePriceAndInventoryRequest(request);
+
+        var body = new
+        {
+            items = request.Items.Select(item => new
+            {
+                barcode = item.Barcode.Trim(),
+                quantity = item.Quantity,
+                salePrice = item.SalePrice,
+                listPrice = item.ListPrice
+            })
+        };
+
+        return ExecuteWithLogContextAsync<BoynerBatchRequestResponse>(
+            companyId,
+            "boyner_update_price_and_inventory",
+            sellerId => $"/suppliers/{Uri.EscapeDataString(sellerId)}/products/price-and-inventory",
+            body,
+            cancellationToken);
+    }
+
+    public Task<BoynerBatchRequestResultResponse?> GetBatchRequestResultAsync(Guid companyId, string batchRequestId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(batchRequestId))
+            throw new InvalidOperationException("batchRequestId zorunludur.");
+
+        return ExecuteWithLogContextAsync<BoynerBatchRequestResultResponse>(
+            companyId,
+            "boyner_get_batch_request_result",
+            sellerId => $"/suppliers/{Uri.EscapeDataString(sellerId)}/products/batch-requests/{Uri.EscapeDataString(batchRequestId.Trim())}",
+            body: null,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Router dışından (ör. controller) gelen çağrılarda da istek loglarının doğru tool adıyla yazılmasını sağlar.
+    /// </summary>
+    private Task<T?> ExecuteWithLogContextAsync<T>(
+        Guid companyId,
+        string toolName,
+        Func<string, string> pathBuilder,
+        object? body,
+        CancellationToken cancellationToken)
+        => RunWithLogContextAsync(companyId, toolName, () => SendRequestAsync<T>(companyId, pathBuilder, body, cancellationToken));
+
+    /// <summary>
+    /// Birden fazla API çağrısı yapan akışlarda tüm isteklerin aynı tool adıyla loglanmasını sağlar.
+    /// </summary>
+    private async Task<T> RunWithLogContextAsync<T>(Guid companyId, string toolName, Func<Task<T>> action)
+    {
         var isLocalContext = false;
         if (contextAccessor.Current == null)
         {
-            contextAccessor.Set(companyId, ProviderCode, "boyner_get_orders");
+            contextAccessor.Set(companyId, ProviderCode, toolName);
             isLocalContext = true;
         }
 
         try
         {
-            return await SendRequestAsync<BoynerOrderResponse>(
-                companyId,
-                (baseUrl, sellerId) => BuildOrdersEndpoint(baseUrl, sellerId, query),
-                cancellationToken);
+            return await action();
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Boyner sipariş select başarısız. CompanyId={CompanyId}", companyId);
+            logger.LogError(ex, "Boyner isteği başarısız. CompanyId={CompanyId}, ToolName={ToolName}", companyId, toolName);
             throw;
         }
         finally
@@ -59,9 +168,10 @@ public class BoynerService(
     }
 
     /// <summary>
-    /// Credential alma, HTTP yetkilendirme ve GET isteği gönderme adımlarını tek noktada birleştirir.
+    /// Credential alma, HTTP yetkilendirme ve istek gönderme adımlarını tek noktada birleştirir.
+    /// Body verilirse POST, verilmezse GET atılır.
     /// </summary>
-    private async Task<T?> SendRequestAsync<T>(Guid companyId, Func<string, string, string> endpointBuilder, CancellationToken cancellationToken)
+    private async Task<T?> SendRequestAsync<T>(Guid companyId, Func<string, string> pathBuilder, object? body, CancellationToken cancellationToken)
     {
         var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
         var sellerId = credentials.Require("seller_id");
@@ -79,8 +189,10 @@ public class BoynerService(
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
         client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
 
-        var endpoint = endpointBuilder(baseUrl, sellerId);
-        using var response = await client.GetAsync(endpoint, cancellationToken);
+        var endpoint = $"{NormalizeBaseUrl(baseUrl)}{pathBuilder(sellerId)}";
+        using var response = body is null
+            ? await client.GetAsync(endpoint, cancellationToken)
+            : await client.PostAsJsonAsync(endpoint, body, RequestJsonOptions, cancellationToken);
         var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
@@ -89,20 +201,100 @@ public class BoynerService(
         return string.IsNullOrWhiteSpace(content) ? default : JsonSerializer.Deserialize<T>(content, JsonOptions);
     }
 
-    private static string BuildOrdersEndpoint(string baseUrl, string sellerId, BoynerOrderQuery query)
+    /// <summary>
+    /// Satıcılar "ürün kodu" olarak model kodunu (productMainId) ya da varyant kodunu (stockCode) kullanabildiği için
+    /// önce model kodu, sonuç yoksa stok kodu denenir.
+    /// </summary>
+    private async Task<List<BoynerProduct>> GetProductsByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken)
     {
-        var normalizedBaseUrl = NormalizeBaseUrl(baseUrl);
+        var products = await GetAllProductPagesAsync(companyId, new BoynerProductQuery(ProductMainId: productCode), cancellationToken);
+        if (products.Count > 0)
+            return products;
+
+        return await GetAllProductPagesAsync(companyId, new BoynerProductQuery(StockCode: productCode), cancellationToken);
+    }
+
+    /// <summary>
+    /// Bir model kodunun varyantları tek sayfaya sığmayabileceği için sayfalar sınırlı sayıda gezilir.
+    /// </summary>
+    private async Task<List<BoynerProduct>> GetAllProductPagesAsync(Guid companyId, BoynerProductQuery filter, CancellationToken cancellationToken)
+    {
+        var products = new List<BoynerProduct>();
+
+        for (var page = 0; page < MaxStockLookupPageCount; page++)
+        {
+            var pageQuery = filter with { Page = page, Size = MaxProductPageSize };
+            var response = await SendRequestAsync<BoynerProductResponse>(
+                companyId,
+                sellerId => BuildProductsPath(sellerId, pageQuery),
+                body: null,
+                cancellationToken);
+
+            if (response is null || response.Content.Count == 0)
+                break;
+
+            products.AddRange(response.Content);
+
+            if (page + 1 >= (response.TotalPages ?? 0))
+                break;
+        }
+
+        return products;
+    }
+
+    private static BoynerProductStockItem MapToStockItem(BoynerProduct product) => new(
+        product.Barcode,
+        product.StockCode,
+        product.ProductMainId,
+        product.Title,
+        product.Color,
+        product.Size,
+        product.Quantity ?? 0,
+        product.SalePrice,
+        product.ListPrice,
+        product.IsOnSale ?? false);
+
+    private static void ValidatePriceAndInventoryRequest(BoynerPriceAndInventoryRequest request)
+    {
+        if (request.Items is null || request.Items.Count == 0)
+            throw new InvalidOperationException("items en az bir satır içermelidir.");
+
+        if (request.Items.Count > MaxPriceAndInventoryItemCount)
+            throw new InvalidOperationException($"items en fazla {MaxPriceAndInventoryItemCount} adet olabilir.");
+
+        foreach (var item in request.Items)
+        {
+            if (string.IsNullOrWhiteSpace(item.Barcode))
+                throw new InvalidOperationException("Her satırda barcode zorunludur.");
+
+            if (item.Quantity < 0)
+                throw new InvalidOperationException($"{item.Barcode} için quantity negatif olamaz.");
+
+            if (item.SalePrice is <= 0 || item.ListPrice is <= 0)
+                throw new InvalidOperationException($"{item.Barcode} için fiyatlar 0'dan büyük olmalıdır.");
+
+            if (item.SalePrice > item.ListPrice)
+                throw new InvalidOperationException($"{item.Barcode} için salePrice, listPrice değerinden büyük olamaz.");
+        }
+
+        var duplicateBarcode = request.Items
+            .GroupBy(item => item.Barcode.Trim(), StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(group => group.Count() > 1)?.Key;
+
+        if (duplicateBarcode is not null)
+            throw new InvalidOperationException($"{duplicateBarcode} barkodu istekte birden fazla kez geçiyor.");
+    }
+
+    private static string BuildOrdersPath(string sellerId, BoynerOrderQuery query)
+    {
         var queryParams = new List<string>
         {
             $"page={Math.Max(0, query.Page)}",
             $"size={(query.Size <= 0 ? 50 : query.Size)}"
         };
 
-        if (!string.IsNullOrWhiteSpace(query.OrderNumber))
-            queryParams.Add($"orderNumber={Uri.EscapeDataString(query.OrderNumber.Trim())}");
-
-        if (!string.IsNullOrWhiteSpace(query.Status))
-            queryParams.Add($"shipmentPackageStatus={Uri.EscapeDataString(query.Status.Trim())}");
+        AddIfNotEmpty(queryParams, "orderNumber", query.OrderNumber);
+        AddIfNotEmpty(queryParams, "shipmentPackageStatus", query.Status);
 
         if (query.StartDate.HasValue)
             queryParams.Add($"startDate={ToUnixTimeMilliseconds(query.StartDate.Value)}");
@@ -110,7 +302,33 @@ public class BoynerService(
         if (query.EndDate.HasValue)
             queryParams.Add($"endDate={ToUnixTimeMilliseconds(query.EndDate.Value)}");
 
-        return $"{normalizedBaseUrl}/suppliers/{Uri.EscapeDataString(sellerId)}/orders?{string.Join("&", queryParams)}";
+        return $"/suppliers/{Uri.EscapeDataString(sellerId)}/orders?{string.Join("&", queryParams)}";
+    }
+
+    private static string BuildProductsPath(string sellerId, BoynerProductQuery query)
+    {
+        var queryParams = new List<string> { $"page={query.Page}", $"size={query.Size}" };
+
+        AddIfNotEmpty(queryParams, "barcode", query.Barcode);
+        AddIfNotEmpty(queryParams, "stockCode", query.StockCode);
+        AddIfNotEmpty(queryParams, "productMainId", query.ProductMainId);
+        AddIfHasValue(queryParams, "approved", query.IsApproved);
+        AddIfHasValue(queryParams, "onSale", query.IsOnSale);
+        AddIfHasValue(queryParams, "archived", query.IsArchived);
+
+        return $"/suppliers/{Uri.EscapeDataString(sellerId)}/products?{string.Join("&", queryParams)}";
+    }
+
+    private static void AddIfNotEmpty(List<string> parts, string key, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+            parts.Add($"{key}={Uri.EscapeDataString(value.Trim())}");
+    }
+
+    private static void AddIfHasValue(List<string> parts, string key, bool? value)
+    {
+        if (value.HasValue)
+            parts.Add($"{key}={(value.Value ? "true" : "false")}");
     }
 
     private static string NormalizeBaseUrl(string baseUrl)

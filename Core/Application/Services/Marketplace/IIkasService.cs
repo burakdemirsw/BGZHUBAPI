@@ -15,4 +15,29 @@ public interface IIkasService
     /// Order number bazlı tek siparişi getirir.
     /// </summary>
     Task<List<IkasOrder>> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürünleri serbest metin, SKU, barkod veya ürün ID ile arar; varyant fiyat ve depo stoklarıyla döner.
+    /// </summary>
+    Task<List<IkasProductDetailResponse>> GetProductsAsync(Guid companyId, IkasProductQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Barkod/ürün kodu ile varyant stoklarını getirir. Kod verilmeyip MaxStockCount verilirse kritik stok taraması yapar.
+    /// </summary>
+    Task<List<IkasVariantStockResponse>> GetStocksAsync(Guid companyId, IkasStockQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Mağazanın stok lokasyonlarını (depo/mağaza) getirir.
+    /// </summary>
+    Task<List<IkasStockLocationResponse>> GetStockLocationsAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Varyant/depo stok sayılarını mutlak değer olarak günceller.
+    /// </summary>
+    Task<bool> UpdateStocksAsync(Guid companyId, UpdateIkasStockRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Varyant fiyatlarını günceller.
+    /// </summary>
+    Task<bool> UpdateVariantPricesAsync(Guid companyId, UpdateIkasVariantPricesRequest request, CancellationToken cancellationToken = default);
 }

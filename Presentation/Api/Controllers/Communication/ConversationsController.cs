@@ -77,6 +77,7 @@ public class ConversationsController : ControllerBase
 
     /// <summary>
     /// Conversation içine kullanıcı mesajını kaydeder, AI yanıtını üretir ve güncel konuşma detayını döner.
+    /// Yanıt beklemek istemeyen istemciler için reply-async kullanılmalıdır.
     /// </summary>
     [HttpPost("{conversationId:guid}/reply")]
     public async Task<ActionResult<ApiResponse<ConversationReplyResponse>>> ReplyAsync(
@@ -84,28 +85,12 @@ public class ConversationsController : ControllerBase
         [FromBody] ConversationReplyRequest request,
         CancellationToken cancellationToken)
     {
-        if (request.CompanyId == Guid.Empty)
-            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("CompanyId zorunludur.", 400));
-
-        if (string.IsNullOrWhiteSpace(request.Message))
-            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("Message zorunludur.", 400));
-
-        if (!HasAtLeastOneMention(request.Message))
-            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("Message içinde en az bir extension mention (@nebim, @ticimax vb.) zorunludur.", 400));
-
-        if (!request.AssistantId.HasValue || request.AssistantId.Value == Guid.Empty)
-            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail("AssistantId zorunludur.", 400));
+        var validationError = ValidateReplyRequest(request);
+        if (validationError is not null)
+            return BadRequest(ApiResponse<ConversationReplyResponse>.Fail(validationError, 400));
 
         var userId = GetUserIdFromClaims();
-
-        var aiResponse = await _aiChatService.SendMessageAsync(new AiChatRequest(
-            ConversationId: conversationId,
-            CompanyId: request.CompanyId,
-            Message: request.Message,
-            UserId: userId,
-            AssistantId: request.AssistantId,
-            File: request.File,
-            FileType: request.FileType));
+        var aiResponse = await _aiChatService.SendMessageAsync(BuildAiChatRequest(conversationId, request, userId), cancellationToken);
 
         if (!aiResponse.Success)
         {
@@ -117,8 +102,30 @@ public class ConversationsController : ControllerBase
         }
 
         var conversation = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
-        var data = new ConversationReplyResponse(conversation, aiResponse);
+        var stats = await _conversationService.GetConversationStatsAsync(conversationId);
+        var data = new ConversationReplyResponse(conversation, aiResponse, stats);
         return Ok(ApiResponse<ConversationReplyResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Kullanıcı mesajını kaydeder ve AI işlemesini arka plan kuyruğuna bırakır (202 Accepted).
+    /// AI yanıtı hazır olduğunda SignalR "NewMessage" olayı ile konuşma grubuna iletilir;
+    /// istemci PresenceHub.JoinConversation ile gruba katılmış olmalıdır.
+    /// </summary>
+    [HttpPost("{conversationId:guid}/reply-async")]
+    public async Task<ActionResult<ApiResponse<AiChatEnqueueResponse>>> ReplyAsyncQueuedAsync(
+        Guid conversationId,
+        [FromBody] ConversationReplyRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = ValidateReplyRequest(request);
+        if (validationError is not null)
+            return BadRequest(ApiResponse<AiChatEnqueueResponse>.Fail(validationError, 400));
+
+        var userId = GetUserIdFromClaims();
+        var data = await _aiChatService.EnqueueMessageAsync(BuildAiChatRequest(conversationId, request, userId), cancellationToken);
+
+        return Accepted(ApiResponse<AiChatEnqueueResponse>.Success(data));
     }
 
     /// <summary>
@@ -135,6 +142,41 @@ public class ConversationsController : ControllerBase
         await _conversationService.SetMessageReactionAsync(userId, conversationId, messageId, request.IsLiked, request.Reason, request.Description);
 
         return Ok(ApiResponse<object>.NoContent("Mesaj reaction güncellendi."));
+    }
+
+    /// <summary>
+    /// Mesaja ait like/dislike gerekçelerini getirir.
+    /// </summary>
+    [HttpGet("{conversationId:guid}/messages/{messageId:guid}/reaction-reasons")]
+    public async Task<ActionResult<ApiResponse<List<MessageReactionReasonResponse>>>> GetMessageReactionReasonsAsync(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        var data = await _conversationService.GetMessageReactionReasonsAsync(conversationId, messageId);
+        return Ok(ApiResponse<List<MessageReactionReasonResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Konuşmadaki tüm mesajlara ait like/dislike gerekçelerini getirir.
+    /// </summary>
+    [HttpGet("{conversationId:guid}/reaction-reasons")]
+    public async Task<ActionResult<ApiResponse<List<MessageReactionReasonResponse>>>> GetConversationReactionReasonsAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var data = await _conversationService.GetConversationReactionReasonsAsync(conversationId);
+        return Ok(ApiResponse<List<MessageReactionReasonResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Like/dislike gerekçesini siler.
+    /// </summary>
+    [HttpPost("reaction-reasons/delete/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteMessageReactionReasonAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await _conversationService.DeleteMessageReactionReasonAsync(id);
+        return Ok(ApiResponse<object>.NoContent("Geri bildirim gerekçesi silindi."));
     }
 
     /// <summary>
@@ -352,6 +394,35 @@ public class ConversationsController : ControllerBase
     private static bool HasAtLeastOneMention(string message)
     {
         return Regex.IsMatch(message, @"@[a-zA-Z0-9_]+", RegexOptions.CultureInvariant);
+    }
+
+    private static string? ValidateReplyRequest(ConversationReplyRequest request)
+    {
+        if (request.CompanyId == Guid.Empty)
+            return "CompanyId zorunludur.";
+
+        if (string.IsNullOrWhiteSpace(request.Message))
+            return "Message zorunludur.";
+
+        if (!HasAtLeastOneMention(request.Message))
+            return "Message içinde en az bir extension mention (@nebim, @ticimax vb.) zorunludur.";
+
+        if (!request.AssistantId.HasValue || request.AssistantId.Value == Guid.Empty)
+            return "AssistantId zorunludur.";
+
+        return null;
+    }
+
+    private static AiChatRequest BuildAiChatRequest(Guid conversationId, ConversationReplyRequest request, Guid userId)
+    {
+        return new AiChatRequest(
+            ConversationId: conversationId,
+            CompanyId: request.CompanyId,
+            Message: request.Message,
+            UserId: userId,
+            AssistantId: request.AssistantId,
+            File: request.File,
+            FileType: request.FileType);
     }
 }
 

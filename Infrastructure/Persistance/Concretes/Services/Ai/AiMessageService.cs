@@ -74,7 +74,34 @@ namespace Persistance.Concretes.Services
 
         public async Task<AiMessageResponse> CreateAsync(CreateAiMessageRequest request)
         {
-            var aiMessage = new AiMessage
+            var aiMessage = MapToEntity(request, DateTime.Now);
+
+            await _aiMessageRepository.AddAsync(aiMessage);
+            await _aiMessageRepository.SaveChangesAsync();
+
+            return MapToResponse(aiMessage);
+        }
+
+        public async Task<List<AiMessageResponse>> CreateRangeAsync(IReadOnlyList<CreateAiMessageRequest> requests)
+        {
+            if (requests.Count == 0)
+                return [];
+
+            // Kronolojik sıra korunsun diye her kayda artan zaman damgası verilir (aynı ms'de eklenen kayıtlar için).
+            var baseTime = DateTime.Now;
+            var entities = requests
+                .Select((request, index) => MapToEntity(request, baseTime.AddMilliseconds(index)))
+                .ToList();
+
+            await _aiMessageRepository.AddRangeAsync(entities);
+            await _aiMessageRepository.SaveChangesAsync();
+
+            return entities.Select(MapToResponse).ToList();
+        }
+
+        private static AiMessage MapToEntity(CreateAiMessageRequest request, DateTime timestamp)
+        {
+            return new AiMessage
             {
                 Id = Guid.NewGuid(),
                 MessageId = request.MessageId,
@@ -90,14 +117,9 @@ namespace Persistance.Concretes.Services
                 TotalTokens = request.TotalTokens ?? 0,
                 CostUsd = request.CostUsd ?? 0,
                 Source = request.Source ?? "",
-                CreatedDate = DateTime.Now,
-                UpdatedDate = DateTime.Now
+                CreatedDate = timestamp,
+                UpdatedDate = timestamp
             };
-
-            await _aiMessageRepository.AddAsync(aiMessage);
-            await _aiMessageRepository.SaveChangesAsync();
-
-            return MapToResponse(aiMessage);
         }
 
         public async Task UpdateAsync(Guid id, UpdateAiMessageRequest request)

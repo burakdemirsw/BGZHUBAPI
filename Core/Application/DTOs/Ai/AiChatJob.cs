@@ -5,11 +5,14 @@ namespace Application.DTOs.Ai;
 /// <summary>
 /// Channel kuyruğuna yazılan AI chat işleme talebi.
 /// BackgroundService tarafından debounce uygulanarak işlenir.
+/// Kullanıcı mesajı kuyruğa yazılmadan önce DB'ye kaydedilmiş olmalıdır;
+/// işleme sırasında yanıtlanmamış tüm kullanıcı mesajları geçmişten okunur.
 /// </summary>
 public record AiChatJob(
     Guid ConversationId,
     Guid CompanyId,
     Guid? UserId,
     Guid? AssistantId,
+    Guid UserMessageId,
     DateTime EnqueuedAt
 );

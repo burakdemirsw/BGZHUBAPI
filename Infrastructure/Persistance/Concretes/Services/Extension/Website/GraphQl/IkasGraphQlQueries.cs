@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Application.DTOs.Marketplace;
+
+namespace Persistance.Concretes.Services.Marketplace.GraphQl;
+
+/// <summary>
+/// İkas Admin GraphQL sorgu tanımları. Servis sadece HTTP/akış yönetir; sorgu metni burada yaşar.
+/// </summary>
+internal static class IkasGraphQlQueries
+{
+    private const string AddressFields = """
+        id
+        addressLine1
+        addressLine2
+        city { id code name }
+        company
+        country { id code iso2 iso3 name }
+        district { id code name }
+        firstName
+        identityNumber
+        isDefault
+        lastName
+        phone
+        postalCode
+        region { id name }
+        state { id code name }
+        taxNumber
+        taxOffice
+    """;
+
+    private const string StockLocationFields = "listStockLocation { id name type deleted }";
+
+    // searchProducts bazı mağaza uygulamalarında totalCount dolu olsa da data'yı hep boş döndürdüğü için listProduct kullanılır.
+    public const string ListProductsQuery = $$"""
+        query ($id: StringFilterInput, $sku: StringFilterInput, $barcodeList: StringFilterInput, $search: String, $pagination: PaginationInput) {
+          listProduct(id: $id, sku: $sku, barcodeList: $barcodeList, search: $search, pagination: $pagination, sort: "-updatedAt") {
+            hasNext
+            data {
+              id
+              name
+              type
+              deleted
+              brand { name }
+              categories { name }
+              tags { name }
+              productVariantTypes { variantTypeId }
+              variants {
+                id
+                sku
+                barcodeList
+                isActive
+                sellIfOutOfStock
+                deleted
+                prices { sellPrice discountPrice buyPrice currency currencyCode priceListId }
+                stocks { stockLocationId stockCount }
+                images { imageId order }
+                variantValueIds { variantTypeId variantValueId }
+              }
+            }
+          }
+          {{StockLocationFields}}
+        }
+        """;
+
+    // listProduct varyant tip/değer adlarını taşımadığı için adlar ayrıca çözülür.
+    public const string ListVariantTypesQuery = """
+        query ($id: StringFilterInput) {
+          listVariantType(id: $id) { id name values { id name } }
+        }
+        """;
+
+    public const string ListStocksQuery = """
+        query ($stockLocationId: StringFilterInput, $pagination: PaginationInput) {
+          listProductStockLocation(stockLocationId: $stockLocationId, pagination: $pagination) {
+            hasNext
+            data { productId variantId stockCount deleted }
+          }
+        }
+        """;
+
+    public const string ListStockLocationsQuery = $$"""
+        query {
+          {{StockLocationFields}}
+        }
+        """;
+
+    public const string SaveStocksMutation = """
+        mutation ($input: SaveStockLocationsInput!) {
+          saveProductStockLocations(input: $input)
+        }
+        """;
+
+    public const string SaveVariantPricesMutation = """
+        mutation ($input: SaveVariantPricesInput!) {
+          saveVariantPrices(input: $input)
+        }
+        """;
+
+    /// <summary>
+    /// Filtre ve sayfalama bilgisine göre listOrder sorgusunu oluşturur.
+    /// </summary>
+    public static string BuildListOrderQuery(IkasOrderQuery query)
+    {
+        var orderNumberFilter = string.IsNullOrWhiteSpace(query.OrderNumber) ? string.Empty : $"orderNumber: {{ in: [\"{EscapeString(query.OrderNumber)}\"] }}";
+        var customerEmailFilter = string.IsNullOrWhiteSpace(query.CustomerEmail) ? string.Empty : $"customerEmail: {{ in: [\"{EscapeString(query.CustomerEmail)}\"] }}";
+        var orderedAtFilter = BuildOrderedAtFilter(query.StartDate, query.EndDate);
+        var packageStatusFilter = BuildEnumInFilter("orderPackageStatus", query.OrderPackageStatuses);
+        var paymentStatusFilter = BuildEnumInFilter("orderPaymentStatus", query.OrderPaymentStatuses);
+
+        return $$"""
+query {
+  listOrder(
+    {{orderNumberFilter}}
+    {{customerEmailFilter}}
+    {{orderedAtFilter}}
+    {{packageStatusFilter}}
+    {{paymentStatusFilter}}
+    pagination: {
+      page: {{query.Page}}
+      limit: {{query.Limit}}
+    }
+    sort: "-orderedAt"
+  ) {
+    hasNext
+    page
+    limit
+    count
+    data {
+      id
+      orderNumber
+      status
+      cancelReason
+      cancelledAt
+      createdAt
+      orderedAt
+      dueDate
+      currencyCode
+      customerId
+      customerOrderCount
+      orderPackageStatus
+      orderPaymentStatus
+      totalFinalPrice
+      totalPrice
+      salesChannel {
+        id
+        name
+        type
+      }
+      shippingMethod
+      note
+      isGiftPackage
+      giftPackageNote
+      giftPackageLines {
+        isRefunded
+        price
+        priceListId
+        taxValue
+      }
+      shippingLines {
+        finalPrice
+        isRefunded
+        paymentMethod
+        price
+        priceListId
+        shippingSettingsId
+        shippingZoneRateId
+        taxValue
+        title
+        transactionId
+      }
+      paymentMethods {
+        paymentGatewayCode
+        paymentGatewayId
+        paymentGatewayName
+        price
+        type
+      }
+      billingAddress {
+        {{AddressFields}}
+      }
+      shippingAddress {
+        {{AddressFields}}
+      }
+      orderPackages {
+        id
+        errorMessage
+        note
+        orderLineItemIds
+        orderPackageFulfillStatus
+        orderPackageNumber
+        sourceId
+        stockLocationId
+        trackingInfo {
+          barcode
+          cargoCompany
+          cargoCompanyId
+          isSendNotification
+          trackingLink
+          trackingNumber
+          shippingLabelImage
+        }
+      }
+      customer {
+        id
+        email
+        firstName
+        fullName
+        isGuestCheckout
+        lastName
+        notificationsAccepted
+        phone
+        preferredLanguage
+      }
+      orderLineItems {
+        id
+        quantity
+        price
+        finalPrice
+        status
+        variant {
+          id
+          name
+          sku
+          barcodeList
+        }
+      }
+      invoices {
+        id
+        appId
+        appName
+        hasPdf
+        invoiceData
+        invoiceNumber
+        storeAppId
+        type
+      }
+      orderTagIds
+    }
+  }
+}
+""";
+    }
+
+    private static string BuildEnumInFilter(string fieldName, IReadOnlyList<string>? values)
+    {
+        if (values is not { Count: > 0 }) return string.Empty;
+
+        var enumValues = values
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Select(v => v.Trim().ToUpperInvariant())
+            .ToArray();
+
+        return enumValues.Length == 0 ? string.Empty : $"{fieldName}: {{ in: [{string.Join(", ", enumValues)}] }}";
+    }
+
+    private static string BuildOrderedAtFilter(DateTime? startDate, DateTime? endDate)
+    {
+        if (!startDate.HasValue && !endDate.HasValue) return string.Empty;
+
+        var parts = new List<string>(2);
+        if (startDate.HasValue) parts.Add($"gte: {new DateTimeOffset(startDate.Value).ToUnixTimeMilliseconds()}");
+        if (endDate.HasValue) parts.Add($"lte: {new DateTimeOffset(endDate.Value).ToUnixTimeMilliseconds()}");
+
+        return $"orderedAt: {{ {string.Join(" ", parts)} }}";
+    }
+
+    private static string EscapeString(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+             .Replace("\"", "\\\"", StringComparison.Ordinal);
+}

@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Common.Models;
 using Application.DTOs.Marketplace;
+using Application.DTOs.Nebim;
 using Application.Services.Marketplace;
+using Application.Services.Nebim;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TicimaxOrderService;
@@ -28,6 +31,7 @@ public class ExtensionController : ControllerBase
     private readonly IMngCargoService _mngCargoService;
     private readonly ISuratCargoService _suratCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
+    private readonly INebimIntegratorService _nebimIntegratorService;
 
     public ExtensionController(
         IIkasService ikasService,
@@ -40,7 +44,8 @@ public class ExtensionController : ControllerBase
         IYurticiCargoService yurticiCargoService,
         IMngCargoService mngCargoService,
         ISuratCargoService suratCargoService,
-        IHepsijetCargoService hepsijetCargoService)
+        IHepsijetCargoService hepsijetCargoService,
+        INebimIntegratorService nebimIntegratorService)
     {
         _ikasService = ikasService;
         _shopifyService = shopifyService;
@@ -53,6 +58,7 @@ public class ExtensionController : ControllerBase
         _mngCargoService = mngCargoService;
         _suratCargoService = suratCargoService;
         _hepsijetCargoService = hepsijetCargoService;
+        _nebimIntegratorService = nebimIntegratorService;
     }
 
     /// <summary>
@@ -76,6 +82,105 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// İkas ürünlerini arama, SKU, barkod veya ürün ID ile getirir (varyant fiyat ve stoklarıyla).
+    /// </summary>
+    [HttpPost("ikas/products")]
+    public async Task<ActionResult<ApiResponse<List<IkasProductDetailResponse>>>> GetIkasProductsAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] IkasProductQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<List<IkasProductDetailResponse>>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _ikasService.GetProductsAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<List<IkasProductDetailResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// İkas varyant stoklarını barkod/ürün kodu listesiyle getirir. Kod verilmeyip MaxStockCount verilirse kritik stok taraması yapılır.
+    /// </summary>
+    [HttpPost("ikas/stocks")]
+    public async Task<ActionResult<ApiResponse<List<IkasVariantStockResponse>>>> GetIkasStocksAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] IkasStockQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<List<IkasVariantStockResponse>>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _ikasService.GetStocksAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<List<IkasVariantStockResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// Tek bir barkod veya ürün kodu için İkas varyant stoğunu getirir.
+    /// </summary>
+    [HttpGet("ikas/stocks/by-code")]
+    public async Task<ActionResult<ApiResponse<List<IkasVariantStockResponse>>>> GetIkasStocksByCodeAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string code,
+        [FromQuery] string? stockLocationId,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<List<IkasVariantStockResponse>>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(code))
+            return BadRequest(ApiResponse<List<IkasVariantStockResponse>>.Fail("Barkod veya ürün kodu zorunludur.", 400));
+
+        var result = await _ikasService.GetStocksAsync(companyId, new IkasStockQuery(Codes: [code], StockLocationId: stockLocationId), cancellationToken);
+        return Ok(ApiResponse<List<IkasVariantStockResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// İkas stok lokasyonlarını (depo/mağaza) getirir.
+    /// </summary>
+    [HttpGet("ikas/stock-locations")]
+    public async Task<ActionResult<ApiResponse<List<IkasStockLocationResponse>>>> GetIkasStockLocationsAsync(
+        [FromQuery] Guid companyId,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<List<IkasStockLocationResponse>>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _ikasService.GetStockLocationsAsync(companyId, cancellationToken);
+        return Ok(ApiResponse<List<IkasStockLocationResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// İkas varyant/depo stok sayılarını mutlak değer olarak günceller.
+    /// </summary>
+    [HttpPost("ikas/update-stocks")]
+    public async Task<ActionResult<ApiResponse<bool>>> UpdateIkasStocksAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] UpdateIkasStockRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<bool>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _ikasService.UpdateStocksAsync(companyId, request, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(result));
+    }
+
+    /// <summary>
+    /// İkas varyant fiyatlarını günceller.
+    /// </summary>
+    [HttpPost("ikas/update-variant-prices")]
+    public async Task<ActionResult<ApiResponse<bool>>> UpdateIkasVariantPricesAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] UpdateIkasVariantPricesRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<bool>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _ikasService.UpdateVariantPricesAsync(companyId, request, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(result));
+    }
+
+    /// <summary>
     /// Shopify siparişini orderId bazlı getirir.
     /// </summary>
     [HttpPost("shopify/order-by-order-id")]
@@ -95,6 +200,52 @@ public class ExtensionController : ControllerBase
             return NotFound(ApiResponse<ShopifyOrder?>.Fail("Sipariş bulunamadı.", 404));
 
         return Ok(ApiResponse<ShopifyOrder?>.Success(result));
+    }
+
+    /// <summary>
+    /// Shopify ürünlerini arama filtresi ve cursor sayfalama ile listeler.
+    /// </summary>
+    [HttpPost("shopify/products")]
+    public async Task<ActionResult<ApiResponse<ShopifyProductPage?>>> GetShopifyProductsAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string? search,
+        [FromQuery] int limit = 10,
+        [FromQuery] string? after = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<ShopifyProductPage?>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _shopifyService.GetProductsAsync(companyId, new ShopifyProductQuery(search, limit, after), cancellationToken);
+        if (result is null)
+            return StatusCode(502, ApiResponse<ShopifyProductPage?>.Fail("Shopify ürünleri alınamadı.", 502));
+
+        return Ok(ApiResponse<ShopifyProductPage?>.Success(result));
+    }
+
+    /// <summary>
+    /// Shopify varyantlarının lokasyon bazlı stok bilgisini barkod veya ürün kodu ile getirir.
+    /// </summary>
+    [HttpPost("shopify/stock")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<ShopifyStockResponse>?>>> GetShopifyStockAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] ShopifyStockQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<IReadOnlyList<ShopifyStockResponse>?>.Fail("CompanyId zorunludur.", 400));
+
+        if (!query.HasFilter)
+            return BadRequest(ApiResponse<IReadOnlyList<ShopifyStockResponse>?>.Fail("Barcode veya ProductCode zorunludur.", 400));
+
+        var result = await _shopifyService.GetStockAsync(companyId, query, cancellationToken);
+        if (result is null)
+            return StatusCode(502, ApiResponse<IReadOnlyList<ShopifyStockResponse>?>.Fail("Shopify stok bilgisi alınamadı.", 502));
+
+        if (result.Count == 0)
+            return NotFound(ApiResponse<IReadOnlyList<ShopifyStockResponse>?>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<IReadOnlyList<ShopifyStockResponse>?>.Success(result));
     }
 
     /// <summary>
@@ -142,6 +293,46 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// Ticimax ürün kartlarını varyasyonları (stok, fiyat) ile birlikte getirir.
+    /// </summary>
+    [HttpPost("ticimax/products")]
+    public async Task<ActionResult<ApiResponse<List<TicimaxProductResponse>>>> GetTicimaxProductsAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] TicimaxProductQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<List<TicimaxProductResponse>>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _ticimaxService.GetProductsAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<List<TicimaxProductResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// Ticimax ürün stoğunu barkod veya ürün koduna göre getirir.
+    /// </summary>
+    [HttpPost("ticimax/stocks")]
+    public async Task<ActionResult<ApiResponse<List<TicimaxProductStockResponse>>>> GetTicimaxStocksAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string? barcode,
+        [FromQuery] string? productCode,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<List<TicimaxProductStockResponse>>.Fail("CompanyId zorunludur.", 400));
+
+        var query = new TicimaxStockQuery(barcode, productCode);
+        if (!query.HasAnyFilter)
+            return BadRequest(ApiResponse<List<TicimaxProductStockResponse>>.Fail("Barcode veya ProductCode zorunludur.", 400));
+
+        var result = await _ticimaxService.GetStocksAsync(companyId, query, cancellationToken);
+        if (result.Count == 0)
+            return NotFound(ApiResponse<List<TicimaxProductStockResponse>>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<List<TicimaxProductStockResponse>>.Success(result));
+    }
+
+    /// <summary>
     /// Trendyol siparişini orderNumber bazlı getirir.
     /// </summary>
     [HttpPost("trendyol/order-by-order-number")]
@@ -180,6 +371,50 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// Trendyol ürün stok ve fiyat bilgisini barkod veya ürün kodu bazlı getirir.
+    /// </summary>
+    [HttpPost("trendyol/stocks")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolStocksAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string? barcode,
+        [FromQuery] string? productCode,
+        [FromQuery] int page = 0,
+        [FromQuery] int size = 50,
+        CancellationToken cancellationToken = default)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(barcode) && string.IsNullOrWhiteSpace(productCode))
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("Barcode veya ProductCode zorunludur.", 400));
+
+        var result = await _trendyolService.GetProductsInventoryAndPriceAsync(
+            companyId,
+            new TrendyolProductInventoryQuery(barcode, productCode, page, size),
+            cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// Trendyol ürün temel bilgisini barkod bazlı getirir.
+    /// </summary>
+    [HttpPost("trendyol/product-by-barcode")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolProductByBarcodeAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string barcode,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(barcode))
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("Barcode zorunludur.", 400));
+
+        var result = await _trendyolService.GetProductBaseByBarcodeAsync(companyId, barcode, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
     /// Hepsiburada siparişlerini sipariş numarası veya paket numarası bazlı getirir.
     /// </summary>
     [HttpPost("hepsiburada/orders")]
@@ -204,6 +439,100 @@ public class ExtensionController : ControllerBase
             return NotFound(ApiResponse<HepsiburadaOrderListResponse?>.Fail("Sipariş bulunamadı.", 404));
 
         return Ok(ApiResponse<HepsiburadaOrderListResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsiburada katalog ürünlerini barkod / satıcı SKU / Hepsiburada SKU filtresiyle listeler.
+    /// </summary>
+    [HttpPost("hepsiburada/products")]
+    public async Task<ActionResult<ApiResponse<HepsiburadaCatalogProductResponse?>>> GetHepsiburadaProductsAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] HepsiburadaProductQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<HepsiburadaCatalogProductResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _hepsiburadaService.GetProductsAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<HepsiburadaCatalogProductResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsiburada listing'lerini (stok, fiyat, satış durumu) SKU listeleriyle getirir.
+    /// </summary>
+    [HttpPost("hepsiburada/listings")]
+    public async Task<ActionResult<ApiResponse<HepsiburadaListingResponse?>>> GetHepsiburadaListingsAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] HepsiburadaListingQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<HepsiburadaListingResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _hepsiburadaService.GetListingsAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<HepsiburadaListingResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsiburada ürün stoğunu barkod veya ürün kodu (merchantSku / HB SKU) ile getirir.
+    /// </summary>
+    [HttpPost("hepsiburada/products/stock")]
+    public async Task<ActionResult<ApiResponse<HepsiburadaProductStockResponse>>> GetHepsiburadaProductStockAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string? barcode,
+        [FromQuery] string? productCode,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<HepsiburadaProductStockResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(barcode) && string.IsNullOrWhiteSpace(productCode))
+            return BadRequest(ApiResponse<HepsiburadaProductStockResponse>.Fail("Barcode veya ProductCode zorunludur.", 400));
+
+        var result = await _hepsiburadaService.GetProductStockAsync(
+            companyId,
+            new HepsiburadaProductStockQuery(barcode, productCode),
+            cancellationToken);
+
+        if (result.Items.Count == 0)
+            return NotFound(ApiResponse<HepsiburadaProductStockResponse>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<HepsiburadaProductStockResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsiburada'ya barkod veya merchantSku bazlı stok güncellemesi gönderir; dönen Id ile sonuç sorgulanır.
+    /// </summary>
+    [HttpPost("hepsiburada/products/stock-uploads")]
+    public async Task<ActionResult<ApiResponse<HepsiburadaUploadResponse?>>> UpdateHepsiburadaStockAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] HepsiburadaStockUpdateRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<HepsiburadaUploadResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _hepsiburadaService.UpdateStockAsync(companyId, request, cancellationToken);
+        return Ok(ApiResponse<HepsiburadaUploadResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsiburada stok güncellemesinin işlenme sonucunu getirir.
+    /// </summary>
+    [HttpPost("hepsiburada/products/stock-uploads/result")]
+    public async Task<ActionResult<ApiResponse<HepsiburadaUploadResultResponse?>>> GetHepsiburadaStockUploadResultAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string uploadId,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<HepsiburadaUploadResultResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(uploadId))
+            return BadRequest(ApiResponse<HepsiburadaUploadResultResponse?>.Fail("UploadId zorunludur.", 400));
+
+        var result = await _hepsiburadaService.GetStockUploadResultAsync(companyId, uploadId, cancellationToken);
+        return Ok(ApiResponse<HepsiburadaUploadResultResponse?>.Success(result));
     }
 
     /// <summary>
@@ -235,6 +564,84 @@ public class ExtensionController : ControllerBase
             return NotFound(ApiResponse<BoynerOrderResponse?>.Fail("Sipariş bulunamadı.", 404));
 
         return Ok(ApiResponse<BoynerOrderResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Boyner ürünlerini stok ve fiyat bilgileriyle filtre parametreleriyle listeler.
+    /// </summary>
+    [HttpPost("boyner/products")]
+    public async Task<ActionResult<ApiResponse<BoynerProductResponse?>>> GetBoynerProductsAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] BoynerProductQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<BoynerProductResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _boynerService.GetProductsAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<BoynerProductResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Boyner ürün stoğunu barkod veya ürün kodu ile getirir.
+    /// </summary>
+    [HttpPost("boyner/products/stock")]
+    public async Task<ActionResult<ApiResponse<BoynerProductStockResponse>>> GetBoynerProductStockAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string? barcode,
+        [FromQuery] string? productCode,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<BoynerProductStockResponse>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(barcode) && string.IsNullOrWhiteSpace(productCode))
+            return BadRequest(ApiResponse<BoynerProductStockResponse>.Fail("Barcode veya ProductCode zorunludur.", 400));
+
+        var result = await _boynerService.GetProductStockAsync(
+            companyId,
+            new BoynerProductStockQuery(barcode, productCode),
+            cancellationToken);
+
+        if (result.Items.Count == 0)
+            return NotFound(ApiResponse<BoynerProductStockResponse>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<BoynerProductStockResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Boyner'e barkod bazlı stok/fiyat güncellemesi gönderir; dönen batchRequestId ile sonuç sorgulanır.
+    /// </summary>
+    [HttpPost("boyner/products/price-and-inventory")]
+    public async Task<ActionResult<ApiResponse<BoynerBatchRequestResponse?>>> UpdateBoynerPriceAndInventoryAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] BoynerPriceAndInventoryRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<BoynerBatchRequestResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _boynerService.UpdatePriceAndInventoryAsync(companyId, request, cancellationToken);
+        return Ok(ApiResponse<BoynerBatchRequestResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Boyner stok/fiyat güncellemesinin batch sonucunu getirir.
+    /// </summary>
+    [HttpPost("boyner/products/batch-requests")]
+    public async Task<ActionResult<ApiResponse<BoynerBatchRequestResultResponse?>>> GetBoynerBatchRequestResultAsync(
+        [FromQuery] Guid companyId,
+        [FromQuery] string batchRequestId,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<BoynerBatchRequestResultResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(batchRequestId))
+            return BadRequest(ApiResponse<BoynerBatchRequestResultResponse?>.Fail("BatchRequestId zorunludur.", 400));
+
+        var result = await _boynerService.GetBatchRequestResultAsync(companyId, batchRequestId, cancellationToken);
+        return Ok(ApiResponse<BoynerBatchRequestResultResponse?>.Success(result));
     }
 
     /// <summary>
@@ -331,5 +738,54 @@ public class ExtensionController : ControllerBase
 
         var result = await _hepsijetCargoService.GetTrackingAsync(companyId, new HepsijetTrackingQuery(barcode), cancellationToken);
         return Ok(ApiResponse<HepsijetTrackingResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Nebim Integrator üzerinden tanımlı sorguyu (RunProc) parametreleriyle çalıştırır.
+    /// </summary>
+    [HttpPost("nebim/run-proc")]
+    public async Task<ActionResult<ApiResponse<JsonElement>>> RunNebimProcAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] NebimRunProcRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<JsonElement>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
+        return Ok(ApiResponse<JsonElement>.Success(ParseNebimResult(result)));
+    }
+
+    /// <summary>
+    /// Nebim Integrator post komutuna JSON modeli gönderir (sipariş, fatura vb.).
+    /// </summary>
+    [HttpPost("nebim/post")]
+    public async Task<ActionResult<ApiResponse<JsonElement>>> PostNebimAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] NebimPostRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<JsonElement>.Fail("CompanyId zorunludur.", 400));
+
+        if (string.IsNullOrWhiteSpace(request.OperationName))
+            return BadRequest(ApiResponse<JsonElement>.Fail("OperationName zorunludur.", 400));
+
+        var result = await _nebimIntegratorService.PostAsync(companyId, request.Content.GetRawText(), request.OperationName, cancellationToken);
+        return Ok(ApiResponse<JsonElement>.Success(ParseNebimResult(result)));
+    }
+
+    // Nebim ham JSON döner; string olarak sarılırsa yanıtta çift escape'li görünür.
+    private static JsonElement ParseNebimResult(string result)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(result);
+            return document.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return JsonSerializer.SerializeToElement(result);
+        }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Net.Http;
 using Application.Repositories;
 using Application.Services;
 using Application.Services.Settings;
@@ -27,7 +28,8 @@ namespace Persistance
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new ArgumentException("Connection string cannot be null or empty.", nameof(connectionString));
 
-            services.AddDbContext<AIMessageDbContext>(options =>
+            // Pooling: yüksek eşzamanlılıkta DbContext oluşturma maliyetini düşürür (context'in yalnızca options ctor'u vardır).
+            services.AddDbContextPool<AIMessageDbContext>(options =>
                 options.UseSqlServer(connectionString, sqlOptions =>
                 {
                     sqlOptions.CommandTimeout(300);
@@ -104,6 +106,18 @@ namespace Persistance
             services.AddScoped<IAiChatService, AiChatService>();
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();
             services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));
+
+            // AI chat yük yönetimi: eşzamanlılık limiti, konfigürasyon önbelleği ve LLM bağlantı havuzu
+            services.Configure<AiChatProcessingOptions>(configuration.GetSection(AiChatProcessingOptions.SectionName));
+            services.AddSingleton<IAiChatConcurrencyLimiter, AiChatConcurrencyLimiter>();
+            services.AddScoped<IAiChatContextService, AiChatContextService>();
+            services.AddHttpClient(OpenAiClientService.LlmHttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                {
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                    PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+                    EnableMultipleHttp2Connections = true
+                });
             services.Configure<LlmPlannerOptions>(configuration.GetSection("LlmPlanner"));
             services.Configure<NebimPlannerTrainingOptions>(configuration.GetSection("NebimPlannerTraining"));
             services.AddScoped<OpenAiPlannerClient>();
@@ -124,6 +138,7 @@ namespace Persistance
             // Nebim ERP
             services.AddScoped<Application.Repositories.IRepository<Domain.Entities.CompanyNebimConnection>, Persistance.Concretes.Repositories.Repository<Domain.Entities.CompanyNebimConnection>>();
             services.AddScoped<Application.Services.Nebim.INebimConnectionResolver, NebimConnectionResolver>();
+            services.AddScoped<Application.Services.Nebim.INebimIntegratorService, NebimIntegratorService>();
             services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
             services.AddScoped<INebimMissingToolRequestRepository, NebimMissingToolRequestRepository>();
             services.AddScoped<INebimCustomQueryExecutionLogRepository, NebimCustomQueryExecutionLogRepository>();

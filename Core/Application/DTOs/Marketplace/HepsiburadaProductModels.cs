@@ -1,0 +1,175 @@
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Application.DTOs.Marketplace;
+
+/// <summary>
+/// Hepsiburada katalog ürün listesi response modeli.
+/// </summary>
+public sealed class HepsiburadaCatalogProductResponse
+{
+    [JsonPropertyName("totalElements")]
+    public int? TotalElements { get; set; }
+
+    [JsonPropertyName("totalPages")]
+    public int? TotalPages { get; set; }
+
+    [JsonPropertyName("number")]
+    public int? Page { get; set; }
+
+    [JsonPropertyName("numberOfElements")]
+    public int? NumberOfElements { get; set; }
+
+    [JsonPropertyName("data")]
+    public List<HepsiburadaCatalogProduct> Data { get; set; } = [];
+}
+
+public sealed class HepsiburadaCatalogProduct
+{
+    [JsonPropertyName("merchantSku")]
+    public string? MerchantSku { get; set; }
+
+    [JsonPropertyName("barcode")]
+    public string? Barcode { get; set; }
+
+    [JsonPropertyName("hbSku")]
+    public string? HepsiburadaSku { get; set; }
+
+    [JsonPropertyName("variantGroupId")]
+    public string? VariantGroupId { get; set; }
+
+    [JsonPropertyName("productName")]
+    public string? ProductName { get; set; }
+
+    [JsonPropertyName("brand")]
+    public string? Brand { get; set; }
+
+    [JsonPropertyName("categoryId")]
+    public long? CategoryId { get; set; }
+
+    [JsonPropertyName("categoryName")]
+    public string? CategoryName { get; set; }
+
+    [JsonPropertyName("price")]
+    public decimal? Price { get; set; }
+
+    [JsonPropertyName("tax")]
+    public decimal? Tax { get; set; }
+
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("images")]
+    public List<string> Images { get; set; } = [];
+}
+
+/// <summary>
+/// Hepsiburada listing (satıştaki ürün) listesi response modeli.
+/// </summary>
+public sealed class HepsiburadaListingResponse
+{
+    [JsonPropertyName("totalCount")]
+    public int? TotalCount { get; set; }
+
+    [JsonPropertyName("offset")]
+    public int? Offset { get; set; }
+
+    [JsonPropertyName("limit")]
+    public int? Limit { get; set; }
+
+    [JsonPropertyName("listings")]
+    public List<HepsiburadaListing> Listings { get; set; } = [];
+}
+
+public sealed class HepsiburadaListing
+{
+    [JsonPropertyName("uniqueIdentifier")]
+    public string? UniqueIdentifier { get; set; }
+
+    [JsonPropertyName("hepsiburadaSku")]
+    public string? HepsiburadaSku { get; set; }
+
+    [JsonPropertyName("merchantSku")]
+    public string? MerchantSku { get; set; }
+
+    [JsonPropertyName("price")]
+    public decimal? Price { get; set; }
+
+    [JsonPropertyName("availableStock")]
+    public int? AvailableStock { get; set; }
+
+    [JsonPropertyName("dispatchTime")]
+    public int? DispatchTime { get; set; }
+
+    [JsonPropertyName("maximumPurchasableQuantity")]
+    public int? MaximumPurchasableQuantity { get; set; }
+
+    [JsonPropertyName("isSalable")]
+    public bool? IsSalable { get; set; }
+
+    [JsonPropertyName("isLocked")]
+    public bool? IsLocked { get; set; }
+
+    [JsonPropertyName("isSuspended")]
+    public bool? IsSuspended { get; set; }
+
+    [JsonPropertyName("isFrozen")]
+    public bool? IsFrozen { get; set; }
+}
+
+/// <summary>
+/// Asenkron stok güncellemesinin kuyruğa alındığını bildiren response; Id ile sonuç sorgulanır.
+/// </summary>
+public sealed class HepsiburadaUploadResponse
+{
+    [JsonPropertyName("id")]
+    public string? Id { get; set; }
+}
+
+/// <summary>
+/// Stok güncelleme sonucu. Hata detaylarının şeması dokümante edilmediği için ham olarak taşınır.
+/// </summary>
+public sealed class HepsiburadaUploadResultResponse
+{
+    [JsonPropertyName("id")]
+    public string? Id { get; set; }
+
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("createdAt")]
+    public string? CreatedAt { get; set; }
+
+    [JsonPropertyName("total")]
+    public int? Total { get; set; }
+
+    [JsonPropertyName("errors")]
+    public List<JsonElement> Errors { get; set; } = [];
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? AdditionalData { get; set; }
+}
+
+/// <summary>
+/// Barkod veya ürün kodu bazlı stok sorgu sonucu.
+/// </summary>
+public sealed record HepsiburadaProductStockResponse(
+    string? Barcode,
+    string? ProductCode,
+    int TotalQuantity,
+    IReadOnlyList<HepsiburadaProductStockItem> Items);
+
+/// <summary>
+/// Tek listing'in stok ve fiyat bilgisi; barkod ve ürün adı katalogdan zenginleştirilir.
+/// </summary>
+public sealed record HepsiburadaProductStockItem(
+    string? Barcode,
+    string? MerchantSku,
+    string? HepsiburadaSku,
+    string? ProductName,
+    int AvailableStock,
+    decimal? Price,
+    int? DispatchTime,
+    bool IsSalable,
+    bool IsLocked);

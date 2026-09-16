@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Marketplace;
 
 namespace Application.Services
 {
@@ -10,11 +12,22 @@ namespace Application.Services
     public interface IAiChatService
     {
         /// <summary>
-        /// Müşteri mesajını AI'a gönderir ve yanıt alır.
+        /// Müşteri mesajını AI'a gönderir ve yanıt alır (senkron akış).
+        /// Global eşzamanlılık limiti ve konuşma bazlı kilit uygulanır.
         /// </summary>
         /// <param name="request">Chat isteği</param>
+        /// <param name="cancellationToken">İptal token'ı</param>
         /// <returns>AI yanıtı</returns>
-        Task<AiChatResponse> SendMessageAsync(AiChatRequest request);
+        Task<AiChatResponse> SendMessageAsync(AiChatRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Kullanıcı mesajını kaydeder ve AI işlemesini arka plan kuyruğuna bırakır (asenkron akış).
+        /// Yanıt üretildiğinde IChatNotificationService üzerinden bildirilir.
+        /// </summary>
+        /// <param name="request">Chat isteği</param>
+        /// <param name="cancellationToken">İptal token'ı</param>
+        /// <returns>Kuyruğa alınan mesaj bilgisi</returns>
+        Task<AiChatEnqueueResponse> EnqueueMessageAsync(AiChatRequest request, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Ürün arama (AI function tool için).
@@ -26,6 +39,8 @@ namespace Application.Services
 
     /// <summary>
     /// AI Chat isteği.
+    /// UserMessageId dolu ise kullanıcı mesajı zaten kaydedilmiştir; servis yeni mesaj oluşturmaz,
+    /// yanıtlanmamış tüm kullanıcı mesajlarını geçmişten okuyarak tek turda işler.
     /// </summary>
     public record AiChatRequest(
         Guid ConversationId,
@@ -34,8 +49,23 @@ namespace Application.Services
         Guid? UserId = null,
         Guid? AssistantId = null,
         string? File = null,
-        string? FileType = null
-    );
+        string? FileType = null,
+        Guid? UserMessageId = null
+    )
+    {
+        /// <summary>
+        /// Kullanıcı mesajının daha önce kaydedilip kaydedilmediğini belirtir.
+        /// </summary>
+        public bool IsMessagePersisted => UserMessageId.HasValue;
+    }
+
+    /// <summary>
+    /// Kuyruğa alınan chat isteğinin özeti.
+    /// </summary>
+    public record AiChatEnqueueResponse(
+        Guid ConversationId,
+        Guid UserMessageId,
+        DateTime EnqueuedAt);
 
     /// <summary>
     /// AI Chat yanıtı.
@@ -59,7 +89,21 @@ namespace Application.Services
         string? ImageUrl = null,
         bool HasExcel = false,
         string? ExcelUrl = null
-    );
+    )
+    {
+        /// <summary>
+        /// Başarısız yanıt üretir. Token/maliyet alanları isteğe bağlıdır.
+        /// </summary>
+        public static AiChatResponse Failure(
+            string? error,
+            string? model = null,
+            int? inputTokens = null,
+            int? outputTokens = null,
+            int? totalTokens = null,
+            decimal? costUsd = null,
+            Guid? userMessageId = null)
+            => new(false, null, error, model, inputTokens, outputTokens, totalTokens, costUsd, userMessageId);
+    }
 
     /// <summary>
     /// Frontend'in render edeceği içerik bloğu.
@@ -70,7 +114,9 @@ namespace Application.Services
         int Order = 0,
         string? Text = null,
         AiChatTableData? Table = null,
-        List<AiChatImageData>? Images = null);
+        List<AiChatImageData>? Images = null,
+        List<MarketplaceOrderCard>? Orders = null,
+        List<CargoTrackingCard>? Cargos = null);
 
     /// <summary>
     /// Tablo gösterim verisi.

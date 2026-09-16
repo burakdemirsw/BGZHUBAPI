@@ -64,7 +64,7 @@ public class ChatHistoryService : IChatHistoryService
                 m.Id,
                 m.CreatedDate,
                 ChatHistoryItemType.Message,
-                m.CreatedUserId.HasValue ? nameof(AiMessageSource.assistant) : nameof(AiMessageSource.user),
+                ResolveMessageSource(m),
                 m.MessageContent,
                 m.File,
                 m.FileType,
@@ -98,5 +98,17 @@ public class ChatHistoryService : IChatHistoryService
             .ToList();
 
         return history;
+    }
+
+    /// <summary>
+    /// AI yanıtları CreatedUserId olmadan (arka plan işleme) kaydedilebildiği için
+    /// Source alanı öncelikli, CreatedUserId (insan temsilci yanıtı) ikincil ölçüttür.
+    /// </summary>
+    private static string ResolveMessageSource(Domain.Entities.Message message)
+    {
+        var isAssistant = string.Equals(message.Source, nameof(AiMessageSource.assistant), StringComparison.OrdinalIgnoreCase)
+            || message.CreatedUserId.HasValue;
+
+        return isAssistant ? nameof(AiMessageSource.assistant) : nameof(AiMessageSource.user);
     }
 }

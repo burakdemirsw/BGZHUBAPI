@@ -5,38 +5,55 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Application.DTOs.Nebim;
 using Application.Repositories;
 using Application.Services;
 using Application.Services.Nebim;
 using Domain.Entities;
+using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 
 namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 
 /// <summary>
 /// Veritabanındaki Nebim query kayıtlarından tool listesi üretir ve tool çalıştırır.
+/// Query kataloğu şirket bazında kısa süreli önbelleklenir; her mesajda tüm tanımlar tekrar yüklenmez.
 /// </summary>
 public sealed class NebimToolRouter : INebimToolRouter
 {
     private const int MaxCandidateToolCount = 20;
     private const int MaxSchemaDescriptionLength = 600;
+    private const string ReadModelRouteType = "read_model";
+    private const string IntegratorRouteType = "integrator";
+    private const string QueryCacheKeyPrefix = "nebim:queries:";
 
     private readonly INebimQueryRepository _nebimQueryRepository;
     private readonly INebimQueryExecutionLogRepository _nebimQueryExecutionLogRepository;
     private readonly INebimQueryService _nebimQueryService;
     private readonly INebimReadModelService _nebimReadModelService;
+    private readonly INebimIntegratorService _nebimIntegratorService;
+    private readonly IMemoryCache _cache;
+    private readonly TimeSpan _cacheDuration;
 
     public NebimToolRouter(
         INebimQueryRepository nebimQueryRepository,
         INebimQueryExecutionLogRepository nebimQueryExecutionLogRepository,
         INebimQueryService nebimQueryService,
-        INebimReadModelService nebimReadModelService)
+        INebimReadModelService nebimReadModelService,
+        INebimIntegratorService nebimIntegratorService,
+        IMemoryCache cache,
+        IOptions<AiChatProcessingOptions> options)
     {
         _nebimQueryRepository = nebimQueryRepository;
         _nebimQueryExecutionLogRepository = nebimQueryExecutionLogRepository;
         _nebimQueryService = nebimQueryService;
         _nebimReadModelService = nebimReadModelService;
+        _nebimIntegratorService = nebimIntegratorService;
+        _cache = cache;
+        _cacheDuration = TimeSpan.FromSeconds(Math.Max(1, options.Value.ConfigCacheSeconds));
     }
 
     public async Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, string? userRequest, CancellationToken cancellationToken = default)
@@ -76,20 +93,20 @@ public sealed class NebimToolRouter : INebimToolRouter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
 
-        var query = await _nebimQueryRepository
-            .GetWhere(q => q.IsActive && q.ToolName == toolName && (q.CompanyId == null || q.CompanyId == companyId), tracking: false)
-            .Include(q => q.Parameters)
-            .OrderByDescending(q => q.CompanyId == companyId)
-            .ThenByDescending(q => q.CreatedDate)
-            .FirstOrDefaultAsync(cancellationToken)
+        var queries = await LoadActiveQueriesAsync(companyId, cancellationToken);
+        var query = DeduplicateQueries(queries, companyId)
+            .FirstOrDefault(q => string.Equals(q.ToolName, toolName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Active Nebim query not found for tool: {toolName}");
 
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            var responseJson = query.RouteType.Equals("read_model", StringComparison.OrdinalIgnoreCase)
-                ? await _nebimReadModelService.ExecuteAsync(query, argumentsJson, cancellationToken)
-                : (await ExecuteLiveQueryAsync(companyId, query, argumentsJson, cancellationToken)).ResponseJson;
+            var responseJson = query.RouteType.ToLowerInvariant() switch
+            {
+                ReadModelRouteType => await _nebimReadModelService.ExecuteAsync(query, argumentsJson, cancellationToken),
+                IntegratorRouteType => await ExecuteIntegratorQueryAsync(companyId, query, argumentsJson, cancellationToken),
+                _ => (await ExecuteLiveQueryAsync(companyId, query, argumentsJson, cancellationToken)).ResponseJson
+            };
 
             var rowCount = TryResolveRowCount(responseJson);
             stopwatch.Stop();
@@ -110,6 +127,48 @@ public sealed class NebimToolRouter : INebimToolRouter
     {
         using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
         return await _nebimQueryService.ExecuteQueryAsync(companyId, query, document.RootElement, cancellationToken);
+    }
+
+    /// <summary>
+    /// ProcedureName alanını Nebim'de tanımlı ProcName olarak kullanıp Integrator RunProc ile çalıştırır.
+    /// </summary>
+    private async Task<string> ExecuteIntegratorQueryAsync(Guid companyId, NebimQuery query, string argumentsJson, CancellationToken cancellationToken)
+    {
+        using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
+        var arguments = document.RootElement;
+
+        var parameters = new List<NebimProcParameter>();
+        foreach (var parameter in query.Parameters.OrderBy(p => p.SortOrder))
+        {
+            var value = TryGetArgumentValue(arguments, parameter.JsonName)
+                ?? (string.IsNullOrWhiteSpace(parameter.DefaultValue) ? null : parameter.DefaultValue);
+
+            if (value is null && parameter.IsRequired)
+                throw new ArgumentException($"Missing required parameter: {parameter.JsonName}", parameter.JsonName);
+
+            parameters.Add(new NebimProcParameter(parameter.ParameterName.TrimStart('@'), value ?? string.Empty));
+        }
+
+        if (string.IsNullOrWhiteSpace(query.ProcedureName))
+            throw AppErrors.NebimProcNameRequired;
+
+        var request = new NebimRunProcRequest(query.ProcedureName.Trim(), parameters);
+        return await _nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
+    }
+
+    private static string? TryGetArgumentValue(JsonElement arguments, string jsonName)
+    {
+        if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty(jsonName, out var property))
+            return null;
+
+        return property.ValueKind switch
+        {
+            JsonValueKind.String => property.GetString(),
+            JsonValueKind.Null or JsonValueKind.Undefined => null,
+            JsonValueKind.True => "1",
+            JsonValueKind.False => "0",
+            _ => property.GetRawText()
+        };
     }
 
     private async Task LogExecutionAsync(
@@ -194,15 +253,25 @@ public sealed class NebimToolRouter : INebimToolRouter
         };
     }
 
+    /// <summary>
+    /// Şirketin aktif query kataloğunu döner. Sonuç salt okunur kullanılır ve önbelleklenir.
+    /// </summary>
     private async Task<List<NebimQuery>> LoadActiveQueriesAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        return await _nebimQueryRepository
+        var cacheKey = QueryCacheKeyPrefix + companyId;
+        if (_cache.TryGetValue(cacheKey, out List<NebimQuery>? cached) && cached is not null)
+            return cached;
+
+        var queries = await _nebimQueryRepository
             .GetWhere(q => q.IsActive && (q.CompanyId == null || q.CompanyId == companyId), tracking: false)
             .Include(q => q.CategoryMappings)
                 .ThenInclude(x => x.NebimQueryCategory)
             .Include(q => q.Parameters)
             .OrderBy(q => q.ToolName)
             .ToListAsync(cancellationToken);
+
+        _cache.Set(cacheKey, queries, _cacheDuration);
+        return queries;
     }
 
     private static NebimToolSelectionResponse BuildToolSelectionResponse(List<NebimQuery> queries, Guid companyId, string? userRequest)

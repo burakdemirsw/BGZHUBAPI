@@ -10,7 +10,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
+using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
+using Persistance.Concretes.Services.Marketplace.GraphQl;
 
 namespace Persistance.Concretes.Services.Marketplace;
 
@@ -29,29 +31,21 @@ public class IkasService(
         Converters = { new JsonStringEnumConverter() }
     };
 
+    // Eşik (MaxStockCount) taramasında API'ye yük bindirmemek için en fazla 10 × 200 kayıt okunur.
+    private const int MaxStockScanPages = 10;
+
+    // Tek istekte aranabilecek kod sayısı; her kod hem barkod hem SKU olarak sorgulanır.
+    private const int MaxStockCodeCount = 50;
+
+    // listProduct sayfa başına en fazla 200 ürün döndürür.
+    private const int MaxProductPageLimit = 200;
+
+    // Bir kod çok sayıda ürüne bağlı olabildiği için kod aramasında en fazla 10 × 200 ürün okunur.
+    private const int MaxProductScanPages = 10;
+
     private readonly SemaphoreSlim _accessTokenLock = new(1, 1);
     private string _cachedAccessToken = string.Empty;
     private DateTime _cachedAccessTokenExpiresAtUtc = DateTime.MinValue;
-
-    private const string AddressFieldsFragment = """
-        id
-        addressLine1
-        addressLine2
-        city { id code name }
-        company
-        country { id code iso2 iso3 name }
-        district { id code name }
-        firstName
-        identityNumber
-        isDefault
-        lastName
-        phone
-        postalCode
-        region { id name }
-        state { id code name }
-        taxNumber
-        taxOffice
-    """;
 
     /// <summary>
     /// İkas üzerinde order number ile tekil siparişi getirir.
@@ -70,9 +64,9 @@ public class IkasService(
         try
         {
             var query = SanitizeQuery(new IkasOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, Limit: 1));
-            var graphQlQuery = BuildGraphQlQuery(query);
+            var graphQlQuery = IkasGraphQlQueries.BuildListOrderQuery(query);
 
-            var responseData = await RunGraphQlQueryAsync<IkasOrderResponse>(companyId, graphQlQuery, cancellationToken);
+            var responseData = await RunGraphQlQueryAsync<IkasOrderResponse>(companyId, graphQlQuery, cancellationToken: cancellationToken);
             var orders = responseData?.Data?.ListOrder?.Data;
 
             return orders is { Count: > 0 } ? [orders[0]] : [];
@@ -91,16 +85,443 @@ public class IkasService(
         }
     }
 
+    // ══════════════════════════════════════════════════════════════
+    // Ürün & Stok
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Ürünleri listProduct ile arar; varyant değer adları ve depo adları çözülerek döner.
+    /// </summary>
+    public Task<List<IkasProductDetailResponse>> GetProductsAsync(Guid companyId, IkasProductQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        return ExecuteWithLogContextAsync(companyId, "ikas_get_products", async () =>
+        {
+            var filter = new IkasProductFilter(
+                Ids: ToSingleItemList(query.ProductId),
+                Skus: ToSingleItemList(query.Sku),
+                Barcodes: ToSingleItemList(query.Barcode),
+                Search: string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim());
+
+            var limit = Math.Clamp(query.Limit <= 0 ? 20 : query.Limit, 1, MaxProductPageLimit);
+            var page = await ListProductsAsync(companyId, filter, NormalizePage(query.Page), limit, cancellationToken);
+            var variantTypes = await GetVariantTypesAsync(companyId, page.Products, cancellationToken);
+
+            return page.Products.Select(p => MapToProductResponse(p, variantTypes, page.LocationNames)).ToList();
+        });
+    }
+
+    /// <summary>
+    /// Barkod veya ürün kodu (SKU) ile varyant stoklarını getirir. Kullanıcı kodun hangi alana ait olduğunu
+    /// genelde bilmediği için her kod hem barkod hem SKU olarak aranır.
+    /// Kod verilmeyip MaxStockCount verilirse kritik stok taraması yapılır.
+    /// </summary>
+    public Task<List<IkasVariantStockResponse>> GetStocksAsync(Guid companyId, IkasStockQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var codes = (query.Codes ?? [])
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxStockCodeCount)
+            .ToList();
+
+        if (codes.Count == 0 && !query.MaxStockCount.HasValue)
+            throw AppErrors.IkasStockFilterRequired;
+
+        return ExecuteWithLogContextAsync(companyId, "ikas_get_stocks", async () =>
+        {
+            var limit = Math.Clamp(query.Limit <= 0 ? 50 : query.Limit, 1, 200);
+            var variantStocks = codes.Count > 0
+                ? await GetVariantStocksByCodesAsync(companyId, codes, cancellationToken)
+                : await GetLowStockCandidatesAsync(companyId, query, limit, cancellationToken);
+
+            return variantStocks
+                .Select(v => FilterByStockLocation(v, query.StockLocationId))
+                .Where(v => !query.MaxStockCount.HasValue || v.TotalStock <= query.MaxStockCount.Value)
+                .Take(limit)
+                .ToList();
+        });
+    }
+
+    /// <summary>
+    /// Mağazanın stok lokasyonlarını getirir.
+    /// </summary>
+    public Task<List<IkasStockLocationResponse>> GetStockLocationsAsync(Guid companyId, CancellationToken cancellationToken = default)
+        => ExecuteWithLogContextAsync(companyId, "ikas_get_stock_locations", async () =>
+        {
+            var response = await RunGraphQlQueryAsync<IkasGraphQlResponse<IkasStockLocationData>>(
+                companyId, IkasGraphQlQueries.ListStockLocationsQuery, cancellationToken: cancellationToken);
+
+            return response?.Data?.ListStockLocation?
+                .Where(l => l.Deleted != true)
+                .Select(l => new IkasStockLocationResponse(l.Id, l.Name, l.Type))
+                .ToList() ?? [];
+        });
+
+    /// <summary>
+    /// Stok sayılarını mutlak değer olarak yazar.
+    /// </summary>
+    public Task<bool> UpdateStocksAsync(Guid companyId, UpdateIkasStockRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Items is not { Count: > 0 })
+            throw AppErrors.IkasUpdateItemsRequired;
+        if (request.Items.Any(i => string.IsNullOrWhiteSpace(i.ProductId) || string.IsNullOrWhiteSpace(i.VariantId)))
+            throw AppErrors.IkasProductVariantIdRequired;
+        if (request.Items.Any(i => string.IsNullOrWhiteSpace(i.StockLocationId)))
+            throw AppErrors.IkasStockLocationIdRequired;
+        if (request.Items.Any(i => i.StockCount < 0))
+            throw AppErrors.IkasNegativeValueNotAllowed;
+
+        return ExecuteWithLogContextAsync(companyId, "ikas_update_stocks", async () =>
+        {
+            var input = new
+            {
+                productStockLocationInputs = request.Items.Select(i => new
+                {
+                    productId = i.ProductId.Trim(),
+                    variantId = i.VariantId.Trim(),
+                    stockLocationId = i.StockLocationId.Trim(),
+                    stockCount = i.StockCount
+                })
+            };
+
+            var response = await RunGraphQlQueryAsync<IkasGraphQlResponse<IkasSaveStocksData>>(
+                companyId, IkasGraphQlQueries.SaveStocksMutation, new { input }, cancellationToken);
+
+            return response?.Data?.SaveProductStockLocations == true;
+        });
+    }
+
+    /// <summary>
+    /// Varyant fiyatlarını günceller.
+    /// </summary>
+    public Task<bool> UpdateVariantPricesAsync(Guid companyId, UpdateIkasVariantPricesRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Items is not { Count: > 0 })
+            throw AppErrors.IkasUpdateItemsRequired;
+        if (request.Items.Any(i => string.IsNullOrWhiteSpace(i.ProductId) || string.IsNullOrWhiteSpace(i.VariantId)))
+            throw AppErrors.IkasProductVariantIdRequired;
+        if (request.Items.Any(i => i.SellPrice < 0 || i.DiscountPrice < 0 || i.BuyPrice < 0))
+            throw AppErrors.IkasNegativeValueNotAllowed;
+
+        return ExecuteWithLogContextAsync(companyId, "ikas_update_variant_prices", async () =>
+        {
+            var priceListId = string.IsNullOrWhiteSpace(request.PriceListId) ? null : request.PriceListId.Trim();
+            var input = new
+            {
+                priceListId,
+                variantPriceInputs = request.Items.Select(i => new
+                {
+                    productId = i.ProductId.Trim(),
+                    variantId = i.VariantId.Trim(),
+                    price = new
+                    {
+                        sellPrice = i.SellPrice,
+                        discountPrice = i.DiscountPrice,
+                        buyPrice = i.BuyPrice,
+                        currency = string.IsNullOrWhiteSpace(i.Currency) ? null : i.Currency.Trim(),
+                        priceListId
+                    }
+                })
+            };
+
+            var response = await RunGraphQlQueryAsync<IkasGraphQlResponse<IkasSaveVariantPricesData>>(
+                companyId, IkasGraphQlQueries.SaveVariantPricesMutation, new { input }, cancellationToken);
+
+            return response?.Data?.SaveVariantPrices == true;
+        });
+    }
+
+    private async Task<List<IkasVariantStockResponse>> GetVariantStocksByCodesAsync(Guid companyId, List<string> codes, CancellationToken cancellationToken)
+    {
+        // listProduct'ta sku ve barcodeList filtreleri birlikte verilirse ikisi birden eşleşmek zorunda kalır; ayrı sorgulanır.
+        var byBarcode = await ListAllProductsAsync(companyId, new IkasProductFilter(Barcodes: codes), cancellationToken);
+        var bySku = await ListAllProductsAsync(companyId, new IkasProductFilter(Skus: codes), cancellationToken);
+
+        var products = byBarcode.Products.Concat(bySku.Products).DistinctBy(p => p.Id).ToList();
+        var locationNames = byBarcode.LocationNames.Count > 0 ? byBarcode.LocationNames : bySku.LocationNames;
+        var variantTypes = await GetVariantTypesAsync(companyId, products, cancellationToken);
+        var codeSet = codes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // Arama ürünün tüm varyantlarını döndürür; yalnızca kodu eşleşen varyantlar tutulur.
+        return products
+            .SelectMany(p => MapToVariantStocks(p, variantTypes, locationNames))
+            .Where(v => (v.Sku is not null && codeSet.Contains(v.Sku)) || v.Barcodes.Any(codeSet.Contains))
+            .ToList();
+    }
+
+    /// <summary>
+    /// API stok adedine göre filtre sunmadığı için depo kayıtları sayfa sayfa taranır; eşiğin altındaki
+    /// kayıtların varyantları ürün aramasıyla zenginleştirilir. Hiç stok kaydı olmayan varyantlar bu taramada görünmez.
+    /// </summary>
+    private async Task<List<IkasVariantStockResponse>> GetLowStockCandidatesAsync(Guid companyId, IkasStockQuery query, int limit, CancellationToken cancellationToken)
+    {
+        var candidateVariantIds = new List<string>();
+        var candidateProductIds = new HashSet<string>();
+
+        for (var page = 1; page <= MaxStockScanPages && candidateVariantIds.Count < limit; page++)
+        {
+            var variables = new
+            {
+                stockLocationId = string.IsNullOrWhiteSpace(query.StockLocationId) ? null : new { eq = query.StockLocationId.Trim() },
+                pagination = new { page, limit = 200 }
+            };
+
+            var response = await RunGraphQlQueryAsync<IkasGraphQlResponse<IkasStockListData>>(
+                companyId, IkasGraphQlQueries.ListStocksQuery, variables, cancellationToken);
+
+            var pageData = response?.Data?.ListProductStockLocation;
+            foreach (var stock in pageData?.Data ?? [])
+            {
+                if (stock.Deleted == true || stock.StockCount > query.MaxStockCount!.Value || candidateVariantIds.Contains(stock.VariantId))
+                    continue;
+
+                candidateVariantIds.Add(stock.VariantId);
+                candidateProductIds.Add(stock.ProductId);
+            }
+
+            if (pageData?.HasNext != true)
+                break;
+        }
+
+        var variantIdSet = candidateVariantIds.ToHashSet();
+        var products = new List<IkasListProduct>();
+        var locationNames = new Dictionary<string, string>();
+
+        // Her parça en fazla bir sayfa limiti kadar ID içerdiği için tek sayfa yeterlidir.
+        foreach (var productIdChunk in candidateProductIds.Chunk(MaxProductPageLimit))
+        {
+            var page = await ListProductsAsync(companyId, new IkasProductFilter(Ids: productIdChunk), 1, MaxProductPageLimit, cancellationToken);
+            products.AddRange(page.Products);
+            locationNames = page.LocationNames;
+        }
+
+        var variantTypes = await GetVariantTypesAsync(companyId, products, cancellationToken);
+
+        return products
+            .SelectMany(p => MapToVariantStocks(p, variantTypes, locationNames))
+            .Where(v => variantIdSet.Contains(v.VariantId))
+            .OrderBy(v => candidateVariantIds.IndexOf(v.VariantId))
+            .ToList();
+    }
+
+    private async Task<IkasProductListPage> ListProductsAsync(
+        Guid companyId, IkasProductFilter filter, int page, int limit, CancellationToken cancellationToken)
+    {
+        var variables = new
+        {
+            id = ToInFilter(filter.Ids),
+            sku = ToInFilter(filter.Skus),
+            barcodeList = ToInFilter(filter.Barcodes),
+            search = filter.Search,
+            pagination = new { page, limit }
+        };
+
+        var response = await RunGraphQlQueryAsync<IkasGraphQlResponse<IkasProductListData>>(
+            companyId, IkasGraphQlQueries.ListProductsQuery, variables, cancellationToken);
+
+        var products = response?.Data?.ListProduct?.Data?
+            .Where(p => p.Deleted != true)
+            .ToList() ?? [];
+
+        return new IkasProductListPage(products, response?.Data?.ListProduct?.HasNext == true, ToLocationNameMap(response?.Data?.ListStockLocation));
+    }
+
+    private async Task<(List<IkasListProduct> Products, Dictionary<string, string> LocationNames)> ListAllProductsAsync(
+        Guid companyId, IkasProductFilter filter, CancellationToken cancellationToken)
+    {
+        var products = new List<IkasListProduct>();
+        var locationNames = new Dictionary<string, string>();
+
+        for (var page = 1; page <= MaxProductScanPages; page++)
+        {
+            var result = await ListProductsAsync(companyId, filter, page, MaxProductPageLimit, cancellationToken);
+            products.AddRange(result.Products);
+            locationNames = result.LocationNames;
+
+            if (!result.HasNext)
+                break;
+        }
+
+        return (products, locationNames);
+    }
+
+    /// <summary>
+    /// Ürünlerde geçen varyant tiplerini (Beden, Renk vb.) değerleriyle birlikte tek istekte çözer.
+    /// </summary>
+    private async Task<Dictionary<string, IkasVariantTypeItem>> GetVariantTypesAsync(
+        Guid companyId, IEnumerable<IkasListProduct> products, CancellationToken cancellationToken)
+    {
+        var variantTypeIds = products
+            .SelectMany(p => p.ProductVariantTypes ?? [])
+            .Select(t => t.VariantTypeId)
+            .Distinct()
+            .ToList();
+
+        if (variantTypeIds.Count == 0)
+            return [];
+
+        var response = await RunGraphQlQueryAsync<IkasGraphQlResponse<IkasVariantTypeData>>(
+            companyId, IkasGraphQlQueries.ListVariantTypesQuery, new { id = ToInFilter(variantTypeIds) }, cancellationToken);
+
+        return (response?.Data?.ListVariantType ?? [])
+            .GroupBy(t => t.Id)
+            .ToDictionary(g => g.Key, g => g.First());
+    }
+
+    private static object? ToInFilter(IReadOnlyCollection<string>? values)
+        => values is { Count: > 0 } ? new { @in = values } : null;
+
+    private static List<string>? ToSingleItemList(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : [value.Trim()];
+
+    private static IEnumerable<IkasVariantStockResponse> MapToVariantStocks(
+        IkasListProduct product,
+        Dictionary<string, IkasVariantTypeItem> variantTypes,
+        Dictionary<string, string> locationNames)
+    {
+        var productResponse = MapToProductResponse(product, variantTypes, locationNames);
+
+        return productResponse.Variants.Select(v => new IkasVariantStockResponse(
+            ProductId: productResponse.Id,
+            ProductName: productResponse.Name,
+            VariantId: v.Id,
+            Sku: v.Sku,
+            Barcodes: v.Barcodes,
+            VariantName: ToVariantName(v.VariantValues),
+            IsActive: v.IsActive,
+            SellIfOutOfStock: v.SellIfOutOfStock,
+            TotalStock: v.TotalStock,
+            Stocks: v.Stocks));
+    }
+
+    private static IkasVariantStockResponse FilterByStockLocation(IkasVariantStockResponse variant, string? stockLocationId)
+    {
+        if (string.IsNullOrWhiteSpace(stockLocationId))
+            return variant;
+
+        var stocks = variant.Stocks.Where(s => s.StockLocationId == stockLocationId.Trim()).ToList();
+        return variant with { Stocks = stocks, TotalStock = stocks.Sum(s => s.StockCount) };
+    }
+
+    private static string? ToVariantName(List<IkasVariantValueResponse> values)
+    {
+        var parts = values
+            .Where(v => !string.IsNullOrWhiteSpace(v.Value))
+            .Select(v => string.IsNullOrWhiteSpace(v.Name) ? v.Value! : $"{v.Name}: {v.Value}")
+            .ToList();
+
+        return parts.Count == 0 ? null : string.Join(" / ", parts);
+    }
+
+    /// <summary>
+    /// Tool dışından (controller) çağrıldığında da extension request log bağlamının kurulmasını sağlar.
+    /// </summary>
+    private async Task<T> ExecuteWithLogContextAsync<T>(Guid companyId, string operationName, Func<Task<T>> action)
+    {
+        var isLocalContext = contextAccessor.Current == null;
+        if (isLocalContext)
+            contextAccessor.Set(companyId, ProviderCode, operationName);
+
+        try
+        {
+            return await action();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "İkas işlemi başarısız. CompanyId={CompanyId}, Operation={Operation}", companyId, operationName);
+            throw;
+        }
+        finally
+        {
+            if (isLocalContext)
+                contextAccessor.Clear();
+        }
+    }
+
+    private static IkasProductDetailResponse MapToProductResponse(
+        IkasListProduct product,
+        Dictionary<string, IkasVariantTypeItem> variantTypes,
+        Dictionary<string, string> locationNames)
+    {
+        var variants = product.Variants?
+            .Where(v => v.Deleted != true)
+            .Select(v => MapToVariantResponse(v, variantTypes, locationNames))
+            .ToList() ?? [];
+
+        return new IkasProductDetailResponse(
+            Id: product.Id,
+            Name: product.Name,
+            Type: product.Type,
+            Brand: product.Brand?.Name,
+            Categories: product.Categories?.Select(c => c.Name).ToList() ?? [],
+            Tags: product.Tags?.Select(t => t.Name).ToList() ?? [],
+            TotalStock: variants.Sum(v => v.TotalStock),
+            Variants: variants);
+    }
+
+    private static IkasVariantResponse MapToVariantResponse(
+        IkasListVariant variant,
+        Dictionary<string, IkasVariantTypeItem> variantTypes,
+        Dictionary<string, string> locationNames)
+    {
+        // Fiyat listesi belirtilmemiş kayıt mağazanın varsayılan fiyatıdır.
+        var price = variant.Prices?.FirstOrDefault(p => string.IsNullOrEmpty(p.PriceListId)) ?? variant.Prices?.FirstOrDefault();
+
+        var stocks = variant.Stocks?
+            .Select(s => new IkasStockResponse(s.StockLocationId, locationNames.GetValueOrDefault(s.StockLocationId), s.StockCount))
+            .ToList() ?? [];
+
+        // Varyant yalnızca değer ID'lerini taşır; adlar varyant tipi tanımından çözülür.
+        var variantValues = variant.VariantValueIds?
+            .Select(vv =>
+            {
+                var type = variantTypes.GetValueOrDefault(vv.VariantTypeId);
+                var value = type?.Values?.FirstOrDefault(x => x.Id == vv.VariantValueId);
+                return new IkasVariantValueResponse(type?.Name, value?.Name);
+            })
+            .ToList() ?? [];
+
+        return new IkasVariantResponse(
+            Id: variant.Id,
+            Sku: variant.Sku,
+            Barcodes: variant.BarcodeList ?? [],
+            IsActive: variant.IsActive ?? false,
+            SellIfOutOfStock: variant.SellIfOutOfStock ?? false,
+            SellPrice: price?.SellPrice,
+            DiscountPrice: price?.DiscountPrice,
+            BuyPrice: price?.BuyPrice,
+            Currency: price?.CurrencyCode ?? price?.Currency,
+            TotalStock: stocks.Sum(s => s.StockCount),
+            VariantValues: variantValues,
+            Stocks: stocks,
+            ImageIds: variant.Images?.OrderBy(i => i.Order).Select(i => i.ImageId).ToList() ?? []);
+    }
+
+    private static Dictionary<string, string> ToLocationNameMap(List<IkasStockLocationItem>? locations)
+        => (locations ?? [])
+            .GroupBy(l => l.Id)
+            .ToDictionary(g => g.Key, g => g.First().Name);
+
+    private static int NormalizePage(int page) => page <= 0 ? 1 : page;
+
     /// <summary>
     /// Merkezi GraphQL çalıştırma metodu.
     /// </summary>
-    private async Task<T?> RunGraphQlQueryAsync<T>(Guid companyId, string graphQlQuery, CancellationToken cancellationToken)
+    private async Task<T?> RunGraphQlQueryAsync<T>(Guid companyId, string graphQlQuery, object? variables = null, CancellationToken cancellationToken = default)
     {
         var settings = await ResolveConnectionSettingsAsync(companyId, cancellationToken);
         var accessToken = await GetAccessTokenAsync(settings.StoreName, settings.ApiKey, settings.ApiSecret, cancellationToken);
 
         using var client = CreateGraphQlClient(settings.ApiVersion, accessToken);
-        using var request = CreateGraphQlRequest(graphQlQuery);
+        using var request = CreateGraphQlRequest(graphQlQuery, variables);
 
         using var response = await client.SendAsync(request, cancellationToken);
         var content = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -183,10 +604,10 @@ public class IkasService(
     private bool IsTokenValid() =>
         !string.IsNullOrWhiteSpace(_cachedAccessToken) && DateTime.UtcNow < _cachedAccessTokenExpiresAtUtc;
 
-    private static HttpRequestMessage CreateGraphQlRequest(string graphQlQuery) =>
+    private static HttpRequestMessage CreateGraphQlRequest(string graphQlQuery, object? variables) =>
         new(HttpMethod.Post, string.Empty)
         {
-            Content = new StringContent(JsonSerializer.Serialize(new { query = graphQlQuery }), Encoding.UTF8, "application/json")
+            Content = new StringContent(JsonSerializer.Serialize(new { query = graphQlQuery, variables }), Encoding.UTF8, "application/json")
         };
 
     private HttpClient CreateGraphQlClient(string apiVersion, string accessToken)
@@ -209,171 +630,6 @@ public class IkasService(
             CustomerEmail = query.CustomerEmail?.Trim()
         };
 
-    private static string BuildGraphQlQuery(IkasOrderQuery query)
-    {
-        var orderNumberFilter = string.IsNullOrWhiteSpace(query.OrderNumber) ? string.Empty : $"orderNumber: {{ in: [\"{EscapeGraphQlString(query.OrderNumber)}\"] }}";
-        var customerEmailFilter = string.IsNullOrWhiteSpace(query.CustomerEmail) ? string.Empty : $"customerEmail: {{ in: [\"{EscapeGraphQlString(query.CustomerEmail)}\"] }}";
-        var orderedAtFilter = BuildOrderedAtFilter(query.StartDate, query.EndDate);
-        var packageStatusFilter = BuildEnumInFilter("orderPackageStatus", query.OrderPackageStatuses);
-        var paymentStatusFilter = BuildEnumInFilter("orderPaymentStatus", query.OrderPaymentStatuses);
-
-        return $$"""
-query {
-  listOrder(
-    {{orderNumberFilter}}
-    {{customerEmailFilter}}
-    {{orderedAtFilter}}
-    {{packageStatusFilter}}
-    {{paymentStatusFilter}}
-    pagination: {
-      page: {{query.Page}}
-      limit: {{query.Limit}}
-    }
-    sort: "-orderedAt"
-  ) {
-    hasNext
-    page
-    limit
-    count
-    data {
-      id
-      orderNumber
-      status
-      cancelReason
-      cancelledAt
-      createdAt
-      orderedAt
-      dueDate
-      currencyCode
-      customerId
-      customerOrderCount
-      orderPackageStatus
-      orderPaymentStatus
-      totalFinalPrice
-      totalPrice
-      salesChannel {
-        id
-        name
-        type
-      }
-      shippingMethod
-      note
-      isGiftPackage
-      giftPackageNote
-      giftPackageLines {
-        isRefunded
-        price
-        priceListId
-        taxValue
-      }
-      shippingLines {
-        finalPrice
-        isRefunded
-        paymentMethod
-        price
-        priceListId
-        shippingSettingsId
-        shippingZoneRateId
-        taxValue
-        title
-        transactionId
-      }
-      paymentMethods {
-        paymentGatewayCode
-        paymentGatewayId
-        paymentGatewayName
-        price
-        type
-      }
-      billingAddress {
-        {{AddressFieldsFragment}}
-      }
-      shippingAddress {
-        {{AddressFieldsFragment}}
-      }
-      orderPackages {
-        id
-        errorMessage
-        note
-        orderLineItemIds
-        orderPackageFulfillStatus
-        orderPackageNumber
-        sourceId
-        stockLocationId
-        trackingInfo {
-          barcode
-          cargoCompany
-          cargoCompanyId
-          isSendNotification
-          trackingLink
-          trackingNumber
-          shippingLabelImage
-        }
-      }
-      customer {
-        id
-        email
-        firstName
-        fullName
-        isGuestCheckout
-        lastName
-        notificationsAccepted
-        phone
-        preferredLanguage
-      }
-      orderLineItems {
-        id
-        quantity
-        price
-        finalPrice
-        status
-        variant {
-          id
-          name
-          sku
-          barcodeList
-        }
-      }
-      invoices {
-        id
-        appId
-        appName
-        hasPdf
-        invoiceData
-        invoiceNumber
-        storeAppId
-        type
-      }
-      orderTagIds
-    }
-  }
-}
-""";
-    }
-
-    private static string BuildEnumInFilter(string fieldName, IReadOnlyList<string>? values)
-    {
-        if (values is not { Count: > 0 }) return string.Empty;
-
-        var enumValues = values
-            .Where(v => !string.IsNullOrWhiteSpace(v))
-            .Select(v => v.Trim().ToUpperInvariant())
-            .ToArray();
-
-        return enumValues.Length == 0 ? string.Empty : $"{fieldName}: {{ in: [{string.Join(", ", enumValues)}] }}";
-    }
-
-    private static string BuildOrderedAtFilter(DateTime? startDate, DateTime? endDate)
-    {
-        if (!startDate.HasValue && !endDate.HasValue) return string.Empty;
-
-        var parts = new List<string>(2);
-        if (startDate.HasValue) parts.Add($"gte: {new DateTimeOffset(startDate.Value).ToUnixTimeMilliseconds()}");
-        if (endDate.HasValue) parts.Add($"lte: {new DateTimeOffset(endDate.Value).ToUnixTimeMilliseconds()}");
-
-        return $"orderedAt: {{ {string.Join(" ", parts)} }}";
-    }
-
     private static string NormalizeStoreName(string storeName)
     {
         var trimmed = storeName.Trim();
@@ -381,10 +637,6 @@ query {
             ? trimmed[..^11]
             : trimmed;
     }
-
-    private static string EscapeGraphQlString(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal)
-             .Replace("\"", "\\\"", StringComparison.Ordinal);
 
     private static bool HasGraphQlErrors(string content, out string error)
     {
@@ -419,4 +671,59 @@ query {
         [property: JsonPropertyName("access_token")] string AccessToken,
         [property: JsonPropertyName("token_type")] string TokenType,
         [property: JsonPropertyName("expires_in")] int ExpiresIn);
+
+    // ── GraphQL yanıt modelleri (yalnızca bu serviste kullanılır) ──
+
+    private sealed record IkasGraphQlResponse<T>(T? Data);
+
+    private sealed record IkasProductFilter(
+        IReadOnlyCollection<string>? Ids = null,
+        IReadOnlyCollection<string>? Skus = null,
+        IReadOnlyCollection<string>? Barcodes = null,
+        string? Search = null);
+    private sealed record IkasProductListPage(List<IkasListProduct> Products, bool HasNext, Dictionary<string, string> LocationNames);
+
+    private sealed record IkasProductListData(IkasListProductPage? ListProduct, List<IkasStockLocationItem>? ListStockLocation);
+    private sealed record IkasListProductPage(bool HasNext, List<IkasListProduct>? Data);
+    private sealed record IkasListProduct(
+        string Id,
+        string Name,
+        string? Type,
+        bool? Deleted,
+        IkasNamed? Brand,
+        List<IkasNamed>? Categories,
+        List<IkasNamed>? Tags,
+        List<IkasProductVariantTypeRef>? ProductVariantTypes,
+        List<IkasListVariant>? Variants);
+    private sealed record IkasNamed(string Name);
+    private sealed record IkasProductVariantTypeRef(string VariantTypeId);
+    private sealed record IkasListVariant(
+        string Id,
+        string? Sku,
+        List<string>? BarcodeList,
+        bool? IsActive,
+        bool? SellIfOutOfStock,
+        bool? Deleted,
+        List<IkasListPrice>? Prices,
+        List<IkasListStock>? Stocks,
+        List<IkasListImage>? Images,
+        List<IkasVariantValueRelation>? VariantValueIds);
+    private sealed record IkasListPrice(decimal SellPrice, decimal? DiscountPrice, decimal? BuyPrice, string? Currency, string? CurrencyCode, string? PriceListId);
+    private sealed record IkasListStock(string StockLocationId, decimal StockCount);
+    private sealed record IkasListImage(string ImageId, double Order);
+    private sealed record IkasVariantValueRelation(string VariantTypeId, string VariantValueId);
+
+    private sealed record IkasVariantTypeData(List<IkasVariantTypeItem>? ListVariantType);
+    private sealed record IkasVariantTypeItem(string Id, string Name, List<IkasVariantTypeValueItem>? Values);
+    private sealed record IkasVariantTypeValueItem(string Id, string Name);
+
+    private sealed record IkasStockListData(IkasStockPage? ListProductStockLocation, List<IkasStockLocationItem>? ListStockLocation);
+    private sealed record IkasStockPage(bool HasNext, List<IkasStockItem>? Data);
+    private sealed record IkasStockItem(string ProductId, string VariantId, decimal StockCount, bool? Deleted);
+
+    private sealed record IkasStockLocationData(List<IkasStockLocationItem>? ListStockLocation);
+    private sealed record IkasStockLocationItem(string Id, string Name, string? Type, bool? Deleted);
+
+    private sealed record IkasSaveStocksData(bool? SaveProductStockLocations);
+    private sealed record IkasSaveVariantPricesData(bool? SaveVariantPrices);
 }

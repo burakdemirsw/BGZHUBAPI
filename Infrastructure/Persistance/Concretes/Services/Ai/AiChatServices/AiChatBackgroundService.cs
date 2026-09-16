@@ -3,124 +3,117 @@ using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Ai;
+using Application.DTOs.Common;
 using Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Persistance.Concretes.Services.Ai.AiChatServices;
 
 /// <summary>
-/// Channel'dan AI chat taleplerini okur, conversation bazlı debounce uygular.
-/// Aynı conversation için ardışık mesajlar geldiğinde bekler, sessizlik süresince
-/// yeni mesaj gelmezse tüm mesajları tek bir AI çağrısında işler.
+/// Kuyruktan AI chat taleplerini okur, conversation bazlı debounce uygular ve işler.
+/// Aynı conversation için ardışık mesajlar geldiğinde bekler; sessizlik süresince yeni mesaj
+/// gelmezse yanıtlanmamış tüm mesajları tek AI çağrısında işler.
+/// Gerçek eşzamanlılık IAiChatConcurrencyLimiter tarafından sınırlandığından bekleyen görev sayısı
+/// sınırsız olsa da aynı anda çalışan LLM/DB işi sabittir.
 /// </summary>
 public sealed class AiChatBackgroundService : BackgroundService
 {
+    private static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(25);
+
     private readonly IAiChatQueueService _queue;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<AiChatBackgroundService> _logger;
-
-    /// <summary>
-    /// Son mesajdan sonra AI çağrısını tetiklemeden önce beklenen süre.
-    /// Bu süre içinde yeni mesaj gelirse timer sıfırlanır.
-    /// </summary>
-    private static readonly TimeSpan DebounceDelay = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    /// Conversation bazlı debounce timer'ları.
-    /// Key: ConversationId, Value: son kuyruğa giren job + CancellationTokenSource.
-    /// </summary>
+    private readonly TimeSpan _debounceDelay;
     private readonly ConcurrentDictionary<Guid, ConversationDebounceEntry> _pending = new();
+    private int _inFlightCount;
 
     public AiChatBackgroundService(
         IAiChatQueueService queue,
         IServiceScopeFactory scopeFactory,
+        IOptions<AiChatProcessingOptions> options,
         ILogger<AiChatBackgroundService> logger)
     {
         _queue = queue;
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _debounceDelay = TimeSpan.FromSeconds(Math.Max(0, options.Value.DebounceSeconds));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("AiChatBackgroundService başlatıldı");
+        _logger.LogInformation("AiChatBackgroundService başlatıldı. Debounce={DebounceSeconds}s", _debounceDelay.TotalSeconds);
 
-        await foreach (var job in _queue.DequeueAllAsync(stoppingToken))
+        try
         {
-            ScheduleProcessing(job, stoppingToken);
+            await foreach (var job in _queue.DequeueAllAsync(stoppingToken))
+                Schedule(job, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Normal kapanış.
         }
 
-        _logger.LogInformation("AiChatBackgroundService durduruluyor");
+        _logger.LogInformation("AiChatBackgroundService durduruluyor. InFlight={InFlight}", _inFlightCount);
     }
 
-    /// <summary>
-    /// Conversation için debounce timer'ını başlatır veya sıfırlar.
-    /// Her yeni mesaj geldiğinde önceki bekleme iptal edilir ve yeni süre başlar.
-    /// </summary>
-    private void ScheduleProcessing(AiChatJob job, CancellationToken stoppingToken)
+    public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        _pending.AddOrUpdate(
-            job.ConversationId,
-            // İlk mesaj: yeni entry oluştur ve timer başlat
-            _ =>
-            {
-                var entry = new ConversationDebounceEntry(job);
-                entry.ScheduleTimer(DebounceDelay, () => OnDebounceElapsed(job.ConversationId, stoppingToken));
-                _logger.LogDebug("Debounce başlatıldı: ConversationId={ConversationId}", job.ConversationId);
-                return entry;
-            },
-            // Sonraki mesajlar: timer'ı sıfırla, son job'u güncelle
-            (_, existing) =>
-            {
-                existing.CancelTimer();
-                existing.UpdateJob(job);
-                existing.ScheduleTimer(DebounceDelay, () => OnDebounceElapsed(job.ConversationId, stoppingToken));
-                _logger.LogDebug("Debounce sıfırlandı: ConversationId={ConversationId}", job.ConversationId);
-                return existing;
-            });
+        await base.StopAsync(cancellationToken);
+
+        // Devam eden turların yanıtını kaybetmemek için kısa süre beklenir.
+        var deadline = DateTime.UtcNow + DrainTimeout;
+        while (Volatile.Read(ref _inFlightCount) > 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(200, CancellationToken.None);
     }
 
     /// <summary>
-    /// Debounce süresi dolduğunda çalışır. Conversation için AI işleme başlatır.
+    /// Conversation için debounce zamanlayıcısını başlatır veya sıfırlar.
+    /// Entry tam o anda tamamlanıyorsa yeni entry oluşturulur; hiçbir job kaybolmaz.
     /// </summary>
+    private void Schedule(AiChatJob job, CancellationToken stoppingToken)
+    {
+        while (true)
+        {
+            var entry = _pending.GetOrAdd(job.ConversationId, _ => new ConversationDebounceEntry());
+            if (entry.TryTouch(job, _debounceDelay, () => OnDebounceElapsed(job.ConversationId, stoppingToken)))
+                return;
+        }
+    }
+
     private void OnDebounceElapsed(Guid conversationId, CancellationToken stoppingToken)
     {
         if (!_pending.TryRemove(conversationId, out var entry))
             return;
 
-        entry.Dispose();
-
-        // Fire-and-forget: BackgroundService bağlamında çalışır
-        _ = ProcessConversationAsync(entry.LastJob, stoppingToken);
+        var job = entry.Complete();
+        _ = ProcessConversationAsync(job, stoppingToken);
     }
 
     /// <summary>
     /// Scoped servisler oluşturur ve conversation'ın bekleyen mesajlarını tek seferde işler.
-    /// Chat history zaten DB'den tüm mesajları çekeceği için ayrıca birleştirme gerekmez.
     /// </summary>
     private async Task ProcessConversationAsync(AiChatJob job, CancellationToken stoppingToken)
     {
+        Interlocked.Increment(ref _inFlightCount);
         try
         {
-            _logger.LogInformation(
-                "AI işleme başlıyor (debounce sonrası): ConversationId={ConversationId}",
-                job.ConversationId);
-
             await using var scope = _scopeFactory.CreateAsyncScope();
             var aiChatService = scope.ServiceProvider.GetRequiredService<IAiChatService>();
             var notificationService = scope.ServiceProvider.GetRequiredService<IChatNotificationService>();
 
-            // Chat history DB'den çekilecek, tüm bekleyen mesajlar orada zaten var
+            // Mesaj(lar) zaten DB'de; servis yanıtlanmamış kullanıcı mesajlarını geçmişten birleştirir.
             var request = new AiChatRequest(
                 ConversationId: job.ConversationId,
                 CompanyId: job.CompanyId,
-                Message: string.Empty, // Mesaj zaten DB'de, chat history'den okunacak
+                Message: string.Empty,
                 UserId: job.UserId,
-                AssistantId: job.AssistantId);
+                AssistantId: job.AssistantId,
+                UserMessageId: job.UserMessageId);
 
-            var response = await aiChatService.SendMessageAsync(request);
+            var response = await aiChatService.SendMessageAsync(request, stoppingToken);
 
             if (response.Success && response.AssistantMessageId.HasValue)
             {
@@ -130,91 +123,100 @@ public sealed class AiChatBackgroundService : BackgroundService
                         response.AssistantMessageId.Value,
                         job.ConversationId,
                         response.Response,
-                        null,
-                        "assistant",
+                        response.ImageUrl,
+                        nameof(Domain.Enums.AiMessageSource.assistant),
                         false,
                         DateTime.Now));
 
-                _logger.LogInformation(
-                    "AI yanıtı gönderildi: ConversationId={ConversationId}, Tokens={Tokens}",
-                    job.ConversationId, response.TotalTokens);
+                _logger.LogInformation("AI yanıtı gönderildi: ConversationId={ConversationId}, Tokens={Tokens}", job.ConversationId, response.TotalTokens);
+                return;
             }
-            else if (!response.Success)
-            {
-                _logger.LogWarning(
-                    "AI işleme başarısız: ConversationId={ConversationId}, Error={Error}",
-                    job.ConversationId, response.Error);
-            }
+
+            _logger.LogWarning("AI işleme başarısız: ConversationId={ConversationId}, Error={Error}", job.ConversationId, response.Error);
+
+            if (job.UserId.HasValue)
+                await notificationService.NotifyUserAsync(job.UserId.Value, "AiChatFailed", new { job.ConversationId, response.Error });
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            _logger.LogError(ex,
-                "AI işleme hatası: ConversationId={ConversationId}",
-                job.ConversationId);
+            _logger.LogWarning("AI işleme kapanış nedeniyle iptal edildi: ConversationId={ConversationId}", job.ConversationId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "AI işleme hatası: ConversationId={ConversationId}", job.ConversationId);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _inFlightCount);
         }
     }
 
     public override void Dispose()
     {
         foreach (var entry in _pending.Values)
-        {
-            entry.Dispose();
-        }
+            entry.Complete();
 
         _pending.Clear();
         base.Dispose();
     }
 
     /// <summary>
-    /// Conversation bazlı debounce durumunu tutar.
-    /// Timer ve son job bilgisini yönetir.
+    /// Conversation bazlı debounce durumu. Tüm geçişler kilit altındadır;
+    /// Complete() sonrası TryTouch false döner ve çağıran yeni entry oluşturur.
     /// </summary>
-    private sealed class ConversationDebounceEntry : IDisposable
+    private sealed class ConversationDebounceEntry
     {
-        private CancellationTokenSource? _cts;
-        public AiChatJob LastJob { get; private set; }
+        private readonly object _sync = new();
+        private CancellationTokenSource? _timerCts;
+        private AiChatJob? _lastJob;
+        private bool _isCompleted;
 
-        public ConversationDebounceEntry(AiChatJob job)
+        public bool TryTouch(AiChatJob job, TimeSpan delay, Action onElapsed)
         {
-            LastJob = job;
-        }
-
-        public void UpdateJob(AiChatJob job) => LastJob = job;
-
-        public void ScheduleTimer(TimeSpan delay, Action onElapsed)
-        {
-            _cts = new CancellationTokenSource();
-            var token = _cts.Token;
-
-            _ = Task.Run(async () =>
+            lock (_sync)
             {
-                try
-                {
-                    await Task.Delay(delay, token);
-                    if (!token.IsCancellationRequested)
-                    {
-                        onElapsed();
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    // Timer iptal edildi (yeni mesaj geldi), beklenen durum
-                }
-            }, CancellationToken.None);
+                if (_isCompleted)
+                    return false;
+
+                _lastJob = job;
+                CancelTimer();
+
+                _timerCts = new CancellationTokenSource();
+                _ = DelayThenInvokeAsync(delay, _timerCts.Token, onElapsed);
+                return true;
+            }
         }
 
-        public void CancelTimer()
+        public AiChatJob Complete()
         {
-            _cts?.Cancel();
-            _cts?.Dispose();
-            _cts = null;
+            lock (_sync)
+            {
+                _isCompleted = true;
+                CancelTimer();
+                return _lastJob!;
+            }
         }
 
-        public void Dispose()
+        private void CancelTimer()
         {
-            _cts?.Cancel();
-            _cts?.Dispose();
-            _cts = null;
+            _timerCts?.Cancel();
+            _timerCts?.Dispose();
+            _timerCts = null;
+        }
+
+        private static async Task DelayThenInvokeAsync(TimeSpan delay, CancellationToken token, Action onElapsed)
+        {
+            try
+            {
+                await Task.Delay(delay, token);
+            }
+            catch (OperationCanceledException)
+            {
+                return; // Yeni mesaj geldi, zamanlayıcı sıfırlandı.
+            }
+
+            if (!token.IsCancellationRequested)
+                onElapsed();
         }
     }
 }

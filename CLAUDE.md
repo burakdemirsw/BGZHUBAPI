@@ -1,0 +1,516 @@
+# AI Message – Proje Rehberi & Kodlama Kuralları
+
+---
+
+## 1. Clean Kod Prensipleri
+
+Bu projede aşağıdaki clean code kurallarına **kesinlikle** uyulur:
+
+### Adlandırma
+- Sınıf/metod/property adları amacını açıkça ifade eder.
+- `bool` property'ler `Is`, `Has`, `Can` prefix'i taşır: `IsBlocked`, `IsFirst`.
+- Async metodlar `Async` suffix'i ile biter: `GetByIdAsync`, `CreateAsync`.
+- DTO'lar record olarak tanımlanır: `record XxxResponse(...)`, `record CreateXxxRequest(...)`.
+
+### Tek Sorumluluk (Single Responsibility)
+- Her sınıf **tek bir iş** yapar.
+- Controller → sadece HTTP request/response yönetimi.
+- Service → iş mantığı + DTO↔Entity dönüşümü.
+- Repository → veri erişimi.
+- Middleware → cross-cutting concern (loglama, hata yakalama).
+
+### DRY (Don't Repeat Yourself)
+- `IRepository<T>` generic base → tüm CRUD tek yerde: `GetAll`, `GetWhere`, `GetByIdAsync`, `GetSingleAsync`, `AddAsync`, `Update`, `Remove`, `SaveChangesAsync`.
+- `ApiResponse<T>` → tüm API yanıtları tek format.
+- `AppErrors` → tüm hata tanımları tek merkez.
+- `BaseEntity` → `Id`, `CreatedDate`, `UpdatedDate` tekrar yazılmaz.
+
+### KISS (Keep It Simple)
+- Gereksiz soyutlama katmanı yok — repository zaten generic.
+- DTO'lar basit record: constructor-only, validation yok (controller/middleware seviyesinde).
+- Mapping elle yapılır (`MapToResponse` static metod): AutoMapper gibi ek bağımlılık yok.
+
+### Kod Okunabilirliği
+- Her public metoda XML summary eklenir.
+- Comment **neden** açıklar, **ne** yaptığını değil.
+- Birleşik servislerde (AppService, AddressService) bölüm ayracı olarak `// ══════...` kullanılır.
+
+---
+
+## 2. Dependency Injection (DI) Yapısı
+
+### Registrasyon Merkezi
+Tüm DI kayıtları `ServiceRegistration.cs` (Persistance katmanı) içinde yapılır:
+```csharp
+// ServiceRegistration.cs
+services.AddScoped<IXxxRepository, XxxRepository>();
+services.AddScoped<IXxxService, XxxService>();
+```
+
+Api katmanındaki servisler `Program.cs` içinde kayıt edilir:
+```csharp
+// Program.cs
+services.AddScoped<ITokenService, TokenService>();
+services.AddScoped<IAuthService, AuthService>();
+```
+
+### Yaşam Döngüsü
+- **Scoped** → Tüm repository ve service'ler (request başına bir instance).
+- **DbContext** → Scoped (EF Core varsayılanı).
+
+### DI Kuralları
+| Kural | Açıklama |
+|-------|----------|
+| Interface-first | Somut sınıf asla doğrudan inject edilmez |
+| Constructor injection | Property injection kullanılmaz |
+| Composition root | DI kaydı sadece `ServiceRegistration.cs` ve `Program.cs`'de |
+| Sıralama | Repository → Service şeklinde çiftler halinde kayıt |
+| Birleşik servisler | Birden fazla repository tek service'e inject edilebilir (AppService, AddressService) |
+
+### Inject Zinciri
+```
+Controller ← IXxxService ← IXxxRepository ← AIMessageDbContext
+```
+Controller'a **asla** repository inject edilmez. Daima service üzerinden geçilir.
+
+---
+
+## 3. Onion Architecture Kuralları
+
+```
+┌────────────────────────────────────────────────────────┐
+│                    Presentation (Api)                   │
+│   Controllers, Middlewares, Program.cs, AuthService     │
+├────────────────────────────────────────────────────────┤
+│                 Infrastructure (Persistance)            │
+│   DbContext, Repository impl, Service impl, DI kaydı   │
+├────────────────────────────────────────────────────────┤
+│                    Core (Application)                   │
+│   IRepository, IService, DTOs                          │
+├────────────────────────────────────────────────────────┤
+│                      Core (Domain)                      │
+│   Entities, BaseEntity, AppException, AppErrors         │
+└────────────────────────────────────────────────────────┘
+```
+
+### Katman Bağımlılık Kuralları
+
+| Katman | Bağımlı Olduğu | Asla Bağımlı Olmayacağı |
+|--------|-----------------|------------------------|
+| **Domain** | Hiçbir şey | Application, Persistance, Api |
+| **Application** | Domain | Persistance, Api |
+| **Persistance** | Application, Domain | Api |
+| **Api** | Application, Domain, Persistance* | — |
+
+> *Api → Persistance referansı sadece `AddPersistanceServices()` DI çağrısı içindir.
+
+### Katman Sorumlulukları
+
+**Domain** — Kalp:
+- Entity'ler (`BaseEntity` → `Id`, `CreatedDate`, `UpdatedDate`)
+- `Token` value object'i
+- `AppException` hata sınıfı + `AppErrors` merkezi hata tanımları
+- **Hiçbir** framework bağımlılığı yok (EF Core, ASP.NET referansı **yasak**)
+- **Hiçbir** iş mantığı yok — saf veri modeli
+
+**Application** — Kontrat:
+- `IRepository<T>` generic repository interface'i
+- `IXxxRepository` entity-specific repository interface'leri
+- `IXxxService` service interface'leri → DTO alır, DTO döner
+- DTO'lar (record): `XxxResponse`, `CreateXxxRequest`, `UpdateXxxRequest`
+- **Implementation yok** — sadece sözleşme tanımı
+- Persistance'a bağımlı **değil** (EF Core using'i **yasak**)
+
+**Persistance** — Altyapı:
+- `AIMessageDbContext`: DbSet'ler + `OnModelCreating` (tablo mapping, FK ilişkileri)
+- `Repository<T>`: Generic CRUD implementasyonu (EF Core kullanır)
+- `XxxRepository`: Entity-specific repository (çoğu boş, sadece base'i extend eder)
+- `XxxService`: İş mantığı → repository çağırır, entity↔DTO dönüşümü yapar, `AppErrors` fırlatır
+- `ServiceRegistration.cs`: Tüm repository + service DI kaydı
+- Concretes klasör yapısı: `Concretes/Repositories/` ve `Concretes/Services/`
+
+**Api** — Giriş noktası:
+- `Program.cs`: DI composition root, JWT config, middleware pipeline
+- Controller'lar: HTTP → Service → `ApiResponse<T>` → HTTP
+- Middleware'ler: Exception handling, request logging
+- `AuthService` + `TokenService`: Presentation'a özel auth mantığı (Application'daki interface'leri implement eder)
+- `ApiResponse<T>`: Standart yanıt wrapper'ı
+
+---
+
+## 4. Authentication Yapısı
+
+### Token Mimarisi
+```
+┌─────────────────────────────────────────────┐
+│                 JWT (Admin scheme)           │
+│  Algorithm: HMAC-SHA256                     │
+│  Claims: NameIdentifier, Email, Name        │
+│  Config: Token:SecurityKey, Audience, Issuer│
+├─────────────────────────────────────────────┤
+│  AccessToken  → JWT, kısa ömürlü           │
+│  RefreshToken → Random 32-byte Base64       │
+│               → User tablosunda saklanır    │
+│               → RefreshTokenEndDate ile     │
+└─────────────────────────────────────────────┘
+```
+
+### Auth Akışı
+
+**Register:**
+```
+POST /api/auth/register (Public)
+  ↓
+AuthService.RegisterAsync()
+  ├── Email zaten var mı? → throw EmailAlreadyExists (409)
+  ├── Password → HMAC-SHA256 hash
+  ├── Token oluştur (AccessToken + RefreshToken)
+  ├── User kaydet (RefreshToken + RefreshTokenEndDate ile)
+  ├── Hoş geldin maili at (IsFirst=true MailSetting ile, hata olsa bile register engellenmez)
+  └── Token dön
+```
+
+**Login:**
+```
+POST /api/auth/login (Public)
+  ↓
+AuthService.LoginAsync()
+  ├── Email ile user bul → bulunamadı? → throw InvalidCredentials (401)
+  ├── Password hash karşılaştır → eşleşmedi? → throw InvalidCredentials (401)
+  ├── IsBlocked? → throw UserBlocked (403)
+  ├── Token oluştur
+  ├── RefreshToken güncelle + LastLoginDate set et
+  └── Token dön
+```
+
+**Refresh Token:**
+```
+POST /api/auth/refresh-token (Public)
+  ↓
+AuthService.RefreshTokenLoginAsync()
+  ├── RefreshToken ile user bul → bulunamadı veya süresi dolmuş? → throw InvalidRefreshToken (401)
+  ├── Yeni token oluştur
+  ├── RefreshToken güncelle
+  └── Token dön
+```
+
+### Auth Kuralları
+| Kural | Detay |
+|-------|-------|
+| Şifre saklama | Düz metin **asla** saklanmaz; `HMAC-SHA256` hash'i `PasswordHashed`'e yazılır |
+| `Password` alanı | Entity'de var ama her zaman `string.Empty` set edilir |
+| Token config | `appsettings.json` → `Token:SecurityKey`, `Audience`, `Issuer`, `AccessTokenExpirationMinutes`, `RefreshTokenExpirationMinutes` |
+| Authorization | Tüm CRUD controller'larda `[Authorize(AuthenticationSchemes = "Admin")]` |
+| Public endpoint'ler | Sadece `AuthController` → login, register, refresh-token |
+| JWT Claims | `NameIdentifier` (UserId), `Email`, `Name` (Ad Soyad) |
+
+### Servis Konumu
+`AuthService` ve `TokenService` **Api katmanında** yaşar (`Presentation/Api/Services/`),
+ancak **Application katmanındaki** `IAuthService` ve `ITokenService` interface'lerini implement eder.
+Bu, Onion Architecture'a uygun: interface içeride, implementasyon dışarıda.
+
+---
+
+## 5. Katman Detayları
+
+### 5.1 Domain Katmanı
+
+**Amacı**: Uygulamanın iş alanını (domain model) temsil eder. Tüm entity'ler ve hata tanımları burada yaşar.
+
+**İçeriği:**
+- `Entities/Common/BaseEntity.cs` → `Id (Guid)`, `CreatedDate`, `UpdatedDate`
+- Entity'ler → `BaseEntity`'den türer, navigation property'ler `virtual`
+- `Token` → Value object (AccessToken, RefreshToken, Expiration) — BaseEntity'den **türemez**
+- `AppLog` → Log entity'si (BaseEntity'den **türemez**, kendi Id'si var)
+- `Exceptions/AppException.cs` → `ErrorCode`, `Message`, `StatusCode`
+- `Exceptions/AppErrors.cs` → Merkezi hata kataloğu
+
+**Kuralları:**
+- NuGet bağımlılığı **yok** (saf C# kütüphane)
+- Hiçbir katmana referans vermez
+- İş mantığı **yok** — entity'ler anemic model (POCO)
+
+### 5.2 Application Katmanı
+
+**Amacı**: Uygulama sözleşmelerini (kontrat) tanımlar. Dış dünya bu interface'ler üzerinden konuşur.
+
+**İçeriği:**
+- `IRepository<T>` — Generic repository sözleşmesi:
+  - `GetAll(tracking)`, `GetWhere(predicate, tracking)`, `GetByIdAsync(id)`, `GetSingleAsync(predicate, tracking)`
+  - `AddAsync(entity)`, `AddRangeAsync(entities)`, `Update(entity)`, `Remove(entity)`, `RemoveRange(entities)`
+  - `SaveChangesAsync()`
+- `IXxxRepository` — Entity-specific (genellikle boş, sadece generic'i extend eder)
+- `IXxxService` — DTO tabanlı CRUD sözleşmesi
+- DTO'lar — `record` tipi, klasör yapısı: `DTOs/EntityAdı/`
+
+**Kuralları:**
+- Sadece Domain'e bağımlı
+- Implementation kodu **yok**
+- EF Core referansı **yok** (`IQueryable` kullanır, bu `System.Linq`'ten gelir)
+
+### 5.3 Persistance Katmanı
+
+**Amacı**: Application katmanındaki sözleşmelerin altyapı implementasyonlarını sağlar.
+
+**İçeriği:**
+- `AIMessageDbContext` → EF Core DbContext, tüm DbSet'ler + `OnModelCreating`
+- `Repository<T>` → `IRepository<T>` generic implementasyonu
+- Entity-specific repository'ler → `Concretes/Repositories/`
+- Service implementasyonları → `Concretes/Services/`
+- `ServiceRegistration.cs` → Extension method ile DI kaydı
+
+**Service İmplementasyon Deseni:**
+```csharp
+public class XxxService : IXxxService
+{
+    private readonly IXxxRepository _xxxRepository;
+
+    // 1. Constructor injection
+    public XxxService(IXxxRepository xxxRepository) { ... }
+
+    // 2. GetAll → repository.GetAll(tracking: false) → MapToResponse
+    // 3. GetById → repository.GetByIdAsync → null check → throw AppErrors.XxxNotFound → MapToResponse
+    // 4. Create → request'ten entity oluştur → AddAsync → SaveChanges → MapToResponse
+    // 5. Update → GetByIdAsync → null check → entity güncelle → Update → SaveChanges
+    // 6. Delete → GetByIdAsync → null check → Remove → SaveChanges
+    // 7. MapToResponse → private static, entity → DTO dönüşümü
+}
+```
+
+**Kuralları:**
+- Api katmanına **asla** referans vermez
+- EF Core **sadece bu katmanda** kullanılır
+- Service'ler entity **döndürmez** — her zaman DTO
+
+### 5.4 Api Katmanı
+
+**Amacı**: HTTP giriş noktası. Controller'lar, middleware'ler ve auth servisleri burada yaşar.
+
+**Controller Deseni:**
+```csharp
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class XxxsController : ControllerBase
+{
+    private readonly IXxxService _xxxService;
+
+    // GET    → service.GetAllAsync()  → Ok(ApiResponse.Success(data))
+    // GET/id → service.GetByIdAsync() → Ok(ApiResponse.Success(data))
+    // POST   → service.CreateAsync()  → CreatedAtAction("GetById", ...)
+    // PUT/id → service.UpdateAsync()  → Ok(ApiResponse.NoContent("..."))
+    // DELETE/id → service.DeleteAsync() → Ok(ApiResponse.NoContent("..."))
+}
+```
+
+**Controller Kuralları:**
+| Yapılacak | Yapılmayacak |
+|-----------|-------------|
+| Service çağır | Entity oluşturma |
+| `ApiResponse<T>` ile sar | DTO↔Entity mapping |
+| `CreatedAtAction("GetById", ...)` | Null check / iş mantığı |
+| XML summary her metoda | Repository inject etme |
+
+---
+
+## 6. Middleware & Hata Yakalama Yapısı
+
+### Pipeline Sırası
+```
+Request
+  → ExceptionHandlingMiddleware (en dış katman — her şeyi sarar)
+    → RequestLoggingMiddleware (istek/yanıt loglama)
+      → UseAuthentication
+        → UseAuthorization
+          → Controller (iş mantığı)
+          ← Response
+        ← Auth check
+      ← Duration log
+    ← Hata yakalanırsa: AppLogs'a yaz + ApiResponse.Fail dön
+  ← JSON response
+```
+
+### ExceptionHandlingMiddleware (Detaylı)
+
+**Görevleri:**
+1. `try/catch` ile pipeline'ı sarar
+2. Exception fırlarsa:
+   - `ILogger` ile console'a loglar
+   - `ILogService` ile `AppLogs` tablosuna yazar (IP, path, method, query, stacktrace)
+   - Client'a standart `ApiResponse.Fail(...)` döner
+
+**Exception Tipleri ve HTTP Status:**
+| Exception Tipi | HTTP Status | Davranış |
+|---------------|-------------|----------|
+| `AppException` | Exception'daki `StatusCode` | `ErrorCode` + `Message` kullanılır |
+| `InvalidOperationException` | 400 Bad Request | Exception mesajı döner |
+| `KeyNotFoundException` | 404 Not Found | Exception mesajı döner |
+| `UnauthorizedAccessException` | 401 Unauthorized | Sabit mesaj |
+| Diğer tüm exception'lar | 500 Internal Server Error | Generic mesaj ("An unexpected error occurred.") |
+
+**Loglama Hatası:**
+DB loglama başarısız olursa (`ILogService` null veya DB erişim hatası),
+`Console.Error.WriteLine` ile yazılır — **asla** ana exception'ı gizlemez.
+
+**Extension Method:**
+```csharp
+app.UseExceptionHandling();  // Program.cs'de pipeline'a eklenir
+app.UseRequestLogging();
+```
+
+### RequestLoggingMiddleware
+
+**Görevleri:**
+1. `Stopwatch` başlatır
+2. Request bilgilerini loglar: Method, Path, QueryString, IP, ContentType, ContentLength
+3. `_next(context)` çağırır (pipeline devam eder)
+4. `finally` bloğunda response bilgisi loglar: StatusCode, Duration (ms)
+
+**Kullandığı:** `ILogger<RequestLoggingMiddleware>` (console/file, DB'ye yazmaz)
+
+### AppLogs Tablosu
+```
+AppLog:
+  Id, Level, Message, StackTrace, Source,
+  RequestPath, RequestMethod, QueryString,
+  StatusCode, UserIp, CreatedDate
+```
+- `BaseEntity`'den **türemez** (kendi yapısı var)
+- `ILogService` interface'i 3 metod sunar: `LogErrorAsync`, `LogWarningAsync`, `LogInfoAsync`
+- Sadece `ExceptionHandlingMiddleware` tarafından kullanılır (şu an)
+
+### Hata Fırlatma Akışı
+```
+Service: throw AppErrors.UserNotFound
+  ↓
+Controller: exception yakalanmaz, yukarı fırlar
+  ↓
+ExceptionHandlingMiddleware: catch(Exception ex)
+  ├── ex is AppException? → StatusCode=404, ErrorCode="USER_001", Message="Kullanıcı bulunamadı."
+  ├── AppLogs tablosuna yaz
+  └── ApiResponse.Fail(...) dön
+```
+
+---
+
+## 7. Standart API Yanıt Formatı
+
+```json
+// Başarılı
+{
+  "isSuccess": true,
+  "statusCode": 200,
+  "message": "İşlem başarılı.",
+  "data": { ... }
+}
+
+// Hata
+{
+  "isSuccess": false,
+  "statusCode": 404,
+  "message": "Kullanıcı bulunamadı.",
+  "data": null,
+  "traceId": "0HNK11...",
+  "errorCode": "USER_001"
+}
+```
+
+| Factory Metod | StatusCode | Kullanım |
+|--------------|------------|----------|
+| `Success(data)` | 200 | GET, PUT sonuçları |
+| `Created(data)` | 201 | POST sonuçları |
+| `NoContent(message)` | 204 | PUT/DELETE mesajları |
+| `Fail(message, code)` | Değişken | Hata yanıtları |
+| `NotFound(message)` | 404 | Bulunamadı yanıtları |
+
+---
+
+## 8. Yeni Özellik Ekleme Rehberi
+
+Yeni entity/CRUD eklerken **tam sıra**:
+
+| # | Katman | Dosya | Ne yapılır |
+|---|--------|-------|-----------|
+| 1 | Domain | `Entities/YeniEntity.cs` | `BaseEntity`'den türet, property'ler + `virtual` navigation |
+| 2 | Application | `Repositories/IYeniEntityRepository.cs` | `IRepository<YeniEntity>` extend et |
+| 3 | Application | `DTOs/YeniEntity/` | `record` tipi Response, CreateRequest, UpdateRequest |
+| 4 | Application | `Services/IYeniEntityService.cs` | DTO tabanlı CRUD metod imzaları |
+| 5 | Persistance | `Concretes/Repositories/YeniEntityRepository.cs` | `Repository<T>` + interface implement |
+| 6 | Persistance | `Concretes/Services/YeniEntityService.cs` | İş mantığı, mapping, `AppErrors` |
+| 7 | Persistance | `Context/AIMessageDbContext.cs` | DbSet + ToTable + FK ilişkileri |
+| 8 | Persistance | `ServiceRegistration.cs` | DI kaydı (Repository + Service) |
+| 9 | Domain | `Exceptions/AppErrors.cs` | `XxxNotFound` hata tanımı |
+| 10 | Api | `Controllers/YeniEntitiesController.cs` | Endpoint'ler, `ApiResponse<T>` wrapper |
+
+### Dikkat Edilecekler
+- `CreatedAtAction` → action adından `Async` suffix'i kaldır: `"GetById"` (not `nameof(GetByIdAsync)`)
+- Read işlemlerinde `tracking: false` kullan
+- Create'de `Id = Guid.NewGuid()`, `CreatedDate = DateTime.UtcNow`, `UpdatedDate = DateTime.UtcNow`
+- İlişkili entity'ler tek servis altında toplanabilir (AddressService, AppService pattern'i)
+
+---
+
+## 9. Mevcut Servis Haritası
+
+| Controller | Service | Entity'ler | Notlar |
+|------------|---------|-----------|--------|
+| `AuthController` | `AuthService` | User, Token | Public (no auth), register sonrası mail |
+| `UsersController` | `UserService` | User | |
+| `RolesController` | `RoleService` | Role | |
+| `MenusController` | `MenuService` | Menu | |
+| `RoleMenusController` | `RoleMenuService` | RoleMenu | Rol-Menü ilişkisi |
+| `RoleUsersController` | `RoleUserService` | RoleUser | Rol-Kullanıcı ilişkisi |
+| `ItemsController` | `ItemService` | Item | by-application filtresi |
+| `UserCompaniesController` | `UserCompanyService` | UserCompany | |
+| `AddressesController` | `AddressService` | Country, City, District | Birleşik servis |
+| `AppsController` | `AppService` | Application, ApplicationUser, ApplicationProperty | Birleşik servis |
+| `MailSettingsController` | `MailSettingService` | MailSetting | CRUD + mail gönderme (`/send`) |
+| `NetGsmSettingsController` | `NetGsmSettingService` | NetGsmSetting | SMS ayarları |
+
+---
+
+## 10. Geliştirme Notları
+
+- **TFM**: `net10.0` — değiştirme
+- **Nullable**: Tüm projelerde `enable`
+- **ImplicitUsings**: Api projesinde `enable`
+- **DB**: SQL Server, `ConnectionStrings:DefaultConnection`
+- **JWT Config**: `Token:SecurityKey`, `Audience`, `Issuer`, `AccessTokenExpirationMinutes`, `RefreshTokenExpirationMinutes`
+- **API Docs**: Development'ta `/scalar/v1` (Scalar UI, BluePlanet theme)
+- **Klasör yapısı**: Repository'ler `Concretes/Repositories/`, Service'ler `Concretes/Services/`
+
+### AI Chat Yük Mimarisi (10.000 eşzamanlı istek hedefi)
+- **Config**: `appsettings.json` → `AiChatProcessing` (`MaxConcurrentChats`, `MaxConcurrentLlmCalls`, `QueueCapacity`, `DebounceSeconds`, `LlmTimeoutSeconds`, `LlmMaxRetries`, `ConfigCacheSeconds`, `NebimConnectionCacheSeconds`).
+- **İki giriş yolu**: `POST /api/conversations/{id}/reply` senkron (yanıtı bekler), `POST /api/conversations/{id}/reply-async` kuyruğa alır (202) → yanıt SignalR `NewMessage` olayıyla `conversation_{id}` grubuna gider (`PresenceHub.JoinConversation`).
+- **Eşzamanlılık**: `IAiChatConcurrencyLimiter` (singleton) → global sohbet slotu + global LLM slotu + konuşma bazlı kilit. Her iki giriş yolu da bu limitten geçer.
+- **Kuyruk**: `IAiChatQueueService` (bounded Channel) → `AiChatBackgroundService` (conversation bazlı debounce). Kuyruk yoluyla gelen mesajlar DB'ye yazılmış olmalıdır (`AiChatRequest.UserMessageId`); servis son asistan yanıtından sonraki tüm kullanıcı mesajlarını tek turda birleştirir.
+- **Önbellek**: `IAiChatContextService` asistan/model/bilgi tabanı/extension/Nebim erişimini, `OpenAiClientService` sağlayıcı ayarlarını, `NebimToolRouter` query kataloğunu `IMemoryCache` ile `ConfigCacheSeconds` süresince tutar. Admin panelinden yapılan değişiklikler bu süre içinde yansır.
+- **AiChatService parçaları** (`AiChatServices/`): `AiChatExtensionResolver` (/reply & @mention), `AiChatInstructionBuilder` (prompt + guidance), `AiToolArgumentResolver` (CALLBACK_PARAM_), `AiToolResultPreviewBuilder` (modele giden özet), `AiChatRenderPayloadBuilder` (frontend blokları), `AiChatExcelExportBuilder` (şu an akışta çağrılmıyor). Bunlar saf fonksiyondur; veri erişimi yalnızca `AiChatService` ve `AiChatContextService`'te olur.
+- **DB**: `AddDbContextPool` kullanılır. Yük testinde `ConnectionStrings:DefaultConnection` içine `Max Pool Size` (örn. 300) eklenmesi ve `MaxConcurrentChats` ile uyumlu tutulması gerekir.
+
+---
+
+## 11. ⚠️ Kural İhlali Uyarı Politikası
+
+Copilot, aşağıdaki ihlallerden herhangi birini tespit ederse **kodu uygulamadan önce kullanıcıyı uyarır**,
+sebebini açıklar ve doğru yaklaşımı önerir.
+
+| # | İhlal Kategorisi | Örnekler |
+|---|-----------------|----------|
+| 1 | **Onion Architecture** | Domain'e EF Core/ASP.NET referansı; Application'dan Persistance'a bağımlılık; Persistance'tan Api'ye referans |
+| 2 | **DI Kuralları** | Somut sınıf inject etme (`new XxxService()`); Controller'a repository inject etme; `ServiceRegistration` dışında DI kaydı |
+| 3 | **Controller Sorumluluğu** | Controller içinde entity oluşturma, DTO↔Entity mapping, null check, iş mantığı yazma |
+| 4 | **Service Sorumluluğu** | Entity dışarı sızdırma (DTO yerine entity döndürme); Controller'ın yapması gereken HTTP concern'leri service'e koyma |
+| 5 | **Repository Sorumluluğu** | Repository'de iş mantığı; Service bypass edip controller'dan doğrudan repository çağırma |
+| 6 | **Auth Yapısı** | Public olması gereken endpoint'e `[Authorize]`; CRUD endpoint'ten `[Authorize]` kaldırma; düz metin şifre saklama |
+| 7 | **Hata Yönetimi** | `AppErrors` yerine doğrudan `throw new Exception()`; Middleware bypass eden try/catch; standart dışı hata yanıtı (ApiResponse kullanmama) |
+| 8 | **Middleware** | Pipeline sırasını bozma; ExceptionHandling'i kaldırma/devre dışı bırakma |
+| 9 | **Naming & Convention** | `nameof(GetByIdAsync)` ile `CreatedAtAction` (Async suffix sorunu); Async metoda suffix koymama; DTO'yu record yerine class yapma |
+| 10 | **Genel Clean Code** | Tekrarlanan kod (DRY ihlali); Anlamsız isimlendirme; Gereksiz yorum; Kullanılmayan using/değişken |
+
+**Uyarı Formatı:**
+```
+⚠️ KURAL İHLALİ: [Kategori]
+Sebep: ...
+Doğru yaklaşım: ...
+```

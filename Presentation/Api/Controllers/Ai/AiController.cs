@@ -172,7 +172,7 @@ public class AiController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Message))
             return BadRequest(ApiResponse<AiChatResponse>.Fail("Message zorunludur.", 400));
 
-        var response = await _aiChatService.SendMessageAsync(request);
+        var response = await _aiChatService.SendMessageAsync(request, cancellationToken);
         return Ok(ApiResponse<AiChatResponse>.Success(response));
     }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -9,6 +10,7 @@ using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
 using Microsoft.Extensions.Logging;
+using Persistance.Concretes.Services.Marketplace.GraphQl;
 
 namespace Persistance.Concretes.Services.Marketplace;
 
@@ -22,6 +24,17 @@ public class ShopifyService(
     ILogger<ShopifyService> logger) : IShopifyService
 {
     private const string ProviderCode = "shopify";
+    private const string GetOrdersToolName = "shopify_get_orders";
+    private const string GetProductsToolName = "shopify_get_products";
+    private const string GetStockToolName = "shopify_get_stock";
+
+    // Shopify tek sorgu maliyet limiti 1000 puan; iç içe bağlantılarla bu sınırın altında kalmak için.
+    private const int MaxPageSize = 25;
+    private const int MaxStockPageSize = 50;
+
+    private const string MatchTypeBarcode = "barcode";
+    private const string MatchTypeProductCode = "product_code";
+    private const string MatchTypeProductCodePrefix = "product_code_prefix";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -36,30 +49,148 @@ public class ShopifyService(
         ArgumentNullException.ThrowIfNull(query);
         ArgumentException.ThrowIfNullOrWhiteSpace(query.OrderId);
 
+        return await ExecuteSelectAsync(companyId, GetOrdersToolName, "sipariş", async () =>
+        {
+            var graphQlQuery = ShopifyGraphQlQueries.BuildOrderByIdQuery(SanitizeQuery(query));
+            var content = await RunGraphQlQueryAsync(companyId, graphQlQuery, null, cancellationToken);
+            return content is null ? null : ExtractOrderFromResponse(content);
+        });
+    }
+
+    /// <summary>
+    /// Shopify ürünlerini arama filtresi ve cursor sayfalama ile listeler.
+    /// </summary>
+    public async Task<ShopifyProductPage?> GetProductsAsync(Guid companyId, ShopifyProductQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        return await ExecuteSelectAsync(companyId, GetProductsToolName, "ürün", async () =>
+        {
+            var variables = new
+            {
+                first = Math.Clamp(query.Limit, 1, MaxPageSize),
+                after = string.IsNullOrWhiteSpace(query.After) ? null : query.After.Trim(),
+                query = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim()
+            };
+
+            var content = await RunGraphQlQueryAsync(companyId, ShopifyGraphQlQueries.Products, variables, cancellationToken);
+            var products = content is null ? null : ExtractData<ShopifyNodes<ShopifyProduct>>(content, "products");
+            if (products is null)
+                return null;
+
+            return new ShopifyProductPage(
+                products.Nodes ?? [],
+                products.PageInfo?.HasNextPage ?? false,
+                products.PageInfo?.EndCursor);
+        });
+    }
+
+    /// <summary>
+    /// Barkod veya ürün koduna göre varyantların lokasyon bazlı stok bilgisini çeker.
+    /// Ürün kodunda tam eşleşme yoksa kod model kodu kabul edilip SKU öneki ile tekrar aranır.
+    /// </summary>
+    public async Task<IReadOnlyList<ShopifyStockResponse>?> GetStockAsync(Guid companyId, ShopifyStockQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (!query.HasFilter)
+            throw new ArgumentException("Stok sorgusu için barcode veya productCode zorunludur.", nameof(query));
+
+        return await ExecuteSelectAsync(companyId, GetStockToolName, "stok", async () =>
+        {
+            var first = Math.Clamp(query.Limit, 1, MaxStockPageSize);
+
+            var exactSearch = ShopifyGraphQlQueries.BuildStockExactSearchQuery(query);
+            var variants = await SearchVariantsAsync(companyId, exactSearch, first, cancellationToken);
+            if (variants is null)
+                return null;
+
+            if (variants.Count > 0)
+                return (IReadOnlyList<ShopifyStockResponse>)variants
+                    .Select(v => MapToStockResponse(v, ResolveExactMatchType(v, query)))
+                    .ToList();
+
+            var prefixSearch = ShopifyGraphQlQueries.BuildStockPrefixSearchQuery(query.ProductCode);
+            if (prefixSearch is null)
+                return [];
+
+            var prefixVariants = await SearchVariantsAsync(companyId, prefixSearch, first, cancellationToken);
+            return prefixVariants?
+                .Select(v => MapToStockResponse(v, MatchTypeProductCodePrefix))
+                .ToList();
+        });
+    }
+
+    private async Task<List<ShopifyProductVariant>?> SearchVariantsAsync(
+        Guid companyId,
+        string searchQuery,
+        int first,
+        CancellationToken cancellationToken)
+    {
+        var variables = new { first, query = searchQuery };
+        var content = await RunGraphQlQueryAsync(companyId, ShopifyGraphQlQueries.Stock, variables, cancellationToken);
+        if (content is null)
+            return null;
+
+        return ExtractData<ShopifyNodes<ShopifyProductVariant>>(content, "productVariants")?.Nodes ?? [];
+    }
+
+    private static string ResolveExactMatchType(ShopifyProductVariant variant, ShopifyStockQuery query) =>
+        !string.IsNullOrWhiteSpace(query.Barcode)
+        && string.Equals(variant.Barcode?.Trim(), query.Barcode.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? MatchTypeBarcode
+            : MatchTypeProductCode;
+
+    private static ShopifyStockResponse MapToStockResponse(ShopifyProductVariant variant, string matchType)
+    {
+        var locations = (variant.InventoryItem?.InventoryLevels?.Nodes ?? [])
+            .Select(level => new ShopifyLocationStockResponse(
+                level.Location?.Id,
+                level.Location?.Name,
+                GetQuantity(level, "available"),
+                GetQuantity(level, "on_hand"),
+                GetQuantity(level, "committed"),
+                GetQuantity(level, "incoming")))
+            .ToList();
+
+        return new ShopifyStockResponse(
+            VariantId: variant.Id ?? string.Empty,
+            ProductId: variant.Product?.Id,
+            ProductTitle: variant.Product?.Title,
+            VariantTitle: variant.Title,
+            ProductCode: variant.Sku,
+            Barcode: variant.Barcode,
+            Price: variant.Price,
+            IsTracked: variant.InventoryItem?.IsTracked ?? false,
+            // Lokasyon kırılımı 10 ile sınırlı; toplam için Shopify'ın hesapladığı değer esas alınır.
+            TotalAvailable: variant.InventoryQuantity ?? locations.Sum(l => l.Available),
+            MatchType: matchType,
+            Locations: locations);
+    }
+
+    private static int GetQuantity(ShopifyInventoryLevel level, string name) =>
+        level.Quantities?.FirstOrDefault(q => q.Name == name)?.Quantity ?? 0;
+
+    /// <summary>
+    /// Request log context'ini yönetir; select hatalarını loglayıp null döner ki AI akışı kesilmesin.
+    /// </summary>
+    private async Task<T?> ExecuteSelectAsync<T>(Guid companyId, string toolName, string operationLabel, Func<Task<T?>> action)
+        where T : class
+    {
+        // Tool router context'i zaten açtıysa ona dokunulmaz; sadece doğrudan çağrılarda burada açılıp kapanır.
         var isLocalContext = false;
         if (contextAccessor.Current == null)
         {
-            contextAccessor.Set(companyId, ProviderCode, "shopify_get_orders");
+            contextAccessor.Set(companyId, ProviderCode, toolName);
             isLocalContext = true;
         }
 
         try
         {
-            var sanitizedQuery = SanitizeQuery(query);
-            var graphQlQuery = BuildOrderByIdGraphQlQuery(sanitizedQuery);
-
-            var (isSuccess, content, errorMessage) = await RunGraphQlQueryAsync(companyId, graphQlQuery, cancellationToken);
-            if (!isSuccess)
-            {
-                logger.LogError("Shopify sipariş select başarısız. CompanyId={CompanyId}, Error={Error}", companyId, errorMessage);
-                return null;
-            }
-
-            return ExtractOrderFromResponse(content);
+            return await action();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogError(ex, "Shopify sipariş select başarısız. CompanyId={CompanyId}", companyId);
+            logger.LogError(ex, "Shopify {Operation} select başarısız. CompanyId={CompanyId}", operationLabel, companyId);
             return null;
         }
         finally
@@ -72,11 +203,26 @@ public class ShopifyService(
     }
 
     /// <summary>
-    /// Merkezi GraphQL istek ve hata yönetimi metodu.
+    /// Merkezi GraphQL istek ve hata yönetimi metodu. Başarısızlıkta loglar ve null döner.
     /// </summary>
-    private async Task<(bool IsSuccess, string Content, string? ErrorMessage)> RunGraphQlQueryAsync(
+    private async Task<string?> RunGraphQlQueryAsync(
         Guid companyId,
         string graphQlQuery,
+        object? variables,
+        CancellationToken cancellationToken)
+    {
+        var (isSuccess, content, errorMessage) = await SendGraphQlAsync(companyId, graphQlQuery, variables, cancellationToken);
+        if (isSuccess)
+            return content;
+
+        logger.LogError("Shopify GraphQL isteği başarısız. CompanyId={CompanyId}, Error={Error}", companyId, errorMessage);
+        return null;
+    }
+
+    private async Task<(bool IsSuccess, string Content, string? ErrorMessage)> SendGraphQlAsync(
+        Guid companyId,
+        string graphQlQuery,
+        object? variables,
         CancellationToken cancellationToken)
     {
         var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
@@ -89,7 +235,7 @@ public class ShopifyService(
         using var request = new HttpRequestMessage(HttpMethod.Post, string.Empty)
         {
             Content = new StringContent(
-                JsonSerializer.Serialize(new { query = graphQlQuery }),
+                JsonSerializer.Serialize(new { query = graphQlQuery, variables }),
                 Encoding.UTF8,
                 "application/json")
         };
@@ -130,121 +276,7 @@ public class ShopifyService(
             Limit = 1
         };
     }
-    private static string BuildOrderByIdGraphQlQuery(ShopifyOrderQuery query)
-    {
-        var orderId = query.OrderId?.Replace("\"", "\\\"", StringComparison.Ordinal) ?? string.Empty;
 
-        const string orderFields = """
-        id
-        name
-        createdAt
-        processedAt
-        cancelledAt
-        updatedAt
-        displayFulfillmentStatus
-        displayFinancialStatus
-        currencyCode
-
-        subtotalPriceSet { shopMoney { amount currencyCode } }
-        totalPriceSet { shopMoney { amount currencyCode } }
-        currentSubtotalPriceSet { shopMoney { amount currencyCode } }
-        currentTotalPriceSet { shopMoney { amount currencyCode } }
-        totalShippingPriceSet { shopMoney { amount currencyCode } }
-        totalTaxSet { shopMoney { amount currencyCode } }
-
-        customer {
-          id
-          displayName
-          defaultEmailAddress { emailAddress }
-        }
-
-        shippingAddress {
-          name
-          address1
-          address2
-          city
-          province
-          provinceCode
-          country
-          countryCodeV2
-          zip
-          phone
-        }
-
-        billingAddress {
-          name
-          address1
-          address2
-          city
-          province
-          provinceCode
-          country
-          countryCodeV2
-          zip
-          phone
-        }
-
-        lineItems(first: 50) {
-          nodes {
-            id
-            name
-            sku
-            quantity
-            requiresShipping
-            originalUnitPriceSet { shopMoney { amount currencyCode } }
-            taxLines {
-              rate
-              title
-              channelLiable
-              priceSet { shopMoney { amount currencyCode } }
-            }
-            fulfillmentStatus # (deprecated uyarısı var; ileride FulfillmentOrderLineItem tarafına geçebilirsin)
-          }
-        }
-
-        shippingLines(first: 50) {
-          nodes {
-            code
-            originalPriceSet { shopMoney { amount currencyCode } }
-            taxLines {
-              rate
-              title
-              priceSet { shopMoney { amount currencyCode } }
-            }
-          }
-        }
-        """;
-
-        // 1. Veritabanı ID'si veya GID formatı (örn: gid://... veya 5891234567)
-        if (orderId.StartsWith("gid://", StringComparison.OrdinalIgnoreCase) ||
-            (long.TryParse(orderId, out var parsedId) && parsedId > 99999999))
-        {
-            var formattedGid = orderId.StartsWith("gid://", StringComparison.OrdinalIgnoreCase)
-                ? orderId
-                : $"gid://shopify/Order/{orderId}";
-
-            return $$"""
-        {
-          order(id: "{{formattedGid}}") {
-            {{orderFields}}
-          }
-        }
-        """;
-        }
-
-        // 2. Sipariş Numarası (örn: 4923 veya #4923)
-        var searchName = orderId.StartsWith("#", StringComparison.Ordinal) ? orderId : $"#{orderId}";
-
-        return $$"""
-    {
-      orders(first: 1, query: "name:{{searchName}}") {
-        nodes {
-          {{orderFields}}
-        }
-      }
-    }
-    """;
-    }
     private static ShopifyOrder? ExtractOrderFromResponse(string content)
     {
         if (string.IsNullOrWhiteSpace(content))
@@ -276,6 +308,20 @@ public class ShopifyService(
         {
             return null;
         }
+    }
+
+    private static T? ExtractData<T>(string content, string propertyName) where T : class
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return null;
+
+        using var doc = JsonDocument.Parse(content);
+        if (!doc.RootElement.TryGetProperty("data", out var data)
+            || !data.TryGetProperty(propertyName, out var element)
+            || element.ValueKind == JsonValueKind.Null)
+            return null;
+
+        return element.Deserialize<T>(JsonOptions);
     }
 
     private static bool HasGraphQlErrors(string content, out string error)
