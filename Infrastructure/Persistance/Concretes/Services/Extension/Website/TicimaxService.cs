@@ -30,23 +30,46 @@ public class TicimaxService(
     private const string StocksToolName = "ticimax_get_stocks";
     private const int DefaultProductPageSize = 20;
     private const int MaxProductPageSize = 100;
+    private const int DefaultOrderPageSize = 25;
+    private const int MaxOrderPageSize = 100;
     private const int MaxStockLookupResults = 10;
     private const int MaxResponseLogLength = 10000;
     private const int MaxErrorLogLength = 1000;
 
-    public Task<WebSiparis?> GetOrderByOrderIdAsync(Guid companyId, int orderId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Ticimax sipariş ID'si ile tekil siparişi getirir.
+    /// </summary>
+    public async Task<WebSiparis?> GetOrderByOrderIdAsync(Guid companyId, int orderId, CancellationToken cancellationToken = default)
     {
         if (orderId <= 0)
             throw new ArgumentOutOfRangeException(nameof(orderId), "orderId 0'dan büyük olmalıdır.");
 
-        return ExecuteSelectSiparisAsync(companyId, new TicimaxOrderQuery(OrderId: orderId, Page: 1, PageSize: 1), cancellationToken);
+        var orders = await ExecuteSelectSiparisAsync(companyId, new TicimaxOrderQuery(OrderId: orderId, Page: 1, PageSize: 1), cancellationToken);
+        return orders.FirstOrDefault();
     }
 
-    public Task<WebSiparis?> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Sipariş numarası ile tekil siparişi getirir.
+    /// </summary>
+    public async Task<WebSiparis?> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
 
-        return ExecuteSelectSiparisAsync(companyId, new TicimaxOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, PageSize: 1), cancellationToken);
+        var orders = await ExecuteSelectSiparisAsync(companyId, new TicimaxOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, PageSize: 1), cancellationToken);
+        return orders.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Siparişleri tarih aralığı ve sayfalama ile listeler; en yeni sipariş önce gelir.
+    /// </summary>
+    public Task<List<WebSiparis>> GetOrdersAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
+            throw AppErrors.TicimaxInvalidDateRange;
+
+        return ExecuteSelectSiparisAsync(companyId, query, cancellationToken);
     }
 
     /// <summary>
@@ -84,7 +107,8 @@ public class TicimaxService(
         return products.Select(urun => MapToProductStockResponse(urun, barcode, productCode)).ToList();
     }
 
-    private async Task<WebSiparis?> ExecuteSelectSiparisAsync(
+    // Sipariş select'te hata yutulup boş liste döner; AI akışı kesilmez, hata loga yazılır.
+    private async Task<List<WebSiparis>> ExecuteSelectSiparisAsync(
         Guid companyId,
         TicimaxOrderQuery query,
         CancellationToken cancellationToken)
@@ -93,7 +117,7 @@ public class TicimaxService(
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         var requestPayload = JsonSerializer.Serialize(query);
-        WebSiparis? result = null;
+        List<WebSiparis>? result = null;
         string? errorMessage = null;
 
         try
@@ -106,15 +130,14 @@ public class TicimaxService(
             var filtre = BuildSelectOrderFilter(query, includeDetails: true);
             var sayfalama = BuildSelectOrderPaging(query);
 
-            var siparisler = await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama);
-            result = siparisler is { Count: > 0 } ? siparisler[0] : null;
+            result = await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama) ?? [];
             return result;
         }
         catch (Exception ex)
         {
             errorMessage = ex.Message;
             logger.LogError(ex, "Ticimax sipariş select başarısız. CompanyId={CompanyId}", companyId);
-            return null;
+            return [];
         }
         finally
         {
@@ -123,10 +146,10 @@ public class TicimaxService(
                 companyId,
                 OrdersToolName,
                 requestPayload,
-                result != null ? JsonSerializer.Serialize(result) : null,
+                result is null ? null : JsonSerializer.Serialize(result),
                 errorMessage,
-                result != null ? 1 : 0,
-                result != null,
+                result?.Count ?? 0,
+                result is not null,
                 stopwatch.ElapsedMilliseconds);
         }
     }
@@ -251,12 +274,14 @@ public class TicimaxService(
     private static WebSiparisSayfalama BuildSelectOrderPaging(TicimaxOrderQuery query)
     {
         var page = query.Page <= 0 ? 1 : query.Page;
-        var pageSize = query.PageSize <= 0 ? 25 : query.PageSize;
+        var pageSize = query.PageSize <= 0 ? DefaultOrderPageSize : Math.Min(query.PageSize, MaxOrderPageSize);
 
         return new WebSiparisSayfalama
         {
             BaslangicIndex = (page - 1) * pageSize,
             KayitSayisi = pageSize,
+            SiralamaDegeri = "ID",
+            SiralamaYonu = "DESC"
         };
     }
 

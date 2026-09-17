@@ -12,9 +12,20 @@ namespace Application.Services.Marketplace;
 /// </summary>
 public interface ITicimaxService
 {
+    /// <summary>
+    /// Ticimax sipariş ID'si ile tekil siparişi (ürün ve ödeme detaylarıyla) getirir.
+    /// </summary>
     Task<WebSiparis?> GetOrderByOrderIdAsync(Guid companyId, int orderId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sipariş numarası ile tekil siparişi (ürün ve ödeme detaylarıyla) getirir.
+    /// </summary>
     Task<WebSiparis?> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Siparişleri tarih aralığı ve sayfalama ile (ürün ve ödeme detaylarıyla) listeler; en yeni sipariş önce gelir.
+    /// </summary>
+    Task<List<WebSiparis>> GetOrdersAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Ürün kartlarını varyasyonları (stok, fiyat) ile birlikte getirir.

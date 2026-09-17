@@ -68,32 +68,33 @@ public static class CargoTrackingCardMapper
     // ══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Hepsijet takip verisini barkod bazında gruplar; en güncel durum kartın ana durumu olur.
+    /// Hepsijet barkod bazlı takip verisini ortak modele çevirir; hareket listesindeki en güncel kayıt kartın ana durumu olur.
     /// </summary>
-    public static List<CargoTrackingCard> ToTrackingCards(this HepsijetTrackingResponse response)
+    public static List<CargoTrackingCard> ToTrackingCards(this HepsijetTrackingData response)
     {
         ArgumentNullException.ThrowIfNull(response);
 
         return (response.Data ?? [])
-            .GroupBy(d => d.Barcode ?? string.Empty)
-            .Select(group =>
+            .Select(item =>
             {
-                var latest = group.OrderByDescending(d => ParseDate(d.StatusDate)).First();
-                var isDelivered = IsDeliveredStatus(latest.Status);
+                var events = (item.Details ?? [])
+                    .Select(d => new CargoTrackingEvent(
+                        Status: d.IntegrationStatus,
+                        Date: ParseDate(d.TransactionDate),
+                        Location: d.TransactionLocation))
+                    .OrderByDescending(e => e.Date)
+                    .ToList();
+                var latest = events.FirstOrDefault();
+                var isDelivered = IsDeliveredStatus(latest?.Status);
 
                 return new CargoTrackingCard(
                     Provider: "hepsijetcargo",
-                    TrackingNumber: group.Key,
-                    Status: latest.Status,
-                    StatusDate: ParseDate(latest.StatusDate),
+                    TrackingNumber: item.Barcode ?? string.Empty,
+                    Status: latest?.Status,
+                    StatusDate: latest?.Date,
                     IsDelivered: isDelivered,
-                    DeliveryDate: isDelivered ? ParseDate(latest.StatusDate) : null,
-                    SenderName: latest.SenderName,
-                    ReceiverName: latest.ReceiverName,
-                    Events: group
-                        .Select(d => new CargoTrackingEvent(Status: d.Status, Date: ParseDate(d.StatusDate)))
-                        .OrderByDescending(e => e.Date)
-                        .ToList());
+                    DeliveryDate: isDelivered ? latest?.Date : null,
+                    Events: events);
             })
             .ToList();
     }

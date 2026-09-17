@@ -128,6 +128,16 @@ public sealed class IkasOrderPagination
     public List<IkasOrder> Data { get; set; } = [];
 }
 
+/// <summary>
+/// listOrder sorgusunun sayfalı sonucu; TotalCount toplam eşleşen sipariş sayısıdır.
+/// </summary>
+public sealed record IkasOrderPage(
+    List<IkasOrder> Orders,
+    bool HasNext,
+    int Page,
+    int Limit,
+    int TotalCount);
+
 public sealed class IkasOrder
 {
     public string Id { get; set; } = string.Empty;

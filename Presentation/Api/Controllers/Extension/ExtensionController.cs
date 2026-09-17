@@ -82,6 +82,22 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// İkas siparişlerini tarih aralığı, müşteri e-postası ve durum filtreleriyle sayfalı listeler.
+    /// </summary>
+    [HttpPost("ikas/orders")]
+    public async Task<ActionResult<ApiResponse<IkasOrderPage>>> GetIkasOrdersAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] IkasOrderQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<IkasOrderPage>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<IkasOrderPage>.Success(result));
+    }
+
+    /// <summary>
     /// İkas ürünlerini arama, SKU, barkod veya ürün ID ile getirir (varyant fiyat ve stoklarıyla).
     /// </summary>
     [HttpPost("ikas/products")]
@@ -203,6 +219,25 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// Shopify siparişlerini tarih/durum filtresi ve cursor sayfalama ile listeler.
+    /// </summary>
+    [HttpPost("shopify/orders")]
+    public async Task<ActionResult<ApiResponse<ShopifyOrderPage?>>> GetShopifyOrdersAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] ShopifyOrderListQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<ShopifyOrderPage?>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _shopifyService.GetOrderListAsync(companyId, query, cancellationToken);
+        if (result is null)
+            return StatusCode(502, ApiResponse<ShopifyOrderPage?>.Fail("Shopify siparişleri alınamadı.", 502));
+
+        return Ok(ApiResponse<ShopifyOrderPage?>.Success(result));
+    }
+
+    /// <summary>
     /// Shopify ürünlerini arama filtresi ve cursor sayfalama ile listeler.
     /// </summary>
     [HttpPost("shopify/products")]
@@ -293,6 +328,22 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// Ticimax siparişlerini tarih aralığı ve sayfalama ile listeler.
+    /// </summary>
+    [HttpPost("ticimax/orders")]
+    public async Task<ActionResult<ApiResponse<List<WebSiparis>>>> GetTicimaxOrdersAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] TicimaxOrderQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<List<WebSiparis>>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _ticimaxService.GetOrdersAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<List<WebSiparis>>.Success(result));
+    }
+
+    /// <summary>
     /// Ticimax ürün kartlarını varyasyonları (stok, fiyat) ile birlikte getirir.
     /// </summary>
     [HttpPost("ticimax/products")]
@@ -330,6 +381,25 @@ public class ExtensionController : ControllerBase
             return NotFound(ApiResponse<List<TicimaxProductStockResponse>>.Fail("Ürün bulunamadı.", 404));
 
         return Ok(ApiResponse<List<TicimaxProductStockResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// Trendyol siparişlerini tarih aralığı, durum ve sayfalama ile listeler; orderNumber veya packageNumber verilirse tekil sorguya döner.
+    /// </summary>
+    [HttpPost("trendyol/orders")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolOrdersAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] TrendyolOrderQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("CompanyId zorunludur.", 400));
+
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate.Value > query.EndDate.Value)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("StartDate, EndDate değerinden büyük olamaz.", 400));
+
+        var result = await _trendyolService.GetOrdersAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
     }
 
     /// <summary>
@@ -439,6 +509,22 @@ public class ExtensionController : ControllerBase
             return NotFound(ApiResponse<HepsiburadaOrderListResponse?>.Fail("Sipariş bulunamadı.", 404));
 
         return Ok(ApiResponse<HepsiburadaOrderListResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsiburada OMS siparişlerini tarih aralığı ve offset/limit ile listeler.
+    /// </summary>
+    [HttpPost("hepsiburada/orders/list")]
+    public async Task<ActionResult<ApiResponse<HepsiburadaOrderPageResponse?>>> GetHepsiburadaOrderListAsync(
+        [FromQuery] Guid companyId,
+        [FromBody] HepsiburadaOrderListQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty)
+            return BadRequest(ApiResponse<HepsiburadaOrderPageResponse?>.Fail("CompanyId zorunludur.", 400));
+
+        var result = await _hepsiburadaService.GetOrderListAsync(companyId, query, cancellationToken);
+        return Ok(ApiResponse<HepsiburadaOrderPageResponse?>.Success(result));
     }
 
     /// <summary>
@@ -725,19 +811,19 @@ public class ExtensionController : ControllerBase
     /// Hepsijet takip bilgisini barkod ile getirir.
     /// </summary>
     [HttpPost("hepsijet/tracking")]
-    public async Task<ActionResult<ApiResponse<HepsijetTrackingResponse>>> GetHepsijetTrackingAsync(
+    public async Task<ActionResult<ApiResponse<HepsijetTrackingData>>> GetHepsijetTrackingAsync(
         [FromQuery] Guid companyId,
         [FromQuery] string barcode,
         CancellationToken cancellationToken)
     {
         if (companyId == Guid.Empty)
-            return BadRequest(ApiResponse<HepsijetTrackingResponse>.Fail("CompanyId zorunludur.", 400));
+            return BadRequest(ApiResponse<HepsijetTrackingData>.Fail("CompanyId zorunludur.", 400));
 
         if (string.IsNullOrWhiteSpace(barcode))
-            return BadRequest(ApiResponse<HepsijetTrackingResponse>.Fail("Barcode zorunludur.", 400));
+            return BadRequest(ApiResponse<HepsijetTrackingData>.Fail("Barcode zorunludur.", 400));
 
         var result = await _hepsijetCargoService.GetTrackingAsync(companyId, new HepsijetTrackingQuery(barcode), cancellationToken);
-        return Ok(ApiResponse<HepsijetTrackingResponse>.Success(result));
+        return Ok(ApiResponse<HepsijetTrackingData>.Success(result));
     }
 
     /// <summary>

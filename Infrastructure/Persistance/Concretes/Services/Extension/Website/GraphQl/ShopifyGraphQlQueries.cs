@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Application.DTOs.Marketplace;
 
@@ -75,6 +76,77 @@ internal static class ShopifyGraphQlQueries
                 }
               }
             }
+          }
+        }
+        """;
+
+    // Liste sorgusunda sayfa başına maliyet 1000 puan sınırının altında kalsın diye alan seti tekil sorguya göre dardır.
+    private const string OrderListFields = """
+        id
+        name
+        createdAt
+        processedAt
+        cancelledAt
+        updatedAt
+        displayFulfillmentStatus
+        displayFinancialStatus
+        currencyCode
+        email
+        phone
+        note
+        tags
+        subtotalPriceSet { shopMoney { amount currencyCode } }
+        totalPriceSet { shopMoney { amount currencyCode } }
+        totalShippingPriceSet { shopMoney { amount currencyCode } }
+        totalTaxSet { shopMoney { amount currencyCode } }
+        customer {
+          id
+          displayName
+          defaultEmailAddress { emailAddress }
+        }
+        shippingAddress {
+          name
+          address1
+          address2
+          city
+          province
+          country
+          countryCodeV2
+          zip
+          phone
+        }
+        lineItems(first: 10) {
+          edges {
+            node {
+              id
+              name
+              title
+              variantTitle
+              sku
+              quantity
+              originalUnitPriceSet { shopMoney { amount currencyCode } }
+              variant { id title sku barcode }
+            }
+          }
+        }
+        fulfillments {
+          id
+          status
+          createdAt
+          trackingInfo { number url company }
+        }
+        """;
+
+    /// <summary>
+    /// Siparişleri oluşturulma tarihine göre (yeniden eskiye) cursor sayfalama ile listeler. Değişkenler: first, after, query.
+    /// </summary>
+    public const string Orders = $$"""
+        query GetOrders($first: Int!, $after: String, $query: String) {
+          orders(first: $first, after: $after, query: $query, sortKey: CREATED_AT, reverse: true) {
+            nodes {
+              {{OrderListFields}}
+            }
+            pageInfo { hasNextPage endCursor }
           }
         }
         """;
@@ -196,6 +268,35 @@ internal static class ShopifyGraphQlQueries
     }
     """;
     }
+
+    /// <summary>
+    /// Sipariş listeleme için Shopify arama söz dizimi üretir; filtreler AND ile bağlanır. Filtre yoksa null döner.
+    /// </summary>
+    public static string? BuildOrderListSearchQuery(ShopifyOrderListQuery query)
+    {
+        var filters = new List<string>();
+
+        if (query.StartDate.HasValue)
+            filters.Add($"created_at:>='{FormatSearchDate(query.StartDate.Value)}'");
+
+        if (query.EndDate.HasValue)
+            filters.Add($"created_at:<='{FormatSearchDate(query.EndDate.Value)}'");
+
+        if (!string.IsNullOrWhiteSpace(query.FinancialStatus))
+            filters.Add($"financial_status:{query.FinancialStatus.Trim().ToLowerInvariant()}");
+
+        if (!string.IsNullOrWhiteSpace(query.FulfillmentStatus))
+            filters.Add($"fulfillment_status:{query.FulfillmentStatus.Trim().ToLowerInvariant()}");
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+            filters.Add(query.Search.Trim());
+
+        return filters.Count == 0 ? null : string.Join(" AND ", filters);
+    }
+
+    // Shopify arama filtreleri tarihi UTC ISO-8601 olarak bekler.
+    private static string FormatSearchDate(DateTime value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Stok sorgusu için barkod ve ürün kodu (SKU) tam eşleşme filtresi üretir; filtreler OR ile bağlanır.

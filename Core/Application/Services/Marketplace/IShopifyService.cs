@@ -17,6 +17,11 @@ public interface IShopifyService
     Task<ShopifyOrder?> GetOrdersAsync(Guid companyId, ShopifyOrderQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Shopify siparişlerini tarih/durum filtresi ve cursor sayfalama ile listeler.
+    /// </summary>
+    Task<ShopifyOrderPage?> GetOrderListAsync(Guid companyId, ShopifyOrderListQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Shopify ürünlerini arama filtresi ve cursor sayfalama ile listeler.
     /// </summary>
     Task<ShopifyProductPage?> GetProductsAsync(Guid companyId, ShopifyProductQuery query, CancellationToken cancellationToken = default);

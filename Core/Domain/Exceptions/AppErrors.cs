@@ -268,6 +268,7 @@ namespace Domain.Exceptions
         public static AppException TicimaxInvalidAddressId => new("TICIMAX_006", "Geçersiz Ticimax adres ID'si.", (int)HttpStatusCode.BadRequest);
         public static AppException TicimaxOrderIdOrNoRequired => new("TICIMAX_007", "Sipariş ID'si veya sipariş numarası zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException TicimaxOrderNotFoundInApi => new("TICIMAX_008", "Ticimax'ta sipariş bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException TicimaxInvalidDateRange => new("TICIMAX_009", "startDate, endDate değerinden büyük olamaz.", (int)HttpStatusCode.BadRequest);
 
         /// <summary>
         /// Ticimax API'den dönen dinamik hata mesajları için factory method.
@@ -281,6 +282,14 @@ namespace Domain.Exceptions
         public static AppException IkasStockLocationIdRequired => new("IKAS_003", "Her stok kaydı için stockLocationId zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasNegativeValueNotAllowed => new("IKAS_004", "Stok ve fiyat değerleri negatif olamaz.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasStockFilterRequired => new("IKAS_005", "Stok sorgusu için barkod/ürün kodu veya kritik stok eşiği (maxStockCount) zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasInvalidDateRange => new("IKAS_006", "startDate, endDate değerinden büyük olamaz.", (int)HttpStatusCode.BadRequest);
+
+        // ── Shopify ──
+        /// <summary>
+        /// Shopify isteklerinde parametre doğrulama hataları için factory method.
+        /// </summary>
+        public static AppException ShopifyInvalidRequest(string detail) =>
+            new("SHOPIFY_001", detail, (int)HttpStatusCode.BadRequest);
 
         // ── Hepsiburada ──
         public static AppException HepsiburadaStockFilterRequired => new("HEPSIBURADA_001", "barcode veya productCode alanlarından en az biri zorunludur.", (int)HttpStatusCode.BadRequest);

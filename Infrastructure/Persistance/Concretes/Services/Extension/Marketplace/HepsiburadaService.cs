@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -25,8 +26,10 @@ public class HepsiburadaService : IHepsiburadaService
     private const string DefaultOrderBaseUrl = "https://mpop.hepsiburada.com";
     private const string DefaultCatalogBaseUrl = "https://mpop.hepsiburada.com";
     private const string DefaultListingBaseUrl = "https://listing-external.hepsiburada.com";
+    private const string DefaultOmsBaseUrl = "https://oms-external.hepsiburada.com";
     private const int MaxProductPageSize = 100;
     private const int MaxListingLimit = 100;
+    private const int MaxOrderListLimit = 100;
     private const int MaxStockUploadItemCount = 4000;
     // Barkoddan SKU çözümü satır başına bir katalog çağrısı yaptığı için sınırlandırılır.
     private const int MaxBarcodeResolveCount = 100;
@@ -79,6 +82,36 @@ public class HepsiburadaService : IHepsiburadaService
                 companyId,
                 HepsiburadaApi.Order,
                 sellerId => $"/order/merchantid/{Uri.EscapeDataString(sellerId)}?{string.Join("&", queryParams)}",
+                body: null,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// Hepsiburada OMS siparişlerini tarih aralığı ve offset/limit ile listeler. Hepsiburada 24 saatten geniş aralıkta
+    /// enddate'i yok sayıp begindate + 24 saat uygular; daha geniş aralık için çağrı günlere bölünmelidir.
+    /// </summary>
+    public Task<HepsiburadaOrderPageResponse?> GetOrderListAsync(Guid companyId, HepsiburadaOrderListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.Offset < 0)
+            throw AppErrors.HepsiburadaInvalidRequest("offset 0'dan küçük olamaz.");
+
+        if (query.Limit is < 1 or > MaxOrderListLimit)
+            throw AppErrors.HepsiburadaInvalidRequest($"limit 1 ile {MaxOrderListLimit} arasında olmalıdır.");
+
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
+            throw AppErrors.HepsiburadaInvalidRequest("startDate, endDate değerinden büyük olamaz.");
+
+        var queryParams = new List<string> { $"offset={query.Offset}", $"limit={query.Limit}" };
+        AddIfNotEmpty(queryParams, "begindate", FormatOmsDate(query.StartDate));
+        AddIfNotEmpty(queryParams, "enddate", FormatOmsDate(query.EndDate));
+
+        return RunWithLogContextAsync(companyId, "hepsiburada_get_order_list", () =>
+            SendRequestAsync<HepsiburadaOrderPageResponse>(
+                companyId,
+                HepsiburadaApi.Oms,
+                sellerId => $"/orders/merchantid/{Uri.EscapeDataString(sellerId)}?{string.Join("&", queryParams)}",
                 body: null,
                 cancellationToken));
     }
@@ -203,6 +236,7 @@ public class HepsiburadaService : IHepsiburadaService
     private enum HepsiburadaApi
     {
         Order,
+        Oms,
         Catalog,
         Listing
     }
@@ -258,6 +292,7 @@ public class HepsiburadaService : IHepsiburadaService
         {
             HepsiburadaApi.Catalog => credentials.Get("catalog_base_url") ?? DefaultCatalogBaseUrl,
             HepsiburadaApi.Listing => credentials.Get("listing_base_url") ?? DefaultListingBaseUrl,
+            HepsiburadaApi.Oms => credentials.Get("oms_base_url") ?? DefaultOmsBaseUrl,
             _ => credentials.Get("order_base_url") ?? DefaultOrderBaseUrl
         };
 
@@ -416,4 +451,8 @@ public class HepsiburadaService : IHepsiburadaService
         if (!string.IsNullOrWhiteSpace(value))
             parts.Add($"{key}={Uri.EscapeDataString(value.Trim())}");
     }
+
+    // OMS tarih filtreleri "yyyy-MM-dd HH:mm" biçimini bekler.
+    private static string? FormatOmsDate(DateTime? value) =>
+        value?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 }

@@ -514,3 +514,38 @@ sebebini açıklar ve doğru yaklaşımı önerir.
 Sebep: ...
 Doğru yaklaşım: ...
 ```
+
+---
+
+## 12. Pazaryeri / E-Ticaret Entegrasyon Referansları
+
+Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core/Application/Services/Marketplace/`, implementasyonlar
+`Infrastructure/Persistance/Concretes/Services/Extension/{Marketplace|Website}/` altındadır. HTTP giriş noktası
+`ExtensionController` (`api/extension/{provider}/...`), AI tool giriş noktası `MarketplaceToolRouter`'dır.
+
+| Sağlayıcı | Dokümantasyon | Interface → Implementasyon | Provider kodu | Sipariş listeleme metodu |
+|-----------|---------------|----------------------------|---------------|--------------------------|
+| İkas | https://api.myikas.com/api/v1/admin/graphql (Admin GraphQL, Apollo Sandbox) | `IIkasService` → `Website/IkasService.cs` | `ikas` | `GetOrdersAsync(IkasOrderQuery)` → `IkasOrderPage` |
+| Trendyol | https://developers.trendyol.com/reference/getproductbase | `ITrendyolService` → `Marketplace/TrendyolService.cs` | `trendyol` | `GetOrdersAsync(TrendyolOrderQuery)`, `GetOrdersByDateRangeAsync(...)` |
+| Shopify | https://shopify.dev/docs/api/admin-graphql/2026-04 | `IShopifyService` → `Website/ShopifyService.cs` (sorgular `GraphQl/ShopifyGraphQlQueries.cs`) | `shopify` | `GetOrderListAsync(ShopifyOrderListQuery)` → `ShopifyOrderPage` |
+| Boyner | https://merchant.boyner.com.tr/api-documentation | `IBoynerService` → `Marketplace/BoynerService.cs` | `boyner` | `GetOrdersAsync(BoynerOrderQuery)` → `BoynerOrderResponse` |
+| Hepsiburada | https://developers.hepsiburada.com/tr/companies/hepsiburada?category=baslangic&product=baslangic&version=v1.0&guide=getting-started&view=guide — sipariş listeleme referansı: https://developers.hepsiburada.com/tr/hepsiburada/reference/get_orders-merchantid-merchantid | `IHepsiburadaService` → `Marketplace/HepsiburadaService.cs` | `hepsiburada` | `GetOrderListAsync(HepsiburadaOrderListQuery)` → `HepsiburadaOrderPageResponse` |
+| Ticimax | SOAP (site bazlı): `https://{site}/Servis/SiparisServis.svc`, `https://{site}/Servis/UyeServis.svc`, `https://{site}/Servis/UrunServis.svc` — örnek site: https://outfit-man.com | `ITicimaxService` → `Website/TicimaxService.cs`; WCF proxy'ler `Core/Application/Connected Services/Ticimax{Order,Customer,Product}Service/` | `ticimax` | `GetOrdersAsync(TicimaxOrderQuery)` → `List<WebSiparis>` |
+
+### Sağlayıcı Notları
+- **İkas**: Token `POST https://{store_name}.myikas.com/api/admin/oauth/token` (client_credentials); GraphQL `https://api.myikas.com/api/{api_version}/admin/graphql`. `listOrder` sorgusu `IkasGraphQlQueries.BuildListOrderQuery` içinde; tarih filtresi `orderedAt` (unix ms), sayfa limiti en fazla 200. AI tool'u `ikas_get_orders` orderNumber verilmezse listeleme yapar; çıktı her iki yolda da düz `List<IkasOrder>`'dır (render katmanı bu şekli bekler).
+- **Trendyol**: `https://apigw.trendyol.com/integration/{order|product}/sellers/{seller_id}/...`; Basic auth (`api_key:api_secret`), tarihler unix ms, `page`/`size` sayfalama.
+- **Shopify**: `https://{shop}.myshopify.com/admin/api/{api_version}/graphql.json`; tek sorgu maliyet limiti 1000 puan → sipariş listesinde sayfa boyutu en fazla 10 ve alan seti tekil sorguya göre dardır (`OrderListFields`). Arama söz dizimi: `created_at:>=`, `financial_status:`, `fulfillment_status:`. Uygulama 60 günden eski siparişleri yalnızca `read_all_orders` scope'u ile görebilir.
+- **Boyner**: `https://merchantapi.boyner.com.tr/sapigw/suppliers/{seller_id}/...`; Trendyol ile aynı sözleşme (Basic auth, unix ms, `page`/`size`).
+- **Hepsiburada**: Tekil sipariş/paket sorgusu `order_base_url` (varsayılan `https://mpop.hepsiburada.com`); listeleme OMS `oms_base_url` (varsayılan `https://oms-external.hepsiburada.com`) → `GET /orders/merchantid/{seller_id}?offset&limit&begindate&enddate`. `limit` en fazla 100, `offset` 0'dan başlar; tarih biçimi `yyyy-MM-dd HH:mm`; aralık en fazla 24 saat (aşılırsa Hepsiburada `enddate`'i yok sayıp `begindate`+24s uygular).
+- **Ticimax**: WCF `BasicHttpBinding` (https ise Transport security). `SelectSiparis(UyeKodu, WebSiparisFiltre, WebSiparisSayfalama)`; int filtrelerde `-1` = tümü. Sıralama `ID DESC`, sayfa boyutu en fazla 100, ürün/ödeme detayları (`UrunGetir`/`OdemeGetir`) açık gelir. Servis hatası yutulur ve boş liste döner (log'a yazılır).
+
+### Credential Anahtarları (CompanyExtensionSettings)
+| Provider | Zorunlu | Opsiyonel |
+|----------|---------|-----------|
+| `ikas` | `store_name`, `api_key`, `api_secret` | `api_version` (varsayılan `v1`) |
+| `trendyol` | `seller_id`, `api_key`, `api_secret` | — |
+| `shopify` | `shop`, `access_token`, `api_version` | — |
+| `boyner` | `seller_id`, `client_id`/`api_key`, `client_secret`/`api_secret` | `base_url`, `user_agent` |
+| `hepsiburada` | `seller_id`, `api_key`, `user_agent` | `order_base_url`, `oms_base_url`, `catalog_base_url`, `listing_base_url` |
+| `ticimax` | `siteurl`, `web_service_code` | — |

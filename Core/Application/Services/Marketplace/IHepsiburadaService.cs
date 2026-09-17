@@ -16,6 +16,11 @@ public interface IHepsiburadaService
     Task<HepsiburadaOrderListResponse?> GetOrdersAsync(Guid companyId, HepsiburadaOrderQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Hepsiburada OMS siparişlerini tarih aralığı ve offset/limit ile listeler.
+    /// </summary>
+    Task<HepsiburadaOrderPageResponse?> GetOrderListAsync(Guid companyId, HepsiburadaOrderListQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Hepsiburada katalog ürünlerini barkod / satıcı SKU / Hepsiburada SKU filtresiyle listeler.
     /// </summary>
     Task<HepsiburadaCatalogProductResponse?> GetProductsAsync(Guid companyId, HepsiburadaProductQuery query, CancellationToken cancellationToken = default);

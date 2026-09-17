@@ -20,6 +20,8 @@ public class HepsijetCargoService : BaseCargoService, IHepsijetCargoService
 {
     private const string ProviderCode = "hepsijetcargo";
     private const string ToolName = "hepsijet_get_tracking";
+    private const string TokenUrl = "https://integration.hepsijet.com/auth/getToken";
+    private const string TrackUrl = "https://integration.hepsijet.com/delivery/integration/track";
     private readonly ILogger<HepsijetCargoService> _logger;
 
     public HepsijetCargoService(
@@ -36,12 +38,12 @@ public class HepsijetCargoService : BaseCargoService, IHepsijetCargoService
     /// <summary>
     /// Hepsijet takip bilgisini barkod ile getirir.
     /// </summary>
-    public async Task<HepsijetTrackingResponse> GetTrackingAsync(Guid companyId, HepsijetTrackingQuery query, CancellationToken cancellationToken = default)
+    public async Task<HepsijetTrackingData> GetTrackingAsync(Guid companyId, HepsijetTrackingQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
         if (string.IsNullOrWhiteSpace(query.Barcode))
-            throw new ArgumentException("barcode zorununludur.", nameof(query));
+            throw new ArgumentException("barcode zorunludur.", nameof(query));
 
         var isLocalContext = false;
         if (ContextAccessor.Current == null)
@@ -65,22 +67,23 @@ public class HepsijetCargoService : BaseCargoService, IHepsijetCargoService
                 { "X-Auth-Token", token }
             };
 
-            var payload = JsonSerializer.Serialize(new
+            // Hepsijet gövde alanlarını camelCase bekler; HepsijetTrackingRequest üzerindeki JsonPropertyName bunu sağlar.
+            var request = new HepsijetTrackingRequest
             {
-                Barcodes = new List<string> { query.Barcode.Trim() },
+                Barcodes = [query.Barcode.Trim()],
                 IsTrackAdded = true
-            });
+            };
 
             var content = await SendRequestAsync(
-                "https://integration.hepsijet.com/delivery/integration/track",
+                TrackUrl,
                 HttpMethod.Post,
-                payload,
+                JsonSerializer.Serialize(request),
                 headers,
                 null,
                 cancellationToken);
 
-            var trackingResponse = JsonSerializer.Deserialize<HepsijetTrackingResponse>(content);
-            return trackingResponse ?? new HepsijetTrackingResponse();
+            var trackingData = JsonSerializer.Deserialize<HepsijetTrackingData>(content);
+            return trackingData ?? new HepsijetTrackingData();
         }
         catch (Exception ex)
         {
@@ -104,7 +107,7 @@ public class HepsijetCargoService : BaseCargoService, IHepsijetCargoService
         try
         {
             var content = await SendRequestAsync(
-                "https://integration.hepsijet.com/auth/getToken",
+                TokenUrl,
                 HttpMethod.Get,
                 null,
                 null,

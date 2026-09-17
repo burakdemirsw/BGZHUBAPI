@@ -13,5 +13,5 @@ public interface IHepsijetCargoService
     /// <summary>
     /// Hepsijet gönderi takip bilgisini barkod ile çeker.
     /// </summary>
-    Task<HepsijetTrackingResponse> GetTrackingAsync(Guid companyId, HepsijetTrackingQuery query, CancellationToken cancellationToken = default);
+    Task<HepsijetTrackingData> GetTrackingAsync(Guid companyId, HepsijetTrackingQuery query, CancellationToken cancellationToken = default);
 }

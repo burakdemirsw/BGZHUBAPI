@@ -26,6 +26,27 @@ public sealed class HepsiburadaOrderListResponse
     public List<HepsiburadaOrderListItem> Items { get; set; } = [];
 }
 
+/// <summary>
+/// Hepsiburada OMS sipariş listeleme (/orders/merchantid) response modeli; satırlar sipariş kalemi bazındadır.
+/// </summary>
+public sealed class HepsiburadaOrderPageResponse
+{
+    [JsonPropertyName("totalCount")]
+    public int TotalCount { get; set; }
+
+    [JsonPropertyName("limit")]
+    public int Limit { get; set; }
+
+    [JsonPropertyName("offset")]
+    public int Offset { get; set; }
+
+    [JsonPropertyName("pageCount")]
+    public int PageCount { get; set; }
+
+    [JsonPropertyName("items")]
+    public List<HepsiburadaOrderItem> Items { get; set; } = [];
+}
+
 public sealed class HepsiburadaOrderListItem
 {
     [JsonPropertyName("Id")]

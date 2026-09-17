@@ -207,7 +207,7 @@ internal static class AiChatRenderPayloadBuilder
             return toolName.ToLowerInvariant() switch
             {
                 "mng_get_package_status" => JsonSerializer.Deserialize<MngPackageStatusResponse>(responseJson, MarketplaceJsonOptions)?.ToTrackingCards(),
-                "hepsijet_get_tracking" => JsonSerializer.Deserialize<HepsijetTrackingResponse>(responseJson, MarketplaceJsonOptions)?.ToTrackingCards(),
+                "hepsijet_get_tracking" => JsonSerializer.Deserialize<HepsijetTrackingData>(responseJson, MarketplaceJsonOptions)?.ToTrackingCards(),
                 "yurtici_get_tracking" => JsonSerializer.Deserialize<YurticiTrackingResponse>(responseJson, MarketplaceJsonOptions)?.ToTrackingCards(),
                 "aras_get_tracking" => JsonSerializer.Deserialize<ArasTrackingResponse>(responseJson, MarketplaceJsonOptions)?.ToTrackingCards(),
                 "surat_get_tracking" => JsonSerializer.Deserialize<SuratTrackingResponse>(responseJson, MarketplaceJsonOptions)?.ToTrackingCards(),

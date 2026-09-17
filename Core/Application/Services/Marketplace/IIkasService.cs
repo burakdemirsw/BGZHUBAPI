@@ -17,6 +17,11 @@ public interface IIkasService
     Task<List<IkasOrder>> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Siparişleri tarih aralığı, müşteri e-postası ve paket/ödeme durumu filtreleriyle sayfalı listeler.
+    /// </summary>
+    Task<IkasOrderPage> GetOrdersAsync(Guid companyId, IkasOrderQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ürünleri serbest metin, SKU, barkod veya ürün ID ile arar; varyant fiyat ve depo stoklarıyla döner.
     /// </summary>
     Task<List<IkasProductDetailResponse>> GetProductsAsync(Guid companyId, IkasProductQuery query, CancellationToken cancellationToken = default);

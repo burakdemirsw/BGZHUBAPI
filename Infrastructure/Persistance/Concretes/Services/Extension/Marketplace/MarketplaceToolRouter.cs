@@ -495,15 +495,17 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<IkasOrderQuery>(payload) ?? new IkasOrderQuery();
-            if (string.IsNullOrWhiteSpace(query.OrderNumber))
-                return MarketplaceToolResult.Fail("ikas", IkasGetOrdersTool, "ikas_get_orders için orderNumber zorunludur.");
 
-            var result = await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
+            // Render tarafı çıktıyı List<IkasOrder> olarak okuduğu için her iki yolda da düz liste döner.
+            var orders = string.IsNullOrWhiteSpace(query.OrderNumber)
+                ? (await _ikasService.GetOrdersAsync(companyId, query, cancellationToken)).Orders
+                : await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
+
             return MarketplaceToolResult.Ok(
                 "ikas",
                 IkasGetOrdersTool,
-                JsonSerializer.Serialize(result),
-                result.Count);
+                JsonSerializer.Serialize(orders),
+                orders.Count);
         }
 
         if (toolName.Equals(IkasGetProductsTool, StringComparison.OrdinalIgnoreCase))

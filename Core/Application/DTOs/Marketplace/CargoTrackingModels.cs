@@ -40,33 +40,58 @@ public sealed class MngPackageStatusResponse
 }
 
 /// <summary>
-/// Hepsijet Kargo takip detay verisi.
+/// Hepsijet takip sorgusu istek gövdesi (delivery/integration/track).
 /// </summary>
-public sealed class HepsijetTrackingData
+public sealed class HepsijetTrackingRequest
+{
+    [JsonPropertyName("barcodes")]
+    public List<string> Barcodes { get; set; } = [];
+
+    [JsonPropertyName("isTrackAdded")]
+    public bool IsTrackAdded { get; set; }
+}
+
+/// <summary>
+/// Hepsijet gönderi hareket (durum geçmişi) satırı.
+/// </summary>
+public sealed class HepsijetTrackingDetail
+{
+    [JsonPropertyName("transactionLocation")]
+    public string? TransactionLocation { get; set; }
+
+    // Tarih biçimi sağlayıcı tarafında değişebildiği için string tutulur; dönüşüm CargoTrackingCardMapper'da yapılır.
+    [JsonPropertyName("transactionDate")]
+    public string? TransactionDate { get; set; }
+
+    [JsonPropertyName("integrationStatus")]
+    public string? IntegrationStatus { get; set; }
+}
+
+/// <summary>
+/// Hepsijet barkod bazlı gönderi takip verisi.
+/// </summary>
+public sealed class HepsijetTrackingItem
 {
     [JsonPropertyName("barcode")]
     public string? Barcode { get; set; }
 
-    [JsonPropertyName("status")]
-    public string? Status { get; set; }
+    [JsonPropertyName("trackingUrl")]
+    public string? TrackingUrl { get; set; }
 
-    [JsonPropertyName("statusDate")]
-    public string? StatusDate { get; set; }
-
-    [JsonPropertyName("senderName")]
-    public string? SenderName { get; set; }
-
-    [JsonPropertyName("receiverName")]
-    public string? ReceiverName { get; set; }
+    [JsonPropertyName("details")]
+    public List<HepsijetTrackingDetail>? Details { get; set; }
 }
 
 /// <summary>
-/// Hepsijet Kargo takip servis cevabı.
+/// Hepsijet takip servis cevabı.
 /// </summary>
-public sealed class HepsijetTrackingResponse
+public sealed class HepsijetTrackingData
 {
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
     [JsonPropertyName("data")]
-    public List<HepsijetTrackingData>? Data { get; set; }
+    public List<HepsijetTrackingItem>? Data { get; set; }
 }
 
 /// <summary>

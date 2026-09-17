@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
+using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 using Persistance.Concretes.Services.Marketplace.GraphQl;
 
@@ -25,12 +26,16 @@ public class ShopifyService(
 {
     private const string ProviderCode = "shopify";
     private const string GetOrdersToolName = "shopify_get_orders";
+    private const string GetOrderListToolName = "shopify_get_order_list";
     private const string GetProductsToolName = "shopify_get_products";
     private const string GetStockToolName = "shopify_get_stock";
 
     // Shopify tek sorgu maliyet limiti 1000 puan; iç içe bağlantılarla bu sınırın altında kalmak için.
     private const int MaxPageSize = 25;
     private const int MaxStockPageSize = 50;
+
+    // Sipariş alanları ürünlere göre daha geniş olduğundan sayfa başına maliyet için daha küçük tutulur.
+    private const int MaxOrderPageSize = 10;
 
     private const string MatchTypeBarcode = "barcode";
     private const string MatchTypeProductCode = "product_code";
@@ -54,6 +59,38 @@ public class ShopifyService(
             var graphQlQuery = ShopifyGraphQlQueries.BuildOrderByIdQuery(SanitizeQuery(query));
             var content = await RunGraphQlQueryAsync(companyId, graphQlQuery, null, cancellationToken);
             return content is null ? null : ExtractOrderFromResponse(content);
+        });
+    }
+
+    /// <summary>
+    /// Siparişleri tarih/durum filtresi ve cursor sayfalama ile listeler. Uygulama 60 günden eski siparişleri
+    /// yalnızca read_all_orders yetkisi varsa görebilir.
+    /// </summary>
+    public async Task<ShopifyOrderPage?> GetOrderListAsync(Guid companyId, ShopifyOrderListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
+            throw AppErrors.ShopifyInvalidRequest("startDate, endDate değerinden büyük olamaz.");
+
+        return await ExecuteSelectAsync(companyId, GetOrderListToolName, "sipariş listesi", async () =>
+        {
+            var variables = new
+            {
+                first = Math.Clamp(query.Limit, 1, MaxOrderPageSize),
+                after = string.IsNullOrWhiteSpace(query.After) ? null : query.After.Trim(),
+                query = ShopifyGraphQlQueries.BuildOrderListSearchQuery(query)
+            };
+
+            var content = await RunGraphQlQueryAsync(companyId, ShopifyGraphQlQueries.Orders, variables, cancellationToken);
+            var orders = content is null ? null : ExtractData<ShopifyNodes<ShopifyOrder>>(content, "orders");
+            if (orders is null)
+                return null;
+
+            return new ShopifyOrderPage(
+                orders.Nodes ?? [],
+                orders.PageInfo?.HasNextPage ?? false,
+                orders.PageInfo?.EndCursor);
         });
     }
 

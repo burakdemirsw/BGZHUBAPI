@@ -85,6 +85,33 @@ public class IkasService(
         }
     }
 
+    /// <summary>
+    /// Siparişleri filtre ve sayfalama ile listeler; tarih filtresi orderedAt alanına uygulanır.
+    /// </summary>
+    public Task<IkasOrderPage> GetOrdersAsync(Guid companyId, IkasOrderQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
+            throw AppErrors.IkasInvalidDateRange;
+
+        return ExecuteWithLogContextAsync(companyId, "ikas_get_orders", async () =>
+        {
+            var sanitizedQuery = SanitizeQuery(query);
+            var graphQlQuery = IkasGraphQlQueries.BuildListOrderQuery(sanitizedQuery);
+
+            var response = await RunGraphQlQueryAsync<IkasOrderResponse>(companyId, graphQlQuery, cancellationToken: cancellationToken);
+            var page = response?.Data?.ListOrder;
+
+            return new IkasOrderPage(
+                page?.Data ?? [],
+                page?.HasNext ?? false,
+                page?.Page ?? sanitizedQuery.Page,
+                page?.Limit ?? sanitizedQuery.Limit,
+                page?.Count ?? 0);
+        });
+    }
+
     // ══════════════════════════════════════════════════════════════
     // Ürün & Stok
     // ══════════════════════════════════════════════════════════════
