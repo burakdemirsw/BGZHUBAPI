@@ -22,7 +22,14 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string TrendyolGetOrderByPackageNumberTool = "trendyol_get_order_by_package_number";
     private const string TrendyolGetProductsInventoryTool = "trendyol_get_products_inventory";
     private const string TrendyolGetProductByBarcodeTool = "trendyol_get_product_by_barcode";
+    private const string TrendyolGetCustomerQuestionsTool = "trendyol_get_customer_questions";
+    private const string TrendyolAnswerCustomerQuestionTool = "trendyol_answer_customer_question";
+    private const string TrendyolGetClaimsTool = "trendyol_get_claims";
+    private const string TrendyolApproveClaimItemsTool = "trendyol_approve_claim_items";
     private const string BeymenGetOrdersTool = "beymen_get_orders";
+    private const string BeymenGetCustomerQuestionsTool = "beymen_get_customer_questions";
+    private const string BeymenAnswerCustomerQuestionTool = "beymen_answer_customer_question";
+    private const string BeymenReportQuestionIssueTool = "beymen_report_question_issue";
     private const string BoynerGetOrdersTool = "boyner_get_orders";
     private const string BoynerGetProductsTool = "boyner_get_products";
     private const string BoynerGetProductStockTool = "boyner_get_product_stock";
@@ -37,6 +44,9 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string IkasGetProductsTool = "ikas_get_products";
     private const string IkasGetStocksTool = "ikas_get_stocks";
     private const string HepsiburadaGetOrdersTool = "hepsiburada_get_orders";
+    private const string HepsiburadaGetCustomerQuestionsTool = "hepsiburada_get_customer_questions";
+    private const string HepsiburadaAnswerCustomerQuestionTool = "hepsiburada_answer_customer_question";
+    private const string HepsiburadaGetCustomerQuestionCountsTool = "hepsiburada_get_customer_question_counts";
     private const string MngGetPackageStatusTool = "mng_get_package_status";
     private const string HepsijetGetTrackingTool = "hepsijet_get_tracking";
     private const string YurticiGetTrackingTool = "yurtici_get_tracking";
@@ -143,7 +153,11 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 BuildTrendyolOrderByOrderNumberTool(),
                 BuildTrendyolOrderByPackageNumberTool(),
                 BuildTrendyolProductsInventoryTool(),
-                BuildTrendyolProductByBarcodeTool()
+                BuildTrendyolProductByBarcodeTool(),
+                BuildTrendyolCustomerQuestionsTool(),
+                BuildTrendyolAnswerCustomerQuestionTool(),
+                BuildTrendyolClaimsTool(),
+                BuildTrendyolApproveClaimItemsTool()
             ],
             "ticimax" =>
             [
@@ -152,7 +166,13 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 BuildTicimaxProductsTool(),
                 BuildTicimaxStocksTool()
             ],
-            "beymen" => [BuildBeymenOrdersTool()],
+            "beymen" =>
+            [
+                BuildBeymenOrdersTool(),
+                BuildBeymenCustomerQuestionsTool(),
+                BuildBeymenAnswerCustomerQuestionTool(),
+                BuildBeymenReportQuestionIssueTool()
+            ],
             "boyner" =>
             [
                 BuildBoynerOrdersTool(),
@@ -162,7 +182,13 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             ],
             "ideasoft" => [BuildIdeasoftOrdersTool()],
             "shopify" => [BuildShopifyOrdersTool()],
-            "hepsiburada" => [BuildHepsiburadaOrdersTool()],
+            "hepsiburada" =>
+            [
+                BuildHepsiburadaOrdersTool(),
+                BuildHepsiburadaCustomerQuestionsTool(),
+                BuildHepsiburadaAnswerCustomerQuestionTool(),
+                BuildHepsiburadaCustomerQuestionCountsTool()
+            ],
             "mngcargo" => [BuildMngPackageStatusTool()],
             "hepsijetcargo" => [BuildHepsijetTrackingTool()],
             "yurticicargo" => [BuildYurticiTrackingTool()],
@@ -214,7 +240,14 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetProductsInventoryTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetClaimsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolApproveClaimItemsTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BeymenGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BeymenAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BeymenReportQuestionIssueTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(BoynerGetProductsTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(BoynerGetProductStockTool, StringComparison.OrdinalIgnoreCase)
@@ -229,6 +262,9 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(IkasGetStocksTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(HepsiburadaGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(HepsiburadaAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(HepsiburadaGetCustomerQuestionCountsTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase)
@@ -264,10 +300,17 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetProductsInventoryTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase))
+            || toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetClaimsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolApproveClaimItemsTool, StringComparison.OrdinalIgnoreCase))
             return "trendyol";
 
-        if (toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        if (toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BeymenGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BeymenAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(BeymenReportQuestionIssueTool, StringComparison.OrdinalIgnoreCase))
             return "beymen";
 
         if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase)
@@ -293,7 +336,10 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase))
             return "shopify";
 
-        if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(HepsiburadaGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(HepsiburadaAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(HepsiburadaGetCustomerQuestionCountsTool, StringComparison.OrdinalIgnoreCase))
             return "hepsiburada";
 
         if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
@@ -368,10 +414,52 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             return await _trendyolService.GetProductBaseByBarcodeAsync(companyId, query.Barcode ?? string.Empty, cancellationToken);
         }
 
+        if (toolName.Equals(TrendyolGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolQuestionQuery>(payload) ?? new TrendyolQuestionQuery();
+            return await _trendyolService.GetCustomerQuestionsAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(TrendyolAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<TrendyolAnswerQuestionRequest>(payload) ?? new TrendyolAnswerQuestionRequest();
+            return await _trendyolService.AnswerCustomerQuestionAsync(companyId, request, cancellationToken);
+        }
+
+        if (toolName.Equals(TrendyolGetClaimsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolClaimQuery>(payload) ?? new TrendyolClaimQuery();
+            return await _trendyolService.GetClaimsAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(TrendyolApproveClaimItemsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<TrendyolApproveClaimItemsRequest>(payload) ?? new TrendyolApproveClaimItemsRequest();
+            return await _trendyolService.ApproveClaimItemsAsync(companyId, request, cancellationToken);
+        }
+
         if (toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<BeymenOrderQuery>(payload) ?? new BeymenOrderQuery();
             return await _beymenService.GetOrdersAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(BeymenGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<BeymenQuestionQuery>(payload) ?? new BeymenQuestionQuery();
+            return await _beymenService.GetCustomerQuestionsAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(BeymenAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<BeymenAnswerQuestionRequest>(payload) ?? new BeymenAnswerQuestionRequest();
+            return await _beymenService.AnswerCustomerQuestionAsync(companyId, request, cancellationToken);
+        }
+
+        if (toolName.Equals(BeymenReportQuestionIssueTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<BeymenReportQuestionIssueRequest>(payload) ?? new BeymenReportQuestionIssueRequest();
+            return await _beymenService.ReportQuestionIssueAsync(companyId, request, cancellationToken);
         }
 
         if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -564,6 +652,21 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 result?.Items.Count ?? 0);
         }
 
+        if (toolName.Equals(HepsiburadaGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<HepsiburadaQuestionQuery>(payload) ?? new HepsiburadaQuestionQuery();
+            return await _hepsiburadaService.GetCustomerQuestionsAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(HepsiburadaAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<HepsiburadaAnswerQuestionRequest>(payload) ?? new HepsiburadaAnswerQuestionRequest();
+            return await _hepsiburadaService.AnswerCustomerQuestionAsync(companyId, request, cancellationToken);
+        }
+
+        if (toolName.Equals(HepsiburadaGetCustomerQuestionCountsTool, StringComparison.OrdinalIgnoreCase))
+            return await _hepsiburadaService.GetCustomerQuestionCountsAsync(companyId, cancellationToken);
+
         if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
         {
             try
@@ -745,6 +848,66 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
                     ["size"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 100." }
                 }
+            }
+        };
+
+    private static OpenAiTool BuildBeymenCustomerQuestionsTool()
+        => new()
+        {
+            Type = "function",
+            Name = BeymenGetCustomerQuestionsTool,
+            Description = "Beymen'deki müşteri ürün sorularını listeler (soru metni, ürün/model/renk/marka, durum, verilen cevap, son cevaplama tarihi). Çıktıdaki status sayısaldır: 0=PendingResponse (cevap bekliyor), 1=IssueReported (sorun bildirildi), 2=Rejected (reddedildi), 3=PendingPlatformReview (Beymen kontrolü bekleniyor), 4=MerchantResponded (satıcı cevapladı), 5=PlatformResponded (Beymen cevapladı). Cevap bekleyen sorular için status=PendingResponse kullan. Gerekli ayarlar: api_key, api_secret, siteurl (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["status"] = new() { Type = "string", Enum = ["PendingResponse", "IssueReported", "Rejected", "PendingPlatformReview", "MerchantResponded", "PlatformResponded"], Description = "Soru durumu (opsiyonel)." },
+                    ["productName"] = new() { Type = "string", Description = "Ürün adı filtresi (opsiyonel)." },
+                    ["modelCode"] = new() { Type = "string", Description = "Ürün model kodu filtresi (opsiyonel)." },
+                    ["color"] = new() { Type = "string", Description = "Renk filtresi (opsiyonel)." },
+                    ["brandName"] = new() { Type = "string", Description = "Marka adı filtresi (opsiyonel)." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Soru başlangıç tarihi (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Soru bitiş tarihi (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 100. Varsayılan 10." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildBeymenAnswerCustomerQuestionTool()
+        => new()
+        {
+            Type = "function",
+            Name = BeymenAnswerCustomerQuestionTool,
+            Description = "Beymen'de cevap bekleyen (PendingResponse) bir müşteri sorusunu yanıtlar. Bu bir yazma işlemidir ve yanıt müşteriye yayınlanır: yalnızca kullanıcı yanıt metnini açıkça onayladıktan sonra çağır. Gerekli ayarlar: api_key, api_secret, siteurl (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["questionId"] = new() { Type = "integer", Description = "Yanıtlanacak sorunun id değeri (beymen_get_customer_questions çıktısındaki id)." },
+                    ["answer"] = new() { Type = "string", Description = "Müşteriye gösterilecek yanıt metni." }
+                },
+                Required = ["questionId", "answer"]
+            }
+        };
+
+    private static OpenAiTool BuildBeymenReportQuestionIssueTool()
+        => new()
+        {
+            Type = "function",
+            Name = BeymenReportQuestionIssueTool,
+            Description = "Beymen'de bir müşteri sorusu için sorun bildirir (örn. uygunsuz içerik); soru Beymen incelemesine gönderilir ve IssueReported durumuna geçer. Bu bir yazma işlemidir: yalnızca kullanıcı sorun bildirme nedenini açıkça onayladıktan sonra çağır. Gerekli ayarlar: api_key, api_secret, siteurl (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["questionId"] = new() { Type = "integer", Description = "Sorun bildirilecek sorunun id değeri (beymen_get_customer_questions çıktısındaki id)." },
+                    ["reportReason"] = new() { Type = "string", Description = "Sorun bildirme nedeni (örn. 'Soru uygunsuz içerik barındırıyor.')." }
+                },
+                Required = ["questionId", "reportReason"]
             }
         };
 
@@ -974,6 +1137,92 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         };
 
+    private static OpenAiTool BuildTrendyolCustomerQuestionsTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolGetCustomerQuestionsTool,
+            Description = "Trendyol'daki müşteri ürün sorularını listeler (soru metni, ürün, durum, verilen cevap). Cevap bekleyen sorular için status=WAITING_FOR_ANSWER kullan. Tarih verilmezse son 1 hafta döner; tarih aralığı en fazla 14 gün olabilir. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["status"] = new() { Type = "string", Enum = ["WAITING_FOR_ANSWER", "ANSWERED", "REPORTED", "REJECTED", "UNANSWERED"], Description = "Soru durumu (opsiyonel)." },
+                    ["barcode"] = new() { Type = "string", Description = "Yalnızca bu barkoda ait ürünün soruları (opsiyonel)." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
+                    ["orderByField"] = new() { Type = "string", Enum = ["CreatedDate", "LastModifiedDate"], Description = "Sıralama alanı. Varsayılan CreatedDate." },
+                    ["orderByDirection"] = new() { Type = "string", Enum = ["ASC", "DESC"], Description = "Sıralama yönü. Varsayılan DESC (yeniden eskiye)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 50. Varsayılan 20." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolAnswerCustomerQuestionTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolAnswerCustomerQuestionTool,
+            Description = "Trendyol'da cevap bekleyen (WAITING_FOR_ANSWER) bir müşteri sorusunu cevaplar. Bu bir yazma işlemidir ve cevap müşteriye yayınlanır: yalnızca kullanıcı cevap metnini açıkça onayladıktan sonra çağır. Metin 10-2000 karakter olmalıdır. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["questionId"] = new() { Type = "integer", Description = "Cevaplanacak sorunun id değeri (trendyol_get_customer_questions çıktısındaki id)." },
+                    ["text"] = new() { Type = "string", Description = "Müşteriye gösterilecek cevap metni (10-2000 karakter)." }
+                },
+                Required = ["questionId", "text"]
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolClaimsTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolGetClaimsTool,
+            Description = "Trendyol'da müşterilerin iade talebi oluşturduğu siparişleri (iade paketleri) listeler: iade nedeni, iade kalemi durumu, kargo takip bilgisi. Satıcı aksiyonu bekleyen iadeler için claimItemStatus=WaitingInAction kullan. claimIds verilirse diğer filtreler yok sayılır. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["claimIds"] = new() { Type = "string", Description = "Virgülle ayrılmış iade paketi id listesi (opsiyonel)." },
+                    ["claimItemStatus"] = new() { Type = "string", Enum = ["Created", "WaitingInAction", "Accepted", "Cancelled", "Rejected", "Unresolved", "InAnalysis", "WaitingFraudCheck"], Description = "İade kalemi durumu (opsiyonel)." },
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "İade oluşturma tarihi başlangıcı (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "İade oluşturma tarihi bitişi (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 50. Varsayılan 50." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolApproveClaimItemsTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolApproveClaimItemsTool,
+            Description = "Trendyol'da WaitingInAction durumundaki iade kalemlerini onaylar. Bu bir yazma işlemidir: yalnızca kullanıcı onayladıktan sonra çağır. claimId ve claimLineItemIds değerlerini trendyol_get_claims çıktısından al (id ve items[].claimItems[].id). Onaylanan kalemler WaitingFraudCheck üzerinden Accepted durumuna geçer. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["claimId"] = new() { Type = "string", Description = "İade paketi id değeri (zorunlu)." },
+                    ["claimLineItemIds"] = new()
+                    {
+                        Type = "array",
+                        Items = new() { Type = "string" },
+                        Description = "Onaylanacak iade kalemi id listesi (zorunlu, en az 1)."
+                    }
+                },
+                Required = ["claimId", "claimLineItemIds"]
+            }
+        };
+
     private static OpenAiTool BuildIkasOrdersTool()
         => new()
         {
@@ -1054,6 +1303,65 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası. orderNumber veya packageNumber alanlarından en az biri zorunludur." },
                     ["packageNumber"] = new() { Type = "string", Description = "Paket numarası. orderNumber veya packageNumber alanlarından en az biri zorunludur." }
                 }
+            }
+        };
+
+    private static OpenAiTool BuildHepsiburadaCustomerQuestionsTool()
+        => new()
+        {
+            Type = "function",
+            Name = HepsiburadaGetCustomerQuestionsTool,
+            Description = "Hepsiburada Satıcıya Sor müşteri sorularını listeler (soru metni, ürün/sipariş bilgisi, durum, son cevap tarihi expireDate). Cevap bekleyen sorular için status=WaitingForAnswer kullan; satıcının cevap süresi 1 iş günüdür. Gerekli ayarlar: seller_id, api_key, user_agent.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["status"] = new() { Type = "string", Description = "Soru durumu (opsiyonel): WaitingForAnswer, Answered, Rejected veya AutoClosed. Birden fazla durum virgülle ayrılır (örn. \"WaitingForAnswer,Answered\")." },
+                    ["source"] = new() { Type = "integer", Description = "Soru kaynağı (opsiyonel): 1 siparişle ilgili değil, 2 siparişle ilgili. Boşsa hepsi." },
+                    ["subject"] = new() { Type = "string", Description = "Sorunun konusu (opsiyonel)." },
+                    ["search"] = new() { Type = "string", Description = "Soru metninde aranacak ifade (opsiyonel)." },
+                    ["issueNumber"] = new() { Type = "integer", Description = "Tek bir sorunun numarası (opsiyonel)." },
+                    ["minCreatedAt"] = new() { Type = "string", Format = "date-time", Description = "Bu tarihten sonra oluşturulan sorular (opsiyonel)." },
+                    ["maxCreatedAt"] = new() { Type = "string", Format = "date-time", Description = "Bu tarihe kadar oluşturulan sorular (opsiyonel)." },
+                    ["minModifiedAt"] = new() { Type = "string", Format = "date-time", Description = "Bu tarihten sonra değiştirilen sorular (opsiyonel)." },
+                    ["maxModifiedAt"] = new() { Type = "string", Format = "date-time", Description = "Bu tarihe kadar değiştirilen sorular (opsiyonel)." },
+                    ["sortBy"] = new() { Type = "string", Enum = ["CreatedAt", "ModifiedAt"], Description = "Sıralama alanı. Varsayılan CreatedAt." },
+                    ["desc"] = new() { Type = "boolean", Description = "Azalan sıralama. Varsayılan true (yeniden eskiye)." },
+                    ["page"] = new() { Type = "integer", Description = "1 tabanlı sayfa numarası. Varsayılan 1." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 100. Varsayılan 25." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildHepsiburadaAnswerCustomerQuestionTool()
+        => new()
+        {
+            Type = "function",
+            Name = HepsiburadaAnswerCustomerQuestionTool,
+            Description = "Hepsiburada Satıcıya Sor'da cevap bekleyen (WaitingForAnswer) bir müşteri sorusunu cevaplar. Bu bir yazma işlemidir ve cevap müşteriye yayınlanır: yalnızca kullanıcı cevap metnini açıkça onayladıktan sonra çağır. Metin en fazla 2000 karakter olmalıdır; süresi (expireDate) dolmuş sorular cevaplanamaz. Gerekli ayarlar: seller_id, api_key, user_agent.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["issueNumber"] = new() { Type = "integer", Description = "Cevaplanacak sorunun numarası (hepsiburada_get_customer_questions çıktısındaki number)." },
+                    ["answer"] = new() { Type = "string", Description = "Müşteriye gösterilecek cevap metni (en fazla 2000 karakter)." }
+                },
+                Required = ["issueNumber", "answer"]
+            }
+        };
+
+    private static OpenAiTool BuildHepsiburadaCustomerQuestionCountsTool()
+        => new()
+        {
+            Type = "function",
+            Name = HepsiburadaGetCustomerQuestionCountsTool,
+            Description = "Hepsiburada Satıcıya Sor sorularının durum bazlı sayılarını çeker (kaç soru cevap bekliyor, kaçı cevaplandı vb.). Parametre almaz. Gerekli ayarlar: seller_id, api_key, user_agent.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>()
             }
         };
 

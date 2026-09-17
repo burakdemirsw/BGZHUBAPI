@@ -235,6 +235,92 @@ internal static class ShopifyGraphQlQueries
     /// <summary>
     /// Sipariş ID'si (GID/sayısal) ise order(id), aksi halde sipariş numarası ile orders(query) sorgusu üretir.
     /// </summary>
+    // email/phone alanları Admin API'de kullanımdan kaldırıldı; defaultEmailAddress / defaultPhoneNumber kullanılır.
+    private const string CustomerFields = """
+        id
+        firstName
+        lastName
+        displayName
+        defaultEmailAddress { emailAddress marketingState }
+        defaultPhoneNumber { phoneNumber marketingState }
+        numberOfOrders
+        amountSpent { amount currencyCode }
+        createdAt
+        updatedAt
+        note
+        tags
+        state
+        verifiedEmail
+        locale
+        defaultAddress {
+          name
+          address1
+          address2
+          city
+          province
+          country
+          countryCodeV2
+          zip
+          phone
+        }
+        lastOrder { id name createdAt }
+        """;
+
+    /// <summary>
+    /// Müşterileri güncellenme tarihine göre (yeniden eskiye) cursor sayfalama ile listeler. Değişkenler: first, after, query.
+    /// </summary>
+    public const string Customers = $$"""
+        query GetCustomers($first: Int!, $after: String, $query: String) {
+          customers(first: $first, after: $after, query: $query, sortKey: UPDATED_AT, reverse: true) {
+            nodes {
+              {{CustomerFields}}
+            }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Tek müşteriyi GID ile getirir. Değişken: id.
+    /// </summary>
+    public const string CustomerById = $$"""
+        query GetCustomer($id: ID!) {
+          customer(id: $id) {
+            {{CustomerFields}}
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Müşteri arama filtresini Shopify söz dizimine çevirir (email:, phone:, first_name:, last_name: + serbest metin).
+    /// </summary>
+    public static string? BuildCustomerSearchQuery(ShopifyCustomerQuery query)
+    {
+        var filters = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(query.Email))
+            filters.Add($"email:\"{EscapeSearchValue(query.Email)}\"");
+
+        if (!string.IsNullOrWhiteSpace(query.Phone))
+            filters.Add($"phone:\"{EscapeSearchValue(query.Phone)}\"");
+
+        if (!string.IsNullOrWhiteSpace(query.FirstName))
+            filters.Add($"first_name:\"{EscapeSearchValue(query.FirstName)}\"");
+
+        if (!string.IsNullOrWhiteSpace(query.LastName))
+            filters.Add($"last_name:\"{EscapeSearchValue(query.LastName)}\"");
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+            filters.Add(query.Search.Trim());
+
+        return filters.Count == 0 ? null : string.Join(" AND ", filters);
+    }
+
+    private static string EscapeSearchValue(string value) =>
+        value.Trim()
+             .Replace("\\", "\\\\", StringComparison.Ordinal)
+             .Replace("\"", "\\\"", StringComparison.Ordinal);
+
     public static string BuildOrderByIdQuery(ShopifyOrderQuery query)
     {
         var orderId = query.OrderId?.Replace("\"", "\\\"", StringComparison.Ordinal) ?? string.Empty;

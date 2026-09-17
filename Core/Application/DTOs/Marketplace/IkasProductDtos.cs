@@ -27,6 +27,11 @@ public sealed record IkasStockQuery(
     int Limit = 50);
 
 /// <summary>
+/// Tek bir barkod veya ürün kodu için İkas stok sorgusu.
+/// </summary>
+public sealed record IkasStockByCodeQuery(string? Code = null, string? StockLocationId = null);
+
+/// <summary>
 /// Varyant bazlı stok bilgisi; ürün adı, kodlar ve depo dağılımıyla birlikte.
 /// </summary>
 /// <param name="VariantName">Varyant değerlerinin okunur hali (örn. "Renk: Kırmızı / Beden: M").</param>

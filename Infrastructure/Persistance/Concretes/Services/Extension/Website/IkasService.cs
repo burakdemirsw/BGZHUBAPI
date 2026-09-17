@@ -43,6 +43,9 @@ public class IkasService(
     // Bir kod çok sayıda ürüne bağlı olabildiği için kod aramasında en fazla 10 × 200 ürün okunur.
     private const int MaxProductScanPages = 10;
 
+    // listCustomer sayfa başına en fazla 200 kayıt döndürür.
+    private const int MaxCustomerPageLimit = 200;
+
     private readonly SemaphoreSlim _accessTokenLock = new(1, 1);
     private string _cachedAccessToken = string.Empty;
     private DateTime _cachedAccessTokenExpiresAtUtc = DateTime.MinValue;
@@ -451,6 +454,42 @@ public class IkasService(
     /// <summary>
     /// Tool dışından (controller) çağrıldığında da extension request log bağlamının kurulmasını sağlar.
     /// </summary>
+    // ══════════════════════════════════════════════════════════════
+    // Müşteri
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Müşterileri listCustomer ile ID, e-posta, telefon veya serbest metin filtresiyle sayfalı listeler.
+    /// </summary>
+    public Task<IkasCustomerPage> GetCustomersAsync(Guid companyId, IkasCustomerQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        return ExecuteWithLogContextAsync(companyId, "ikas_get_customers", async () =>
+        {
+            var sanitizedQuery = query with
+            {
+                CustomerId = NormalizeOptional(query.CustomerId),
+                Email = NormalizeOptional(query.Email),
+                Phone = NormalizeOptional(query.Phone),
+                Search = NormalizeOptional(query.Search),
+                Page = NormalizePage(query.Page),
+                Limit = Math.Clamp(query.Limit <= 0 ? 20 : query.Limit, 1, MaxCustomerPageLimit)
+            };
+
+            var graphQlQuery = IkasGraphQlQueries.BuildListCustomerQuery(sanitizedQuery);
+            var response = await RunGraphQlQueryAsync<IkasCustomerResponse>(companyId, graphQlQuery, cancellationToken: cancellationToken);
+            var page = response?.Data?.ListCustomer;
+
+            return new IkasCustomerPage(
+                page?.Data ?? [],
+                page?.HasNext ?? false,
+                page?.Page ?? sanitizedQuery.Page,
+                page?.Limit ?? sanitizedQuery.Limit,
+                page?.Count ?? 0);
+        });
+    }
+
     private async Task<T> ExecuteWithLogContextAsync<T>(Guid companyId, string operationName, Func<Task<T>> action)
     {
         var isLocalContext = contextAccessor.Current == null;
@@ -538,6 +577,8 @@ public class IkasService(
             .ToDictionary(g => g.Key, g => g.First().Name);
 
     private static int NormalizePage(int page) => page <= 0 ? 1 : page;
+
+    private static string? NormalizeOptional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
     /// Merkezi GraphQL çalıştırma metodu.

@@ -36,4 +36,9 @@ public interface ITicimaxService
     /// Barkod veya ürün koduna göre ürünün varyasyon bazlı stok bilgisini getirir.
     /// </summary>
     Task<List<TicimaxProductStockResponse>> GetStocksAsync(Guid companyId, TicimaxStockQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Üyeleri (müşterileri) ID, e-posta, telefon veya müşteri kodu ile listeler; istenirse adresleri de yükler.
+    /// </summary>
+    Task<List<TicimaxCustomerResponse>> GetCustomersAsync(Guid companyId, TicimaxCustomerQuery query, CancellationToken cancellationToken = default);
 }

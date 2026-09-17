@@ -30,4 +30,9 @@ public interface IShopifyService
     /// Barkod veya ürün koduna göre varyantların lokasyon bazlı stok bilgisini çeker.
     /// </summary>
     Task<IReadOnlyList<ShopifyStockResponse>?> GetStockAsync(Guid companyId, ShopifyStockQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Müşterileri ID ile tekil veya e-posta/telefon/ad filtreleriyle cursor sayfalama ile listeler.
+    /// </summary>
+    Task<ShopifyCustomerPage?> GetCustomersAsync(Guid companyId, ShopifyCustomerQuery query, CancellationToken cancellationToken = default);
 }

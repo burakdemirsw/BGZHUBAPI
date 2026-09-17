@@ -160,6 +160,16 @@ namespace Api.Controllers.Company
         }
 
         /// <summary>
+        /// Tüm function tool tanımlarını (global ve şirkete özel) sayfalamadan listeler.
+        /// </summary>
+        [HttpGet("definitions/function-tools")]
+        public async Task<ActionResult<ApiResponse<List<ExtensionFunctionToolResponse>>>> GetAllFunctionTools(CancellationToken cancellationToken)
+        {
+            var data = await _functionToolService.GetAllAsync();
+            return Ok(ApiResponse<List<ExtensionFunctionToolResponse>>.Success(data));
+        }
+
+        /// <summary>
         /// Bir extension'a bağlı function tool tanımlarını listeler.
         /// </summary>
         [HttpGet("definitions/{extensionId:guid}/function-tools")]

@@ -86,6 +86,19 @@ namespace Persistance.Concretes.Services
                 totalCount);
         }
 
+        public async Task<List<ExtensionFunctionToolResponse>> GetAllAsync()
+        {
+            var items = await _extensionFunctionToolRepository
+                .GetAll(tracking: false)
+                .Include(x => x.Extension)
+                .OrderBy(x => x.Extension.Name)
+                .ThenBy(x => x.SortOrder)
+                .ThenBy(x => x.ToolName)
+                .ToListAsync();
+
+            return items.Select(MapToResponse).ToList();
+        }
+
         public async Task<List<ExtensionFunctionToolResponse>> GetByExtensionIdAsync(Guid extensionId)
         {
             var items = await _extensionFunctionToolRepository

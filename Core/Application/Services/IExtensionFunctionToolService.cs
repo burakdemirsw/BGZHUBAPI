@@ -12,6 +12,7 @@ namespace Application.Services
     public interface IExtensionFunctionToolService
     {
         Task<PagedResult<ExtensionFunctionToolResponse>> GetPagedAsync(PaginationRequest request);
+        Task<List<ExtensionFunctionToolResponse>> GetAllAsync();
         Task<List<ExtensionFunctionToolResponse>> GetByExtensionIdAsync(Guid extensionId);
         Task<List<ExtensionFunctionToolResponse>> GetByCompanyIdAsync(Guid companyId);
         Task<ExtensionFunctionToolResponse> GetByIdAsync(Guid id);

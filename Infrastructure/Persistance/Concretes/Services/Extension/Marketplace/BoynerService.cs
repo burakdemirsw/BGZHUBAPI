@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -11,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Marketplace;
 using Application.Services.Marketplace;
+using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services.Marketplace;
@@ -26,6 +28,12 @@ public class BoynerService(
     private const int MaxProductPageSize = 200;
     private const int MaxPriceAndInventoryItemCount = 1000;
     private const int MaxStockLookupPageCount = 10;
+    private const string CustomersToolName = "boyner_get_customers";
+
+    // Boyner sipariş listesi Trendyol sözleşmesini izler: startDate-endDate aralığı en fazla 2 hafta.
+    private static readonly TimeSpan MaxOrderWindow = TimeSpan.FromDays(14);
+    private const int CustomerScanPageSize = 200;
+    private const int MaxCustomerScanRequests = 40;
     private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
@@ -140,6 +148,61 @@ public class BoynerService(
     /// <summary>
     /// Birden fazla API çağrısı yapan akışlarda tüm isteklerin aynı tool adıyla loglanmasını sağlar.
     /// </summary>
+    /// <summary>
+    /// Boyner'de müşteri listeleme API'si olmadığından siparişler 2 haftalık pencerelerle taranır ve
+    /// müşteri ID, e-posta, ad veya telefon ile eşleşen kayıtlar profil olarak gruplanır.
+    /// </summary>
+    public Task<MarketplaceCustomerResponse> GetCustomersAsync(Guid companyId, BoynerCustomerQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (!MarketplaceCustomerAggregator.HasAnyFilter(query.CustomerId, query.Email, query.Name, query.Phone))
+            throw AppErrors.MarketplaceCustomerFilterRequired;
+
+        var (startDate, endDate) = MarketplaceCustomerAggregator.ResolveDateRange(query.StartDate, query.EndDate, MaxOrderWindow);
+        var maxRequests = MarketplaceCustomerAggregator.ClampMaxRequests(query.MaxRequests, MaxCustomerScanRequests);
+
+        return RunWithLogContextAsync(companyId, CustomersToolName, () =>
+            MarketplaceCustomerAggregator.ScanAsync(
+                ProviderCode,
+                startDate,
+                endDate,
+                MaxOrderWindow,
+                maxRequests,
+                query.CustomerId,
+                query.Email,
+                query.Name,
+                query.Phone,
+                async (windowStart, windowEnd, page, ct) =>
+                {
+                    var orderQuery = new BoynerOrderQuery(StartDate: windowStart, EndDate: windowEnd, Page: page, Size: CustomerScanPageSize);
+                    var response = await SendRequestAsync<BoynerOrderResponse>(companyId, sellerId => BuildOrdersPath(sellerId, orderQuery), body: null, ct);
+                    var orders = response?.Content ?? [];
+                    var hasNextPage = orders.Count >= CustomerScanPageSize && page + 1 < (response?.TotalPages ?? 0);
+
+                    return new MarketplaceCustomerPageResult(orders.Select(ToCustomerFact).ToList(), hasNextPage);
+                },
+                cancellationToken));
+    }
+
+    private static MarketplaceCustomerOrderFact ToCustomerFact(BoynerOrder order)
+    {
+        var address = order.ShipmentAddress;
+
+        return new MarketplaceCustomerOrderFact(
+            order.CustomerId?.ToString(CultureInfo.InvariantCulture),
+            string.IsNullOrWhiteSpace(order.CustomerFullName) ? address?.FullName : order.CustomerFullName,
+            order.CustomerEmail,
+            address?.Phone,
+            order.OrderNumber,
+            MarketplaceCustomerAggregator.FromUnixMilliseconds(order.OrderDate),
+            order.TotalPrice,
+            order.CurrencyCode,
+            address is null
+                ? null
+                : new MarketplaceCustomerAddress(address.FullName, address.FullAddress ?? address.Address1, address.CityName, address.DistrictName, address.PostalCode, address.Phone));
+    }
+
     private async Task<T> RunWithLogContextAsync<T>(Guid companyId, string toolName, Func<Task<T>> action)
     {
         var isLocalContext = false;

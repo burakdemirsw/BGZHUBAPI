@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using TicimaxOrderService;
 using TicimaxProductService;
 using System.Text.Json;
+using CustomerApi = TicimaxCustomerService;
 
 namespace Persistance.Concretes.Services.Marketplace;
 
@@ -35,6 +36,9 @@ public class TicimaxService(
     private const int MaxStockLookupResults = 10;
     private const int MaxResponseLogLength = 10000;
     private const int MaxErrorLogLength = 1000;
+    private const string CustomersToolName = "ticimax_get_customers";
+    private const int DefaultCustomerPageSize = 20;
+    private const int MaxCustomerPageSize = 100;
 
     /// <summary>
     /// Ticimax sipariş ID'si ile tekil siparişi getirir.
@@ -105,6 +109,64 @@ public class TicimaxService(
             await client.SelectUrunAsync(webServiceCode, filter, BuildProductPaging(1, MaxStockLookupResults)));
 
         return products.Select(urun => MapToProductStockResponse(urun, barcode, productCode)).ToList();
+    }
+
+    /// <summary>
+    /// Üyeleri SelectUyeler ile listeler; IncludeAddresses true ise her üye için SelectUyeAdres ayrıca çağrılır.
+    /// Ürün select'te olduğu gibi servis hatası yutulmaz: "üye yok" ile "servis hatası" ayırt edilebilmelidir.
+    /// </summary>
+    public async Task<List<TicimaxCustomerResponse>> GetCustomersAsync(Guid companyId, TicimaxCustomerQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var requestPayload = JsonSerializer.Serialize(query);
+        List<TicimaxCustomerResponse>? result = null;
+        string? errorMessage = null;
+
+        try
+        {
+            var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var siteUrl = credentials.Require("siteurl");
+            var webServiceCode = credentials.Require("web_service_code");
+
+            using var client = CreateCustomerClient(siteUrl);
+            var members = await client.SelectUyelerAsync(webServiceCode, BuildCustomerFilter(query), BuildCustomerPaging(query)) ?? [];
+
+            var responses = new List<TicimaxCustomerResponse>(members.Length);
+            foreach (var member in members)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var addresses = query.IncludeAddresses
+                    ? await client.SelectUyeAdresAsync(webServiceCode, -1, member.ID) ?? []
+                    : [];
+
+                responses.Add(MapToCustomerResponse(member, addresses));
+            }
+
+            result = responses;
+            return responses;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            errorMessage = ex.Message;
+            logger.LogError(ex, "Ticimax üye select başarısız. CompanyId={CompanyId}", companyId);
+            throw AppErrors.TicimaxApiError(ex.Message);
+        }
+        finally
+        {
+            stopwatch.Stop();
+            await WriteRequestLogAsync(
+                companyId,
+                CustomersToolName,
+                requestPayload,
+                result is null ? null : JsonSerializer.Serialize(result),
+                errorMessage,
+                result?.Count ?? 0,
+                result is not null,
+                stopwatch.ElapsedMilliseconds);
+        }
     }
 
     // Sipariş select'te hata yutulup boş liste döner; AI akışı kesilmez, hata loga yazılır.
@@ -383,6 +445,88 @@ public class TicimaxService(
         (varyasyon.Ozellikler ?? [])
             .Select(o => new TicimaxVariantAttributeResponse(o.Tanim, o.Deger))
             .ToList();
+
+    // Ticimax int filtrelerinde -1 "tümü" anlamına gelir; boş string filtre uygulanmaz demektir.
+    private static CustomerApi.UyeFiltre BuildCustomerFilter(TicimaxCustomerQuery query) =>
+        new()
+        {
+            Aktif = -1,
+            AlisverisYapti = -1,
+            Cinsiyet = -1,
+            IlID = -1,
+            IlceID = -1,
+            MailIzin = -1,
+            SmsIzin = -1,
+            UyeID = query.CustomerId is > 0 ? query.CustomerId.Value : -1,
+            Mail = query.Email?.Trim() ?? string.Empty,
+            Telefon = query.Phone?.Trim() ?? string.Empty,
+            MusteriKodu = query.CustomerCode?.Trim() ?? string.Empty
+        };
+
+    // UyeSayfalama, sipariş/ürün sayfalamasından farklı olarak BaslangicIndex yerine 0 tabanlı SayfaNo kullanır.
+    private static CustomerApi.UyeSayfalama BuildCustomerPaging(TicimaxCustomerQuery query)
+    {
+        var page = query.Page <= 0 ? 1 : query.Page;
+        var pageSize = query.PageSize <= 0 ? DefaultCustomerPageSize : Math.Min(query.PageSize, MaxCustomerPageSize);
+
+        return new CustomerApi.UyeSayfalama
+        {
+            SayfaNo = page - 1,
+            KayitSayisi = pageSize,
+            SiralamaDegeri = "ID",
+            SiralamaYonu = "DESC"
+        };
+    }
+
+    private static TicimaxCustomerResponse MapToCustomerResponse(CustomerApi.Uye member, CustomerApi.UyeAdres[] addresses) =>
+        new(
+            member.ID,
+            member.Isim,
+            member.Soyisim,
+            member.Mail,
+            member.Telefon,
+            member.CepTelefonu,
+            member.MusteriKodu,
+            member.Aktif,
+            member.Onay,
+            member.Il,
+            member.Ilce,
+            ToNullableDate(member.DogumTarihi),
+            ToNullableDate(member.UyelikTarihi),
+            ToNullableDate(member.SonGirisTarihi),
+            member.UyeTuru,
+            member.UyelikTipi,
+            member.MailIzin,
+            member.SmsIzin,
+            member.ParaPuan,
+            addresses.Select(MapToCustomerAddressResponse).ToList());
+
+    private static TicimaxCustomerAddressResponse MapToCustomerAddressResponse(CustomerApi.UyeAdres address) =>
+        new(
+            address.ID,
+            address.Tanim,
+            address.AliciAdi,
+            address.AliciTelefon,
+            address.Adres,
+            address.Sehir,
+            address.Ilce,
+            address.PostaKodu,
+            address.Ulke,
+            address.FirmaAdi,
+            address.IsKurumsal,
+            address.VergiDairesi,
+            address.VergiNo,
+            address.Aktif);
+
+    // Ticimax boş tarihleri 0001-01-01 (veya 1900 öncesi) olarak döndürür.
+    private static DateTime? ToNullableDate(DateTime value) =>
+        value == default || value.Year < 1900 ? null : value;
+
+    private static CustomerApi.UyeServisClient CreateCustomerClient(string siteUrl)
+    {
+        var address = BuildEndpoint(siteUrl, "UyeServis.svc");
+        return new CustomerApi.UyeServisClient(CreateBinding(address), new EndpointAddress(address));
+    }
 
     private static SiparisServisClient CreateClient(string siteUrl)
     {

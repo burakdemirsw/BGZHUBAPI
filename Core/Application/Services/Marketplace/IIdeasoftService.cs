@@ -14,4 +14,9 @@ public interface IIdeasoftService
     /// Ideasoft siparişlerini filtre parametreleriyle çeker.
     /// </summary>
     Task<MarketplaceToolResult> GetOrdersAsync(Guid companyId, IdeasoftOrderQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ideasoft müşterilerini ID ile tekil veya e-posta/telefon/arama filtreleriyle sayfalı çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetCustomersAsync(Guid companyId, IdeasoftCustomerQuery query, CancellationToken cancellationToken = default);
 }

@@ -13,3 +13,13 @@ public sealed record TrendyolOrderQuery(
     DateTime? EndDate = null,
     int Page = 0,
     int Size = 50);
+
+/// <summary>
+/// Trendyol tekil sipariş sorgusu (sipariş numarası bazlı).
+/// </summary>
+public sealed record TrendyolOrderNumberQuery(string? OrderNumber = null);
+
+/// <summary>
+/// Trendyol tekil paket sorgusu (paket numarası bazlı).
+/// </summary>
+public sealed record TrendyolPackageNumberQuery(string? PackageNumber = null);

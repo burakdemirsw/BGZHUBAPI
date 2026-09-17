@@ -29,6 +29,11 @@ public class ShopifyService(
     private const string GetOrderListToolName = "shopify_get_order_list";
     private const string GetProductsToolName = "shopify_get_products";
     private const string GetStockToolName = "shopify_get_stock";
+    private const string GetCustomersToolName = "shopify_get_customers";
+    private const string CustomerGidPrefix = "gid://shopify/Customer/";
+
+    // Müşteri alanları görece dar olduğundan sipariş listesinden daha büyük sayfa kullanılabilir.
+    private const int MaxCustomerPageSize = 50;
 
     // Shopify tek sorgu maliyet limiti 1000 puan; iç içe bağlantılarla bu sınırın altında kalmak için.
     private const int MaxPageSize = 25;
@@ -210,6 +215,58 @@ public class ShopifyService(
     /// <summary>
     /// Request log context'ini yönetir; select hatalarını loglayıp null döner ki AI akışı kesilmesin.
     /// </summary>
+    /// <summary>
+    /// Shopify müşterilerini ID ile tekil veya arama filtreleriyle cursor sayfalama ile listeler.
+    /// </summary>
+    public async Task<ShopifyCustomerPage?> GetCustomersAsync(Guid companyId, ShopifyCustomerQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var customerGid = ResolveCustomerGid(query.CustomerId);
+        if (!string.IsNullOrWhiteSpace(query.CustomerId) && customerGid is null)
+            throw AppErrors.ShopifyInvalidRequest("customerId sayısal ID veya gid://shopify/Customer/{id} biçiminde olmalıdır.");
+
+        return await ExecuteSelectAsync(companyId, GetCustomersToolName, "müşteri", async () =>
+        {
+            if (customerGid is not null)
+            {
+                var singleContent = await RunGraphQlQueryAsync(companyId, ShopifyGraphQlQueries.CustomerById, new { id = customerGid }, cancellationToken);
+                var customer = singleContent is null ? null : ExtractData<ShopifyCustomerDetail>(singleContent, "customer");
+                return new ShopifyCustomerPage(customer is null ? [] : [customer], false, null);
+            }
+
+            var variables = new
+            {
+                first = Math.Clamp(query.Limit <= 0 ? 10 : query.Limit, 1, MaxCustomerPageSize),
+                after = string.IsNullOrWhiteSpace(query.After) ? null : query.After.Trim(),
+                query = ShopifyGraphQlQueries.BuildCustomerSearchQuery(query)
+            };
+
+            var content = await RunGraphQlQueryAsync(companyId, ShopifyGraphQlQueries.Customers, variables, cancellationToken);
+            var customers = content is null ? null : ExtractData<ShopifyNodes<ShopifyCustomerDetail>>(content, "customers");
+            if (customers is null)
+                return null;
+
+            return new ShopifyCustomerPage(
+                customers.Nodes ?? [],
+                customers.PageInfo?.HasNextPage ?? false,
+                customers.PageInfo?.EndCursor);
+        });
+    }
+
+    // Sayısal ID veya tam GID kabul edilir; başka biçimler tekil sorguya çevrilemez.
+    private static string? ResolveCustomerGid(string? customerId)
+    {
+        if (string.IsNullOrWhiteSpace(customerId))
+            return null;
+
+        var trimmed = customerId.Trim();
+        if (trimmed.StartsWith(CustomerGidPrefix, StringComparison.OrdinalIgnoreCase))
+            return trimmed;
+
+        return trimmed.All(char.IsDigit) ? $"{CustomerGidPrefix}{trimmed}" : null;
+    }
+
     private async Task<T?> ExecuteSelectAsync<T>(Guid companyId, string toolName, string operationLabel, Func<Task<T?>> action)
         where T : class
     {

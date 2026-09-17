@@ -45,4 +45,9 @@ public interface IIkasService
     /// Varyant fiyatlarını günceller.
     /// </summary>
     Task<bool> UpdateVariantPricesAsync(Guid companyId, UpdateIkasVariantPricesRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Müşterileri ID, e-posta, telefon veya serbest metin ile arar; adresleriyle birlikte sayfalı döner.
+    /// </summary>
+    Task<IkasCustomerPage> GetCustomersAsync(Guid companyId, IkasCustomerQuery query, CancellationToken cancellationToken = default);
 }

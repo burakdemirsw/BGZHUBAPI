@@ -6,7 +6,7 @@ using Application.DTOs.Marketplace;
 namespace Application.Services.Marketplace;
 
 /// <summary>
-/// Trendyol okuma (select) operasyonları.
+/// Trendyol sipariş, ürün, müşteri sorusu ve iade operasyonları.
 /// </summary>
 public interface ITrendyolService
 {
@@ -26,7 +26,7 @@ public interface ITrendyolService
     Task<MarketplaceToolResult> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Trendyol'da paket numarasına göre sipariş/paket çeker.
+    /// Trendyol'da paket numarasına (shipmentPackageId) göre sipariş/paket çeker.
     /// </summary>
     Task<MarketplaceToolResult> GetOrderByPackageNumberAsync(Guid companyId, string packageNumber, CancellationToken cancellationToken = default);
 
@@ -39,4 +39,29 @@ public interface ITrendyolService
     /// Trendyol'da barkoda göre ürün temel bilgisini (onay/arşiv durumu, contentId) çeker.
     /// </summary>
     Task<MarketplaceToolResult> GetProductBaseByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tarih aralığındaki siparişleri tarayıp müşteri ID, e-posta, ad veya telefon ile eşleşen müşteri profillerini türetir.
+    /// </summary>
+    Task<MarketplaceCustomerResponse> GetCustomersAsync(Guid companyId, TrendyolCustomerQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol müşteri sorularını durum, barkod ve tarih aralığına göre listeler.
+    /// </summary>
+    Task<MarketplaceToolResult> GetCustomerQuestionsAsync(Guid companyId, TrendyolQuestionQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da cevap bekleyen bir müşteri sorusunu cevaplar (yazma işlemi; cevap müşteriye yayınlanır).
+    /// </summary>
+    Task<MarketplaceToolResult> AnswerCustomerQuestionAsync(Guid companyId, TrendyolAnswerQuestionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol iade taleplerini (claim) durum, sipariş numarası ve tarih aralığına göre listeler.
+    /// </summary>
+    Task<MarketplaceToolResult> GetClaimsAsync(Guid companyId, TrendyolClaimQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da WaitingInAction durumundaki iade kalemlerini onaylar (yazma işlemi).
+    /// </summary>
+    Task<MarketplaceToolResult> ApproveClaimItemsAsync(Guid companyId, TrendyolApproveClaimItemsRequest request, CancellationToken cancellationToken = default);
 }

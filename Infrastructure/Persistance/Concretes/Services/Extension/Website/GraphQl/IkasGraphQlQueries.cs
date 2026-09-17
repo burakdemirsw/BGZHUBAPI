@@ -32,6 +32,34 @@ internal static class IkasGraphQlQueries
 
     private const string StockLocationFields = "listStockLocation { id name type deleted }";
 
+    // Müşteri adresi sipariş adresiyle aynı yapıdadır; ek olarak adres başlığı (title) taşır.
+    private const string CustomerAddressFields = $$"""
+        title
+        {{AddressFields}}
+    """;
+
+    private const string CustomerFields = $$"""
+        id
+        firstName
+        lastName
+        email
+        phone
+        note
+        accountStatus
+        subscriptionStatus
+        orderCount
+        totalOrderPrice
+        isEmailVerified
+        isPhoneVerified
+        createdAt
+        updatedAt
+        firstOrderDate
+        lastOrderDate
+        tagIds
+        customerGroupIds
+        addresses { {{CustomerAddressFields}} }
+    """;
+
     // searchProducts bazı mağaza uygulamalarında totalCount dolu olsa da data'yı hep boş döndürdüğü için listProduct kullanılır.
     public const string ListProductsQuery = $$"""
         query ($id: StringFilterInput, $sku: StringFilterInput, $barcodeList: StringFilterInput, $search: String, $pagination: PaginationInput) {
@@ -265,6 +293,46 @@ query {
 
         return $"orderedAt: {{ {string.Join(" ", parts)} }}";
     }
+
+    /// <summary>
+    /// Filtre ve sayfalama bilgisine göre listCustomer sorgusunu oluşturur; en son güncellenen müşteri önce gelir.
+    /// </summary>
+    public static string BuildListCustomerQuery(IkasCustomerQuery query)
+    {
+        var idFilter = BuildStringEqFilter("id", query.CustomerId);
+        var emailFilter = BuildStringEqFilter("email", query.Email);
+        var phoneFilter = BuildStringEqFilter("phone", query.Phone);
+        var searchFilter = string.IsNullOrWhiteSpace(query.Search) ? string.Empty : $"search: \"{EscapeString(query.Search.Trim())}\"";
+
+        return $$"""
+query {
+  listCustomer(
+    {{idFilter}}
+    {{emailFilter}}
+    {{phoneFilter}}
+    {{searchFilter}}
+    pagination: {
+      page: {{query.Page}}
+      limit: {{query.Limit}}
+    }
+    sort: "-updatedAt"
+  ) {
+    hasNext
+    page
+    limit
+    count
+    data {
+      {{CustomerFields}}
+    }
+  }
+}
+""";
+    }
+
+    private static string BuildStringEqFilter(string fieldName, string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? string.Empty
+            : $"{fieldName}: {{ eq: \"{EscapeString(value.Trim())}\" }}";
 
     private static string EscapeString(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)

@@ -6,7 +6,7 @@ using Application.DTOs.Marketplace;
 namespace Application.Services.Marketplace;
 
 /// <summary>
-/// Hepsiburada sipariş, ürün ve stok operasyonları.
+/// Hepsiburada sipariş, ürün, stok ve Satıcıya Sor (müşteri sorusu) operasyonları.
 /// </summary>
 public interface IHepsiburadaService
 {
@@ -44,4 +44,24 @@ public interface IHepsiburadaService
     /// Stok güncellemesinin işlenme sonucunu çeker.
     /// </summary>
     Task<HepsiburadaUploadResultResponse?> GetStockUploadResultAsync(Guid companyId, string uploadId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// OMS siparişlerini 24 saatlik pencerelerle tarayıp müşteri ID, e-posta, ad veya telefon ile eşleşen müşteri profillerini türetir.
+    /// </summary>
+    Task<MarketplaceCustomerResponse> GetCustomersAsync(Guid companyId, HepsiburadaCustomerQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Satıcıya sorulan müşteri sorularını durum, kaynak, tarih ve arama metnine göre listeler.
+    /// </summary>
+    Task<MarketplaceToolResult> GetCustomerQuestionsAsync(Guid companyId, HepsiburadaQuestionQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cevap bekleyen bir müşteri sorusunu cevaplar (yazma işlemi; cevap müşteriye yayınlanır).
+    /// </summary>
+    Task<MarketplaceToolResult> AnswerCustomerQuestionAsync(Guid companyId, HepsiburadaAnswerQuestionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Satıcıya sorulan soruların durum bazlı sayılarını çeker.
+    /// </summary>
+    Task<MarketplaceToolResult> GetCustomerQuestionCountsAsync(Guid companyId, CancellationToken cancellationToken = default);
 }

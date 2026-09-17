@@ -313,6 +313,10 @@ namespace Domain.Exceptions
         public static AppException HepsiburadaApiError(string? detail = null) =>
             new("HEPSIBURADA_API", detail ?? "Hepsiburada API hatası.", (int)HttpStatusCode.BadGateway);
 
+        // ── Marketplace Customer (siparişlerden türetilen müşteri araması) ──
+        public static AppException MarketplaceCustomerFilterRequired => new("MARKETPLACE_001", "Müşteri araması için customerId, email, name veya phone alanlarından en az biri zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException MarketplaceCustomerInvalidDateRange => new("MARKETPLACE_002", "startDate, endDate değerinden büyük olamaz.", (int)HttpStatusCode.BadRequest);
+
         // ── Nebim Integrator ──
         public static AppException NebimIntegratorConnectionFailed => new("NEBIM_001", "Nebim Integrator bağlantısı kurulamadı.", (int)HttpStatusCode.BadGateway);
         public static AppException NebimProcNameRequired => new("NEBIM_002", "Çalıştırılacak sorgu adı (ProcName) zorunludur.", (int)HttpStatusCode.BadRequest);

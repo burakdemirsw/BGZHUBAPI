@@ -12,3 +12,13 @@ public sealed record TicimaxOrderQuery(
     DateTime? EndDate = null,
     int Page = 1,
     int PageSize = 25);
+
+/// <summary>
+/// Ticimax tekil sipariş sorgusu (sipariş ID bazlı).
+/// </summary>
+public sealed record TicimaxOrderIdQuery(int OrderId = 0);
+
+/// <summary>
+/// Ticimax tekil sipariş sorgusu (sipariş numarası bazlı).
+/// </summary>
+public sealed record TicimaxOrderNumberQuery(string? OrderNumber = null);

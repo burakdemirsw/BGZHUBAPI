@@ -178,6 +178,9 @@ public sealed class ShopifyCustomerEmailAddress
 {
     [JsonPropertyName("emailAddress")]
     public string? EmailAddress { get; set; }
+
+    [JsonPropertyName("marketingState")]
+    public string? MarketingState { get; set; }
 }
 
 public sealed class ShopifyAddress

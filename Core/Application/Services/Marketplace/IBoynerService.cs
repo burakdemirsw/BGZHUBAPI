@@ -34,4 +34,9 @@ public interface IBoynerService
     /// Stok/fiyat güncellemesinin batch sonucunu çeker.
     /// </summary>
     Task<BoynerBatchRequestResultResponse?> GetBatchRequestResultAsync(Guid companyId, string batchRequestId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tarih aralığındaki siparişleri tarayıp müşteri ID, e-posta, ad veya telefon ile eşleşen müşteri profillerini türetir.
+    /// </summary>
+    Task<MarketplaceCustomerResponse> GetCustomersAsync(Guid companyId, BoynerCustomerQuery query, CancellationToken cancellationToken = default);
 }

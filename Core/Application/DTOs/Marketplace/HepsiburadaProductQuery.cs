@@ -41,3 +41,8 @@ public sealed record HepsiburadaStockUpdateItem(
     int AvailableStock,
     string? Barcode = null,
     string? MerchantSku = null);
+
+/// <summary>
+/// Hepsiburada stok yükleme sonucu sorgusu.
+/// </summary>
+public sealed record HepsiburadaUploadResultQuery(string? UploadId = null);

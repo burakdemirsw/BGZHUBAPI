@@ -18,7 +18,8 @@ using Microsoft.Extensions.Logging;
 namespace Persistance.Concretes.Services.Marketplace;
 
 /// <summary>
-/// Hepsiburada sipariş, katalog ürün ve listing (stok) operasyonları.
+/// Hepsiburada sipariş, katalog ürün, listing (stok) ve Satıcıya Sor (müşteri sorusu) operasyonları.
+/// Okuma çağrılarının yanında soru cevaplama gibi yazma çağrısını da kapsar.
 /// </summary>
 public class HepsiburadaService : IHepsiburadaService
 {
@@ -27,13 +28,28 @@ public class HepsiburadaService : IHepsiburadaService
     private const string DefaultCatalogBaseUrl = "https://mpop.hepsiburada.com";
     private const string DefaultListingBaseUrl = "https://listing-external.hepsiburada.com";
     private const string DefaultOmsBaseUrl = "https://oms-external.hepsiburada.com";
+    private const string DefaultAskToSellerBaseUrl = "https://api-asktoseller-merchant.hepsiburada.com";
+    private const string AskToSellerApiPrefix = "/api/v1.0";
     private const int MaxProductPageSize = 100;
     private const int MaxListingLimit = 100;
     private const int MaxOrderListLimit = 100;
     private const int MaxStockUploadItemCount = 4000;
     // Barkoddan SKU çözümü satır başına bir katalog çağrısı yaptığı için sınırlandırılır.
     private const int MaxBarcodeResolveCount = 100;
+    // Hepsiburada Satıcıya Sor için üst sınır belgelemez; LLM'in tek çağrıda aşırı veri çekmesini önlemek için sınırlandırılır.
+    private const int MaxQuestionPageSize = 100;
+    private const int MaxQuestionAnswerLength = 2000;
     private const string HepsiburadaSkuPrefix = "HB";
+    private const string CustomersToolName = "hepsiburada_get_customers";
+    private const string CustomerQuestionsToolName = "hepsiburada_get_customer_questions";
+    private const string AnswerCustomerQuestionToolName = "hepsiburada_answer_customer_question";
+    private const string CustomerQuestionCountsToolName = "hepsiburada_get_customer_question_counts";
+    private const string EmptySuccessJson = """{"success":true}""";
+
+    // OMS sipariş listesi tek istekte en fazla 24 saatlik aralık kabul eder; varsayılan tarama 3 gündür.
+    private static readonly TimeSpan MaxOmsOrderWindow = TimeSpan.FromHours(24);
+    private static readonly TimeSpan DefaultCustomerScanRange = TimeSpan.FromDays(3);
+    private const int MaxCustomerScanRequests = 40;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -230,6 +246,47 @@ public class HepsiburadaService : IHepsiburadaService
     }
 
     // ══════════════════════════════════════════════════════════════
+    // Satıcıya Sor (müşteri soruları)
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Satıcıya sorulan müşteri sorularını GET /api/v1.0/issues ile listeler. Cevap bekleyen sorular status=1 (WaitingForAnswer);
+    /// birden fazla durum verilirse her biri ayrı status parametresi olarak gönderilir.
+    /// </summary>
+    public Task<MarketplaceToolResult> GetCustomerQuestionsAsync(Guid companyId, HepsiburadaQuestionQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var (statuses, sortBy, validationError) = ValidateQuestionQuery(query);
+        if (validationError is not null)
+            return Task.FromResult(MarketplaceToolResult.Fail(ProviderCode, CustomerQuestionsToolName, validationError));
+
+        return ExecuteAskToSellerAsync(companyId, CustomerQuestionsToolName, HttpMethod.Get, BuildQuestionsPath(query, statuses, sortBy), content: null, TryResolveQuestionCount, cancellationToken);
+    }
+
+    /// <summary>
+    /// Cevap bekleyen bir müşteri sorusunu POST /api/v1.0/issues/{number}/answer ile cevaplar. Süresi (expireDate) dolmuş
+    /// sorular için Hepsiburada hata döner ve soru AutoClosed durumuna geçer.
+    /// </summary>
+    public Task<MarketplaceToolResult> AnswerCustomerQuestionAsync(Guid companyId, HepsiburadaAnswerQuestionRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var validationError = ValidateAnswerRequest(request);
+        if (validationError is not null)
+            return Task.FromResult(MarketplaceToolResult.Fail(ProviderCode, AnswerCustomerQuestionToolName, validationError));
+
+        var path = $"/issues/{request.IssueNumber!.Value}/answer";
+        return ExecuteAskToSellerAsync(companyId, AnswerCustomerQuestionToolName, HttpMethod.Post, path, BuildAnswerContent(request), _ => 1, cancellationToken);
+    }
+
+    /// <summary>
+    /// Satıcıya sorulan soruların durum bazlı sayılarını GET /api/v1.0/issues/count ile çeker.
+    /// </summary>
+    public Task<MarketplaceToolResult> GetCustomerQuestionCountsAsync(Guid companyId, CancellationToken cancellationToken = default)
+        => ExecuteAskToSellerAsync(companyId, CustomerQuestionCountsToolName, HttpMethod.Get, "/issues/count", content: null, _ => null, cancellationToken);
+
+    // ══════════════════════════════════════════════════════════════
     // Ortak istek altyapısı
     // ══════════════════════════════════════════════════════════════
 
@@ -244,6 +301,72 @@ public class HepsiburadaService : IHepsiburadaService
     /// <summary>
     /// Router dışından (ör. controller) gelen çağrılarda da tüm isteklerin doğru tool adıyla loglanmasını sağlar.
     /// </summary>
+    /// <summary>
+    /// Hepsiburada'da müşteri listeleme API'si olmadığından OMS siparişleri 24 saatlik pencerelerle taranır ve
+    /// müşteri ID, e-posta, ad veya telefon ile eşleşen satırlar sipariş numarasına göre profil olarak gruplanır.
+    /// </summary>
+    public Task<MarketplaceCustomerResponse> GetCustomersAsync(Guid companyId, HepsiburadaCustomerQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (!MarketplaceCustomerAggregator.HasAnyFilter(query.CustomerId, query.Email, query.Name, query.Phone))
+            throw AppErrors.MarketplaceCustomerFilterRequired;
+
+        var (startDate, endDate) = MarketplaceCustomerAggregator.ResolveDateRange(query.StartDate, query.EndDate, DefaultCustomerScanRange);
+        var maxRequests = MarketplaceCustomerAggregator.ClampMaxRequests(query.MaxRequests, MaxCustomerScanRequests);
+
+        return RunWithLogContextAsync(companyId, CustomersToolName, () =>
+            MarketplaceCustomerAggregator.ScanAsync(
+                ProviderCode,
+                startDate,
+                endDate,
+                MaxOmsOrderWindow,
+                maxRequests,
+                query.CustomerId,
+                query.Email,
+                query.Name,
+                query.Phone,
+                async (windowStart, windowEnd, page, ct) =>
+                {
+                    var offset = page * MaxOrderListLimit;
+                    var queryParams = new List<string> { $"offset={offset}", $"limit={MaxOrderListLimit}" };
+                    AddIfNotEmpty(queryParams, "begindate", FormatOmsDate(windowStart));
+                    AddIfNotEmpty(queryParams, "enddate", FormatOmsDate(windowEnd));
+
+                    var response = await SendRequestAsync<HepsiburadaOrderPageResponse>(
+                        companyId,
+                        HepsiburadaApi.Oms,
+                        sellerId => $"/orders/merchantid/{Uri.EscapeDataString(sellerId)}?{string.Join("&", queryParams)}",
+                        body: null,
+                        ct);
+
+                    var items = response?.Items ?? [];
+                    var hasNextPage = items.Count >= MaxOrderListLimit && offset + items.Count < (response?.TotalCount ?? 0);
+
+                    return new MarketplaceCustomerPageResult(items.Select(ToCustomerFact).ToList(), hasNextPage);
+                },
+                cancellationToken));
+    }
+
+    // OMS satır bazlı döner; aynı siparişin satırları aggregator'da sipariş numarasıyla birleşir, tutarlar toplanır.
+    private static MarketplaceCustomerOrderFact ToCustomerFact(HepsiburadaOrderItem item)
+    {
+        var address = item.ShippingAddress;
+
+        return new MarketplaceCustomerOrderFact(
+            item.CustomerId,
+            string.IsNullOrWhiteSpace(item.CustomerName) ? address?.Name : item.CustomerName,
+            address?.Email,
+            address?.PhoneNumber,
+            item.OrderNumber,
+            item.OrderDate,
+            item.TotalPrice?.Amount,
+            item.TotalPrice?.Currency,
+            address is null
+                ? null
+                : new MarketplaceCustomerAddress(address.Name, address.Address, address.City, address.District ?? address.Town, address.PostalCode, address.PhoneNumber));
+    }
+
     private async Task<T> RunWithLogContextAsync<T>(Guid companyId, string toolName, Func<Task<T>> action)
     {
         var isLocalContext = false;
@@ -284,8 +407,6 @@ public class HepsiburadaService : IHepsiburadaService
     {
         var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
         var sellerId = credentials.Require("seller_id");
-        var apiKey = credentials.Require("api_key");
-        var userAgent = credentials.Require("user_agent");
 
         // Test (SIT) ortamında çalışabilmek için base URL'ler credential ile ezilebilir.
         var baseUrl = api switch
@@ -296,10 +417,7 @@ public class HepsiburadaService : IHepsiburadaService
             _ => credentials.Get("order_base_url") ?? DefaultOrderBaseUrl
         };
 
-        using var client = _httpClientFactory.CreateClient("extension-http-logger");
-        var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{sellerId}:{apiKey}"));
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+        using var client = CreateAuthorizedClient(credentials, sellerId);
 
         var endpoint = $"{baseUrl.TrimEnd('/')}{pathBuilder(sellerId)}";
         using var response = body is null
@@ -311,6 +429,61 @@ public class HepsiburadaService : IHepsiburadaService
             throw AppErrors.HepsiburadaApiError($"Hepsiburada API hata: {(int)response.StatusCode} - {content}");
 
         return string.IsNullOrWhiteSpace(content) ? default : JsonSerializer.Deserialize<T>(content, JsonOptions);
+    }
+
+    /// <summary>
+    /// Satıcıya Sor API'si diğer Hepsiburada API'lerinden farklı olarak merchantId header'ı ister ve yanıt şeması
+    /// belgelenmediğinden sonuç ham JSON olarak (MarketplaceToolResult) döner; hata durumunda exception yerine Fail üretilir.
+    /// </summary>
+    private async Task<MarketplaceToolResult> ExecuteAskToSellerAsync(
+        Guid companyId,
+        string toolName,
+        HttpMethod method,
+        string path,
+        HttpContent? content,
+        Func<string, int?> countResolver,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await RunWithLogContextAsync(companyId, toolName, async () =>
+            {
+                var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+                var sellerId = credentials.Require("seller_id");
+                var baseUrl = credentials.Get("asktoseller_base_url") ?? DefaultAskToSellerBaseUrl;
+
+                using var client = CreateAuthorizedClient(credentials, sellerId);
+                client.DefaultRequestHeaders.Add("merchantId", sellerId);
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                using var httpRequest = new HttpRequestMessage(method, $"{baseUrl.TrimEnd('/')}{AskToSellerApiPrefix}{path}") { Content = content };
+                using var response = await client.SendAsync(httpRequest, cancellationToken);
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                if (!response.IsSuccessStatusCode)
+                    return MarketplaceToolResult.Fail(ProviderCode, toolName, $"Hepsiburada API hata: {(int)response.StatusCode} - {body}");
+
+                var data = string.IsNullOrWhiteSpace(body) ? EmptySuccessJson : body;
+                return MarketplaceToolResult.Ok(ProviderCode, toolName, data, countResolver(data));
+            });
+        }
+        catch (Exception ex)
+        {
+            // RunWithLogContextAsync hatayı loglayıp yeniden fırlatır; tool sonucu sözleşmesi gereği burada Fail'e çevrilir.
+            return MarketplaceToolResult.Fail(ProviderCode, toolName, ex.Message);
+        }
+    }
+
+    private HttpClient CreateAuthorizedClient(MarketplaceCredentials credentials, string sellerId)
+    {
+        var apiKey = credentials.Require("api_key");
+        var userAgent = credentials.Require("user_agent");
+
+        var client = _httpClientFactory.CreateClient("extension-http-logger");
+        var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{sellerId}:{apiKey}"));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+        return client;
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -455,4 +628,183 @@ public class HepsiburadaService : IHepsiburadaService
     // OMS tarih filtreleri "yyyy-MM-dd HH:mm" biçimini bekler.
     private static string? FormatOmsDate(DateTime? value) =>
         value?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    // ══════════════════════════════════════════════════════════════
+    // Satıcıya Sor yardımcıları
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Sorgu parametrelerini doğrular; status ve sortBy metinlerini Hepsiburada'nın beklediği sayısal değerlere çevirir.
+    /// </summary>
+    private static (List<int> Statuses, int? SortBy, string? Error) ValidateQuestionQuery(HepsiburadaQuestionQuery query)
+    {
+        if (query.Page < 1)
+            return ([], null, "page 1'den küçük olamaz.");
+
+        if (query.Size is < 1 or > MaxQuestionPageSize)
+            return ([], null, $"size 1 ile {MaxQuestionPageSize} arasında olmalıdır.");
+
+        if (query.Source is not null and not (1 or 2))
+            return ([], null, "source 1 (siparişle ilgili değil) veya 2 (siparişle ilgili) olmalıdır.");
+
+        if (query.IssueNumber is <= 0)
+            return ([], null, "issueNumber 0'dan büyük olmalıdır.");
+
+        if (query.MinCreatedAt > query.MaxCreatedAt)
+            return ([], null, "minCreatedAt, maxCreatedAt değerinden büyük olamaz.");
+
+        if (query.MinModifiedAt > query.MaxModifiedAt)
+            return ([], null, "minModifiedAt, maxModifiedAt değerinden büyük olamaz.");
+
+        if (!TryResolveEnumValue<HepsiburadaQuestionSortBy>(query.SortBy, out var sortBy))
+            return ([], null, $"sortBy geçersiz. Geçerli değerler: {string.Join(", ", Enum.GetNames<HepsiburadaQuestionSortBy>())} veya 0-1 arası sayısal karşılığı.");
+
+        // Birden fazla durum virgülle ayrılmış tek metin olarak gelir; LLM'in dizi yerine düz metin göndermesi de böylece sorun çıkarmaz.
+        var statuses = new List<int>();
+        foreach (var rawStatus in (query.Status ?? string.Empty).Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!TryResolveEnumValue<HepsiburadaQuestionStatus>(rawStatus, out var status) || status is null)
+                return ([], null, $"status geçersiz: '{rawStatus}'. Geçerli değerler: {string.Join(", ", Enum.GetNames<HepsiburadaQuestionStatus>())} veya 1-4 arası sayısal karşılığı.");
+
+            if (!statuses.Contains(status.Value))
+                statuses.Add(status.Value);
+        }
+
+        return (statuses, sortBy, null);
+    }
+
+    // Hepsiburada sayısal enum bekler; kullanıcı/LLM enum adını da gönderebildiği için ikisi de kabul edilir.
+    private static bool TryResolveEnumValue<TEnum>(string? rawValue, out int? value) where TEnum : struct, Enum
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(rawValue))
+            return true;
+
+        if (!Enum.TryParse<TEnum>(rawValue.Trim(), ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+            return false;
+
+        value = Convert.ToInt32(parsed, CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    private static string BuildQuestionsPath(HepsiburadaQuestionQuery query, IReadOnlyList<int> statuses, int? sortBy)
+    {
+        var parts = new List<string>
+        {
+            $"page={query.Page}",
+            $"size={query.Size}",
+            $"desc={(query.Desc ? "true" : "false")}"
+        };
+
+        if (query.Source.HasValue)
+            parts.Add($"source={query.Source.Value}");
+
+        AddIfNotEmpty(parts, "subject", query.Subject);
+        AddIfNotEmpty(parts, "minCreatedAt", FormatQuestionDate(query.MinCreatedAt));
+        AddIfNotEmpty(parts, "maxCreatedAt", FormatQuestionDate(query.MaxCreatedAt));
+        AddIfNotEmpty(parts, "minModifiedAt", FormatQuestionDate(query.MinModifiedAt));
+        AddIfNotEmpty(parts, "maxModifiedAt", FormatQuestionDate(query.MaxModifiedAt));
+
+        if (query.IssueNumber.HasValue)
+            parts.Add($"issueNumber={query.IssueNumber.Value}");
+
+        // Hepsiburada birden fazla durumu tekrarlanan status parametresiyle bekler (status=1&status=2).
+        parts.AddRange(statuses.Select(status => $"status={status}"));
+
+        AddIfNotEmpty(parts, "search", query.Search);
+
+        if (sortBy.HasValue)
+            parts.Add($"sortBy={sortBy.Value}");
+
+        return $"/issues?{string.Join("&", parts)}";
+    }
+
+    private static string? ValidateAnswerRequest(HepsiburadaAnswerQuestionRequest request)
+    {
+        if (request.IssueNumber is null or <= 0)
+            return "issueNumber zorunludur ve 0'dan büyük olmalıdır.";
+
+        var answer = request.Answer?.Trim();
+        if (string.IsNullOrEmpty(answer))
+            return "answer zorunludur.";
+
+        if (answer.Length > MaxQuestionAnswerLength)
+            return $"answer en fazla {MaxQuestionAnswerLength} karakter olabilir.";
+
+        foreach (var file in request.Files ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(file.FileName))
+                return "Her dosya için fileName zorunludur.";
+
+            if (string.IsNullOrWhiteSpace(file.ContentBase64))
+                return $"{file.FileName} için contentBase64 zorunludur.";
+
+            if (!IsValidBase64(file.ContentBase64))
+                return $"{file.FileName} için contentBase64 geçerli bir Base64 değeri değil.";
+
+            if (!string.IsNullOrWhiteSpace(file.ContentType) && !MediaTypeHeaderValue.TryParse(file.ContentType.Trim(), out _))
+                return $"{file.FileName} için contentType geçerli bir MIME tipi değil.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Hepsiburada cevabı multipart/form-data bekler: "Answer" metin alanı ve opsiyonel "file[]" ekleri.
+    /// </summary>
+    private static MultipartFormDataContent BuildAnswerContent(HepsiburadaAnswerQuestionRequest request)
+    {
+        var content = new MultipartFormDataContent
+        {
+            { new StringContent(request.Answer!.Trim(), Encoding.UTF8), "Answer" }
+        };
+
+        foreach (var file in request.Files ?? [])
+        {
+            var fileContent = new ByteArrayContent(Convert.FromBase64String(file.ContentBase64.Trim()));
+            fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse(string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType.Trim());
+            content.Add(fileContent, "file[]", file.FileName.Trim());
+        }
+
+        return content;
+    }
+
+    private static bool IsValidBase64(string value)
+    {
+        var trimmed = value.Trim();
+        var buffer = new byte[trimmed.Length];
+        return Convert.TryFromBase64String(trimmed, buffer, out _);
+    }
+
+    // Liste yanıtının kök şeması belgelenmediğinden hem düz dizi hem de yaygın sarmalayıcı alanlar desteklenir.
+    private static int? TryResolveQuestionCount(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+
+            if (root.ValueKind == JsonValueKind.Array)
+                return root.GetArrayLength();
+
+            if (root.ValueKind != JsonValueKind.Object)
+                return null;
+
+            foreach (var propertyName in new[] { "data", "items", "issues" })
+            {
+                if (root.TryGetProperty(propertyName, out var element) && element.ValueKind == JsonValueKind.Array)
+                    return element.GetArrayLength();
+            }
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // Satıcıya Sor tarih filtreleri ISO 8601 biçiminde gönderilir.
+    private static string? FormatQuestionDate(DateTime? value) =>
+        value?.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
 }
