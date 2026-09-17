@@ -174,6 +174,8 @@ namespace Persistance
             services.AddScoped<IExtensionSettingDefinitionRepository, ExtensionSettingDefinitionRepository>();
             services.AddScoped<ICompanyExtensionRepository, CompanyExtensionRepository>();
             services.AddScoped<ICompanyExtensionSettingRepository, CompanyExtensionSettingRepository>();
+            services.AddScoped<IExtensionFunctionToolRepository, ExtensionFunctionToolRepository>();
+            services.AddScoped<IExtensionFunctionToolService, ExtensionFunctionToolService>();
 
             services.AddScoped<IMarketplaceCredentialProvider, MarketplaceCredentialProvider>();
             services.AddScoped<ITrendyolService, TrendyolService>();

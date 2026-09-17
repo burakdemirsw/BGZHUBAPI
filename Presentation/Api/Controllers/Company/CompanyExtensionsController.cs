@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Application.DTOs.Company;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -15,10 +16,14 @@ namespace Api.Controllers.Company
     public class CompanyExtensionsController : ControllerBase
     {
         private readonly ICompanyExtensionService _service;
+        private readonly IExtensionFunctionToolService _functionToolService;
 
-        public CompanyExtensionsController(ICompanyExtensionService service)
+        public CompanyExtensionsController(
+            ICompanyExtensionService service,
+            IExtensionFunctionToolService functionToolService)
         {
             _service = service;
+            _functionToolService = functionToolService;
         }
 
         [HttpGet("definitions")]
@@ -138,6 +143,92 @@ namespace Api.Controllers.Company
         {
             await _service.DeleteSettingDefinitionAsync(id);
             return Ok(ApiResponse<object>.NoContent("Extension ayar alanı başarıyla silindi."));
+        }
+
+        // ══════════════════════════════════════════════════════════════
+        // Extension Function Tools
+        // ══════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Extension function tool tanımlarını sayfalı listeler. CompanyId verilirse global + şirkete özel kayıtlar döner.
+        /// </summary>
+        [HttpPost("definitions/function-tools/paged")]
+        public async Task<ActionResult<ApiResponse<PagedResult<ExtensionFunctionToolResponse>>>> GetFunctionToolsPaged([FromBody] PaginationRequest request, CancellationToken cancellationToken)
+        {
+            var data = await _functionToolService.GetPagedAsync(request);
+            return Ok(ApiResponse<PagedResult<ExtensionFunctionToolResponse>>.Success(data));
+        }
+
+        /// <summary>
+        /// Bir extension'a bağlı function tool tanımlarını listeler.
+        /// </summary>
+        [HttpGet("definitions/{extensionId:guid}/function-tools")]
+        public async Task<ActionResult<ApiResponse<List<ExtensionFunctionToolResponse>>>> GetFunctionToolsByExtensionId(Guid extensionId, CancellationToken cancellationToken)
+        {
+            var data = await _functionToolService.GetByExtensionIdAsync(extensionId);
+            return Ok(ApiResponse<List<ExtensionFunctionToolResponse>>.Success(data));
+        }
+
+        /// <summary>
+        /// Şirket için geçerli (global + şirkete özel) function tool tanımlarını listeler.
+        /// </summary>
+        [HttpGet("definitions/function-tools/by-company/{companyId:guid}")]
+        public async Task<ActionResult<ApiResponse<List<ExtensionFunctionToolResponse>>>> GetFunctionToolsByCompanyId(Guid companyId, CancellationToken cancellationToken)
+        {
+            var data = await _functionToolService.GetByCompanyIdAsync(companyId);
+            return Ok(ApiResponse<List<ExtensionFunctionToolResponse>>.Success(data));
+        }
+
+        /// <summary>
+        /// Function tool tanımını id ile getirir.
+        /// </summary>
+        [HttpGet("definitions/function-tools/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<ExtensionFunctionToolResponse>>> GetFunctionToolById(Guid id, CancellationToken cancellationToken)
+        {
+            var data = await _functionToolService.GetByIdAsync(id);
+            return Ok(ApiResponse<ExtensionFunctionToolResponse>.Success(data));
+        }
+
+        /// <summary>
+        /// Yeni function tool tanımı oluşturur.
+        /// </summary>
+        [HttpPost("definitions/function-tools")]
+        public async Task<ActionResult<ApiResponse<ExtensionFunctionToolResponse>>> CreateFunctionTool([FromBody] CreateExtensionFunctionToolRequest request, CancellationToken cancellationToken)
+        {
+            var data = await _functionToolService.CreateAsync(request);
+            var response = ApiResponse<ExtensionFunctionToolResponse>.Created(data);
+            return CreatedAtAction(nameof(GetFunctionToolById), new { id = data.Id }, response);
+        }
+
+        /// <summary>
+        /// Function tool tanımını günceller.
+        /// </summary>
+        [HttpPost("definitions/function-tools/update/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> UpdateFunctionTool(Guid id, [FromBody] UpdateExtensionFunctionToolRequest request, CancellationToken cancellationToken)
+        {
+            await _functionToolService.UpdateAsync(id, request);
+            return Ok(ApiResponse<object>.NoContent("Extension function tool tanımı başarıyla güncellendi."));
+        }
+
+        /// <summary>
+        /// Kod içindeki hardcoded function tool tanımlarını ExtensionFunctionTools tablosuna aktarır (upsert).
+        /// extensionId verilirse yalnızca o extension senkronize edilir.
+        /// </summary>
+        [HttpPost("definitions/function-tools/sync-from-code")]
+        public async Task<ActionResult<ApiResponse<ExtensionFunctionToolSyncResponse>>> SyncFunctionToolsFromCode([FromQuery] Guid? extensionId, CancellationToken cancellationToken)
+        {
+            var data = await _functionToolService.SyncFromCodeAsync(extensionId);
+            return Ok(ApiResponse<ExtensionFunctionToolSyncResponse>.Success(data));
+        }
+
+        /// <summary>
+        /// Function tool tanımını siler.
+        /// </summary>
+        [HttpPost("definitions/function-tools/delete/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> DeleteFunctionTool(Guid id, CancellationToken cancellationToken)
+        {
+            await _functionToolService.DeleteAsync(id);
+            return Ok(ApiResponse<object>.NoContent("Extension function tool tanımı başarıyla silindi."));
         }
     }
 }

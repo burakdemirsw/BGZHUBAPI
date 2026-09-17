@@ -84,6 +84,7 @@ namespace Persistance.Context
         // Extension Management
         public DbSet<ExtensionDefinition> ExtensionDefinitions { get; set; }
         public DbSet<ExtensionSettingDefinition> ExtensionSettingDefinitions { get; set; }
+        public DbSet<ExtensionFunctionTool> ExtensionFunctionTools { get; set; }
         public DbSet<CompanyExtension> CompanyExtensions { get; set; }
         public DbSet<CompanyExtensionSetting> CompanyExtensionSettings { get; set; }
         public DbSet<ConversationMessageExtension> ConversationMessageExtensions { get; set; }
@@ -1138,6 +1139,45 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => new { e.ExtensionId, e.IsActive, e.SortOrder })
                     .HasDatabaseName("idx_ExtensionSettingDefinitions_ExtensionId_IsActive_SortOrder");
+            });
+
+            modelBuilder.Entity<ExtensionFunctionTool>(entity =>
+            {
+                entity.ToTable("ExtensionFunctionTools");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ExtensionId).IsRequired();
+                entity.Property(e => e.CompanyId);
+                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ToolDescription).IsRequired().HasMaxLength(1000);
+                entity.Property(e => e.ParametersJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.SchemaJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.ExamplePrompt).HasMaxLength(500);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.TimeoutSeconds).IsRequired().HasDefaultValue(30);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany(e => e.FunctionTools)
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.ExtensionId, e.ToolName, e.CompanyId })
+                    .IsUnique()
+                    .HasDatabaseName("UX_ExtensionFunctionTools_ExtensionId_ToolName_CompanyId");
+
+                entity.HasIndex(e => new { e.ExtensionId, e.IsActive, e.SortOrder })
+                    .HasDatabaseName("IX_ExtensionFunctionTools_ExtensionId_IsActive_SortOrder");
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("IX_ExtensionFunctionTools_CompanyId");
             });
 
             modelBuilder.Entity<CompanyExtension>(entity =>

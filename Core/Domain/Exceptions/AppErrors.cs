@@ -179,6 +179,11 @@ namespace Domain.Exceptions
         public static AppException CompanyExtensionSettingAlreadyExists => new("EXTENSION_006", "Bu key için extension ayarı zaten mevcut.", (int)HttpStatusCode.Conflict);
         public static AppException ExtensionSettingDefinitionNotFound => new("EXTENSION_007", "Extension ayar alanı tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ExtensionSettingDefinitionKeyAlreadyExists => new("EXTENSION_008", "Bu extension için setting key zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionFunctionToolNotFound => new("EXTENSION_009", "Extension function tool tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionFunctionToolNameAlreadyExists => new("EXTENSION_010", "Bu extension için tool adı zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionFunctionToolNameRequired => new("EXTENSION_011", "Tool adı zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionFunctionToolNameInvalid => new("EXTENSION_012", "Tool adı yalnızca harf, rakam, alt çizgi ve tire içerebilir (en fazla 64 karakter).", (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionFunctionToolInvalidJson => new("EXTENSION_013", "ParametersJson veya SchemaJson geçerli bir JSON değil.", (int)HttpStatusCode.BadRequest);
 
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);
