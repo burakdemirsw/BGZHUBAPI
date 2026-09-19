@@ -3,11 +3,15 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.InvoiceIntegrator;
 using Application.DTOs.Marketplace;
 using Application.Services;
+using Application.Services.InvoiceIntegrator;
 using Application.Services.Marketplace;
+using Persistance.Concretes.Services.Extension.InvoiceIntegrator;
 
 namespace Persistance.Concretes.Services.Marketplace;
 
@@ -21,6 +25,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string TrendyolGetOrderByOrderNumberTool = "trendyol_get_order_by_order_number";
     private const string TrendyolGetOrderByPackageNumberTool = "trendyol_get_order_by_package_number";
     private const string TrendyolGetProductsInventoryTool = "trendyol_get_products_inventory";
+    private const string TrendyolUpdatePriceAndInventoryTool = "trendyol_update_price_and_inventory";
+    private const string TrendyolGetBatchRequestResultTool = "trendyol_get_batch_request_result";
     private const string TrendyolGetProductByBarcodeTool = "trendyol_get_product_by_barcode";
     private const string TrendyolGetCustomerQuestionsTool = "trendyol_get_customer_questions";
     private const string TrendyolAnswerCustomerQuestionTool = "trendyol_answer_customer_question";
@@ -52,10 +58,18 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string YurticiGetTrackingTool = "yurtici_get_tracking";
     private const string ArasGetTrackingTool = "aras_get_tracking";
     private const string SuratGetTrackingTool = "surat_get_tracking";
+    private const string TrendyolEFaturamGetTaxPayersTool = "trendyolefaturam_get_taxpayers";
+    private const string TrendyolEFaturamGetEArchiveStatusTool = "trendyolefaturam_get_earchive_status";
+    private const string TrendyolEFaturamGetEInvoiceStatusTool = "trendyolefaturam_get_einvoice_status";
+    private const string TrendyolEFaturamGetSentReplyTool = "trendyolefaturam_get_sent_reply";
+    private const string TrendyolEFaturamCancelEArchiveTool = "trendyolefaturam_cancel_earchive";
+    private const string TrendyolEFaturamReSendEInvoiceTool = "trendyolefaturam_resend_einvoice";
 
+    // Modeller sayısal argümanları bazen string olarak gönderir ("quantity":"10"); bu durumda argümanlar düşmesin.
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        PropertyNameCaseInsensitive = true
+        PropertyNameCaseInsensitive = true,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString
     };
 
     private static readonly Dictionary<string, string> ProviderCodeAliases = new(StringComparer.Ordinal)
@@ -82,7 +96,10 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         ["arascargo"] = "arascargo",
         ["surat"] = "suratcargo",
         ["suratkargo"] = "suratcargo",
-        ["suratcargo"] = "suratcargo"
+        ["suratcargo"] = "suratcargo",
+        ["trendyolefaturam"] = TrendyolEFaturamService.ProviderCode,
+        ["trendyolefatura"] = TrendyolEFaturamService.ProviderCode,
+        ["efaturam"] = TrendyolEFaturamService.ProviderCode
     };
 
     private readonly ITrendyolService _trendyolService;
@@ -98,6 +115,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly IYurticiCargoService _yurticiCargoService;
     private readonly IArasCargoService _arasCargoService;
     private readonly ISuratCargoService _suratCargoService;
+    private readonly ITrendyolEFaturamService _trendyolEFaturamService;
     private readonly IExtensionRequestLogContextAccessor _extensionRequestLogContextAccessor;
 
     public MarketplaceToolRouter(
@@ -114,6 +132,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         IYurticiCargoService yurticiCargoService,
         IArasCargoService arasCargoService,
         ISuratCargoService suratCargoService,
+        ITrendyolEFaturamService trendyolEFaturamService,
         IExtensionRequestLogContextAccessor extensionRequestLogContextAccessor)
     {
         _trendyolService = trendyolService;
@@ -129,6 +148,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         _yurticiCargoService = yurticiCargoService;
         _arasCargoService = arasCargoService;
         _suratCargoService = suratCargoService;
+        _trendyolEFaturamService = trendyolEFaturamService;
         _extensionRequestLogContextAccessor = extensionRequestLogContextAccessor;
     }
 
@@ -153,6 +173,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 BuildTrendyolOrderByOrderNumberTool(),
                 BuildTrendyolOrderByPackageNumberTool(),
                 BuildTrendyolProductsInventoryTool(),
+                BuildTrendyolUpdatePriceAndInventoryTool(),
+                BuildTrendyolBatchRequestResultTool(),
                 BuildTrendyolProductByBarcodeTool(),
                 BuildTrendyolCustomerQuestionsTool(),
                 BuildTrendyolAnswerCustomerQuestionTool(),
@@ -194,6 +216,15 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             "yurticicargo" => [BuildYurticiTrackingTool()],
             "arascargo" => [BuildArasTrackingTool()],
             "suratcargo" => [BuildSuratTrackingTool()],
+            TrendyolEFaturamService.ProviderCode =>
+            [
+                BuildTrendyolEFaturamTaxPayersTool(),
+                BuildTrendyolEFaturamEArchiveStatusTool(),
+                BuildTrendyolEFaturamEInvoiceStatusTool(),
+                BuildTrendyolEFaturamSentReplyTool(),
+                BuildTrendyolEFaturamCancelEArchiveTool(),
+                BuildTrendyolEFaturamReSendEInvoiceTool()
+            ],
             _ => []
         };
     }
@@ -239,6 +270,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetProductsInventoryTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolUpdatePriceAndInventoryTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetBatchRequestResultTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
@@ -269,8 +302,17 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(ArasGetTrackingTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase);
+            || toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase)
+            || IsTrendyolEFaturamTool(toolName);
     }
+
+    private static bool IsTrendyolEFaturamTool(string toolName)
+        => toolName.Equals(TrendyolEFaturamGetTaxPayersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolEFaturamGetEArchiveStatusTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolEFaturamGetEInvoiceStatusTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolEFaturamGetSentReplyTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolEFaturamCancelEArchiveTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolEFaturamReSendEInvoiceTool, StringComparison.OrdinalIgnoreCase);
 
     public async Task<MarketplaceToolResult> ExecuteToolAsync(
         Guid companyId,
@@ -300,6 +342,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetProductsInventoryTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolUpdatePriceAndInventoryTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(TrendyolGetBatchRequestResultTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
@@ -357,6 +401,9 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase))
             return "suratcargo";
 
+        if (IsTrendyolEFaturamTool(toolName))
+            return TrendyolEFaturamService.ProviderCode;
+
         return "unknown";
     }
 
@@ -371,7 +418,8 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
-            return await _trendyolService.GetOrdersAsync(companyId, query, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolGetOrdersTool,
+                () => _trendyolService.GetOrdersAsync(companyId, query, cancellationToken), r => r?.Content.Count);
         }
 
         if (toolName.Equals(TrendyolGetOrdersByDateTool, StringComparison.OrdinalIgnoreCase))
@@ -380,62 +428,84 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             if (!query.StartDate.HasValue || !query.EndDate.HasValue)
                 return MarketplaceToolResult.Fail("trendyol", TrendyolGetOrdersByDateTool, "startDate ve endDate zorunludur.");
 
-            return await _trendyolService.GetOrdersByDateRangeAsync(
-                companyId,
-                query.StartDate.Value,
-                query.EndDate.Value,
-                query.Page,
-                query.Size,
-                query.Status,
-                cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolGetOrdersByDateTool,
+                () => _trendyolService.GetOrdersByDateRangeAsync(companyId, query.StartDate.Value, query.EndDate.Value, query.Page, query.Size, query.Status, cancellationToken),
+                r => r?.Content.Count);
         }
 
         if (toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
-            return await _trendyolService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber ?? string.Empty, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolGetOrderByOrderNumberTool,
+                () => _trendyolService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber ?? string.Empty, cancellationToken), r => r?.Content.Count);
         }
 
         if (toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
-            return await _trendyolService.GetOrderByPackageNumberAsync(companyId, query.PackageNumber ?? string.Empty, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolGetOrderByPackageNumberTool,
+                () => _trendyolService.GetOrderByPackageNumberAsync(companyId, query.PackageNumber ?? string.Empty, cancellationToken), r => r?.Content.Count);
         }
 
         if (toolName.Equals(TrendyolGetProductsInventoryTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TrendyolProductInventoryQuery>(payload) ?? new TrendyolProductInventoryQuery();
-            return await _trendyolService.GetProductsInventoryAndPriceAsync(companyId, query, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolGetProductsInventoryTool,
+                () => _trendyolService.GetProductsInventoryAndPriceAsync(companyId, query, cancellationToken), r => r?.Content.Count);
+        }
+
+        if (toolName.Equals(TrendyolUpdatePriceAndInventoryTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<TrendyolUpdatePriceAndInventoryRequest>(payload) ?? new TrendyolUpdatePriceAndInventoryRequest();
+            return await ExecuteTypedAsync("trendyol", TrendyolUpdatePriceAndInventoryTool,
+                () => _trendyolService.UpdatePriceAndInventoryAsync(companyId, request, cancellationToken), _ => request.Items?.Count);
+        }
+
+        if (toolName.Equals(TrendyolGetBatchRequestResultTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolBatchRequestQuery>(payload) ?? new TrendyolBatchRequestQuery();
+            return await ExecuteTypedAsync("trendyol", TrendyolGetBatchRequestResultTool,
+                () => _trendyolService.GetBatchRequestResultAsync(companyId, query.BatchRequestId ?? string.Empty, cancellationToken), r => r?.Items.Count);
         }
 
         if (toolName.Equals(TrendyolGetProductByBarcodeTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TrendyolProductBaseQuery>(payload) ?? new TrendyolProductBaseQuery();
-            return await _trendyolService.GetProductBaseByBarcodeAsync(companyId, query.Barcode ?? string.Empty, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolGetProductByBarcodeTool,
+                () => _trendyolService.GetProductBaseByBarcodeAsync(companyId, query.Barcode ?? string.Empty, cancellationToken), r => r is null ? 0 : 1);
         }
 
         if (toolName.Equals(TrendyolGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TrendyolQuestionQuery>(payload) ?? new TrendyolQuestionQuery();
-            return await _trendyolService.GetCustomerQuestionsAsync(companyId, query, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolGetCustomerQuestionsTool,
+                () => _trendyolService.GetCustomerQuestionsAsync(companyId, query, cancellationToken), r => r?.Content.Count);
         }
 
         if (toolName.Equals(TrendyolAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase))
         {
             var request = DeserializeOrDefault<TrendyolAnswerQuestionRequest>(payload) ?? new TrendyolAnswerQuestionRequest();
-            return await _trendyolService.AnswerCustomerQuestionAsync(companyId, request, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolAnswerCustomerQuestionTool,
+                () => _trendyolService.AnswerCustomerQuestionAsync(companyId, request, cancellationToken), _ => 1);
         }
 
         if (toolName.Equals(TrendyolGetClaimsTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<TrendyolClaimQuery>(payload) ?? new TrendyolClaimQuery();
-            return await _trendyolService.GetClaimsAsync(companyId, query, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolGetClaimsTool,
+                () => _trendyolService.GetClaimsAsync(companyId, query, cancellationToken), r => r?.Content.Count);
         }
 
         if (toolName.Equals(TrendyolApproveClaimItemsTool, StringComparison.OrdinalIgnoreCase))
         {
             var request = DeserializeOrDefault<TrendyolApproveClaimItemsRequest>(payload) ?? new TrendyolApproveClaimItemsRequest();
-            return await _trendyolService.ApproveClaimItemsAsync(companyId, request, cancellationToken);
+            return await ExecuteTypedAsync("trendyol", TrendyolApproveClaimItemsTool,
+                async () =>
+                {
+                    await _trendyolService.ApproveClaimItemsAsync(companyId, request, cancellationToken);
+                    return new { success = true };
+                },
+                _ => request.ClaimLineItemIds?.Count);
         }
 
         if (toolName.Equals(BeymenGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -737,7 +807,68 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         }
 
+        if (IsTrendyolEFaturamTool(toolName))
+            return await ExecuteTrendyolEFaturamToolAsync(companyId, toolName, payload, cancellationToken);
+
         return MarketplaceToolResult.Fail("unknown", toolName, "Marketplace tool bulunamadı.");
+    }
+
+    private async Task<MarketplaceToolResult> ExecuteTrendyolEFaturamToolAsync(Guid companyId, string toolName, string payload, CancellationToken cancellationToken)
+    {
+        const string provider = TrendyolEFaturamService.ProviderCode;
+
+        if (toolName.Equals(TrendyolEFaturamGetTaxPayersTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolEFaturamTaxPayerQuery>(payload) ?? new TrendyolEFaturamTaxPayerQuery();
+            return await ExecuteTypedAsync(provider, TrendyolEFaturamGetTaxPayersTool,
+                () => _trendyolEFaturamService.GetTaxPayersAsync(companyId, query, cancellationToken), r => r.Count);
+        }
+
+        if (toolName.Equals(TrendyolEFaturamCancelEArchiveTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<TrendyolEFaturamCancelEArchiveRequest>(payload) ?? new TrendyolEFaturamCancelEArchiveRequest();
+            return await ExecuteTypedAsync(provider, TrendyolEFaturamCancelEArchiveTool,
+                () => _trendyolEFaturamService.CancelEArchiveAsync(companyId, request, cancellationToken), _ => 1);
+        }
+
+        if (toolName.Equals(TrendyolEFaturamReSendEInvoiceTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<TrendyolEFaturamReSendEInvoiceRequest>(payload) ?? new TrendyolEFaturamReSendEInvoiceRequest();
+            return await ExecuteTypedAsync(provider, TrendyolEFaturamReSendEInvoiceTool,
+                () => _trendyolEFaturamService.ReSendOutgoingEInvoiceAsync(companyId, request, cancellationToken), _ => 1);
+        }
+
+        // Kalan tool'lar tek bir faturayı ETTN ile sorgular.
+        var invoiceQuery = DeserializeOrDefault<TrendyolEFaturamInvoiceQuery>(payload);
+        if (invoiceQuery?.InvoiceUuid is not { } invoiceUuid || invoiceUuid == Guid.Empty)
+            return MarketplaceToolResult.Fail(provider, toolName, "invoiceUuid (fatura ETTN) zorunludur.");
+
+        if (toolName.Equals(TrendyolEFaturamGetEArchiveStatusTool, StringComparison.OrdinalIgnoreCase))
+            return await ExecuteTypedAsync(provider, TrendyolEFaturamGetEArchiveStatusTool,
+                () => _trendyolEFaturamService.GetEArchiveStatusAsync(companyId, invoiceUuid, cancellationToken), _ => 1);
+
+        if (toolName.Equals(TrendyolEFaturamGetEInvoiceStatusTool, StringComparison.OrdinalIgnoreCase))
+            return await ExecuteTypedAsync(provider, TrendyolEFaturamGetEInvoiceStatusTool,
+                () => _trendyolEFaturamService.GetOutgoingEInvoiceStatusAsync(companyId, invoiceUuid, cancellationToken), _ => 1);
+
+        return await ExecuteTypedAsync(provider, TrendyolEFaturamGetSentReplyTool,
+            () => _trendyolEFaturamService.GetSentReplyAsync(companyId, invoiceUuid, cancellationToken), _ => 1);
+    }
+
+    /// <summary>
+    /// Tipli servis sonucunu modele gidecek JSON'a çevirir; doğrulama veya API hatasını başarısız tool sonucuna dönüştürür.
+    /// </summary>
+    private static async Task<MarketplaceToolResult> ExecuteTypedAsync<T>(string provider, string toolName, Func<Task<T>> action, Func<T, int?> countResolver)
+    {
+        try
+        {
+            var result = await action();
+            return MarketplaceToolResult.Ok(provider, toolName, JsonSerializer.Serialize(result), countResolver(result));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return MarketplaceToolResult.Fail(provider, toolName, ex.Message);
+        }
     }
 
     private static T? DeserializeOrDefault<T>(string json)
@@ -1106,17 +1237,73 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = TrendyolGetProductsInventoryTool,
-            Description = "Trendyol'daki ürünün stok (quantity) ve fiyat (salePrice, listPrice) bilgilerini barkod veya ürün koduna göre çeker. barcode veya productCode alanlarından en az biri zorunludur. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Description = "Trendyol'daki onaylı ürünleri stok (quantity) ve fiyat (salePrice, listPrice) bilgileriyle listeler. Filtre verilmezse tüm onaylı ürünler sayfalı döner; belirli ürün için barcode, barcodes, productCode, stockCode veya contentId ver. Yanıttaki totalElements/totalPages ile sonraki sayfaları iste; page × size en fazla 10.000, ötesi için nextPageToken kullan. Gerekli ayarlar: api_key, api_secret, seller_id.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["barcode"] = new() { Type = "string", Description = "Varyant barkodu. Tek bir beden/renk varyantının stoğunu döner." },
-                    ["productCode"] = new() { Type = "string", Description = "Ürün (model) kodu. Ürünün tüm varyantlarının stoğunu döner." },
+                    ["barcode"] = new() { Type = "string", Description = "Varyant barkodu. Tek bir beden/renk varyantını döner." },
+                    ["barcodes"] = new() { Type = "string", Description = "Virgülle ayrılmış barkod listesi, en fazla 50." },
+                    ["productCode"] = new() { Type = "string", Description = "Ürün (model) kodu (productMainId). Ürünün tüm varyantlarını döner." },
+                    ["stockCode"] = new() { Type = "string", Description = "Satıcı stok kodu." },
+                    ["contentId"] = new() { Type = "string", Description = "Trendyol içerik (ürün) id değeri." },
+                    ["status"] = new() { Type = "string", Enum = ["archived", "blacklisted", "locked", "onSale", "notOnSale"], Description = "Ürün durumu (opsiyonel). Satıştaki ürünler için onSale." },
+                    ["orderByDirection"] = new() { Type = "string", Enum = ["ASC", "DESC"], Description = "Oluşturma tarihine göre sıralama. DESC en yeniden eskiye." },
+                    ["nextPageToken"] = new() { Type = "string", Description = "10.000 kaydı aşan listelerde önceki yanıttaki nextPageToken." },
                     ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
                     ["size"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 100. Varsayılan 50." }
                 }
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolUpdatePriceAndInventoryTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolUpdatePriceAndInventoryTool,
+            Description = "Trendyol'da barkod bazlı stok ve/veya fiyat günceller. Bu bir yazma işlemidir ve ürünün satıştaki stok/fiyatını değiştirir: yalnızca kullanıcı barkodları ve yeni değerleri açıkça onayladıktan sonra çağır. Her kalemde yalnızca değişecek alanları gönder; salePrice listPrice'tan büyük olamaz, quantity en fazla 20000, istek başına en fazla 1000 kalem. Aynı istek 15 dakika içinde tekrar gönderilemez. İşlem asenkron çalışır ve batchRequestId döner; sonucu trendyol_get_batch_request_result ile kontrol et. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["items"] = new()
+                    {
+                        Type = "array",
+                        Description = "Güncellenecek kalemler (en az 1, en fazla 1000).",
+                        Items = new()
+                        {
+                            Type = "object",
+                            Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                            {
+                                ["barcode"] = new() { Type = "string", Description = "Varyant barkodu (zorunlu)." },
+                                ["quantity"] = new() { Type = "integer", Description = "Yeni satılabilir stok adedi (0-20000)." },
+                                ["salePrice"] = new() { Type = "number", Description = "Yeni satış fiyatı (TSF)." },
+                                ["listPrice"] = new() { Type = "number", Description = "Yeni liste fiyatı (PSF, üstü çizili fiyat)." }
+                            },
+                            Required = ["barcode"]
+                        }
+                    }
+                },
+                Required = ["items"]
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolBatchRequestResultTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolGetBatchRequestResultTool,
+            Description = "Trendyol toplu işleminin (ör. trendyol_update_price_and_inventory) kalem bazlı sonucunu çeker: her kalem için status (IN_PROGRESS, SUCCESS, FAILED) ve failureReasons. Stok/fiyat güncellemesinde batch seviyesinde status dönmez, kalem status'larına bak. Sonuçlar işlemden sonra 4 saat görüntülenebilir. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["batchRequestId"] = new() { Type = "string", Description = "Güncelleme isteğinin döndürdüğü batchRequestId (zorunlu)." }
+                },
+                Required = ["batchRequestId"]
             }
         };
 
@@ -1447,6 +1634,94 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["referenceId"] = new() { Type = "string", Description = "Sürat takipte kullanılacak referenceId/WebSiparisKodu (zorunlu)." }
                 },
                 Required = ["referenceId"]
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolEFaturamTaxPayersTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolEFaturamGetTaxPayersTool,
+            Description = "Trendyol E-Faturam'da bir VKN/TCKN'nin e-fatura mükellefi olup olmadığını ve posta kutusu etiketlerini (alias) sorgular. Sonuç boşsa alıcı e-fatura mükellefi değildir ve e-arşiv fatura kesilir; doluysa e-fatura kesilir ve alias targetAlias olarak kullanılır. Gerekli ayarlar: email, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["taxId"] = new() { Type = "string", Description = "10 haneli VKN veya 11 haneli TCKN." },
+                    ["showDeleted"] = new() { Type = "boolean", Description = "true ise silinmiş etiketleri de getirir (opsiyonel)." }
+                },
+                Required = ["taxId"]
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolEFaturamEArchiveStatusTool()
+        => BuildTrendyolEFaturamInvoiceQueryTool(
+            TrendyolEFaturamGetEArchiveStatusTool,
+            "Trendyol E-Faturam'da bir e-arşiv faturanın durumunu ETTN ile getirir. " + TrendyolEFaturamStatusLegend + " gibStatus: REPORTED (GİB'e raporlandı) / READY_TO_BE_REPORTED (raporlanmayı bekliyor).");
+
+    private static OpenAiTool BuildTrendyolEFaturamEInvoiceStatusTool()
+        => BuildTrendyolEFaturamInvoiceQueryTool(
+            TrendyolEFaturamGetEInvoiceStatusTool,
+            "Trendyol E-Faturam'da bir giden e-faturanın durumunu ETTN ile getirir. " + TrendyolEFaturamStatusLegend);
+
+    private static OpenAiTool BuildTrendyolEFaturamSentReplyTool()
+        => BuildTrendyolEFaturamInvoiceQueryTool(
+            TrendyolEFaturamGetSentReplyTool,
+            "Trendyol E-Faturam'da giden bir ticari e-faturaya alıcının verdiği yanıtı getirir. responseType: APPROVED (kabul), AUTO_APPROVED (süre dolunca otomatik kabul), DENIED (red), RETURNED (iade); red/iade gerekçesi note alanındadır.");
+
+    private static OpenAiTool BuildTrendyolEFaturamCancelEArchiveTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolEFaturamCancelEArchiveTool,
+            Description = "Trendyol E-Faturam'da bir e-arşiv faturayı iptal eder. Bu geri alınamaz bir yazma işlemidir: yalnızca kullanıcı iptal edilecek faturayı (ETTN/fatura no) açıkça onayladıktan sonra çağır. Gerekli ayarlar: email, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["invoiceUuid"] = new() { Type = "string", Format = "uuid", Description = "İptal edilecek e-arşiv faturanın ETTN'si (UUID)." }
+                },
+                Required = ["invoiceUuid"]
+            }
+        };
+
+    private static OpenAiTool BuildTrendyolEFaturamReSendEInvoiceTool()
+        => new()
+        {
+            Type = "function",
+            Name = TrendyolEFaturamReSendEInvoiceTool,
+            Description = "Trendyol E-Faturam'da giden bir e-faturayı yeniden gönderir; alıcı etiketi yanlışsa newTargetAlias ile doğru etiket verilir (trendyolefaturam_get_taxpayers ile bulunur). Bu bir yazma işlemidir: yalnızca kullanıcı açıkça onayladıktan sonra çağır. Gerekli ayarlar: email, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["invoiceUuid"] = new() { Type = "string", Format = "uuid", Description = "Yeniden gönderilecek e-faturanın ETTN'si (UUID)." },
+                    ["newTargetAlias"] = new() { Type = "string", Description = "Yeni alıcı etiketi, örn. urn:mail:defaultpk@firma.com.tr (opsiyonel)." }
+                },
+                Required = ["invoiceUuid"]
+            }
+        };
+
+    private const string TrendyolEFaturamStatusLegend =
+        "status kodları: 10 PROCESSING, 20 PROCESSING_DOCUMENT, 29 DOCUMENT_ERROR, 30 CREATED, 40 SENT_TO_GIB, 50 WAITING_FOR_REPLY, 100 DENYING, 105 DENIED, 200 CONFIRMING, 205 CONFIRMED, 305 CANCELLED, 405 FAILED.";
+
+    private static OpenAiTool BuildTrendyolEFaturamInvoiceQueryTool(string toolName, string description)
+        => new()
+        {
+            Type = "function",
+            Name = toolName,
+            Description = description + " Gerekli ayarlar: email, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["invoiceUuid"] = new() { Type = "string", Format = "uuid", Description = "Faturanın ETTN'si (UUID)." }
+                },
+                Required = ["invoiceUuid"]
             }
         };
 }

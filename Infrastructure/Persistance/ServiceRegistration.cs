@@ -18,6 +18,8 @@ using Application.Services.Marketplace;
 using Persistance.Concretes.Services.Marketplace;
 using Persistance.Concretes.Services.Extensions;
 using Persistance.Concretes.Services.Extension.Erp.Nebim;
+using Persistance.Concretes.Services.Extension.InvoiceIntegrator;
+using Application.Services.InvoiceIntegrator;
 
 namespace Persistance
 {
@@ -184,6 +186,7 @@ namespace Persistance
             services.AddScoped<IYurticiCargoService, YurticiCargoService>();
             services.AddScoped<IArasCargoService, ArasCargoService>();
             services.AddScoped<ISuratCargoService, SuratCargoService>();
+            services.AddScoped<ITrendyolEFaturamService, TrendyolEFaturamService>();
             services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();
             services.AddScoped<IExtensionRequestLogService, ExtensionRequestLogService>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();

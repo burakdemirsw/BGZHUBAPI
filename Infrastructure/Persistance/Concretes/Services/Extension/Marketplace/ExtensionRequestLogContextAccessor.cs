@@ -11,13 +11,16 @@ public class ExtensionRequestLogContextAccessor : IExtensionRequestLogContextAcc
 {
     private static readonly AsyncLocal<ExtensionRequestLogContextHolder?> CurrentHolder = new();
 
+    // Tool context'inden ayrı tutulur: router'lar her çağrıda Set/Clear yapar, konuşma ise tur boyunca sabittir.
+    private static readonly AsyncLocal<Guid?> CurrentConversationId = new();
+
     public ExtensionRequestLogContext? Current => CurrentHolder.Value?.Context;
 
     public void Set(Guid companyId, string providerCode, string toolName)
     {
         CurrentHolder.Value = new ExtensionRequestLogContextHolder
         {
-            Context = new ExtensionRequestLogContext(companyId, providerCode, toolName)
+            Context = new ExtensionRequestLogContext(companyId, providerCode, toolName, CurrentConversationId.Value)
         };
     }
 
@@ -26,8 +29,20 @@ public class ExtensionRequestLogContextAccessor : IExtensionRequestLogContextAcc
         CurrentHolder.Value = null;
     }
 
+    public IDisposable BeginConversationScope(Guid conversationId)
+    {
+        var previous = CurrentConversationId.Value;
+        CurrentConversationId.Value = conversationId;
+        return new ConversationScope(previous);
+    }
+
     private sealed class ExtensionRequestLogContextHolder
     {
         public ExtensionRequestLogContext? Context { get; init; }
+    }
+
+    private sealed class ConversationScope(Guid? previous) : IDisposable
+    {
+        public void Dispose() => CurrentConversationId.Value = previous;
     }
 }

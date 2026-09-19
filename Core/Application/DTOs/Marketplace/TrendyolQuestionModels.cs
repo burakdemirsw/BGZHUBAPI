@@ -39,7 +39,7 @@ public sealed class TrendyolQuestion
     public string? UserName { get; set; }
 
     [JsonPropertyName("showUserName")]
-    public bool? ShowUserName { get; set; }
+    public bool? IsUserNameShown { get; set; }
 
     [JsonPropertyName("status")]
     public string? Status { get; set; }

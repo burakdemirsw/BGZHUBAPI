@@ -25,7 +25,6 @@ namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
 /// </summary>
 public sealed class NebimToolRouter : INebimToolRouter
 {
-    private const int MaxCandidateToolCount = 20;
     private const int MaxSchemaDescriptionLength = 600;
     private const string IntegratorRouteType = "integrator";
     private const string QueryCacheKeyPrefix = "nebim:queries:";
@@ -50,15 +49,15 @@ public sealed class NebimToolRouter : INebimToolRouter
         _cacheDuration = TimeSpan.FromSeconds(Math.Max(1, options.Value.ConfigCacheSeconds));
     }
 
-    public async Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, string? userRequest, CancellationToken cancellationToken = default)
+    public async Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         var queries = await LoadActiveQueriesAsync(companyId, cancellationToken);
-        return BuildToolSelectionResponse(queries, companyId, userRequest);
+        return BuildToolSelectionResponse(queries, companyId);
     }
 
-    public async Task<List<OpenAiTool>> GetToolsAsync(Guid companyId, string? userRequest = null, CancellationToken cancellationToken = default)
+    public async Task<List<OpenAiTool>> GetToolsAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
-        var selection = await SelectToolsAsync(companyId, userRequest, cancellationToken);
+        var selection = await SelectToolsAsync(companyId, cancellationToken);
         return selection.Tools;
     }
 
@@ -136,7 +135,8 @@ public sealed class NebimToolRouter : INebimToolRouter
             throw AppErrors.NebimProcNameRequired;
 
         var request = new NebimRunProcRequest(query.ProcedureName.Trim(), parameters);
-        return await _nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
+        var responseJson = await _nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
+        return NebimResponseNormalizer.Normalize(responseJson);
     }
 
     private static string? TryGetArgumentValue(JsonElement arguments, string jsonName)
@@ -257,43 +257,19 @@ public sealed class NebimToolRouter : INebimToolRouter
         return queries;
     }
 
-    private static NebimToolSelectionResponse BuildToolSelectionResponse(List<NebimQuery> queries, Guid companyId, string? userRequest)
+    /// <summary>
+    /// Mesaja göre ön eleme yapılmaz; şirketin tüm aktif tool'ları modele sunulur, seçimi model yapar.
+    /// </summary>
+    private static NebimToolSelectionResponse BuildToolSelectionResponse(List<NebimQuery> queries, Guid companyId)
     {
         var effectiveQueries = DeduplicateQueries(queries, companyId);
 
-        if (string.IsNullOrWhiteSpace(userRequest))
-        {
-            return new NebimToolSelectionResponse(
-                effectiveQueries.Select(MapToOpenAiTool).ToList(),
-                effectiveQueries.Select(x => x.ToolName).ToList(),
-                [],
-                false,
-                effectiveQueries.Count > 0);
-        }
-
-        var normalizedRequest = NormalizeText(userRequest);
-        var categoryMatches = ResolveCategoryMatches(effectiveQueries, normalizedRequest);
-        var categoryScoreLookup = categoryMatches.ToDictionary(x => x.CategoryId, x => x.Score);
-
-        var candidateQueries = effectiveQueries
-            .Select(query => new
-            {
-                Query = query,
-                Score = CalculateToolScore(query, normalizedRequest, categoryScoreLookup)
-            })
-            .Where(x => x.Score > 0)
-            .OrderByDescending(x => x.Score)
-            .ThenBy(x => x.Query.ToolName)
-            .Take(MaxCandidateToolCount)
-            .Select(x => x.Query)
-            .ToList();
-
         return new NebimToolSelectionResponse(
-            candidateQueries.Select(MapToOpenAiTool).ToList(),
-            candidateQueries.Select(x => x.ToolName).ToList(),
-            categoryMatches.Select(x => x.CategoryName).ToList(),
-            categoryMatches.Count > 0,
-            candidateQueries.Count > 0);
+            effectiveQueries.Select(MapToOpenAiTool).ToList(),
+            effectiveQueries.Select(x => x.ToolName).ToList(),
+            [],
+            false,
+            effectiveQueries.Count > 0);
     }
 
     private static List<NebimQuery> DeduplicateQueries(IEnumerable<NebimQuery> queries, Guid companyId)
@@ -302,80 +278,6 @@ public sealed class NebimToolRouter : INebimToolRouter
             .GroupBy(q => q.ToolName, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderByDescending(x => x.CompanyId == companyId).ThenByDescending(x => x.CreatedDate).First())
             .ToList();
-    }
-
-    private static List<NebimToolCategoryMatch> ResolveCategoryMatches(IEnumerable<NebimQuery> queries, string normalizedRequest)
-    {
-        if (string.IsNullOrWhiteSpace(normalizedRequest))
-            return [];
-
-        return queries
-            .SelectMany(x => x.CategoryMappings)
-            .Select(x => x.NebimQueryCategory)
-            .Where(x => x.IsActive)
-            .GroupBy(x => x.Id)
-            .Select(x => x.First())
-            .Select(category => new NebimToolCategoryMatch(
-                category.Id,
-                category.Name,
-                CalculateCategoryScore(category, normalizedRequest)))
-            .Where(x => x.Score > 0)
-            .OrderByDescending(x => x.Score)
-            .ThenBy(x => x.CategoryName)
-            .ToList();
-    }
-
-    private static int CalculateToolScore(NebimQuery query, string normalizedRequest, IReadOnlyDictionary<Guid, int> categoryScoreLookup)
-    {
-        var score = query.CategoryMappings
-            .Where(x => x.NebimQueryCategory.IsActive)
-            .Select(x => categoryScoreLookup.TryGetValue(x.NebimQueryCategoryId, out var categoryScore) ? categoryScore : 0)
-            .Sum();
-
-        var requestTerms = SplitSearchTerms(normalizedRequest)
-            .Where(x => x.Length >= 3)
-            .ToList();
-
-        score += CalculateDirectMatchScore(normalizedRequest, query.ToolName, 12);
-        score += CalculateDirectMatchScore(normalizedRequest, query.QueryKey, 10);
-        score += CalculateDirectMatchScore(normalizedRequest, query.ToolDescription, 6);
-        score += CalculateDirectMatchScore(normalizedRequest, query.ExamplePrompt, 6);
-
-        var searchableText = NormalizeText($"{query.ToolName} {query.QueryKey} {query.ToolDescription} {query.ExamplePrompt}");
-        score += requestTerms.Count(term => searchableText.Contains(term, StringComparison.Ordinal)) * 2;
-
-        return score;
-    }
-
-    private static int CalculateCategoryScore(NebimQueryCategory category, string normalizedRequest)
-    {
-        var score = 0;
-        var normalizedName = NormalizeText(category.Name);
-
-        if (!string.IsNullOrWhiteSpace(normalizedName) && normalizedRequest.Contains(normalizedName, StringComparison.Ordinal))
-            score += 10;
-
-        foreach (var keyword in SplitSearchTerms(category.Keywords))
-        {
-            if (normalizedRequest.Contains(keyword, StringComparison.Ordinal))
-                score += 5;
-        }
-
-        foreach (var token in SplitSearchTerms(category.Name))
-        {
-            if (token.Length >= 3 && normalizedRequest.Contains(token, StringComparison.Ordinal))
-                score += 1;
-        }
-
-        return score;
-    }
-
-    private static int CalculateDirectMatchScore(string normalizedRequest, string? source, int weight)
-    {
-        var normalizedSource = NormalizeText(source);
-        return !string.IsNullOrWhiteSpace(normalizedSource) && normalizedRequest.Contains(normalizedSource, StringComparison.Ordinal)
-            ? weight
-            : 0;
     }
 
     private static string BuildToolDescription(NebimQuery query)
@@ -488,27 +390,6 @@ public sealed class NebimToolRouter : INebimToolRouter
         return columns.Count == 0 ? null : string.Join(", ", columns);
     }
 
-    private static IEnumerable<string> SplitSearchTerms(string? value)
-    {
-        return NormalizeText(value)
-            .Split([' ', ',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.Ordinal);
-    }
-
-    private static string NormalizeText(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        var chars = value
-            .Trim()
-            .ToLowerInvariant()
-            .Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ')
-            .ToArray();
-
-        return new string(chars);
-    }
-
     private static OpenAiPropertyDefinition MapToOpenAiPropertyDefinition(NebimQueryParameter parameter)
     {
         var normalizedDataType = parameter.DataType.Trim().ToLowerInvariant();
@@ -555,6 +436,4 @@ public sealed class NebimToolRouter : INebimToolRouter
         property.Description = parameter.Description;
         return property;
     }
-
-    private sealed record NebimToolCategoryMatch(Guid CategoryId, string CategoryName, int Score);
 }

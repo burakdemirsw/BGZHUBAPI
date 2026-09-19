@@ -9,5 +9,4 @@
   <Folder Name="/Presentation/">
     <Project Path="Presentation/Api/Api.csproj" />
   </Folder>
-  <Project Path="../MisigoWebSiteBackend/GoogleAPI.API/GoogleAPI.API.csproj" />
 </Solution>

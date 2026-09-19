@@ -46,6 +46,7 @@ public class AiChatService : IAiChatService
     private readonly IAiChatContextService _contextService;
     private readonly IAiChatConcurrencyLimiter _concurrencyLimiter;
     private readonly IAiChatQueueService _queueService;
+    private readonly IExtensionRequestLogContextAccessor _extensionRequestLogContextAccessor;
     private readonly ILogger<AiChatService> _logger;
 
     public AiChatService(
@@ -60,6 +61,7 @@ public class AiChatService : IAiChatService
         IAiChatContextService contextService,
         IAiChatConcurrencyLimiter concurrencyLimiter,
         IAiChatQueueService queueService,
+        IExtensionRequestLogContextAccessor extensionRequestLogContextAccessor,
         ILogger<AiChatService> logger)
     {
         _chatHistoryService = chatHistoryService;
@@ -73,6 +75,7 @@ public class AiChatService : IAiChatService
         _contextService = contextService;
         _concurrencyLimiter = concurrencyLimiter;
         _queueService = queueService;
+        _extensionRequestLogContextAccessor = extensionRequestLogContextAccessor;
         _logger = logger;
     }
 
@@ -143,6 +146,9 @@ public class AiChatService : IAiChatService
 
     private async Task<AiChatResponse> ProcessTurnAsync(AiChatRequest request, CancellationToken cancellationToken)
     {
+        // Tur içindeki tüm extension HTTP çağrıları (marketplace, kargo, Nebim Integrator) ExtensionRequestLogs'a bu konuşmayla yazılır.
+        using var extensionLogScope = _extensionRequestLogContextAccessor.BeginConversationScope(request.ConversationId);
+
         var conversation = await _conversationRepository
             .GetWhere(c => c.Id == request.ConversationId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
@@ -181,7 +187,7 @@ public class AiChatService : IAiChatService
         var (baseInstructions, input) = _openAiClientService.BuildOpenAiMessages(prompts, turn.History, effectiveMessage, turn.File, turn.FileType);
 
         var toolSelection = isNebim
-            ? await _nebimToolRouter.SelectToolsAsync(request.CompanyId, effectiveMessage, cancellationToken)
+            ? await _nebimToolRouter.SelectToolsAsync(request.CompanyId, cancellationToken)
             : EmptyToolSelection;
 
         var marketplaceTools = isNebim ? [] : ResolveMarketplaceTools(extension);

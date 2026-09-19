@@ -4,11 +4,14 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Common.Models;
+using Application.DTOs.InvoiceIntegrator;
 using Application.DTOs.Marketplace;
 using Application.DTOs.Nebim;
+using Application.Services.InvoiceIntegrator;
 using Application.Services.Marketplace;
 using Application.Services.Nebim;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TicimaxOrderService;
 
@@ -38,6 +41,7 @@ public class ExtensionController : ControllerBase
     private readonly ISuratCargoService _suratCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
     private readonly INebimIntegratorService _nebimIntegratorService;
+    private readonly ITrendyolEFaturamService _trendyolEFaturamService;
 
     public ExtensionController(
         IIkasService ikasService,
@@ -53,7 +57,8 @@ public class ExtensionController : ControllerBase
         IMngCargoService mngCargoService,
         ISuratCargoService suratCargoService,
         IHepsijetCargoService hepsijetCargoService,
-        INebimIntegratorService nebimIntegratorService)
+        INebimIntegratorService nebimIntegratorService,
+        ITrendyolEFaturamService trendyolEFaturamService)
     {
         _ikasService = ikasService;
         _shopifyService = shopifyService;
@@ -69,6 +74,7 @@ public class ExtensionController : ControllerBase
         _suratCargoService = suratCargoService;
         _hepsijetCargoService = hepsijetCargoService;
         _nebimIntegratorService = nebimIntegratorService;
+        _trendyolEFaturamService = trendyolEFaturamService;
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -474,152 +480,174 @@ public class ExtensionController : ControllerBase
     /// Trendyol siparişlerini tarih aralığı, durum ve sayfalama ile listeler; orderNumber veya packageNumber verilirse tekil sorguya döner.
     /// </summary>
     [HttpPost("trendyol/orders")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolOrdersAsync(
+    public async Task<ActionResult<ApiResponse<TrendyolOrderResponse?>>> GetTrendyolOrdersAsync(
         [FromBody] ExtensionRequest<TrendyolOrderQuery> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<TrendyolOrderResponse?>.Fail(error, 400));
 
-        var query = request.Payload;
-        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate.Value > query.EndDate.Value)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("StartDate, EndDate değerinden büyük olamaz.", 400));
-
-        var result = await _trendyolService.GetOrdersAsync(request.CompanyId, query, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+        var result = await _trendyolService.GetOrdersAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<TrendyolOrderResponse?>.Success(result));
     }
 
     /// <summary>
     /// Trendyol siparişini orderNumber bazlı getirir.
     /// </summary>
     [HttpPost("trendyol/order-by-order-number")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolOrderByOrderNumberAsync(
+    public async Task<ActionResult<ApiResponse<TrendyolOrderResponse?>>> GetTrendyolOrderByOrderNumberAsync(
         [FromBody] ExtensionRequest<TrendyolOrderNumberQuery> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<TrendyolOrderResponse?>.Fail(error, 400));
 
         if (string.IsNullOrWhiteSpace(request.Payload.OrderNumber))
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("OrderNumber zorunludur.", 400));
+            return BadRequest(ApiResponse<TrendyolOrderResponse?>.Fail("OrderNumber zorunludur.", 400));
 
         var result = await _trendyolService.GetOrderByOrderNumberAsync(request.CompanyId, request.Payload.OrderNumber, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+        return Ok(ApiResponse<TrendyolOrderResponse?>.Success(result));
     }
 
     /// <summary>
     /// Trendyol sipariş/paket bilgisini packageNumber bazlı getirir.
     /// </summary>
     [HttpPost("trendyol/order-by-package-number")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolOrderByPackageNumberAsync(
+    public async Task<ActionResult<ApiResponse<TrendyolOrderResponse?>>> GetTrendyolOrderByPackageNumberAsync(
         [FromBody] ExtensionRequest<TrendyolPackageNumberQuery> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<TrendyolOrderResponse?>.Fail(error, 400));
 
         if (string.IsNullOrWhiteSpace(request.Payload.PackageNumber))
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("PackageNumber zorunludur.", 400));
+            return BadRequest(ApiResponse<TrendyolOrderResponse?>.Fail("PackageNumber zorunludur.", 400));
 
         var result = await _trendyolService.GetOrderByPackageNumberAsync(request.CompanyId, request.Payload.PackageNumber, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+        return Ok(ApiResponse<TrendyolOrderResponse?>.Success(result));
     }
 
     /// <summary>
-    /// Trendyol ürün stok ve fiyat bilgisini barkod veya ürün kodu bazlı getirir.
+    /// Trendyol onaylı ürünlerini stok ve fiyat bilgisiyle listeler; filtre verilmezse tüm onaylı ürünler sayfalı döner.
     /// </summary>
     [HttpPost("trendyol/stocks")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolStocksAsync(
+    public async Task<ActionResult<ApiResponse<TrendyolProductInventoryResponse?>>> GetTrendyolStocksAsync(
         [FromBody] ExtensionRequest<TrendyolProductInventoryQuery> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<TrendyolProductInventoryResponse?>.Fail(error, 400));
 
-        var query = request.Payload;
-        if (string.IsNullOrWhiteSpace(query.Barcode) && string.IsNullOrWhiteSpace(query.ProductCode))
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("Barcode veya ProductCode zorunludur.", 400));
+        var result = await _trendyolService.GetProductsInventoryAndPriceAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<TrendyolProductInventoryResponse?>.Success(result));
+    }
 
-        var result = await _trendyolService.GetProductsInventoryAndPriceAsync(request.CompanyId, query, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    /// <summary>
+    /// Trendyol'da barkod bazlı stok ve fiyat günceller; sonuç için dönen batchRequestId ile batch-request-result çağrılır.
+    /// </summary>
+    [HttpPost("trendyol/price-and-inventory")]
+    public async Task<ActionResult<ApiResponse<TrendyolBatchRequestResponse?>>> UpdateTrendyolPriceAndInventoryAsync(
+        [FromBody] ExtensionRequest<TrendyolUpdatePriceAndInventoryRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolBatchRequestResponse?>.Fail(error, 400));
+
+        var result = await _trendyolService.UpdatePriceAndInventoryAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<TrendyolBatchRequestResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Trendyol toplu işleminin (stok/fiyat güncelleme vb.) kalem bazlı sonucunu getirir.
+    /// </summary>
+    [HttpPost("trendyol/batch-request-result")]
+    public async Task<ActionResult<ApiResponse<TrendyolBatchRequestResult?>>> GetTrendyolBatchRequestResultAsync(
+        [FromBody] ExtensionRequest<TrendyolBatchRequestQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolBatchRequestResult?>.Fail(error, 400));
+
+        var result = await _trendyolService.GetBatchRequestResultAsync(request.CompanyId, request.Payload.BatchRequestId ?? string.Empty, cancellationToken);
+        return Ok(ApiResponse<TrendyolBatchRequestResult?>.Success(result));
     }
 
     /// <summary>
     /// Trendyol ürün temel bilgisini barkod bazlı getirir.
     /// </summary>
     [HttpPost("trendyol/product-by-barcode")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolProductByBarcodeAsync(
+    public async Task<ActionResult<ApiResponse<TrendyolProductBaseResponse?>>> GetTrendyolProductByBarcodeAsync(
         [FromBody] ExtensionRequest<TrendyolProductBaseQuery> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<TrendyolProductBaseResponse?>.Fail(error, 400));
 
         if (string.IsNullOrWhiteSpace(request.Payload.Barcode))
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail("Barcode zorunludur.", 400));
+            return BadRequest(ApiResponse<TrendyolProductBaseResponse?>.Fail("Barcode zorunludur.", 400));
 
         var result = await _trendyolService.GetProductBaseByBarcodeAsync(request.CompanyId, request.Payload.Barcode, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+        return Ok(ApiResponse<TrendyolProductBaseResponse?>.Success(result));
     }
 
     /// <summary>
     /// Trendyol müşteri sorularını durum, barkod ve tarih aralığı ile listeler.
     /// </summary>
     [HttpPost("trendyol/customer-questions")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolCustomerQuestionsAsync(
+    public async Task<ActionResult<ApiResponse<TrendyolQuestionResponse?>>> GetTrendyolCustomerQuestionsAsync(
         [FromBody] ExtensionRequest<TrendyolQuestionQuery> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<TrendyolQuestionResponse?>.Fail(error, 400));
 
         var result = await _trendyolService.GetCustomerQuestionsAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+        return Ok(ApiResponse<TrendyolQuestionResponse?>.Success(result));
     }
 
     /// <summary>
     /// Trendyol'da cevap bekleyen bir müşteri sorusunu cevaplar.
     /// </summary>
     [HttpPost("trendyol/customer-questions/answer")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> AnswerTrendyolCustomerQuestionAsync(
+    public async Task<ActionResult<ApiResponse<TrendyolAnswerQuestionResponse?>>> AnswerTrendyolCustomerQuestionAsync(
         [FromBody] ExtensionRequest<TrendyolAnswerQuestionRequest> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<TrendyolAnswerQuestionResponse?>.Fail(error, 400));
 
         var result = await _trendyolService.AnswerCustomerQuestionAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+        return Ok(ApiResponse<TrendyolAnswerQuestionResponse?>.Success(result));
     }
 
     /// <summary>
     /// Trendyol iade taleplerini durum, sipariş numarası ve tarih aralığı ile listeler.
     /// </summary>
     [HttpPost("trendyol/claims")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetTrendyolClaimsAsync(
+    public async Task<ActionResult<ApiResponse<TrendyolClaimResponse?>>> GetTrendyolClaimsAsync(
         [FromBody] ExtensionRequest<TrendyolClaimQuery> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<TrendyolClaimResponse?>.Fail(error, 400));
 
         var result = await _trendyolService.GetClaimsAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+        return Ok(ApiResponse<TrendyolClaimResponse?>.Success(result));
     }
 
     /// <summary>
     /// Trendyol'da WaitingInAction durumundaki iade kalemlerini onaylar.
     /// </summary>
     [HttpPost("trendyol/claims/approve")]
-    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> ApproveTrendyolClaimItemsAsync(
+    public async Task<ActionResult<ApiResponse<object>>> ApproveTrendyolClaimItemsAsync(
         [FromBody] ExtensionRequest<TrendyolApproveClaimItemsRequest> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+            return BadRequest(ApiResponse<object>.Fail(error, 400));
 
-        var result = await _trendyolService.ApproveClaimItemsAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+        await _trendyolService.ApproveClaimItemsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<object>.NoContent("İade kalemleri onaylandı."));
     }
 
     /// <summary>
@@ -1014,6 +1042,175 @@ public class ExtensionController : ControllerBase
     }
 
     // ══════════════════════════════════════════════════════════════
+    // Trendyol E-Faturam (Invoice Integrator)
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// VKN/TCKN'nin e-fatura mükellefi olup olmadığını ve etiketlerini (alias) getirir.
+    /// </summary>
+    [HttpPost("trendyolefaturam/taxpayers")]
+    public async Task<ActionResult<ApiResponse<List<TrendyolEFaturamTaxPayer>>>> GetTrendyolEFaturamTaxPayersAsync(
+        [FromBody] ExtensionRequest<TrendyolEFaturamTaxPayerQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<TrendyolEFaturamTaxPayer>>.Fail(error, 400));
+
+        var result = await _trendyolEFaturamService.GetTaxPayersAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<List<TrendyolEFaturamTaxPayer>>.Success(result));
+    }
+
+    /// <summary>
+    /// JSON modelinden e-arşiv fatura oluşturur (tutarlar kuruş).
+    /// </summary>
+    [HttpPost("trendyolefaturam/earchive")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceResponse>>> CreateTrendyolEFaturamEArchiveAsync(
+        [FromBody] ExtensionRequest<TrendyolEFaturamEArchiveRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceResponse>.Fail(error, 400));
+
+        var result = await _trendyolEFaturamService.CreateEArchiveAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamInvoiceResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// UBL XML dosyasından e-arşiv fatura oluşturur. additionalInformation: <see cref="TrendyolEFaturamFileInfo"/> JSON'u.
+    /// </summary>
+    [HttpPost("trendyolefaturam/earchive-by-file")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceResponse>>> CreateTrendyolEFaturamEArchiveByFileAsync(
+        [FromForm] Guid companyId,
+        IFormFile? invoiceFile,
+        [FromForm] string? additionalInformation,
+        CancellationToken cancellationToken)
+    {
+        if (ValidateInvoiceFileForm(companyId, invoiceFile, additionalInformation, out var fileInfo) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceResponse>.Fail(error, 400));
+
+        var result = await _trendyolEFaturamService.CreateEArchiveByFileAsync(companyId, await ReadInvoiceFileAsync(invoiceFile!, cancellationToken), fileInfo, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamInvoiceResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// E-arşiv faturayı iptal eder.
+    /// </summary>
+    [HttpPost("trendyolefaturam/earchive/cancel")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamOperationResult>>> CancelTrendyolEFaturamEArchiveAsync(
+        [FromBody] ExtensionRequest<TrendyolEFaturamCancelEArchiveRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamOperationResult>.Fail(error, 400));
+
+        var result = await _trendyolEFaturamService.CancelEArchiveAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamOperationResult>.Success(result));
+    }
+
+    /// <summary>
+    /// E-arşiv faturanın durumunu ETTN ile getirir.
+    /// </summary>
+    [HttpPost("trendyolefaturam/earchive/status")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceStatusResponse>>> GetTrendyolEFaturamEArchiveStatusAsync(
+        [FromBody] ExtensionRequest<TrendyolEFaturamInvoiceQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Fail(error, 400));
+
+        if (request.Payload.InvoiceUuid is not { } invoiceUuid)
+            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Fail("InvoiceUuid zorunludur.", 400));
+
+        var result = await _trendyolEFaturamService.GetEArchiveStatusAsync(request.CompanyId, invoiceUuid, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// JSON modelinden giden e-fatura oluşturur (tutarlar kuruş).
+    /// </summary>
+    [HttpPost("trendyolefaturam/einvoice")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceResponse>>> CreateTrendyolEFaturamEInvoiceAsync(
+        [FromBody] ExtensionRequest<TrendyolEFaturamEInvoiceRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceResponse>.Fail(error, 400));
+
+        var result = await _trendyolEFaturamService.CreateOutgoingEInvoiceAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamInvoiceResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// UBL XML dosyasından giden e-fatura oluşturur. additionalInformation: <see cref="TrendyolEFaturamFileInfo"/> JSON'u.
+    /// </summary>
+    [HttpPost("trendyolefaturam/einvoice-by-file")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceResponse>>> CreateTrendyolEFaturamEInvoiceByFileAsync(
+        [FromForm] Guid companyId,
+        IFormFile? invoiceFile,
+        [FromForm] string? additionalInformation,
+        CancellationToken cancellationToken)
+    {
+        if (ValidateInvoiceFileForm(companyId, invoiceFile, additionalInformation, out var fileInfo) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceResponse>.Fail(error, 400));
+
+        var result = await _trendyolEFaturamService.CreateOutgoingEInvoiceByFileAsync(companyId, await ReadInvoiceFileAsync(invoiceFile!, cancellationToken), fileInfo, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamInvoiceResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Giden e-faturanın durumunu ETTN ile getirir.
+    /// </summary>
+    [HttpPost("trendyolefaturam/einvoice/status")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceStatusResponse>>> GetTrendyolEFaturamEInvoiceStatusAsync(
+        [FromBody] ExtensionRequest<TrendyolEFaturamInvoiceQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Fail(error, 400));
+
+        if (request.Payload.InvoiceUuid is not { } invoiceUuid)
+            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Fail("InvoiceUuid zorunludur.", 400));
+
+        var result = await _trendyolEFaturamService.GetOutgoingEInvoiceStatusAsync(request.CompanyId, invoiceUuid, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Giden e-faturaya alıcının verdiği yanıtı (kabul/red) getirir.
+    /// </summary>
+    [HttpPost("trendyolefaturam/einvoice/sent-reply")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamSentReply>>> GetTrendyolEFaturamSentReplyAsync(
+        [FromBody] ExtensionRequest<TrendyolEFaturamInvoiceQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamSentReply>.Fail(error, 400));
+
+        if (request.Payload.InvoiceUuid is not { } invoiceUuid)
+            return BadRequest(ApiResponse<TrendyolEFaturamSentReply>.Fail("InvoiceUuid zorunludur.", 400));
+
+        var result = await _trendyolEFaturamService.GetSentReplyAsync(request.CompanyId, invoiceUuid, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamSentReply>.Success(result));
+    }
+
+    /// <summary>
+    /// Giden e-faturayı (gerekirse yeni alıcı etiketiyle) yeniden gönderir.
+    /// </summary>
+    [HttpPost("trendyolefaturam/einvoice/resend")]
+    public async Task<ActionResult<ApiResponse<TrendyolEFaturamOperationResult>>> ReSendTrendyolEFaturamEInvoiceAsync(
+        [FromBody] ExtensionRequest<TrendyolEFaturamReSendEInvoiceRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolEFaturamOperationResult>.Fail(error, 400));
+
+        var result = await _trendyolEFaturamService.ReSendOutgoingEInvoiceAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<TrendyolEFaturamOperationResult>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
     // Kargo
     // ══════════════════════════════════════════════════════════════
 
@@ -1171,6 +1368,40 @@ public class ExtensionController : ControllerBase
         return request.Payload is null
             ? "Payload zorunludur."
             : null;
+    }
+
+    /// <summary>
+    /// Multipart fatura dosyası formunu doğrular ve additionalInformation JSON'unu çözer; hata mesajı döner, geçerliyse null.
+    /// </summary>
+    private static string? ValidateInvoiceFileForm(Guid companyId, IFormFile? invoiceFile, string? additionalInformation, out TrendyolEFaturamFileInfo fileInfo)
+    {
+        fileInfo = new TrendyolEFaturamFileInfo();
+
+        if (companyId == Guid.Empty)
+            return "CompanyId zorunludur.";
+
+        if (invoiceFile is null || invoiceFile.Length == 0)
+            return "invoiceFile (XML) zorunludur.";
+
+        if (string.IsNullOrWhiteSpace(additionalInformation))
+            return null;
+
+        try
+        {
+            fileInfo = JsonSerializer.Deserialize<TrendyolEFaturamFileInfo>(additionalInformation, JsonSerializerOptions.Web) ?? fileInfo;
+            return null;
+        }
+        catch (JsonException)
+        {
+            return "additionalInformation geçerli bir JSON olmalıdır.";
+        }
+    }
+
+    private static async Task<TrendyolEFaturamInvoiceFile> ReadInvoiceFileAsync(IFormFile invoiceFile, CancellationToken cancellationToken)
+    {
+        using var stream = new System.IO.MemoryStream();
+        await invoiceFile.CopyToAsync(stream, cancellationToken);
+        return new TrendyolEFaturamInvoiceFile(invoiceFile.FileName, stream.ToArray());
     }
 
     // Nebim ham JSON döner; string olarak sarılırsa yanıtta çift escape'li görünür.

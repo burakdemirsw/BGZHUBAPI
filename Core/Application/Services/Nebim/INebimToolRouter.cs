@@ -13,11 +13,11 @@ namespace Application.Services.Nebim;
 public interface INebimToolRouter
 {
     /// <summary>
-    /// Kullanıcı isteğine göre uygun Nebim tool adaylarını çözümler.
+    /// Şirketin tüm aktif Nebim tool'larını döner; mesaja göre ön eleme yapılmaz.
     /// </summary>
-    Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, string? userRequest, CancellationToken cancellationToken = default);
+    Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
-    Task<List<OpenAiTool>> GetToolsAsync(Guid companyId, string? userRequest = null, CancellationToken cancellationToken = default);
+    Task<List<OpenAiTool>> GetToolsAsync(Guid companyId, CancellationToken cancellationToken = default);
     Task<List<OpenAiTool>> GetToolsByNamesAsync(Guid companyId, IEnumerable<string> toolNames, CancellationToken cancellationToken = default);
     Task<NebimToolExecutionResponse> ExecuteToolAsync(Guid companyId, string toolName, string argumentsJson, Guid? conversationId = null, CancellationToken cancellationToken = default);
 }

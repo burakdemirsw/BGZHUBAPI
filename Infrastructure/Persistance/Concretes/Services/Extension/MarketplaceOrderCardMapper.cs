@@ -96,26 +96,27 @@ public static class MarketplaceOrderCardMapper
         return new MarketplaceOrderCard(
             Provider: "trendyol",
             OrderNumber: order.OrderNumber ?? string.Empty,
-            OrderId: order.Id?.ToString(CultureInfo.InvariantCulture),
+            OrderId: order.ShipmentPackageId?.ToString(CultureInfo.InvariantCulture),
             OrderDate: FromUnixMilliseconds(order.OrderDate),
             Status: order.ShipmentPackageStatus ?? order.Status,
-            TotalPrice: order.TotalPrice ?? order.GrossAmount,
+            TotalPrice: order.PackageTotalPrice ?? order.PackageGrossAmount,
             Currency: order.CurrencyCode,
             CustomerName: string.IsNullOrWhiteSpace(customerName) ? null : customerName,
             CustomerEmail: order.CustomerEmail,
             CargoCompany: order.CargoProviderName,
-            CargoTrackingNumber: order.CargoTrackingNumber?.ToString(CultureInfo.InvariantCulture),
+            CargoTrackingNumber: order.CargoTrackingNumber,
             CargoTrackingUrl: order.CargoTrackingLink,
             ShippingAddress: order.ShipmentAddress?.ToOrderAddress(),
             BillingAddress: order.InvoiceAddress?.ToOrderAddress(),
             Items: order.Lines.Select(l => l.ToOrderItem()).ToList(),
             Invoice: BuildInvoice(
+                invoiceNumber: order.InvoiceNumber,
                 invoiceUrl: order.InvoiceLink,
-                isCorporate: order.Commercial == true,
+                isCorporate: order.IsCommercial == true,
                 companyName: order.InvoiceAddress?.Company,
                 taxOffice: order.InvoiceAddress?.TaxOffice,
                 taxNumber: order.InvoiceAddress?.TaxNumber ?? order.TaxNumber,
-                identityNumber: order.TcIdentityNumber));
+                identityNumber: order.IdentityNumber));
     }
 
     private static MarketplaceOrderAddress ToOrderAddress(this TrendyolAddress address) => new(
@@ -129,11 +130,11 @@ public static class MarketplaceOrderCardMapper
 
     private static MarketplaceOrderItem ToOrderItem(this TrendyolOrderLine line) => new(
         Name: line.ProductName,
-        Sku: line.MerchantSku ?? line.Sku,
+        Sku: line.StockCode,
         Barcode: line.Barcode,
         Quantity: line.Quantity ?? 0,
-        UnitPrice: line.Price,
-        TotalPrice: line.Amount);
+        UnitPrice: line.LineUnitPrice,
+        TotalPrice: line.LineUnitPrice * line.Quantity);
 
     private static DateTime? FromUnixMilliseconds(long? milliseconds)
         => milliseconds is null or 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(milliseconds.Value).UtcDateTime;

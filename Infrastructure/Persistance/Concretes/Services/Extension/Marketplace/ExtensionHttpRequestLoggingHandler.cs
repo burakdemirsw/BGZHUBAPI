@@ -85,6 +85,7 @@ public class ExtensionHttpRequestLoggingHandler : DelegatingHandler
                 {
                     Id = Guid.NewGuid(),
                     CompanyId = context.CompanyId,
+                    ConversationId = context.ConversationId,
                     ProviderCode = context.ProviderCode,
                     ToolName = context.ToolName,
                     RequestJson = Truncate(payload, MaxContentLength),

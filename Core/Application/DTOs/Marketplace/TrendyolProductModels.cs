@@ -87,3 +87,45 @@ public sealed class TrendyolProductBaseResponse
     [JsonPropertyName("contentId")]
     public long? ContentId { get; set; }
 }
+
+/// <summary>
+/// Trendyol stok ve fiyat güncelleme (updatePriceAndInventory) response modeli.
+/// </summary>
+public sealed class TrendyolBatchRequestResponse
+{
+    /// <summary>Sonuç getBatchRequestResult ile bu id üzerinden sorgulanır.</summary>
+    [JsonPropertyName("batchRequestId")]
+    public string? BatchRequestId { get; set; }
+}
+
+/// <summary>
+/// Trendyol toplu işlem sonucu (getBatchRequestResult) response modeli.
+/// Stok/fiyat güncellemesinde batch seviyesinde status dönmez; kalem bazlı status'a bakılır.
+/// </summary>
+public sealed class TrendyolBatchRequestResult
+{
+    [JsonPropertyName("batchRequestId")]
+    public string? BatchRequestId { get; set; }
+
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("itemCount")]
+    public int? ItemCount { get; set; }
+
+    [JsonPropertyName("failedItemCount")]
+    public int? FailedItemCount { get; set; }
+
+    [JsonPropertyName("items")]
+    public List<TrendyolBatchRequestItemResult> Items { get; set; } = [];
+}
+
+public sealed class TrendyolBatchRequestItemResult
+{
+    // IN_PROGRESS, SUCCESS, FAILED
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("failureReasons")]
+    public List<string> FailureReasons { get; set; } = [];
+}
