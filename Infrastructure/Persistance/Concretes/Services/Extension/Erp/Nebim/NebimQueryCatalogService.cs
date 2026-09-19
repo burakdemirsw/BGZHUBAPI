@@ -7,6 +7,7 @@ using Application.DTOs.Nebim;
 using Application.Repositories;
 using Application.Services.Nebim;
 using Domain.Entities;
+using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
@@ -185,6 +186,7 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
     public async Task<NebimQueryResponse> CreateAsync(CreateNebimQueryRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var procedureName = RequireProcedureName(request.ProcedureName);
 
         var entity = new NebimQuery
         {
@@ -193,16 +195,10 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
             QueryKey = request.QueryKey,
             ToolName = request.ToolName,
             ToolDescription = request.ToolDescription,
-            QueryText = request.QueryText,
-            ResultMode = request.ResultMode,
-            RouteType = request.RouteType,
             SchemaJson = request.SchemaJson,
             ExamplePrompt = request.ExamplePrompt,
             IsActive = request.IsActive,
-            IsReadOnly = request.IsReadOnly,
-            TimeoutSeconds = request.TimeoutSeconds,
-            MaxRows = request.MaxRows,
-            ProcedureName = request.ProcedureName,
+            ProcedureName = procedureName,
             CreatedDate = DateTime.Now,
             UpdatedDate = DateTime.Now
         };
@@ -219,6 +215,7 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var procedureName = RequireProcedureName(request.ProcedureName);
         var entity = await _nebimQueryRepository.GetByIdAsync(id)
             ?? throw new InvalidOperationException($"Nebim query not found: {id}");
 
@@ -226,16 +223,10 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
         entity.QueryKey = request.QueryKey;
         entity.ToolName = request.ToolName;
         entity.ToolDescription = request.ToolDescription;
-        entity.QueryText = request.QueryText;
-        entity.ResultMode = request.ResultMode;
-        entity.RouteType = request.RouteType;
         entity.SchemaJson = request.SchemaJson;
         entity.ExamplePrompt = request.ExamplePrompt;
         entity.IsActive = request.IsActive;
-        entity.IsReadOnly = request.IsReadOnly;
-        entity.TimeoutSeconds = request.TimeoutSeconds;
-        entity.MaxRows = request.MaxRows;
-        entity.ProcedureName = request.ProcedureName;
+        entity.ProcedureName = procedureName;
         entity.UpdatedDate = DateTime.Now;
 
         await ReplaceCategoryMappingsAsync(entity.Id, request.CategoryIds);
@@ -324,15 +315,9 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
             entity.QueryKey,
             entity.ToolName,
             entity.ToolDescription,
-            entity.QueryText,
-            entity.ResultMode,
-            entity.RouteType,
             entity.SchemaJson,
             entity.ExamplePrompt,
             entity.IsActive,
-            entity.IsReadOnly,
-            entity.TimeoutSeconds,
-            entity.MaxRows,
             entity.ProcedureName,
             entity.CreatedDate,
             entity.UpdatedDate,
@@ -368,6 +353,15 @@ public sealed class NebimQueryCatalogService : INebimQueryCatalogService
             entity.SortOrder,
             entity.CreatedDate,
             entity.UpdatedDate);
+    }
+
+    // Nebim sorguları yalnızca Integrator RunProc ile çalışır; ProcName olmayan sorgu çalıştırılamaz.
+    private static string RequireProcedureName(string? procedureName)
+    {
+        if (string.IsNullOrWhiteSpace(procedureName))
+            throw AppErrors.NebimProcNameRequired;
+
+        return procedureName.Trim();
     }
 
     private static string? NormalizeOptionalText(string? value)

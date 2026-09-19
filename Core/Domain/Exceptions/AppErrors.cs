@@ -203,6 +203,7 @@ namespace Domain.Exceptions
         public static AppException ExtensionFunctionToolNameRequired => new("EXTENSION_011", "Tool adı zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException ExtensionFunctionToolNameInvalid => new("EXTENSION_012", "Tool adı yalnızca harf, rakam, alt çizgi ve tire içerebilir (en fazla 64 karakter).", (int)HttpStatusCode.BadRequest);
         public static AppException ExtensionFunctionToolInvalidJson => new("EXTENSION_013", "ParametersJson veya SchemaJson geçerli bir JSON değil.", (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionRequestLogNotFound => new("EXTENSION_014", "Extension istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);

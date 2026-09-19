@@ -1,6 +1,6 @@
 ﻿/*
     nebim_custom_query yapısı kaldırılır:
-      1) Bilgi tabanında (AiKnowledges) modele nebim_custom_query tool'unu çağırmasını söyleyen talimat paragrafı silinir.
+      1) Bilgi tabanında (AiKnowledge) modele nebim_custom_query tool'unu çağırmasını söyleyen talimat paragrafı silinir.
          Kayıt yalnızca bu paragraftan oluşuyorsa kayıt silinir; guidance override ise koddaki varsayılan metin devreye girer.
       2) NebimCustomQueryExecutionLogs tablosu kaldırılır.
 
@@ -28,7 +28,7 @@ BEGIN TRY
     -- ══════════════════════════════════════════════════════════════
 
     -- Paragrafla birlikte ayırıcı boş satır da silinir ki metinde boşluk kalmasın.
-    UPDATE dbo.AiKnowledges
+    UPDATE dbo.AiKnowledge
     SET Value = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Value,
                     @Instruction + @Crlf + @Crlf, N''),
                     @Instruction + @Lf + @Lf, N''),
@@ -41,17 +41,17 @@ BEGIN TRY
 
     -- Yalnızca bu talimattan oluşan (artık boş kalan) kayıtlar silinir; önceden boş olan kayıtlara dokunulmaz.
     DELETE k
-    FROM dbo.AiKnowledges k
+    FROM dbo.AiKnowledge k
     INNER JOIN @Updated u ON u.Id = k.Id
     WHERE LEN(REPLACE(REPLACE(REPLACE(REPLACE(k.Value, NCHAR(13), N''), NCHAR(10), N''), NCHAR(9), N''), N' ', N'')) = 0;
 
     SELECT
         (SELECT COUNT(*) FROM @Updated) AS TemizlenenKayit,
-        (SELECT COUNT(*) FROM @Updated u WHERE NOT EXISTS (SELECT 1 FROM dbo.AiKnowledges k WHERE k.Id = u.Id)) AS SilinenKayit;
+        (SELECT COUNT(*) FROM @Updated u WHERE NOT EXISTS (SELECT 1 FROM dbo.AiKnowledge k WHERE k.Id = u.Id)) AS SilinenKayit;
 
     -- Metni farklı olduğu için otomatik temizlenemeyenler (boş sonuç beklenir):
     SELECT Id, Prop, LEFT(Value, 300) AS ValuePreview
-    FROM dbo.AiKnowledges
+    FROM dbo.AiKnowledge
     WHERE CHARINDEX(N'nebim_custom_query', Value) > 0;
 
     -- ══════════════════════════════════════════════════════════════

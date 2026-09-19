@@ -47,8 +47,11 @@ public class OpenAiClientService : IOpenAiClientService
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
-    private static readonly JsonSerializerOptions IgnoreNullWriteOptions = new()
+    // Ollama sınıfları alan adlarını JsonPropertyName ile verir; ortak tool şeması (OpenAiFunctionParameters) ise
+    // JSON Schema'nın beklediği küçük harf anahtarlarla (type/properties/required) yazılsın diye camelCase kullanılır.
+    private static readonly JsonSerializerOptions OllamaWriteOptions = new()
     {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
@@ -292,7 +295,7 @@ public class OpenAiClientService : IOpenAiClientService
                 : new OllamaChatOptions { Temperature = modelInfo.Temperature, TopP = modelInfo.TopP }
         };
 
-        var json = JsonSerializer.Serialize(requestBody, IgnoreNullWriteOptions);
+        var json = JsonSerializer.Serialize(requestBody, OllamaWriteOptions);
 
         _logger.LogInformation("Ollama chat isteği gönderiliyor. Model={Model}, MessageCount={MessageCount}, Tools={HasTools}",
             model, requestBody.Messages.Count, requestBody.Tools is { Count: > 0 });

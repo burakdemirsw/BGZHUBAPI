@@ -470,6 +470,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
 | `AiProviderSettingsController` | `AiProviderSettingService` | AiProviderSettingDefinition, AiProviderSetting | Birleşik servis; tanımlar `definitions/*`, değerler kök rota |
 | `AiModelSettingsController` | `AiModelSettingService` | AiModelSettingDefinition, AiModelSetting | Birleşik servis; tanımlar `definitions/*`, değerler kök rota |
 | `AiToolGapsController` | `AiToolGapService` | AiToolGap, AiToolGapReason | Tool yetersizlik kayıtları (`paged`, çözüm işaretleme) + tür kataloğu (`reasons/*`, IsActive ile kayıt aç/kapa) |
+| `ExtensionRequestLogsController` | `ExtensionRequestLogService` | ExtensionRequestLog (okuma) | Extension dış API çağrı logları: `paged` (şirket/sağlayıcı/tool/başarı/konuşma/tarih filtresi), `by-conversation`, `failed`, `reports/usage` (sağlayıcı/tool/gün kırılımı, SQL'de gruplanır; JSON gövdeleri yalnızca `GET {id}`'de döner) |
 
 ---
 
@@ -558,4 +559,4 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 | `beymen` | `api_key`, `api_secret` | `siteurl` (varsayılan `https://partner-api.beymen.com/`) |
 | `hepsiburada` | `seller_id`, `api_key`, `user_agent` | `order_base_url`, `oms_base_url`, `catalog_base_url`, `listing_base_url`, `asktoseller_base_url` |
 | `ticimax` | `siteurl`, `web_service_code` | — |
-| `nebim` | `nebim_integrator_url`, `databaseName`, `userGroupCode`, `userName`, `password` | `sql_connection_string` (Nebim SQL bağlantısı; `INebimConnectionResolver` okur, yoksa `ConnectionStrings:NebimDb`) |
+| `nebim` | `nebim_integrator_url`, `databaseName`, `userGroupCode`, `userName`, `password` | — (Nebim veritabanına doğrudan bağlanılmaz; tüm sorgular Integrator `RunProc` ile `NebimQueries.ProcedureName` üzerinden çalışır) |

@@ -536,7 +536,7 @@ public class AiChatService : IAiChatService
         return ex switch
         {
             HttpRequestException => "AI servisine bağlanılamadı (Ollama/API). Lütfen servis çalıştığını ve endpoint ayarlarını kontrol edin.",
-            SqlException or DbUpdateException => "Nebim veritabanına erişilemiyor. Lütfen veritabanı bağlantı ayarlarını kontrol edin.",
+            SqlException or DbUpdateException => "Uygulama veritabanına erişilemiyor. Lütfen veritabanı bağlantı ayarlarını kontrol edin.",
             _ => ex.Message
         };
     }

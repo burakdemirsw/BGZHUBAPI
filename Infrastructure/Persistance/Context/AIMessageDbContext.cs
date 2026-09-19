@@ -1433,15 +1433,9 @@ namespace Persistance.Context
                 entity.Property(e => e.QueryKey).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.ToolDescription).IsRequired().HasMaxLength(1000);
-                entity.Property(e => e.QueryText).IsRequired().HasMaxLength(int.MaxValue);
-                entity.Property(e => e.ResultMode).IsRequired().HasMaxLength(30);
-                entity.Property(e => e.RouteType).IsRequired().HasMaxLength(30);
                 entity.Property(e => e.SchemaJson).HasMaxLength(int.MaxValue);
                 entity.Property(e => e.ExamplePrompt).HasMaxLength(500);
                  entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
-                entity.Property(e => e.IsReadOnly).IsRequired().HasDefaultValue(true);
-                entity.Property(e => e.TimeoutSeconds).IsRequired().HasDefaultValue(30);
-                entity.Property(e => e.MaxRows);
                 entity.Property(e => e.ProcedureName).HasMaxLength(150);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();

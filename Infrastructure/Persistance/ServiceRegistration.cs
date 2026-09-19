@@ -138,15 +138,12 @@ namespace Persistance
             services.Configure<AiRequestLogFineTuneOptions>(configuration.GetSection("AiRequestLogFineTune"));
 
             // Nebim ERP
-            services.AddScoped<Application.Services.Nebim.INebimConnectionResolver, NebimConnectionResolver>();
             services.AddScoped<Application.Services.Nebim.INebimIntegratorService, NebimIntegratorService>();
             services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
             services.AddScoped<INebimQueryCategoryRepository, NebimQueryCategoryRepository>();
             services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
             services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
             services.AddScoped<INebimQueryExecutionLogRepository, NebimQueryExecutionLogRepository>();
-            services.AddScoped<Application.Services.Nebim.INebimQueryService, NebimQueryService>();
-            services.AddScoped<Application.Services.Nebim.INebimReadModelService, NebimReadModelService>();
             services.AddScoped<Application.Services.Nebim.INebimToolRouter, NebimToolRouter>();
             services.AddScoped<Application.Services.Nebim.INebimQueryCatalogService, NebimQueryCatalogService>();
 
@@ -188,6 +185,7 @@ namespace Persistance
             services.AddScoped<IArasCargoService, ArasCargoService>();
             services.AddScoped<ISuratCargoService, SuratCargoService>();
             services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();
+            services.AddScoped<IExtensionRequestLogService, ExtensionRequestLogService>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
 
             services.AddScoped<IDashboardService, DashboardService>();

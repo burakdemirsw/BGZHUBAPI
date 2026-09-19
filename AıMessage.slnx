@@ -10,7 +10,4 @@
     <Project Path="Presentation/Api/Api.csproj" />
   </Folder>
   <Project Path="../MisigoWebSiteBackend/GoogleAPI.API/GoogleAPI.API.csproj" />
-  <Project Path="../MisigoWebSiteBackend/GoogleAPI.Domain/GoogleAPI.Domain.csproj" />
-  <Project Path="../MisigoWebSiteBackend/GoogleAPI.Persistance/GoogleAPI.Persistance.csproj" />
-  <Project Path="../MisigoWebSiteBackend/GooleAPI.Application/GooleAPI.Application.csproj" />
 </Solution>

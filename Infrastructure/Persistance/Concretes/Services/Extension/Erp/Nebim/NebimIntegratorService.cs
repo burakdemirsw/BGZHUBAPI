@@ -27,6 +27,7 @@ public sealed class NebimIntegratorService : INebimIntegratorService
     private const string DatabaseNameKey = "databaseName";
     private const string PostCommand = "post";
     private const string RunProcCommand = "RunProc";
+    private const string ConnectOperationName = "Connect";
 
     private static readonly TimeSpan PostTimeout = TimeSpan.FromMinutes(5);
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
@@ -52,7 +53,7 @@ public sealed class NebimIntegratorService : INebimIntegratorService
     public async Task<string> ConnectAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-        return await ConnectAsync(credentials);
+        return await ConnectAsync(companyId, credentials);
     }
 
     /// <inheritdoc />
@@ -79,7 +80,7 @@ public sealed class NebimIntegratorService : INebimIntegratorService
         string operationName)
     {
         var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode);
-        var sessionId = await ConnectAsync(credentials);
+        var sessionId = await ConnectAsync(companyId, credentials);
 
         _logContextAccessor.Set(companyId, ProviderCode, operationName);
 
@@ -102,7 +103,7 @@ public sealed class NebimIntegratorService : INebimIntegratorService
         return result;
     }
 
-    private async Task<string> ConnectAsync(MarketplaceCredentials credentials)
+    private async Task<string> ConnectAsync(Guid companyId, MarketplaceCredentials credentials)
     {
         var query = JsonSerializer.Serialize(new
         {
@@ -113,8 +114,9 @@ public sealed class NebimIntegratorService : INebimIntegratorService
             Password = credentials.Require(PasswordKey)
         });
 
-        // Şifre query string'de taşındığı için loglayan client kullanılmaz.
-        using var client = _httpClientFactory.CreateClient();
+        _logContextAccessor.Set(companyId, ProviderCode, ConnectOperationName);
+
+        using var client = _httpClientFactory.CreateClient("extension-http-logger");
         var url = $"{GetBaseUrl(credentials)}/IntegratorService/Connect?{Uri.EscapeDataString(query)}";
 
         using var response = await client.GetAsync(url);
@@ -123,7 +125,6 @@ public sealed class NebimIntegratorService : INebimIntegratorService
 
         var responseBody = await response.Content.ReadAsStringAsync();
         var session = JsonSerializer.Deserialize<NebimSessionResponse>(responseBody, JsonOptions);
-        Console.WriteLine("*********NEBİM BAĞLANTISI***********"+responseBody);
         if (session is null || session.StatusCode != 200 || string.IsNullOrWhiteSpace(session.SessionId))
             throw AppErrors.NebimIntegratorConnectionFailed;
 
