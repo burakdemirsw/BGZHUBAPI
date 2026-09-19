@@ -39,136 +39,138 @@ HEADER
   cat <<'GROUPS'
 
 TableGroup Ofis_Depo {
-  "dbo"."Offices"
-  "dbo"."WarehouseTypes"
-  "dbo"."Warehouses"
+  "dbo"."WMS_Offices"
+  "dbo"."WMS_WarehouseTypes"
+  "dbo"."WMS_Warehouses"
 }
 
 TableGroup Renk_Boyut {
-  "dbo"."Color"
-  "dbo"."ColorDesc"
-  "dbo"."ItemDim1"
-  "dbo"."ItemDim1Desc"
+  "dbo"."WMS_Color"
+  "dbo"."WMS_ColorDesc"
+  "dbo"."WMS_ItemDim1"
+  "dbo"."WMS_ItemDim1Desc"
 }
 
 TableGroup Doviz {
-  "dbo"."Currency"
-  "dbo"."CurrencyDesc"
+  "dbo"."WMS_Currency"
+  "dbo"."WMS_CurrencyDesc"
 }
 
 TableGroup Odeme {
-  "dbo"."PaymentMethod"
-  "dbo"."PaymentMethodDesc"
-  "dbo"."PaymentMethodMappings"
+  "dbo"."WMS_PaymentMethod"
+  "dbo"."WMS_PaymentMethodDesc"
+  "dbo"."WMS_PaymentMethodMappings"
 }
 
 TableGroup Kargo {
-  "dbo"."DeliveryCompany"
-  "dbo"."DeliveryCompanyDesc"
-  "dbo"."DeliveryCompanyMappings"
-  "dbo"."ShipmentMethod"
-  "dbo"."ShipmentMethodDesc"
+  "dbo"."WMS_DeliveryCompany"
+  "dbo"."WMS_DeliveryCompanyDesc"
+  "dbo"."WMS_DeliveryCompanyMappings"
+  "dbo"."WMS_ShipmentMethod"
+  "dbo"."WMS_ShipmentMethodDesc"
 }
 
 TableGroup Parti {
-  "dbo"."BatchGroup"
-  "dbo"."Batch"
-  "dbo"."BatchDesc"
+  "dbo"."WMS_BatchGroup"
+  "dbo"."WMS_Batch"
+  "dbo"."WMS_BatchDesc"
 }
 
 TableGroup Urun {
-  "dbo"."ItemTypes"
-  "dbo"."Items"
-  "dbo"."ItemDescriptions"
-  "dbo"."ItemVariants"
-  "dbo"."ItemAttributeType"
-  "dbo"."ItemAttributeTypeDesc"
-  "dbo"."ItemAttribute"
-  "dbo"."ItemAttributeDesc"
-  "dbo"."ItemAttributes"
-  "dbo"."ItemNotes"
-  "dbo"."ItemTestType"
-  "dbo"."ItemTestTypeDesc"
-  "dbo"."ItemBarcodeTypes"
-  "dbo"."ItemBarcodes"
-  "dbo"."ItemBasePriceDesc"
-  "dbo"."ItemBasePriceDescriptions"
-  "dbo"."ItemBasePrices"
+  "dbo"."WMS_ItemTypes"
+  "dbo"."WMS_Items"
+  "dbo"."WMS_ItemDescriptions"
+  "dbo"."WMS_ItemVariants"
+  "dbo"."WMS_ItemAttributeType"
+  "dbo"."WMS_ItemAttributeTypeDesc"
+  "dbo"."WMS_ItemAttribute"
+  "dbo"."WMS_ItemAttributeDesc"
+  "dbo"."WMS_ItemAttributes"
+  "dbo"."WMS_ItemNotes"
+  "dbo"."WMS_ItemTestType"
+  "dbo"."WMS_ItemTestTypeDesc"
+  "dbo"."WMS_ItemBarcodeTypes"
+  "dbo"."WMS_ItemBarcodes"
+  "dbo"."WMS_ItemBasePriceDesc"
+  "dbo"."WMS_ItemBasePriceDescriptions"
+  "dbo"."WMS_ItemBasePrices"
 }
 
 TableGroup Raf {
-  "dbo"."Shelves"
-  "dbo"."PivotingShelves"
-  "dbo"."ShelfStock"
-  "dbo"."ShelfCountTypes"
-  "dbo"."ShelfCounts"
-  "dbo"."ShelfCountLines"
+  "dbo"."WMS_Shelves"
+  "dbo"."WMS_PivotingShelves"
+  "dbo"."WMS_ShelfStock"
+  "dbo"."WMS_ShelfCountTypes"
+  "dbo"."WMS_ShelfCounts"
+  "dbo"."WMS_ShelfCountLines"
 }
 
 TableGroup SatisElemani {
-  "dbo"."Salesperson"
+  "dbo"."WMS_Salesperson"
 }
 
 TableGroup Stok {
-  "dbo"."Stock"
+  "dbo"."WMS_Stock"
 }
 
 TableGroup Musteri {
-  "dbo"."CurrAccType"
-  "dbo"."CurrAccTypeDesc"
-  "dbo"."Customers"
-  "dbo"."CurrAccDesc"
-  "dbo"."CurrAccAttributeType"
-  "dbo"."CurrAccAttributeTypeDesc"
-  "dbo"."CustomerAttributes"
-  "dbo"."CustomerCommunicationTypes"
-  "dbo"."CustomerCommunications"
-  "dbo"."CustomerAddresses"
-  "dbo"."CurrAccDefault"
+  "dbo"."WMS_CurrAccType"
+  "dbo"."WMS_CurrAccTypeDesc"
+  "dbo"."WMS_Customers"
+  "dbo"."WMS_CurrAccDesc"
+  "dbo"."WMS_CurrAccAttributeType"
+  "dbo"."WMS_CurrAccAttributeTypeDesc"
+  "dbo"."WMS_CustomerAttributes"
+  "dbo"."WMS_CustomerCommunicationTypes"
+  "dbo"."WMS_CustomerCommunications"
+  "dbo"."WMS_CustomerAddresses"
+  "dbo"."WMS_CurrAccDefault"
 }
 
 TableGroup Siparis {
-  "dbo"."OrderStatusMappings"
-  "dbo"."Orders"
-  "dbo"."OrderPostalAddresses"
-  "dbo"."OrderCargos"
-  "dbo"."OrderLines"
-  "dbo"."OrderLineCurrencies"
-  "dbo"."OrderDiscounts"
+  "dbo"."WMS_OrderStatusMappings"
+  "dbo"."WMS_Orders"
+  "dbo"."WMS_OrderPostalAddresses"
+  "dbo"."WMS_OrderCargos"
+  "dbo"."WMS_OrderLines"
+  "dbo"."WMS_OrderLineCurrencies"
+  "dbo"."WMS_OrderDiscounts"
 }
 
 TableGroup Fatura {
-  "dbo"."Invoices"
-  "dbo"."InvoicePostalAddresses"
-  "dbo"."InvoiceLines"
-  "dbo"."InvoiceLineCurrencies"
+  "dbo"."WMS_Invoices"
+  "dbo"."WMS_InvoicePostalAddresses"
+  "dbo"."WMS_InvoiceLines"
+  "dbo"."WMS_InvoiceLineCurrencies"
 }
 
 TableGroup Iade {
-  "dbo"."Claims"
-  "dbo"."ClaimLines"
+  "dbo"."WMS_Claims"
+  "dbo"."WMS_ClaimLines"
 }
 
 TableGroup Emir {
-  "dbo"."PickingTypes"
-  "dbo"."PickingBaskets"
-  "dbo"."Pickings"
-  "dbo"."PickingLines"
-  "dbo"."PickingHeaders"
+  "dbo"."WMS_PickingTypes"
+  "dbo"."WMS_PickingBaskets"
+  "dbo"."WMS_Pickings"
+  "dbo"."WMS_PickingLines"
+  "dbo"."WMS_PickingHeaders"
 }
 
 TableGroup Etiket {
-  "dbo"."Labels"
-  "dbo"."LabelLines"
+  "dbo"."WMS_Labels"
+  "dbo"."WMS_LabelLines"
 }
 
 TableGroup Entegrasyon {
-  "dbo"."IntegrationInbox"
-  "dbo"."SyncStates"
+  "dbo"."WMS_IntegrationInbox"
+  "dbo"."WMS_SyncStates"
 }
 GROUPS
 } > WmsSchema.dbml
 
 # 4) Kontrol: üretilen DBML geçerli mi?
 npx -y -p @dbml/cli dbml2sql WmsSchema.dbml --mssql -o "$tmp_ddl" >/dev/null
+# @dbml/cli hata olmasa da boş bir log dosyası bırakır
+[ -s dbml-error.log ] || rm -f dbml-error.log
 echo "WmsSchema.dbml üretildi: $(grep -c '^Table "' WmsSchema.dbml) tablo, $(grep -c '^Ref' WmsSchema.dbml) ilişki"

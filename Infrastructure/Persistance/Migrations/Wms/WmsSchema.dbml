@@ -7,7 +7,7 @@ Project NebimAI_WMS {
   Note: 'Tanım tabloları Id ile değil KOD ile bağlanır: (CompanyId, XxxCode). Belge tabloları başlık-satır ilişkisini Id ile kurar.'
 }
 
-Table "dbo"."Offices" {
+Table "dbo"."WMS_Offices" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "OfficeCode" NVARCHAR(30) [not null]
@@ -21,22 +21,22 @@ Table "dbo"."Offices" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, OfficeCode) [unique, name: "UQ_Offices_OfficeCode"]
+    (CompanyId, OfficeCode) [unique, name: "UQ_WMS_Offices_OfficeCode"]
   }
 }
 
-Table "dbo"."WarehouseTypes" {
+Table "dbo"."WMS_WarehouseTypes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "WarehouseTypeCode" TINYINT [not null]
   "WarehouseTypeDescription" NVARCHAR(200) [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    WarehouseTypeCode [unique, name: "UQ_WarehouseTypes_WarehouseTypeCode"]
+    WarehouseTypeCode [unique, name: "UQ_WMS_WarehouseTypes_WarehouseTypeCode"]
   }
 }
 
-Table "dbo"."Warehouses" {
+Table "dbo"."WMS_Warehouses" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "OfficeCode" NVARCHAR(30) [not null]
@@ -48,12 +48,12 @@ Table "dbo"."Warehouses" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, WarehouseCode) [unique, name: "UQ_Warehouses_WarehouseCode"]
-    (CompanyId, OfficeCode) [name: "IX_Warehouses_OfficeCode"]
+    (CompanyId, WarehouseCode) [unique, name: "UQ_WMS_Warehouses_WarehouseCode"]
+    (CompanyId, OfficeCode) [name: "IX_WMS_Warehouses_OfficeCode"]
   }
 }
 
-Table "dbo"."Color" {
+Table "dbo"."WMS_Color" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ColorCode" NVARCHAR(30) [not null]
@@ -62,11 +62,11 @@ Table "dbo"."Color" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, ColorCode) [unique, name: "UQ_Color_ColorCode"]
+    (CompanyId, ColorCode) [unique, name: "UQ_WMS_Color_ColorCode"]
   }
 }
 
-Table "dbo"."ColorDesc" {
+Table "dbo"."WMS_ColorDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ColorCode" NVARCHAR(30) [not null]
@@ -74,11 +74,11 @@ Table "dbo"."ColorDesc" {
   "ColorDescription" NVARCHAR(200) [not null]
 
   Indexes {
-    (CompanyId, ColorCode, LangCode) [unique, name: "UQ_ColorDesc"]
+    (CompanyId, ColorCode, LangCode) [unique, name: "UQ_WMS_ColorDesc"]
   }
 }
 
-Table "dbo"."ItemDim1" {
+Table "dbo"."WMS_ItemDim1" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemDim1Code" NVARCHAR(30) [not null]
@@ -86,11 +86,11 @@ Table "dbo"."ItemDim1" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, ItemDim1Code) [unique, name: "UQ_ItemDim1_ItemDim1Code"]
+    (CompanyId, ItemDim1Code) [unique, name: "UQ_WMS_ItemDim1_ItemDim1Code"]
   }
 }
 
-Table "dbo"."ItemDim1Desc" {
+Table "dbo"."WMS_ItemDim1Desc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemDim1Code" NVARCHAR(30) [not null]
@@ -98,53 +98,53 @@ Table "dbo"."ItemDim1Desc" {
   "ItemDim1Description" NVARCHAR(200) [not null]
 
   Indexes {
-    (CompanyId, ItemDim1Code, LangCode) [unique, name: "UQ_ItemDim1Desc"]
+    (CompanyId, ItemDim1Code, LangCode) [unique, name: "UQ_WMS_ItemDim1Desc"]
   }
 }
 
-Table "dbo"."Currency" {
+Table "dbo"."WMS_Currency" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CurrencyCode" NVARCHAR(10) [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    CurrencyCode [unique, name: "UQ_Currency_CurrencyCode"]
+    CurrencyCode [unique, name: "UQ_WMS_Currency_CurrencyCode"]
   }
 }
 
-Table "dbo"."CurrencyDesc" {
+Table "dbo"."WMS_CurrencyDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CurrencyCode" NVARCHAR(10) [not null]
   "LangCode" NVARCHAR(10) [not null, default: `N'TR'`]
   "CurrencyDescription" NVARCHAR(100) [not null]
 
   Indexes {
-    (CurrencyCode, LangCode) [unique, name: "UQ_CurrencyDesc"]
+    (CurrencyCode, LangCode) [unique, name: "UQ_WMS_CurrencyDesc"]
   }
 }
 
-Table "dbo"."PaymentMethod" {
+Table "dbo"."WMS_PaymentMethod" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "PaymentMethodCode" NVARCHAR(20) [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    PaymentMethodCode [unique, name: "UQ_PaymentMethod_PaymentMethodCode"]
+    PaymentMethodCode [unique, name: "UQ_WMS_PaymentMethod_PaymentMethodCode"]
   }
 }
 
-Table "dbo"."PaymentMethodDesc" {
+Table "dbo"."WMS_PaymentMethodDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "PaymentMethodCode" NVARCHAR(20) [not null]
   "LangCode" NVARCHAR(10) [not null, default: `N'TR'`]
   "PaymentMethodDescription" NVARCHAR(100) [not null]
 
   Indexes {
-    (PaymentMethodCode, LangCode) [unique, name: "UQ_PaymentMethodDesc"]
+    (PaymentMethodCode, LangCode) [unique, name: "UQ_WMS_PaymentMethodDesc"]
   }
 }
 
-Table "dbo"."PaymentMethodMappings" {
+Table "dbo"."WMS_PaymentMethodMappings" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "SourceProvider" NVARCHAR(50) [not null]
   "SourcePaymentMethod" NVARCHAR(100) [not null]
@@ -152,33 +152,33 @@ Table "dbo"."PaymentMethodMappings" {
   "IsCashOnDelivery" BIT [not null, default: 0]
 
   Indexes {
-    (SourceProvider, SourcePaymentMethod) [unique, name: "UQ_PaymentMethodMappings"]
+    (SourceProvider, SourcePaymentMethod) [unique, name: "UQ_WMS_PaymentMethodMappings"]
   }
 }
 
-Table "dbo"."BatchGroup" {
+Table "dbo"."WMS_BatchGroup" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "BatchGroupCode" NVARCHAR(20) [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, BatchGroupCode) [unique, name: "UQ_BatchGroup_BatchGroupCode"]
+    (CompanyId, BatchGroupCode) [unique, name: "UQ_WMS_BatchGroup_BatchGroupCode"]
   }
 }
 
-Table "dbo"."Batch" {
+Table "dbo"."WMS_Batch" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "BatchCode" NVARCHAR(20) [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, BatchCode) [unique, name: "UQ_Batch_BatchCode"]
+    (CompanyId, BatchCode) [unique, name: "UQ_WMS_Batch_BatchCode"]
   }
 }
 
-Table "dbo"."BatchDesc" {
+Table "dbo"."WMS_BatchDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "BatchCode" NVARCHAR(20) [not null]
@@ -186,22 +186,22 @@ Table "dbo"."BatchDesc" {
   "BatchDescription" NVARCHAR(100) [not null]
 
   Indexes {
-    (CompanyId, BatchCode, LangCode) [unique, name: "UQ_BatchDesc"]
+    (CompanyId, BatchCode, LangCode) [unique, name: "UQ_WMS_BatchDesc"]
   }
 }
 
-Table "dbo"."ItemTypes" {
+Table "dbo"."WMS_ItemTypes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "ItemTypeCode" TINYINT [not null]
   "ItemTypeDescription" NVARCHAR(200) [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    ItemTypeCode [unique, name: "UQ_ItemTypes_ItemTypeCode"]
+    ItemTypeCode [unique, name: "UQ_WMS_ItemTypes_ItemTypeCode"]
   }
 }
 
-Table "dbo"."Items" {
+Table "dbo"."WMS_Items" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemTypeCode" TINYINT [not null, default: 1]
@@ -209,11 +209,11 @@ Table "dbo"."Items" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, ItemCode) [unique, name: "UQ_Items_ItemCode"]
+    (CompanyId, ItemCode) [unique, name: "UQ_WMS_Items_ItemCode"]
   }
 }
 
-Table "dbo"."ItemDescriptions" {
+Table "dbo"."WMS_ItemDescriptions" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemCode" NVARCHAR(100) [not null]
@@ -222,11 +222,11 @@ Table "dbo"."ItemDescriptions" {
   "LongDescription" NVARCHAR(MAX)
 
   Indexes {
-    (CompanyId, ItemCode, LangCode) [unique, name: "UQ_ItemDescriptions"]
+    (CompanyId, ItemCode, LangCode) [unique, name: "UQ_WMS_ItemDescriptions"]
   }
 }
 
-Table "dbo"."ItemVariants" {
+Table "dbo"."WMS_ItemVariants" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemCode" NVARCHAR(100) [not null]
@@ -236,11 +236,11 @@ Table "dbo"."ItemVariants" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [unique, name: "UQ_ItemVariants"]
+    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [unique, name: "UQ_WMS_ItemVariants"]
   }
 }
 
-Table "dbo"."ItemAttributeType" {
+Table "dbo"."WMS_ItemAttributeType" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "AttributeTypeCode" NVARCHAR(30) [not null]
@@ -248,11 +248,11 @@ Table "dbo"."ItemAttributeType" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, AttributeTypeCode) [unique, name: "UQ_ItemAttributeType_AttributeTypeCode"]
+    (CompanyId, AttributeTypeCode) [unique, name: "UQ_WMS_ItemAttributeType_AttributeTypeCode"]
   }
 }
 
-Table "dbo"."ItemAttributeTypeDesc" {
+Table "dbo"."WMS_ItemAttributeTypeDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "AttributeTypeCode" NVARCHAR(30) [not null]
@@ -260,11 +260,11 @@ Table "dbo"."ItemAttributeTypeDesc" {
   "AttributeTypeDescription" NVARCHAR(200) [not null]
 
   Indexes {
-    (CompanyId, AttributeTypeCode, LangCode) [unique, name: "UQ_ItemAttributeTypeDesc"]
+    (CompanyId, AttributeTypeCode, LangCode) [unique, name: "UQ_WMS_ItemAttributeTypeDesc"]
   }
 }
 
-Table "dbo"."ItemAttribute" {
+Table "dbo"."WMS_ItemAttribute" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "AttributeTypeCode" NVARCHAR(30) [not null]
@@ -272,11 +272,11 @@ Table "dbo"."ItemAttribute" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, AttributeTypeCode, AttributeCode) [unique, name: "UQ_ItemAttribute"]
+    (CompanyId, AttributeTypeCode, AttributeCode) [unique, name: "UQ_WMS_ItemAttribute"]
   }
 }
 
-Table "dbo"."ItemAttributeDesc" {
+Table "dbo"."WMS_ItemAttributeDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "AttributeTypeCode" NVARCHAR(30) [not null]
@@ -285,11 +285,11 @@ Table "dbo"."ItemAttributeDesc" {
   "AttributeDescription" NVARCHAR(200) [not null]
 
   Indexes {
-    (CompanyId, AttributeTypeCode, AttributeCode, LangCode) [unique, name: "UQ_ItemAttributeDesc"]
+    (CompanyId, AttributeTypeCode, AttributeCode, LangCode) [unique, name: "UQ_WMS_ItemAttributeDesc"]
   }
 }
 
-Table "dbo"."ItemAttributes" {
+Table "dbo"."WMS_ItemAttributes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemCode" NVARCHAR(100) [not null]
@@ -297,12 +297,12 @@ Table "dbo"."ItemAttributes" {
   "AttributeCode" NVARCHAR(100) [not null]
 
   Indexes {
-    (CompanyId, ItemCode, AttributeTypeCode) [unique, name: "UQ_ItemAttributes"]
-    (CompanyId, AttributeTypeCode, AttributeCode) [name: "IX_ItemAttributes_Attribute"]
+    (CompanyId, ItemCode, AttributeTypeCode) [unique, name: "UQ_WMS_ItemAttributes"]
+    (CompanyId, AttributeTypeCode, AttributeCode) [name: "IX_WMS_ItemAttributes_Attribute"]
   }
 }
 
-Table "dbo"."ItemNotes" {
+Table "dbo"."WMS_ItemNotes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemCode" NVARCHAR(100) [not null]
@@ -311,22 +311,22 @@ Table "dbo"."ItemNotes" {
   "CreatedByUserId" UNIQUEIDENTIFIER
 
   Indexes {
-    (CompanyId, ItemCode, LineNumber) [unique, name: "UQ_ItemNotes"]
+    (CompanyId, ItemCode, LineNumber) [unique, name: "UQ_WMS_ItemNotes"]
   }
 }
 
-Table "dbo"."ItemTestType" {
+Table "dbo"."WMS_ItemTestType" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemTestTypeCode" NVARCHAR(10) [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, ItemTestTypeCode) [unique, name: "UQ_ItemTestType_ItemTestTypeCode"]
+    (CompanyId, ItemTestTypeCode) [unique, name: "UQ_WMS_ItemTestType_ItemTestTypeCode"]
   }
 }
 
-Table "dbo"."ItemTestTypeDesc" {
+Table "dbo"."WMS_ItemTestTypeDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "ItemTestTypeCode" NVARCHAR(10) [not null]
@@ -334,11 +334,11 @@ Table "dbo"."ItemTestTypeDesc" {
   "ItemTestTypeDescription" NVARCHAR(100) [not null]
 
   Indexes {
-    (CompanyId, ItemTestTypeCode, LangCode) [unique, name: "UQ_ItemTestTypeDesc"]
+    (CompanyId, ItemTestTypeCode, LangCode) [unique, name: "UQ_WMS_ItemTestTypeDesc"]
   }
 }
 
-Table "dbo"."ItemBarcodeTypes" {
+Table "dbo"."WMS_ItemBarcodeTypes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "BarcodeTypeCode" NVARCHAR(20) [not null]
   "BarcodeTypeDescription" NVARCHAR(200) [not null]
@@ -346,11 +346,11 @@ Table "dbo"."ItemBarcodeTypes" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    BarcodeTypeCode [unique, name: "UQ_ItemBarcodeTypes_BarcodeTypeCode"]
+    BarcodeTypeCode [unique, name: "UQ_WMS_ItemBarcodeTypes_BarcodeTypeCode"]
   }
 }
 
-Table "dbo"."ItemBarcodes" {
+Table "dbo"."WMS_ItemBarcodes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "Barcode" NVARCHAR(100) [not null]
@@ -364,12 +364,12 @@ Table "dbo"."ItemBarcodes" {
   "IsDefault" BIT [not null, default: 0]
 
   Indexes {
-    (CompanyId, Barcode) [unique, name: "UQ_ItemBarcodes_Barcode"]
-    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [name: "IX_ItemBarcodes_Variant"]
+    (CompanyId, Barcode) [unique, name: "UQ_WMS_ItemBarcodes_Barcode"]
+    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [name: "IX_WMS_ItemBarcodes_Variant"]
   }
 }
 
-Table "dbo"."ItemBasePriceDesc" {
+Table "dbo"."WMS_ItemBasePriceDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "BasePriceCode" NVARCHAR(30) [not null]
@@ -378,11 +378,11 @@ Table "dbo"."ItemBasePriceDesc" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, BasePriceCode) [unique, name: "UQ_ItemBasePriceDesc_BasePriceCode"]
+    (CompanyId, BasePriceCode) [unique, name: "UQ_WMS_ItemBasePriceDesc_BasePriceCode"]
   }
 }
 
-Table "dbo"."ItemBasePriceDescriptions" {
+Table "dbo"."WMS_ItemBasePriceDescriptions" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "BasePriceCode" NVARCHAR(30) [not null]
@@ -390,11 +390,11 @@ Table "dbo"."ItemBasePriceDescriptions" {
   "BasePriceDescription" NVARCHAR(200) [not null]
 
   Indexes {
-    (CompanyId, BasePriceCode, LangCode) [unique, name: "UQ_ItemBasePriceDescriptions"]
+    (CompanyId, BasePriceCode, LangCode) [unique, name: "UQ_WMS_ItemBasePriceDescriptions"]
   }
 }
 
-Table "dbo"."ItemBasePrices" {
+Table "dbo"."WMS_ItemBasePrices" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "BasePriceCode" NVARCHAR(30) [not null]
@@ -406,11 +406,11 @@ Table "dbo"."ItemBasePrices" {
   "Price" MONEY [not null, default: 0]
 
   Indexes {
-    (CompanyId, BasePriceCode, ItemCode, ColorCode, ItemDim1Code, PriceDate) [unique, name: "UX_ItemBasePrices"]
+    (CompanyId, BasePriceCode, ItemCode, ColorCode, ItemDim1Code, PriceDate) [unique, name: "UX_WMS_ItemBasePrices"]
   }
 }
 
-Table "dbo"."Shelves" {
+Table "dbo"."WMS_Shelves" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30) [not null]
@@ -428,12 +428,12 @@ Table "dbo"."Shelves" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, WarehouseCode, ShelfCode) [unique, name: "UQ_Shelves_ShelfCode"]
-    (CompanyId, ShelfBarcode) [unique, name: "UQ_Shelves_ShelfBarcode"]
+    (CompanyId, WarehouseCode, ShelfCode) [unique, name: "UQ_WMS_Shelves_ShelfCode"]
+    (CompanyId, ShelfBarcode) [unique, name: "UQ_WMS_Shelves_ShelfBarcode"]
   }
 }
 
-Table "dbo"."PivotingShelves" {
+Table "dbo"."WMS_PivotingShelves" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30) [not null]
@@ -446,11 +446,11 @@ Table "dbo"."PivotingShelves" {
   "MaxQuantity" DECIMAL(18,3)
 
   Indexes {
-    (CompanyId, WarehouseCode, ShelfCode, ItemCode, ColorCode, ItemDim1Code) [unique, name: "UX_PivotingShelves"]
+    (CompanyId, WarehouseCode, ShelfCode, ItemCode, ColorCode, ItemDim1Code) [unique, name: "UX_WMS_PivotingShelves"]
   }
 }
 
-Table "dbo"."ShelfStock" {
+Table "dbo"."WMS_ShelfStock" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30) [not null]
@@ -466,12 +466,12 @@ Table "dbo"."ShelfStock" {
   "RowVersion" ROWVERSION [not null]
 
   Indexes {
-    (CompanyId, WarehouseCode, ShelfCode, ItemCode, ColorCode, ItemDim1Code, BatchCode) [unique, name: "UX_ShelfStock"]
-    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [name: "IX_ShelfStock_Item"]
+    (CompanyId, WarehouseCode, ShelfCode, ItemCode, ColorCode, ItemDim1Code, BatchCode) [unique, name: "UX_WMS_ShelfStock"]
+    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [name: "IX_WMS_ShelfStock_Item"]
   }
 }
 
-Table "dbo"."ShelfCountTypes" {
+Table "dbo"."WMS_ShelfCountTypes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "ShelfCountTypeCode" NVARCHAR(30) [not null]
   "ShelfCountTypeDescription" NVARCHAR(200) [not null]
@@ -479,11 +479,11 @@ Table "dbo"."ShelfCountTypes" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    ShelfCountTypeCode [unique, name: "UQ_ShelfCountTypes_Code"]
+    ShelfCountTypeCode [unique, name: "UQ_WMS_ShelfCountTypes_Code"]
   }
 }
 
-Table "dbo"."ShelfCounts" {
+Table "dbo"."WMS_ShelfCounts" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30) [not null]
@@ -499,11 +499,11 @@ Table "dbo"."ShelfCounts" {
   "ApprovedByUserId" UNIQUEIDENTIFIER
 
   Indexes {
-    (CompanyId, CountNumber) [unique, name: "UQ_ShelfCounts_CountNumber"]
+    (CompanyId, CountNumber) [unique, name: "UQ_WMS_ShelfCounts_CountNumber"]
   }
 }
 
-Table "dbo"."ShelfCountLines" {
+Table "dbo"."WMS_ShelfCountLines" {
   "ShelfCountLineId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "ShelfCountId" UNIQUEIDENTIFIER [not null]
   "CompanyId" UNIQUEIDENTIFIER [not null]
@@ -521,32 +521,32 @@ Table "dbo"."ShelfCountLines" {
   "CountedDate" DATETIME2
 
   Indexes {
-    (ShelfCountId, ShelfCode, ItemCode, ColorCode, ItemDim1Code, BatchCode) [unique, name: "UX_ShelfCountLines"]
+    (ShelfCountId, ShelfCode, ItemCode, ColorCode, ItemDim1Code, BatchCode) [unique, name: "UX_WMS_ShelfCountLines"]
   }
 }
 
-Table "dbo"."CurrAccType" {
+Table "dbo"."WMS_CurrAccType" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CurrAccTypeCode" TINYINT [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    CurrAccTypeCode [unique, name: "UQ_CurrAccType_CurrAccTypeCode"]
+    CurrAccTypeCode [unique, name: "UQ_WMS_CurrAccType_CurrAccTypeCode"]
   }
 }
 
-Table "dbo"."CurrAccTypeDesc" {
+Table "dbo"."WMS_CurrAccTypeDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CurrAccTypeCode" TINYINT [not null]
   "LangCode" NVARCHAR(10) [not null, default: `N'TR'`]
   "CurrAccTypeDescription" NVARCHAR(100) [not null]
 
   Indexes {
-    (CurrAccTypeCode, LangCode) [unique, name: "UQ_CurrAccTypeDesc"]
+    (CurrAccTypeCode, LangCode) [unique, name: "UQ_WMS_CurrAccTypeDesc"]
   }
 }
 
-Table "dbo"."Customers" {
+Table "dbo"."WMS_Customers" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "CurrAccTypeCode" TINYINT [not null, default: 4]
@@ -569,13 +569,13 @@ Table "dbo"."Customers" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, CurrAccTypeCode, CurrAccCode) [unique, name: "UQ_Customers_CurrAccCode"]
-    (CompanyId, SourceProvider, ExternalCustomerId) [unique, name: "UX_Customers_External"]
-    (CompanyId, FirstLastName) [name: "IX_Customers_FirstLastName"]
+    (CompanyId, CurrAccTypeCode, CurrAccCode) [unique, name: "UQ_WMS_Customers_CurrAccCode"]
+    (CompanyId, SourceProvider, ExternalCustomerId) [unique, name: "UX_WMS_Customers_External"]
+    (CompanyId, FirstLastName) [name: "IX_WMS_Customers_FirstLastName"]
   }
 }
 
-Table "dbo"."CurrAccDesc" {
+Table "dbo"."WMS_CurrAccDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "CurrAccTypeCode" TINYINT [not null]
@@ -584,11 +584,11 @@ Table "dbo"."CurrAccDesc" {
   "CurrAccDescription" NVARCHAR(200) [not null]
 
   Indexes {
-    (CompanyId, CurrAccTypeCode, CurrAccCode, LangCode) [unique, name: "UQ_CurrAccDesc"]
+    (CompanyId, CurrAccTypeCode, CurrAccCode, LangCode) [unique, name: "UQ_WMS_CurrAccDesc"]
   }
 }
 
-Table "dbo"."CurrAccAttributeType" {
+Table "dbo"."WMS_CurrAccAttributeType" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "CurrAccTypeCode" TINYINT [not null]
@@ -598,11 +598,11 @@ Table "dbo"."CurrAccAttributeType" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, CurrAccTypeCode, AttributeTypeCode) [unique, name: "UQ_CurrAccAttributeType"]
+    (CompanyId, CurrAccTypeCode, AttributeTypeCode) [unique, name: "UQ_WMS_CurrAccAttributeType"]
   }
 }
 
-Table "dbo"."CurrAccAttributeTypeDesc" {
+Table "dbo"."WMS_CurrAccAttributeTypeDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "CurrAccTypeCode" TINYINT [not null]
@@ -611,11 +611,11 @@ Table "dbo"."CurrAccAttributeTypeDesc" {
   "AttributeTypeDescription" NVARCHAR(100) [not null]
 
   Indexes {
-    (CompanyId, CurrAccTypeCode, AttributeTypeCode, LangCode) [unique, name: "UQ_CurrAccAttributeTypeDesc"]
+    (CompanyId, CurrAccTypeCode, AttributeTypeCode, LangCode) [unique, name: "UQ_WMS_CurrAccAttributeTypeDesc"]
   }
 }
 
-Table "dbo"."CustomerAttributes" {
+Table "dbo"."WMS_CustomerAttributes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "CurrAccTypeCode" TINYINT [not null]
@@ -625,22 +625,22 @@ Table "dbo"."CustomerAttributes" {
   "AttributeValue" NVARCHAR(500) [not null]
 
   Indexes {
-    (CompanyId, CurrAccTypeCode, CurrAccCode, AttributeTypeCode) [unique, name: "UQ_CustomerAttributes"]
+    (CompanyId, CurrAccTypeCode, CurrAccCode, AttributeTypeCode) [unique, name: "UQ_WMS_CustomerAttributes"]
   }
 }
 
-Table "dbo"."CustomerCommunicationTypes" {
+Table "dbo"."WMS_CustomerCommunicationTypes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CommunicationTypeCode" TINYINT [not null]
   "CommunicationTypeDescription" NVARCHAR(200) [not null]
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    CommunicationTypeCode [unique, name: "UQ_CustomerCommunicationTypes_Code"]
+    CommunicationTypeCode [unique, name: "UQ_WMS_CustomerCommunicationTypes_Code"]
   }
 }
 
-Table "dbo"."CustomerCommunications" {
+Table "dbo"."WMS_CustomerCommunications" {
   "CommunicationId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "CurrAccTypeCode" TINYINT [not null]
@@ -651,12 +651,12 @@ Table "dbo"."CustomerCommunications" {
   "IsConfirmed" BIT [not null, default: 0]
 
   Indexes {
-    (CompanyId, CurrAccTypeCode, CurrAccCode, CommunicationTypeCode, CommAddress) [unique, name: "UX_CustomerCommunications"]
-    (CompanyId, CommAddress) [name: "IX_CustomerCommunications_CommAddress"]
+    (CompanyId, CurrAccTypeCode, CurrAccCode, CommunicationTypeCode, CommAddress) [unique, name: "UX_WMS_CustomerCommunications"]
+    (CompanyId, CommAddress) [name: "IX_WMS_CustomerCommunications_CommAddress"]
   }
 }
 
-Table "dbo"."CustomerAddresses" {
+Table "dbo"."WMS_CustomerAddresses" {
   "PostalAddressId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "CurrAccTypeCode" TINYINT [not null]
@@ -681,11 +681,11 @@ Table "dbo"."CustomerAddresses" {
   "AddressHash" CHAR(64) [not null]
 
   Indexes {
-    (CompanyId, CurrAccTypeCode, CurrAccCode, AddressTypeCode, AddressHash) [unique, name: "UX_CustomerAddresses_Hash"]
+    (CompanyId, CurrAccTypeCode, CurrAccCode, AddressTypeCode, AddressHash) [unique, name: "UX_WMS_CustomerAddresses_Hash"]
   }
 }
 
-Table "dbo"."CurrAccDefault" {
+Table "dbo"."WMS_CurrAccDefault" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "CurrAccTypeCode" TINYINT [not null]
@@ -699,11 +699,11 @@ Table "dbo"."CurrAccDefault" {
   "EArchiveMobileCommunicationId" UNIQUEIDENTIFIER
 
   Indexes {
-    (CompanyId, CurrAccTypeCode, CurrAccCode) [unique, name: "UQ_CurrAccDefault"]
+    (CompanyId, CurrAccTypeCode, CurrAccCode) [unique, name: "UQ_WMS_CurrAccDefault"]
   }
 }
 
-Table "dbo"."DeliveryCompany" {
+Table "dbo"."WMS_DeliveryCompany" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "DeliveryCompanyCode" NVARCHAR(10) [not null]
@@ -712,11 +712,11 @@ Table "dbo"."DeliveryCompany" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, DeliveryCompanyCode) [unique, name: "UQ_DeliveryCompany_DeliveryCompanyCode"]
+    (CompanyId, DeliveryCompanyCode) [unique, name: "UQ_WMS_DeliveryCompany_DeliveryCompanyCode"]
   }
 }
 
-Table "dbo"."DeliveryCompanyDesc" {
+Table "dbo"."WMS_DeliveryCompanyDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "DeliveryCompanyCode" NVARCHAR(10) [not null]
@@ -724,33 +724,33 @@ Table "dbo"."DeliveryCompanyDesc" {
   "DeliveryCompanyDescription" NVARCHAR(100) [not null]
 
   Indexes {
-    (CompanyId, DeliveryCompanyCode, LangCode) [unique, name: "UQ_DeliveryCompanyDesc"]
+    (CompanyId, DeliveryCompanyCode, LangCode) [unique, name: "UQ_WMS_DeliveryCompanyDesc"]
   }
 }
 
-Table "dbo"."ShipmentMethod" {
+Table "dbo"."WMS_ShipmentMethod" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "ShipmentMethodCode" NVARCHAR(10) [not null]
   "TransportModeCode" NVARCHAR(5)
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    ShipmentMethodCode [unique, name: "UQ_ShipmentMethod_ShipmentMethodCode"]
+    ShipmentMethodCode [unique, name: "UQ_WMS_ShipmentMethod_ShipmentMethodCode"]
   }
 }
 
-Table "dbo"."ShipmentMethodDesc" {
+Table "dbo"."WMS_ShipmentMethodDesc" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "ShipmentMethodCode" NVARCHAR(10) [not null]
   "LangCode" NVARCHAR(10) [not null, default: `N'TR'`]
   "ShipmentMethodDescription" NVARCHAR(100) [not null]
 
   Indexes {
-    (ShipmentMethodCode, LangCode) [unique, name: "UQ_ShipmentMethodDesc"]
+    (ShipmentMethodCode, LangCode) [unique, name: "UQ_WMS_ShipmentMethodDesc"]
   }
 }
 
-Table "dbo"."DeliveryCompanyMappings" {
+Table "dbo"."WMS_DeliveryCompanyMappings" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "SourceProvider" NVARCHAR(50) [not null]
@@ -758,11 +758,11 @@ Table "dbo"."DeliveryCompanyMappings" {
   "DeliveryCompanyCode" NVARCHAR(10) [not null]
 
   Indexes {
-    (CompanyId, SourceProvider, SourceCargoProviderName) [unique, name: "UQ_DeliveryCompanyMappings"]
+    (CompanyId, SourceProvider, SourceCargoProviderName) [unique, name: "UQ_WMS_DeliveryCompanyMappings"]
   }
 }
 
-Table "dbo"."Salesperson" {
+Table "dbo"."WMS_Salesperson" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "SalespersonCode" NVARCHAR(10) [not null]
@@ -784,12 +784,12 @@ Table "dbo"."Salesperson" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, SalespersonCode) [unique, name: "UQ_Salesperson_SalespersonCode"]
-    (CompanyId, UserId) [unique, name: "UX_Salesperson_UserId"]
+    (CompanyId, SalespersonCode) [unique, name: "UQ_WMS_Salesperson_SalespersonCode"]
+    (CompanyId, UserId) [unique, name: "UX_WMS_Salesperson_UserId"]
   }
 }
 
-Table "dbo"."Stock" {
+Table "dbo"."WMS_Stock" {
   "StockId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "TransTypeCode" TINYINT [not null]
@@ -819,19 +819,19 @@ Table "dbo"."Stock" {
   "LineDescription" NVARCHAR(MAX)
 
   Checks {
-    `TransTypeCode IN (1, 2)` [name: 'CK_Stock_TransType']
-    `In_Qty1 >= 0 AND Out_Qty1 >= 0 AND (In_Qty1 > 0 OR Out_Qty1 > 0)` [name: 'CK_Stock_Qty']
+    `TransTypeCode IN (1, 2)` [name: 'CK_WMS_Stock_TransType']
+    `In_Qty1 >= 0 AND Out_Qty1 >= 0 AND (In_Qty1 > 0 OR Out_Qty1 > 0)` [name: 'CK_WMS_Stock_Qty']
   }
 
   Indexes {
-    (CompanyId, WarehouseCode, ItemCode, ColorCode, ItemDim1Code) [name: "IX_Stock_WarehouseInventory"]
-    (CompanyId, ItemCode, ColorCode, ItemDim1Code, OperationDate, TransTypeCode, IsReturn) [name: "IX_Stock_ItemVariant"]
-    (ApplicationCode, ApplicationId) [name: "IX_Stock_Application"]
-    (CompanyId, CurrAccTypeCode, CurrAccCode, OperationDate) [name: "IX_Stock_CurrAcc"]
+    (CompanyId, WarehouseCode, ItemCode, ColorCode, ItemDim1Code) [name: "IX_WMS_Stock_WarehouseInventory"]
+    (CompanyId, ItemCode, ColorCode, ItemDim1Code, OperationDate, TransTypeCode, IsReturn) [name: "IX_WMS_Stock_ItemVariant"]
+    (ApplicationCode, ApplicationId) [name: "IX_WMS_Stock_Application"]
+    (CompanyId, CurrAccTypeCode, CurrAccCode, OperationDate) [name: "IX_WMS_Stock_CurrAcc"]
   }
 }
 
-Table "dbo"."OrderStatusMappings" {
+Table "dbo"."WMS_OrderStatusMappings" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "SourceProvider" NVARCHAR(50) [not null]
   "SourceStatus" NVARCHAR(100) [not null]
@@ -839,11 +839,11 @@ Table "dbo"."OrderStatusMappings" {
   "IsPickable" BIT [not null, default: 0]
 
   Indexes {
-    (SourceProvider, SourceStatus) [unique, name: "UQ_OrderStatusMappings"]
+    (SourceProvider, SourceStatus) [unique, name: "UQ_WMS_OrderStatusMappings"]
   }
 }
 
-Table "dbo"."Orders" {
+Table "dbo"."WMS_Orders" {
   "OrderHeaderId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "OrderNumber" NVARCHAR(30) [not null]
@@ -890,15 +890,15 @@ Table "dbo"."Orders" {
   "LastSyncedDate" DATETIME2 [not null, default: `SYSUTCDATETIME()`]
 
   Indexes {
-    (CompanyId, OrderNumber) [unique, name: "UQ_Orders_OrderNumber"]
-    (CompanyId, SourceProvider, SourceOrderKey) [unique, name: "UQ_Orders_Source"]
-    (CompanyId, DocumentNumber) [name: "IX_Orders_DocumentNumber"]
-    (CompanyId, WarehouseCode, Status, AgreedDeliveryDate) [name: "IX_Orders_Status"]
-    (CompanyId, OrderDate) [name: "IX_Orders_OrderDate"]
+    (CompanyId, OrderNumber) [unique, name: "UQ_WMS_Orders_OrderNumber"]
+    (CompanyId, SourceProvider, SourceOrderKey) [unique, name: "UQ_WMS_Orders_Source"]
+    (CompanyId, DocumentNumber) [name: "IX_WMS_Orders_DocumentNumber"]
+    (CompanyId, WarehouseCode, Status, AgreedDeliveryDate) [name: "IX_WMS_Orders_Status"]
+    (CompanyId, OrderDate) [name: "IX_WMS_Orders_OrderDate"]
   }
 }
 
-Table "dbo"."OrderPostalAddresses" {
+Table "dbo"."WMS_OrderPostalAddresses" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "OrderHeaderId" UNIQUEIDENTIFIER [not null]
   "AddressTypeCode" TINYINT [not null]
@@ -921,11 +921,11 @@ Table "dbo"."OrderPostalAddresses" {
   "IdentityNum" NVARCHAR(20)
 
   Indexes {
-    (OrderHeaderId, AddressTypeCode) [unique, name: "UQ_OrderPostalAddresses"]
+    (OrderHeaderId, AddressTypeCode) [unique, name: "UQ_WMS_OrderPostalAddresses"]
   }
 }
 
-Table "dbo"."OrderCargos" {
+Table "dbo"."WMS_OrderCargos" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "OrderHeaderId" UNIQUEIDENTIFIER [not null]
   "CompanyId" UNIQUEIDENTIFIER [not null]
@@ -945,12 +945,12 @@ Table "dbo"."OrderCargos" {
   "IsCurrent" BIT [not null, default: 1]
 
   Indexes {
-    OrderHeaderId [unique, name: "UX_OrderCargos_Current"]
-    (CompanyId, CargoTrackingNumber) [name: "IX_OrderCargos_Tracking"]
+    OrderHeaderId [unique, name: "UX_WMS_OrderCargos_Current"]
+    (CompanyId, CargoTrackingNumber) [name: "IX_WMS_OrderCargos_Tracking"]
   }
 }
 
-Table "dbo"."OrderLines" {
+Table "dbo"."WMS_OrderLines" {
   "OrderLineId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "OrderHeaderId" UNIQUEIDENTIFIER [not null]
   "CompanyId" UNIQUEIDENTIFIER [not null]
@@ -985,14 +985,14 @@ Table "dbo"."OrderLines" {
   "Status" TINYINT [not null, default: 0]
 
   Indexes {
-    (OrderHeaderId, SortOrder) [unique, name: "UQ_OrderLines_SortOrder"]
-    (OrderHeaderId, ExternalLineId) [name: "IX_OrderLines_External"]
-    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [name: "IX_OrderLines_Item"]
-    (CompanyId, UsedBarcode) [name: "IX_OrderLines_UsedBarcode"]
+    (OrderHeaderId, SortOrder) [unique, name: "UQ_WMS_OrderLines_SortOrder"]
+    (OrderHeaderId, ExternalLineId) [name: "IX_WMS_OrderLines_External"]
+    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [name: "IX_WMS_OrderLines_Item"]
+    (CompanyId, UsedBarcode) [name: "IX_WMS_OrderLines_UsedBarcode"]
   }
 }
 
-Table "dbo"."OrderLineCurrencies" {
+Table "dbo"."WMS_OrderLineCurrencies" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "OrderLineId" UNIQUEIDENTIFIER [not null]
   "CurrencyCode" NVARCHAR(10) [not null]
@@ -1029,11 +1029,11 @@ Table "dbo"."OrderLineCurrencies" {
   "NetAmount" MONEY [not null, default: 0]
 
   Indexes {
-    (OrderLineId, CurrencyCode) [unique, name: "UQ_OrderLineCurrencies"]
+    (OrderLineId, CurrencyCode) [unique, name: "UQ_WMS_OrderLineCurrencies"]
   }
 }
 
-Table "dbo"."OrderDiscounts" {
+Table "dbo"."WMS_OrderDiscounts" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "OrderHeaderId" UNIQUEIDENTIFIER [not null]
   "OrderLineId" UNIQUEIDENTIFIER
@@ -1043,11 +1043,11 @@ Table "dbo"."OrderDiscounts" {
   "Amount" MONEY [not null]
 
   Indexes {
-    OrderHeaderId [name: "IX_OrderDiscounts_Order"]
+    OrderHeaderId [name: "IX_WMS_OrderDiscounts_Order"]
   }
 }
 
-Table "dbo"."Claims" {
+Table "dbo"."WMS_Claims" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30)
@@ -1076,13 +1076,13 @@ Table "dbo"."Claims" {
   "LastSyncedDate" DATETIME2 [not null, default: `SYSUTCDATETIME()`]
 
   Indexes {
-    (CompanyId, SourceProvider, ExternalClaimId) [unique, name: "UQ_Claims_Source"]
-    (CompanyId, Status, ClaimDate) [name: "IX_Claims_Status"]
-    CargoTrackingNumber [name: "IX_Claims_CargoTracking"]
+    (CompanyId, SourceProvider, ExternalClaimId) [unique, name: "UQ_WMS_Claims_Source"]
+    (CompanyId, Status, ClaimDate) [name: "IX_WMS_Claims_Status"]
+    CargoTrackingNumber [name: "IX_WMS_Claims_CargoTracking"]
   }
 }
 
-Table "dbo"."ClaimLines" {
+Table "dbo"."WMS_ClaimLines" {
   "ClaimLineId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "ClaimId" UNIQUEIDENTIFIER [not null]
   "OrderLineId" UNIQUEIDENTIFIER
@@ -1109,11 +1109,11 @@ Table "dbo"."ClaimLines" {
   "PutAwayShelfCode" NVARCHAR(50)
 
   Indexes {
-    (ClaimId, ExternalClaimLineId) [unique, name: "UQ_ClaimLines_External"]
+    (ClaimId, ExternalClaimLineId) [unique, name: "UQ_WMS_ClaimLines_External"]
   }
 }
 
-Table "dbo"."PickingTypes" {
+Table "dbo"."WMS_PickingTypes" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "PickingTypeCode" NVARCHAR(30) [not null]
   "PickingTypeDescription" NVARCHAR(200) [not null]
@@ -1121,11 +1121,11 @@ Table "dbo"."PickingTypes" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    PickingTypeCode [unique, name: "UQ_PickingTypes_Code"]
+    PickingTypeCode [unique, name: "UQ_WMS_PickingTypes_Code"]
   }
 }
 
-Table "dbo"."PickingBaskets" {
+Table "dbo"."WMS_PickingBaskets" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30) [not null]
@@ -1137,12 +1137,12 @@ Table "dbo"."PickingBaskets" {
   "IsActive" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyId, BasketCode) [unique, name: "UQ_PickingBaskets_BasketCode"]
-    (CompanyId, BasketBarcode) [unique, name: "UQ_PickingBaskets_BasketBarcode"]
+    (CompanyId, BasketCode) [unique, name: "UQ_WMS_PickingBaskets_BasketCode"]
+    (CompanyId, BasketBarcode) [unique, name: "UQ_WMS_PickingBaskets_BasketBarcode"]
   }
 }
 
-Table "dbo"."Pickings" {
+Table "dbo"."WMS_Pickings" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30) [not null]
@@ -1157,12 +1157,12 @@ Table "dbo"."Pickings" {
   "CreatedByUserId" UNIQUEIDENTIFIER
 
   Indexes {
-    (CompanyId, PickingNumber) [unique, name: "UQ_Pickings_PickingNumber"]
-    (CompanyId, WarehouseCode, Status) [name: "IX_Pickings_Status"]
+    (CompanyId, PickingNumber) [unique, name: "UQ_WMS_Pickings_PickingNumber"]
+    (CompanyId, WarehouseCode, Status) [name: "IX_WMS_Pickings_Status"]
   }
 }
 
-Table "dbo"."PickingLines" {
+Table "dbo"."WMS_PickingLines" {
   "PickingLineId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "PickingId" UNIQUEIDENTIFIER [not null]
   "OrderHeaderId" UNIQUEIDENTIFIER
@@ -1180,12 +1180,12 @@ Table "dbo"."PickingLines" {
   "Status" TINYINT [not null, default: 0]
 
   Indexes {
-    (PickingId, Status) [name: "IX_PickingLines_Picking"]
-    OrderLineId [name: "IX_PickingLines_OrderLine"]
+    (PickingId, Status) [name: "IX_WMS_PickingLines_Picking"]
+    OrderLineId [name: "IX_WMS_PickingLines_OrderLine"]
   }
 }
 
-Table "dbo"."PickingHeaders" {
+Table "dbo"."WMS_PickingHeaders" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30) [not null]
@@ -1208,17 +1208,17 @@ Table "dbo"."PickingHeaders" {
   "Note" NVARCHAR(500)
 
   Checks {
-    `FromShelfCode IS NOT NULL OR ToShelfCode IS NOT NULL` [name: 'CK_PickingHeaders_Shelf']
+    `FromShelfCode IS NOT NULL OR ToShelfCode IS NOT NULL` [name: 'CK_WMS_PickingHeaders_Shelf']
   }
 
   Indexes {
-    PickingId [name: "IX_PickingHeaders_Picking"]
-    (CompanyId, ItemCode, ColorCode, ItemDim1Code, MovementDate) [name: "IX_PickingHeaders_Item"]
-    (ReferenceType, ReferenceId) [name: "IX_PickingHeaders_Reference"]
+    PickingId [name: "IX_WMS_PickingHeaders_Picking"]
+    (CompanyId, ItemCode, ColorCode, ItemDim1Code, MovementDate) [name: "IX_WMS_PickingHeaders_Item"]
+    (ReferenceType, ReferenceId) [name: "IX_WMS_PickingHeaders_Reference"]
   }
 }
 
-Table "dbo"."Invoices" {
+Table "dbo"."WMS_Invoices" {
   "InvoiceHeaderId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "TransTypeCode" TINYINT [not null]
@@ -1266,19 +1266,19 @@ Table "dbo"."Invoices" {
   "ApplicationId" UNIQUEIDENTIFIER
 
   Checks {
-    `TransTypeCode IN (1, 2)` [name: 'CK_Invoices_TransType']
+    `TransTypeCode IN (1, 2)` [name: 'CK_WMS_Invoices_TransType']
   }
 
   Indexes {
-    (CompanyId, InvoiceNumber) [unique, name: "UQ_Invoices_InvoiceNumber"]
-    (CompanyId, CurrAccTypeCode, CurrAccCode, InvoiceDate) [name: "IX_Invoices_CurrAcc"]
-    (CompanyId, InvoiceDate) [name: "IX_Invoices_InvoiceDate"]
-    (ApplicationCode, ApplicationId) [name: "IX_Invoices_Application"]
-    (CompanyId, EInvoiceNumber) [name: "IX_Invoices_EInvoiceNumber"]
+    (CompanyId, InvoiceNumber) [unique, name: "UQ_WMS_Invoices_InvoiceNumber"]
+    (CompanyId, CurrAccTypeCode, CurrAccCode, InvoiceDate) [name: "IX_WMS_Invoices_CurrAcc"]
+    (CompanyId, InvoiceDate) [name: "IX_WMS_Invoices_InvoiceDate"]
+    (ApplicationCode, ApplicationId) [name: "IX_WMS_Invoices_Application"]
+    (CompanyId, EInvoiceNumber) [name: "IX_WMS_Invoices_EInvoiceNumber"]
   }
 }
 
-Table "dbo"."InvoicePostalAddresses" {
+Table "dbo"."WMS_InvoicePostalAddresses" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "InvoiceHeaderId" UNIQUEIDENTIFIER [not null]
   "FirstName" NVARCHAR(60)
@@ -1299,11 +1299,11 @@ Table "dbo"."InvoicePostalAddresses" {
   "IdentityNum" NVARCHAR(20)
 
   Indexes {
-    InvoiceHeaderId [unique, name: "UQ_InvoicePostalAddresses_InvoiceHeaderId"]
+    InvoiceHeaderId [unique, name: "UQ_WMS_InvoicePostalAddresses_InvoiceHeaderId"]
   }
 }
 
-Table "dbo"."InvoiceLines" {
+Table "dbo"."WMS_InvoiceLines" {
   "InvoiceLineId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "InvoiceHeaderId" UNIQUEIDENTIFIER [not null]
   "CompanyId" UNIQUEIDENTIFIER [not null]
@@ -1326,13 +1326,13 @@ Table "dbo"."InvoiceLines" {
   "PickingLineId" UNIQUEIDENTIFIER
 
   Indexes {
-    (InvoiceHeaderId, SortOrder) [unique, name: "UQ_InvoiceLines_SortOrder"]
-    OrderLineId [name: "IX_InvoiceLines_OrderLine"]
-    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [name: "IX_InvoiceLines_Item"]
+    (InvoiceHeaderId, SortOrder) [unique, name: "UQ_WMS_InvoiceLines_SortOrder"]
+    OrderLineId [name: "IX_WMS_InvoiceLines_OrderLine"]
+    (CompanyId, ItemCode, ColorCode, ItemDim1Code) [name: "IX_WMS_InvoiceLines_Item"]
   }
 }
 
-Table "dbo"."InvoiceLineCurrencies" {
+Table "dbo"."WMS_InvoiceLineCurrencies" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "InvoiceLineId" UNIQUEIDENTIFIER [not null]
   "CurrencyCode" NVARCHAR(10) [not null]
@@ -1370,11 +1370,11 @@ Table "dbo"."InvoiceLineCurrencies" {
   "NetAmount" MONEY [not null, default: 0]
 
   Indexes {
-    (InvoiceLineId, CurrencyCode) [unique, name: "UQ_InvoiceLineCurrencies"]
+    (InvoiceLineId, CurrencyCode) [unique, name: "UQ_WMS_InvoiceLineCurrencies"]
   }
 }
 
-Table "dbo"."Labels" {
+Table "dbo"."WMS_Labels" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "WarehouseCode" NVARCHAR(30)
@@ -1390,11 +1390,11 @@ Table "dbo"."Labels" {
   "CreatedByUserId" UNIQUEIDENTIFIER
 
   Indexes {
-    (CompanyId, LabelNumber) [unique, name: "UQ_Labels_LabelNumber"]
+    (CompanyId, LabelNumber) [unique, name: "UQ_WMS_Labels_LabelNumber"]
   }
 }
 
-Table "dbo"."LabelLines" {
+Table "dbo"."WMS_LabelLines" {
   "LabelLineId" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "LabelId" UNIQUEIDENTIFIER [not null]
   "CompanyId" UNIQUEIDENTIFIER [not null]
@@ -1411,11 +1411,11 @@ Table "dbo"."LabelLines" {
   "PrintedQuantity" INT [not null, default: 0]
 
   Indexes {
-    LabelId [name: "IX_LabelLines_Label"]
+    LabelId [name: "IX_WMS_LabelLines_Label"]
   }
 }
 
-Table "dbo"."IntegrationInbox" {
+Table "dbo"."WMS_IntegrationInbox" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "SourceProvider" NVARCHAR(50) [not null]
@@ -1433,12 +1433,12 @@ Table "dbo"."IntegrationInbox" {
   "ProcessedDate" DATETIME2
 
   Indexes {
-    (CompanyId, SourceProvider, PayloadHash) [unique, name: "UQ_IntegrationInbox_Hash"]
-    (Status, ReceivedDate) [name: "IX_IntegrationInbox_Pending"]
+    (CompanyId, SourceProvider, PayloadHash) [unique, name: "UQ_WMS_IntegrationInbox_Hash"]
+    (Status, ReceivedDate) [name: "IX_WMS_IntegrationInbox_Pending"]
   }
 }
 
-Table "dbo"."SyncStates" {
+Table "dbo"."WMS_SyncStates" {
   "Id" UNIQUEIDENTIFIER [pk, not null, default: `NEWID()`]
   "CompanyId" UNIQUEIDENTIFIER [not null]
   "SourceProvider" NVARCHAR(50) [not null]
@@ -1452,489 +1452,489 @@ Table "dbo"."SyncStates" {
   "IsEnabled" BIT [not null, default: 1]
 
   Indexes {
-    (CompanyExtensionId, EntityType) [unique, name: "UQ_SyncStates"]
+    (CompanyExtensionId, EntityType) [unique, name: "UQ_WMS_SyncStates"]
   }
 }
 
-Ref "FK_Warehouses_Offices":"dbo"."Offices".("CompanyId", "OfficeCode") < "dbo"."Warehouses".("CompanyId", "OfficeCode")
+Ref "FK_WMS_Warehouses_Offices":"dbo"."WMS_Offices".("CompanyId", "OfficeCode") < "dbo"."WMS_Warehouses".("CompanyId", "OfficeCode")
 
-Ref "FK_Warehouses_WarehouseTypes":"dbo"."WarehouseTypes"."WarehouseTypeCode" < "dbo"."Warehouses"."WarehouseTypeCode"
+Ref "FK_WMS_Warehouses_WarehouseTypes":"dbo"."WMS_WarehouseTypes"."WarehouseTypeCode" < "dbo"."WMS_Warehouses"."WarehouseTypeCode"
 
-Ref "FK_ColorDesc_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."ColorDesc".("CompanyId", "ColorCode") [delete: cascade]
+Ref "FK_WMS_ColorDesc_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_ColorDesc".("CompanyId", "ColorCode") [delete: cascade]
 
-Ref "FK_ItemDim1Desc_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."ItemDim1Desc".("CompanyId", "ItemDim1Code") [delete: cascade]
+Ref "FK_WMS_ItemDim1Desc_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_ItemDim1Desc".("CompanyId", "ItemDim1Code") [delete: cascade]
 
-Ref "FK_CurrencyDesc_Currency":"dbo"."Currency"."CurrencyCode" < "dbo"."CurrencyDesc"."CurrencyCode" [delete: cascade]
+Ref "FK_WMS_CurrencyDesc_Currency":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_CurrencyDesc"."CurrencyCode" [delete: cascade]
 
-Ref "FK_PaymentMethodDesc_PaymentMethod":"dbo"."PaymentMethod"."PaymentMethodCode" < "dbo"."PaymentMethodDesc"."PaymentMethodCode" [delete: cascade]
+Ref "FK_WMS_PaymentMethodDesc_PaymentMethod":"dbo"."WMS_PaymentMethod"."PaymentMethodCode" < "dbo"."WMS_PaymentMethodDesc"."PaymentMethodCode" [delete: cascade]
 
-Ref:"dbo"."PaymentMethod"."PaymentMethodCode" <? "dbo"."PaymentMethodMappings"."PaymentMethodCode"
+Ref:"dbo"."WMS_PaymentMethod"."PaymentMethodCode" <? "dbo"."WMS_PaymentMethodMappings"."PaymentMethodCode"
 
-Ref "FK_BatchDesc_Batch":"dbo"."Batch".("CompanyId", "BatchCode") < "dbo"."BatchDesc".("CompanyId", "BatchCode") [delete: cascade]
+Ref "FK_WMS_BatchDesc_Batch":"dbo"."WMS_Batch".("CompanyId", "BatchCode") < "dbo"."WMS_BatchDesc".("CompanyId", "BatchCode") [delete: cascade]
 
-Ref "FK_Items_ItemTypes":"dbo"."ItemTypes"."ItemTypeCode" < "dbo"."Items"."ItemTypeCode"
+Ref "FK_WMS_Items_ItemTypes":"dbo"."WMS_ItemTypes"."ItemTypeCode" < "dbo"."WMS_Items"."ItemTypeCode"
 
-Ref "FK_ItemDescriptions_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ItemDescriptions".("CompanyId", "ItemCode") [delete: cascade]
+Ref "FK_WMS_ItemDescriptions_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ItemDescriptions".("CompanyId", "ItemCode") [delete: cascade]
 
-Ref "FK_ItemVariants_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ItemVariants".("CompanyId", "ItemCode") [delete: cascade]
+Ref "FK_WMS_ItemVariants_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ItemVariants".("CompanyId", "ItemCode") [delete: cascade]
 
-Ref "FK_ItemVariants_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."ItemVariants".("CompanyId", "ColorCode")
+Ref "FK_WMS_ItemVariants_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_ItemVariants".("CompanyId", "ColorCode")
 
-Ref "FK_ItemVariants_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."ItemVariants".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_ItemVariants_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_ItemVariants".("CompanyId", "ItemDim1Code")
 
-Ref "FK_ItemAttributeTypeDesc_ItemAttributeType":"dbo"."ItemAttributeType".("CompanyId", "AttributeTypeCode") < "dbo"."ItemAttributeTypeDesc".("CompanyId", "AttributeTypeCode") [delete: cascade]
+Ref "FK_WMS_ItemAttributeTypeDesc_ItemAttributeType":"dbo"."WMS_ItemAttributeType".("CompanyId", "AttributeTypeCode") < "dbo"."WMS_ItemAttributeTypeDesc".("CompanyId", "AttributeTypeCode") [delete: cascade]
 
-Ref "FK_ItemAttribute_ItemAttributeType":"dbo"."ItemAttributeType".("CompanyId", "AttributeTypeCode") < "dbo"."ItemAttribute".("CompanyId", "AttributeTypeCode") [delete: cascade]
+Ref "FK_WMS_ItemAttribute_ItemAttributeType":"dbo"."WMS_ItemAttributeType".("CompanyId", "AttributeTypeCode") < "dbo"."WMS_ItemAttribute".("CompanyId", "AttributeTypeCode") [delete: cascade]
 
-Ref "FK_ItemAttributeDesc_ItemAttribute":"dbo"."ItemAttribute".("CompanyId", "AttributeTypeCode", "AttributeCode") < "dbo"."ItemAttributeDesc".("CompanyId", "AttributeTypeCode", "AttributeCode") [delete: cascade]
+Ref "FK_WMS_ItemAttributeDesc_ItemAttribute":"dbo"."WMS_ItemAttribute".("CompanyId", "AttributeTypeCode", "AttributeCode") < "dbo"."WMS_ItemAttributeDesc".("CompanyId", "AttributeTypeCode", "AttributeCode") [delete: cascade]
 
-Ref "FK_ItemAttributes_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ItemAttributes".("CompanyId", "ItemCode") [delete: cascade]
+Ref "FK_WMS_ItemAttributes_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ItemAttributes".("CompanyId", "ItemCode") [delete: cascade]
 
-Ref "FK_ItemAttributes_ItemAttributeType":"dbo"."ItemAttributeType".("CompanyId", "AttributeTypeCode") < "dbo"."ItemAttributes".("CompanyId", "AttributeTypeCode")
+Ref "FK_WMS_ItemAttributes_ItemAttributeType":"dbo"."WMS_ItemAttributeType".("CompanyId", "AttributeTypeCode") < "dbo"."WMS_ItemAttributes".("CompanyId", "AttributeTypeCode")
 
-Ref "FK_ItemAttributes_ItemAttribute":"dbo"."ItemAttribute".("CompanyId", "AttributeTypeCode", "AttributeCode") < "dbo"."ItemAttributes".("CompanyId", "AttributeTypeCode", "AttributeCode")
+Ref "FK_WMS_ItemAttributes_ItemAttribute":"dbo"."WMS_ItemAttribute".("CompanyId", "AttributeTypeCode", "AttributeCode") < "dbo"."WMS_ItemAttributes".("CompanyId", "AttributeTypeCode", "AttributeCode")
 
-Ref "FK_ItemNotes_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ItemNotes".("CompanyId", "ItemCode") [delete: cascade]
+Ref "FK_WMS_ItemNotes_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ItemNotes".("CompanyId", "ItemCode") [delete: cascade]
 
-Ref "FK_ItemTestTypeDesc_ItemTestType":"dbo"."ItemTestType".("CompanyId", "ItemTestTypeCode") < "dbo"."ItemTestTypeDesc".("CompanyId", "ItemTestTypeCode") [delete: cascade]
+Ref "FK_WMS_ItemTestTypeDesc_ItemTestType":"dbo"."WMS_ItemTestType".("CompanyId", "ItemTestTypeCode") < "dbo"."WMS_ItemTestTypeDesc".("CompanyId", "ItemTestTypeCode") [delete: cascade]
 
-Ref "FK_ItemBarcodes_ItemBarcodeTypes":"dbo"."ItemBarcodeTypes"."BarcodeTypeCode" < "dbo"."ItemBarcodes"."BarcodeTypeCode"
+Ref "FK_WMS_ItemBarcodes_ItemBarcodeTypes":"dbo"."WMS_ItemBarcodeTypes"."BarcodeTypeCode" < "dbo"."WMS_ItemBarcodes"."BarcodeTypeCode"
 
-Ref "FK_ItemBarcodes_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ItemBarcodes".("CompanyId", "ItemCode") [delete: cascade]
+Ref "FK_WMS_ItemBarcodes_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ItemBarcodes".("CompanyId", "ItemCode") [delete: cascade]
 
-Ref "FK_ItemBarcodes_ItemVariants":"dbo"."ItemVariants".("CompanyId", "ItemCode", "ColorCode", "ItemDim1Code") < "dbo"."ItemBarcodes".("CompanyId", "ItemCode", "ColorCode", "ItemDim1Code")
+Ref "FK_WMS_ItemBarcodes_ItemVariants":"dbo"."WMS_ItemVariants".("CompanyId", "ItemCode", "ColorCode", "ItemDim1Code") < "dbo"."WMS_ItemBarcodes".("CompanyId", "ItemCode", "ColorCode", "ItemDim1Code")
 
-Ref "FK_ItemBarcodes_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."ItemBarcodes".("CompanyId", "ColorCode")
+Ref "FK_WMS_ItemBarcodes_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_ItemBarcodes".("CompanyId", "ColorCode")
 
-Ref "FK_ItemBarcodes_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."ItemBarcodes".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_ItemBarcodes_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_ItemBarcodes".("CompanyId", "ItemDim1Code")
 
-Ref "FK_ItemBasePriceDesc_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."ItemBasePriceDesc"."CurrencyCode"
+Ref "FK_WMS_ItemBasePriceDesc_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_ItemBasePriceDesc"."CurrencyCode"
 
-Ref "FK_ItemBasePriceDescriptions_Desc":"dbo"."ItemBasePriceDesc".("CompanyId", "BasePriceCode") < "dbo"."ItemBasePriceDescriptions".("CompanyId", "BasePriceCode") [delete: cascade]
+Ref "FK_WMS_ItemBasePriceDescriptions_Desc":"dbo"."WMS_ItemBasePriceDesc".("CompanyId", "BasePriceCode") < "dbo"."WMS_ItemBasePriceDescriptions".("CompanyId", "BasePriceCode") [delete: cascade]
 
-Ref "FK_ItemBasePrices_Desc":"dbo"."ItemBasePriceDesc".("CompanyId", "BasePriceCode") < "dbo"."ItemBasePrices".("CompanyId", "BasePriceCode") [delete: cascade]
+Ref "FK_WMS_ItemBasePrices_Desc":"dbo"."WMS_ItemBasePriceDesc".("CompanyId", "BasePriceCode") < "dbo"."WMS_ItemBasePrices".("CompanyId", "BasePriceCode") [delete: cascade]
 
-Ref "FK_ItemBasePrices_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ItemBasePrices".("CompanyId", "ItemCode") [delete: cascade]
+Ref "FK_WMS_ItemBasePrices_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ItemBasePrices".("CompanyId", "ItemCode") [delete: cascade]
 
-Ref "FK_ItemBasePrices_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."ItemBasePrices".("CompanyId", "ColorCode")
+Ref "FK_WMS_ItemBasePrices_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_ItemBasePrices".("CompanyId", "ColorCode")
 
-Ref "FK_ItemBasePrices_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."ItemBasePrices".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_ItemBasePrices_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_ItemBasePrices".("CompanyId", "ItemDim1Code")
 
-Ref "FK_ItemBasePrices_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."ItemBasePrices"."CurrencyCode"
+Ref "FK_WMS_ItemBasePrices_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_ItemBasePrices"."CurrencyCode"
 
-Ref "FK_Shelves_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."Shelves".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_Shelves_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_Shelves".("CompanyId", "WarehouseCode")
 
-Ref "FK_Shelves_Parent":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."Shelves".("CompanyId", "WarehouseCode", "ParentShelfCode")
+Ref "FK_WMS_Shelves_Parent":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ParentShelfCode")
 
-Ref "FK_PivotingShelves_Shelves":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."PivotingShelves".("CompanyId", "WarehouseCode", "ShelfCode") [delete: cascade]
+Ref "FK_WMS_PivotingShelves_Shelves":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_PivotingShelves".("CompanyId", "WarehouseCode", "ShelfCode") [delete: cascade]
 
-Ref "FK_PivotingShelves_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."PivotingShelves".("CompanyId", "ItemCode")
+Ref "FK_WMS_PivotingShelves_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_PivotingShelves".("CompanyId", "ItemCode")
 
-Ref "FK_PivotingShelves_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."PivotingShelves".("CompanyId", "ColorCode")
+Ref "FK_WMS_PivotingShelves_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_PivotingShelves".("CompanyId", "ColorCode")
 
-Ref "FK_PivotingShelves_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."PivotingShelves".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_PivotingShelves_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_PivotingShelves".("CompanyId", "ItemDim1Code")
 
-Ref "FK_ShelfStock_Shelves":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."ShelfStock".("CompanyId", "WarehouseCode", "ShelfCode")
+Ref "FK_WMS_ShelfStock_Shelves":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_ShelfStock".("CompanyId", "WarehouseCode", "ShelfCode")
 
-Ref "FK_ShelfStock_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ShelfStock".("CompanyId", "ItemCode")
+Ref "FK_WMS_ShelfStock_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ShelfStock".("CompanyId", "ItemCode")
 
-Ref "FK_ShelfStock_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."ShelfStock".("CompanyId", "ColorCode")
+Ref "FK_WMS_ShelfStock_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_ShelfStock".("CompanyId", "ColorCode")
 
-Ref "FK_ShelfStock_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."ShelfStock".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_ShelfStock_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_ShelfStock".("CompanyId", "ItemDim1Code")
 
-Ref "FK_ShelfStock_Batch":"dbo"."Batch".("CompanyId", "BatchCode") < "dbo"."ShelfStock".("CompanyId", "BatchCode")
+Ref "FK_WMS_ShelfStock_Batch":"dbo"."WMS_Batch".("CompanyId", "BatchCode") < "dbo"."WMS_ShelfStock".("CompanyId", "BatchCode")
 
-Ref "FK_ShelfCounts_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."ShelfCounts".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_ShelfCounts_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_ShelfCounts".("CompanyId", "WarehouseCode")
 
-Ref "FK_ShelfCounts_ToOffices":"dbo"."Offices".("CompanyId", "OfficeCode") < "dbo"."ShelfCounts".("CompanyId", "ToOfficeCode")
+Ref "FK_WMS_ShelfCounts_ToOffices":"dbo"."WMS_Offices".("CompanyId", "OfficeCode") < "dbo"."WMS_ShelfCounts".("CompanyId", "ToOfficeCode")
 
-Ref "FK_ShelfCounts_ToWarehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."ShelfCounts".("CompanyId", "ToWarehouseCode")
+Ref "FK_WMS_ShelfCounts_ToWarehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_ShelfCounts".("CompanyId", "ToWarehouseCode")
 
-Ref "FK_ShelfCounts_Types":"dbo"."ShelfCountTypes"."ShelfCountTypeCode" < "dbo"."ShelfCounts"."ShelfCountTypeCode"
+Ref "FK_WMS_ShelfCounts_Types":"dbo"."WMS_ShelfCountTypes"."ShelfCountTypeCode" < "dbo"."WMS_ShelfCounts"."ShelfCountTypeCode"
 
-Ref:"dbo"."ShelfCounts"."Id" <? "dbo"."ShelfCountLines"."ShelfCountId" [delete: cascade]
+Ref:"dbo"."WMS_ShelfCounts"."Id" <? "dbo"."WMS_ShelfCountLines"."ShelfCountId" [delete: cascade]
 
-Ref "FK_ShelfCountLines_Shelves":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."ShelfCountLines".("CompanyId", "WarehouseCode", "ShelfCode")
+Ref "FK_WMS_ShelfCountLines_Shelves":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_ShelfCountLines".("CompanyId", "WarehouseCode", "ShelfCode")
 
-Ref "FK_ShelfCountLines_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ShelfCountLines".("CompanyId", "ItemCode")
+Ref "FK_WMS_ShelfCountLines_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ShelfCountLines".("CompanyId", "ItemCode")
 
-Ref "FK_ShelfCountLines_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."ShelfCountLines".("CompanyId", "ColorCode")
+Ref "FK_WMS_ShelfCountLines_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_ShelfCountLines".("CompanyId", "ColorCode")
 
-Ref "FK_ShelfCountLines_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."ShelfCountLines".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_ShelfCountLines_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_ShelfCountLines".("CompanyId", "ItemDim1Code")
 
-Ref "FK_ShelfCountLines_Batch":"dbo"."Batch".("CompanyId", "BatchCode") < "dbo"."ShelfCountLines".("CompanyId", "BatchCode")
+Ref "FK_WMS_ShelfCountLines_Batch":"dbo"."WMS_Batch".("CompanyId", "BatchCode") < "dbo"."WMS_ShelfCountLines".("CompanyId", "BatchCode")
 
-Ref "FK_CurrAccTypeDesc_CurrAccType":"dbo"."CurrAccType"."CurrAccTypeCode" < "dbo"."CurrAccTypeDesc"."CurrAccTypeCode" [delete: cascade]
+Ref "FK_WMS_CurrAccTypeDesc_CurrAccType":"dbo"."WMS_CurrAccType"."CurrAccTypeCode" < "dbo"."WMS_CurrAccTypeDesc"."CurrAccTypeCode" [delete: cascade]
 
-Ref:"dbo"."CurrAccType"."CurrAccTypeCode" <? "dbo"."Customers"."CurrAccTypeCode"
+Ref:"dbo"."WMS_CurrAccType"."CurrAccTypeCode" <? "dbo"."WMS_Customers"."CurrAccTypeCode"
 
-Ref "FK_Customers_Offices":"dbo"."Offices".("CompanyId", "OfficeCode") < "dbo"."Customers".("CompanyId", "OfficeCode")
+Ref "FK_WMS_Customers_Offices":"dbo"."WMS_Offices".("CompanyId", "OfficeCode") < "dbo"."WMS_Customers".("CompanyId", "OfficeCode")
 
-Ref "FK_Customers_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."Customers"."CurrencyCode"
+Ref "FK_WMS_Customers_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_Customers"."CurrencyCode"
 
-Ref "FK_CurrAccDesc_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."CurrAccDesc".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
+Ref "FK_WMS_CurrAccDesc_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_CurrAccDesc".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
 
-Ref:"dbo"."CurrAccType"."CurrAccTypeCode" <? "dbo"."CurrAccAttributeType"."CurrAccTypeCode"
+Ref:"dbo"."WMS_CurrAccType"."CurrAccTypeCode" <? "dbo"."WMS_CurrAccAttributeType"."CurrAccTypeCode"
 
-Ref "FK_CurrAccAttributeTypeDesc_Type":"dbo"."CurrAccAttributeType".("CompanyId", "CurrAccTypeCode", "AttributeTypeCode") < "dbo"."CurrAccAttributeTypeDesc".("CompanyId", "CurrAccTypeCode", "AttributeTypeCode") [delete: cascade]
+Ref "FK_WMS_CurrAccAttributeTypeDesc_Type":"dbo"."WMS_CurrAccAttributeType".("CompanyId", "CurrAccTypeCode", "AttributeTypeCode") < "dbo"."WMS_CurrAccAttributeTypeDesc".("CompanyId", "CurrAccTypeCode", "AttributeTypeCode") [delete: cascade]
 
-Ref "FK_CustomerAttributes_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."CustomerAttributes".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
+Ref "FK_WMS_CustomerAttributes_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_CustomerAttributes".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
 
-Ref "FK_CustomerAttributes_Type":"dbo"."CurrAccAttributeType".("CompanyId", "CurrAccTypeCode", "AttributeTypeCode") < "dbo"."CustomerAttributes".("CompanyId", "CurrAccTypeCode", "AttributeTypeCode")
+Ref "FK_WMS_CustomerAttributes_Type":"dbo"."WMS_CurrAccAttributeType".("CompanyId", "CurrAccTypeCode", "AttributeTypeCode") < "dbo"."WMS_CustomerAttributes".("CompanyId", "CurrAccTypeCode", "AttributeTypeCode")
 
-Ref:"dbo"."CustomerCommunicationTypes"."CommunicationTypeCode" <? "dbo"."CustomerCommunications"."CommunicationTypeCode"
+Ref:"dbo"."WMS_CustomerCommunicationTypes"."CommunicationTypeCode" <? "dbo"."WMS_CustomerCommunications"."CommunicationTypeCode"
 
-Ref "FK_CustomerCommunications_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."CustomerCommunications".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
+Ref "FK_WMS_CustomerCommunications_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_CustomerCommunications".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
 
-Ref "FK_CustomerAddresses_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."CustomerAddresses".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
+Ref "FK_WMS_CustomerAddresses_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_CustomerAddresses".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
 
-Ref:"dbo"."CustomerAddresses"."PostalAddressId" ?<? "dbo"."CurrAccDefault"."PostalAddressId"
+Ref:"dbo"."WMS_CustomerAddresses"."PostalAddressId" ?<? "dbo"."WMS_CurrAccDefault"."PostalAddressId"
 
-Ref:"dbo"."CustomerAddresses"."PostalAddressId" ?<? "dbo"."CurrAccDefault"."ShippingAddressId"
+Ref:"dbo"."WMS_CustomerAddresses"."PostalAddressId" ?<? "dbo"."WMS_CurrAccDefault"."ShippingAddressId"
 
-Ref:"dbo"."CustomerAddresses"."PostalAddressId" ?<? "dbo"."CurrAccDefault"."BillingAddressId"
+Ref:"dbo"."WMS_CustomerAddresses"."PostalAddressId" ?<? "dbo"."WMS_CurrAccDefault"."BillingAddressId"
 
-Ref:"dbo"."CustomerCommunications"."CommunicationId" ?<? "dbo"."CurrAccDefault"."CommunicationId"
+Ref:"dbo"."WMS_CustomerCommunications"."CommunicationId" ?<? "dbo"."WMS_CurrAccDefault"."CommunicationId"
 
-Ref:"dbo"."CustomerCommunications"."CommunicationId" ?<? "dbo"."CurrAccDefault"."PersonalMobileId"
+Ref:"dbo"."WMS_CustomerCommunications"."CommunicationId" ?<? "dbo"."WMS_CurrAccDefault"."PersonalMobileId"
 
-Ref:"dbo"."CustomerCommunications"."CommunicationId" ?<? "dbo"."CurrAccDefault"."EArchiveEMailCommunicationId"
+Ref:"dbo"."WMS_CustomerCommunications"."CommunicationId" ?<? "dbo"."WMS_CurrAccDefault"."EArchiveEMailCommunicationId"
 
-Ref:"dbo"."CustomerCommunications"."CommunicationId" ?<? "dbo"."CurrAccDefault"."EArchiveMobileCommunicationId"
+Ref:"dbo"."WMS_CustomerCommunications"."CommunicationId" ?<? "dbo"."WMS_CurrAccDefault"."EArchiveMobileCommunicationId"
 
-Ref "FK_CurrAccDefault_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."CurrAccDefault".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
+Ref "FK_WMS_CurrAccDefault_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_CurrAccDefault".("CompanyId", "CurrAccTypeCode", "CurrAccCode") [delete: cascade]
 
-Ref "FK_DeliveryCompany_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."DeliveryCompany".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
+Ref "FK_WMS_DeliveryCompany_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_DeliveryCompany".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
 
-Ref "FK_DeliveryCompanyDesc_DeliveryCompany":"dbo"."DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."DeliveryCompanyDesc".("CompanyId", "DeliveryCompanyCode") [delete: cascade]
+Ref "FK_WMS_DeliveryCompanyDesc_DeliveryCompany":"dbo"."WMS_DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."WMS_DeliveryCompanyDesc".("CompanyId", "DeliveryCompanyCode") [delete: cascade]
 
-Ref "FK_ShipmentMethodDesc_ShipmentMethod":"dbo"."ShipmentMethod"."ShipmentMethodCode" < "dbo"."ShipmentMethodDesc"."ShipmentMethodCode" [delete: cascade]
+Ref "FK_WMS_ShipmentMethodDesc_ShipmentMethod":"dbo"."WMS_ShipmentMethod"."ShipmentMethodCode" < "dbo"."WMS_ShipmentMethodDesc"."ShipmentMethodCode" [delete: cascade]
 
-Ref "FK_DeliveryCompanyMappings_DeliveryCompany":"dbo"."DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."DeliveryCompanyMappings".("CompanyId", "DeliveryCompanyCode")
+Ref "FK_WMS_DeliveryCompanyMappings_DeliveryCompany":"dbo"."WMS_DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."WMS_DeliveryCompanyMappings".("CompanyId", "DeliveryCompanyCode")
 
-Ref "FK_Salesperson_Offices":"dbo"."Offices".("CompanyId", "OfficeCode") < "dbo"."Salesperson".("CompanyId", "OfficeCode")
+Ref "FK_WMS_Salesperson_Offices":"dbo"."WMS_Offices".("CompanyId", "OfficeCode") < "dbo"."WMS_Salesperson".("CompanyId", "OfficeCode")
 
-Ref "FK_Salesperson_Store":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."Salesperson".("CompanyId", "StoreTypeCode", "StoreCode")
+Ref "FK_WMS_Salesperson_Store":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_Salesperson".("CompanyId", "StoreTypeCode", "StoreCode")
 
-Ref "FK_Salesperson_Employee":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."Salesperson".("CompanyId", "EmployeeTypeCode", "EmployeeCode")
+Ref "FK_WMS_Salesperson_Employee":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_Salesperson".("CompanyId", "EmployeeTypeCode", "EmployeeCode")
 
-Ref "FK_Stock_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."Stock".("CompanyId", "ItemCode")
+Ref "FK_WMS_Stock_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_Stock".("CompanyId", "ItemCode")
 
-Ref "FK_Stock_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."Stock".("CompanyId", "ColorCode")
+Ref "FK_WMS_Stock_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_Stock".("CompanyId", "ColorCode")
 
-Ref "FK_Stock_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."Stock".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_Stock_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_Stock".("CompanyId", "ItemDim1Code")
 
-Ref "FK_Stock_Batch":"dbo"."Batch".("CompanyId", "BatchCode") < "dbo"."Stock".("CompanyId", "BatchCode")
+Ref "FK_WMS_Stock_Batch":"dbo"."WMS_Batch".("CompanyId", "BatchCode") < "dbo"."WMS_Stock".("CompanyId", "BatchCode")
 
-Ref "FK_Stock_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."Stock".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
+Ref "FK_WMS_Stock_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_Stock".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
 
-Ref "FK_Stock_Offices":"dbo"."Offices".("CompanyId", "OfficeCode") < "dbo"."Stock".("CompanyId", "OfficeCode")
+Ref "FK_WMS_Stock_Offices":"dbo"."WMS_Offices".("CompanyId", "OfficeCode") < "dbo"."WMS_Stock".("CompanyId", "OfficeCode")
 
-Ref "FK_Stock_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."Stock".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_Stock_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_Stock".("CompanyId", "WarehouseCode")
 
-Ref "FK_Stock_FromOffices":"dbo"."Offices".("CompanyId", "OfficeCode") < "dbo"."Stock".("CompanyId", "FromOfficeCode")
+Ref "FK_WMS_Stock_FromOffices":"dbo"."WMS_Offices".("CompanyId", "OfficeCode") < "dbo"."WMS_Stock".("CompanyId", "FromOfficeCode")
 
-Ref "FK_Stock_FromWarehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."Stock".("CompanyId", "FromWarehouseCode")
+Ref "FK_WMS_Stock_FromWarehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_Stock".("CompanyId", "FromWarehouseCode")
 
-Ref:"dbo"."CustomerAddresses"."PostalAddressId" ?<? "dbo"."Orders"."ShippingPostalAddressId"
+Ref:"dbo"."WMS_CustomerAddresses"."PostalAddressId" ?<? "dbo"."WMS_Orders"."ShippingPostalAddressId"
 
-Ref:"dbo"."CustomerAddresses"."PostalAddressId" ?<? "dbo"."Orders"."BillingPostalAddressId"
+Ref:"dbo"."WMS_CustomerAddresses"."PostalAddressId" ?<? "dbo"."WMS_Orders"."BillingPostalAddressId"
 
-Ref "FK_Orders_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."Orders".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
+Ref "FK_WMS_Orders_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_Orders".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
 
-Ref "FK_Orders_Offices":"dbo"."Offices".("CompanyId", "OfficeCode") < "dbo"."Orders".("CompanyId", "OfficeCode")
+Ref "FK_WMS_Orders_Offices":"dbo"."WMS_Offices".("CompanyId", "OfficeCode") < "dbo"."WMS_Orders".("CompanyId", "OfficeCode")
 
-Ref "FK_Orders_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."Orders".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_Orders_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_Orders".("CompanyId", "WarehouseCode")
 
-Ref "FK_Orders_Doc_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."Orders"."Doc_CurrencyCode"
+Ref "FK_WMS_Orders_Doc_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_Orders"."Doc_CurrencyCode"
 
-Ref "FK_Orders_LocalCurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."Orders"."LocalCurrencyCode"
+Ref "FK_WMS_Orders_LocalCurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_Orders"."LocalCurrencyCode"
 
-Ref "FK_Orders_PaymentMethod":"dbo"."PaymentMethod"."PaymentMethodCode" < "dbo"."Orders"."PaymentMethodCode"
+Ref "FK_WMS_Orders_PaymentMethod":"dbo"."WMS_PaymentMethod"."PaymentMethodCode" < "dbo"."WMS_Orders"."PaymentMethodCode"
 
-Ref "FK_Orders_ShipmentMethod":"dbo"."ShipmentMethod"."ShipmentMethodCode" < "dbo"."Orders"."ShipmentMethodCode"
+Ref "FK_WMS_Orders_ShipmentMethod":"dbo"."WMS_ShipmentMethod"."ShipmentMethodCode" < "dbo"."WMS_Orders"."ShipmentMethodCode"
 
-Ref:"dbo"."Orders"."OrderHeaderId" <? "dbo"."OrderPostalAddresses"."OrderHeaderId" [delete: cascade]
+Ref:"dbo"."WMS_Orders"."OrderHeaderId" <? "dbo"."WMS_OrderPostalAddresses"."OrderHeaderId" [delete: cascade]
 
-Ref:"dbo"."Orders"."OrderHeaderId" <? "dbo"."OrderCargos"."OrderHeaderId" [delete: cascade]
+Ref:"dbo"."WMS_Orders"."OrderHeaderId" <? "dbo"."WMS_OrderCargos"."OrderHeaderId" [delete: cascade]
 
-Ref "FK_OrderCargos_DeliveryCompany":"dbo"."DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."OrderCargos".("CompanyId", "DeliveryCompanyCode")
+Ref "FK_WMS_OrderCargos_DeliveryCompany":"dbo"."WMS_DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."WMS_OrderCargos".("CompanyId", "DeliveryCompanyCode")
 
-Ref:"dbo"."Orders"."OrderHeaderId" <? "dbo"."OrderLines"."OrderHeaderId" [delete: cascade]
+Ref:"dbo"."WMS_Orders"."OrderHeaderId" <? "dbo"."WMS_OrderLines"."OrderHeaderId" [delete: cascade]
 
-Ref "FK_OrderLines_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."OrderLines".("CompanyId", "ItemCode")
+Ref "FK_WMS_OrderLines_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_OrderLines".("CompanyId", "ItemCode")
 
-Ref "FK_OrderLines_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."OrderLines".("CompanyId", "ColorCode")
+Ref "FK_WMS_OrderLines_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_OrderLines".("CompanyId", "ColorCode")
 
-Ref "FK_OrderLines_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."OrderLines".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_OrderLines_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_OrderLines".("CompanyId", "ItemDim1Code")
 
-Ref "FK_OrderLines_Doc_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."OrderLines"."Doc_CurrencyCode"
+Ref "FK_WMS_OrderLines_Doc_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_OrderLines"."Doc_CurrencyCode"
 
-Ref "FK_OrderLines_PriceCurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."OrderLines"."PriceCurrencyCode"
+Ref "FK_WMS_OrderLines_PriceCurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_OrderLines"."PriceCurrencyCode"
 
-Ref "FK_OrderLines_Salesperson":"dbo"."Salesperson".("CompanyId", "SalespersonCode") < "dbo"."OrderLines".("CompanyId", "SalespersonCode")
+Ref "FK_WMS_OrderLines_Salesperson":"dbo"."WMS_Salesperson".("CompanyId", "SalespersonCode") < "dbo"."WMS_OrderLines".("CompanyId", "SalespersonCode")
 
-Ref:"dbo"."OrderLines"."OrderLineId" <? "dbo"."OrderLineCurrencies"."OrderLineId" [delete: cascade]
+Ref:"dbo"."WMS_OrderLines"."OrderLineId" <? "dbo"."WMS_OrderLineCurrencies"."OrderLineId" [delete: cascade]
 
-Ref "FK_OrderLineCurrencies_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."OrderLineCurrencies"."CurrencyCode"
+Ref "FK_WMS_OrderLineCurrencies_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_OrderLineCurrencies"."CurrencyCode"
 
-Ref "FK_OrderLineCurrencies_RelationCurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."OrderLineCurrencies"."RelationCurrencyCode"
+Ref "FK_WMS_OrderLineCurrencies_RelationCurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_OrderLineCurrencies"."RelationCurrencyCode"
 
-Ref:"dbo"."Orders"."OrderHeaderId" <? "dbo"."OrderDiscounts"."OrderHeaderId" [delete: cascade]
+Ref:"dbo"."WMS_Orders"."OrderHeaderId" <? "dbo"."WMS_OrderDiscounts"."OrderHeaderId" [delete: cascade]
 
-Ref:"dbo"."OrderLines"."OrderLineId" ?<? "dbo"."OrderDiscounts"."OrderLineId"
+Ref:"dbo"."WMS_OrderLines"."OrderLineId" ?<? "dbo"."WMS_OrderDiscounts"."OrderLineId"
 
-Ref:"dbo"."Orders"."OrderHeaderId" ?<? "dbo"."Claims"."OrderHeaderId"
+Ref:"dbo"."WMS_Orders"."OrderHeaderId" ?<? "dbo"."WMS_Claims"."OrderHeaderId"
 
-Ref "FK_Claims_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."Claims".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
+Ref "FK_WMS_Claims_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_Claims".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
 
-Ref "FK_Claims_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."Claims".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_Claims_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_Claims".("CompanyId", "WarehouseCode")
 
-Ref "FK_Claims_DeliveryCompany":"dbo"."DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."Claims".("CompanyId", "DeliveryCompanyCode")
+Ref "FK_WMS_Claims_DeliveryCompany":"dbo"."WMS_DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."WMS_Claims".("CompanyId", "DeliveryCompanyCode")
 
-Ref:"dbo"."Claims"."Id" <? "dbo"."ClaimLines"."ClaimId" [delete: cascade]
+Ref:"dbo"."WMS_Claims"."Id" <? "dbo"."WMS_ClaimLines"."ClaimId" [delete: cascade]
 
-Ref:"dbo"."OrderLines"."OrderLineId" ?<? "dbo"."ClaimLines"."OrderLineId"
+Ref:"dbo"."WMS_OrderLines"."OrderLineId" ?<? "dbo"."WMS_ClaimLines"."OrderLineId"
 
-Ref "FK_ClaimLines_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."ClaimLines".("CompanyId", "ItemCode")
+Ref "FK_WMS_ClaimLines_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_ClaimLines".("CompanyId", "ItemCode")
 
-Ref "FK_ClaimLines_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."ClaimLines".("CompanyId", "ColorCode")
+Ref "FK_WMS_ClaimLines_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_ClaimLines".("CompanyId", "ColorCode")
 
-Ref "FK_ClaimLines_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."ClaimLines".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_ClaimLines_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_ClaimLines".("CompanyId", "ItemDim1Code")
 
-Ref "FK_ClaimLines_Shelves":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."ClaimLines".("CompanyId", "PutAwayWarehouseCode", "PutAwayShelfCode")
+Ref "FK_WMS_ClaimLines_Shelves":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_ClaimLines".("CompanyId", "PutAwayWarehouseCode", "PutAwayShelfCode")
 
-Ref "FK_PickingBaskets_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."PickingBaskets".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_PickingBaskets_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_PickingBaskets".("CompanyId", "WarehouseCode")
 
-Ref "FK_Pickings_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."Pickings".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_Pickings_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_Pickings".("CompanyId", "WarehouseCode")
 
-Ref "FK_Pickings_Types":"dbo"."PickingTypes"."PickingTypeCode" < "dbo"."Pickings"."PickingTypeCode"
+Ref "FK_WMS_Pickings_Types":"dbo"."WMS_PickingTypes"."PickingTypeCode" < "dbo"."WMS_Pickings"."PickingTypeCode"
 
-Ref:"dbo"."Pickings"."Id" <? "dbo"."PickingLines"."PickingId" [delete: cascade]
+Ref:"dbo"."WMS_Pickings"."Id" <? "dbo"."WMS_PickingLines"."PickingId" [delete: cascade]
 
-Ref:"dbo"."Orders"."OrderHeaderId" ?<? "dbo"."PickingLines"."OrderHeaderId"
+Ref:"dbo"."WMS_Orders"."OrderHeaderId" ?<? "dbo"."WMS_PickingLines"."OrderHeaderId"
 
-Ref:"dbo"."OrderLines"."OrderLineId" ?<? "dbo"."PickingLines"."OrderLineId"
+Ref:"dbo"."WMS_OrderLines"."OrderLineId" ?<? "dbo"."WMS_PickingLines"."OrderLineId"
 
-Ref "FK_PickingLines_Shelves":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."PickingLines".("CompanyId", "WarehouseCode", "SuggestedShelfCode")
+Ref "FK_WMS_PickingLines_Shelves":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_PickingLines".("CompanyId", "WarehouseCode", "SuggestedShelfCode")
 
-Ref "FK_PickingLines_Baskets":"dbo"."PickingBaskets".("CompanyId", "BasketCode") < "dbo"."PickingLines".("CompanyId", "BasketCode")
+Ref "FK_WMS_PickingLines_Baskets":"dbo"."WMS_PickingBaskets".("CompanyId", "BasketCode") < "dbo"."WMS_PickingLines".("CompanyId", "BasketCode")
 
-Ref "FK_PickingLines_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."PickingLines".("CompanyId", "ItemCode")
+Ref "FK_WMS_PickingLines_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_PickingLines".("CompanyId", "ItemCode")
 
-Ref "FK_PickingLines_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."PickingLines".("CompanyId", "ColorCode")
+Ref "FK_WMS_PickingLines_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_PickingLines".("CompanyId", "ColorCode")
 
-Ref "FK_PickingLines_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."PickingLines".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_PickingLines_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_PickingLines".("CompanyId", "ItemDim1Code")
 
-Ref "FK_PickingLines_Batch":"dbo"."Batch".("CompanyId", "BatchCode") < "dbo"."PickingLines".("CompanyId", "BatchCode")
+Ref "FK_WMS_PickingLines_Batch":"dbo"."WMS_Batch".("CompanyId", "BatchCode") < "dbo"."WMS_PickingLines".("CompanyId", "BatchCode")
 
-Ref:"dbo"."Pickings"."Id" ?<? "dbo"."PickingHeaders"."PickingId"
+Ref:"dbo"."WMS_Pickings"."Id" ?<? "dbo"."WMS_PickingHeaders"."PickingId"
 
-Ref:"dbo"."PickingLines"."PickingLineId" ?<? "dbo"."PickingHeaders"."PickingLineId"
+Ref:"dbo"."WMS_PickingLines"."PickingLineId" ?<? "dbo"."WMS_PickingHeaders"."PickingLineId"
 
-Ref "FK_PickingHeaders_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."PickingHeaders".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_PickingHeaders_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_PickingHeaders".("CompanyId", "WarehouseCode")
 
-Ref "FK_PickingHeaders_FromShelf":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."PickingHeaders".("CompanyId", "WarehouseCode", "FromShelfCode")
+Ref "FK_WMS_PickingHeaders_FromShelf":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_PickingHeaders".("CompanyId", "WarehouseCode", "FromShelfCode")
 
-Ref "FK_PickingHeaders_ToShelf":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."PickingHeaders".("CompanyId", "WarehouseCode", "ToShelfCode")
+Ref "FK_WMS_PickingHeaders_ToShelf":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_PickingHeaders".("CompanyId", "WarehouseCode", "ToShelfCode")
 
-Ref "FK_PickingHeaders_Baskets":"dbo"."PickingBaskets".("CompanyId", "BasketCode") < "dbo"."PickingHeaders".("CompanyId", "BasketCode")
+Ref "FK_WMS_PickingHeaders_Baskets":"dbo"."WMS_PickingBaskets".("CompanyId", "BasketCode") < "dbo"."WMS_PickingHeaders".("CompanyId", "BasketCode")
 
-Ref "FK_PickingHeaders_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."PickingHeaders".("CompanyId", "ItemCode")
+Ref "FK_WMS_PickingHeaders_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_PickingHeaders".("CompanyId", "ItemCode")
 
-Ref "FK_PickingHeaders_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."PickingHeaders".("CompanyId", "ColorCode")
+Ref "FK_WMS_PickingHeaders_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_PickingHeaders".("CompanyId", "ColorCode")
 
-Ref "FK_PickingHeaders_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."PickingHeaders".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_PickingHeaders_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_PickingHeaders".("CompanyId", "ItemDim1Code")
 
-Ref "FK_PickingHeaders_Batch":"dbo"."Batch".("CompanyId", "BatchCode") < "dbo"."PickingHeaders".("CompanyId", "BatchCode")
+Ref "FK_WMS_PickingHeaders_Batch":"dbo"."WMS_Batch".("CompanyId", "BatchCode") < "dbo"."WMS_PickingHeaders".("CompanyId", "BatchCode")
 
-Ref:"dbo"."CustomerAddresses"."PostalAddressId" ?<? "dbo"."Invoices"."ShippingPostalAddressId"
+Ref:"dbo"."WMS_CustomerAddresses"."PostalAddressId" ?<? "dbo"."WMS_Invoices"."ShippingPostalAddressId"
 
-Ref:"dbo"."CustomerAddresses"."PostalAddressId" ?<? "dbo"."Invoices"."BillingPostalAddressId"
+Ref:"dbo"."WMS_CustomerAddresses"."PostalAddressId" ?<? "dbo"."WMS_Invoices"."BillingPostalAddressId"
 
-Ref "FK_Invoices_Customers":"dbo"."Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."Invoices".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
+Ref "FK_WMS_Invoices_Customers":"dbo"."WMS_Customers".("CompanyId", "CurrAccTypeCode", "CurrAccCode") < "dbo"."WMS_Invoices".("CompanyId", "CurrAccTypeCode", "CurrAccCode")
 
-Ref "FK_Invoices_ShipmentMethod":"dbo"."ShipmentMethod"."ShipmentMethodCode" < "dbo"."Invoices"."ShipmentMethodCode"
+Ref "FK_WMS_Invoices_ShipmentMethod":"dbo"."WMS_ShipmentMethod"."ShipmentMethodCode" < "dbo"."WMS_Invoices"."ShipmentMethodCode"
 
-Ref "FK_Invoices_DeliveryCompany":"dbo"."DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."Invoices".("CompanyId", "DeliveryCompanyCode")
+Ref "FK_WMS_Invoices_DeliveryCompany":"dbo"."WMS_DeliveryCompany".("CompanyId", "DeliveryCompanyCode") < "dbo"."WMS_Invoices".("CompanyId", "DeliveryCompanyCode")
 
-Ref "FK_Invoices_Offices":"dbo"."Offices".("CompanyId", "OfficeCode") < "dbo"."Invoices".("CompanyId", "OfficeCode")
+Ref "FK_WMS_Invoices_Offices":"dbo"."WMS_Offices".("CompanyId", "OfficeCode") < "dbo"."WMS_Invoices".("CompanyId", "OfficeCode")
 
-Ref "FK_Invoices_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."Invoices".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_Invoices_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_Invoices".("CompanyId", "WarehouseCode")
 
-Ref "FK_Invoices_Doc_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."Invoices"."Doc_CurrencyCode"
+Ref "FK_WMS_Invoices_Doc_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_Invoices"."Doc_CurrencyCode"
 
-Ref "FK_Invoices_LocalCurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."Invoices"."LocalCurrencyCode"
+Ref "FK_WMS_Invoices_LocalCurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_Invoices"."LocalCurrencyCode"
 
-Ref "FK_Invoices_PaymentMethod":"dbo"."PaymentMethod"."PaymentMethodCode" < "dbo"."Invoices"."PaymentMethodCode"
+Ref "FK_WMS_Invoices_PaymentMethod":"dbo"."WMS_PaymentMethod"."PaymentMethodCode" < "dbo"."WMS_Invoices"."PaymentMethodCode"
 
-Ref:"dbo"."Invoices"."InvoiceHeaderId" <? "dbo"."InvoicePostalAddresses"."InvoiceHeaderId" [delete: cascade]
+Ref:"dbo"."WMS_Invoices"."InvoiceHeaderId" <? "dbo"."WMS_InvoicePostalAddresses"."InvoiceHeaderId" [delete: cascade]
 
-Ref:"dbo"."Invoices"."InvoiceHeaderId" <? "dbo"."InvoiceLines"."InvoiceHeaderId" [delete: cascade]
+Ref:"dbo"."WMS_Invoices"."InvoiceHeaderId" <? "dbo"."WMS_InvoiceLines"."InvoiceHeaderId" [delete: cascade]
 
-Ref:"dbo"."OrderLines"."OrderLineId" ?<? "dbo"."InvoiceLines"."OrderLineId"
+Ref:"dbo"."WMS_OrderLines"."OrderLineId" ?<? "dbo"."WMS_InvoiceLines"."OrderLineId"
 
-Ref:"dbo"."PickingLines"."PickingLineId" ?<? "dbo"."InvoiceLines"."PickingLineId"
+Ref:"dbo"."WMS_PickingLines"."PickingLineId" ?<? "dbo"."WMS_InvoiceLines"."PickingLineId"
 
-Ref "FK_InvoiceLines_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."InvoiceLines".("CompanyId", "ItemCode")
+Ref "FK_WMS_InvoiceLines_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_InvoiceLines".("CompanyId", "ItemCode")
 
-Ref "FK_InvoiceLines_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."InvoiceLines".("CompanyId", "ColorCode")
+Ref "FK_WMS_InvoiceLines_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_InvoiceLines".("CompanyId", "ColorCode")
 
-Ref "FK_InvoiceLines_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."InvoiceLines".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_InvoiceLines_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_InvoiceLines".("CompanyId", "ItemDim1Code")
 
-Ref "FK_InvoiceLines_Batch":"dbo"."Batch".("CompanyId", "BatchCode") < "dbo"."InvoiceLines".("CompanyId", "BatchCode")
+Ref "FK_WMS_InvoiceLines_Batch":"dbo"."WMS_Batch".("CompanyId", "BatchCode") < "dbo"."WMS_InvoiceLines".("CompanyId", "BatchCode")
 
-Ref "FK_InvoiceLines_Doc_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."InvoiceLines"."Doc_CurrencyCode"
+Ref "FK_WMS_InvoiceLines_Doc_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_InvoiceLines"."Doc_CurrencyCode"
 
-Ref "FK_InvoiceLines_PriceCurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."InvoiceLines"."PriceCurrencyCode"
+Ref "FK_WMS_InvoiceLines_PriceCurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_InvoiceLines"."PriceCurrencyCode"
 
-Ref "FK_InvoiceLines_Salesperson":"dbo"."Salesperson".("CompanyId", "SalespersonCode") < "dbo"."InvoiceLines".("CompanyId", "SalespersonCode")
+Ref "FK_WMS_InvoiceLines_Salesperson":"dbo"."WMS_Salesperson".("CompanyId", "SalespersonCode") < "dbo"."WMS_InvoiceLines".("CompanyId", "SalespersonCode")
 
-Ref:"dbo"."InvoiceLines"."InvoiceLineId" <? "dbo"."InvoiceLineCurrencies"."InvoiceLineId" [delete: cascade]
+Ref:"dbo"."WMS_InvoiceLines"."InvoiceLineId" <? "dbo"."WMS_InvoiceLineCurrencies"."InvoiceLineId" [delete: cascade]
 
-Ref "FK_InvoiceLineCurrencies_CurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."InvoiceLineCurrencies"."CurrencyCode"
+Ref "FK_WMS_InvoiceLineCurrencies_CurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_InvoiceLineCurrencies"."CurrencyCode"
 
-Ref "FK_InvoiceLineCurrencies_RelationCurrencyCode":"dbo"."Currency"."CurrencyCode" < "dbo"."InvoiceLineCurrencies"."RelationCurrencyCode"
+Ref "FK_WMS_InvoiceLineCurrencies_RelationCurrencyCode":"dbo"."WMS_Currency"."CurrencyCode" < "dbo"."WMS_InvoiceLineCurrencies"."RelationCurrencyCode"
 
-Ref "FK_Labels_Warehouses":"dbo"."Warehouses".("CompanyId", "WarehouseCode") < "dbo"."Labels".("CompanyId", "WarehouseCode")
+Ref "FK_WMS_Labels_Warehouses":"dbo"."WMS_Warehouses".("CompanyId", "WarehouseCode") < "dbo"."WMS_Labels".("CompanyId", "WarehouseCode")
 
-Ref:"dbo"."Labels"."Id" <? "dbo"."LabelLines"."LabelId" [delete: cascade]
+Ref:"dbo"."WMS_Labels"."Id" <? "dbo"."WMS_LabelLines"."LabelId" [delete: cascade]
 
-Ref "FK_LabelLines_Items":"dbo"."Items".("CompanyId", "ItemCode") < "dbo"."LabelLines".("CompanyId", "ItemCode")
+Ref "FK_WMS_LabelLines_Items":"dbo"."WMS_Items".("CompanyId", "ItemCode") < "dbo"."WMS_LabelLines".("CompanyId", "ItemCode")
 
-Ref "FK_LabelLines_Color":"dbo"."Color".("CompanyId", "ColorCode") < "dbo"."LabelLines".("CompanyId", "ColorCode")
+Ref "FK_WMS_LabelLines_Color":"dbo"."WMS_Color".("CompanyId", "ColorCode") < "dbo"."WMS_LabelLines".("CompanyId", "ColorCode")
 
-Ref "FK_LabelLines_ItemDim1":"dbo"."ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."LabelLines".("CompanyId", "ItemDim1Code")
+Ref "FK_WMS_LabelLines_ItemDim1":"dbo"."WMS_ItemDim1".("CompanyId", "ItemDim1Code") < "dbo"."WMS_LabelLines".("CompanyId", "ItemDim1Code")
 
-Ref "FK_LabelLines_Shelves":"dbo"."Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."LabelLines".("CompanyId", "WarehouseCode", "ShelfCode")
+Ref "FK_WMS_LabelLines_Shelves":"dbo"."WMS_Shelves".("CompanyId", "WarehouseCode", "ShelfCode") < "dbo"."WMS_LabelLines".("CompanyId", "WarehouseCode", "ShelfCode")
 
-Ref "FK_LabelLines_Baskets":"dbo"."PickingBaskets".("CompanyId", "BasketCode") < "dbo"."LabelLines".("CompanyId", "BasketCode")
+Ref "FK_WMS_LabelLines_Baskets":"dbo"."WMS_PickingBaskets".("CompanyId", "BasketCode") < "dbo"."WMS_LabelLines".("CompanyId", "BasketCode")
 
 TableGroup Ofis_Depo {
-  "dbo"."Offices"
-  "dbo"."WarehouseTypes"
-  "dbo"."Warehouses"
+  "dbo"."WMS_Offices"
+  "dbo"."WMS_WarehouseTypes"
+  "dbo"."WMS_Warehouses"
 }
 
 TableGroup Renk_Boyut {
-  "dbo"."Color"
-  "dbo"."ColorDesc"
-  "dbo"."ItemDim1"
-  "dbo"."ItemDim1Desc"
+  "dbo"."WMS_Color"
+  "dbo"."WMS_ColorDesc"
+  "dbo"."WMS_ItemDim1"
+  "dbo"."WMS_ItemDim1Desc"
 }
 
 TableGroup Doviz {
-  "dbo"."Currency"
-  "dbo"."CurrencyDesc"
+  "dbo"."WMS_Currency"
+  "dbo"."WMS_CurrencyDesc"
 }
 
 TableGroup Odeme {
-  "dbo"."PaymentMethod"
-  "dbo"."PaymentMethodDesc"
-  "dbo"."PaymentMethodMappings"
+  "dbo"."WMS_PaymentMethod"
+  "dbo"."WMS_PaymentMethodDesc"
+  "dbo"."WMS_PaymentMethodMappings"
 }
 
 TableGroup Kargo {
-  "dbo"."DeliveryCompany"
-  "dbo"."DeliveryCompanyDesc"
-  "dbo"."DeliveryCompanyMappings"
-  "dbo"."ShipmentMethod"
-  "dbo"."ShipmentMethodDesc"
+  "dbo"."WMS_DeliveryCompany"
+  "dbo"."WMS_DeliveryCompanyDesc"
+  "dbo"."WMS_DeliveryCompanyMappings"
+  "dbo"."WMS_ShipmentMethod"
+  "dbo"."WMS_ShipmentMethodDesc"
 }
 
 TableGroup Parti {
-  "dbo"."BatchGroup"
-  "dbo"."Batch"
-  "dbo"."BatchDesc"
+  "dbo"."WMS_BatchGroup"
+  "dbo"."WMS_Batch"
+  "dbo"."WMS_BatchDesc"
 }
 
 TableGroup Urun {
-  "dbo"."ItemTypes"
-  "dbo"."Items"
-  "dbo"."ItemDescriptions"
-  "dbo"."ItemVariants"
-  "dbo"."ItemAttributeType"
-  "dbo"."ItemAttributeTypeDesc"
-  "dbo"."ItemAttribute"
-  "dbo"."ItemAttributeDesc"
-  "dbo"."ItemAttributes"
-  "dbo"."ItemNotes"
-  "dbo"."ItemTestType"
-  "dbo"."ItemTestTypeDesc"
-  "dbo"."ItemBarcodeTypes"
-  "dbo"."ItemBarcodes"
-  "dbo"."ItemBasePriceDesc"
-  "dbo"."ItemBasePriceDescriptions"
-  "dbo"."ItemBasePrices"
+  "dbo"."WMS_ItemTypes"
+  "dbo"."WMS_Items"
+  "dbo"."WMS_ItemDescriptions"
+  "dbo"."WMS_ItemVariants"
+  "dbo"."WMS_ItemAttributeType"
+  "dbo"."WMS_ItemAttributeTypeDesc"
+  "dbo"."WMS_ItemAttribute"
+  "dbo"."WMS_ItemAttributeDesc"
+  "dbo"."WMS_ItemAttributes"
+  "dbo"."WMS_ItemNotes"
+  "dbo"."WMS_ItemTestType"
+  "dbo"."WMS_ItemTestTypeDesc"
+  "dbo"."WMS_ItemBarcodeTypes"
+  "dbo"."WMS_ItemBarcodes"
+  "dbo"."WMS_ItemBasePriceDesc"
+  "dbo"."WMS_ItemBasePriceDescriptions"
+  "dbo"."WMS_ItemBasePrices"
 }
 
 TableGroup Raf {
-  "dbo"."Shelves"
-  "dbo"."PivotingShelves"
-  "dbo"."ShelfStock"
-  "dbo"."ShelfCountTypes"
-  "dbo"."ShelfCounts"
-  "dbo"."ShelfCountLines"
+  "dbo"."WMS_Shelves"
+  "dbo"."WMS_PivotingShelves"
+  "dbo"."WMS_ShelfStock"
+  "dbo"."WMS_ShelfCountTypes"
+  "dbo"."WMS_ShelfCounts"
+  "dbo"."WMS_ShelfCountLines"
 }
 
 TableGroup SatisElemani {
-  "dbo"."Salesperson"
+  "dbo"."WMS_Salesperson"
 }
 
 TableGroup Stok {
-  "dbo"."Stock"
+  "dbo"."WMS_Stock"
 }
 
 TableGroup Musteri {
-  "dbo"."CurrAccType"
-  "dbo"."CurrAccTypeDesc"
-  "dbo"."Customers"
-  "dbo"."CurrAccDesc"
-  "dbo"."CurrAccAttributeType"
-  "dbo"."CurrAccAttributeTypeDesc"
-  "dbo"."CustomerAttributes"
-  "dbo"."CustomerCommunicationTypes"
-  "dbo"."CustomerCommunications"
-  "dbo"."CustomerAddresses"
-  "dbo"."CurrAccDefault"
+  "dbo"."WMS_CurrAccType"
+  "dbo"."WMS_CurrAccTypeDesc"
+  "dbo"."WMS_Customers"
+  "dbo"."WMS_CurrAccDesc"
+  "dbo"."WMS_CurrAccAttributeType"
+  "dbo"."WMS_CurrAccAttributeTypeDesc"
+  "dbo"."WMS_CustomerAttributes"
+  "dbo"."WMS_CustomerCommunicationTypes"
+  "dbo"."WMS_CustomerCommunications"
+  "dbo"."WMS_CustomerAddresses"
+  "dbo"."WMS_CurrAccDefault"
 }
 
 TableGroup Siparis {
-  "dbo"."OrderStatusMappings"
-  "dbo"."Orders"
-  "dbo"."OrderPostalAddresses"
-  "dbo"."OrderCargos"
-  "dbo"."OrderLines"
-  "dbo"."OrderLineCurrencies"
-  "dbo"."OrderDiscounts"
+  "dbo"."WMS_OrderStatusMappings"
+  "dbo"."WMS_Orders"
+  "dbo"."WMS_OrderPostalAddresses"
+  "dbo"."WMS_OrderCargos"
+  "dbo"."WMS_OrderLines"
+  "dbo"."WMS_OrderLineCurrencies"
+  "dbo"."WMS_OrderDiscounts"
 }
 
 TableGroup Fatura {
-  "dbo"."Invoices"
-  "dbo"."InvoicePostalAddresses"
-  "dbo"."InvoiceLines"
-  "dbo"."InvoiceLineCurrencies"
+  "dbo"."WMS_Invoices"
+  "dbo"."WMS_InvoicePostalAddresses"
+  "dbo"."WMS_InvoiceLines"
+  "dbo"."WMS_InvoiceLineCurrencies"
 }
 
 TableGroup Iade {
-  "dbo"."Claims"
-  "dbo"."ClaimLines"
+  "dbo"."WMS_Claims"
+  "dbo"."WMS_ClaimLines"
 }
 
 TableGroup Emir {
-  "dbo"."PickingTypes"
-  "dbo"."PickingBaskets"
-  "dbo"."Pickings"
-  "dbo"."PickingLines"
-  "dbo"."PickingHeaders"
+  "dbo"."WMS_PickingTypes"
+  "dbo"."WMS_PickingBaskets"
+  "dbo"."WMS_Pickings"
+  "dbo"."WMS_PickingLines"
+  "dbo"."WMS_PickingHeaders"
 }
 
 TableGroup Etiket {
-  "dbo"."Labels"
-  "dbo"."LabelLines"
+  "dbo"."WMS_Labels"
+  "dbo"."WMS_LabelLines"
 }
 
 TableGroup Entegrasyon {
-  "dbo"."IntegrationInbox"
-  "dbo"."SyncStates"
+  "dbo"."WMS_IntegrationInbox"
+  "dbo"."WMS_SyncStates"
 }
