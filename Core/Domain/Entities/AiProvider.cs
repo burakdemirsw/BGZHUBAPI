@@ -10,6 +10,7 @@ namespace Domain.Entities
         public string? PhotoUrl { get; set; }
         public bool IsBlocked { get; set; }
         public virtual ICollection<AiModel> AiModels { get; set; }
+        public virtual ICollection<AiProviderSettingDefinition> AiProviderSettingDefinitions { get; set; }
         public virtual ICollection<AiProviderSetting> AiProviderSettings { get; set; }
         public virtual ICollection<AiAssistant> AiAssistants { get; set; }
     }

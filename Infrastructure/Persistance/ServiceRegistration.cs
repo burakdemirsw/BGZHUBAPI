@@ -99,30 +99,32 @@ namespace Persistance
             services.AddScoped<IAiModelService, AiModelService>();
             services.AddScoped<IAiProviderRepository, AiProviderRepository>();
             services.AddScoped<IAiProviderService, AiProviderService>();
-            services.AddScoped<IAiSettingRepository, AiSettingRepository>();
-            services.AddScoped<IAiSettingService, AiSettingService>();
+            services.AddScoped<IAiProviderSettingDefinitionRepository, AiProviderSettingDefinitionRepository>();
             services.AddScoped<IAiProviderSettingRepository, AiProviderSettingRepository>();
             services.AddScoped<IAiProviderSettingService, AiProviderSettingService>();
+            services.AddScoped<IAiModelSettingDefinitionRepository, AiModelSettingDefinitionRepository>();
+            services.AddScoped<IAiModelSettingRepository, AiModelSettingRepository>();
+            services.AddScoped<IAiModelSettingService, AiModelSettingService>();
+            services.AddScoped<IAiToolGapReasonRepository, AiToolGapReasonRepository>();
+            services.AddScoped<IAiToolGapRepository, AiToolGapRepository>();
+            services.AddScoped<IAiToolGapService, AiToolGapService>();
             services.AddScoped<IAiChatService, AiChatService>();
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();
+            services.AddScoped<INvidiaService, NvidiaService>();
             services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));
 
             // AI chat yük yönetimi: eşzamanlılık limiti, konfigürasyon önbelleği ve LLM bağlantı havuzu
             services.Configure<AiChatProcessingOptions>(configuration.GetSection(AiChatProcessingOptions.SectionName));
             services.AddSingleton<IAiChatConcurrencyLimiter, AiChatConcurrencyLimiter>();
+            services.AddSingleton<ILlmHttpTransport, LlmHttpTransport>();
             services.AddScoped<IAiChatContextService, AiChatContextService>();
-            services.AddHttpClient(OpenAiClientService.LlmHttpClientName)
+            services.AddHttpClient(LlmHttpTransport.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
                 {
                     PooledConnectionLifetime = TimeSpan.FromMinutes(5),
                     PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
                     EnableMultipleHttp2Connections = true
                 });
-            services.Configure<LlmPlannerOptions>(configuration.GetSection("LlmPlanner"));
-            services.Configure<NebimPlannerTrainingOptions>(configuration.GetSection("NebimPlannerTraining"));
-            services.AddScoped<OpenAiPlannerClient>();
-            services.AddScoped<SqlCoderPlannerClient>();
-            services.AddScoped<ILlmPlannerClient, LlmPlannerClient>();
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
             services.AddScoped<IAiChatValidationService, Persistance.Concretes.Services.Ai.AiChatServices.Validators.AiChatValidationService>();
             services.AddSingleton<IAiChatQueueService, AiChatQueueService>();
@@ -136,13 +138,9 @@ namespace Persistance
             services.Configure<AiRequestLogFineTuneOptions>(configuration.GetSection("AiRequestLogFineTune"));
 
             // Nebim ERP
-            services.AddScoped<Application.Repositories.IRepository<Domain.Entities.CompanyNebimConnection>, Persistance.Concretes.Repositories.Repository<Domain.Entities.CompanyNebimConnection>>();
             services.AddScoped<Application.Services.Nebim.INebimConnectionResolver, NebimConnectionResolver>();
             services.AddScoped<Application.Services.Nebim.INebimIntegratorService, NebimIntegratorService>();
             services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
-            services.AddScoped<INebimMissingToolRequestRepository, NebimMissingToolRequestRepository>();
-            services.AddScoped<INebimCustomQueryExecutionLogRepository, NebimCustomQueryExecutionLogRepository>();
-            services.AddScoped<Application.Services.Nebim.INebimCustomQueryService, NebimCustomQueryService>();
             services.AddScoped<INebimQueryCategoryRepository, NebimQueryCategoryRepository>();
             services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
             services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
@@ -151,8 +149,6 @@ namespace Persistance
             services.AddScoped<Application.Services.Nebim.INebimReadModelService, NebimReadModelService>();
             services.AddScoped<Application.Services.Nebim.INebimToolRouter, NebimToolRouter>();
             services.AddScoped<Application.Services.Nebim.INebimQueryCatalogService, NebimQueryCatalogService>();
-            services.AddScoped<Application.Services.Nebim.INebimPlannerTrainingService, NebimPlannerTrainingService>();
-            services.AddSingleton<Application.Services.Nebim.INebimPlannerExampleStore, NebimPlannerExampleStore>();
 
             services.AddScoped<IPromptRepository, PromptRepository>();
             services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();

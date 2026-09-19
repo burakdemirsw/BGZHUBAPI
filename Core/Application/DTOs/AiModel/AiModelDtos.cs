@@ -8,11 +8,7 @@ public record AiModelResponse(
     int PriorityOrder,
     string Name,
     string ModelCode,
-    int? InputTokenLimit,
-    int? OutputTokenLimit,
     int? ContextWindow,
-    decimal? InputPrice,
-    decimal? OutputPrice,
     bool IsBlocked,
     DateTime CreatedDate,
     DateTime UpdatedDate);
@@ -22,20 +18,12 @@ public record CreateAiModelRequest(
     int PriorityOrder,
     string Name,
     string ModelCode,
-    int? InputTokenLimit,
-    int? OutputTokenLimit,
-    int? ContextWindow,
-    decimal? InputPrice,
-    decimal? OutputPrice);
+    int? ContextWindow);
 
 public record UpdateAiModelRequest(
     Guid AiProviderId,
     int PriorityOrder,
     string Name,
     string ModelCode,
-    int? InputTokenLimit,
-    int? OutputTokenLimit,
     int? ContextWindow,
-    decimal? InputPrice,
-    decimal? OutputPrice,
     bool IsBlocked);

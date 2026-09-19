@@ -91,11 +91,7 @@ namespace Persistance.Concretes.Services
                 PriorityOrder = request.PriorityOrder,
                 Name = request.Name,
                 ModelCode = request.ModelCode,
-                InputTokenLimit = request.InputTokenLimit,
-                OutputTokenLimit = request.OutputTokenLimit,
                 ContextWindow = request.ContextWindow,
-                InputPrice = request.InputPrice,
-                OutputPrice = request.OutputPrice,
                 IsBlocked = false,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -117,11 +113,7 @@ namespace Persistance.Concretes.Services
             model.PriorityOrder = request.PriorityOrder;
             model.Name = request.Name;
             model.ModelCode = request.ModelCode;
-            model.InputTokenLimit = request.InputTokenLimit;
-            model.OutputTokenLimit = request.OutputTokenLimit;
             model.ContextWindow = request.ContextWindow;
-            model.InputPrice = request.InputPrice;
-            model.OutputPrice = request.OutputPrice;
             model.IsBlocked = request.IsBlocked;
             model.UpdatedDate = DateTime.Now;
 
@@ -147,11 +139,7 @@ namespace Persistance.Concretes.Services
                 model.PriorityOrder,
                 model.Name,
                 model.ModelCode,
-                model.InputTokenLimit,
-                model.OutputTokenLimit,
                 model.ContextWindow,
-                model.InputPrice,
-                model.OutputPrice,
                 model.IsBlocked,
                 model.CreatedDate,
                 model.UpdatedDate

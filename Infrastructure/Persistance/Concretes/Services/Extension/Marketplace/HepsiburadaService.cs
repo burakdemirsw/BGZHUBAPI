@@ -661,13 +661,18 @@ public class HepsiburadaService : IHepsiburadaService
 
         // Birden fazla durum virgülle ayrılmış tek metin olarak gelir; LLM'in dizi yerine düz metin göndermesi de böylece sorun çıkarmaz.
         var statuses = new List<int>();
-        foreach (var rawStatus in (query.Status ?? string.Empty).Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var statusStr = query.Status;
+        if (!string.IsNullOrWhiteSpace(statusStr))
         {
-            if (!TryResolveEnumValue<HepsiburadaQuestionStatus>(rawStatus, out var status) || status is null)
-                return ([], null, $"status geçersiz: '{rawStatus}'. Geçerli değerler: {string.Join(", ", Enum.GetNames<HepsiburadaQuestionStatus>())} veya 1-4 arası sayısal karşılığı.");
+            var splitStatuses = statusStr.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var rawStatus in splitStatuses)
+            {
+                if (!TryResolveEnumValue<HepsiburadaQuestionStatus>(rawStatus, out var status) || status is null)
+                    return ([], null, $"status geçersiz: '{rawStatus}'. Geçerli değerler: {string.Join(", ", Enum.GetNames<HepsiburadaQuestionStatus>())} veya 1-4 arası sayısal karşılığı.");
 
-            if (!statuses.Contains(status.Value))
-                statuses.Add(status.Value);
+                if (!statuses.Contains(status.Value))
+                    statuses.Add(status.Value);
+            }
         }
 
         return (statuses, sortBy, null);

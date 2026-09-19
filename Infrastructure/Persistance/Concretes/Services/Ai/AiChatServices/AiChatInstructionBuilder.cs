@@ -1,15 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
-using Application.Services.Nebim;
 using Domain.Entities;
 
 namespace Persistance.Concretes.Services.Ai.AiChatServices;
 
 /// <summary>
-/// Sistem yönergelerini (prompt + dinamik guidance) üretir ve
-/// "eksik tool" tespiti için mesaj sınıflandırması yapar.
+/// Sistem yönergelerini (prompt + dinamik guidance) üretir.
 /// </summary>
 internal static class AiChatInstructionBuilder
 {
@@ -39,19 +36,6 @@ internal static class AiChatInstructionBuilder
     ];
 
     private static readonly HashSet<string> GuidanceProps = new(Guidances.Select(x => x.Prop), StringComparer.OrdinalIgnoreCase);
-
-    private static readonly HashSet<string> GreetingTokens =
-    [
-        "merhaba", "selam", "günaydın", "gunaydin", "iyi", "aksamlar", "teşekkürler", "tesekkurler", "tamam"
-    ];
-
-    private static readonly HashSet<string> DataRequestKeywords =
-    [
-        "ara", "bak", "bakiye", "belge", "bul", "cari", "durum", "fatura", "getir", "göster", "goster",
-        "hareket", "hesap", "irsaliye", "kaç", "kac", "liste", "listele", "müşteri", "musteri", "ödeme",
-        "odeme", "rapor", "satış", "satis", "sevkiyat", "sipariş", "siparis", "sorgu", "stok", "tahsilat",
-        "ürün", "urun"
-    ];
 
     /// <summary>
     /// Bilgi tabanı kaydının prompt metni yerine dinamik yönerge olarak kullanılıp kullanılmayacağını belirtir.
@@ -96,50 +80,6 @@ internal static class AiChatInstructionBuilder
         }
 
         return string.Join("\n\n", sections);
-    }
-
-    /// <summary>
-    /// Tool eşleşmesi yokken mesajın veri talebi olma ihtimalini değerlendirir; eksik tool kaydı için kullanılır.
-    /// </summary>
-    internal static bool ShouldSaveMissingToolRequest(string message, NebimToolSelectionResponse toolSelection)
-        => !toolSelection.HasToolMatch && IsPotentialNebimDataRequest(message);
-
-    internal static string? SerializeList(List<string> values)
-        => values.Count == 0 ? null : JsonSerializer.Serialize(values);
-
-    private static bool IsPotentialNebimDataRequest(string message)
-    {
-        var tokens = NormalizeText(message)
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToList();
-
-        if (tokens.Count == 0)
-            return false;
-
-        if (tokens.Count <= 3 && tokens.All(GreetingTokens.Contains))
-            return false;
-
-        if (message.Contains('?') && tokens.Count >= 3)
-            return true;
-
-        if (tokens.Any(token => token.Any(char.IsDigit)))
-            return true;
-
-        return tokens.Any(DataRequestKeywords.Contains);
-    }
-
-    private static string NormalizeText(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        var chars = value
-            .Trim()
-            .ToLowerInvariant()
-            .Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ')
-            .ToArray();
-
-        return new string(chars);
     }
 
     private sealed record GuidanceDefinition(string Prop, string DefaultText, bool AppliesOnlyWhenToolMissing = false);

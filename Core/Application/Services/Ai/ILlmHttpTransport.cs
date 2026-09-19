@@ -1,0 +1,33 @@
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Application.Services;
+
+/// <summary>
+/// LLM sağlayıcılarına (OpenAI, Ollama, NVIDIA) ortak HTTP taşıma katmanı.
+/// Global LLM eşzamanlılık slotu ve 429/5xx tekrar deneme politikası tek yerde uygulanır.
+/// </summary>
+public interface ILlmHttpTransport
+{
+    /// <summary>
+    /// İsteği gönderir; json null ise gövdesiz (GET) istek atılır. apiKey verilirse Bearer olarak eklenir.
+    /// Hata durumunda exception fırlatmaz, durum kodu ve gövdeyi döner.
+    /// </summary>
+    Task<LlmHttpResult> SendAsync(
+        HttpMethod method,
+        string url,
+        string? json,
+        string? apiKey,
+        int timeoutSeconds,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// LLM HTTP çağrısının ham sonucu.
+/// </summary>
+public readonly record struct LlmHttpResult(HttpStatusCode StatusCode, string Body, long DurationMs)
+{
+    public bool IsSuccess => (int)StatusCode is >= 200 and < 300;
+}

@@ -37,8 +37,12 @@ namespace Persistance.Context
         public DbSet<AiMessage> AiMessages { get; set; }
         public DbSet<AiModel> AiModels { get; set; }
         public DbSet<AiProvider> AiProviders { get; set; }
-        public DbSet<AiSetting> AiSettings { get; set; }
+        public DbSet<AiProviderSettingDefinition> AiProviderSettingDefinitions { get; set; }
         public DbSet<AiProviderSetting> AiProviderSettings { get; set; }
+        public DbSet<AiModelSettingDefinition> AiModelSettingDefinitions { get; set; }
+        public DbSet<AiModelSetting> AiModelSettings { get; set; }
+        public DbSet<AiToolGapReason> AiToolGapReasons { get; set; }
+        public DbSet<AiToolGap> AiToolGaps { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<ConversationType> ConversationTypes { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
@@ -54,9 +58,6 @@ namespace Persistance.Context
         // Company
         public DbSet<Company> Companies { get; set; }
         public DbSet<CompanySetting> CompanySettings { get; set; }
-        public DbSet<CompanyNebimConnection> CompanyNebimConnections { get; set; }
-        public DbSet<NebimMissingToolRequest> NebimMissingToolRequests { get; set; }
-        public DbSet<NebimCustomQueryExecutionLog> NebimCustomQueryExecutionLogs { get; set; }
         public DbSet<NebimQuery> NebimQueries { get; set; }
         public DbSet<NebimQueryCategory> NebimQueryCategories { get; set; }
         public DbSet<NebimQueryCategoryMap> NebimQueryCategoryMaps { get; set; }
@@ -177,7 +178,6 @@ namespace Persistance.Context
             modelBuilder.Entity<AiMessage>().ToTable("AiMessages");
             modelBuilder.Entity<AiModel>().ToTable("AiModels");
             modelBuilder.Entity<AiProvider>().ToTable("AiProviders");
-            modelBuilder.Entity<AiSetting>().ToTable("AiSettings");
             modelBuilder.Entity<AiProviderSetting>().ToTable("AiProviderSettings");
 
             // Customer configuration
@@ -562,11 +562,7 @@ namespace Persistance.Context
                 entity.Property(m => m.PriorityOrder).IsRequired().HasDefaultValue(0);
                 entity.Property(m => m.Name).IsRequired().HasMaxLength(100);
                 entity.Property(m => m.ModelCode).IsRequired().HasMaxLength(64);
-                entity.Property(m => m.InputTokenLimit);
-                entity.Property(m => m.OutputTokenLimit);
                 entity.Property(m => m.ContextWindow);
-                entity.Property(m => m.InputPrice).HasPrecision(10, 6);
-                entity.Property(m => m.OutputPrice).HasPrecision(10, 6);
                 entity.Property(m => m.IsBlocked).IsRequired();
                 entity.Property(m => m.CreatedDate).IsRequired();
                 entity.Property(m => m.UpdatedDate).IsRequired();
@@ -594,49 +590,112 @@ namespace Persistance.Context
                 entity.Property(p => p.UpdatedDate).IsRequired();
             });
 
-            // AiSetting configuration
-            modelBuilder.Entity<AiSetting>(entity =>
+            // Ayar tanımları sahiplerinden (sağlayıcı/model) cascade silinir; değerler tanımdan cascade silinir.
+            // Değerlerin sahip FK'sı NoAction'dır: aynı tabloya ikinci cascade yolu SQL Server'da açılamaz.
+            modelBuilder.Entity<AiProviderSettingDefinition>(entity =>
             {
-                entity.ToTable("AiSettings");
-                entity.HasKey(s => s.Id);
+                entity.ToTable("AiProviderSettingDefinitions");
+                entity.HasKey(d => d.Id);
 
-                entity.Property(s => s.AiModelId);
-                entity.Property(s => s.SettingDescription).IsRequired().HasMaxLength(500);
-                entity.Property(s => s.Definition).HasMaxLength(int.MaxValue);
-                entity.Property(s => s.Value).HasMaxLength(50);
-                entity.Property(s => s.IsBlocked).IsRequired();
-                entity.Property(s => s.CreatedDate).IsRequired();
-                entity.Property(s => s.UpdatedDate).IsRequired();
+                entity.Property(d => d.AiProviderId).IsRequired();
+                entity.Property(d => d.Key).IsRequired().HasMaxLength(120);
+                entity.Property(d => d.DisplayName).IsRequired().HasMaxLength(150);
+                entity.Property(d => d.InputType).IsRequired().HasMaxLength(40);
+                entity.Property(d => d.IsRequired).IsRequired().HasDefaultValue(false);
+                entity.Property(d => d.Placeholder).HasMaxLength(300);
+                entity.Property(d => d.DefaultValue).HasMaxLength(1000);
+                entity.Property(d => d.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(d => d.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(d => d.CreatedDate).IsRequired();
+                entity.Property(d => d.UpdatedDate).IsRequired();
 
-                entity.HasIndex(s => s.AiModelId)
-                    .HasDatabaseName("IX_AiSettings_AiModelId");
+                entity.HasOne(d => d.AiProvider)
+                    .WithMany(p => p.AiProviderSettingDefinitions)
+                    .HasForeignKey(d => d.AiProviderId)
+                    .OnDelete(DeleteBehavior.Cascade);
 
-                entity.HasOne(s => s.AiModel)
-                    .WithMany(m => m.AiSettings)
-                    .HasForeignKey(s => s.AiModelId)
-                    .OnDelete(DeleteBehavior.SetNull);
+                entity.HasIndex(d => new { d.AiProviderId, d.Key })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_AiProviderSettingDefinitions_AiProviderId_Key");
             });
 
-            // AiProviderSetting configuration
             modelBuilder.Entity<AiProviderSetting>(entity =>
             {
                 entity.ToTable("AiProviderSettings");
-                entity.HasKey(ps => ps.Id);
+                entity.HasKey(s => s.Id);
 
-                entity.Property(ps => ps.AiProviderId).IsRequired();
-                entity.Property(ps => ps.SettingId).IsRequired();
-                entity.Property(ps => ps.CreatedDate).IsRequired();
-                entity.Property(ps => ps.UpdatedDate).IsRequired();
+                entity.Property(s => s.AiProviderId).IsRequired();
+                entity.Property(s => s.AiProviderSettingDefinitionId).IsRequired();
+                entity.Property(s => s.Value).IsRequired().HasMaxLength(4000);
+                entity.Property(s => s.CreatedDate).IsRequired();
+                entity.Property(s => s.UpdatedDate).IsRequired();
 
-                entity.HasOne(ps => ps.AiProvider)
+                entity.HasOne(s => s.AiProvider)
                     .WithMany(p => p.AiProviderSettings)
-                    .HasForeignKey(ps => ps.AiProviderId)
-                    .OnDelete(DeleteBehavior.Restrict);
+                    .HasForeignKey(s => s.AiProviderId)
+                    .OnDelete(DeleteBehavior.NoAction);
 
-                entity.HasOne(ps => ps.AiSetting)
-                    .WithMany(s => s.AiProviderSettings)
-                    .HasForeignKey(ps => ps.SettingId)
-                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(s => s.AiProviderSettingDefinition)
+                    .WithMany(d => d.AiProviderSettings)
+                    .HasForeignKey(s => s.AiProviderSettingDefinitionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(s => new { s.AiProviderId, s.AiProviderSettingDefinitionId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_AiProviderSettings_AiProviderId_DefinitionId");
+            });
+
+            modelBuilder.Entity<AiModelSettingDefinition>(entity =>
+            {
+                entity.ToTable("AiModelSettingDefinitions");
+                entity.HasKey(d => d.Id);
+
+                entity.Property(d => d.AiModelId).IsRequired();
+                entity.Property(d => d.Key).IsRequired().HasMaxLength(120);
+                entity.Property(d => d.DisplayName).IsRequired().HasMaxLength(150);
+                entity.Property(d => d.InputType).IsRequired().HasMaxLength(40);
+                entity.Property(d => d.IsRequired).IsRequired().HasDefaultValue(false);
+                entity.Property(d => d.Placeholder).HasMaxLength(300);
+                entity.Property(d => d.DefaultValue).HasMaxLength(1000);
+                entity.Property(d => d.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(d => d.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(d => d.CreatedDate).IsRequired();
+                entity.Property(d => d.UpdatedDate).IsRequired();
+
+                entity.HasOne(d => d.AiModel)
+                    .WithMany(m => m.AiModelSettingDefinitions)
+                    .HasForeignKey(d => d.AiModelId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(d => new { d.AiModelId, d.Key })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_AiModelSettingDefinitions_AiModelId_Key");
+            });
+
+            modelBuilder.Entity<AiModelSetting>(entity =>
+            {
+                entity.ToTable("AiModelSettings");
+                entity.HasKey(s => s.Id);
+
+                entity.Property(s => s.AiModelId).IsRequired();
+                entity.Property(s => s.AiModelSettingDefinitionId).IsRequired();
+                entity.Property(s => s.Value).IsRequired().HasMaxLength(4000);
+                entity.Property(s => s.CreatedDate).IsRequired();
+                entity.Property(s => s.UpdatedDate).IsRequired();
+
+                entity.HasOne(s => s.AiModel)
+                    .WithMany(m => m.AiModelSettings)
+                    .HasForeignKey(s => s.AiModelId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                entity.HasOne(s => s.AiModelSettingDefinition)
+                    .WithMany(d => d.AiModelSettings)
+                    .HasForeignKey(s => s.AiModelSettingDefinitionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(s => new { s.AiModelId, s.AiModelSettingDefinitionId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_AiModelSettings_AiModelId_DefinitionId");
             });
 
             // AiMessage configuration
@@ -1300,94 +1359,69 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_ConversationToolCalls_MessageExtensionId_CreatedDate");
             });
 
-            // ==============================================================================
-            // COMPANY NEBIM CONNECTION CONFIGURATION
-            // ==============================================================================
-
-            modelBuilder.Entity<CompanyNebimConnection>(entity =>
+            modelBuilder.Entity<AiToolGapReason>(entity =>
             {
-                entity.ToTable("CompanyNebimConnections");
+                entity.ToTable("AiToolGapReasons");
                 entity.HasKey(e => e.Id);
 
-                entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.ConnectionString).IsRequired().HasMaxLength(1024);
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
                 entity.Property(e => e.Description).HasMaxLength(500);
                 entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
-                entity.HasOne(e => e.Company)
-                    .WithMany()
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasIndex(e => new { e.CompanyId, e.IsActive })
-                    .HasDatabaseName("idx_CompanyNebimConnections_CompanyId_IsActive");
+                entity.HasIndex(e => e.Code)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_AiToolGapReasons_Code");
             });
 
-            modelBuilder.Entity<NebimMissingToolRequest>(entity =>
+            modelBuilder.Entity<AiToolGap>(entity =>
             {
-                entity.ToTable("NebimMissingToolRequests");
+                entity.ToTable("AiToolGaps");
                 entity.HasKey(e => e.Id);
 
+                entity.Property(e => e.AiToolGapReasonId).IsRequired();
                 entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ExtensionId);
                 entity.Property(e => e.ConversationId).IsRequired();
                 entity.Property(e => e.UserMessageId).IsRequired();
                 entity.Property(e => e.UserId);
                 entity.Property(e => e.AssistantId);
                 entity.Property(e => e.RequestText).IsRequired().HasMaxLength(4000);
-                entity.Property(e => e.MatchedCategoryNamesJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.CandidateToolNamesJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.ReasonCode).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ToolName).HasMaxLength(100);
+                entity.Property(e => e.ToolArgumentsJson).HasMaxLength(int.MaxValue);
+                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
+                entity.Property(e => e.ContextJson).HasMaxLength(int.MaxValue);
                 entity.Property(e => e.IsResolved).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.ResolvedDate);
+                entity.Property(e => e.ResolutionNote).HasMaxLength(2000);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
-                entity.HasIndex(e => e.CompanyId)
-                    .HasDatabaseName("IX_NebimMissingToolRequests_CompanyId");
+                entity.HasOne(e => e.AiToolGapReason)
+                    .WithMany(r => r.AiToolGaps)
+                    .HasForeignKey(e => e.AiToolGapReasonId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Extension tanımı silinse de kayıt denetim izi olarak kalır.
+                entity.HasOne(e => e.Extension)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasIndex(e => new { e.CompanyId, e.IsResolved, e.CreatedDate })
+                    .HasDatabaseName("IX_AiToolGaps_CompanyId_IsResolved_CreatedDate");
+
+                entity.HasIndex(e => e.AiToolGapReasonId)
+                    .HasDatabaseName("IX_AiToolGaps_AiToolGapReasonId");
 
                 entity.HasIndex(e => e.ConversationId)
-                    .HasDatabaseName("IX_NebimMissingToolRequests_ConversationId");
+                    .HasDatabaseName("IX_AiToolGaps_ConversationId");
 
                 entity.HasIndex(e => e.UserMessageId)
-                    .IsUnique()
-                    .HasDatabaseName("UX_NebimMissingToolRequests_UserMessageId");
-
-                entity.HasIndex(e => new { e.IsResolved, e.CreatedDate })
-                    .HasDatabaseName("IX_NebimMissingToolRequests_IsResolved_CreatedDate");
-            });
-
-            modelBuilder.Entity<NebimCustomQueryExecutionLog>(entity =>
-            {
-                entity.ToTable("NebimCustomQueryExecutionLogs");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.ConversationId).IsRequired();
-                entity.Property(e => e.UserId);
-                entity.Property(e => e.AssistantId);
-                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.RouteType).IsRequired().HasMaxLength(30);
-                entity.Property(e => e.RequestText).IsRequired().HasMaxLength(4000);
-                entity.Property(e => e.TableName).HasMaxLength(256);
-                entity.Property(e => e.PlanJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.SqlQuery).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.ResponseJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.DurationMs);
-                entity.Property(e => e.RowCount);
-                entity.Property(e => e.IsSuccess).IsRequired();
-                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasIndex(e => e.CompanyId)
-                    .HasDatabaseName("IX_NebimCustomQueryExecutionLogs_CompanyId");
-
-                entity.HasIndex(e => e.ConversationId)
-                    .HasDatabaseName("IX_NebimCustomQueryExecutionLogs_ConversationId");
-
-                entity.HasIndex(e => new { e.IsSuccess, e.CreatedDate })
-                    .HasDatabaseName("IX_NebimCustomQueryExecutionLogs_IsSuccess_CreatedDate");
+                    .HasDatabaseName("IX_AiToolGaps_UserMessageId");
             });
 
             modelBuilder.Entity<NebimQuery>(entity =>

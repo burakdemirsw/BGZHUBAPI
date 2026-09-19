@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Ai;
+using Application.DTOs.AiToolGap;
 using Application.DTOs.Message;
 using Application.DTOs.Nebim;
 using Application.Repositories;
@@ -41,7 +42,7 @@ public class AiChatService : IAiChatService
     private readonly IConversationRepository _conversationRepository;
     private readonly INebimToolRouter _nebimToolRouter;
     private readonly IMarketplaceToolRouter _marketplaceToolRouter;
-    private readonly INebimMissingToolRequestRepository _nebimMissingToolRequestRepository;
+    private readonly IAiToolGapService _aiToolGapService;
     private readonly IAiChatContextService _contextService;
     private readonly IAiChatConcurrencyLimiter _concurrencyLimiter;
     private readonly IAiChatQueueService _queueService;
@@ -55,7 +56,7 @@ public class AiChatService : IAiChatService
         IConversationRepository conversationRepository,
         INebimToolRouter nebimToolRouter,
         IMarketplaceToolRouter marketplaceToolRouter,
-        INebimMissingToolRequestRepository nebimMissingToolRequestRepository,
+        IAiToolGapService aiToolGapService,
         IAiChatContextService contextService,
         IAiChatConcurrencyLimiter concurrencyLimiter,
         IAiChatQueueService queueService,
@@ -68,7 +69,7 @@ public class AiChatService : IAiChatService
         _conversationRepository = conversationRepository;
         _nebimToolRouter = nebimToolRouter;
         _marketplaceToolRouter = marketplaceToolRouter;
-        _nebimMissingToolRequestRepository = nebimMissingToolRequestRepository;
+        _aiToolGapService = aiToolGapService;
         _contextService = contextService;
         _concurrencyLimiter = concurrencyLimiter;
         _queueService = queueService;
@@ -170,7 +171,7 @@ public class AiChatService : IAiChatService
 
         var assistant = await _contextService.GetAssistantAsync(request.CompanyId, request.AssistantId, cancellationToken)
             ?? throw new InvalidOperationException("No active AI assistant found for the company.");
-        var orderedModelCodes = await _contextService.GetOrderedModelCodesAsync(assistant.AiProviderId, cancellationToken);
+        var orderedModelCodes = await _contextService.GetOrderedModelCodesAsync(assistant.AiProviderId, assistant.AiModelId, cancellationToken);
 
         var userMessageId = request.UserMessageId
             ?? (await CreateUserMessageAsync(request with { Message = effectiveMessage })).Id;
@@ -185,15 +186,16 @@ public class AiChatService : IAiChatService
 
         var marketplaceTools = isNebim ? [] : ResolveMarketplaceTools(extension);
 
-        if (isNebim && AiChatInstructionBuilder.ShouldSaveMissingToolRequest(effectiveMessage, toolSelection))
-            await SaveMissingToolRequestAsync(request, effectiveMessage, assistant.Id, userMessageId, toolSelection);
+        var gapScope = new ToolGapScope(request.CompanyId, extension.ExtensionId, request.ConversationId, userMessageId, request.UserId, assistant.Id, effectiveMessage);
+        if (AiToolGapDetector.DetectSelectionGap(effectiveMessage, isNebim, toolSelection, marketplaceTools.Count) is { } selectionGap)
+            await RecordToolGapAsync(gapScope, selectionGap.Reason, cancellationToken, contextJson: selectionGap.ContextJson);
 
         var instructions = AiChatInstructionBuilder.BuildInstructions(baseInstructions, toolSelection.HasToolMatch, knowledge.GuidanceMap);
         var toolDefinitions = BuildToolDefinitions(toolSelection, marketplaceTools);
         var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, assistant.Id);
 
         var outcome = await RunToolLoopAsync(
-            request, assistant.Id, extension.Code, instructions, input, toolDefinitions, logContext, orderedModelCodes, cancellationToken);
+            request, assistant, extension.Code, gapScope, instructions, input, toolDefinitions, logContext, orderedModelCodes, cancellationToken);
 
         if (outcome.Failure is not null)
         {
@@ -256,8 +258,9 @@ public class AiChatService : IAiChatService
     /// </summary>
     private async Task<ToolLoopOutcome> RunToolLoopAsync(
         AiChatRequest request,
-        Guid assistantId,
+        AiChatAssistantInfo assistant,
         string extensionCode,
+        ToolGapScope gapScope,
         string instructions,
         List<OpenAiInputItem> input,
         List<OpenAiTool>? toolDefinitions,
@@ -266,7 +269,10 @@ public class AiChatService : IAiChatService
         CancellationToken cancellationToken)
     {
         var outcome = new ToolLoopOutcome();
-        var currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, cancellationToken);
+        var offeredToolNames = (toolDefinitions ?? [])
+            .Select(tool => tool.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, assistant.AiProviderId, cancellationToken);
         outcome.FirstModel = currentResult.Model;
 
         if (!currentResult.Success)
@@ -280,6 +286,8 @@ public class AiChatService : IAiChatService
             if (++executionRound > MaxToolExecutionRounds)
             {
                 _logger.LogWarning("AI tool execution round limit reached for conversation {ConversationId}", request.ConversationId);
+                await RecordToolGapAsync(gapScope, AiToolGapReasonCode.ToolRoundLimitReached, cancellationToken,
+                    contextJson: AiToolGapDetector.BuildRoundLimitContext(MaxToolExecutionRounds, outcome.ToolExecutions.Select(e => e.ToolName)));
                 return outcome.Fail("AI tool execution round limit reached.", currentResult.Model);
             }
 
@@ -291,7 +299,7 @@ public class AiChatService : IAiChatService
                 var toolArguments = toolCall.Function?.Arguments;
 
                 outcome.PendingAiMessages.Add(BuildAiMessageRequest(
-                    request.ConversationId, assistantId, nameof(AiMessageSource.function_call),
+                    request.ConversationId, assistant.Id, nameof(AiMessageSource.function_call),
                     toolName: toolName, toolArgs: toolArguments, responseId: outcome.ResponseId));
 
                 input.Add(new OpenAiInputItem
@@ -302,12 +310,15 @@ public class AiChatService : IAiChatService
                     Arguments = toolArguments
                 });
 
-                var toolExecution = await HandleToolCallAsync(toolCall, request, outcome.ToolExecutions, extensionCode, cancellationToken);
+                var toolExecution = await HandleToolCallAsync(toolCall, request, outcome.ToolExecutions, extensionCode, offeredToolNames, cancellationToken);
                 outcome.ToolExecutions.Add(toolExecution);
+
+                if (AiToolGapDetector.DetectExecutionGap(toolExecution) is { } executionGap)
+                    await RecordToolGapAsync(gapScope, executionGap, cancellationToken, toolName, toolArguments, toolExecution.Error);
                 var toolResult = AiToolResultPreviewBuilder.Build(toolExecution);
 
                 outcome.PendingAiMessages.Add(BuildAiMessageRequest(
-                    request.ConversationId, assistantId, nameof(AiMessageSource.function_call_output),
+                    request.ConversationId, assistant.Id, nameof(AiMessageSource.function_call_output),
                     messageText: toolResult, toolName: toolName));
 
                 input.Add(new OpenAiInputItem
@@ -318,7 +329,7 @@ public class AiChatService : IAiChatService
                 });
             }
 
-            currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, cancellationToken);
+            currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, assistant.AiProviderId, cancellationToken);
             if (!currentResult.Success)
                 return outcome.Fail(currentResult);
 
@@ -333,11 +344,21 @@ public class AiChatService : IAiChatService
         AiChatRequest request,
         IReadOnlyList<NebimToolExecutionResponse> previousExecutions,
         string activeExtensionCode,
+        IReadOnlySet<string> offeredToolNames,
         CancellationToken cancellationToken)
     {
         var functionName = toolCall.Function?.Name;
         if (string.IsNullOrWhiteSpace(functionName))
             return new NebimToolExecutionResponse(false, string.Empty, string.Empty, string.Empty, "{}", null, null, "Tool name is required.");
+
+        // Yalnızca bu turda modele sunulan tool'lar çalıştırılır. Eski prompt'lardan kalma ya da uydurulmuş bir ad
+        // turu düşürmez; modele hata olarak döner, model kullanıcıya düzgün yanıt verir ve durum AiToolGaps'e kaydedilir.
+        if (!offeredToolNames.Contains(functionName))
+        {
+            _logger.LogWarning("Model bu turda sunulmayan bir tool çağırdı. Tool={ToolName}, ConversationId={ConversationId}", functionName, request.ConversationId);
+            return new NebimToolExecutionResponse(false, functionName, functionName, string.Empty, "{}", null, null,
+                $"Tool '{functionName}' is not available. Use only the provided tools; if none fits, tell the user this request is not supported yet.");
+        }
 
         var resolvedArguments = AiToolArgumentResolver.Resolve(toolCall.Function!.Arguments, previousExecutions, _logger);
 
@@ -483,27 +504,31 @@ public class AiChatService : IAiChatService
         return [];
     }
 
-    private async Task SaveMissingToolRequestAsync(AiChatRequest request, string message, Guid assistantId, Guid userMessageId, NebimToolSelectionResponse toolSelection)
+    /// <summary>
+    /// Tool yetersizlik kaydı açar; kayıt servisi hata fırlatmaz, sohbet akışı etkilenmez.
+    /// </summary>
+    private Task RecordToolGapAsync(
+        ToolGapScope scope,
+        AiToolGapReasonCode reason,
+        CancellationToken cancellationToken,
+        string? toolName = null,
+        string? toolArgumentsJson = null,
+        string? errorMessage = null,
+        string? contextJson = null)
     {
-        var now = DateTime.Now;
-        await _nebimMissingToolRequestRepository.AddAsync(new NebimMissingToolRequest
-        {
-            Id = Guid.NewGuid(),
-            CompanyId = request.CompanyId,
-            ConversationId = request.ConversationId,
-            UserMessageId = userMessageId,
-            UserId = request.UserId,
-            AssistantId = assistantId,
-            RequestText = message.Trim(),
-            MatchedCategoryNamesJson = AiChatInstructionBuilder.SerializeList(toolSelection.MatchedCategoryNames),
-            CandidateToolNamesJson = AiChatInstructionBuilder.SerializeList(toolSelection.CandidateToolNames),
-            ReasonCode = toolSelection.HasCategoryMatch ? "NoMatchingToolInMatchedCategories" : "NoMatchingCategory",
-            IsResolved = false,
-            CreatedDate = now,
-            UpdatedDate = now
-        });
-
-        await _nebimMissingToolRequestRepository.SaveChangesAsync();
+        return _aiToolGapService.RecordAsync(new RecordAiToolGapRequest(
+            reason,
+            scope.CompanyId,
+            scope.ExtensionId,
+            scope.ConversationId,
+            scope.UserMessageId,
+            scope.UserId,
+            scope.AssistantId,
+            scope.RequestText,
+            toolName,
+            toolArgumentsJson,
+            errorMessage,
+            contextJson), cancellationToken);
     }
 
     private static string BuildInfrastructureErrorMessage(Exception ex)
@@ -521,6 +546,18 @@ public class AiChatService : IAiChatService
     // ══════════════════════════════════════════════════════════════════════════════
 
     private sealed record UserTurn(string Message, string? File, string? FileType, List<ChatHistoryItem> History);
+
+    /// <summary>
+    /// Bu turda açılacak tool yetersizlik kayıtlarının ortak alanları.
+    /// </summary>
+    private sealed record ToolGapScope(
+        Guid CompanyId,
+        Guid ExtensionId,
+        Guid ConversationId,
+        Guid UserMessageId,
+        Guid? UserId,
+        Guid AssistantId,
+        string RequestText);
 
     /// <summary>
     /// Birden fazla LLM çağrısının token/maliyet toplamı.

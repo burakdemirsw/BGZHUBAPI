@@ -1,5 +1,4 @@
 using Application.DTOs.AiProviderSetting;
-using Application.DTOs.Common;
 using Application.Services;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -19,13 +18,68 @@ public class AiProviderSettingsController : ControllerBase
         _aiProviderSettingService = aiProviderSettingService;
     }
 
-    [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiProviderSettingResponse>>>> GetPaged([FromBody] PaginationRequest request, CancellationToken cancellationToken)
+    // ══════════════════════════════════════
+    //  SETTING DEFINITIONS
+    // ══════════════════════════════════════
+
+    /// <summary>
+    /// Sağlayıcının ayar tanımlarını (api_key, api_url...) listeler.
+    /// </summary>
+    [HttpGet("definitions/by-provider/{aiProviderId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<AiProviderSettingDefinitionResponse>>>> GetDefinitionsByProviderIdAsync(Guid aiProviderId, CancellationToken cancellationToken)
     {
-        var data = await _aiProviderSettingService.GetPagedAsync(request);
-        return Ok(ApiResponse<PagedResult<AiProviderSettingResponse>>.Success(data));
+        var data = await _aiProviderSettingService.GetDefinitionsAsync(aiProviderId);
+        return Ok(ApiResponse<List<AiProviderSettingDefinitionResponse>>.Success(data));
     }
 
+    /// <summary>
+    /// Sağlayıcıya ayar tanımı ekler.
+    /// </summary>
+    [HttpPost("definitions")]
+    public async Task<ActionResult<ApiResponse<AiProviderSettingDefinitionResponse>>> CreateDefinitionAsync([FromBody] CreateAiProviderSettingDefinitionRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _aiProviderSettingService.CreateDefinitionAsync(request);
+        var response = ApiResponse<AiProviderSettingDefinitionResponse>.Created(data);
+        return CreatedAtAction("GetDefinitionsByProviderId", new { aiProviderId = data.AiProviderId }, response);
+    }
+
+    /// <summary>
+    /// Ayar tanımını günceller.
+    /// </summary>
+    [HttpPost("definitions/update/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> UpdateDefinitionAsync(Guid id, [FromBody] UpdateAiProviderSettingDefinitionRequest request, CancellationToken cancellationToken)
+    {
+        await _aiProviderSettingService.UpdateDefinitionAsync(id, request);
+        return Ok(ApiResponse<object>.NoContent("AI sağlayıcı ayar tanımı başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Ayar tanımını ve bağlı değerleri siler.
+    /// </summary>
+    [HttpPost("definitions/delete/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteDefinitionAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await _aiProviderSettingService.DeleteDefinitionAsync(id);
+        return Ok(ApiResponse<object>.NoContent("AI sağlayıcı ayar tanımı başarıyla silindi."));
+    }
+
+    // ══════════════════════════════════════
+    //  SETTING VALUES
+    // ══════════════════════════════════════
+
+    /// <summary>
+    /// Sağlayıcının ayar değerlerini listeler.
+    /// </summary>
+    [HttpGet("by-provider/{aiProviderId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<AiProviderSettingResponse>>>> GetByProviderIdAsync(Guid aiProviderId, CancellationToken cancellationToken)
+    {
+        var data = await _aiProviderSettingService.GetByProviderIdAsync(aiProviderId);
+        return Ok(ApiResponse<List<AiProviderSettingResponse>>.Success(data));
+    }
+
+    /// <summary>
+    /// Ayar değerini id ile getirir.
+    /// </summary>
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<AiProviderSettingResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -33,28 +87,20 @@ public class AiProviderSettingsController : ControllerBase
         return Ok(ApiResponse<AiProviderSettingResponse>.Success(data));
     }
 
-    [HttpGet("by-provider/{providerId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<AiProviderSettingResponse>>>> GetByProviderIdAsync(Guid providerId, CancellationToken cancellationToken)
-    {
-        var data = await _aiProviderSettingService.GetByProviderIdAsync(providerId);
-        return Ok(ApiResponse<List<AiProviderSettingResponse>>.Success(data));
-    }
-
-    [HttpGet("by-setting/{settingId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<AiProviderSettingResponse>>>> GetBySettingIdAsync(Guid settingId, CancellationToken cancellationToken)
-    {
-        var data = await _aiProviderSettingService.GetBySettingIdAsync(settingId);
-        return Ok(ApiResponse<List<AiProviderSettingResponse>>.Success(data));
-    }
-
+    /// <summary>
+    /// Sağlayıcıya ayar değeri ekler.
+    /// </summary>
     [HttpPost]
     public async Task<ActionResult<ApiResponse<AiProviderSettingResponse>>> CreateAsync([FromBody] CreateAiProviderSettingRequest request, CancellationToken cancellationToken)
     {
         var data = await _aiProviderSettingService.CreateAsync(request);
         var response = ApiResponse<AiProviderSettingResponse>.Created(data);
-        return CreatedAtAction(nameof(GetByIdAsync), new { id = data.Id }, response);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
 
+    /// <summary>
+    /// Ayar değerini günceller.
+    /// </summary>
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateAiProviderSettingRequest request, CancellationToken cancellationToken)
     {
@@ -62,6 +108,9 @@ public class AiProviderSettingsController : ControllerBase
         return Ok(ApiResponse<object>.NoContent("AI sağlayıcı ayarı başarıyla güncellendi."));
     }
 
+    /// <summary>
+    /// Ayar değerini siler.
+    /// </summary>
     [HttpPost("delete/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {

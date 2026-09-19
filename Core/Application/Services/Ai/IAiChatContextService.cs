@@ -7,7 +7,7 @@ namespace Application.Services;
 
 /// <summary>
 /// AI chat turu için gereken, nadiren değişen konfigürasyon verilerini sağlar
-/// (asistan, model sırası, bilgi tabanı, aktif extension'lar, Nebim erişimi).
+/// (asistan, sağlayıcı/model/ayarlar, bilgi tabanı, aktif extension'lar, Nebim erişimi).
 /// Implementasyon bu verileri kısa süreli önbellekte tutar; böylece her mesajda
 /// aynı sorgular tekrar çalışmaz.
 /// </summary>
@@ -24,9 +24,35 @@ public interface IAiChatContextService
     Task<AiChatAssistantInfo?> GetAssistantAsync(Guid companyId, Guid? assistantId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Sağlayıcıya ait aktif model kodlarını öncelik sırasına göre döner.
+    /// Engellenmemiş AI sağlayıcılarını (AiProviders) oluşturulma sırasıyla döner.
     /// </summary>
-    Task<IReadOnlyList<string>> GetOrderedModelCodesAsync(Guid aiProviderId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AiChatProviderInfo>> GetActiveProvidersAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sağlayıcıya ait engellenmemiş modelleri (AiModels) model ayarlarıyla (AiModelSettings) birlikte PriorityOrder sırasıyla döner.
+    /// </summary>
+    Task<IReadOnlyList<AiChatModelInfo>> GetModelsAsync(Guid aiProviderId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sağlayıcının modelleri arasında model koduyla (büyük/küçük harf duyarsız) arar; bulunamazsa null.
+    /// </summary>
+    Task<AiChatModelInfo?> FindModelAsync(Guid aiProviderId, string? modelCode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sağlayıcıya ait aktif model kodlarını öncelik sırasına göre döner; preferredModelId verilirse o model başa alınır.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetOrderedModelCodesAsync(Guid aiProviderId, Guid? preferredModelId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sağlayıcının bağlantı ayarlarını döner: aktif AiProviderSettingDefinitions için AiProviderSettings değeri,
+    /// değer yoksa tanımın DefaultValue'su kullanılır.
+    /// </summary>
+    Task<AiChatProviderSettings> GetProviderSettingsAsync(Guid aiProviderId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tool yetersizlik türü kataloğunu (AiToolGapReasons) döner.
+    /// </summary>
+    Task<IReadOnlyList<AiChatToolGapReasonInfo>> GetToolGapReasonsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Asistan + extension için bilgi tabanı metinlerini ve dinamik yönerge haritasını döner.
@@ -54,7 +80,44 @@ public record AiChatExtensionInfo(
 public record AiChatAssistantInfo(
     Guid Id,
     Guid CompanyId,
-    Guid AiProviderId);
+    Guid AiProviderId,
+    Guid AiModelId);
+
+/// <summary>
+/// AI sağlayıcı özeti. Name, AiProviders.FirmDescription'dır; istemci türü bu addan çözülür.
+/// </summary>
+public record AiChatProviderInfo(
+    Guid Id,
+    string Name);
+
+/// <summary>
+/// AI model özeti. OutputTokenLimit, fiyatlar (1M token başına USD) ve Temperature/TopP modelin AiModelSettings
+/// değerleridir (output_token_limit, input_price, output_price, temperature, top_p).
+/// </summary>
+public record AiChatModelInfo(
+    Guid Id,
+    string ModelCode,
+    int? OutputTokenLimit,
+    decimal? InputPrice,
+    decimal? OutputPrice,
+    decimal? Temperature = null,
+    decimal? TopP = null);
+
+/// <summary>
+/// Tool yetersizlik türü özeti; Code, Domain.Enums.AiToolGapReasonCode değeridir.
+/// </summary>
+public record AiChatToolGapReasonInfo(
+    Guid Id,
+    string Code,
+    bool IsActive);
+
+/// <summary>
+/// Sağlayıcı bağlantı ayarları (api_key, api_url, timeout_seconds). Önbellekte paylaşıldığı için değişmezdir.
+/// </summary>
+public record AiChatProviderSettings(
+    string? ApiKey = null,
+    string? ApiUrl = null,
+    int? TimeoutSeconds = null);
 
 /// <summary>
 /// Asistan bilgi tabanı: prompt'a eklenecek metinler ve prop bazlı dinamik yönergeler.

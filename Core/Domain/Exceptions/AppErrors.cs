@@ -102,14 +102,33 @@ namespace Domain.Exceptions
         // ── AiProvider ──
         public static AppException AiProviderNotFound => new("AI_005", "AI sağlayıcı bulunamadı.", (int)HttpStatusCode.NotFound);
 
-        // ── AiSetting ──
-        public static AppException AiSettingNotFound => new("AI_006", "AI ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        // ── AiProviderSetting ──
+        // ── AiProviderSetting / AiProviderSettingDefinition ──
         public static AppException AiProviderSettingNotFound => new("AI_007", "AI sağlayıcı ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException AiProviderSettingAlreadyExists => new("AI_015", "Bu sağlayıcı için bu ayar zaten tanımlı.", (int)HttpStatusCode.Conflict);
+        public static AppException AiProviderSettingDefinitionNotFound => new("AI_016", "AI sağlayıcı ayar tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException AiProviderSettingDefinitionKeyAlreadyExists => new("AI_017", "Bu sağlayıcı için bu ayar anahtarı zaten mevcut.", (int)HttpStatusCode.Conflict);
+
+        // ── AiModelSetting / AiModelSettingDefinition ──
+        public static AppException AiModelSettingNotFound => new("AI_018", "AI model ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException AiModelSettingAlreadyExists => new("AI_019", "Bu model için bu ayar zaten tanımlı.", (int)HttpStatusCode.Conflict);
+        public static AppException AiModelSettingDefinitionNotFound => new("AI_020", "AI model ayar tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException AiModelSettingDefinitionKeyAlreadyExists => new("AI_021", "Bu model için bu ayar anahtarı zaten mevcut.", (int)HttpStatusCode.Conflict);
+
+        // ── Ai ayar ortak ──
+        public static AppException AiSettingKeyRequired => new("AI_022", "Ayar anahtarı (Key) zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiSettingDefinitionOwnerMismatch => new("AI_023", "Ayar tanımı seçilen sağlayıcıya/modele ait değil.", (int)HttpStatusCode.BadRequest);
+
+        // ── AiToolGap / AiToolGapReason ──
+        public static AppException AiToolGapNotFound => new("AI_024", "Tool yetersizlik kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException AiToolGapReasonNotFound => new("AI_025", "Tool yetersizlik türü bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── AiRequestLog ──
         public static AppException AiRequestLogNotFound => new("AI_011", "AI istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Nvidia ──
+        public static AppException NvidiaApiKeyMissing => new("AI_012", "NVIDIA API anahtarı tanımlı değil.", (int)HttpStatusCode.InternalServerError);
+        public static AppException NvidiaRequestFailed => new("AI_013", "NVIDIA API isteği başarısız oldu.", (int)HttpStatusCode.BadGateway);
+        public static AppException NvidiaProviderNotFound => new("AI_014", "Aktif NVIDIA sağlayıcısı (AiProviders) bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Prompt ──
         public static AppException PromptNotFound => new("AI_008", "Prompt bulunamadı.", (int)HttpStatusCode.NotFound);

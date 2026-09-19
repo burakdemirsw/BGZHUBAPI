@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Application.DTOs.Common;
 using Application.DTOs.AiProviderSetting;
 using Application.Repositories;
 using Application.Services;
@@ -12,111 +11,247 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Persistance.Concretes.Services
 {
+    /// <summary>
+    /// Sağlayıcı ayar tanımları ve değerleri. Değişiklikler AI chat'e IAiChatContextService önbelleği
+    /// (AiChatProcessing:ConfigCacheSeconds) dolunca yansır.
+    /// </summary>
     public class AiProviderSettingService : IAiProviderSettingService
     {
-        private readonly IAiProviderSettingRepository _aiProviderSettingRepository;
+        private readonly IAiProviderRepository _aiProviderRepository;
+        private readonly IAiProviderSettingDefinitionRepository _definitionRepository;
+        private readonly IAiProviderSettingRepository _settingRepository;
 
-        public AiProviderSettingService(IAiProviderSettingRepository aiProviderSettingRepository)
+        public AiProviderSettingService(
+            IAiProviderRepository aiProviderRepository,
+            IAiProviderSettingDefinitionRepository definitionRepository,
+            IAiProviderSettingRepository settingRepository)
         {
-            _aiProviderSettingRepository = aiProviderSettingRepository;
+            _aiProviderRepository = aiProviderRepository;
+            _definitionRepository = definitionRepository;
+            _settingRepository = settingRepository;
         }
 
-        public async Task<PagedResult<AiProviderSettingResponse>> GetPagedAsync(PaginationRequest request)
+        // ══════════════════════════════════════════════════════════════════════════════
+        // SETTING DEFINITIONS
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <inheritdoc />
+        public async Task<List<AiProviderSettingDefinitionResponse>> GetDefinitionsAsync(Guid aiProviderId)
         {
-            var query = _aiProviderSettingRepository.GetAll(tracking: false).AsQueryable();
-
-            var totalCount = await query.CountAsync();
-
-            query = request.SortBy?.ToLowerInvariant() switch
-            {
-                "createddate" => request.SortDescending ? query.OrderByDescending(ps => ps.CreatedDate) : query.OrderBy(ps => ps.CreatedDate),
-                _ => query.OrderByDescending(ps => ps.CreatedDate)
-            };
-
-            var items = await query
-                .Skip((request.PageNumber - 1) * request.PageSize)
-                .Take(request.PageSize)
-                .Select(ps => MapToResponse(ps))
+            var definitions = await _definitionRepository
+                .GetWhere(d => d.AiProviderId == aiProviderId, tracking: false)
+                .OrderBy(d => d.SortOrder)
+                .ThenBy(d => d.DisplayName)
                 .ToListAsync();
 
-            return PagedResult<AiProviderSettingResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
+            return definitions.Select(MapToDefinitionResponse).ToList();
         }
 
-        public async Task<AiProviderSettingResponse> GetByIdAsync(Guid id)
+        /// <inheritdoc />
+        public async Task<AiProviderSettingDefinitionResponse> CreateDefinitionAsync(CreateAiProviderSettingDefinitionRequest request)
         {
-            var providerSetting = await _aiProviderSettingRepository.GetByIdAsync(id);
-            if (providerSetting is null)
-                throw AppErrors.AiProviderSettingNotFound;
+            var key = NormalizeKey(request.Key);
 
-            return MapToResponse(providerSetting);
-        }
+            var providerExists = await _aiProviderRepository
+                .GetWhere(p => p.Id == request.AiProviderId, tracking: false)
+                .AnyAsync();
 
-        public async Task<List<AiProviderSettingResponse>> GetByProviderIdAsync(Guid providerId)
-        {
-            var providerSettings = await _aiProviderSettingRepository
-                .GetWhere(ps => ps.AiProviderId == providerId, tracking: false)
-                .ToListAsync();
-            return providerSettings.Select(MapToResponse).ToList();
-        }
+            if (!providerExists)
+                throw AppErrors.AiProviderNotFound;
 
-        public async Task<List<AiProviderSettingResponse>> GetBySettingIdAsync(Guid settingId)
-        {
-            var providerSettings = await _aiProviderSettingRepository
-                .GetWhere(ps => ps.SettingId == settingId, tracking: false)
-                .ToListAsync();
-            return providerSettings.Select(MapToResponse).ToList();
-        }
+            await EnsureDefinitionKeyIsUniqueAsync(request.AiProviderId, key, excludedDefinitionId: null);
 
-        public async Task<AiProviderSettingResponse> CreateAsync(CreateAiProviderSettingRequest request)
-        {
-            var providerSetting = new AiProviderSetting
+            var definition = new AiProviderSettingDefinition
             {
                 Id = Guid.NewGuid(),
                 AiProviderId = request.AiProviderId,
-                SettingId = request.SettingId,
-                CreatedDate = DateTime.Now,
-                UpdatedDate = DateTime.Now
+                Key = key,
+                DisplayName = request.DisplayName,
+                InputType = request.InputType,
+                IsRequired = request.IsRequired,
+                Placeholder = request.Placeholder,
+                DefaultValue = request.DefaultValue,
+                SortOrder = request.SortOrder,
+                IsActive = request.IsActive,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
             };
 
-            await _aiProviderSettingRepository.AddAsync(providerSetting);
-            await _aiProviderSettingRepository.SaveChangesAsync();
+            await _definitionRepository.AddAsync(definition);
+            await _definitionRepository.SaveChangesAsync();
 
-            return MapToResponse(providerSetting);
+            return MapToDefinitionResponse(definition);
         }
 
+        /// <inheritdoc />
+        public async Task UpdateDefinitionAsync(Guid id, UpdateAiProviderSettingDefinitionRequest request)
+        {
+            var definition = await _definitionRepository.GetByIdAsync(id)
+                ?? throw AppErrors.AiProviderSettingDefinitionNotFound;
+
+            var key = NormalizeKey(request.Key);
+            await EnsureDefinitionKeyIsUniqueAsync(definition.AiProviderId, key, excludedDefinitionId: id);
+
+            definition.Key = key;
+            definition.DisplayName = request.DisplayName;
+            definition.InputType = request.InputType;
+            definition.IsRequired = request.IsRequired;
+            definition.Placeholder = request.Placeholder;
+            definition.DefaultValue = request.DefaultValue;
+            definition.SortOrder = request.SortOrder;
+            definition.IsActive = request.IsActive;
+            definition.UpdatedDate = DateTime.UtcNow;
+
+            _definitionRepository.Update(definition);
+            await _definitionRepository.SaveChangesAsync();
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteDefinitionAsync(Guid id)
+        {
+            var definition = await _definitionRepository.GetByIdAsync(id)
+                ?? throw AppErrors.AiProviderSettingDefinitionNotFound;
+
+            // Bağlı AiProviderSettings kayıtları FK cascade ile silinir.
+            _definitionRepository.Remove(definition);
+            await _definitionRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // SETTING VALUES
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <inheritdoc />
+        public async Task<List<AiProviderSettingResponse>> GetByProviderIdAsync(Guid aiProviderId)
+        {
+            var settings = await _settingRepository
+                .GetWhere(s => s.AiProviderId == aiProviderId, tracking: false)
+                .Include(s => s.AiProviderSettingDefinition)
+                .OrderBy(s => s.AiProviderSettingDefinition.SortOrder)
+                .ThenBy(s => s.AiProviderSettingDefinition.DisplayName)
+                .ToListAsync();
+
+            return settings.Select(s => MapToResponse(s, s.AiProviderSettingDefinition)).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<AiProviderSettingResponse> GetByIdAsync(Guid id)
+        {
+            var setting = await _settingRepository
+                .GetWhere(s => s.Id == id, tracking: false)
+                .Include(s => s.AiProviderSettingDefinition)
+                .FirstOrDefaultAsync()
+                ?? throw AppErrors.AiProviderSettingNotFound;
+
+            return MapToResponse(setting, setting.AiProviderSettingDefinition);
+        }
+
+        /// <inheritdoc />
+        public async Task<AiProviderSettingResponse> CreateAsync(CreateAiProviderSettingRequest request)
+        {
+            var definition = await _definitionRepository.GetByIdAsync(request.AiProviderSettingDefinitionId)
+                ?? throw AppErrors.AiProviderSettingDefinitionNotFound;
+
+            if (definition.AiProviderId != request.AiProviderId)
+                throw AppErrors.AiSettingDefinitionOwnerMismatch;
+
+            var exists = await _settingRepository
+                .GetWhere(s => s.AiProviderId == request.AiProviderId && s.AiProviderSettingDefinitionId == definition.Id, tracking: false)
+                .AnyAsync();
+
+            if (exists)
+                throw AppErrors.AiProviderSettingAlreadyExists;
+
+            var setting = new AiProviderSetting
+            {
+                Id = Guid.NewGuid(),
+                AiProviderId = request.AiProviderId,
+                AiProviderSettingDefinitionId = definition.Id,
+                Value = request.Value?.Trim() ?? string.Empty,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
+            await _settingRepository.AddAsync(setting);
+            await _settingRepository.SaveChangesAsync();
+
+            return MapToResponse(setting, definition);
+        }
+
+        /// <inheritdoc />
         public async Task UpdateAsync(Guid id, UpdateAiProviderSettingRequest request)
         {
-            var providerSetting = await _aiProviderSettingRepository.GetByIdAsync(id);
-            if (providerSetting is null)
-                throw AppErrors.AiProviderSettingNotFound;
+            var setting = await _settingRepository.GetByIdAsync(id)
+                ?? throw AppErrors.AiProviderSettingNotFound;
 
-            providerSetting.AiProviderId = request.AiProviderId;
-            providerSetting.SettingId = request.SettingId;
-            providerSetting.UpdatedDate = DateTime.Now;
+            setting.Value = request.Value?.Trim() ?? string.Empty;
+            setting.UpdatedDate = DateTime.UtcNow;
 
-            _aiProviderSettingRepository.Update(providerSetting);
-            await _aiProviderSettingRepository.SaveChangesAsync();
+            _settingRepository.Update(setting);
+            await _settingRepository.SaveChangesAsync();
         }
 
+        /// <inheritdoc />
         public async Task DeleteAsync(Guid id)
         {
-            var providerSetting = await _aiProviderSettingRepository.GetByIdAsync(id);
-            if (providerSetting is null)
-                throw AppErrors.AiProviderSettingNotFound;
+            var setting = await _settingRepository.GetByIdAsync(id)
+                ?? throw AppErrors.AiProviderSettingNotFound;
 
-            _aiProviderSettingRepository.Remove(providerSetting);
-            await _aiProviderSettingRepository.SaveChangesAsync();
+            _settingRepository.Remove(setting);
+            await _settingRepository.SaveChangesAsync();
         }
 
-        private static AiProviderSettingResponse MapToResponse(AiProviderSetting providerSetting)
+        // ══════════════════════════════════════════════════════════════════════════════
+        // HELPERS
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        private async Task EnsureDefinitionKeyIsUniqueAsync(Guid aiProviderId, string key, Guid? excludedDefinitionId)
+        {
+            var exists = await _definitionRepository
+                .GetWhere(d => d.AiProviderId == aiProviderId && d.Key == key && d.Id != excludedDefinitionId, tracking: false)
+                .AnyAsync();
+
+            if (exists)
+                throw AppErrors.AiProviderSettingDefinitionKeyAlreadyExists;
+        }
+
+        private static string NormalizeKey(string? key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                throw AppErrors.AiSettingKeyRequired;
+
+            return key.Trim();
+        }
+
+        private static AiProviderSettingDefinitionResponse MapToDefinitionResponse(AiProviderSettingDefinition definition)
+        {
+            return new AiProviderSettingDefinitionResponse(
+                definition.Id,
+                definition.AiProviderId,
+                definition.Key,
+                definition.DisplayName,
+                definition.InputType,
+                definition.IsRequired,
+                definition.Placeholder,
+                definition.DefaultValue,
+                definition.SortOrder,
+                definition.IsActive,
+                definition.CreatedDate,
+                definition.UpdatedDate);
+        }
+
+        private static AiProviderSettingResponse MapToResponse(AiProviderSetting setting, AiProviderSettingDefinition definition)
         {
             return new AiProviderSettingResponse(
-                providerSetting.Id,
-                providerSetting.AiProviderId,
-                providerSetting.SettingId,
-                providerSetting.CreatedDate,
-                providerSetting.UpdatedDate
-            );
+                setting.Id,
+                setting.AiProviderId,
+                setting.AiProviderSettingDefinitionId,
+                definition.Key,
+                definition.DisplayName,
+                definition.InputType,
+                setting.Value,
+                setting.CreatedDate,
+                setting.UpdatedDate);
         }
     }
 }

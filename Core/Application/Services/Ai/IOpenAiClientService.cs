@@ -14,8 +14,10 @@ namespace Application.Services;
 public interface IOpenAiClientService
 {
     /// <summary>
-    /// OpenAI Responses API'sine istek gönderir ve sonucu loglar.
-    /// Provider ayarları dahili olarak alınır ve önbelleklenir; global LLM eşzamanlılık limiti uygulanır.
+    /// Sohbet isteğini LLM sağlayıcısına gönderir ve sonucu loglar.
+    /// aiProviderId verilirse istemci (OpenAI/Ollama/NVIDIA) AiProviders.FirmDescription'dan çözülür ve ayarlar o sağlayıcının
+    /// AiProviderSettings kayıtlarından okunur; verilmezse veya tanınmazsa AiChatLlm:Provider kullanılır.
+    /// Ayarlar önbelleklenir; global LLM eşzamanlılık limiti uygulanır.
     /// </summary>
     Task<OpenAiCallResult> SendChatCompletionAsync(
         string? instructions,
@@ -23,6 +25,7 @@ public interface IOpenAiClientService
         List<OpenAiTool>? tools = null,
         AiRequestLogContext? logContext = null,
         IReadOnlyList<string>? modelCandidates = null,
+        Guid? aiProviderId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

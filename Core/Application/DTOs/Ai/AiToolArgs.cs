@@ -7,17 +7,6 @@ namespace Application.DTOs.Ai;
 // ══════════════════════════════════════════════════════════════════════════════
 
 /// <summary>
-/// AI Provider bağlantı ayarları.
-/// </summary>
-public sealed class AiProviderSettings
-{
-    public string? ApiKey { get; set; }
-    public string? ApiUrl { get; set; }
-    public decimal? Temperature { get; set; }
-    public decimal? TopP { get; set; }
-}
-
-/// <summary>
 /// search_products tool argümanları.
 /// </summary>
 public sealed class ProductSearchToolArgs
