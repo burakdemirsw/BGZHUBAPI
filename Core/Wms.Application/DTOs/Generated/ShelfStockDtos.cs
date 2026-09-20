@@ -19,6 +19,8 @@ namespace Wms.Application.DTOs.Generated
         string? BatchCode,
         int In_Quantity,
         int Out_Quantity,
+        DateTime? LastMovementDate,
+        DateTime? LastCountDate,
         byte[] RowVersion,
         Guid? CreatedUserId,
         DateTime CreatedDate,
@@ -35,7 +37,9 @@ namespace Wms.Application.DTOs.Generated
         string? ItemDim1Code,
         string? BatchCode,
         int In_Quantity,
-        int Out_Quantity);
+        int Out_Quantity,
+        DateTime? LastMovementDate,
+        DateTime? LastCountDate);
 
     public record UpdateShelfStockRequest(
         string OfficeCode,
@@ -46,5 +50,7 @@ namespace Wms.Application.DTOs.Generated
         string? ItemDim1Code,
         string? BatchCode,
         int In_Quantity,
-        int Out_Quantity);
+        int Out_Quantity,
+        DateTime? LastMovementDate,
+        DateTime? LastCountDate);
 }

@@ -22,6 +22,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ExternalClaimId).HasMaxLength(100).IsRequired();
             builder.Property(e => e.OrderNumber).HasMaxLength(100);
             builder.Property(e => e.SyncSource).IsRequired();
+            builder.Property(e => e.ClaimDate).IsRequired();
             builder.Property(e => e.SourceStatus).HasMaxLength(100);
             builder.Property(e => e.Status).IsRequired();
             builder.Property(e => e.CustomerFullName).HasMaxLength(250);
@@ -31,6 +32,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CargoTrackingLink).HasMaxLength(1000);
             builder.Property(e => e.CargoSenderNumber).HasMaxLength(100);
             builder.Property(e => e.Note).HasMaxLength(2000);
+            builder.Property(e => e.LastSyncedDate).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.SourceProvider, e.ExternalClaimId }).IsUnique();
         }
     }

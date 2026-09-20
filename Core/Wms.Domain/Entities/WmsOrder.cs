@@ -46,8 +46,12 @@ namespace Wms.Domain.Entities
         public byte SyncSource { get; set; }
         public string? SourceStatus { get; set; }
         public byte Status { get; set; }
+        public DateTime? StatusDate { get; set; }
+        public DateTime? SourceLastModifiedDate { get; set; }
+        public DateTime? AgreedDeliveryDate { get; set; }
         public bool IsGiftBoxRequested { get; set; }
         public string? GiftMessage { get; set; }
         public string? RawPayload { get; set; }
+        public DateTime LastSyncedDate { get; set; }
     }
 }

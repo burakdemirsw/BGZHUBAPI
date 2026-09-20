@@ -14,7 +14,9 @@ namespace Wms.Domain.Entities
         public string SourceProvider { get; set; } = string.Empty;
         public Guid CompanyExtensionId { get; set; }
         public byte EntityType { get; set; }
+        public DateTime? LastSyncedDate { get; set; }
         public string? SyncCursor { get; set; }
+        public DateTime? LastRunDate { get; set; }
         public byte? LastRunStatus { get; set; }
         public string? LastErrorMessage { get; set; }
         public bool IsEnabled { get; set; }

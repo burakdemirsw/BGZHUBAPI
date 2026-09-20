@@ -45,9 +45,13 @@ namespace Wms.Application.DTOs.Generated
         byte SyncSource,
         string? SourceStatus,
         byte Status,
+        DateTime? StatusDate,
+        DateTime? SourceLastModifiedDate,
+        DateTime? AgreedDeliveryDate,
         bool IsGiftBoxRequested,
         string? GiftMessage,
         string? RawPayload,
+        DateTime LastSyncedDate,
         Guid? CreatedUserId,
         DateTime CreatedDate,
         Guid? LastUpdatedUserId,
@@ -90,9 +94,13 @@ namespace Wms.Application.DTOs.Generated
         byte SyncSource,
         string? SourceStatus,
         byte Status,
+        DateTime? StatusDate,
+        DateTime? SourceLastModifiedDate,
+        DateTime? AgreedDeliveryDate,
         bool IsGiftBoxRequested,
         string? GiftMessage,
-        string? RawPayload);
+        string? RawPayload,
+        DateTime LastSyncedDate);
 
     public record UpdateOrderRequest(
         string OrderNumber,
@@ -130,7 +138,11 @@ namespace Wms.Application.DTOs.Generated
         byte SyncSource,
         string? SourceStatus,
         byte Status,
+        DateTime? StatusDate,
+        DateTime? SourceLastModifiedDate,
+        DateTime? AgreedDeliveryDate,
         bool IsGiftBoxRequested,
         string? GiftMessage,
-        string? RawPayload);
+        string? RawPayload,
+        DateTime LastSyncedDate);
 }

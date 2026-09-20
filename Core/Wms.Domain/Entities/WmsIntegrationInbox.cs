@@ -22,5 +22,7 @@ namespace Wms.Domain.Entities
         public byte Status { get; set; }
         public int RetryCount { get; set; }
         public string? ErrorMessage { get; set; }
+        public DateTime ReceivedDate { get; set; }
+        public DateTime? ProcessedDate { get; set; }
     }
 }

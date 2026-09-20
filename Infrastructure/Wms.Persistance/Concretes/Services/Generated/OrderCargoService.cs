@@ -57,6 +57,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 PackageCount = request.PackageCount,
                 DeliveryType = request.DeliveryType,
                 IsFastDelivery = request.IsFastDelivery,
+                EstimatedDeliveryStartDate = request.EstimatedDeliveryStartDate,
+                EstimatedDeliveryEndDate = request.EstimatedDeliveryEndDate,
+                ShippedDate = request.ShippedDate,
+                DeliveredDate = request.DeliveredDate,
                 IsCurrent = request.IsCurrent,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -86,6 +90,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.PackageCount = request.PackageCount;
             entity.DeliveryType = request.DeliveryType;
             entity.IsFastDelivery = request.IsFastDelivery;
+            entity.EstimatedDeliveryStartDate = request.EstimatedDeliveryStartDate;
+            entity.EstimatedDeliveryEndDate = request.EstimatedDeliveryEndDate;
+            entity.ShippedDate = request.ShippedDate;
+            entity.DeliveredDate = request.DeliveredDate;
             entity.IsCurrent = request.IsCurrent;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -118,6 +126,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.PackageCount,
                 entity.DeliveryType,
                 entity.IsFastDelivery,
+                entity.EstimatedDeliveryStartDate,
+                entity.EstimatedDeliveryEndDate,
+                entity.ShippedDate,
+                entity.DeliveredDate,
                 entity.IsCurrent,
                 entity.CreatedUserId,
                 entity.CreatedDate,

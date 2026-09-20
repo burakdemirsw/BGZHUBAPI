@@ -21,16 +21,20 @@ namespace Wms.Domain.Entities
         public string ExternalClaimId { get; set; } = string.Empty;
         public string? OrderNumber { get; set; }
         public byte SyncSource { get; set; }
+        public DateTime ClaimDate { get; set; }
         public string? SourceStatus { get; set; }
         public byte Status { get; set; }
+        public DateTime? SourceLastModifiedDate { get; set; }
         public string? CustomerFullName { get; set; }
         public string? CargoProviderName { get; set; }
         public string? DeliveryCompanyCode { get; set; }
         public string? CargoTrackingNumber { get; set; }
         public string? CargoTrackingLink { get; set; }
         public string? CargoSenderNumber { get; set; }
+        public DateTime? ReceivedDate { get; set; }
         public Guid? ReceivedByUserId { get; set; }
         public string? Note { get; set; }
         public string? RawPayload { get; set; }
+        public DateTime LastSyncedDate { get; set; }
     }
 }

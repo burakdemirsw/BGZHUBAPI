@@ -55,6 +55,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 CountNumber = request.CountNumber,
                 Status = request.Status,
                 Description = request.Description,
+                StartedDate = request.StartedDate,
+                CompletedDate = request.CompletedDate,
                 ApprovedByUserId = request.ApprovedByUserId,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -82,6 +84,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.CountNumber = request.CountNumber;
             entity.Status = request.Status;
             entity.Description = request.Description;
+            entity.StartedDate = request.StartedDate;
+            entity.CompletedDate = request.CompletedDate;
             entity.ApprovedByUserId = request.ApprovedByUserId;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -112,6 +116,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.CountNumber,
                 entity.Status,
                 entity.Description,
+                entity.StartedDate,
+                entity.CompletedDate,
                 entity.ApprovedByUserId,
                 entity.CreatedUserId,
                 entity.CreatedDate,

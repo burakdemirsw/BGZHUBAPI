@@ -28,6 +28,8 @@ namespace Wms.Domain.Entities
         public string? CurrAccCode { get; set; }
         public bool IsPrinted { get; set; }
         public bool IsLocked { get; set; }
+        public DateTime? CompletedDate { get; set; }
+        public DateTime? TransferApprovedDate { get; set; }
         public Guid? TransferApprovedByUserId { get; set; }
         public string? ApplicationCode { get; set; }
         public Guid? ApplicationId { get; set; }

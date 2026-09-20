@@ -18,6 +18,8 @@ namespace Wms.Application.DTOs.Generated
         string CountNumber,
         byte Status,
         string? Description,
+        DateTime? StartedDate,
+        DateTime? CompletedDate,
         Guid? ApprovedByUserId,
         Guid? CreatedUserId,
         DateTime CreatedDate,
@@ -34,6 +36,8 @@ namespace Wms.Application.DTOs.Generated
         string CountNumber,
         byte Status,
         string? Description,
+        DateTime? StartedDate,
+        DateTime? CompletedDate,
         Guid? ApprovedByUserId);
 
     public record UpdateShelfCountRequest(
@@ -45,5 +49,7 @@ namespace Wms.Application.DTOs.Generated
         string CountNumber,
         byte Status,
         string? Description,
+        DateTime? StartedDate,
+        DateTime? CompletedDate,
         Guid? ApprovedByUserId);
 }

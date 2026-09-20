@@ -18,6 +18,8 @@ namespace Wms.Domain.Entities
         public byte Status { get; set; }
         public int Priority { get; set; }
         public Guid? AssignedUserId { get; set; }
+        public DateTime? StartedDate { get; set; }
+        public DateTime? CompletedDate { get; set; }
         public string? Description { get; set; }
     }
 }

@@ -47,10 +47,12 @@ services.AddScoped<IXxxRepository, XxxRepository>();
 services.AddScoped<IXxxService, XxxService>();
 ```
 
-Extension (pazaryeri, website, kargo, ERP, e-fatura) kayitlari ayri merkezdedir:
+AI/sohbet ve extension kayitlari ayri merkezlerdedir (ikisi de `AddPersistanceServices()`'ten sonra cagrilir):
 ```csharp
+// Ai.Persistance/ServiceRegistration.cs
+services.AddAiServices(configuration);
 // Extension.Persistance/ServiceRegistration.cs
-services.AddExtensionServices();   // Program.cs'de AddPersistanceServices()'ten sonra cagrilir
+services.AddExtensionServices();
 ```
 
 Api katmanındaki servisler `Program.cs` içinde kayıt edilir:
@@ -69,7 +71,7 @@ services.AddScoped<IAuthService, AuthService>();
 |-------|----------|
 | Interface-first | Somut sınıf asla doğrudan inject edilmez |
 | Constructor injection | Property injection kullanılmaz |
-| Composition root | DI kaydı sadece `ServiceRegistration.cs` (Persistance + Extension.Persistance) ve `Program.cs`'de |
+| Composition root | DI kaydı sadece `ServiceRegistration.cs` (Persistance + Ai.Persistance + Extension.Persistance) ve `Program.cs`'de |
 | Sıralama | Repository → Service şeklinde çiftler halinde kayıt |
 | Birleşik servisler | Birden fazla repository tek service'e inject edilebilir (AppService, AddressService) |
 
@@ -103,19 +105,24 @@ Controller'a **asla** repository inject edilmez. Daima service üzerinden geçil
 
 | Katman | Bağımlı Olduğu | Asla Bağımlı Olmayacağı |
 |--------|-----------------|------------------------|
-| **Domain** | Hiçbir şey | Application, Persistance, Api, Extension.* |
-| **Application** | Domain | Persistance, Api, Extension.* |
-| **Persistance** | Application, Domain, Extension.Application, Extension.Domain | Api, Extension.Persistance |
-| **Extension.Domain** | Domain | Application, Persistance, Api |
-| **Extension.Application** | Extension.Domain, Application, Domain | Persistance, Extension.Persistance, Api |
-| **Extension.Persistance** | Extension.Application, Extension.Domain, Persistance, Application, Domain | Api |
-| **Api** | Application, Domain, Persistance*, Extension.Persistance* | — |
+| **Domain** | Hiçbir şey | Application, Persistance, Api, Ai.*, Extension.* |
+| **Application** | Domain | Persistance, Api, Ai.*, Extension.* |
+| **Ai.Domain** | Domain | Application, Persistance, Api, Extension.* |
+| **Ai.Application** | Ai.Domain, Application, Domain | Persistance, Ai.Persistance, Api, Extension.* |
+| **Extension.Domain** | Ai.Domain, Domain | Application, Ai.Application, Persistance, Api |
+| **Extension.Application** | Extension.Domain, Ai.Application, Ai.Domain, Application, Domain | Persistance, Extension.Persistance, Ai.Persistance, Api |
+| **Persistance** | Application, Domain, Ai.Application, Ai.Domain, Extension.Application, Extension.Domain | Api, Ai.Persistance, Extension.Persistance |
+| **Ai.Persistance** | Ai.Application, Ai.Domain, Extension.Application, Persistance, Application, Domain | Api, Extension.Persistance |
+| **Extension.Persistance** | Extension.Application, Extension.Domain, Ai.Application, Persistance, Application, Domain | Api, Ai.Persistance |
+| **Api** | Application, Domain, Persistance*, Ai.Persistance*, Extension.Persistance* | — |
 
-> *Api → Persistance / Extension.Persistance referansı sadece `AddPersistanceServices()` ve
-> `AddExtensionServices()` DI çağrıları içindir.
-> Persistance → Extension.Application/Extension.Domain referansı, extension tablolarının tek
-> `AIMessageDbContext` içinde map'lenmesi ve AI chat'in extension sözleşmelerini kullanması içindir;
-> ters yönde (Extension.Persistance → Persistance) referans **döngü olmadığından** serbesttir.
+> *Api → Persistance / Ai.Persistance / Extension.Persistance referansları sadece
+> `AddPersistanceServices()`, `AddAiServices()` ve `AddExtensionServices()` DI çağrıları içindir.
+>
+> Tüm tablolar tek `AIMessageDbContext` içinde map'lendiği için `Persistance`, Ai/Extension
+> **Domain ve Application** projelerine referans verir; implementasyon projelerine (`*.Persistance`) **vermez**.
+> `Ai.Persistance` ↔ `Extension.Persistance` arasında referans yoktur: ikisi de birbirinin
+> **Application** sözleşmelerini kullanır, bu yüzden graf döngüsüzdür.
 
 ### Katman Sorumlulukları
 
@@ -324,7 +331,31 @@ public class XxxsController : ControllerBase
 | `CreatedAtAction("GetById", ...)` | Null check / iş mantığı |
 | XML summary her metoda | Repository inject etme |
 
-### 5.5 Extension Katmanları (Extension.Domain / Extension.Application / Extension.Persistance)
+### 5.5 AI ve Sohbet Katmanları (Ai.Domain / Ai.Application / Ai.Persistance)
+
+**Amacı**: Sohbet (conversation/message) ve AI (asistan, model, sağlayıcı, chat akışı, tool yetersizliği,
+prompt) alanı çekirdek katmanlardan ayrı üç projede yaşar.
+
+| Proje | Konum | İçeriği |
+|-------|-------|---------|
+| `Ai.Domain` | `Core/Ai.Domain/` | 27 entity: `AiAssistant`, `AiKnowledge(+Type)`, `AiMessage`, `AiModel(+Setting/Definition)`, `AiProvider(+Setting/Definition)`, `AiRequestLog`, `AiToolGap(+Reason)`, `Conversation(+List/ListDescription/Note/Segment/Tag/ToolCall/Type)`, `Message`, `MessageReactionReason`, `Prompt(+AiAssistant/Type)`, `Tag` |
+| `Ai.Application` | `Core/Ai.Application/` | `DTOs/{Ai,AiAssistant,AiModel…,Chat,Conversation*,Message,Prompt*,Tag}`, `Repositories/{Ai,Communication}`, `Services/{Ai,Chat,Communication}`. LLM/chat konfigürasyonu (`AiChatLlmOptions`, `AiChatProcessingOptions`, `AiRequestLogFineTuneOptions`) da buradadır |
+| `Ai.Persistance` | `Infrastructure/Ai.Persistance/` | `Concretes/Repositories/{Ai,Communication}`, `Concretes/Services/` (AI CRUD servisleri), `Concretes/Services/AiChatServices/` (chat akışı + `Validators/`), `Concretes/Services/Communication/` (conversation/message servisleri), `ServiceRegistration.cs` (`AddAiServices`) |
+
+**Kuralları:**
+- `Ai.Domain` yalnızca `Domain`'e bağımlıdır. Ters yön **yasak**: `Company` ve `Segment` artık
+  `Conversations` / `AiAssistants` / `ConversationSegments` gibi navigation tutmaz; ilişki
+  `OnModelCreating` içinde `WithMany()` ile FK üzerinden kurulur.
+- AI chat, extension'lara **yalnızca `Extension.Application` sözleşmeleri** üzerinden erişir
+  (`IMarketplaceToolRouter`, `INebimToolRouter`, `IExtensionRequestLogService` …).
+  `Ai.Persistance` → `Extension.Persistance` referansı **yasak**.
+- Sohbet dışı kalanlar çekirdek `Persistance`'ta kalır: `Notification*`, `Shortcut*`, `Segment`,
+  `Dashboard`, `Presence`. Bunlar AI tiplerine `Ai.Domain` / `Ai.Application` üzerinden erişir.
+- `IChatNotificationService` sözleşmesi `Ai.Application`'da, SignalR implementasyonu Api katmanındadır.
+
+---
+
+### 5.6 Extension Katmanları (Extension.Domain / Extension.Application / Extension.Persistance)
 
 **Amacı**: Pazaryeri, website, kargo, ERP (Nebim) ve e-fatura entegrasyonları çekirdek katmanlardan
 ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Application/Persistance'a dokunmaz.
@@ -336,18 +367,21 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
 | `Extension.Persistance` | `Infrastructure/Extension.Persistance/` | `Concretes/Repositories/`, `Concretes/Services/{Marketplace,Website,Cargo,Erp/Nebim,InvoiceIntegrator}`, `ServiceRegistration.cs` (`AddExtensionServices`) |
 
 **Kuralları:**
-- `Extension.Domain` yalnızca `Domain`'e bağımlıdır (`BaseEntity` + `Company`/`User`/`Conversation` navigation'ları).
+- `Extension.Domain`, `Domain` ve `Ai.Domain`'e bağımlıdır (`BaseEntity` + `Company`/`User`/`Conversation`/`Message` navigation'ları).
   Ters yön **yasak**: `Domain` entity'leri extension tiplerine navigation tutmaz, yalnızca FK (`ExtensionId`) taşır
   (`AiKnowledge`, `AiToolGap`, `ConversationToolCall`, `Company`, `Message`). İlişki `OnModelCreating` içinde
   `HasOne<ExtensionDefinition>()` / `WithMany()` ile kurulur.
 - Extension tabloları **aynı veritabanında** ve **tek `AIMessageDbContext`** içinde map'lenir; ayrı DbContext yoktur.
   Bu yüzden `Persistance` → `Extension.Domain` + `Extension.Application` referansı verir.
 - `Extension.Persistance` repository implementasyonları `Persistance`'taki `Repository<T>` ve `AIMessageDbContext`'i kullanır.
-- AI chat (`Persistance`) extension'lara **yalnızca `Extension.Application` interface'leri üzerinden** erişir
+- AI chat (`Ai.Persistance`) extension'lara **yalnızca `Extension.Application` interface'leri üzerinden** erişir
   (`IMarketplaceToolRouter`, `INebimToolRouter`, `IExtensionRequestLogService` …); somut sınıf kullanımı **yasak**.
 - Extension cevaplarını AI chat kartına çeviren `MarketplaceOrderCardMapper` / `CargoTrackingCardMapper`
-  `Persistance/Concretes/Services/Ai/AiChatServices/` altındadır (kart DTO'ları `Application.DTOs.Ai`),
-  çünkü bunları çağıran `AiChatRenderPayloadBuilder` çekirdek AI chat akışındadır.
+  `Ai.Persistance/Concretes/Services/AiChatServices/` altındadır (kart DTO'ları `Ai.Application.DTOs.Ai`),
+  çünkü bunları çağıran `AiChatRenderPayloadBuilder` AI chat akışındadır.
+- `ExtensionDefinition.Mention` alanının okunma biçimi `Extension.Application/ExtensionMentionAliases.cs`
+  içindedir; hem AI chat (`AiChatExtensionResolver`) hem de `ExtensionFunctionToolService` aynı
+  çözümlemeyi kullandığı için sözleşme katmanında tutulur.
 
 ---
 
@@ -522,13 +556,20 @@ Yeni entity/CRUD eklerken **tam sıra**:
 - **API Docs**: Development'ta `/scalar/v1` (Scalar UI, BluePlanet theme)
 - **Klasör yapısı**: Repository'ler `Concretes/Repositories/`, Service'ler `Concretes/Services/`
 
+### WMS Sipariş Aktarımı (pazaryeri / website → WmsOrders)
+- **Katmanlar**: sözleşme `Wms.Application/Services/{IWmsOrderImportService, IWmsOrderSyncService, IWmsOrderSourceAdapter}`, normalize model `Wms.Application/DTOs/OrderImport/` (`WmsOrderImportRequest`: müşteri + adresler + satırlar + kargo, tutarlar KDV dahil birim). İmplementasyon `Wms.Persistance/Concretes/Services/OrderImport/` (`WmsOrderImportService` tabloları açar, `WmsOrderSyncService` mağazaları tarar, `WmsOrderSyncBackgroundService` periyodik çalışır), sağlayıcı çevirileri `OrderImport/Adapters/` (trendyol, hepsiburada, ikas, shopify, boyner, beymen, ticimax; ideasoft ham JSON döndüğü için yok). HTTP: `WmsOrderImportController` → `api/wms/order-import/{sync, import-by-number, import, sync-states}`.
+- **Tek transaction'da açılan tablolar**: `WmsCustomers` (+`WmsCurrAccDesc`, `WmsCustomerCommunications` e-posta/telefon, `WmsCustomerAddresses` hash'li teslimat/fatura, `WmsCurrAccDefault`), `WmsItems` (+`WmsItemDescriptions`, `WmsColor`/`WmsColorDesc`, `WmsItemDim1`/`Desc`, `WmsItemVariants`, `WmsItemBarcodes`), `WmsOrders`, `WmsOrderPostalAddresses` (1 teslimat, 2 fatura), `WmsOrderLines` + `WmsOrderLineCurrencies`, `WmsOrderCargos` (IsCurrent), `WmsIntegrationInbox`. Bu servis repository yerine doğrudan `WmsDbContext` kullanır (≈20 tablo, tek transaction, `CreateExecutionStrategy` içinde).
+- **Kurallar**: tekillik `(CompanyId, SourceProvider, SourceOrderKey)` — Trendyol/Boyner/Beymen'de paket/gönderi id'si, diğerlerinde sipariş id'si; aynı ham JSON (`PayloadHash`) ikinci kez işlenmez; `SourceLastModifiedDate` eskiyse güncelleme atlanır. WMS `OrderNumber` = sağlayıcı öneki + kaynak anahtarı (`TY-…`, `HB-…`), cari kodu deterministik (`TY{customerId}` / `IKE{hash}` / `..P{telefon}` / `..G{hash}` misafir). Barkod `WmsItemBarcodes`'ta varsa katalog kaydı esastır; yoksa stok/model kodundan ürün, renk/beden adından kod (`LACIVERT`, `38`) üretilir. Durum/ödeme/kargo çevirileri `WmsOrderStatusMappings`, `WmsPaymentMethodMappings`, `WmsDeliveryCompanyMappings` tablolarından okunur; eşleşmeyenler uyarı olarak döner, kod tarafında sabit yoktur. İl/ilçe `WmsCityDesc`/`WmsDistrictDesc` açıklamasıyla eşlenir, eşleşmezse ham ad saklanır. Kargo ücreti `KARGO` hizmet ürünüyle (ItemTypeCode 4) ayrı satırdır. `PickedQuantity`/`ReturnedQuantity` ve sağlayıcıdan gelmeyen mevcut satırlar korunur.
+- **Senkron**: kaldığı yer `WmsSyncStates (CompanyExtensionId, EntityType=1)`; pencere = `LastSyncedDate − OverlapMinutes` → şimdi (ilk çalışmada `InitialLookbackDays`), sağlayıcı sınırına göre parçalanır (Trendyol/Boyner 14 gün, Hepsiburada 24 saat). Sağlayıcı sorgusu patlarsa pencere ilerlemez; tek siparişin hatası diğerlerini durdurmaz (inbox'ta Error). Config `appsettings.json → WmsOrderSync` (`Enabled` varsayılan false, `IntervalMinutes`, `InitialLookbackDays`, `OverlapMinutes`, `MaxOrdersPerRun`, `DefaultVatRate`, `ShippingFeeVatRate`).
+- **Üreteç**: `generate-entities.py` tip regex'i `DATETIME2` kolonlarını atlıyordu; düzeltildi. Şema değişince `generate-entities.py` → `generate-api.py` sırasıyla çalıştırılır.
+
 ### AI Chat Yük Mimarisi (10.000 eşzamanlı istek hedefi)
 - **Config**: `appsettings.json` → `AiChatProcessing` (`MaxConcurrentChats`, `MaxConcurrentLlmCalls`, `QueueCapacity`, `DebounceSeconds`, `LlmTimeoutSeconds`, `LlmMaxRetries`, `ConfigCacheSeconds`, `NebimConnectionCacheSeconds`).
 - **İki giriş yolu**: `POST /api/conversations/{id}/reply` senkron (yanıtı bekler), `POST /api/conversations/{id}/reply-async` kuyruğa alır (202) → yanıt SignalR `NewMessage` olayıyla `conversation_{id}` grubuna gider (`PresenceHub.JoinConversation`).
 - **Eşzamanlılık**: `IAiChatConcurrencyLimiter` (singleton) → global sohbet slotu + global LLM slotu + konuşma bazlı kilit. Her iki giriş yolu da bu limitten geçer.
 - **Kuyruk**: `IAiChatQueueService` (bounded Channel) → `AiChatBackgroundService` (conversation bazlı debounce). Kuyruk yoluyla gelen mesajlar DB'ye yazılmış olmalıdır (`AiChatRequest.UserMessageId`); servis son asistan yanıtından sonraki tüm kullanıcı mesajlarını tek turda birleştirir.
 - **Önbellek**: `IAiChatContextService` asistan/model/bilgi tabanı/extension/Nebim erişimini, `OpenAiClientService` sağlayıcı ayarlarını, `NebimToolRouter` query kataloğunu `IMemoryCache` ile `ConfigCacheSeconds` süresince tutar. Admin panelinden yapılan değişiklikler bu süre içinde yansır.
-- **AiChatService parçaları** (`AiChatServices/`): `AiChatExtensionResolver` (/reply & @mention), `AiChatInstructionBuilder` (prompt + guidance), `AiToolArgumentResolver` (CALLBACK_PARAM_), `AiToolResultPreviewBuilder` (modele giden özet), `AiChatRenderPayloadBuilder` (frontend blokları), `AiChatExcelExportBuilder` (şu an akışta çağrılmıyor), `AiToolGapDetector` (tool yetersizliği tespiti). Bunlar saf fonksiyondur; veri erişimi yalnızca `AiChatService` ve `AiChatContextService`'te olur.
+- **AiChatService parçaları** (`Ai.Persistance/Concretes/Services/AiChatServices/`): `AiChatExtensionResolver` (/reply & @mention), `AiChatInstructionBuilder` (prompt + guidance), `AiToolArgumentResolver` (CALLBACK_PARAM_), `AiToolResultPreviewBuilder` (modele giden özet), `AiChatRenderPayloadBuilder` (frontend blokları), `AiChatExcelExportBuilder` (şu an akışta çağrılmıyor), `AiToolGapDetector` (tool yetersizliği tespiti). Bunlar saf fonksiyondur; veri erişimi yalnızca `AiChatService` ve `AiChatContextService`'te olur.
 - **Tool yetersizliği** (`AiToolGaps` + `AiToolGapReasons`, tüm extension'lar): `AiToolGapDetector` tool seçiminden sonra (Nebim kataloğunda aktif tool yok, extension'ın tool'u yok; Nebim'de mesaja göre ön eleme yapılmaz, tüm aktif tool'lar modele sunulur), her tool çağrısından sonra (hata, boş sonuç) ve tur limitinde tür üretir; `AiChatService` → `IAiToolGapService.RecordAsync` yazar. Türler `Domain.Enums.AiToolGapReasonCode` ↔ `AiToolGapReasons.Code`; `IsActive=0` olan tür kaydedilmez (ToolReturnedNoData varsayılan kapalı). Kayıt hatası sohbeti bozmaz (loglanır), aynı mesaj + tür + tool ikinci kez yazılmaz. Model yalnızca o turda kendisine sunulan tool'ları çalıştırabilir; sunulmayan (eski prompt'tan kalma/uydurulmuş) bir tool çağrısı çalıştırılmaz, modele hata olarak döner ve ToolExecutionFailed olarak kaydedilir.
 - **LLM sağlayıcıları (SQL tabanlı)**: İstemci, asistanın `AiProviderId`'sinden seçilir; tür `AiProviders.FirmDescription`'dan çözülür (`AiProviderKind`: adında "openai" / "ollama" / "nvidia" geçmesi yeterli, "Open AI" de tanınır). Tanınmayan sağlayıcı (örn. Anthropic) veya sağlayıcısız çağrı `AiChatLlm:Provider` türündeki ilk aktif sağlayıcıya düşer ve o sağlayıcının kendi modelleri kullanılır. Ayarlar tanım tabanlıdır (Extension deseni, CompanyId yok): sağlayıcı bazlı `api_key`, `api_url`, `timeout_seconds` → `AiProviderSettingDefinitions` + `AiProviderSettings`; model bazlı `temperature`, `top_p`, `input_token_limit`, `output_token_limit`, `input_price`, `output_price` → `AiModelSettingDefinitions` + `AiModelSettings` (`AiModels`'te token limiti/fiyat kolonu yok). Runtime yalnızca `AiSettingKeys`'teki sabit anahtarları okur (büyük/küçük harf duyarsız); pasif tanım yok sayılır, değer boşsa tanımın `DefaultValue`'su kullanılır, DB'de yoksa `AiChatLlm:*` yedeği. Tanım sahibinden (sağlayıcı/model) cascade, değer tanımdan cascade silinir; değerin sahip FK'sı NO ACTION'dır. `AiSettings` tablosu kaldırıldı (`Migrations/ReplaceAiSettingsWithSettingDefinitions.sql`). Model sırası: asistanın `AiModelId`'si, sonra `PriorityOrder`. NVIDIA'da `max_tokens` = `output_token_limit`, maliyet = `input_price`/`output_price` model ayarları (1M token başına USD). Sağlayıcı/model/ayar okumaları `IAiChatContextService`'te önbelleklenir. Tüm sağlayıcılar HTTP'yi `ILlmHttpTransport` (singleton; global LLM slotu + 429/5xx retry) üzerinden atar.
 - **DB**: `AddDbContextPool` kullanılır. Yük testinde `ConnectionStrings:DefaultConnection` içine `Max Pool Size` (örn. 300) eklenmesi ve `MaxConcurrentChats` ile uyumlu tutulması gerekir.

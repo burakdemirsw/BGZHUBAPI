@@ -29,6 +29,7 @@ namespace Wms.Domain.Entities
         public int CancelQuantity { get; set; }
         public int PickedQuantity { get; set; }
         public int ReturnedQuantity { get; set; }
+        public DateTime? CancelDate { get; set; }
         public Guid? CancelledByUserId { get; set; }
         public string? CancelReason { get; set; }
         public decimal VatRate { get; set; }

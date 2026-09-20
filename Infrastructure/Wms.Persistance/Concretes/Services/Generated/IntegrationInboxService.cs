@@ -58,6 +58,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 Status = request.Status,
                 RetryCount = request.RetryCount,
                 ErrorMessage = request.ErrorMessage,
+                ReceivedDate = request.ReceivedDate,
+                ProcessedDate = request.ProcessedDate,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -87,6 +89,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.Status = request.Status;
             entity.RetryCount = request.RetryCount;
             entity.ErrorMessage = request.ErrorMessage;
+            entity.ReceivedDate = request.ReceivedDate;
+            entity.ProcessedDate = request.ProcessedDate;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -119,6 +123,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.Status,
                 entity.RetryCount,
                 entity.ErrorMessage,
+                entity.ReceivedDate,
+                entity.ProcessedDate,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

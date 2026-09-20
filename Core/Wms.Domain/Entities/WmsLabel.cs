@@ -20,6 +20,7 @@ namespace Wms.Domain.Entities
         public Guid? ReferenceId { get; set; }
         public byte Status { get; set; }
         public int PrintCount { get; set; }
+        public DateTime? LastPrintedDate { get; set; }
         public string? Description { get; set; }
     }
 }

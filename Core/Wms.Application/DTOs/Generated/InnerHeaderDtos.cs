@@ -27,6 +27,8 @@ namespace Wms.Application.DTOs.Generated
         string? CurrAccCode,
         bool IsPrinted,
         bool IsLocked,
+        DateTime? CompletedDate,
+        DateTime? TransferApprovedDate,
         Guid? TransferApprovedByUserId,
         string? ApplicationCode,
         Guid? ApplicationId,
@@ -54,6 +56,8 @@ namespace Wms.Application.DTOs.Generated
         string? CurrAccCode,
         bool IsPrinted,
         bool IsLocked,
+        DateTime? CompletedDate,
+        DateTime? TransferApprovedDate,
         Guid? TransferApprovedByUserId,
         string? ApplicationCode,
         Guid? ApplicationId);
@@ -76,6 +80,8 @@ namespace Wms.Application.DTOs.Generated
         string? CurrAccCode,
         bool IsPrinted,
         bool IsLocked,
+        DateTime? CompletedDate,
+        DateTime? TransferApprovedDate,
         Guid? TransferApprovedByUserId,
         string? ApplicationCode,
         Guid? ApplicationId);

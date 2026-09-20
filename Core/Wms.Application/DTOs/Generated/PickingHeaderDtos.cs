@@ -27,6 +27,7 @@ namespace Wms.Application.DTOs.Generated
         byte? ReferenceType,
         Guid? ReferenceId,
         Guid? UserId,
+        DateTime MovementDate,
         string? Note,
         Guid? CreatedUserId,
         DateTime CreatedDate,
@@ -52,6 +53,7 @@ namespace Wms.Application.DTOs.Generated
         byte? ReferenceType,
         Guid? ReferenceId,
         Guid? UserId,
+        DateTime MovementDate,
         string? Note);
 
     public record UpdatePickingHeaderRequest(
@@ -72,5 +74,6 @@ namespace Wms.Application.DTOs.Generated
         byte? ReferenceType,
         Guid? ReferenceId,
         Guid? UserId,
+        DateTime MovementDate,
         string? Note);
 }

@@ -58,6 +58,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 Barcode = request.Barcode,
                 Quantity = request.Quantity,
                 CountedByUserId = request.CountedByUserId,
+                CountedDate = request.CountedDate,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -87,6 +88,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.Barcode = request.Barcode;
             entity.Quantity = request.Quantity;
             entity.CountedByUserId = request.CountedByUserId;
+            entity.CountedDate = request.CountedDate;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -119,6 +121,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.Barcode,
                 entity.Quantity,
                 entity.CountedByUserId,
+                entity.CountedDate,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

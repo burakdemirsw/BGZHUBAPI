@@ -17,6 +17,8 @@ namespace Wms.Application.DTOs.Generated
         byte Status,
         int Priority,
         Guid? AssignedUserId,
+        DateTime? StartedDate,
+        DateTime? CompletedDate,
         string? Description,
         Guid? CreatedUserId,
         DateTime CreatedDate,
@@ -32,6 +34,8 @@ namespace Wms.Application.DTOs.Generated
         byte Status,
         int Priority,
         Guid? AssignedUserId,
+        DateTime? StartedDate,
+        DateTime? CompletedDate,
         string? Description);
 
     public record UpdatePickingRequest(
@@ -42,5 +46,7 @@ namespace Wms.Application.DTOs.Generated
         byte Status,
         int Priority,
         Guid? AssignedUserId,
+        DateTime? StartedDate,
+        DateTime? CompletedDate,
         string? Description);
 }

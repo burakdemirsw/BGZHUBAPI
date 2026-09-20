@@ -20,6 +20,8 @@ namespace Wms.Domain.Entities
         public string? BatchCode { get; set; }
         public int In_Quantity { get; set; }
         public int Out_Quantity { get; set; }
+        public DateTime? LastMovementDate { get; set; }
+        public DateTime? LastCountDate { get; set; }
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     }
 }

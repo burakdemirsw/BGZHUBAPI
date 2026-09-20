@@ -21,6 +21,7 @@ namespace Wms.Application.DTOs.Generated
         string? Barcode,
         int Quantity,
         Guid? CountedByUserId,
+        DateTime? CountedDate,
         Guid? CreatedUserId,
         DateTime CreatedDate,
         Guid? LastUpdatedUserId,
@@ -38,7 +39,8 @@ namespace Wms.Application.DTOs.Generated
         string? BatchCode,
         string? Barcode,
         int Quantity,
-        Guid? CountedByUserId);
+        Guid? CountedByUserId,
+        DateTime? CountedDate);
 
     public record UpdateShelfCountLineRequest(
         Guid ShelfCountId,
@@ -51,5 +53,6 @@ namespace Wms.Application.DTOs.Generated
         string? BatchCode,
         string? Barcode,
         int Quantity,
-        Guid? CountedByUserId);
+        Guid? CountedByUserId,
+        DateTime? CountedDate);
 }

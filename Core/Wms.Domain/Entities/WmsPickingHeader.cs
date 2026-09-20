@@ -28,6 +28,7 @@ namespace Wms.Domain.Entities
         public byte? ReferenceType { get; set; }
         public Guid? ReferenceId { get; set; }
         public Guid? UserId { get; set; }
+        public DateTime MovementDate { get; set; }
         public string? Note { get; set; }
     }
 }

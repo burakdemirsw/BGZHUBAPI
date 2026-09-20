@@ -57,17 +57,21 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ExternalClaimId = request.ExternalClaimId,
                 OrderNumber = request.OrderNumber,
                 SyncSource = request.SyncSource,
+                ClaimDate = request.ClaimDate,
                 SourceStatus = request.SourceStatus,
                 Status = request.Status,
+                SourceLastModifiedDate = request.SourceLastModifiedDate,
                 CustomerFullName = request.CustomerFullName,
                 CargoProviderName = request.CargoProviderName,
                 DeliveryCompanyCode = request.DeliveryCompanyCode,
                 CargoTrackingNumber = request.CargoTrackingNumber,
                 CargoTrackingLink = request.CargoTrackingLink,
                 CargoSenderNumber = request.CargoSenderNumber,
+                ReceivedDate = request.ReceivedDate,
                 ReceivedByUserId = request.ReceivedByUserId,
                 Note = request.Note,
                 RawPayload = request.RawPayload,
+                LastSyncedDate = request.LastSyncedDate,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -96,17 +100,21 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ExternalClaimId = request.ExternalClaimId;
             entity.OrderNumber = request.OrderNumber;
             entity.SyncSource = request.SyncSource;
+            entity.ClaimDate = request.ClaimDate;
             entity.SourceStatus = request.SourceStatus;
             entity.Status = request.Status;
+            entity.SourceLastModifiedDate = request.SourceLastModifiedDate;
             entity.CustomerFullName = request.CustomerFullName;
             entity.CargoProviderName = request.CargoProviderName;
             entity.DeliveryCompanyCode = request.DeliveryCompanyCode;
             entity.CargoTrackingNumber = request.CargoTrackingNumber;
             entity.CargoTrackingLink = request.CargoTrackingLink;
             entity.CargoSenderNumber = request.CargoSenderNumber;
+            entity.ReceivedDate = request.ReceivedDate;
             entity.ReceivedByUserId = request.ReceivedByUserId;
             entity.Note = request.Note;
             entity.RawPayload = request.RawPayload;
+            entity.LastSyncedDate = request.LastSyncedDate;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -138,17 +146,21 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ExternalClaimId,
                 entity.OrderNumber,
                 entity.SyncSource,
+                entity.ClaimDate,
                 entity.SourceStatus,
                 entity.Status,
+                entity.SourceLastModifiedDate,
                 entity.CustomerFullName,
                 entity.CargoProviderName,
                 entity.DeliveryCompanyCode,
                 entity.CargoTrackingNumber,
                 entity.CargoTrackingLink,
                 entity.CargoSenderNumber,
+                entity.ReceivedDate,
                 entity.ReceivedByUserId,
                 entity.Note,
                 entity.RawPayload,
+                entity.LastSyncedDate,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

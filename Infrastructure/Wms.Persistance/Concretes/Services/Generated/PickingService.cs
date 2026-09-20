@@ -54,6 +54,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 Status = request.Status,
                 Priority = request.Priority,
                 AssignedUserId = request.AssignedUserId,
+                StartedDate = request.StartedDate,
+                CompletedDate = request.CompletedDate,
                 Description = request.Description,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -80,6 +82,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.Status = request.Status;
             entity.Priority = request.Priority;
             entity.AssignedUserId = request.AssignedUserId;
+            entity.StartedDate = request.StartedDate;
+            entity.CompletedDate = request.CompletedDate;
             entity.Description = request.Description;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -109,6 +113,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.Status,
                 entity.Priority,
                 entity.AssignedUserId,
+                entity.StartedDate,
+                entity.CompletedDate,
                 entity.Description,
                 entity.CreatedUserId,
                 entity.CreatedDate,

@@ -21,6 +21,10 @@ namespace Wms.Domain.Entities
         public int PackageCount { get; set; }
         public string? DeliveryType { get; set; }
         public bool IsFastDelivery { get; set; }
+        public DateTime? EstimatedDeliveryStartDate { get; set; }
+        public DateTime? EstimatedDeliveryEndDate { get; set; }
+        public DateTime? ShippedDate { get; set; }
+        public DateTime? DeliveredDate { get; set; }
         public bool IsCurrent { get; set; }
     }
 }

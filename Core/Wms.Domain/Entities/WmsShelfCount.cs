@@ -19,6 +19,8 @@ namespace Wms.Domain.Entities
         public string CountNumber { get; set; } = string.Empty;
         public byte Status { get; set; }
         public string? Description { get; set; }
+        public DateTime? StartedDate { get; set; }
+        public DateTime? CompletedDate { get; set; }
         public Guid? ApprovedByUserId { get; set; }
     }
 }

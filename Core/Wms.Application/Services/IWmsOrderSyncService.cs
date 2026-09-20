@@ -1,0 +1,28 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Wms.Application.DTOs.OrderImport;
+
+namespace Wms.Application.Services
+{
+    /// <summary>
+    /// Pazaryeri / website servislerinden sipariş çekip <see cref="IWmsOrderImportService"/> ile aktarır.
+    /// Kaldığı yeri WmsSyncStates'te (CompanyExtensionId + EntityType) tutar.
+    /// </summary>
+    public interface IWmsOrderSyncService
+    {
+        /// <summary>Şirketin aktif pazaryeri/website mağazalarını (veya tek sağlayıcıyı) tarar.</summary>
+        Task<List<WmsOrderSyncResult>> SyncCompanyAsync(WmsOrderSyncRequest request, Guid? userId, CancellationToken cancellationToken = default);
+
+        /// <summary>Tüm şirketlerin senkronu açık mağazalarını tarar (arka plan görevi kullanır).</summary>
+        Task<List<WmsOrderSyncResult>> SyncAllAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Tek siparişi sağlayıcıdan numarasıyla çekip aktarır.</summary>
+        Task<List<WmsOrderImportResult>> ImportByOrderNumberAsync(WmsImportOrderByNumberRequest request, Guid? userId, CancellationToken cancellationToken = default);
+
+        Task<List<WmsSyncStateResponse>> GetSyncStatesAsync(Guid companyId);
+
+        Task SetSyncEnabledAsync(Guid companyId, Guid companyExtensionId, UpdateWmsSyncStateRequest request, Guid? userId);
+    }
+}

@@ -56,6 +56,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 BatchCode = request.BatchCode,
                 In_Quantity = request.In_Quantity,
                 Out_Quantity = request.Out_Quantity,
+                LastMovementDate = request.LastMovementDate,
+                LastCountDate = request.LastCountDate,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -83,6 +85,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.BatchCode = request.BatchCode;
             entity.In_Quantity = request.In_Quantity;
             entity.Out_Quantity = request.Out_Quantity;
+            entity.LastMovementDate = request.LastMovementDate;
+            entity.LastCountDate = request.LastCountDate;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -113,6 +117,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.BatchCode,
                 entity.In_Quantity,
                 entity.Out_Quantity,
+                entity.LastMovementDate,
+                entity.LastCountDate,
                 entity.RowVersion,
                 entity.CreatedUserId,
                 entity.CreatedDate,

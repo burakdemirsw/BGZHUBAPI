@@ -64,6 +64,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 CurrAccCode = request.CurrAccCode,
                 IsPrinted = request.IsPrinted,
                 IsLocked = request.IsLocked,
+                CompletedDate = request.CompletedDate,
+                TransferApprovedDate = request.TransferApprovedDate,
                 TransferApprovedByUserId = request.TransferApprovedByUserId,
                 ApplicationCode = request.ApplicationCode,
                 ApplicationId = request.ApplicationId,
@@ -102,6 +104,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.CurrAccCode = request.CurrAccCode;
             entity.IsPrinted = request.IsPrinted;
             entity.IsLocked = request.IsLocked;
+            entity.CompletedDate = request.CompletedDate;
+            entity.TransferApprovedDate = request.TransferApprovedDate;
             entity.TransferApprovedByUserId = request.TransferApprovedByUserId;
             entity.ApplicationCode = request.ApplicationCode;
             entity.ApplicationId = request.ApplicationId;
@@ -143,6 +147,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.CurrAccCode,
                 entity.IsPrinted,
                 entity.IsLocked,
+                entity.CompletedDate,
+                entity.TransferApprovedDate,
                 entity.TransferApprovedByUserId,
                 entity.ApplicationCode,
                 entity.ApplicationId,

@@ -65,6 +65,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 CancelQuantity = request.CancelQuantity,
                 PickedQuantity = request.PickedQuantity,
                 ReturnedQuantity = request.ReturnedQuantity,
+                CancelDate = request.CancelDate,
                 CancelledByUserId = request.CancelledByUserId,
                 CancelReason = request.CancelReason,
                 VatRate = request.VatRate,
@@ -111,6 +112,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.CancelQuantity = request.CancelQuantity;
             entity.PickedQuantity = request.PickedQuantity;
             entity.ReturnedQuantity = request.ReturnedQuantity;
+            entity.CancelDate = request.CancelDate;
             entity.CancelledByUserId = request.CancelledByUserId;
             entity.CancelReason = request.CancelReason;
             entity.VatRate = request.VatRate;
@@ -160,6 +162,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.CancelQuantity,
                 entity.PickedQuantity,
                 entity.ReturnedQuantity,
+                entity.CancelDate,
                 entity.CancelledByUserId,
                 entity.CancelReason,
                 entity.VatRate,

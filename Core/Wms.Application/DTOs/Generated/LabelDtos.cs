@@ -19,6 +19,7 @@ namespace Wms.Application.DTOs.Generated
         Guid? ReferenceId,
         byte Status,
         int PrintCount,
+        DateTime? LastPrintedDate,
         string? Description,
         Guid? CreatedUserId,
         DateTime CreatedDate,
@@ -36,6 +37,7 @@ namespace Wms.Application.DTOs.Generated
         Guid? ReferenceId,
         byte Status,
         int PrintCount,
+        DateTime? LastPrintedDate,
         string? Description);
 
     public record UpdateLabelRequest(
@@ -48,5 +50,6 @@ namespace Wms.Application.DTOs.Generated
         Guid? ReferenceId,
         byte Status,
         int PrintCount,
+        DateTime? LastPrintedDate,
         string? Description);
 }

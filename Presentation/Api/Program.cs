@@ -55,7 +55,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddPersistanceServices(connectionString, builder.Configuration);
 
 // WMS: ayni veritabani, ayri DbContext ve ayri kayit merkezi.
-builder.Services.AddWmsServices(connectionString);
+builder.Services.AddWmsServices(connectionString, builder.Configuration);
 
 // AI ve sohbet: ayni DbContext, ayri Domain/Application/Persistance projeleri.
 builder.Services.AddAiServices(builder.Configuration);

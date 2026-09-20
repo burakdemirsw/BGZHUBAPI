@@ -1,10 +1,14 @@
 using System;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Wms.Application.DTOs.OrderImport;
 using Wms.Application.Repositories;
 using Wms.Application.Services;
 using Wms.Persistance.Concretes.Repositories;
 using Wms.Persistance.Concretes.Services;
+using Wms.Persistance.Concretes.Services.OrderImport;
+using Wms.Persistance.Concretes.Services.OrderImport.Adapters;
 using Wms.Persistance.Context;
 
 namespace Wms.Persistance
@@ -15,7 +19,7 @@ namespace Wms.Persistance
     /// </summary>
     public static partial class WmsServiceRegistration
     {
-        public static void AddWmsServices(this IServiceCollection services, string connectionString)
+        public static void AddWmsServices(this IServiceCollection services, string connectionString, IConfiguration configuration)
         {
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new ArgumentException("Connection string cannot be null or empty.", nameof(connectionString));
@@ -36,6 +40,19 @@ namespace Wms.Persistance
             services.AddScoped<IWmsOfficeRepository, WmsOfficeRepository>();
             services.AddScoped<IWmsWarehouseRepository, WmsWarehouseRepository>();
             services.AddScoped<IWmsWarehouseService, WmsWarehouseService>();
+
+            // Sipariş aktarımı: pazaryeri/website → WMS. Adaptörler yalnızca Extension.Application sözleşmelerini kullanır.
+            services.Configure<WmsOrderSyncOptions>(configuration.GetSection(WmsOrderSyncOptions.SectionName));
+            services.AddScoped<IWmsOrderSourceAdapter, TrendyolOrderSourceAdapter>();
+            services.AddScoped<IWmsOrderSourceAdapter, HepsiburadaOrderSourceAdapter>();
+            services.AddScoped<IWmsOrderSourceAdapter, IkasOrderSourceAdapter>();
+            services.AddScoped<IWmsOrderSourceAdapter, ShopifyOrderSourceAdapter>();
+            services.AddScoped<IWmsOrderSourceAdapter, BoynerOrderSourceAdapter>();
+            services.AddScoped<IWmsOrderSourceAdapter, BeymenOrderSourceAdapter>();
+            services.AddScoped<IWmsOrderSourceAdapter, TicimaxOrderSourceAdapter>();
+            services.AddScoped<IWmsOrderImportService, WmsOrderImportService>();
+            services.AddScoped<IWmsOrderSyncService, WmsOrderSyncService>();
+            services.AddHostedService<WmsOrderSyncBackgroundService>();
         }
     }
 }

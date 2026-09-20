@@ -20,6 +20,10 @@ namespace Wms.Application.DTOs.Generated
         int PackageCount,
         string? DeliveryType,
         bool IsFastDelivery,
+        DateTime? EstimatedDeliveryStartDate,
+        DateTime? EstimatedDeliveryEndDate,
+        DateTime? ShippedDate,
+        DateTime? DeliveredDate,
         bool IsCurrent,
         Guid? CreatedUserId,
         DateTime CreatedDate,
@@ -38,6 +42,10 @@ namespace Wms.Application.DTOs.Generated
         int PackageCount,
         string? DeliveryType,
         bool IsFastDelivery,
+        DateTime? EstimatedDeliveryStartDate,
+        DateTime? EstimatedDeliveryEndDate,
+        DateTime? ShippedDate,
+        DateTime? DeliveredDate,
         bool IsCurrent);
 
     public record UpdateOrderCargoRequest(
@@ -51,5 +59,9 @@ namespace Wms.Application.DTOs.Generated
         int PackageCount,
         string? DeliveryType,
         bool IsFastDelivery,
+        DateTime? EstimatedDeliveryStartDate,
+        DateTime? EstimatedDeliveryEndDate,
+        DateTime? ShippedDate,
+        DateTime? DeliveredDate,
         bool IsCurrent);
 }

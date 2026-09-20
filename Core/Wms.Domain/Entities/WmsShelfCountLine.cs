@@ -22,5 +22,6 @@ namespace Wms.Domain.Entities
         public string? Barcode { get; set; }
         public int Quantity { get; set; }
         public Guid? CountedByUserId { get; set; }
+        public DateTime? CountedDate { get; set; }
     }
 }

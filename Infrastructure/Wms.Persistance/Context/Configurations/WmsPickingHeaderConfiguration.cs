@@ -27,6 +27,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ItemDim1Code).HasMaxLength(30);
             builder.Property(e => e.BatchCode).HasMaxLength(20);
             builder.Property(e => e.Quantity).IsRequired();
+            builder.Property(e => e.MovementDate).IsRequired();
             builder.Property(e => e.Note).HasMaxLength(500);
         }
     }

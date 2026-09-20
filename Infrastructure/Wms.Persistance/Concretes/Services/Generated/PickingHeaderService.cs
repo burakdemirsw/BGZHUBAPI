@@ -64,6 +64,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ReferenceType = request.ReferenceType,
                 ReferenceId = request.ReferenceId,
                 UserId = request.UserId,
+                MovementDate = request.MovementDate,
                 Note = request.Note,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -100,6 +101,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ReferenceType = request.ReferenceType;
             entity.ReferenceId = request.ReferenceId;
             entity.UserId = request.UserId;
+            entity.MovementDate = request.MovementDate;
             entity.Note = request.Note;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -139,6 +141,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ReferenceType,
                 entity.ReferenceId,
                 entity.UserId,
+                entity.MovementDate,
                 entity.Note,
                 entity.CreatedUserId,
                 entity.CreatedDate,

@@ -21,6 +21,8 @@ namespace Wms.Application.DTOs.Generated
         byte Status,
         int RetryCount,
         string? ErrorMessage,
+        DateTime ReceivedDate,
+        DateTime? ProcessedDate,
         Guid? CreatedUserId,
         DateTime CreatedDate,
         Guid? LastUpdatedUserId,
@@ -38,7 +40,9 @@ namespace Wms.Application.DTOs.Generated
         string PayloadHash,
         byte Status,
         int RetryCount,
-        string? ErrorMessage);
+        string? ErrorMessage,
+        DateTime ReceivedDate,
+        DateTime? ProcessedDate);
 
     public record UpdateIntegrationInboxRequest(
         string SourceProvider,
@@ -51,5 +55,7 @@ namespace Wms.Application.DTOs.Generated
         string PayloadHash,
         byte Status,
         int RetryCount,
-        string? ErrorMessage);
+        string? ErrorMessage,
+        DateTime ReceivedDate,
+        DateTime? ProcessedDate);
 }

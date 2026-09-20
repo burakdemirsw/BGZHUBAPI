@@ -82,9 +82,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 SyncSource = request.SyncSource,
                 SourceStatus = request.SourceStatus,
                 Status = request.Status,
+                StatusDate = request.StatusDate,
+                SourceLastModifiedDate = request.SourceLastModifiedDate,
+                AgreedDeliveryDate = request.AgreedDeliveryDate,
                 IsGiftBoxRequested = request.IsGiftBoxRequested,
                 GiftMessage = request.GiftMessage,
                 RawPayload = request.RawPayload,
+                LastSyncedDate = request.LastSyncedDate,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -138,9 +142,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.SyncSource = request.SyncSource;
             entity.SourceStatus = request.SourceStatus;
             entity.Status = request.Status;
+            entity.StatusDate = request.StatusDate;
+            entity.SourceLastModifiedDate = request.SourceLastModifiedDate;
+            entity.AgreedDeliveryDate = request.AgreedDeliveryDate;
             entity.IsGiftBoxRequested = request.IsGiftBoxRequested;
             entity.GiftMessage = request.GiftMessage;
             entity.RawPayload = request.RawPayload;
+            entity.LastSyncedDate = request.LastSyncedDate;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -197,9 +205,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.SyncSource,
                 entity.SourceStatus,
                 entity.Status,
+                entity.StatusDate,
+                entity.SourceLastModifiedDate,
+                entity.AgreedDeliveryDate,
                 entity.IsGiftBoxRequested,
                 entity.GiftMessage,
                 entity.RawPayload,
+                entity.LastSyncedDate,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

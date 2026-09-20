@@ -12,10 +12,14 @@
     <!-- Ana sistemin User / Company entity'lerini salt okunur map'lemek icin. -->
     <ProjectReference Include="..\..\Core\Domain\Domain.csproj" />
     <ProjectReference Include="..\..\Core\Application\Application.csproj" />
+    <!-- Siparis aktarimi pazaryeri/website servislerini yalnizca sozlesme (interface + DTO) uzerinden cagirir. -->
+    <ProjectReference Include="..\..\Core\Extension.Application\Extension.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.5" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.5" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.5" />
   </ItemGroup>
 </Project>

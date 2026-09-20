@@ -111,7 +111,8 @@ while i < len(lines):
                 uniques.append([c.strip() for c in um.group(1).split(',')])
             continue
 
-        dm = re.match(r'^(\w+)\s+([A-Za-z]+(?:\([\w,\s]+\))?)\s+(NOT NULL|NULL)\b(.*)$', s)
+        # Tip adinda rakam olabilir (DATETIME2); [A-Za-z]+ bu kolonlari sessizce atliyordu.
+        dm = re.match(r'^(\w+)\s+([A-Za-z0-9]+(?:\([\w,\s]+\))?)\s+(NOT NULL|NULL)\b(.*)$', s)
         if not dm:
             continue
         name, sqltype, nullability, rest = dm.groups()

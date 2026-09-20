@@ -50,7 +50,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 SourceProvider = request.SourceProvider,
                 CompanyExtensionId = request.CompanyExtensionId,
                 EntityType = request.EntityType,
+                LastSyncedDate = request.LastSyncedDate,
                 SyncCursor = request.SyncCursor,
+                LastRunDate = request.LastRunDate,
                 LastRunStatus = request.LastRunStatus,
                 LastErrorMessage = request.LastErrorMessage,
                 IsEnabled = request.IsEnabled,
@@ -75,7 +77,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.SourceProvider = request.SourceProvider;
             entity.CompanyExtensionId = request.CompanyExtensionId;
             entity.EntityType = request.EntityType;
+            entity.LastSyncedDate = request.LastSyncedDate;
             entity.SyncCursor = request.SyncCursor;
+            entity.LastRunDate = request.LastRunDate;
             entity.LastRunStatus = request.LastRunStatus;
             entity.LastErrorMessage = request.LastErrorMessage;
             entity.IsEnabled = request.IsEnabled;
@@ -103,7 +107,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.SourceProvider,
                 entity.CompanyExtensionId,
                 entity.EntityType,
+                entity.LastSyncedDate,
                 entity.SyncCursor,
+                entity.LastRunDate,
                 entity.LastRunStatus,
                 entity.LastErrorMessage,
                 entity.IsEnabled,

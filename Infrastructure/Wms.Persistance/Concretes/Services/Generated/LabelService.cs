@@ -56,6 +56,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ReferenceId = request.ReferenceId,
                 Status = request.Status,
                 PrintCount = request.PrintCount,
+                LastPrintedDate = request.LastPrintedDate,
                 Description = request.Description,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -84,6 +85,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ReferenceId = request.ReferenceId;
             entity.Status = request.Status;
             entity.PrintCount = request.PrintCount;
+            entity.LastPrintedDate = request.LastPrintedDate;
             entity.Description = request.Description;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -115,6 +117,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ReferenceId,
                 entity.Status,
                 entity.PrintCount,
+                entity.LastPrintedDate,
                 entity.Description,
                 entity.CreatedUserId,
                 entity.CreatedDate,

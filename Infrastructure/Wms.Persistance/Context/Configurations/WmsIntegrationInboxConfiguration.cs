@@ -24,6 +24,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.PayloadHash).HasMaxLength(64).IsFixedLength().IsUnicode(false).IsRequired();
             builder.Property(e => e.Status).IsRequired();
             builder.Property(e => e.RetryCount).IsRequired();
+            builder.Property(e => e.ReceivedDate).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.SourceProvider, e.PayloadHash }).IsUnique();
         }
     }

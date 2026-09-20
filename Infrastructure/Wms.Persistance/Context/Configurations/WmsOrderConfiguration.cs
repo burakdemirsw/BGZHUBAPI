@@ -47,6 +47,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.Status).IsRequired();
             builder.Property(e => e.IsGiftBoxRequested).IsRequired();
             builder.Property(e => e.GiftMessage).HasMaxLength(1000);
+            builder.Property(e => e.LastSyncedDate).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.OrderNumber }).IsUnique();
             builder.HasIndex(e => new { e.CompanyId, e.SourceProvider, e.SourceOrderKey }).IsUnique();
         }
