@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.AiProvider;
+using Ai.Application.DTOs.AiProvider;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     public interface IAiProviderService
     {

@@ -1,4 +1,4 @@
-namespace Application.DTOs.Common;
+namespace Ai.Application.DTOs.Ai;
 
 /// <summary>
 /// AI chat akışında kullanılacak LLM sağlayıcı ayarları.

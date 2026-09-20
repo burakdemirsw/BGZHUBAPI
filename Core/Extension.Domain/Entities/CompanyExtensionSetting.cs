@@ -1,7 +1,8 @@
 using System;
+using Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Extension.Domain.Entities
 {
     public class CompanyExtensionSetting : BaseEntity
     {

@@ -1,37 +1,47 @@
-/*
-    WMS veritabanı şeması (taslak – düzenlemeye açık)
+﻿/*
+    WMS şeması (taslak – düzenlemeye açık)
 
     Tasarım kararları:
-    - Ayrı veritabanı: NebimAI_WMS (connection string: ConnectionStrings:WmsConnection).
+    - Ana veritabanının içinde: NebimAI / dbo, tablo adları Wms öneklidir (WmsOrders, WmsShelfCountLines).
+      Ayrı DB'den vazgeçildi; Users / Companies / Roles tablolarının WMS sorgularında da kullanılması
+      gerekiyor, bu ancak aynı veritabanında gerçek FK ve join ile mümkün.
     - Tüm tablolar BaseEntity kolonlarını taşır: Id (UNIQUEIDENTIFIER; satır tablolarında XxxLineId) ve
-      audit kolonları CreatedUserName, CreatedDate, LastUpdatedUserName, UpdatedDate (Nebim deseni).
-      Kullanıcı adı default'u SQL login'inden gelir; uygulama tek login ile bağlandığı için servis katmanı
-      oturumdaki kullanıcı adını açıkça yazmalıdır.
+      audit kolonları CreatedUserId, CreatedDate, LastUpdatedUserId, UpdatedDate.
+      Kullanıcı kolonları dbo.Users (Id)'ye FK verir; servis katmanı oturumdaki UserId'yi açıkça yazar.
+      NULL'a izin verilir: başlangıç verisi (seed) ve sistem üretimi kayıtların kullanıcısı yoktur.
     - Tanım tabloları (ofis, depo, raf, ürün, renk, boyut, fiyat listesi, sepet, tipler) Id ile değil
       KOD ile takip edilir: FK'lar (CompanyId, XxxCode) üzerinden kurulur. Id yalnızca teknik PK'dır.
       Belge tabloları (sipariş, iade, emir, sayım, etiket) ve müşteri, başlık–satır ilişkisini Id ile kurar.
     - Çoklu şirket: kodlar şirket içinde tekildir, bu yüzden kod FK'larının hepsi CompanyId'yi de içerir.
-      Ana DB'deki Companies/Users tablolarına FK KURULAMAZ (veritabanları arası FK yok); doğrulama service katmanında yapılır.
-    - Varyant: ItemCode + ColorCode (Color) + ItemDim1Code (WMS_ItemDim1, beden). Renk/boyut kolonları NULL olabilir;
+      CompanyId taşıyan her tablo ayrıca dbo.Companies (Id)'ye FK verir; kullanıcı kolonları dbo.Users (Id)'ye,
+      adres kolonları WmsCountry / WmsState / WmsCity / WmsDistrict'e kod üzerinden FK verir.
+      Silme davranışı NO ACTION: WMS kaydı olan şirket/kullanıcı silinemez.
+      Sağlayıcıdan gelen adres metni eşleşmeyebilir; bu yüzden kodlar NULL'a açıktır ve CityName/
+      DistrictName/QuarterName ham metin olarak saklanır.
+    - Varyant: ItemCode + ColorCode (Color) + ItemDim1Code (WmsItemDim1, beden). Renk/boyut kolonları NULL olabilir;
       NULL = varyantsız. SQL Server kompozit FK'yı herhangi bir kolon NULL ise kontrol etmez.
     - Dış kaynaktan (servis/webhook) gelen kayıtlarda:
         SourceProvider      → ExtensionDefinitions kodu ('trendyol', 'hepsiburada', 'ikas', 'shopify', ...)
         CompanyExtensionId  → hangi mağaza/hesap entegrasyonundan geldiği
         External*Id         → sağlayıcıdaki kimlik (idempotent upsert anahtarı)
-        SourceStatus        → sağlayıcının ham durumu; Status → WMS iç durumu (WMS_OrderStatusMappings ile çevrilir)
+        SourceStatus        → sağlayıcının ham durumu; Status → WMS iç durumu (WmsOrderStatusMappings ile çevrilir)
         RawPayload          → sağlayıcının ham JSON'u
-    - Tutarlar DECIMAL(18,4), miktarlar DECIMAL(18,3).
+    - Tutarlar DECIMAL(18,4), miktarlar INT (adet bazlı). Raf kapasitesi, ağırlık ve desi ondalıklıdır.
     - Script tekrar çalıştırılabilir (IF OBJECT_ID ... IS NULL).
 
     [EK] ile işaretli tablolar ilk listede yoktu, sipariş aktarımı için önerildi.
     [VARSAYIM] ile işaretli tabloların amacı tahmin edildi, kontrol edilmeli.
 */
 
-IF DB_ID(N'NebimAI_WMS') IS NULL
-    CREATE DATABASE NebimAI_WMS;
+USE NebimAI;
 GO
 
-USE NebimAI_WMS;
+-- WMS tabloları dbo.Companies / dbo.Users'a FK verir; bunlar yoksa hiçbir tablo oluşturulmaz.
+IF OBJECT_ID(N'dbo.Companies', N'U') IS NULL OR OBJECT_ID(N'dbo.Users', N'U') IS NULL
+BEGIN
+    RAISERROR(N'Kurulum iptal edildi: dbo.Companies ve dbo.Users bulunamadı. Bu script NebimAI veritabanında çalıştırılmalıdır.', 16, 1);
+    SET NOEXEC ON;
+END
 GO
 
 -- Hesaplanan (PERSISTED) kolonlar ve filtreli index'ler bu ayarları ister; sqlcmd varsayılanı OFF'tur.
@@ -40,73 +50,318 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 /* ═══════════════════════════════════════════════════════════════════════
+   COĞRAFYA (Nebim cdCountry / cdState / cdCity / cdDistrict karşılığı)
+
+   Kodlar ve açıklamalar Nebim'den alınır (SeedWmsGeography.sql). Zincir:
+   Ülke → Eyalet/Bölge → İl → İlçe. Tüm şirketler için ortaktır, CompanyId taşımaz.
+   Adres tabloları bu tablolara kod üzerinden FK verir; mahalle ayrı tablo değil,
+   adreste QuarterName metin alanıdır (Nebim'de de öyle).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+IF OBJECT_ID(N'dbo.WmsCountry', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCountry
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCountry PRIMARY KEY DEFAULT NEWID(),
+        CountryCode                 NVARCHAR(10)   NOT NULL,
+        CountryISOCode              NVARCHAR(10)     NULL,
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCountry_CountryCode UNIQUE (CountryCode),
+        CONSTRAINT FK_WmsCountry_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCountry_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsCountryDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCountryDesc
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCountryDesc PRIMARY KEY DEFAULT NEWID(),
+        CountryCode                 NVARCHAR(10)   NOT NULL,
+        LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        CountryDescription          NVARCHAR(100)    NOT NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCountryDesc UNIQUE (CountryCode, LangCode),
+        CONSTRAINT FK_WmsCountryDesc_WmsCountry FOREIGN KEY (CountryCode) REFERENCES dbo.WmsCountry (CountryCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCountryDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCountryDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsState', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsState
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsState PRIMARY KEY DEFAULT NEWID(),
+        StateCode                   NVARCHAR(10)   NOT NULL,
+        CountryCode                 NVARCHAR(10)   NOT NULL,
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsState_StateCode UNIQUE (StateCode),
+        CONSTRAINT FK_WmsState_Country FOREIGN KEY (CountryCode) REFERENCES dbo.WmsCountry (CountryCode),
+        CONSTRAINT FK_WmsState_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsState_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsStateDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsStateDesc
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsStateDesc PRIMARY KEY DEFAULT NEWID(),
+        StateCode                   NVARCHAR(10)   NOT NULL,
+        LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        StateDescription            NVARCHAR(100)    NOT NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsStateDesc UNIQUE (StateCode, LangCode),
+        CONSTRAINT FK_WmsStateDesc_WmsState FOREIGN KEY (StateCode) REFERENCES dbo.WmsState (StateCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsStateDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsStateDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsCity', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCity
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCity PRIMARY KEY DEFAULT NEWID(),
+        CityCode                    NVARCHAR(10)   NOT NULL,
+        StateCode                   NVARCHAR(10)   NOT NULL,
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCity_CityCode UNIQUE (CityCode),
+        CONSTRAINT FK_WmsCity_State FOREIGN KEY (StateCode) REFERENCES dbo.WmsState (StateCode),
+        CONSTRAINT FK_WmsCity_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCity_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsCityDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCityDesc
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCityDesc PRIMARY KEY DEFAULT NEWID(),
+        CityCode                    NVARCHAR(10)   NOT NULL,
+        LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        CityDescription             NVARCHAR(100)    NOT NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCityDesc UNIQUE (CityCode, LangCode),
+        CONSTRAINT FK_WmsCityDesc_WmsCity FOREIGN KEY (CityCode) REFERENCES dbo.WmsCity (CityCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCityDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCityDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsDistrict', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsDistrict
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDistrict PRIMARY KEY DEFAULT NEWID(),
+        DistrictCode                NVARCHAR(30)   NOT NULL,
+        CityCode                    NVARCHAR(10)   NOT NULL,
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsDistrict_DistrictCode UNIQUE (DistrictCode),
+        CONSTRAINT FK_WmsDistrict_City FOREIGN KEY (CityCode) REFERENCES dbo.WmsCity (CityCode),
+        CONSTRAINT FK_WmsDistrict_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsDistrict_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsDistrictDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsDistrictDesc
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDistrictDesc PRIMARY KEY DEFAULT NEWID(),
+        DistrictCode                NVARCHAR(30)   NOT NULL,
+        LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        DistrictDescription         NVARCHAR(100)    NOT NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsDistrictDesc UNIQUE (DistrictCode, LangCode),
+        CONSTRAINT FK_WmsDistrictDesc_WmsDistrict FOREIGN KEY (DistrictCode) REFERENCES dbo.WmsDistrict (DistrictCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsDistrictDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsDistrictDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+/* ═══════════════════════════════════════════════════════════════════════
    OFİS VE DEPOLAR
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_Offices', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsOffices', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Offices
+    CREATE TABLE dbo.WmsOffices
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Offices PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOffices PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         OfficeCode          NVARCHAR(30)     NOT NULL,
         OfficeDescription   NVARCHAR(200)    NOT NULL,
         Phone               NVARCHAR(50)     NULL,
         Email               NVARCHAR(200)    NULL,
-        CountryCode         NVARCHAR(10)     NULL,
-        City                NVARCHAR(100)    NULL,
-        District            NVARCHAR(100)    NULL,
-        Address             NVARCHAR(1000)   NULL,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Offices_OfficeCode UNIQUE (CompanyId, OfficeCode)
+        CONSTRAINT UQ_WmsOffices_OfficeCode UNIQUE (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsOffices_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsOffices_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOffices_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Depo tipleri tüm şirketler için ortaktır.
-IF OBJECT_ID(N'dbo.WMS_WarehouseTypes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsWarehouseTypes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_WarehouseTypes
+    CREATE TABLE dbo.WmsWarehouseTypes
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_WarehouseTypes PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsWarehouseTypes PRIMARY KEY DEFAULT NEWID(),
         WarehouseTypeCode           TINYINT          NOT NULL,
         WarehouseTypeDescription    NVARCHAR(200)    NOT NULL,
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_WarehouseTypes_WarehouseTypeCode UNIQUE (WarehouseTypeCode)
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsWarehouseTypes_WarehouseTypeCode UNIQUE (WarehouseTypeCode),
+        CONSTRAINT FK_WmsWarehouseTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsWarehouseTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_Warehouses', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsWarehouses', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Warehouses
+    CREATE TABLE dbo.WmsWarehouses
     (
-        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Warehouses PRIMARY KEY DEFAULT NEWID(),
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsWarehouses PRIMARY KEY DEFAULT NEWID(),
         CompanyId               UNIQUEIDENTIFIER NOT NULL,
         OfficeCode              NVARCHAR(30)     NOT NULL,
         WarehouseCode           NVARCHAR(30)     NOT NULL,
         WarehouseDescription    NVARCHAR(200)    NOT NULL,
         WarehouseTypeCode       TINYINT          NOT NULL DEFAULT 1,
-        Address                 NVARCHAR(1000)   NULL,
         IsDefault               BIT              NOT NULL DEFAULT 0,  -- sipariş aktarımında depo belirtilmezse kullanılır
         IsActive                BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Warehouses_WarehouseCode UNIQUE (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_Warehouses_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WMS_Offices (CompanyId, OfficeCode),
-        CONSTRAINT FK_WMS_Warehouses_WarehouseTypes FOREIGN KEY (WarehouseTypeCode) REFERENCES dbo.WMS_WarehouseTypes (WarehouseTypeCode)
+        CreatedUserId           UNIQUEIDENTIFIER NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsWarehouses_WarehouseCode UNIQUE (CompanyId, WarehouseCode),
+        CONSTRAINT UQ_WmsWarehouses_OfficeWarehouse UNIQUE (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsWarehouses_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsWarehouses_WarehouseTypes FOREIGN KEY (WarehouseTypeCode) REFERENCES dbo.WmsWarehouseTypes (WarehouseTypeCode),
+        CONSTRAINT FK_WmsWarehouses_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsWarehouses_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsWarehouses_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_Warehouses_OfficeCode ON dbo.WMS_Warehouses (CompanyId, OfficeCode);
+    CREATE INDEX IX_WmsWarehouses_OfficeCode ON dbo.WmsWarehouses (CompanyId, OfficeCode);
+END
+GO
+
+-- Office adresleri; bir office birden fazla adres tipi taşıyabilir (Nebim cdXxxPostalAddress deseni).
+IF OBJECT_ID(N'dbo.WmsOfficePostalAddresses', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsOfficePostalAddresses
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOfficePostalAddresses PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode                  NVARCHAR(30)     NOT NULL,
+        AddressTypeCode             TINYINT          NOT NULL DEFAULT 1,  -- 1 Yasal adres, 2 Sevkiyat, 3 Fatura
+        Address                     NVARCHAR(1000)   NOT NULL,
+        CountryCode                 NVARCHAR(10)     NULL,
+        StateCode                   NVARCHAR(10)     NULL,
+        CityCode                    NVARCHAR(10)     NULL,
+        DistrictCode                NVARCHAR(30)     NULL,
+        QuarterName                 NVARCHAR(200)    NULL,
+        CityName                    NVARCHAR(100)    NULL,   -- sağlayıcıdan gelen ham metin; eşleşme kurulamazsa CityId boş kalır
+        DistrictName                NVARCHAR(100)    NULL,
+        ZipCode                     NVARCHAR(20)     NULL,
+        Phone                       NVARCHAR(50)     NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsOfficePostalAddresses UNIQUE (CompanyId, OfficeCode, AddressTypeCode),
+        CONSTRAINT FK_WmsOfficePostalAddresses_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsOfficePostalAddresses_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsOfficePostalAddresses_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOfficePostalAddresses_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOfficePostalAddresses_Country FOREIGN KEY (CountryCode) REFERENCES dbo.WmsCountry (CountryCode),
+        CONSTRAINT FK_WmsOfficePostalAddresses_State FOREIGN KEY (StateCode) REFERENCES dbo.WmsState (StateCode),
+        CONSTRAINT FK_WmsOfficePostalAddresses_City FOREIGN KEY (CityCode) REFERENCES dbo.WmsCity (CityCode),
+        CONSTRAINT FK_WmsOfficePostalAddresses_District FOREIGN KEY (DistrictCode) REFERENCES dbo.WmsDistrict (DistrictCode)
+    );
+END
+GO
+
+-- Warehouse adresleri; bir warehouse birden fazla adres tipi taşıyabilir (Nebim cdXxxPostalAddress deseni).
+IF OBJECT_ID(N'dbo.WmsWarehousePostalAddresses', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsWarehousePostalAddresses
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsWarehousePostalAddresses PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode                  NVARCHAR(30)     NOT NULL,
+        WarehouseCode               NVARCHAR(30)     NOT NULL,
+        AddressTypeCode             TINYINT          NOT NULL DEFAULT 1,  -- 1 Yasal adres, 2 Sevkiyat, 3 Fatura
+        Address                     NVARCHAR(1000)   NOT NULL,
+        CountryCode                 NVARCHAR(10)     NULL,
+        StateCode                   NVARCHAR(10)     NULL,
+        CityCode                    NVARCHAR(10)     NULL,
+        DistrictCode                NVARCHAR(30)     NULL,
+        QuarterName                 NVARCHAR(200)    NULL,
+        CityName                    NVARCHAR(100)    NULL,   -- sağlayıcıdan gelen ham metin; eşleşme kurulamazsa CityId boş kalır
+        DistrictName                NVARCHAR(100)    NULL,
+        ZipCode                     NVARCHAR(20)     NULL,
+        Phone                       NVARCHAR(50)     NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsWarehousePostalAddresses UNIQUE (CompanyId, WarehouseCode, AddressTypeCode),
+        CONSTRAINT FK_WmsWarehousePostalAddresses_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsWarehousePostalAddresses_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsWarehousePostalAddresses_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsWarehousePostalAddresses_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsWarehousePostalAddresses_Country FOREIGN KEY (CountryCode) REFERENCES dbo.WmsCountry (CountryCode),
+        CONSTRAINT FK_WmsWarehousePostalAddresses_State FOREIGN KEY (StateCode) REFERENCES dbo.WmsState (StateCode),
+        CONSTRAINT FK_WmsWarehousePostalAddresses_City FOREIGN KEY (CityCode) REFERENCES dbo.WmsCity (CityCode),
+        CONSTRAINT FK_WmsWarehousePostalAddresses_District FOREIGN KEY (DistrictCode) REFERENCES dbo.WmsDistrict (DistrictCode)
+    );
 END
 GO
 
@@ -114,77 +369,89 @@ GO
    RENK VE BOYUT (Nebim cdColor / cdItemDim1 karşılığı)
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_Color', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsColor', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Color
+    CREATE TABLE dbo.WmsColor
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Color PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsColor PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ColorCode           NVARCHAR(30)     NOT NULL,
         ColorHex            NVARCHAR(7)      NULL,      -- #RRGGBB (ekranda renk gösterimi için)
         SortOrder           INT              NOT NULL DEFAULT 0,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Color_ColorCode UNIQUE (CompanyId, ColorCode)
+        CONSTRAINT UQ_WmsColor_ColorCode UNIQUE (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsColor_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsColor_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsColor_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ColorDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsColorDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ColorDesc
+    CREATE TABLE dbo.WmsColorDesc
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ColorDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsColorDesc PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ColorCode           NVARCHAR(30)     NOT NULL,
         LangCode            NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         ColorDescription    NVARCHAR(200)    NOT NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ColorDesc UNIQUE (CompanyId, ColorCode, LangCode),
-        CONSTRAINT FK_WMS_ColorDesc_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsColorDesc UNIQUE (CompanyId, ColorCode, LangCode),
+        CONSTRAINT FK_WmsColorDesc_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsColorDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsColorDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsColorDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ItemDim1', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemDim1', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemDim1
+    CREATE TABLE dbo.WmsItemDim1
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemDim1 PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemDim1 PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ItemDim1Code        NVARCHAR(30)     NOT NULL,  -- beden: S, M, L, 38, 40 ...
         SortOrder           INT              NOT NULL DEFAULT 0,  -- beden sıralaması (S < M < L)
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemDim1_ItemDim1Code UNIQUE (CompanyId, ItemDim1Code)
+        CONSTRAINT UQ_WmsItemDim1_ItemDim1Code UNIQUE (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsItemDim1_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemDim1_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemDim1_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ItemDim1Desc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemDim1Desc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemDim1Desc
+    CREATE TABLE dbo.WmsItemDim1Desc
     (
-        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemDim1Desc PRIMARY KEY DEFAULT NEWID(),
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemDim1Desc PRIMARY KEY DEFAULT NEWID(),
         CompanyId               UNIQUEIDENTIFIER NOT NULL,
         ItemDim1Code            NVARCHAR(30)     NOT NULL,
         LangCode                NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         ItemDim1Description     NVARCHAR(200)    NOT NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemDim1Desc UNIQUE (CompanyId, ItemDim1Code, LangCode),
-        CONSTRAINT FK_WMS_ItemDim1Desc_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code) ON DELETE CASCADE
+        CreatedUserId           UNIQUEIDENTIFIER NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemDim1Desc UNIQUE (CompanyId, ItemDim1Code, LangCode),
+        CONSTRAINT FK_WmsItemDim1Desc_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemDim1Desc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemDim1Desc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemDim1Desc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -193,36 +460,40 @@ GO
    DÖVİZ (Nebim cdCurrency / cdCurrencyDesc karşılığı; tüm şirketler için ortaktır)
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_Currency', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCurrency', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Currency
+    CREATE TABLE dbo.WmsCurrency
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Currency PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrency PRIMARY KEY DEFAULT NEWID(),
         CurrencyCode        NVARCHAR(10)     NOT NULL,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Currency_CurrencyCode UNIQUE (CurrencyCode)
+        CONSTRAINT UQ_WmsCurrency_CurrencyCode UNIQUE (CurrencyCode),
+        CONSTRAINT FK_WmsCurrency_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrency_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_CurrencyDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCurrencyDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CurrencyDesc
+    CREATE TABLE dbo.WmsCurrencyDesc
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CurrencyDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrencyDesc PRIMARY KEY DEFAULT NEWID(),
         CurrencyCode        NVARCHAR(10)     NOT NULL,
         LangCode            NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         CurrencyDescription NVARCHAR(100)    NOT NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CurrencyDesc UNIQUE (CurrencyCode, LangCode),
-        CONSTRAINT FK_WMS_CurrencyDesc_Currency FOREIGN KEY (CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsCurrencyDesc UNIQUE (CurrencyCode, LangCode),
+        CONSTRAINT FK_WmsCurrencyDesc_Currency FOREIGN KEY (CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCurrencyDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrencyDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -231,112 +502,107 @@ GO
    ÖDEME YÖNTEMİ (Nebim cdPaymentMethod / cdPaymentMethodDesc karşılığı; tüm şirketler için ortaktır)
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_PaymentMethod', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPaymentMethod', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_PaymentMethod
+    CREATE TABLE dbo.WmsPaymentMethod
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_PaymentMethod PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPaymentMethod PRIMARY KEY DEFAULT NEWID(),
         PaymentMethodCode   NVARCHAR(20)     NOT NULL,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_PaymentMethod_PaymentMethodCode UNIQUE (PaymentMethodCode)
+        CONSTRAINT UQ_WmsPaymentMethod_PaymentMethodCode UNIQUE (PaymentMethodCode),
+        CONSTRAINT FK_WmsPaymentMethod_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPaymentMethod_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_PaymentMethodDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPaymentMethodDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_PaymentMethodDesc
+    CREATE TABLE dbo.WmsPaymentMethodDesc
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_PaymentMethodDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPaymentMethodDesc PRIMARY KEY DEFAULT NEWID(),
         PaymentMethodCode           NVARCHAR(20)     NOT NULL,
         LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         PaymentMethodDescription    NVARCHAR(100)    NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_PaymentMethodDesc UNIQUE (PaymentMethodCode, LangCode),
-        CONSTRAINT FK_WMS_PaymentMethodDesc_PaymentMethod FOREIGN KEY (PaymentMethodCode) REFERENCES dbo.WMS_PaymentMethod (PaymentMethodCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsPaymentMethodDesc UNIQUE (PaymentMethodCode, LangCode),
+        CONSTRAINT FK_WmsPaymentMethodDesc_PaymentMethod FOREIGN KEY (PaymentMethodCode) REFERENCES dbo.WmsPaymentMethod (PaymentMethodCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsPaymentMethodDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPaymentMethodDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- [EK] Sağlayıcının ödeme yöntemi → Nebim ödeme yöntemi çevirisi (koda gömülmez, admin panelinden yönetilir).
-IF OBJECT_ID(N'dbo.WMS_PaymentMethodMappings', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPaymentMethodMappings', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_PaymentMethodMappings
+    CREATE TABLE dbo.WmsPaymentMethodMappings
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_PaymentMethodMappings PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPaymentMethodMappings PRIMARY KEY DEFAULT NEWID(),
         SourceProvider      NVARCHAR(50)     NOT NULL,
         SourcePaymentMethod NVARCHAR(100)    NOT NULL,   -- sağlayıcının ham değeri (CREDIT_CARD, COD, ...)
-        PaymentMethodCode   NVARCHAR(20)     NOT NULL CONSTRAINT FK_WMS_PaymentMethodMappings_PaymentMethod REFERENCES dbo.WMS_PaymentMethod (PaymentMethodCode),
+        PaymentMethodCode   NVARCHAR(20)     NOT NULL CONSTRAINT FK_WmsPaymentMethodMappings_PaymentMethod REFERENCES dbo.WmsPaymentMethod (PaymentMethodCode),
         IsCashOnDelivery    BIT              NOT NULL DEFAULT 0,  -- kapıda ödeme ise siparişte IsCashOnDelivery = 1 yazılır
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_PaymentMethodMappings UNIQUE (SourceProvider, SourcePaymentMethod)
+        CONSTRAINT UQ_WmsPaymentMethodMappings UNIQUE (SourceProvider, SourcePaymentMethod),
+        CONSTRAINT FK_WmsPaymentMethodMappings_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPaymentMethodMappings_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 /* ═══════════════════════════════════════════════════════════════════════
-   PARTİ / LOT (Nebim cdBatch / cdBatchGroup karşılığı)
+   PARTİ / LOT (Nebim cdBatch karşılığı)
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_BatchGroup', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsBatch', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_BatchGroup
+    CREATE TABLE dbo.WmsBatch
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_BatchGroup PRIMARY KEY DEFAULT NEWID(),
-        CompanyId           UNIQUEIDENTIFIER NOT NULL,
-        BatchGroupCode      NVARCHAR(20)     NOT NULL,
-        IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_BatchGroup_BatchGroupCode UNIQUE (CompanyId, BatchGroupCode)
-    );
-END
-GO
-
-IF OBJECT_ID(N'dbo.WMS_Batch', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.WMS_Batch
-    (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Batch PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsBatch PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         BatchCode           NVARCHAR(20)     NOT NULL,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Batch_BatchCode UNIQUE (CompanyId, BatchCode)
+        CONSTRAINT UQ_WmsBatch_BatchCode UNIQUE (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsBatch_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsBatch_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsBatch_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_BatchDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsBatchDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_BatchDesc
+    CREATE TABLE dbo.WmsBatchDesc
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_BatchDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsBatchDesc PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         BatchCode           NVARCHAR(20)     NOT NULL,
         LangCode            NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         BatchDescription    NVARCHAR(100)    NOT NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_BatchDesc UNIQUE (CompanyId, BatchCode, LangCode),
-        CONSTRAINT FK_WMS_BatchDesc_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WMS_Batch (CompanyId, BatchCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsBatchDesc UNIQUE (CompanyId, BatchCode, LangCode),
+        CONSTRAINT FK_WmsBatchDesc_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsBatchDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsBatchDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsBatchDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -346,59 +612,67 @@ GO
    ═══════════════════════════════════════════════════════════════════════ */
 
 -- Ürün tipleri tüm şirketler için ortaktır (Nebim cdItemType gibi).
-IF OBJECT_ID(N'dbo.WMS_ItemTypes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemTypes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemTypes
+    CREATE TABLE dbo.WmsItemTypes
     (
-        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemTypes PRIMARY KEY DEFAULT NEWID(),
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTypes PRIMARY KEY DEFAULT NEWID(),
         ItemTypeCode            TINYINT          NOT NULL,
         ItemTypeDescription     NVARCHAR(200)    NOT NULL,
         IsActive                BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemTypes_ItemTypeCode UNIQUE (ItemTypeCode)
+        CreatedUserId           UNIQUEIDENTIFIER NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemTypes_ItemTypeCode UNIQUE (ItemTypeCode),
+        CONSTRAINT FK_WmsItemTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
--- Ürün adı WMS_ItemDescriptions'ta tutulur (dil bazlı).
-IF OBJECT_ID(N'dbo.WMS_Items', N'U') IS NULL
+-- Ürün adı WmsItemDescriptions'ta tutulur (dil bazlı).
+IF OBJECT_ID(N'dbo.WmsItems', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Items
+    CREATE TABLE dbo.WmsItems
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Items PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItems PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ItemTypeCode        TINYINT          NOT NULL DEFAULT 1,
         ItemCode            NVARCHAR(100)    NOT NULL,  -- stok kodu / model kodu (Trendyol productMainId, Nebim ItemCode)
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Items_ItemCode UNIQUE (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_Items_ItemTypes FOREIGN KEY (ItemTypeCode) REFERENCES dbo.WMS_ItemTypes (ItemTypeCode)
+        CONSTRAINT UQ_WmsItems_ItemCode UNIQUE (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsItems_ItemTypes FOREIGN KEY (ItemTypeCode) REFERENCES dbo.WmsItemTypes (ItemTypeCode),
+        CONSTRAINT FK_WmsItems_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItems_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItems_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ItemDescriptions', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemDescriptions', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemDescriptions
+    CREATE TABLE dbo.WmsItemDescriptions
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemDescriptions PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemDescriptions PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
         LangCode            NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         ItemDescription     NVARCHAR(500)    NOT NULL,
         LongDescription     NVARCHAR(MAX)    NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemDescriptions UNIQUE (CompanyId, ItemCode, LangCode),
-        CONSTRAINT FK_WMS_ItemDescriptions_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsItemDescriptions UNIQUE (CompanyId, ItemCode, LangCode),
+        CONSTRAINT FK_WmsItemDescriptions_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemDescriptions_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemDescriptions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemDescriptions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -407,285 +681,318 @@ GO
     Ürün varyantları (Nebim prItemVariant): ürün + renk + beden kombinasyonu.
     Barkodlar varyanta bağlanır. Varyantsız ürün için renk ve beden NULL olan tek satır açılır.
 */
-IF OBJECT_ID(N'dbo.WMS_ItemVariants', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemVariants', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemVariants
+    CREATE TABLE dbo.WmsItemVariants
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemVariants PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemVariants PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
         ColorCode           NVARCHAR(30)     NULL,
         ItemDim1Code        NVARCHAR(30)     NULL,
         UseInternet         BIT              NOT NULL DEFAULT 1,  -- internet satışına açık mı
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         -- SQL Server UNIQUE kısıtında NULL'lar eşit sayılır: varyantsız ürün için tek satır olur.
-        CONSTRAINT UQ_WMS_ItemVariants UNIQUE (CompanyId, ItemCode, ColorCode, ItemDim1Code),
-        CONSTRAINT FK_WMS_ItemVariants_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode) ON DELETE CASCADE,
-        CONSTRAINT FK_WMS_ItemVariants_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_ItemVariants_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code)
+        CONSTRAINT UQ_WmsItemVariants UNIQUE (CompanyId, ItemCode, ColorCode, ItemDim1Code),
+        CONSTRAINT FK_WmsItemVariants_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemVariants_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsItemVariants_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsItemVariants_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemVariants_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemVariants_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Ürün özellik tipleri (Materyal, Sezon, Kalıp ...); şirkete özeldir.
-IF OBJECT_ID(N'dbo.WMS_ItemAttributeType', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemAttributeType', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemAttributeType
+    CREATE TABLE dbo.WmsItemAttributeType
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemAttributeType PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemAttributeType PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         AttributeTypeCode   NVARCHAR(30)     NOT NULL,
         SortOrder           INT              NOT NULL DEFAULT 0,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemAttributeType_AttributeTypeCode UNIQUE (CompanyId, AttributeTypeCode)
+        CONSTRAINT UQ_WmsItemAttributeType_AttributeTypeCode UNIQUE (CompanyId, AttributeTypeCode),
+        CONSTRAINT FK_WmsItemAttributeType_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemAttributeType_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemAttributeType_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ItemAttributeTypeDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemAttributeTypeDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemAttributeTypeDesc
+    CREATE TABLE dbo.WmsItemAttributeTypeDesc
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemAttributeTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemAttributeTypeDesc PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         AttributeTypeCode           NVARCHAR(30)     NOT NULL,
         LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         AttributeTypeDescription    NVARCHAR(200)    NOT NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemAttributeTypeDesc UNIQUE (CompanyId, AttributeTypeCode, LangCode),
-        CONSTRAINT FK_WMS_ItemAttributeTypeDesc_ItemAttributeType FOREIGN KEY (CompanyId, AttributeTypeCode) REFERENCES dbo.WMS_ItemAttributeType (CompanyId, AttributeTypeCode) ON DELETE CASCADE
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemAttributeTypeDesc UNIQUE (CompanyId, AttributeTypeCode, LangCode),
+        CONSTRAINT FK_WmsItemAttributeTypeDesc_ItemAttributeType FOREIGN KEY (CompanyId, AttributeTypeCode) REFERENCES dbo.WmsItemAttributeType (CompanyId, AttributeTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemAttributeTypeDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemAttributeTypeDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemAttributeTypeDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Ürün özellik değerleri kataloğu (Nebim cdItemAttribute): Materyal → PAMUK, KETEN ...
-IF OBJECT_ID(N'dbo.WMS_ItemAttribute', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemAttribute', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemAttribute
+    CREATE TABLE dbo.WmsItemAttribute
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemAttribute PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemAttribute PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         AttributeTypeCode   NVARCHAR(30)     NOT NULL,
         AttributeCode       NVARCHAR(100)    NOT NULL,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemAttribute UNIQUE (CompanyId, AttributeTypeCode, AttributeCode),
-        CONSTRAINT FK_WMS_ItemAttribute_ItemAttributeType FOREIGN KEY (CompanyId, AttributeTypeCode) REFERENCES dbo.WMS_ItemAttributeType (CompanyId, AttributeTypeCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsItemAttribute UNIQUE (CompanyId, AttributeTypeCode, AttributeCode),
+        CONSTRAINT FK_WmsItemAttribute_ItemAttributeType FOREIGN KEY (CompanyId, AttributeTypeCode) REFERENCES dbo.WmsItemAttributeType (CompanyId, AttributeTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemAttribute_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemAttribute_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemAttribute_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ItemAttributeDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemAttributeDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemAttributeDesc
+    CREATE TABLE dbo.WmsItemAttributeDesc
     (
-        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemAttributeDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemAttributeDesc PRIMARY KEY DEFAULT NEWID(),
         CompanyId               UNIQUEIDENTIFIER NOT NULL,
         AttributeTypeCode       NVARCHAR(30)     NOT NULL,
         AttributeCode           NVARCHAR(100)    NOT NULL,
         LangCode                NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         AttributeDescription    NVARCHAR(200)    NOT NULL,
-        CreatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId           UNIQUEIDENTIFIER NULL,
         CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NULL,
         UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemAttributeDesc UNIQUE (CompanyId, AttributeTypeCode, AttributeCode, LangCode),
-        CONSTRAINT FK_WMS_ItemAttributeDesc_ItemAttribute FOREIGN KEY (CompanyId, AttributeTypeCode, AttributeCode) REFERENCES dbo.WMS_ItemAttribute (CompanyId, AttributeTypeCode, AttributeCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsItemAttributeDesc UNIQUE (CompanyId, AttributeTypeCode, AttributeCode, LangCode),
+        CONSTRAINT FK_WmsItemAttributeDesc_ItemAttribute FOREIGN KEY (CompanyId, AttributeTypeCode, AttributeCode) REFERENCES dbo.WmsItemAttribute (CompanyId, AttributeTypeCode, AttributeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemAttributeDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemAttributeDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemAttributeDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Ürünün özellik değerleri (Nebim prItemAttribute): her ürün + özellik tipi için tek değer.
-IF OBJECT_ID(N'dbo.WMS_ItemAttributes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemAttributes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemAttributes
+    CREATE TABLE dbo.WmsItemAttributes
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemAttributes PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemAttributes PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
         AttributeTypeCode   NVARCHAR(30)     NOT NULL,
-        AttributeCode       NVARCHAR(100)    NOT NULL,  -- WMS_ItemAttribute kataloğundaki değer
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        AttributeCode       NVARCHAR(100)    NOT NULL,  -- WmsItemAttribute kataloğundaki değer
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemAttributes UNIQUE (CompanyId, ItemCode, AttributeTypeCode),
-        CONSTRAINT FK_WMS_ItemAttributes_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode) ON DELETE CASCADE,
-        CONSTRAINT FK_WMS_ItemAttributes_ItemAttributeType FOREIGN KEY (CompanyId, AttributeTypeCode) REFERENCES dbo.WMS_ItemAttributeType (CompanyId, AttributeTypeCode),
-        CONSTRAINT FK_WMS_ItemAttributes_ItemAttribute FOREIGN KEY (CompanyId, AttributeTypeCode, AttributeCode) REFERENCES dbo.WMS_ItemAttribute (CompanyId, AttributeTypeCode, AttributeCode)
+        CONSTRAINT UQ_WmsItemAttributes UNIQUE (CompanyId, ItemCode, AttributeTypeCode),
+        CONSTRAINT FK_WmsItemAttributes_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemAttributes_ItemAttributeType FOREIGN KEY (CompanyId, AttributeTypeCode) REFERENCES dbo.WmsItemAttributeType (CompanyId, AttributeTypeCode),
+        CONSTRAINT FK_WmsItemAttributes_ItemAttribute FOREIGN KEY (CompanyId, AttributeTypeCode, AttributeCode) REFERENCES dbo.WmsItemAttribute (CompanyId, AttributeTypeCode, AttributeCode),
+        CONSTRAINT FK_WmsItemAttributes_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemAttributes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemAttributes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_ItemAttributes_Attribute ON dbo.WMS_ItemAttributes (CompanyId, AttributeTypeCode, AttributeCode);
+    CREATE INDEX IX_WmsItemAttributes_Attribute ON dbo.WmsItemAttributes (CompanyId, AttributeTypeCode, AttributeCode);
 END
 GO
 
 -- Ürün notları (depo uyarısı, paketleme talimatı vb.); bir ürüne birden fazla not girilebilir.
-IF OBJECT_ID(N'dbo.WMS_ItemNotes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemNotes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemNotes
+    CREATE TABLE dbo.WmsItemNotes
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemNotes PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemNotes PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
         LineNumber          INT              NOT NULL DEFAULT 1,
         Note                NVARCHAR(2000)   NOT NULL,
-        CreatedByUserId     UNIQUEIDENTIFIER NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemNotes UNIQUE (CompanyId, ItemCode, LineNumber),
-        CONSTRAINT FK_WMS_ItemNotes_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsItemNotes UNIQUE (CompanyId, ItemCode, LineNumber),
+        CONSTRAINT FK_WmsItemNotes_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemNotes_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemNotes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemNotes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Ürün test tipleri (Nebim cdItemTestType): kalite / iade kontrolü tanımları.
-IF OBJECT_ID(N'dbo.WMS_ItemTestType', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemTestType', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemTestType
+    CREATE TABLE dbo.WmsItemTestType
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemTestType PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTestType PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         ItemTestTypeCode    NVARCHAR(10)     NOT NULL,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemTestType_ItemTestTypeCode UNIQUE (CompanyId, ItemTestTypeCode)
+        CONSTRAINT UQ_WmsItemTestType_ItemTestTypeCode UNIQUE (CompanyId, ItemTestTypeCode),
+        CONSTRAINT FK_WmsItemTestType_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemTestType_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemTestType_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ItemTestTypeDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemTestTypeDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemTestTypeDesc
+    CREATE TABLE dbo.WmsItemTestTypeDesc
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemTestTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTestTypeDesc PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         ItemTestTypeCode            NVARCHAR(10)     NOT NULL,
         LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         ItemTestTypeDescription     NVARCHAR(100)    NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemTestTypeDesc UNIQUE (CompanyId, ItemTestTypeCode, LangCode),
-        CONSTRAINT FK_WMS_ItemTestTypeDesc_ItemTestType FOREIGN KEY (CompanyId, ItemTestTypeCode) REFERENCES dbo.WMS_ItemTestType (CompanyId, ItemTestTypeCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsItemTestTypeDesc UNIQUE (CompanyId, ItemTestTypeCode, LangCode),
+        CONSTRAINT FK_WmsItemTestTypeDesc_ItemTestType FOREIGN KEY (CompanyId, ItemTestTypeCode) REFERENCES dbo.WmsItemTestType (CompanyId, ItemTestTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemTestTypeDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemTestTypeDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemTestTypeDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Barkod tipleri tüm şirketler için ortaktır.
-IF OBJECT_ID(N'dbo.WMS_ItemBarcodeTypes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemBarcodeTypes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemBarcodeTypes
+    CREATE TABLE dbo.WmsItemBarcodeTypes
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemBarcodeTypes PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemBarcodeTypes PRIMARY KEY DEFAULT NEWID(),
         BarcodeTypeCode             NVARCHAR(20)     NOT NULL,
         BarcodeTypeDescription      NVARCHAR(200)    NOT NULL,
         BarcodeLength               TINYINT          NULL,      -- sabit uzunluklu tiplerde doğrulama için (EAN13 = 13)
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemBarcodeTypes_BarcodeTypeCode UNIQUE (BarcodeTypeCode)
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemBarcodeTypes_BarcodeTypeCode UNIQUE (BarcodeTypeCode),
+        CONSTRAINT FK_WmsItemBarcodeTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemBarcodeTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ItemBarcodes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemBarcodes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemBarcodes
+    CREATE TABLE dbo.WmsItemBarcodes
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemBarcodes PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemBarcodes PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         Barcode             NVARCHAR(100)    NOT NULL,
         BarcodeTypeCode     NVARCHAR(20)     NOT NULL DEFAULT N'EAN13',
         ItemCode            NVARCHAR(100)    NOT NULL,
         ColorCode           NVARCHAR(30)     NULL,
         ItemDim1Code        NVARCHAR(30)     NULL,
-        Qty                 DECIMAL(18,3)    NOT NULL DEFAULT 1,  -- barkod okutulunca düşülecek miktar (koli barkodu: 12 vb.)
+        Quantity            INT              NOT NULL DEFAULT 1,  -- barkod okutulunca düşülecek miktar (koli barkodu: 12 vb.)
         SourceProvider      NVARCHAR(50)     NULL,
         ExternalVariantId   NVARCHAR(100)    NULL,      -- Trendyol contentId, Shopify variantId ...
         IsDefault           BIT              NOT NULL DEFAULT 0,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         -- Sipariş satırı barkodla ürüne eşlenir; barkod şirket içinde tekildir.
-        CONSTRAINT UQ_WMS_ItemBarcodes_Barcode UNIQUE (CompanyId, Barcode),
-        CONSTRAINT FK_WMS_ItemBarcodes_ItemBarcodeTypes FOREIGN KEY (BarcodeTypeCode) REFERENCES dbo.WMS_ItemBarcodeTypes (BarcodeTypeCode),
-        CONSTRAINT FK_WMS_ItemBarcodes_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode) ON DELETE CASCADE,
-        CONSTRAINT FK_WMS_ItemBarcodes_ItemVariants FOREIGN KEY (CompanyId, ItemCode, ColorCode, ItemDim1Code) REFERENCES dbo.WMS_ItemVariants (CompanyId, ItemCode, ColorCode, ItemDim1Code),
-        CONSTRAINT FK_WMS_ItemBarcodes_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_ItemBarcodes_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code)
+        CONSTRAINT UQ_WmsItemBarcodes_Barcode UNIQUE (CompanyId, Barcode),
+        CONSTRAINT FK_WmsItemBarcodes_ItemBarcodeTypes FOREIGN KEY (BarcodeTypeCode) REFERENCES dbo.WmsItemBarcodeTypes (BarcodeTypeCode),
+        CONSTRAINT FK_WmsItemBarcodes_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemBarcodes_ItemVariants FOREIGN KEY (CompanyId, ItemCode, ColorCode, ItemDim1Code) REFERENCES dbo.WmsItemVariants (CompanyId, ItemCode, ColorCode, ItemDim1Code),
+        CONSTRAINT FK_WmsItemBarcodes_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsItemBarcodes_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsItemBarcodes_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemBarcodes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemBarcodes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_ItemBarcodes_Variant ON dbo.WMS_ItemBarcodes (CompanyId, ItemCode, ColorCode, ItemDim1Code);
+    CREATE INDEX IX_WmsItemBarcodes_Variant ON dbo.WmsItemBarcodes (CompanyId, ItemCode, ColorCode, ItemDim1Code);
 END
 GO
 
--- Fiyat listesi tanımları (Perakende, Pazaryeri, Toptan ...); açıklamalar WMS_ItemBasePriceDescriptions'ta.
-IF OBJECT_ID(N'dbo.WMS_ItemBasePriceDesc', N'U') IS NULL
+-- Fiyat listesi tanımları (Perakende, Pazaryeri, Toptan ...); açıklamalar WmsItemBasePriceDescriptions'ta.
+IF OBJECT_ID(N'dbo.WmsItemBasePriceDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemBasePriceDesc
+    CREATE TABLE dbo.WmsItemBasePriceDesc
     (
-        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemBasePriceDesc PRIMARY KEY DEFAULT NEWID(),
-        CompanyId               UNIQUEIDENTIFIER NOT NULL,
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemBasePriceDesc PRIMARY KEY DEFAULT NEWID(),
         BasePriceCode           NVARCHAR(30)     NOT NULL,
-        CurrencyCode           NVARCHAR(10)     NOT NULL DEFAULT N'TRY',
+        CurrencyCode            NVARCHAR(10)     NOT NULL DEFAULT N'TRY',
         IsVatIncluded           BIT              NOT NULL DEFAULT 1,
         IsActive                BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemBasePriceDesc_BasePriceCode UNIQUE (CompanyId, BasePriceCode),
-        CONSTRAINT FK_WMS_ItemBasePriceDesc_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode)
+        CreatedUserId           UNIQUEIDENTIFIER NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemBasePriceDesc_BasePriceCode UNIQUE (BasePriceCode),
+        CONSTRAINT FK_WmsItemBasePriceDesc_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsItemBasePriceDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemBasePriceDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Fiyat listesi açıklamaları (dil bazlı).
-IF OBJECT_ID(N'dbo.WMS_ItemBasePriceDescriptions', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemBasePriceDescriptions', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemBasePriceDescriptions
+    CREATE TABLE dbo.WmsItemBasePriceDescriptions
     (
-        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemBasePriceDescriptions PRIMARY KEY DEFAULT NEWID(),
-        CompanyId               UNIQUEIDENTIFIER NOT NULL,
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemBasePriceDescriptions PRIMARY KEY DEFAULT NEWID(),
         BasePriceCode           NVARCHAR(30)     NOT NULL,
         LangCode                NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         BasePriceDescription    NVARCHAR(200)    NOT NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ItemBasePriceDescriptions UNIQUE (CompanyId, BasePriceCode, LangCode),
-        CONSTRAINT FK_WMS_ItemBasePriceDescriptions_Desc FOREIGN KEY (CompanyId, BasePriceCode) REFERENCES dbo.WMS_ItemBasePriceDesc (CompanyId, BasePriceCode) ON DELETE CASCADE
+        CreatedUserId           UNIQUEIDENTIFIER NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemBasePriceDescriptions UNIQUE (BasePriceCode, LangCode),
+        CONSTRAINT FK_WmsItemBasePriceDescriptions_Desc FOREIGN KEY (BasePriceCode) REFERENCES dbo.WmsItemBasePriceDesc (BasePriceCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemBasePriceDescriptions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemBasePriceDescriptions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ItemBasePrices', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsItemBasePrices', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ItemBasePrices
+    CREATE TABLE dbo.WmsItemBasePrices
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ItemBasePrices PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemBasePrices PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         BasePriceCode       NVARCHAR(30)     NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
@@ -694,17 +1001,20 @@ BEGIN
         PriceDate           DATE             NOT NULL DEFAULT CAST(GETUTCDATE() AS DATE),  -- fiyatın geçerli olduğu ilk gün; en güncel PriceDate kullanılır
         CurrencyCode        NVARCHAR(10)     NOT NULL DEFAULT N'TRY',
         Price               MONEY            NOT NULL DEFAULT 0,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_ItemBasePrices_Desc FOREIGN KEY (CompanyId, BasePriceCode) REFERENCES dbo.WMS_ItemBasePriceDesc (CompanyId, BasePriceCode) ON DELETE CASCADE,
-        CONSTRAINT FK_WMS_ItemBasePrices_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode) ON DELETE CASCADE,
-        CONSTRAINT FK_WMS_ItemBasePrices_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_ItemBasePrices_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_ItemBasePrices_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode)
+        CONSTRAINT FK_WmsItemBasePrices_Desc FOREIGN KEY (BasePriceCode) REFERENCES dbo.WmsItemBasePriceDesc (BasePriceCode),
+        CONSTRAINT FK_WmsItemBasePrices_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemBasePrices_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsItemBasePrices_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsItemBasePrices_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsItemBasePrices_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemBasePrices_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemBasePrices_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE UNIQUE INDEX UX_WMS_ItemBasePrices ON dbo.WMS_ItemBasePrices (CompanyId, BasePriceCode, ItemCode, ColorCode, ItemDim1Code, PriceDate);
+    CREATE UNIQUE INDEX UX_WmsItemBasePrices ON dbo.WmsItemBasePrices (CompanyId, BasePriceCode, ItemCode, ColorCode, ItemDim1Code, PriceDate);
 END
 GO
 
@@ -713,12 +1023,13 @@ GO
    ═══════════════════════════════════════════════════════════════════════ */
 
 -- Raf kodu depo içinde tekildir; raf referansları (CompanyId, WarehouseCode, ShelfCode) üçlüsüyle kurulur.
-IF OBJECT_ID(N'dbo.WMS_Shelves', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsShelves', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Shelves
+    CREATE TABLE dbo.WmsShelves
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Shelves PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShelves PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
         ShelfCode           NVARCHAR(50)     NOT NULL,
         ShelfDescription    NVARCHAR(200)    NULL,
@@ -732,104 +1043,120 @@ BEGIN
         Capacity            DECIMAL(18,3)    NULL,
         MaxWeight           DECIMAL(18,3)    NULL,
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Shelves_ShelfCode UNIQUE (CompanyId, WarehouseCode, ShelfCode),
-        CONSTRAINT UQ_WMS_Shelves_ShelfBarcode UNIQUE (CompanyId, ShelfBarcode),
-        CONSTRAINT FK_WMS_Shelves_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_Shelves_Parent FOREIGN KEY (CompanyId, WarehouseCode, ParentShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode)
+        CONSTRAINT UQ_WmsShelves_ShelfCode UNIQUE (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT UQ_WmsShelves_ShelfBarcode UNIQUE (CompanyId, ShelfBarcode),
+        CONSTRAINT FK_WmsShelves_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsShelves_Parent FOREIGN KEY (CompanyId, WarehouseCode, ParentShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT FK_WmsShelves_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsShelves_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelves_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- [VARSAYIM] Ürün–raf eşleştirmesi: ürünün sabit (pivot) toplama/yerleştirme rafları ve min/max seviyeleri.
-IF OBJECT_ID(N'dbo.WMS_PivotingShelves', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPivotingShelves', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_PivotingShelves
+    CREATE TABLE dbo.WmsPivotingShelves
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_PivotingShelves PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPivotingShelves PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
         ShelfCode           NVARCHAR(50)     NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
         ColorCode           NVARCHAR(30)     NULL,
         ItemDim1Code        NVARCHAR(30)     NULL,
         Priority            INT              NOT NULL DEFAULT 1,
-        MinQuantity         DECIMAL(18,3)    NULL,
-        MaxQuantity         DECIMAL(18,3)    NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        MinQuantity         INT              NULL,
+        MaxQuantity         INT              NULL,
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_PivotingShelves_Shelves FOREIGN KEY (CompanyId, WarehouseCode, ShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode) ON DELETE CASCADE,
-        CONSTRAINT FK_WMS_PivotingShelves_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_PivotingShelves_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_PivotingShelves_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code)
+        CONSTRAINT FK_WmsPivotingShelves_Shelves FOREIGN KEY (CompanyId, WarehouseCode, ShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsPivotingShelves_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsPivotingShelves_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsPivotingShelves_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsPivotingShelves_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsPivotingShelves_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPivotingShelves_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPivotingShelves_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode)
     );
-    CREATE UNIQUE INDEX UX_WMS_PivotingShelves ON dbo.WMS_PivotingShelves (CompanyId, WarehouseCode, ShelfCode, ItemCode, ColorCode, ItemDim1Code);
+    CREATE UNIQUE INDEX UX_WmsPivotingShelves ON dbo.WmsPivotingShelves (CompanyId, WarehouseCode, ShelfCode, ItemCode, ColorCode, ItemDim1Code);
 END
 GO
 
--- Anlık raf stoğu; her hareket (WMS_PickingHeaders) sonrası güncellenir.
-IF OBJECT_ID(N'dbo.WMS_ShelfStock', N'U') IS NULL
+-- Anlık raf stoğu; her hareket (WmsPickingHeaders) sonrası güncellenir.
+IF OBJECT_ID(N'dbo.WmsShelfStock', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ShelfStock
+    CREATE TABLE dbo.WmsShelfStock
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ShelfStock PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShelfStock PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
         ShelfCode           NVARCHAR(50)     NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
         ColorCode           NVARCHAR(30)     NULL,
         ItemDim1Code        NVARCHAR(30)     NULL,
         BatchCode           NVARCHAR(20)     NULL,
-        In_Qty1             DECIMAL(18,3)    NOT NULL DEFAULT 0,  -- rafa giren toplam miktar
-        Out_Qty1            DECIMAL(18,3)    NOT NULL DEFAULT 0,  -- raftan çıkan toplam miktar
+        In_Quantity         INT              NOT NULL DEFAULT 0,  -- rafa giren toplam miktar
+        Out_Quantity        INT              NOT NULL DEFAULT 0,  -- raftan çıkan toplam miktar
         LastMovementDate    DATETIME2        NULL,
         LastCountDate       DATETIME2        NULL,
         RowVersion          ROWVERSION       NOT NULL,            -- eşzamanlı toplamada stok yarışını önlemek için
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_ShelfStock_Shelves FOREIGN KEY (CompanyId, WarehouseCode, ShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode),
-        CONSTRAINT FK_WMS_ShelfStock_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_ShelfStock_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_ShelfStock_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_ShelfStock_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WMS_Batch (CompanyId, BatchCode)
+        CONSTRAINT FK_WmsShelfStock_Shelves FOREIGN KEY (CompanyId, WarehouseCode, ShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT FK_WmsShelfStock_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsShelfStock_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsShelfStock_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsShelfStock_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsShelfStock_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsShelfStock_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelfStock_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelfStock_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode)
     );
     -- SQL Server unique index'te NULL'lar eşit sayılır: varyantsız ürün rafta tek satır olur.
-    CREATE UNIQUE INDEX UX_WMS_ShelfStock ON dbo.WMS_ShelfStock (CompanyId, WarehouseCode, ShelfCode, ItemCode, ColorCode, ItemDim1Code, BatchCode);
-    CREATE INDEX IX_WMS_ShelfStock_Item ON dbo.WMS_ShelfStock (CompanyId, ItemCode, ColorCode, ItemDim1Code) INCLUDE (In_Qty1, Out_Qty1);
+    CREATE UNIQUE INDEX UX_WmsShelfStock ON dbo.WmsShelfStock (CompanyId, WarehouseCode, ShelfCode, ItemCode, ColorCode, ItemDim1Code, BatchCode);
+    CREATE INDEX IX_WmsShelfStock_Item ON dbo.WmsShelfStock (CompanyId, ItemCode, ColorCode, ItemDim1Code) INCLUDE (In_Quantity, Out_Quantity);
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ShelfCountTypes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsShelfCountTypes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ShelfCountTypes
+    CREATE TABLE dbo.WmsShelfCountTypes
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ShelfCountTypes PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShelfCountTypes PRIMARY KEY DEFAULT NEWID(),
         ShelfCountTypeCode          NVARCHAR(30)     NOT NULL,
         ShelfCountTypeDescription   NVARCHAR(200)    NOT NULL,
         IsBlind                     BIT              NOT NULL DEFAULT 0,  -- kör sayım: sayan beklenen miktarı görmez
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ShelfCountTypes_Code UNIQUE (ShelfCountTypeCode)
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsShelfCountTypes_Code UNIQUE (ShelfCountTypeCode),
+        CONSTRAINT FK_WmsShelfCountTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelfCountTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ShelfCounts', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsShelfCounts', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ShelfCounts
+    CREATE TABLE dbo.WmsShelfCounts
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ShelfCounts PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShelfCounts PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
         ToOfficeCode        NVARCHAR(30)     NULL,
         ToWarehouseCode     NVARCHAR(30)     NULL,
@@ -839,28 +1166,32 @@ BEGIN
         Description         NVARCHAR(500)    NULL,
         StartedDate         DATETIME2        NULL,
         CompletedDate       DATETIME2        NULL,
-        CreatedByUserId     UNIQUEIDENTIFIER NULL,
         ApprovedByUserId    UNIQUEIDENTIFIER NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ShelfCounts_CountNumber UNIQUE (CompanyId, CountNumber),
-        CONSTRAINT FK_WMS_ShelfCounts_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_ShelfCounts_ToOffices FOREIGN KEY (CompanyId, ToOfficeCode) REFERENCES dbo.WMS_Offices (CompanyId, OfficeCode),
-        CONSTRAINT FK_WMS_ShelfCounts_ToWarehouses FOREIGN KEY (CompanyId, ToWarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_ShelfCounts_Types FOREIGN KEY (ShelfCountTypeCode) REFERENCES dbo.WMS_ShelfCountTypes (ShelfCountTypeCode)
+        CONSTRAINT UQ_WmsShelfCounts_CountNumber UNIQUE (CompanyId, CountNumber),
+        CONSTRAINT FK_WmsShelfCounts_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsShelfCounts_ToOffices FOREIGN KEY (CompanyId, ToOfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsShelfCounts_ToWarehouses FOREIGN KEY (CompanyId, ToOfficeCode, ToWarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsShelfCounts_Types FOREIGN KEY (ShelfCountTypeCode) REFERENCES dbo.WmsShelfCountTypes (ShelfCountTypeCode),
+        CONSTRAINT FK_WmsShelfCounts_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsShelfCounts_ApprovedByUser FOREIGN KEY (ApprovedByUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelfCounts_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelfCounts_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ShelfCountLines', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsShelfCountLines', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ShelfCountLines
+    CREATE TABLE dbo.WmsShelfCountLines
     (
-        ShelfCountLineId    UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ShelfCountLines PRIMARY KEY DEFAULT NEWID(),
-        ShelfCountId        UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_ShelfCountLines_Counts REFERENCES dbo.WMS_ShelfCounts (Id) ON DELETE CASCADE,
+        ShelfCountLineId    UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShelfCountLines PRIMARY KEY DEFAULT NEWID(),
+        ShelfCountId        UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsShelfCountLines_Counts REFERENCES dbo.WmsShelfCounts (Id) ON DELETE CASCADE,
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
         ShelfCode           NVARCHAR(50)     NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
@@ -868,22 +1199,25 @@ BEGIN
         ItemDim1Code        NVARCHAR(30)     NULL,
         BatchCode           NVARCHAR(20)     NULL,
         Barcode             NVARCHAR(100)    NULL,
-        ExpectedQuantity    DECIMAL(18,3)    NOT NULL DEFAULT 0,  -- sayım başladığındaki WMS_ShelfStock miktarı
-        CountedQuantity     DECIMAL(18,3)    NOT NULL DEFAULT 0,
-        DifferenceQuantity  AS (CountedQuantity - ExpectedQuantity) PERSISTED,
+        Quantity            INT              NOT NULL DEFAULT 0,  -- rafta sayılan miktar
         CountedByUserId     UNIQUEIDENTIFIER NULL,
         CountedDate         DATETIME2        NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_ShelfCountLines_Shelves FOREIGN KEY (CompanyId, WarehouseCode, ShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode),
-        CONSTRAINT FK_WMS_ShelfCountLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_ShelfCountLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_ShelfCountLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_ShelfCountLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WMS_Batch (CompanyId, BatchCode)
+        CONSTRAINT FK_WmsShelfCountLines_Shelves FOREIGN KEY (CompanyId, WarehouseCode, ShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT FK_WmsShelfCountLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsShelfCountLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsShelfCountLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsShelfCountLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsShelfCountLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsShelfCountLines_CountedByUser FOREIGN KEY (CountedByUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelfCountLines_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelfCountLines_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShelfCountLines_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode)
     );
-    CREATE UNIQUE INDEX UX_WMS_ShelfCountLines ON dbo.WMS_ShelfCountLines (ShelfCountId, ShelfCode, ItemCode, ColorCode, ItemDim1Code, BatchCode);
+    CREATE UNIQUE INDEX UX_WmsShelfCountLines ON dbo.WmsShelfCountLines (ShelfCountId, ShelfCode, ItemCode, ColorCode, ItemDim1Code, BatchCode);
 END
 GO
 
@@ -893,48 +1227,52 @@ GO
    ═══════════════════════════════════════════════════════════════════════ */
 
 -- Cari hesap tipleri (Nebim bsCurrAccType); kodlar Nebim ile aynıdır, tüm şirketler için ortaktır.
-IF OBJECT_ID(N'dbo.WMS_CurrAccType', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCurrAccType', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CurrAccType
+    CREATE TABLE dbo.WmsCurrAccType
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CurrAccType PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrAccType PRIMARY KEY DEFAULT NEWID(),
         CurrAccTypeCode             TINYINT          NOT NULL,
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CurrAccType_CurrAccTypeCode UNIQUE (CurrAccTypeCode)
+        CONSTRAINT UQ_WmsCurrAccType_CurrAccTypeCode UNIQUE (CurrAccTypeCode),
+        CONSTRAINT FK_WmsCurrAccType_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrAccType_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_CurrAccTypeDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCurrAccTypeDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CurrAccTypeDesc
+    CREATE TABLE dbo.WmsCurrAccTypeDesc
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CurrAccTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrAccTypeDesc PRIMARY KEY DEFAULT NEWID(),
         CurrAccTypeCode             TINYINT          NOT NULL,
         LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         CurrAccTypeDescription      NVARCHAR(100)    NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CurrAccTypeDesc UNIQUE (CurrAccTypeCode, LangCode),
-        CONSTRAINT FK_WMS_CurrAccTypeDesc_CurrAccType FOREIGN KEY (CurrAccTypeCode) REFERENCES dbo.WMS_CurrAccType (CurrAccTypeCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsCurrAccTypeDesc UNIQUE (CurrAccTypeCode, LangCode),
+        CONSTRAINT FK_WmsCurrAccTypeDesc_CurrAccType FOREIGN KEY (CurrAccTypeCode) REFERENCES dbo.WmsCurrAccType (CurrAccTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCurrAccTypeDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrAccTypeDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Müşteri kartı (Nebim cdCurrAcc). Ünvan / görünen ad cdCurrAccDesc'te tutulur.
-IF OBJECT_ID(N'dbo.WMS_Customers', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCustomers', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Customers
+    CREATE TABLE dbo.WmsCustomers
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Customers PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCustomers PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
-        CurrAccTypeCode             TINYINT          NOT NULL DEFAULT 4 CONSTRAINT FK_WMS_Customers_CurrAccType REFERENCES dbo.WMS_CurrAccType (CurrAccTypeCode),  -- 4 Perakende Müşteri
+        CurrAccTypeCode             TINYINT          NOT NULL DEFAULT 4 CONSTRAINT FK_WmsCustomers_CurrAccType REFERENCES dbo.WmsCurrAccType (CurrAccTypeCode),  -- 4 Perakende Müşteri
         CurrAccCode                 NVARCHAR(30)     NOT NULL,
         OfficeCode                  NVARCHAR(30)     NULL,
         FirstName                   NVARCHAR(60)     NULL,
@@ -952,144 +1290,164 @@ BEGIN
         SourceProvider              NVARCHAR(50)     NOT NULL,
         ExternalCustomerId          NVARCHAR(100)    NULL,                -- Trendyol customerId vb.; yoksa e-posta/telefonla eşlenir
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Customers_CurrAccCode UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode),
-        CONSTRAINT FK_WMS_Customers_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WMS_Offices (CompanyId, OfficeCode),
-        CONSTRAINT FK_WMS_Customers_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode)
+        CONSTRAINT UQ_WmsCustomers_CurrAccCode UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode),
+        CONSTRAINT FK_WmsCustomers_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsCustomers_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsCustomers_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCustomers_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCustomers_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE UNIQUE INDEX UX_WMS_Customers_External ON dbo.WMS_Customers (CompanyId, SourceProvider, ExternalCustomerId)
+    CREATE UNIQUE INDEX UX_WmsCustomers_External ON dbo.WmsCustomers (CompanyId, SourceProvider, ExternalCustomerId)
         WHERE ExternalCustomerId IS NOT NULL;
-    CREATE INDEX IX_WMS_Customers_FirstLastName ON dbo.WMS_Customers (CompanyId, FirstLastName);
+    CREATE INDEX IX_WmsCustomers_FirstLastName ON dbo.WmsCustomers (CompanyId, FirstLastName);
 END
 GO
 
 -- Müşteri açıklaması / ünvanı, dil bazlı (Nebim cdCurrAccDesc).
-IF OBJECT_ID(N'dbo.WMS_CurrAccDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCurrAccDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CurrAccDesc
+    CREATE TABLE dbo.WmsCurrAccDesc
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CurrAccDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrAccDesc PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         CurrAccTypeCode             TINYINT          NOT NULL,
         CurrAccCode                 NVARCHAR(30)     NOT NULL,
         LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         CurrAccDescription          NVARCHAR(200)    NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CurrAccDesc UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode, LangCode),
-        CONSTRAINT FK_WMS_CurrAccDesc_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsCurrAccDesc UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode, LangCode),
+        CONSTRAINT FK_WmsCurrAccDesc_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCurrAccDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCurrAccDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrAccDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Müşteri özellik tipleri (Nebim cdCurrAccAttributeType); şirkete ve cari tipine özeldir.
-IF OBJECT_ID(N'dbo.WMS_CurrAccAttributeType', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCurrAccAttributeType', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CurrAccAttributeType
+    CREATE TABLE dbo.WmsCurrAccAttributeType
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CurrAccAttributeType PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrAccAttributeType PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
-        CurrAccTypeCode             TINYINT          NOT NULL CONSTRAINT FK_WMS_CurrAccAttributeType_CurrAccType REFERENCES dbo.WMS_CurrAccType (CurrAccTypeCode),
+        CurrAccTypeCode             TINYINT          NOT NULL CONSTRAINT FK_WmsCurrAccAttributeType_CurrAccType REFERENCES dbo.WmsCurrAccType (CurrAccTypeCode),
         AttributeTypeCode           NVARCHAR(30)     NOT NULL,
         SortOrder                   INT              NOT NULL DEFAULT 0,
         IsRequired                  BIT              NOT NULL DEFAULT 0,
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CurrAccAttributeType UNIQUE (CompanyId, CurrAccTypeCode, AttributeTypeCode)
+        CONSTRAINT UQ_WmsCurrAccAttributeType UNIQUE (CompanyId, CurrAccTypeCode, AttributeTypeCode),
+        CONSTRAINT FK_WmsCurrAccAttributeType_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCurrAccAttributeType_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrAccAttributeType_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_CurrAccAttributeTypeDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCurrAccAttributeTypeDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CurrAccAttributeTypeDesc
+    CREATE TABLE dbo.WmsCurrAccAttributeTypeDesc
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CurrAccAttributeTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrAccAttributeTypeDesc PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         CurrAccTypeCode             TINYINT          NOT NULL,
         AttributeTypeCode           NVARCHAR(30)     NOT NULL,
         LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         AttributeTypeDescription    NVARCHAR(100)    NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CurrAccAttributeTypeDesc UNIQUE (CompanyId, CurrAccTypeCode, AttributeTypeCode, LangCode),
-        CONSTRAINT FK_WMS_CurrAccAttributeTypeDesc_Type FOREIGN KEY (CompanyId, CurrAccTypeCode, AttributeTypeCode) REFERENCES dbo.WMS_CurrAccAttributeType (CompanyId, CurrAccTypeCode, AttributeTypeCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsCurrAccAttributeTypeDesc UNIQUE (CompanyId, CurrAccTypeCode, AttributeTypeCode, LangCode),
+        CONSTRAINT FK_WmsCurrAccAttributeTypeDesc_Type FOREIGN KEY (CompanyId, CurrAccTypeCode, AttributeTypeCode) REFERENCES dbo.WmsCurrAccAttributeType (CompanyId, CurrAccTypeCode, AttributeTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCurrAccAttributeTypeDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCurrAccAttributeTypeDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrAccAttributeTypeDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Müşterinin özellik değerleri (Nebim prCurrAccAttribute): her müşteri + özellik tipi için tek değer.
-IF OBJECT_ID(N'dbo.WMS_CustomerAttributes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCustomerAttributes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CustomerAttributes
+    CREATE TABLE dbo.WmsCustomerAttributes
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CustomerAttributes PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCustomerAttributes PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         CurrAccTypeCode             TINYINT          NOT NULL,
         CurrAccCode                 NVARCHAR(30)     NOT NULL,
         AttributeTypeCode           NVARCHAR(30)     NOT NULL,
         AttributeCode               NVARCHAR(100)    NULL,
         AttributeValue              NVARCHAR(500)    NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CustomerAttributes UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode, AttributeTypeCode),
-        CONSTRAINT FK_WMS_CustomerAttributes_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE,
-        CONSTRAINT FK_WMS_CustomerAttributes_Type FOREIGN KEY (CompanyId, CurrAccTypeCode, AttributeTypeCode) REFERENCES dbo.WMS_CurrAccAttributeType (CompanyId, CurrAccTypeCode, AttributeTypeCode)
+        CONSTRAINT UQ_WmsCustomerAttributes UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode, AttributeTypeCode),
+        CONSTRAINT FK_WmsCustomerAttributes_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCustomerAttributes_Type FOREIGN KEY (CompanyId, CurrAccTypeCode, AttributeTypeCode) REFERENCES dbo.WmsCurrAccAttributeType (CompanyId, CurrAccTypeCode, AttributeTypeCode),
+        CONSTRAINT FK_WmsCustomerAttributes_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCustomerAttributes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCustomerAttributes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- İletişim tipleri tüm şirketler için ortaktır.
-IF OBJECT_ID(N'dbo.WMS_CustomerCommunicationTypes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCustomerCommunicationTypes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CustomerCommunicationTypes
+    CREATE TABLE dbo.WmsCustomerCommunicationTypes
     (
-        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CustomerCommunicationTypes PRIMARY KEY DEFAULT NEWID(),
+        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCustomerCommunicationTypes PRIMARY KEY DEFAULT NEWID(),
         CommunicationTypeCode           TINYINT          NOT NULL,
         CommunicationTypeDescription    NVARCHAR(200)    NOT NULL,
         IsActive                        BIT              NOT NULL DEFAULT 1,
-        CreatedUserName                 NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId                   UNIQUEIDENTIFIER NULL,
         CreatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId               UNIQUEIDENTIFIER NULL,
         UpdatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CustomerCommunicationTypes_Code UNIQUE (CommunicationTypeCode)
+        CONSTRAINT UQ_WmsCustomerCommunicationTypes_Code UNIQUE (CommunicationTypeCode),
+        CONSTRAINT FK_WmsCustomerCommunicationTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCustomerCommunicationTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Müşteri iletişim bilgileri (Nebim prCurrAccCommunication).
-IF OBJECT_ID(N'dbo.WMS_CustomerCommunications', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCustomerCommunications', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CustomerCommunications
+    CREATE TABLE dbo.WmsCustomerCommunications
     (
-        CommunicationId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CustomerCommunications PRIMARY KEY DEFAULT NEWID(),
+        CommunicationId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCustomerCommunications PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         CurrAccTypeCode             TINYINT          NOT NULL,
         CurrAccCode                 NVARCHAR(30)     NOT NULL,
-        CommunicationTypeCode       TINYINT          NOT NULL CONSTRAINT FK_WMS_CustomerCommunications_Types REFERENCES dbo.WMS_CustomerCommunicationTypes (CommunicationTypeCode),
+        CommunicationTypeCode       TINYINT          NOT NULL CONSTRAINT FK_WmsCustomerCommunications_Types REFERENCES dbo.WmsCustomerCommunicationTypes (CommunicationTypeCode),
         CommAddress                 NVARCHAR(250)    NOT NULL,            -- e-posta adresi / telefon numarası
         CanSendAdvert               BIT              NOT NULL DEFAULT 0,
         IsConfirmed                 BIT              NOT NULL DEFAULT 0,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_CustomerCommunications_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE
+        CONSTRAINT FK_WmsCustomerCommunications_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCustomerCommunications_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCustomerCommunications_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCustomerCommunications_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE UNIQUE INDEX UX_WMS_CustomerCommunications ON dbo.WMS_CustomerCommunications (CompanyId, CurrAccTypeCode, CurrAccCode, CommunicationTypeCode, CommAddress);
-    CREATE INDEX IX_WMS_CustomerCommunications_CommAddress ON dbo.WMS_CustomerCommunications (CompanyId, CommAddress);
+    CREATE UNIQUE INDEX UX_WmsCustomerCommunications ON dbo.WmsCustomerCommunications (CompanyId, CurrAccTypeCode, CurrAccCode, CommunicationTypeCode, CommAddress);
+    CREATE INDEX IX_WmsCustomerCommunications_CommAddress ON dbo.WmsCustomerCommunications (CompanyId, CommAddress);
 END
 GO
 
@@ -1099,23 +1457,23 @@ GO
     Böylece siparişin bağlandığı adres geçmişe dönük bozulmaz (snapshot görevi görür).
     Nebim'den farklı olarak alıcı adı/telefonu da tutulur (pazaryerinde alıcı, müşteriden farklı olabilir).
 */
-IF OBJECT_ID(N'dbo.WMS_CustomerAddresses', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCustomerAddresses', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CustomerAddresses
+    CREATE TABLE dbo.WmsCustomerAddresses
     (
-        PostalAddressId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CustomerAddresses PRIMARY KEY DEFAULT NEWID(),
+        PostalAddressId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCustomerAddresses PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         CurrAccTypeCode             TINYINT          NOT NULL,
         CurrAccCode                 NVARCHAR(30)     NOT NULL,
         AddressTypeCode             TINYINT          NOT NULL,            -- 1 Teslimat, 2 Fatura
         ExternalAddressId           NVARCHAR(100)    NULL,
         Address                     NVARCHAR(1000)   NOT NULL,            -- açık adres (sağlayıcının address1 + address2'si)
-        QuarterName                 NVARCHAR(200)    NULL,                -- mahalle
         CountryCode                 NVARCHAR(10)     NULL,
         StateCode                   NVARCHAR(10)     NULL,
         CityCode                    NVARCHAR(10)     NULL,
-        CityName                    NVARCHAR(100)    NULL,
         DistrictCode                NVARCHAR(30)     NULL,
+        QuarterName                 NVARCHAR(200)    NULL,                -- mahalle
+        CityName                    NVARCHAR(100)    NULL,   -- sağlayıcıdan gelen ham metin; eşleşme kurulamazsa CityId boş kalır
         DistrictName                NVARCHAR(100)    NULL,
         ZipCode                     NVARCHAR(20)     NULL,
         TaxOffice                   NVARCHAR(100)    NULL,
@@ -1125,13 +1483,20 @@ BEGIN
         RecipientCompanyName        NVARCHAR(250)    NULL,
         RecipientPhone              NVARCHAR(50)     NULL,
         AddressHash                 CHAR(64)         NOT NULL,            -- SHA-256 (normalize edilmiş adres alanları)
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_CustomerAddresses_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE
+        CONSTRAINT FK_WmsCustomerAddresses_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCustomerAddresses_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCustomerAddresses_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCustomerAddresses_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCustomerAddresses_Country FOREIGN KEY (CountryCode) REFERENCES dbo.WmsCountry (CountryCode),
+        CONSTRAINT FK_WmsCustomerAddresses_State FOREIGN KEY (StateCode) REFERENCES dbo.WmsState (StateCode),
+        CONSTRAINT FK_WmsCustomerAddresses_City FOREIGN KEY (CityCode) REFERENCES dbo.WmsCity (CityCode),
+        CONSTRAINT FK_WmsCustomerAddresses_District FOREIGN KEY (DistrictCode) REFERENCES dbo.WmsDistrict (DistrictCode)
     );
-    CREATE UNIQUE INDEX UX_WMS_CustomerAddresses_Hash ON dbo.WMS_CustomerAddresses (CompanyId, CurrAccTypeCode, CurrAccCode, AddressTypeCode, AddressHash);
+    CREATE UNIQUE INDEX UX_WmsCustomerAddresses_Hash ON dbo.WmsCustomerAddresses (CompanyId, CurrAccTypeCode, CurrAccCode, AddressTypeCode, AddressHash);
 END
 GO
 
@@ -1139,27 +1504,30 @@ GO
     Müşterinin varsayılanları (Nebim prCurrAccDefault): her müşteri için tek satır.
     Adres/iletişim satırlarında IsDefault tutulmaz; varsayılan değişince yalnızca bu satır güncellenir.
 */
-IF OBJECT_ID(N'dbo.WMS_CurrAccDefault', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsCurrAccDefault', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_CurrAccDefault
+    CREATE TABLE dbo.WmsCurrAccDefault
     (
-        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_CurrAccDefault PRIMARY KEY DEFAULT NEWID(),
+        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrAccDefault PRIMARY KEY DEFAULT NEWID(),
         CompanyId                       UNIQUEIDENTIFIER NOT NULL,
         CurrAccTypeCode                 TINYINT          NOT NULL,
         CurrAccCode                     NVARCHAR(30)     NOT NULL,
-        PostalAddressId                 UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_CurrAccDefault_PostalAddress REFERENCES dbo.WMS_CustomerAddresses (PostalAddressId),
-        ShippingAddressId               UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_CurrAccDefault_ShippingAddress REFERENCES dbo.WMS_CustomerAddresses (PostalAddressId),
-        BillingAddressId                UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_CurrAccDefault_BillingAddress REFERENCES dbo.WMS_CustomerAddresses (PostalAddressId),
-        CommunicationId                 UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_CurrAccDefault_Communication REFERENCES dbo.WMS_CustomerCommunications (CommunicationId),
-        PersonalMobileId                UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_CurrAccDefault_PersonalMobile REFERENCES dbo.WMS_CustomerCommunications (CommunicationId),
-        EArchiveEMailCommunicationId    UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_CurrAccDefault_EArchiveEMail REFERENCES dbo.WMS_CustomerCommunications (CommunicationId),
-        EArchiveMobileCommunicationId   UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_CurrAccDefault_EArchiveMobile REFERENCES dbo.WMS_CustomerCommunications (CommunicationId),
-        CreatedUserName                 NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        PostalAddressId                 UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsCurrAccDefault_PostalAddress REFERENCES dbo.WmsCustomerAddresses (PostalAddressId),
+        ShippingAddressId               UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsCurrAccDefault_ShippingAddress REFERENCES dbo.WmsCustomerAddresses (PostalAddressId),
+        BillingAddressId                UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsCurrAccDefault_BillingAddress REFERENCES dbo.WmsCustomerAddresses (PostalAddressId),
+        CommunicationId                 UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsCurrAccDefault_Communication REFERENCES dbo.WmsCustomerCommunications (CommunicationId),
+        PersonalMobileId                UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsCurrAccDefault_PersonalMobile REFERENCES dbo.WmsCustomerCommunications (CommunicationId),
+        EArchiveEMailCommunicationId    UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsCurrAccDefault_EArchiveEMail REFERENCES dbo.WmsCustomerCommunications (CommunicationId),
+        EArchiveMobileCommunicationId   UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsCurrAccDefault_EArchiveMobile REFERENCES dbo.WmsCustomerCommunications (CommunicationId),
+        CreatedUserId                   UNIQUEIDENTIFIER NULL,
         CreatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId               UNIQUEIDENTIFIER NULL,
         UpdatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_CurrAccDefault UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode),
-        CONSTRAINT FK_WMS_CurrAccDefault_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsCurrAccDefault UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode),
+        CONSTRAINT FK_WmsCurrAccDefault_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCurrAccDefault_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCurrAccDefault_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrAccDefault_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -1168,155 +1536,128 @@ GO
    KARGO FİRMALARI (Nebim cdDeliveryCompany / cdDeliveryCompanyDesc karşılığı; şirkete özeldir)
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_DeliveryCompany', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsDeliveryCompany', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_DeliveryCompany
+    CREATE TABLE dbo.WmsDeliveryCompany
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_DeliveryCompany PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDeliveryCompany PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         DeliveryCompanyCode         NVARCHAR(10)     NOT NULL,
         CurrAccTypeCode             TINYINT          NULL,                -- kargo firmasının cari hesabı (Nebim'de 1 Tedarikçi)
         CurrAccCode                 NVARCHAR(30)     NULL,
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_DeliveryCompany_DeliveryCompanyCode UNIQUE (CompanyId, DeliveryCompanyCode),
-        CONSTRAINT FK_WMS_DeliveryCompany_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode)
+        CONSTRAINT UQ_WmsDeliveryCompany_DeliveryCompanyCode UNIQUE (CompanyId, DeliveryCompanyCode),
+        CONSTRAINT FK_WmsDeliveryCompany_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode),
+        CONSTRAINT FK_WmsDeliveryCompany_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsDeliveryCompany_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsDeliveryCompany_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_DeliveryCompanyDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsDeliveryCompanyDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_DeliveryCompanyDesc
+    CREATE TABLE dbo.WmsDeliveryCompanyDesc
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_DeliveryCompanyDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDeliveryCompanyDesc PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         DeliveryCompanyCode         NVARCHAR(10)     NOT NULL,
         LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         DeliveryCompanyDescription  NVARCHAR(100)    NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_DeliveryCompanyDesc UNIQUE (CompanyId, DeliveryCompanyCode, LangCode),
-        CONSTRAINT FK_WMS_DeliveryCompanyDesc_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WMS_DeliveryCompany (CompanyId, DeliveryCompanyCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsDeliveryCompanyDesc UNIQUE (CompanyId, DeliveryCompanyCode, LangCode),
+        CONSTRAINT FK_WmsDeliveryCompanyDesc_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WmsDeliveryCompany (CompanyId, DeliveryCompanyCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsDeliveryCompanyDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsDeliveryCompanyDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsDeliveryCompanyDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Sevk yöntemleri (Nebim cdShipmentMethod); tüm şirketler için ortaktır.
-IF OBJECT_ID(N'dbo.WMS_ShipmentMethod', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsShipmentMethod', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ShipmentMethod
+    CREATE TABLE dbo.WmsShipmentMethod
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ShipmentMethod PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShipmentMethod PRIMARY KEY DEFAULT NEWID(),
         ShipmentMethodCode          NVARCHAR(10)     NOT NULL,
         TransportModeCode           NVARCHAR(5)      NULL,                -- Nebim bsTransportMode (kara, deniz, hava ...)
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ShipmentMethod_ShipmentMethodCode UNIQUE (ShipmentMethodCode)
+        CONSTRAINT UQ_WmsShipmentMethod_ShipmentMethodCode UNIQUE (ShipmentMethodCode),
+        CONSTRAINT FK_WmsShipmentMethod_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShipmentMethod_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ShipmentMethodDesc', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsShipmentMethodDesc', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ShipmentMethodDesc
+    CREATE TABLE dbo.WmsShipmentMethodDesc
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ShipmentMethodDesc PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShipmentMethodDesc PRIMARY KEY DEFAULT NEWID(),
         ShipmentMethodCode          NVARCHAR(10)     NOT NULL,
         LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
         ShipmentMethodDescription   NVARCHAR(100)    NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ShipmentMethodDesc UNIQUE (ShipmentMethodCode, LangCode),
-        CONSTRAINT FK_WMS_ShipmentMethodDesc_ShipmentMethod FOREIGN KEY (ShipmentMethodCode) REFERENCES dbo.WMS_ShipmentMethod (ShipmentMethodCode) ON DELETE CASCADE
+        CONSTRAINT UQ_WmsShipmentMethodDesc UNIQUE (ShipmentMethodCode, LangCode),
+        CONSTRAINT FK_WmsShipmentMethodDesc_ShipmentMethod FOREIGN KEY (ShipmentMethodCode) REFERENCES dbo.WmsShipmentMethod (ShipmentMethodCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsShipmentMethodDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsShipmentMethodDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- [EK] Sağlayıcının kargo firması adı → kargo firması kodu çevirisi (şirkete özel; admin panelinden yönetilir).
-IF OBJECT_ID(N'dbo.WMS_DeliveryCompanyMappings', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsDeliveryCompanyMappings', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_DeliveryCompanyMappings
+    CREATE TABLE dbo.WmsDeliveryCompanyMappings
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_DeliveryCompanyMappings PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDeliveryCompanyMappings PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         SourceProvider              NVARCHAR(50)     NOT NULL,
         SourceCargoProviderName     NVARCHAR(100)    NOT NULL,            -- sağlayıcının ham değeri (ör. Trendyol "Kolay Gelsin Marketplace")
         DeliveryCompanyCode         NVARCHAR(10)     NOT NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_DeliveryCompanyMappings UNIQUE (CompanyId, SourceProvider, SourceCargoProviderName),
-        CONSTRAINT FK_WMS_DeliveryCompanyMappings_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WMS_DeliveryCompany (CompanyId, DeliveryCompanyCode)
+        CONSTRAINT UQ_WmsDeliveryCompanyMappings UNIQUE (CompanyId, SourceProvider, SourceCargoProviderName),
+        CONSTRAINT FK_WmsDeliveryCompanyMappings_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WmsDeliveryCompany (CompanyId, DeliveryCompanyCode),
+        CONSTRAINT FK_WmsDeliveryCompanyMappings_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsDeliveryCompanyMappings_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsDeliveryCompanyMappings_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-END
-GO
-
-/* ═══════════════════════════════════════════════════════════════════════
-   SATIŞ ELEMANLARI (Nebim cdSalesperson karşılığı; şirkete özeldir)
-   ═══════════════════════════════════════════════════════════════════════ */
-
-IF OBJECT_ID(N'dbo.WMS_Salesperson', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.WMS_Salesperson
-    (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Salesperson PRIMARY KEY DEFAULT NEWID(),
-        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
-        SalespersonCode             NVARCHAR(10)     NOT NULL,
-        FirstName                   NVARCHAR(20)     NULL,
-        LastName                    NVARCHAR(20)     NULL,
-        FirstLastName               AS (LTRIM(RTRIM(ISNULL(FirstName, N'') + N' ' + ISNULL(LastName, N'')))) PERSISTED,
-        EMail                       NVARCHAR(100)    NULL,
-        SalespersonTeamCode         NVARCHAR(10)     NULL,
-        SalespersonTypeCode         NVARCHAR(10)     NULL,
-        IsSalespersonTeamLeader     BIT              NOT NULL DEFAULT 0,
-        IsWorkOnWholesale           BIT              NOT NULL DEFAULT 0,
-        IsWorkOnRetail              BIT              NOT NULL DEFAULT 1,
-        OfficeCode                  NVARCHAR(30)     NOT NULL,
-        StoreTypeCode               TINYINT          NULL,                -- mağaza carisi (Nebim'de 5 Mağaza)
-        StoreCode                   NVARCHAR(30)     NULL,
-        EmployeeTypeCode            TINYINT          NULL,                -- personel carisi (Nebim'de 8 Personel)
-        EmployeeCode                NVARCHAR(30)     NULL,
-        UserId                      UNIQUEIDENTIFIER NULL,                -- NebimAI kullanıcısı (veritabanları arası FK yok)
-        IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Salesperson_SalespersonCode UNIQUE (CompanyId, SalespersonCode),
-        CONSTRAINT FK_WMS_Salesperson_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WMS_Offices (CompanyId, OfficeCode),
-        CONSTRAINT FK_WMS_Salesperson_Store FOREIGN KEY (CompanyId, StoreTypeCode, StoreCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode),
-        CONSTRAINT FK_WMS_Salesperson_Employee FOREIGN KEY (CompanyId, EmployeeTypeCode, EmployeeCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode)
-    );
-    CREATE UNIQUE INDEX UX_WMS_Salesperson_UserId ON dbo.WMS_Salesperson (CompanyId, UserId) WHERE UserId IS NOT NULL;
 END
 GO
 
 /* ═══════════════════════════════════════════════════════════════════════
    STOK HAREKETLERİ (Nebim trStock karşılığı; raftan bağımsız, depo bazlı stok defteri)
 
-   Her satır bir depoya giriş (In_Qty1) veya depodan çıkış (Out_Qty1) hareketidir; satırlar değiştirilmez.
-   Depo stoğu = SUM(In_Qty1) - SUM(Out_Qty1). Raf seviyesindeki hareketler WMS_PickingHeaders'ta tutulur:
+   Her satır bir depoya giriş (In_Quantity) veya depodan çıkış (Out_Quantity) hareketidir; satırlar değiştirilmez.
+   Depo stoğu = SUM(In_Quantity) - SUM(Out_Quantity). Raf seviyesindeki hareketler WmsPickingHeaders'ta tutulur:
    depo içinde raftan rafa transfer burada iz bırakmaz, depoya giren/çıkan mal ise iki tabloya da yazılır.
    Hareketi doğuran belge ApplicationCode + ApplicationId ile bağlanır (Nebim ile aynı desen).
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_Stock', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsStock', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Stock
+    CREATE TABLE dbo.WmsStock
     (
-        StockId                     UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Stock PRIMARY KEY DEFAULT NEWID(),
+        StockId                     UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsStock PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         TransTypeCode               TINYINT          NOT NULL,            -- 1 Giriş, 2 Çıkış (Nebim bsTransType)
         ProcessCode                 NVARCHAR(10)     NOT NULL,            -- hareket türü: PUR mal kabul, ORD sipariş sevki, CLM iade kabul, TRF depolar arası transfer, CNT sayım farkı
@@ -1348,38 +1689,218 @@ BEGIN
         FromWarehouseCode           NVARCHAR(30)     NULL,
 
         -- Miktar
-        In_Qty1                     DECIMAL(18,3)    NOT NULL DEFAULT 0,
-        Out_Qty1                    DECIMAL(18,3)    NOT NULL DEFAULT 0,
+        In_Quantity                 INT              NOT NULL DEFAULT 0,
+        Out_Quantity                INT              NOT NULL DEFAULT 0,
 
         -- Kaynak belge
         ApplicationCode             NVARCHAR(10)     NOT NULL,            -- Order, Claim, Picking, Count, Manual
         ApplicationId               UNIQUEIDENTIFIER NULL,                -- OrderHeaderId / ClaimId / PickingId / ShelfCountId
         LineDescription             NVARCHAR(MAX)    NULL,
 
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT CK_WMS_Stock_TransType CHECK (TransTypeCode IN (1, 2)),
-        CONSTRAINT CK_WMS_Stock_Qty CHECK (In_Qty1 >= 0 AND Out_Qty1 >= 0 AND (In_Qty1 > 0 OR Out_Qty1 > 0)),
-        CONSTRAINT FK_WMS_Stock_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_Stock_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_Stock_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_Stock_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WMS_Batch (CompanyId, BatchCode),
-        CONSTRAINT FK_WMS_Stock_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode),
-        CONSTRAINT FK_WMS_Stock_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WMS_Offices (CompanyId, OfficeCode),
-        CONSTRAINT FK_WMS_Stock_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_Stock_FromOffices FOREIGN KEY (CompanyId, FromOfficeCode) REFERENCES dbo.WMS_Offices (CompanyId, OfficeCode),
-        CONSTRAINT FK_WMS_Stock_FromWarehouses FOREIGN KEY (CompanyId, FromWarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode)
+        CONSTRAINT CK_WmsStock_TransType CHECK (TransTypeCode IN (1, 2)),
+        CONSTRAINT CK_WmsStock_Quantity CHECK (In_Quantity >= 0 AND Out_Quantity >= 0 AND (In_Quantity > 0 OR Out_Quantity > 0)),
+        CONSTRAINT FK_WmsStock_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsStock_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsStock_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsStock_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsStock_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode),
+        CONSTRAINT FK_WmsStock_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsStock_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsStock_FromOffices FOREIGN KEY (CompanyId, FromOfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsStock_FromWarehouses FOREIGN KEY (CompanyId, FromOfficeCode, FromWarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsStock_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsStock_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsStock_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
     -- Depo bazlı anlık stok (Nebim IX_trStock_WarehouseInventory / LastInventory)
-    CREATE INDEX IX_WMS_Stock_WarehouseInventory ON dbo.WMS_Stock (CompanyId, WarehouseCode, ItemCode, ColorCode, ItemDim1Code) INCLUDE (In_Qty1, Out_Qty1);
+    CREATE INDEX IX_WmsStock_WarehouseInventory ON dbo.WmsStock (CompanyId, WarehouseCode, ItemCode, ColorCode, ItemDim1Code) INCLUDE (In_Quantity, Out_Quantity);
     -- Ürün / varyant hareket geçmişi (Nebim IX_trStock_ItemVariant)
-    CREATE INDEX IX_WMS_Stock_ItemVariant ON dbo.WMS_Stock (CompanyId, ItemCode, ColorCode, ItemDim1Code, OperationDate, TransTypeCode, IsReturn);
+    CREATE INDEX IX_WmsStock_ItemVariant ON dbo.WmsStock (CompanyId, ItemCode, ColorCode, ItemDim1Code, OperationDate, TransTypeCode, IsReturn);
     -- Belgeden harekete ulaşma (Nebim IX_trStock_ApplicationID)
-    CREATE INDEX IX_WMS_Stock_Application ON dbo.WMS_Stock (ApplicationCode, ApplicationId);
+    CREATE INDEX IX_WmsStock_Application ON dbo.WmsStock (ApplicationCode, ApplicationId);
     -- Cari hareketleri (Nebim IX_trStock_CurrAcc)
-    CREATE INDEX IX_WMS_Stock_CurrAcc ON dbo.WMS_Stock (CompanyId, CurrAccTypeCode, CurrAccCode, OperationDate) WHERE CurrAccCode IS NOT NULL;
+    CREATE INDEX IX_WmsStock_CurrAcc ON dbo.WmsStock (CompanyId, CurrAccTypeCode, CurrAccCode, OperationDate) WHERE CurrAccCode IS NOT NULL;
+END
+GO
+
+/* ═══════════════════════════════════════════════════════════════════════
+   İÇ SEVK / DAHİLİ STOK BELGELERİ (Nebim trInnerHeader / trInnerLine karşılığı)
+
+   Depoya giriş (sayım fazlası, sair imalat), depodan çıkış (sayım eksiği, hurda, sarf) ve
+   depolar arası transfer tek belge tipiyle yönetilir. Belge türü iki kodla belirlenir:
+     TransTypeCode    → 1 Giriş, 2 Çıkış, 3 Transfer (Nebim bsTransType; sabit üç değer, CHECK ile kısıtlı)
+     InnerProcessCode → işlemin kendisi: WT depolar arası transfer, CI sayım fazlası girişi,
+                        CO sayım eksiği çıkışı, SCRAP hurdaya ayrılma ... (Nebim bsInnerProcess)
+   İkisi de tablodan yönetilir, koda gömülmez; yeni bir işlem türü satır eklenerek açılır.
+
+   Belge onaylandığında WmsStock'a hareket yazılır: ApplicationCode = 'Inner',
+   ApplicationId = InnerHeaderId. Transferde iki hareket oluşur (çıkış deposundan Out_Quantity,
+   giriş deposuna In_Quantity). Raf seviyesindeki hareket bu belgede değil, WmsPickingHeaders'ta
+   tutulur — bu belge depo seviyesindedir (Nebim ile aynı).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+-- İç sevk işlem türleri (Nebim bsInnerProcess); tüm şirketler için ortaktır.
+IF OBJECT_ID(N'dbo.WmsInnerProcess', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsInnerProcess
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsInnerProcess PRIMARY KEY DEFAULT NEWID(),
+        InnerProcessCode            NVARCHAR(10)     NOT NULL,
+        TransTypeCode               TINYINT          NOT NULL,
+        IsStockAffecting            BIT              NOT NULL DEFAULT 1,  -- 0 = yalnızca evrak, stok hareketi doğurmaz (Nebim SOWOI/SIWOI deseni)
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsInnerProcess_InnerProcessCode UNIQUE (InnerProcessCode),
+        CONSTRAINT CK_WmsInnerProcess_TransType CHECK (TransTypeCode IN (1, 2, 3)),
+        CONSTRAINT FK_WmsInnerProcess_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInnerProcess_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsInnerProcessDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsInnerProcessDesc
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsInnerProcessDesc PRIMARY KEY DEFAULT NEWID(),
+        InnerProcessCode            NVARCHAR(10)     NOT NULL,
+        LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        InnerProcessDescription     NVARCHAR(100)    NOT NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsInnerProcessDesc UNIQUE (InnerProcessCode, LangCode),
+        CONSTRAINT FK_WmsInnerProcessDesc_InnerProcess FOREIGN KEY (InnerProcessCode) REFERENCES dbo.WmsInnerProcess (InnerProcessCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsInnerProcessDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInnerProcessDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+-- Belge başlığı (Nebim trInnerHeader). ERP'ye özgü alanlar (muhasebeleştirme, gümrük dosyası,
+-- masraf merkezi, set/top işlemleri) alınmadı; depo operasyonuna ait olanlar korundu.
+IF OBJECT_ID(N'dbo.WmsInnerHeaders', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsInnerHeaders
+    (
+        InnerHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsInnerHeaders PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        TransTypeCode               TINYINT          NOT NULL,
+        InnerProcessCode            NVARCHAR(10)     NOT NULL,
+        InnerNumber                 NVARCHAR(50)     NOT NULL,
+        IsReturn                    BIT              NOT NULL DEFAULT 0,
+        Status                      TINYINT          NOT NULL DEFAULT 0,  -- 0 Taslak, 1 Tamamlandı, 2 Transfer onaylandı, 9 İptal
+
+        -- Belge tarihi
+        DocumentDate                DATE             NOT NULL,
+        OperationDate               DATE             NOT NULL,
+        OperationTime               TIME             NOT NULL DEFAULT '00:00:00',
+        Description                 NVARCHAR(500)    NULL,
+
+        -- Çıkış tarafı (girişte malın kaydedildiği depo)
+        OfficeCode                  NVARCHAR(30)     NOT NULL,
+        WarehouseCode               NVARCHAR(30)     NOT NULL,
+
+        -- Giriş tarafı (yalnızca TransTypeCode = 3 transferde dolu)
+        ToOfficeCode                NVARCHAR(30)     NULL,
+        ToWarehouseCode             NVARCHAR(30)     NULL,
+
+        -- Cari (tamir/tadilat, numune, konsinye gibi süreçlerde)
+        CurrAccTypeCode             TINYINT          NULL,
+        CurrAccCode                 NVARCHAR(30)     NULL,
+
+        -- Operasyon durumu
+        IsPrinted                   BIT              NOT NULL DEFAULT 0,
+        IsLocked                    BIT              NOT NULL DEFAULT 0,
+        CompletedDate               DATETIME2        NULL,
+        TransferApprovedDate        DATETIME2        NULL,
+        TransferApprovedByUserId    UNIQUEIDENTIFIER NULL,
+
+        -- Belgeyi doğuran kayıt (Nebim ApplicationCode + ApplicationID deseni)
+        ApplicationCode             NVARCHAR(10)     NULL,                -- Order, Claim, Count, Picking, Manual
+        ApplicationId               UNIQUEIDENTIFIER NULL,                -- OrderHeaderId / ClaimId / ShelfCountId / PickingId
+
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsInnerHeaders_InnerNumber UNIQUE (CompanyId, InnerNumber),
+        CONSTRAINT CK_WmsInnerHeaders_Transfer CHECK (TransTypeCode <> 3 OR ToWarehouseCode IS NOT NULL),
+        CONSTRAINT CK_WmsInnerHeaders_TransType CHECK (TransTypeCode IN (1, 2, 3)),
+        CONSTRAINT FK_WmsInnerHeaders_InnerProcess FOREIGN KEY (InnerProcessCode) REFERENCES dbo.WmsInnerProcess (InnerProcessCode),
+        CONSTRAINT FK_WmsInnerHeaders_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsInnerHeaders_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsInnerHeaders_ToOffices FOREIGN KEY (CompanyId, ToOfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsInnerHeaders_ToWarehouses FOREIGN KEY (CompanyId, ToOfficeCode, ToWarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsInnerHeaders_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode),
+        CONSTRAINT FK_WmsInnerHeaders_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsInnerHeaders_TransferApprovedByUser FOREIGN KEY (TransferApprovedByUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInnerHeaders_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInnerHeaders_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+    -- Depo bazlı belge listesi
+    CREATE INDEX IX_WmsInnerHeaders_Warehouse ON dbo.WmsInnerHeaders (CompanyId, WarehouseCode, OperationDate, Status);
+    -- İşlem türüne göre bekleyen belgeler
+    CREATE INDEX IX_WmsInnerHeaders_Process ON dbo.WmsInnerHeaders (CompanyId, InnerProcessCode, Status);
+    -- Kaynak belgeden iç sevke ulaşma
+    CREATE INDEX IX_WmsInnerHeaders_Application ON dbo.WmsInnerHeaders (ApplicationCode, ApplicationId) WHERE ApplicationId IS NOT NULL;
+END
+GO
+
+-- Belge satırı (Nebim trInnerLine). Depo seviyesindedir; raf bilgisi WmsPickingHeaders'ta tutulur.
+IF OBJECT_ID(N'dbo.WmsInnerLines', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsInnerLines
+    (
+        InnerLineId                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsInnerLines PRIMARY KEY DEFAULT NEWID(),
+        InnerHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsInnerLines_Headers REFERENCES dbo.WmsInnerHeaders (InnerHeaderId) ON DELETE CASCADE,
+        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        SortOrder                   INT              NOT NULL DEFAULT 0,
+
+        -- Ürün / varyant
+        ItemTypeCode                TINYINT          NULL,
+        ItemCode                    NVARCHAR(100)    NOT NULL,
+        ColorCode                   NVARCHAR(30)     NULL,
+        ItemDim1Code                NVARCHAR(30)     NULL,
+        BatchCode                   NVARCHAR(20)     NULL,
+        UsedBarcode                 NVARCHAR(100)    NULL,
+        SerialNumber                NVARCHAR(100)    NULL,
+        ManufactureDate             DATE             NULL,
+        ExpiryDate                  DATE             NULL,
+
+        Quantity                    INT              NOT NULL,
+
+        -- Maliyet (Nebim trInnerLine CostPrice / CostAmount)
+        CurrencyCode                NVARCHAR(10)     NULL,
+        CostPrice                   DECIMAL(18,4)    NOT NULL DEFAULT 0,
+        CostAmount                  DECIMAL(18,4)    NOT NULL DEFAULT 0,
+        LineDescription             NVARCHAR(MAX)    NULL,
+
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT CK_WmsInnerLines_Quantity CHECK (Quantity > 0),
+        CONSTRAINT FK_WmsInnerLines_ItemTypes FOREIGN KEY (ItemTypeCode) REFERENCES dbo.WmsItemTypes (ItemTypeCode),
+        CONSTRAINT FK_WmsInnerLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsInnerLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsInnerLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsInnerLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsInnerLines_Currency FOREIGN KEY (CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsInnerLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsInnerLines_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInnerLines_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+    CREATE UNIQUE INDEX UX_WmsInnerLines_SortOrder ON dbo.WmsInnerLines (InnerHeaderId, SortOrder);
+    CREATE INDEX IX_WmsInnerLines_ItemVariant ON dbo.WmsInnerLines (CompanyId, ItemCode, ColorCode, ItemDim1Code);
 END
 GO
 
@@ -1388,20 +1909,22 @@ GO
    ═══════════════════════════════════════════════════════════════════════ */
 
 -- [EK] Sağlayıcı durumu → WMS durumu çevirisi (koda gömülmez, admin panelinden yönetilir).
-IF OBJECT_ID(N'dbo.WMS_OrderStatusMappings', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsOrderStatusMappings', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_OrderStatusMappings
+    CREATE TABLE dbo.WmsOrderStatusMappings
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_OrderStatusMappings PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOrderStatusMappings PRIMARY KEY DEFAULT NEWID(),
         SourceProvider      NVARCHAR(50)     NOT NULL,
         SourceStatus        NVARCHAR(100)    NOT NULL,
         Status              TINYINT          NOT NULL,  -- Orders.Status değerleri
         IsPickable          BIT              NOT NULL DEFAULT 0,  -- bu durumdaki sipariş toplama emrine alınabilir mi
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_OrderStatusMappings UNIQUE (SourceProvider, SourceStatus)
+        CONSTRAINT UQ_WmsOrderStatusMappings UNIQUE (SourceProvider, SourceStatus),
+        CONSTRAINT FK_WmsOrderStatusMappings_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrderStatusMappings_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -1410,14 +1933,14 @@ GO
     Sipariş başlığı (Nebim trOrderHeader karşılığı). Bir satır = sağlayıcıdaki bir gönderilecek paket.
     Trendyol'da bir sipariş numarası birden fazla pakete (shipmentPackageId) bölünebildiği için
     tekillik SourceOrderKey üzerinden sağlanır: paket kimliği varsa o, yoksa sipariş numarası/ID.
-    Tutarlar başlıkta tutulmaz (Nebim gibi); satır bazında WMS_OrderLineCurrencies'te tutulur.
+    Tutarlar başlıkta tutulmaz (Nebim gibi); satır bazında WmsOrderLineCurrencies'te tutulur.
     Kargo ücreti, hizmet tipindeki (ItemTypeCode = 4) bir ürünle ayrı satır olarak yazılır.
 */
-IF OBJECT_ID(N'dbo.WMS_Orders', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsOrders', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Orders
+    CREATE TABLE dbo.WmsOrders
     (
-        OrderHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Orders PRIMARY KEY DEFAULT NEWID(),
+        OrderHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOrders PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         OrderNumber                 NVARCHAR(30)     NOT NULL,   -- WMS sipariş numarası (şirket içinde sıralı üretilir)
         DocumentNumber              NVARCHAR(100)    NOT NULL,   -- sağlayıcıdaki sipariş numarası
@@ -1430,8 +1953,8 @@ BEGIN
         -- Müşteri (ilişki + listeleme için snapshot)
         CurrAccTypeCode             TINYINT          NULL,
         CurrAccCode                 NVARCHAR(30)     NULL,
-        ShippingPostalAddressId     UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_Orders_ShippingPostalAddress REFERENCES dbo.WMS_CustomerAddresses (PostalAddressId),
-        BillingPostalAddressId      UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_Orders_BillingPostalAddress REFERENCES dbo.WMS_CustomerAddresses (PostalAddressId),
+        ShippingPostalAddressId     UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WmsOrders_ShippingPostalAddress REFERENCES dbo.WmsCustomerAddresses (PostalAddressId),
+        BillingPostalAddressId      UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WmsOrders_BillingPostalAddress REFERENCES dbo.WmsCustomerAddresses (PostalAddressId),
         CustomerFullName            NVARCHAR(250)    NULL,
         CustomerEmail               NVARCHAR(250)    NULL,
         CustomerPhone               NVARCHAR(50)     NULL,
@@ -1446,7 +1969,7 @@ BEGIN
         LocalCurrencyCode           NVARCHAR(10)     NOT NULL DEFAULT N'TRY',
         ExchangeRate                DECIMAL(18,6)    NOT NULL DEFAULT 1,
         SourcePaymentMethod         NVARCHAR(100)    NULL,       -- sağlayıcının ham ödeme yöntemi (CREDIT_CARD, ...)
-        PaymentMethodCode           NVARCHAR(20)     NULL,       -- WMS_PaymentMethodMappings ile çevrilen Nebim kodu
+        PaymentMethodCode           NVARCHAR(20)     NULL,       -- WmsPaymentMethodMappings ile çevrilen Nebim kodu
         IsVatIncluded               BIT              NOT NULL DEFAULT 1,
         IsSalesViaInternet          BIT              NOT NULL DEFAULT 1,
         IsCashOnDelivery            BIT              NOT NULL DEFAULT 0,
@@ -1474,23 +1997,26 @@ BEGIN
         RawPayload                  NVARCHAR(MAX)    NULL,
         LastSyncedDate              DATETIME2        NOT NULL DEFAULT SYSUTCDATETIME(),
 
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Orders_OrderNumber UNIQUE (CompanyId, OrderNumber),
-        CONSTRAINT UQ_WMS_Orders_Source UNIQUE (CompanyId, SourceProvider, SourceOrderKey),
-        CONSTRAINT FK_WMS_Orders_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode),
-        CONSTRAINT FK_WMS_Orders_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WMS_Offices (CompanyId, OfficeCode),
-        CONSTRAINT FK_WMS_Orders_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_Orders_Doc_CurrencyCode FOREIGN KEY (Doc_CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_Orders_LocalCurrencyCode FOREIGN KEY (LocalCurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_Orders_PaymentMethod FOREIGN KEY (PaymentMethodCode) REFERENCES dbo.WMS_PaymentMethod (PaymentMethodCode),
-        CONSTRAINT FK_WMS_Orders_ShipmentMethod FOREIGN KEY (ShipmentMethodCode) REFERENCES dbo.WMS_ShipmentMethod (ShipmentMethodCode)
+        CONSTRAINT UQ_WmsOrders_OrderNumber UNIQUE (CompanyId, OrderNumber),
+        CONSTRAINT UQ_WmsOrders_Source UNIQUE (CompanyId, SourceProvider, SourceOrderKey),
+        CONSTRAINT FK_WmsOrders_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode),
+        CONSTRAINT FK_WmsOrders_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsOrders_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsOrders_Doc_CurrencyCode FOREIGN KEY (Doc_CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsOrders_LocalCurrencyCode FOREIGN KEY (LocalCurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsOrders_PaymentMethod FOREIGN KEY (PaymentMethodCode) REFERENCES dbo.WmsPaymentMethod (PaymentMethodCode),
+        CONSTRAINT FK_WmsOrders_ShipmentMethod FOREIGN KEY (ShipmentMethodCode) REFERENCES dbo.WmsShipmentMethod (ShipmentMethodCode),
+        CONSTRAINT FK_WmsOrders_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsOrders_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrders_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_Orders_DocumentNumber ON dbo.WMS_Orders (CompanyId, DocumentNumber);
-    CREATE INDEX IX_WMS_Orders_Status ON dbo.WMS_Orders (CompanyId, WarehouseCode, Status, AgreedDeliveryDate);
-    CREATE INDEX IX_WMS_Orders_OrderDate ON dbo.WMS_Orders (CompanyId, OrderDate);
+    CREATE INDEX IX_WmsOrders_DocumentNumber ON dbo.WmsOrders (CompanyId, DocumentNumber);
+    CREATE INDEX IX_WmsOrders_Status ON dbo.WmsOrders (CompanyId, WarehouseCode, Status, AgreedDeliveryDate);
+    CREATE INDEX IX_WmsOrders_OrderDate ON dbo.WmsOrders (CompanyId, OrderDate);
 END
 GO
 
@@ -1498,12 +2024,12 @@ GO
     Siparişin adres kopyası (Nebim tpOrderPostalAddress): sipariş anındaki teslimat ve fatura adresi.
     Müşteri adresi sonradan değişse de sipariş bu kopyayla basılır / kargolanır / faturalanır.
 */
-IF OBJECT_ID(N'dbo.WMS_OrderPostalAddresses', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsOrderPostalAddresses', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_OrderPostalAddresses
+    CREATE TABLE dbo.WmsOrderPostalAddresses
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_OrderPostalAddresses PRIMARY KEY DEFAULT NEWID(),
-        OrderHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_OrderPostalAddresses_Orders REFERENCES dbo.WMS_Orders (OrderHeaderId) ON DELETE CASCADE,
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOrderPostalAddresses PRIMARY KEY DEFAULT NEWID(),
+        OrderHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsOrderPostalAddresses_Orders REFERENCES dbo.WmsOrders (OrderHeaderId) ON DELETE CASCADE,
         AddressTypeCode             TINYINT          NOT NULL,            -- 1 Teslimat, 2 Fatura
         FirstName                   NVARCHAR(60)     NULL,
         LastName                    NVARCHAR(60)     NULL,
@@ -1511,22 +2037,28 @@ BEGIN
         CompanyName                 NVARCHAR(200)    NULL,
         Phone                       NVARCHAR(50)     NULL,
         Address                     NVARCHAR(1000)   NOT NULL,
-        QuarterName                 NVARCHAR(200)    NULL,
         CountryCode                 NVARCHAR(10)     NULL,
         StateCode                   NVARCHAR(10)     NULL,
         CityCode                    NVARCHAR(10)     NULL,
-        CityName                    NVARCHAR(100)    NULL,
         DistrictCode                NVARCHAR(30)     NULL,
+        QuarterName                 NVARCHAR(200)    NULL,
+        CityName                    NVARCHAR(100)    NULL,   -- sağlayıcıdan gelen ham metin; eşleşme kurulamazsa CityId boş kalır
         DistrictName                NVARCHAR(100)    NULL,
         ZipCode                     NVARCHAR(20)     NULL,
         TaxOffice                   NVARCHAR(100)    NULL,
         TaxNumber                   NVARCHAR(20)     NULL,
         IdentityNum                 NVARCHAR(20)     NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_OrderPostalAddresses UNIQUE (OrderHeaderId, AddressTypeCode)
+        CONSTRAINT UQ_WmsOrderPostalAddresses UNIQUE (OrderHeaderId, AddressTypeCode),
+        CONSTRAINT FK_WmsOrderPostalAddresses_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrderPostalAddresses_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrderPostalAddresses_Country FOREIGN KEY (CountryCode) REFERENCES dbo.WmsCountry (CountryCode),
+        CONSTRAINT FK_WmsOrderPostalAddresses_State FOREIGN KEY (StateCode) REFERENCES dbo.WmsState (StateCode),
+        CONSTRAINT FK_WmsOrderPostalAddresses_City FOREIGN KEY (CityCode) REFERENCES dbo.WmsCity (CityCode),
+        CONSTRAINT FK_WmsOrderPostalAddresses_District FOREIGN KEY (DistrictCode) REFERENCES dbo.WmsDistrict (DistrictCode)
     );
 END
 GO
@@ -1535,15 +2067,15 @@ GO
     Siparişin kargo gönderileri. Kargo firması/takip no değişebildiği veya yeniden gönderim yapılabildiği için
     bir siparişte birden fazla satır olabilir; geçerli gönderi IsCurrent = 1 olan tek satırdır.
 */
-IF OBJECT_ID(N'dbo.WMS_OrderCargos', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsOrderCargos', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_OrderCargos
+    CREATE TABLE dbo.WmsOrderCargos
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_OrderCargos PRIMARY KEY DEFAULT NEWID(),
-        OrderHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_OrderCargos_Orders REFERENCES dbo.WMS_Orders (OrderHeaderId) ON DELETE CASCADE,
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOrderCargos PRIMARY KEY DEFAULT NEWID(),
+        OrderHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsOrderCargos_Orders REFERENCES dbo.WmsOrders (OrderHeaderId) ON DELETE CASCADE,
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         CargoProviderName           NVARCHAR(100)    NULL,
-        DeliveryCompanyCode         NVARCHAR(10)     NULL,       -- CargoProviderName'in WMS_DeliveryCompanyMappings ile çevrilmiş kodu
+        DeliveryCompanyCode         NVARCHAR(10)     NULL,       -- CargoProviderName'in WmsDeliveryCompanyMappings ile çevrilmiş kodu
         CargoTrackingNumber         NVARCHAR(100)    NULL,
         CargoTrackingLink           NVARCHAR(1000)   NULL,
         CargoSenderNumber           NVARCHAR(100)    NULL,       -- kargo gönderi barkodu
@@ -1556,29 +2088,32 @@ BEGIN
         ShippedDate                 DATETIME2        NULL,
         DeliveredDate               DATETIME2        NULL,
         IsCurrent                   BIT              NOT NULL DEFAULT 1,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_OrderCargos_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WMS_DeliveryCompany (CompanyId, DeliveryCompanyCode)
+        CONSTRAINT FK_WmsOrderCargos_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WmsDeliveryCompany (CompanyId, DeliveryCompanyCode),
+        CONSTRAINT FK_WmsOrderCargos_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsOrderCargos_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrderCargos_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE UNIQUE INDEX UX_WMS_OrderCargos_Current ON dbo.WMS_OrderCargos (OrderHeaderId) WHERE IsCurrent = 1;
-    CREATE INDEX IX_WMS_OrderCargos_Tracking ON dbo.WMS_OrderCargos (CompanyId, CargoTrackingNumber) WHERE CargoTrackingNumber IS NOT NULL;
+    CREATE UNIQUE INDEX UX_WmsOrderCargos_Current ON dbo.WmsOrderCargos (OrderHeaderId) WHERE IsCurrent = 1;
+    CREATE INDEX IX_WmsOrderCargos_Tracking ON dbo.WmsOrderCargos (CompanyId, CargoTrackingNumber) WHERE CargoTrackingNumber IS NOT NULL;
 END
 GO
 
--- Sipariş satırı (Nebim trOrderLine karşılığı). Tutarlar WMS_OrderLineCurrencies'te.
-IF OBJECT_ID(N'dbo.WMS_OrderLines', N'U') IS NULL
+-- Sipariş satırı (Nebim trOrderLine karşılığı). Tutarlar WmsOrderLineCurrencies'te.
+IF OBJECT_ID(N'dbo.WmsOrderLines', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_OrderLines
+    CREATE TABLE dbo.WmsOrderLines
     (
-        OrderLineId                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_OrderLines PRIMARY KEY DEFAULT NEWID(),
-        OrderHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_OrderLines_Orders REFERENCES dbo.WMS_Orders (OrderHeaderId) ON DELETE CASCADE,
+        OrderLineId                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOrderLines PRIMARY KEY DEFAULT NEWID(),
+        OrderHeaderId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsOrderLines_Orders REFERENCES dbo.WmsOrders (OrderHeaderId) ON DELETE CASCADE,
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         SortOrder                   INT              NOT NULL,
         ExternalLineId              NVARCHAR(100)    NULL,
 
-        -- Ürün (barkodla WMS_ItemBarcodes'a eşlenir; eşleşmezse ItemCode boş kalır)
+        -- Ürün (barkodla WmsItemBarcodes'a eşlenir; eşleşmezse ItemCode boş kalır)
         ItemCode                    NVARCHAR(100)    NULL,
         ColorCode                   NVARCHAR(30)     NULL,
         ItemDim1Code                NVARCHAR(30)     NULL,
@@ -1592,12 +2127,12 @@ BEGIN
         LineDescription             NVARCHAR(MAX)    NULL,
 
         -- Miktarlar
-        Qty1                        DECIMAL(18,3)    NOT NULL,
-        CancelQty1                  DECIMAL(18,3)    NOT NULL DEFAULT 0,
-        PickedQty1                  DECIMAL(18,3)    NOT NULL DEFAULT 0,
-        ReturnedQty1                DECIMAL(18,3)    NOT NULL DEFAULT 0,
+        Quantity                    INT              NOT NULL,
+        CancelQuantity              INT              NOT NULL DEFAULT 0,
+        PickedQuantity              INT              NOT NULL DEFAULT 0,
+        ReturnedQuantity            INT              NOT NULL DEFAULT 0,
         CancelDate                  DATETIME2        NULL,
-        CancelledBy                 NVARCHAR(100)    NULL,
+        CancelledByUserId           UNIQUEIDENTIFIER NULL,
         CancelReason                NVARCHAR(500)    NULL,
 
         -- Fiyat / vergi
@@ -1607,43 +2142,46 @@ BEGIN
         PriceExchangeRate           DECIMAL(18,6)    NOT NULL DEFAULT 1,
         Price                       MONEY            NOT NULL DEFAULT 0,   -- birim fiyat (PriceCurrencyCode cinsinden)
         CommissionRate              DECIMAL(9,4)     NULL,
-        SalespersonCode             NVARCHAR(10)     NULL,
 
         -- Durum
         SourceStatus                NVARCHAR(100)    NULL,
         Status                      TINYINT          NOT NULL DEFAULT 0,  -- Orders.Status ile aynı değerler
 
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_OrderLines_SortOrder UNIQUE (OrderHeaderId, SortOrder),
-        CONSTRAINT FK_WMS_OrderLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_OrderLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_OrderLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_OrderLines_Doc_CurrencyCode FOREIGN KEY (Doc_CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_OrderLines_PriceCurrencyCode FOREIGN KEY (PriceCurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_OrderLines_Salesperson FOREIGN KEY (CompanyId, SalespersonCode) REFERENCES dbo.WMS_Salesperson (CompanyId, SalespersonCode)
+        CONSTRAINT UQ_WmsOrderLines_SortOrder UNIQUE (OrderHeaderId, SortOrder),
+        CONSTRAINT FK_WmsOrderLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsOrderLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsOrderLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsOrderLines_Doc_CurrencyCode FOREIGN KEY (Doc_CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsOrderLines_PriceCurrencyCode FOREIGN KEY (PriceCurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsOrderLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsOrderLines_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrderLines_CancelledByUser FOREIGN KEY (CancelledByUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrderLines_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_OrderLines_External ON dbo.WMS_OrderLines (OrderHeaderId, ExternalLineId);
-    CREATE INDEX IX_WMS_OrderLines_Item ON dbo.WMS_OrderLines (CompanyId, ItemCode, ColorCode, ItemDim1Code);
-    CREATE INDEX IX_WMS_OrderLines_UsedBarcode ON dbo.WMS_OrderLines (CompanyId, UsedBarcode);
+    CREATE INDEX IX_WmsOrderLines_External ON dbo.WmsOrderLines (OrderHeaderId, ExternalLineId);
+    CREATE INDEX IX_WmsOrderLines_Item ON dbo.WmsOrderLines (CompanyId, ItemCode, ColorCode, ItemDim1Code);
+    CREATE INDEX IX_WmsOrderLines_UsedBarcode ON dbo.WmsOrderLines (CompanyId, UsedBarcode);
 END
 GO
 
 /*
     Satır tutarları, para birimi bazında (Nebim trOrderLineCurrency karşılığı).
     Her satır için en az yerel para birimi (LocalCurrencyCode) satırı yazılır; belge dövizliyse Doc_CurrencyCode satırı da eklenir.
-    VI = KDV dahil. İndirim yuvaları:
-        LDiscount1 = satıcı satır indirimi, LDiscount2 = platform satır indirimi, LDiscount3-5 = boş
-        TDiscount1 = satıcı sipariş geneli indirimi (satırlara dağıtılmış), TDiscount2 = platform sipariş geneli indirimi, TDiscount3-5 = boş
+    VI = KDV dahil. İndirim yuvaları (Nebim'in 1-5'li yuvaları yerine tek seviye):
+        LDiscount  = satır indirimi (satıcı + platform toplamı)
+        TDiscount  = sipariş geneli indiriminden bu satıra düşen pay
+    Sağlayıcı bazında kırılım gerekirse ham değerler WmsOrders.RawPayload'da durur.
 */
-IF OBJECT_ID(N'dbo.WMS_OrderLineCurrencies', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsOrderLineCurrencies', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_OrderLineCurrencies
+    CREATE TABLE dbo.WmsOrderLineCurrencies
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_OrderLineCurrencies PRIMARY KEY DEFAULT NEWID(),
-        OrderLineId                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_OrderLineCurrencies_OrderLines REFERENCES dbo.WMS_OrderLines (OrderLineId) ON DELETE CASCADE,
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOrderLineCurrencies PRIMARY KEY DEFAULT NEWID(),
+        OrderLineId                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsOrderLineCurrencies_OrderLines REFERENCES dbo.WmsOrderLines (OrderLineId) ON DELETE CASCADE,
         CurrencyCode                NVARCHAR(10)     NOT NULL,
         ExchangeRate                DECIMAL(18,6)    NOT NULL DEFAULT 1,
         RelationCurrencyCode        NVARCHAR(10)     NOT NULL,
@@ -1651,60 +2189,25 @@ BEGIN
         AmountVI                    MONEY            NOT NULL DEFAULT 0,
         Price                       MONEY            NOT NULL DEFAULT 0,
         Amount                      MONEY            NOT NULL DEFAULT 0,
-        LDiscount1                  MONEY            NOT NULL DEFAULT 0,
-        LDiscount2                  MONEY            NOT NULL DEFAULT 0,
-        LDiscount3                  MONEY            NOT NULL DEFAULT 0,
-        LDiscount4                  MONEY            NOT NULL DEFAULT 0,
-        LDiscount5                  MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI1                MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI2                MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI3                MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI4                MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI5                MONEY            NOT NULL DEFAULT 0,
-        TDiscount1                  MONEY            NOT NULL DEFAULT 0,
-        TDiscount2                  MONEY            NOT NULL DEFAULT 0,
-        TDiscount3                  MONEY            NOT NULL DEFAULT 0,
-        TDiscount4                  MONEY            NOT NULL DEFAULT 0,
-        TDiscount5                  MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI1                MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI2                MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI3                MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI4                MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI5                MONEY            NOT NULL DEFAULT 0,
+        LDiscount                   MONEY            NOT NULL DEFAULT 0,   -- satır indirimi (KDV hariç)
+        LDiscountVI                 MONEY            NOT NULL DEFAULT 0,   -- satır indirimi (KDV dahil)
+        TDiscount                   MONEY            NOT NULL DEFAULT 0,   -- belge indiriminden satıra düşen pay (KDV hariç)
+        TDiscountVI                 MONEY            NOT NULL DEFAULT 0,   -- belge indiriminden satıra düşen pay (KDV dahil)
         TaxBase                     MONEY            NOT NULL DEFAULT 0,   -- KDV matrahı
         Pct                         MONEY            NOT NULL DEFAULT 0,   -- ÖTV
         Vat                         MONEY            NOT NULL DEFAULT 0,
         VatDeduction                MONEY            NOT NULL DEFAULT 0,   -- KDV tevkifatı
         NetAmount                   MONEY            NOT NULL DEFAULT 0,   -- ödenecek tutar (KDV dahil, indirimler düşülmüş)
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_OrderLineCurrencies UNIQUE (OrderLineId, CurrencyCode),
-        CONSTRAINT FK_WMS_OrderLineCurrencies_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_OrderLineCurrencies_RelationCurrencyCode FOREIGN KEY (RelationCurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode)
+        CONSTRAINT UQ_WmsOrderLineCurrencies UNIQUE (OrderLineId, CurrencyCode),
+        CONSTRAINT FK_WmsOrderLineCurrencies_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsOrderLineCurrencies_RelationCurrencyCode FOREIGN KEY (RelationCurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsOrderLineCurrencies_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrderLineCurrencies_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-END
-GO
-
--- [EK] Sağlayıcının ham indirim kırılımı (Trendyol discountDetails, Shopify discountApplications); tutarlar LDiscount/TDiscount yuvalarına özetlenir.
-IF OBJECT_ID(N'dbo.WMS_OrderDiscounts', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.WMS_OrderDiscounts
-    (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_OrderDiscounts PRIMARY KEY DEFAULT NEWID(),
-        OrderHeaderId       UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_OrderDiscounts_Orders REFERENCES dbo.WMS_Orders (OrderHeaderId) ON DELETE CASCADE,
-        OrderLineId         UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_OrderDiscounts_OrderLines REFERENCES dbo.WMS_OrderLines (OrderLineId),  -- boş = sipariş geneli
-        DiscountSource      TINYINT          NOT NULL,  -- 1 Satıcı, 2 Platform
-        DiscountType        NVARCHAR(100)    NULL,
-        DiscountDescription NVARCHAR(500)    NULL,
-        Amount              MONEY            NOT NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE()
-    );
-    CREATE INDEX IX_WMS_OrderDiscounts_Order ON dbo.WMS_OrderDiscounts (OrderHeaderId);
 END
 GO
 
@@ -1712,14 +2215,15 @@ GO
    İADELER
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_Claims', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsClaims', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Claims
+    CREATE TABLE dbo.WmsClaims
     (
-        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Claims PRIMARY KEY DEFAULT NEWID(),
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsClaims PRIMARY KEY DEFAULT NEWID(),
         CompanyId               UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode              NVARCHAR(30)     NULL,
         WarehouseCode           NVARCHAR(30)     NULL,
-        OrderHeaderId           UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_Claims_Orders REFERENCES dbo.WMS_Orders (OrderHeaderId),
+        OrderHeaderId           UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WmsClaims_Orders REFERENCES dbo.WmsOrders (OrderHeaderId),
         CurrAccTypeCode         TINYINT          NULL,
         CurrAccCode             NVARCHAR(30)     NULL,
 
@@ -1736,7 +2240,7 @@ BEGIN
 
         CustomerFullName        NVARCHAR(250)    NULL,
         CargoProviderName       NVARCHAR(100)    NULL,
-        DeliveryCompanyCode     NVARCHAR(10)     NULL,       -- CargoProviderName'in WMS_DeliveryCompanyMappings ile çevrilmiş kodu
+        DeliveryCompanyCode     NVARCHAR(10)     NULL,       -- CargoProviderName'in WmsDeliveryCompanyMappings ile çevrilmiş kodu
         CargoTrackingNumber     NVARCHAR(100)    NULL,
         CargoTrackingLink       NVARCHAR(1000)   NULL,
         CargoSenderNumber       NVARCHAR(100)    NULL,
@@ -1745,27 +2249,31 @@ BEGIN
         Note                    NVARCHAR(2000)   NULL,
         RawPayload              NVARCHAR(MAX)    NULL,
         LastSyncedDate          DATETIME2        NOT NULL DEFAULT SYSUTCDATETIME(),
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Claims_Source UNIQUE (CompanyId, SourceProvider, ExternalClaimId),
-        CONSTRAINT FK_WMS_Claims_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode),
-        CONSTRAINT FK_WMS_Claims_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_Claims_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WMS_DeliveryCompany (CompanyId, DeliveryCompanyCode)
+        CreatedUserId           UNIQUEIDENTIFIER NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsClaims_Source UNIQUE (CompanyId, SourceProvider, ExternalClaimId),
+        CONSTRAINT FK_WmsClaims_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode),
+        CONSTRAINT FK_WmsClaims_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsClaims_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WmsDeliveryCompany (CompanyId, DeliveryCompanyCode),
+        CONSTRAINT FK_WmsClaims_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsClaims_ReceivedByUser FOREIGN KEY (ReceivedByUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsClaims_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsClaims_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_Claims_Status ON dbo.WMS_Claims (CompanyId, Status, ClaimDate);
-    CREATE INDEX IX_WMS_Claims_CargoTracking ON dbo.WMS_Claims (CargoTrackingNumber) WHERE CargoTrackingNumber IS NOT NULL;
+    CREATE INDEX IX_WmsClaims_Status ON dbo.WmsClaims (CompanyId, Status, ClaimDate);
+    CREATE INDEX IX_WmsClaims_CargoTracking ON dbo.WmsClaims (CargoTrackingNumber) WHERE CargoTrackingNumber IS NOT NULL;
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_ClaimLines', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsClaimLines', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_ClaimLines
+    CREATE TABLE dbo.WmsClaimLines
     (
-        ClaimLineId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_ClaimLines PRIMARY KEY DEFAULT NEWID(),
-        ClaimId                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_ClaimLines_Claims REFERENCES dbo.WMS_Claims (Id) ON DELETE CASCADE,
-        OrderLineId             UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_ClaimLines_OrderLines REFERENCES dbo.WMS_OrderLines (OrderLineId),
+        ClaimLineId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsClaimLines PRIMARY KEY DEFAULT NEWID(),
+        ClaimId                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsClaimLines_Claims REFERENCES dbo.WmsClaims (Id) ON DELETE CASCADE,
+        OrderLineId             UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WmsClaimLines_OrderLines REFERENCES dbo.WmsOrderLines (OrderLineId),
         CompanyId               UNIQUEIDENTIFIER NOT NULL,
         ExternalClaimLineId     NVARCHAR(100)    NOT NULL,  -- Trendyol claimLineItemId (onay çağrısında kullanılır)
 
@@ -1776,9 +2284,9 @@ BEGIN
         StockCode               NVARCHAR(100)    NULL,
         ProductName             NVARCHAR(500)    NULL,
 
-        Quantity                DECIMAL(18,3)    NOT NULL DEFAULT 1,
-        AcceptedQuantity        DECIMAL(18,3)    NOT NULL DEFAULT 0,
-        RejectedQuantity        DECIMAL(18,3)    NOT NULL DEFAULT 0,
+        Quantity                INT              NOT NULL DEFAULT 1,
+        AcceptedQuantity        INT              NOT NULL DEFAULT 0,
+        RejectedQuantity        INT              NOT NULL DEFAULT 0,
         UnitPrice               DECIMAL(18,4)    NULL,
 
         ReasonCode              NVARCHAR(100)    NULL,
@@ -1788,18 +2296,23 @@ BEGIN
         Status                  TINYINT          NOT NULL DEFAULT 0,  -- Claims.Status ile aynı değerler
         InspectionResult        TINYINT          NULL,                -- 1 Satılabilir, 2 Hasarlı, 3 Eksik/Yanlış ürün
         InspectionNote          NVARCHAR(1000)   NULL,
+        PutAwayOfficeCode       NVARCHAR(30)     NULL,
         PutAwayWarehouseCode    NVARCHAR(30)     NULL,                -- iade ürünün yerleştirildiği raf
         PutAwayShelfCode        NVARCHAR(50)     NULL,
 
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_ClaimLines_External UNIQUE (ClaimId, ExternalClaimLineId),
-        CONSTRAINT FK_WMS_ClaimLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_ClaimLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_ClaimLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_ClaimLines_Shelves FOREIGN KEY (CompanyId, PutAwayWarehouseCode, PutAwayShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode)
+        CreatedUserId           UNIQUEIDENTIFIER NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsClaimLines_External UNIQUE (ClaimId, ExternalClaimLineId),
+        CONSTRAINT FK_WmsClaimLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsClaimLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsClaimLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsClaimLines_Shelves FOREIGN KEY (CompanyId, PutAwayWarehouseCode, PutAwayShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT FK_WmsClaimLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsClaimLines_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsClaimLines_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsClaimLines_PutAwayWarehouses FOREIGN KEY (CompanyId, PutAwayOfficeCode, PutAwayWarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode)
     );
 END
 GO
@@ -1808,31 +2321,34 @@ GO
    EMİRLER (toplama / yerleştirme / transfer)
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_PickingTypes', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPickingTypes', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_PickingTypes
+    CREATE TABLE dbo.WmsPickingTypes
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_PickingTypes PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPickingTypes PRIMARY KEY DEFAULT NEWID(),
         PickingTypeCode             NVARCHAR(30)     NOT NULL,
         PickingTypeDescription      NVARCHAR(200)    NOT NULL,
         Direction                   TINYINT          NOT NULL,  -- 1 Giriş (rafa), 2 Çıkış (raftan), 3 Transfer (raftan rafa)
         IsActive                    BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
-        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_PickingTypes_Code UNIQUE (PickingTypeCode)
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsPickingTypes_Code UNIQUE (PickingTypeCode),
+        CONSTRAINT FK_WmsPickingTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPickingTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Sepetler (toplama arabası / kasa). Barkodu okutularak emre bağlanır.
-IF OBJECT_ID(N'dbo.WMS_PickingBaskets', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPickingBaskets', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_PickingBaskets
+    CREATE TABLE dbo.WmsPickingBaskets
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_PickingBaskets PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPickingBaskets PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
         BasketCode          NVARCHAR(50)     NOT NULL,
         BasketDescription   NVARCHAR(200)    NULL,
@@ -1840,24 +2356,28 @@ BEGIN
         Capacity            INT              NULL,
         Status              TINYINT          NOT NULL DEFAULT 0,  -- 0 Boş, 1 Kullanımda, 2 Bakımda
         IsActive            BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_PickingBaskets_BasketCode UNIQUE (CompanyId, BasketCode),
-        CONSTRAINT UQ_WMS_PickingBaskets_BasketBarcode UNIQUE (CompanyId, BasketBarcode),
-        CONSTRAINT FK_WMS_PickingBaskets_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode)
+        CONSTRAINT UQ_WmsPickingBaskets_BasketCode UNIQUE (CompanyId, BasketCode),
+        CONSTRAINT UQ_WmsPickingBaskets_BasketBarcode UNIQUE (CompanyId, BasketBarcode),
+        CONSTRAINT FK_WmsPickingBaskets_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsPickingBaskets_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsPickingBaskets_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPickingBaskets_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Emir başlığı: tek veya çoklu (batch) siparişin toplanması, mal kabul yerleştirmesi, raf transferi ...
-IF OBJECT_ID(N'dbo.WMS_Pickings', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPickings', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Pickings
+    CREATE TABLE dbo.WmsPickings
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Pickings PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPickings PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
         PickingTypeCode     NVARCHAR(30)     NOT NULL,
         PickingNumber       NVARCHAR(50)     NOT NULL,
@@ -1867,29 +2387,33 @@ BEGIN
         StartedDate         DATETIME2        NULL,
         CompletedDate       DATETIME2        NULL,
         Description         NVARCHAR(500)    NULL,
-        CreatedByUserId     UNIQUEIDENTIFIER NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Pickings_PickingNumber UNIQUE (CompanyId, PickingNumber),
-        CONSTRAINT FK_WMS_Pickings_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_Pickings_Types FOREIGN KEY (PickingTypeCode) REFERENCES dbo.WMS_PickingTypes (PickingTypeCode)
+        CONSTRAINT UQ_WmsPickings_PickingNumber UNIQUE (CompanyId, PickingNumber),
+        CONSTRAINT FK_WmsPickings_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsPickings_Types FOREIGN KEY (PickingTypeCode) REFERENCES dbo.WmsPickingTypes (PickingTypeCode),
+        CONSTRAINT FK_WmsPickings_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsPickings_AssignedUser FOREIGN KEY (AssignedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPickings_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPickings_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_Pickings_Status ON dbo.WMS_Pickings (CompanyId, WarehouseCode, Status);
+    CREATE INDEX IX_WmsPickings_Status ON dbo.WmsPickings (CompanyId, WarehouseCode, Status);
 END
 GO
 
 -- [EK] Emrin planlanan kalemleri: hangi sipariş satırından ne kadar, hangi raftan toplanacak.
-IF OBJECT_ID(N'dbo.WMS_PickingLines', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPickingLines', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_PickingLines
+    CREATE TABLE dbo.WmsPickingLines
     (
-        PickingLineId       UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_PickingLines PRIMARY KEY DEFAULT NEWID(),
-        PickingId           UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_PickingLines_Pickings REFERENCES dbo.WMS_Pickings (Id) ON DELETE CASCADE,
-        OrderHeaderId       UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_PickingLines_Orders REFERENCES dbo.WMS_Orders (OrderHeaderId),
-        OrderLineId         UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_PickingLines_OrderLines REFERENCES dbo.WMS_OrderLines (OrderLineId),
+        PickingLineId       UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPickingLines PRIMARY KEY DEFAULT NEWID(),
+        PickingId           UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsPickingLines_Pickings REFERENCES dbo.WmsPickings (Id) ON DELETE CASCADE,
+        OrderHeaderId       UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WmsPickingLines_Orders REFERENCES dbo.WmsOrders (OrderHeaderId),
+        OrderLineId         UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WmsPickingLines_OrderLines REFERENCES dbo.WmsOrderLines (OrderLineId),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
         SuggestedShelfCode  NVARCHAR(50)     NULL,
         BasketCode          NVARCHAR(50)     NULL,
@@ -1897,39 +2421,44 @@ BEGIN
         ColorCode           NVARCHAR(30)     NULL,
         ItemDim1Code        NVARCHAR(30)     NULL,
         BatchCode           NVARCHAR(20)     NULL,
-        RequestedQuantity   DECIMAL(18,3)    NOT NULL,
-        PickedQuantity      DECIMAL(18,3)    NOT NULL DEFAULT 0,
+        RequestedQuantity   INT              NOT NULL,
+        PickedQuantity      INT              NOT NULL DEFAULT 0,
         Status              TINYINT          NOT NULL DEFAULT 0,  -- 0 Bekliyor, 1 Kısmi, 2 Tamam, 3 Bulunamadı
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_PickingLines_Shelves FOREIGN KEY (CompanyId, WarehouseCode, SuggestedShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode),
-        CONSTRAINT FK_WMS_PickingLines_Baskets FOREIGN KEY (CompanyId, BasketCode) REFERENCES dbo.WMS_PickingBaskets (CompanyId, BasketCode),
-        CONSTRAINT FK_WMS_PickingLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_PickingLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_PickingLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_PickingLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WMS_Batch (CompanyId, BatchCode)
+        CONSTRAINT FK_WmsPickingLines_Shelves FOREIGN KEY (CompanyId, WarehouseCode, SuggestedShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT FK_WmsPickingLines_Baskets FOREIGN KEY (CompanyId, BasketCode) REFERENCES dbo.WmsPickingBaskets (CompanyId, BasketCode),
+        CONSTRAINT FK_WmsPickingLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsPickingLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsPickingLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsPickingLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsPickingLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsPickingLines_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPickingLines_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPickingLines_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode)
     );
-    CREATE INDEX IX_WMS_PickingLines_Picking ON dbo.WMS_PickingLines (PickingId, Status);
-    CREATE INDEX IX_WMS_PickingLines_OrderLine ON dbo.WMS_PickingLines (OrderLineId);
+    CREATE INDEX IX_WmsPickingLines_Picking ON dbo.WmsPickingLines (PickingId, Status);
+    CREATE INDEX IX_WmsPickingLines_OrderLine ON dbo.WmsPickingLines (OrderLineId);
 END
 GO
 
 /*
-    Raf Hareket Tablosu: gerçekleşen her stok hareketi (okutma) bir satırdır ve WMS_ShelfStock'u günceller.
+    Raf Hareket Tablosu: gerçekleşen her stok hareketi (okutma) bir satırdır ve WmsShelfStock'u günceller.
     Toplama, yerleştirme, transfer, iade kabul ve sayım düzeltmesi hepsi buraya yazılır (tek stok defteri).
     Not: İçerik satır bazlı olduğundan "ShelfMovements" adı daha açıklayıcı olabilir.
 */
-IF OBJECT_ID(N'dbo.WMS_PickingHeaders', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsPickingHeaders', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_PickingHeaders
+    CREATE TABLE dbo.WmsPickingHeaders
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_PickingHeaders PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPickingHeaders PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NOT NULL,
         WarehouseCode       NVARCHAR(30)     NOT NULL,
-        PickingId           UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_PickingHeaders_Pickings REFERENCES dbo.WMS_Pickings (Id),
-        PickingLineId       UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WMS_PickingHeaders_PickingLines REFERENCES dbo.WMS_PickingLines (PickingLineId),
+        PickingId           UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WmsPickingHeaders_Pickings REFERENCES dbo.WmsPickings (Id),
+        PickingLineId       UNIQUEIDENTIFIER NULL     CONSTRAINT FK_WmsPickingHeaders_PickingLines REFERENCES dbo.WmsPickingLines (PickingLineId),
         MovementType        TINYINT          NOT NULL,  -- 1 Giriş, 2 Çıkış, 3 Transfer, 4 Sayım düzeltme (+/-)
         FromShelfCode       NVARCHAR(50)     NULL,
         ToShelfCode         NVARCHAR(50)     NULL,
@@ -1939,42 +2468,46 @@ BEGIN
         ColorCode           NVARCHAR(30)     NULL,
         ItemDim1Code        NVARCHAR(30)     NULL,
         BatchCode           NVARCHAR(20)     NULL,
-        Quantity            DECIMAL(18,3)    NOT NULL,
+        Quantity            INT              NOT NULL,
         ReferenceType       TINYINT          NULL,      -- 1 Sipariş, 2 İade, 3 Sayım, 4 Manuel
         ReferenceId         UNIQUEIDENTIFIER NULL,      -- OrderHeaderId / ClaimId / ShelfCountId
         UserId              UNIQUEIDENTIFIER NULL,
         MovementDate        DATETIME2        NOT NULL DEFAULT SYSUTCDATETIME(),
         Note                NVARCHAR(500)    NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT CK_WMS_PickingHeaders_Shelf CHECK (FromShelfCode IS NOT NULL OR ToShelfCode IS NOT NULL),
-        CONSTRAINT FK_WMS_PickingHeaders_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_PickingHeaders_FromShelf FOREIGN KEY (CompanyId, WarehouseCode, FromShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode),
-        CONSTRAINT FK_WMS_PickingHeaders_ToShelf FOREIGN KEY (CompanyId, WarehouseCode, ToShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode),
-        CONSTRAINT FK_WMS_PickingHeaders_Baskets FOREIGN KEY (CompanyId, BasketCode) REFERENCES dbo.WMS_PickingBaskets (CompanyId, BasketCode),
-        CONSTRAINT FK_WMS_PickingHeaders_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_PickingHeaders_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_PickingHeaders_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_PickingHeaders_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WMS_Batch (CompanyId, BatchCode)
+        CONSTRAINT CK_WmsPickingHeaders_Shelf CHECK (FromShelfCode IS NOT NULL OR ToShelfCode IS NOT NULL),
+        CONSTRAINT FK_WmsPickingHeaders_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsPickingHeaders_FromShelf FOREIGN KEY (CompanyId, WarehouseCode, FromShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT FK_WmsPickingHeaders_ToShelf FOREIGN KEY (CompanyId, WarehouseCode, ToShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT FK_WmsPickingHeaders_Baskets FOREIGN KEY (CompanyId, BasketCode) REFERENCES dbo.WmsPickingBaskets (CompanyId, BasketCode),
+        CONSTRAINT FK_WmsPickingHeaders_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsPickingHeaders_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsPickingHeaders_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsPickingHeaders_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsPickingHeaders_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsPickingHeaders_User FOREIGN KEY (UserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPickingHeaders_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsPickingHeaders_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_PickingHeaders_Picking ON dbo.WMS_PickingHeaders (PickingId);
-    CREATE INDEX IX_WMS_PickingHeaders_Item ON dbo.WMS_PickingHeaders (CompanyId, ItemCode, ColorCode, ItemDim1Code, MovementDate);
-    CREATE INDEX IX_WMS_PickingHeaders_Reference ON dbo.WMS_PickingHeaders (ReferenceType, ReferenceId);
+    CREATE INDEX IX_WmsPickingHeaders_Picking ON dbo.WmsPickingHeaders (PickingId);
+    CREATE INDEX IX_WmsPickingHeaders_Item ON dbo.WmsPickingHeaders (CompanyId, ItemCode, ColorCode, ItemDim1Code, MovementDate);
+    CREATE INDEX IX_WmsPickingHeaders_Reference ON dbo.WmsPickingHeaders (ReferenceType, ReferenceId);
 END
 GO
 
 /* ═══════════════════════════════════════════════════════════════════════
    FATURALAR (Nebim trInvoiceHeader / trInvoiceLine / trInvoiceLineCurrency karşılığı)
-   Tutarlar başlıkta tutulmaz; satır bazında WMS_InvoiceLineCurrencies'te tutulur (siparişle aynı desen).
+   Tutarlar başlıkta tutulmaz; satır bazında WmsInvoiceLineCurrencies'te tutulur (siparişle aynı desen).
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_Invoices', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsInvoices', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Invoices
+    CREATE TABLE dbo.WmsInvoices
     (
-        InvoiceHeaderId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Invoices PRIMARY KEY DEFAULT NEWID(),
+        InvoiceHeaderId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsInvoices PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         TransTypeCode               TINYINT          NOT NULL,            -- 1 Giriş (alış), 2 Çıkış (satış)
         ProcessCode                 NVARCHAR(10)     NOT NULL,            -- Nebim süreç kodu (R perakende satış, WS toptan satış ...)
@@ -2005,8 +2538,8 @@ BEGIN
         -- Cari / adres
         CurrAccTypeCode             TINYINT          NOT NULL,
         CurrAccCode                 NVARCHAR(30)     NOT NULL,
-        ShippingPostalAddressId     UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_Invoices_ShippingPostalAddress REFERENCES dbo.WMS_CustomerAddresses (PostalAddressId),
-        BillingPostalAddressId      UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_Invoices_BillingPostalAddress REFERENCES dbo.WMS_CustomerAddresses (PostalAddressId),
+        ShippingPostalAddressId     UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsInvoices_ShippingPostalAddress REFERENCES dbo.WmsCustomerAddresses (PostalAddressId),
+        BillingPostalAddressId      UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsInvoices_BillingPostalAddress REFERENCES dbo.WmsCustomerAddresses (PostalAddressId),
 
         -- Sevk
         ShipmentMethodCode          NVARCHAR(10)     NULL,
@@ -2035,67 +2568,76 @@ BEGIN
         ApplicationCode             NVARCHAR(10)     NULL,                -- Order, Claim, Picking
         ApplicationId               UNIQUEIDENTIFIER NULL,
 
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT CK_WMS_Invoices_TransType CHECK (TransTypeCode IN (1, 2)),
-        CONSTRAINT UQ_WMS_Invoices_InvoiceNumber UNIQUE (CompanyId, InvoiceNumber),
-        CONSTRAINT FK_WMS_Invoices_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WMS_Customers (CompanyId, CurrAccTypeCode, CurrAccCode),
-        CONSTRAINT FK_WMS_Invoices_ShipmentMethod FOREIGN KEY (ShipmentMethodCode) REFERENCES dbo.WMS_ShipmentMethod (ShipmentMethodCode),
-        CONSTRAINT FK_WMS_Invoices_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WMS_DeliveryCompany (CompanyId, DeliveryCompanyCode),
-        CONSTRAINT FK_WMS_Invoices_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WMS_Offices (CompanyId, OfficeCode),
-        CONSTRAINT FK_WMS_Invoices_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode),
-        CONSTRAINT FK_WMS_Invoices_Doc_CurrencyCode FOREIGN KEY (Doc_CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_Invoices_LocalCurrencyCode FOREIGN KEY (LocalCurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_Invoices_PaymentMethod FOREIGN KEY (PaymentMethodCode) REFERENCES dbo.WMS_PaymentMethod (PaymentMethodCode)
+        CONSTRAINT CK_WmsInvoices_TransType CHECK (TransTypeCode IN (1, 2)),
+        CONSTRAINT UQ_WmsInvoices_InvoiceNumber UNIQUE (CompanyId, InvoiceNumber),
+        CONSTRAINT FK_WmsInvoices_Customers FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCustomers (CompanyId, CurrAccTypeCode, CurrAccCode),
+        CONSTRAINT FK_WmsInvoices_ShipmentMethod FOREIGN KEY (ShipmentMethodCode) REFERENCES dbo.WmsShipmentMethod (ShipmentMethodCode),
+        CONSTRAINT FK_WmsInvoices_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WmsDeliveryCompany (CompanyId, DeliveryCompanyCode),
+        CONSTRAINT FK_WmsInvoices_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode),
+        CONSTRAINT FK_WmsInvoices_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsInvoices_Doc_CurrencyCode FOREIGN KEY (Doc_CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsInvoices_LocalCurrencyCode FOREIGN KEY (LocalCurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsInvoices_PaymentMethod FOREIGN KEY (PaymentMethodCode) REFERENCES dbo.WmsPaymentMethod (PaymentMethodCode),
+        CONSTRAINT FK_WmsInvoices_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsInvoices_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInvoices_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_Invoices_CurrAcc ON dbo.WMS_Invoices (CompanyId, CurrAccTypeCode, CurrAccCode, InvoiceDate);
-    CREATE INDEX IX_WMS_Invoices_InvoiceDate ON dbo.WMS_Invoices (CompanyId, InvoiceDate);
-    CREATE INDEX IX_WMS_Invoices_Application ON dbo.WMS_Invoices (ApplicationCode, ApplicationId);
-    CREATE INDEX IX_WMS_Invoices_EInvoiceNumber ON dbo.WMS_Invoices (CompanyId, EInvoiceNumber) WHERE EInvoiceNumber IS NOT NULL;
+    CREATE INDEX IX_WmsInvoices_CurrAcc ON dbo.WmsInvoices (CompanyId, CurrAccTypeCode, CurrAccCode, InvoiceDate);
+    CREATE INDEX IX_WmsInvoices_InvoiceDate ON dbo.WmsInvoices (CompanyId, InvoiceDate);
+    CREATE INDEX IX_WmsInvoices_Application ON dbo.WmsInvoices (ApplicationCode, ApplicationId);
+    CREATE INDEX IX_WmsInvoices_EInvoiceNumber ON dbo.WmsInvoices (CompanyId, EInvoiceNumber) WHERE EInvoiceNumber IS NOT NULL;
 END
 GO
 
 -- Faturanın adres kopyası (Nebim tpInvoicePostalAddress): fatura anındaki fatura adresi.
-IF OBJECT_ID(N'dbo.WMS_InvoicePostalAddresses', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsInvoicePostalAddresses', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_InvoicePostalAddresses
+    CREATE TABLE dbo.WmsInvoicePostalAddresses
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_InvoicePostalAddresses PRIMARY KEY DEFAULT NEWID(),
-        InvoiceHeaderId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_InvoicePostalAddresses_Invoices REFERENCES dbo.WMS_Invoices (InvoiceHeaderId) ON DELETE CASCADE,
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsInvoicePostalAddresses PRIMARY KEY DEFAULT NEWID(),
+        InvoiceHeaderId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsInvoicePostalAddresses_Invoices REFERENCES dbo.WmsInvoices (InvoiceHeaderId) ON DELETE CASCADE,
         FirstName                   NVARCHAR(60)     NULL,
         LastName                    NVARCHAR(60)     NULL,
         FirstLastName               AS (LTRIM(RTRIM(ISNULL(FirstName, N'') + N' ' + ISNULL(LastName, N'')))) PERSISTED,
         CompanyName                 NVARCHAR(200)    NULL,
         Address                     NVARCHAR(1000)   NOT NULL,
-        QuarterName                 NVARCHAR(200)    NULL,
         CountryCode                 NVARCHAR(10)     NULL,
         StateCode                   NVARCHAR(10)     NULL,
         CityCode                    NVARCHAR(10)     NULL,
-        CityName                    NVARCHAR(100)    NULL,
         DistrictCode                NVARCHAR(30)     NULL,
+        QuarterName                 NVARCHAR(200)    NULL,
+        CityName                    NVARCHAR(100)    NULL,   -- sağlayıcıdan gelen ham metin; eşleşme kurulamazsa CityId boş kalır
         DistrictName                NVARCHAR(100)    NULL,
         ZipCode                     NVARCHAR(20)     NULL,
         TaxOffice                   NVARCHAR(100)    NULL,
         TaxNumber                   NVARCHAR(20)     NULL,
         IdentityNum                 NVARCHAR(20)     NULL,
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_InvoicePostalAddresses_InvoiceHeaderId UNIQUE (InvoiceHeaderId)
+        CONSTRAINT UQ_WmsInvoicePostalAddresses_InvoiceHeaderId UNIQUE (InvoiceHeaderId),
+        CONSTRAINT FK_WmsInvoicePostalAddresses_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInvoicePostalAddresses_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInvoicePostalAddresses_Country FOREIGN KEY (CountryCode) REFERENCES dbo.WmsCountry (CountryCode),
+        CONSTRAINT FK_WmsInvoicePostalAddresses_State FOREIGN KEY (StateCode) REFERENCES dbo.WmsState (StateCode),
+        CONSTRAINT FK_WmsInvoicePostalAddresses_City FOREIGN KEY (CityCode) REFERENCES dbo.WmsCity (CityCode),
+        CONSTRAINT FK_WmsInvoicePostalAddresses_District FOREIGN KEY (DistrictCode) REFERENCES dbo.WmsDistrict (DistrictCode)
     );
 END
 GO
 
 -- Fatura satırı (Nebim trInvoiceLine). Siparişten kesilen satır OrderLineId, toplamadan gelen satır PickingLineId taşır.
-IF OBJECT_ID(N'dbo.WMS_InvoiceLines', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsInvoiceLines', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_InvoiceLines
+    CREATE TABLE dbo.WmsInvoiceLines
     (
-        InvoiceLineId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_InvoiceLines PRIMARY KEY DEFAULT NEWID(),
-        InvoiceHeaderId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_InvoiceLines_Invoices REFERENCES dbo.WMS_Invoices (InvoiceHeaderId) ON DELETE CASCADE,
+        InvoiceLineId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsInvoiceLines PRIMARY KEY DEFAULT NEWID(),
+        InvoiceHeaderId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsInvoiceLines_Invoices REFERENCES dbo.WmsInvoices (InvoiceHeaderId) ON DELETE CASCADE,
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         SortOrder                   INT              NOT NULL,
 
@@ -2106,9 +2648,8 @@ BEGIN
         BatchCode                   NVARCHAR(20)     NULL,
         UsedBarcode                 NVARCHAR(100)    NULL,
         LineDescription             NVARCHAR(MAX)    NULL,
-        Qty1                        DECIMAL(18,3)    NOT NULL,
+        Quantity                    INT              NOT NULL,
         ReturnReasonCode            NVARCHAR(10)     NULL,                -- iade faturasında iade nedeni
-        SalespersonCode             NVARCHAR(10)     NULL,
 
         -- Fiyat / vergi
         VatRate                     DECIMAL(5,2)     NOT NULL DEFAULT 0,
@@ -2118,39 +2659,41 @@ BEGIN
         Price                       MONEY            NOT NULL DEFAULT 0,   -- birim fiyat (PriceCurrencyCode cinsinden)
 
         -- Kaynak satırlar
-        OrderLineId                 UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_InvoiceLines_OrderLines REFERENCES dbo.WMS_OrderLines (OrderLineId),
-        PickingLineId               UNIQUEIDENTIFIER NULL CONSTRAINT FK_WMS_InvoiceLines_PickingLines REFERENCES dbo.WMS_PickingLines (PickingLineId),
+        OrderLineId                 UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsInvoiceLines_OrderLines REFERENCES dbo.WmsOrderLines (OrderLineId),
+        PickingLineId               UNIQUEIDENTIFIER NULL CONSTRAINT FK_WmsInvoiceLines_PickingLines REFERENCES dbo.WmsPickingLines (PickingLineId),
 
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_InvoiceLines_SortOrder UNIQUE (InvoiceHeaderId, SortOrder),
-        CONSTRAINT FK_WMS_InvoiceLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_InvoiceLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_InvoiceLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_InvoiceLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WMS_Batch (CompanyId, BatchCode),
-        CONSTRAINT FK_WMS_InvoiceLines_Doc_CurrencyCode FOREIGN KEY (Doc_CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_InvoiceLines_PriceCurrencyCode FOREIGN KEY (PriceCurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_InvoiceLines_Salesperson FOREIGN KEY (CompanyId, SalespersonCode) REFERENCES dbo.WMS_Salesperson (CompanyId, SalespersonCode)
+        CONSTRAINT UQ_WmsInvoiceLines_SortOrder UNIQUE (InvoiceHeaderId, SortOrder),
+        CONSTRAINT FK_WmsInvoiceLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsInvoiceLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsInvoiceLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsInvoiceLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsInvoiceLines_Doc_CurrencyCode FOREIGN KEY (Doc_CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsInvoiceLines_PriceCurrencyCode FOREIGN KEY (PriceCurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsInvoiceLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsInvoiceLines_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInvoiceLines_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_InvoiceLines_OrderLine ON dbo.WMS_InvoiceLines (OrderLineId) WHERE OrderLineId IS NOT NULL;
-    CREATE INDEX IX_WMS_InvoiceLines_Item ON dbo.WMS_InvoiceLines (CompanyId, ItemCode, ColorCode, ItemDim1Code);
+    CREATE INDEX IX_WmsInvoiceLines_OrderLine ON dbo.WmsInvoiceLines (OrderLineId) WHERE OrderLineId IS NOT NULL;
+    CREATE INDEX IX_WmsInvoiceLines_Item ON dbo.WmsInvoiceLines (CompanyId, ItemCode, ColorCode, ItemDim1Code);
 END
 GO
 
 /*
     Fatura satırı tutarları, para birimi bazında (Nebim trInvoiceLineCurrency).
-    İndirim yuvaları WMS_OrderLineCurrencies ile aynı anlamdadır:
-        LDiscount1 = satıcı satır indirimi, LDiscount2 = platform satır indirimi
-        TDiscount1 = satıcı sipariş geneli indirimi, TDiscount2 = platform sipariş geneli indirimi
+    İndirim yuvaları WmsOrderLineCurrencies ile aynı anlamdadır:
+        LDiscount  = satır indirimi
+        TDiscount  = belge geneli indiriminden bu satıra düşen pay
 */
-IF OBJECT_ID(N'dbo.WMS_InvoiceLineCurrencies', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsInvoiceLineCurrencies', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_InvoiceLineCurrencies
+    CREATE TABLE dbo.WmsInvoiceLineCurrencies
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_InvoiceLineCurrencies PRIMARY KEY DEFAULT NEWID(),
-        InvoiceLineId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_InvoiceLineCurrencies_InvoiceLines REFERENCES dbo.WMS_InvoiceLines (InvoiceLineId) ON DELETE CASCADE,
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsInvoiceLineCurrencies PRIMARY KEY DEFAULT NEWID(),
+        InvoiceLineId               UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsInvoiceLineCurrencies_InvoiceLines REFERENCES dbo.WmsInvoiceLines (InvoiceLineId) ON DELETE CASCADE,
         CurrencyCode                NVARCHAR(10)     NOT NULL,
         ExchangeRate                DECIMAL(18,6)    NOT NULL DEFAULT 1,
         RelationCurrencyCode        NVARCHAR(10)     NOT NULL,
@@ -2158,39 +2701,25 @@ BEGIN
         AmountVI                    MONEY            NOT NULL DEFAULT 0,
         Price                       MONEY            NOT NULL DEFAULT 0,
         Amount                      MONEY            NOT NULL DEFAULT 0,
-        LDiscount1                  MONEY            NOT NULL DEFAULT 0,
-        LDiscount2                  MONEY            NOT NULL DEFAULT 0,
-        LDiscount3                  MONEY            NOT NULL DEFAULT 0,
-        LDiscount4                  MONEY            NOT NULL DEFAULT 0,
-        LDiscount5                  MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI1                MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI2                MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI3                MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI4                MONEY            NOT NULL DEFAULT 0,
-        LDiscountVI5                MONEY            NOT NULL DEFAULT 0,
-        TDiscount1                  MONEY            NOT NULL DEFAULT 0,
-        TDiscount2                  MONEY            NOT NULL DEFAULT 0,
-        TDiscount3                  MONEY            NOT NULL DEFAULT 0,
-        TDiscount4                  MONEY            NOT NULL DEFAULT 0,
-        TDiscount5                  MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI1                MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI2                MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI3                MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI4                MONEY            NOT NULL DEFAULT 0,
-        TDiscountVI5                MONEY            NOT NULL DEFAULT 0,
+        LDiscount                   MONEY            NOT NULL DEFAULT 0,   -- satır indirimi (KDV hariç)
+        LDiscountVI                 MONEY            NOT NULL DEFAULT 0,   -- satır indirimi (KDV dahil)
+        TDiscount                   MONEY            NOT NULL DEFAULT 0,   -- belge indiriminden satıra düşen pay (KDV hariç)
+        TDiscountVI                 MONEY            NOT NULL DEFAULT 0,   -- belge indiriminden satıra düşen pay (KDV dahil)
         TaxBase                     MONEY            NOT NULL DEFAULT 0,   -- KDV matrahı
         Pct                         MONEY            NOT NULL DEFAULT 0,   -- ÖTV
         Vat                         MONEY            NOT NULL DEFAULT 0,
         VatDeduction                MONEY            NOT NULL DEFAULT 0,   -- KDV tevkifatı
         StoppageAmount              MONEY            NOT NULL DEFAULT 0,   -- stopaj
         NetAmount                   MONEY            NOT NULL DEFAULT 0,   -- ödenecek tutar
-        CreatedUserName             NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId               UNIQUEIDENTIFIER NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName         NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_InvoiceLineCurrencies UNIQUE (InvoiceLineId, CurrencyCode),
-        CONSTRAINT FK_WMS_InvoiceLineCurrencies_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode),
-        CONSTRAINT FK_WMS_InvoiceLineCurrencies_RelationCurrencyCode FOREIGN KEY (RelationCurrencyCode) REFERENCES dbo.WMS_Currency (CurrencyCode)
+        CONSTRAINT UQ_WmsInvoiceLineCurrencies UNIQUE (InvoiceLineId, CurrencyCode),
+        CONSTRAINT FK_WmsInvoiceLineCurrencies_CurrencyCode FOREIGN KEY (CurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsInvoiceLineCurrencies_RelationCurrencyCode FOREIGN KEY (RelationCurrencyCode) REFERENCES dbo.WmsCurrency (CurrencyCode),
+        CONSTRAINT FK_WmsInvoiceLineCurrencies_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsInvoiceLineCurrencies_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -2199,12 +2728,13 @@ GO
    BARKOD OLUŞTURMA (etiket basımı)
    ═══════════════════════════════════════════════════════════════════════ */
 
-IF OBJECT_ID(N'dbo.WMS_Labels', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsLabels', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_Labels
+    CREATE TABLE dbo.WmsLabels
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_Labels PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsLabels PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode          NVARCHAR(30)     NULL,
         WarehouseCode       NVARCHAR(30)     NULL,
         LabelNumber         NVARCHAR(50)     NOT NULL,
         LabelType           TINYINT          NOT NULL,  -- 1 Ürün, 2 Raf, 3 Sepet, 4 Kargo
@@ -2215,28 +2745,31 @@ BEGIN
         PrintCount          INT              NOT NULL DEFAULT 0,
         LastPrintedDate     DATETIME2        NULL,
         Description         NVARCHAR(500)    NULL,
-        CreatedByUserId     UNIQUEIDENTIFIER NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_Labels_LabelNumber UNIQUE (CompanyId, LabelNumber),
-        CONSTRAINT FK_WMS_Labels_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WMS_Warehouses (CompanyId, WarehouseCode)
+        CONSTRAINT UQ_WmsLabels_LabelNumber UNIQUE (CompanyId, LabelNumber),
+        CONSTRAINT FK_WmsLabels_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsLabels_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsLabels_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsLabels_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
-IF OBJECT_ID(N'dbo.WMS_LabelLines', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsLabelLines', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_LabelLines
+    CREATE TABLE dbo.WmsLabelLines
     (
-        LabelLineId         UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_LabelLines PRIMARY KEY DEFAULT NEWID(),
-        LabelId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WMS_LabelLines_Labels REFERENCES dbo.WMS_Labels (Id) ON DELETE CASCADE,
+        LabelLineId         UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsLabelLines PRIMARY KEY DEFAULT NEWID(),
+        LabelId             UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WmsLabelLines_Labels REFERENCES dbo.WmsLabels (Id) ON DELETE CASCADE,
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         Barcode             NVARCHAR(100)    NOT NULL,
         ItemCode            NVARCHAR(100)    NULL,
         ColorCode           NVARCHAR(30)     NULL,
         ItemDim1Code        NVARCHAR(30)     NULL,
+        OfficeCode          NVARCHAR(30)     NULL,
         WarehouseCode       NVARCHAR(30)     NULL,      -- raf etiketi için
         ShelfCode           NVARCHAR(50)     NULL,
         BasketCode          NVARCHAR(50)     NULL,
@@ -2244,17 +2777,21 @@ BEGIN
         Price               DECIMAL(18,4)    NULL,
         Quantity            INT              NOT NULL DEFAULT 1,  -- basılacak etiket adedi
         PrintedQuantity     INT              NOT NULL DEFAULT 0,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_WMS_LabelLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WMS_Items (CompanyId, ItemCode),
-        CONSTRAINT FK_WMS_LabelLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WMS_Color (CompanyId, ColorCode),
-        CONSTRAINT FK_WMS_LabelLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WMS_ItemDim1 (CompanyId, ItemDim1Code),
-        CONSTRAINT FK_WMS_LabelLines_Shelves FOREIGN KEY (CompanyId, WarehouseCode, ShelfCode) REFERENCES dbo.WMS_Shelves (CompanyId, WarehouseCode, ShelfCode),
-        CONSTRAINT FK_WMS_LabelLines_Baskets FOREIGN KEY (CompanyId, BasketCode) REFERENCES dbo.WMS_PickingBaskets (CompanyId, BasketCode)
+        CONSTRAINT FK_WmsLabelLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsLabelLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsLabelLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsLabelLines_Shelves FOREIGN KEY (CompanyId, WarehouseCode, ShelfCode) REFERENCES dbo.WmsShelves (CompanyId, WarehouseCode, ShelfCode),
+        CONSTRAINT FK_WmsLabelLines_Baskets FOREIGN KEY (CompanyId, BasketCode) REFERENCES dbo.WmsPickingBaskets (CompanyId, BasketCode),
+        CONSTRAINT FK_WmsLabelLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsLabelLines_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsLabelLines_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsLabelLines_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode)
     );
-    CREATE INDEX IX_WMS_LabelLines_Label ON dbo.WMS_LabelLines (LabelId);
+    CREATE INDEX IX_WmsLabelLines_Label ON dbo.WmsLabelLines (LabelId);
 END
 GO
 
@@ -2264,11 +2801,11 @@ GO
 
 -- Webhook ve servis yanıtları önce buraya ham olarak yazılır, sonra işlenir.
 -- Webhook endpoint'i hızlıca 200 döner; işleme hatası veri kaybettirmez, tekrar denenebilir.
-IF OBJECT_ID(N'dbo.WMS_IntegrationInbox', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsIntegrationInbox', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_IntegrationInbox
+    CREATE TABLE dbo.WmsIntegrationInbox
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_IntegrationInbox PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsIntegrationInbox PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         SourceProvider      NVARCHAR(50)     NOT NULL,
         CompanyExtensionId  UNIQUEIDENTIFIER NULL,
@@ -2283,37 +2820,43 @@ BEGIN
         ErrorMessage        NVARCHAR(MAX)    NULL,
         ReceivedDate        DATETIME2        NOT NULL DEFAULT SYSUTCDATETIME(),
         ProcessedDate       DATETIME2        NULL,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_IntegrationInbox_Hash UNIQUE (CompanyId, SourceProvider, PayloadHash)
+        CONSTRAINT UQ_WmsIntegrationInbox_Hash UNIQUE (CompanyId, SourceProvider, PayloadHash),
+        CONSTRAINT FK_WmsIntegrationInbox_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsIntegrationInbox_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsIntegrationInbox_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
-    CREATE INDEX IX_WMS_IntegrationInbox_Pending ON dbo.WMS_IntegrationInbox (Status, ReceivedDate) WHERE Status IN (0, 2);
+    CREATE INDEX IX_WmsIntegrationInbox_Pending ON dbo.WmsIntegrationInbox (Status, ReceivedDate) WHERE Status IN (0, 2);
 END
 GO
 
 -- Servisle çekmede her mağaza + veri tipi için kaldığı yer (bir sonraki çekme bu tarihten/cursor'dan devam eder).
-IF OBJECT_ID(N'dbo.WMS_SyncStates', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsSyncStates', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WMS_SyncStates
+    CREATE TABLE dbo.WmsSyncStates
     (
-        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WMS_SyncStates PRIMARY KEY DEFAULT NEWID(),
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsSyncStates PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         SourceProvider      NVARCHAR(50)     NOT NULL,
         CompanyExtensionId  UNIQUEIDENTIFIER NOT NULL,
-        EntityType          TINYINT          NOT NULL,  -- WMS_IntegrationInbox.EntityType ile aynı
+        EntityType          TINYINT          NOT NULL,  -- WmsIntegrationInbox.EntityType ile aynı
         LastSyncedDate      DATETIME2        NULL,      -- sağlayıcı tarafındaki son değişiklik tarihi
         SyncCursor          NVARCHAR(500)    NULL,      -- nextPageToken / cursor tabanlı sağlayıcılar için
         LastRunDate         DATETIME2        NULL,
         LastRunStatus       TINYINT          NULL,      -- 1 Başarılı, 2 Hata
         LastErrorMessage    NVARCHAR(MAX)    NULL,
         IsEnabled           BIT              NOT NULL DEFAULT 1,
-        CreatedUserName     NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        CreatedUserId       UNIQUEIDENTIFIER NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        LastUpdatedUserName NVARCHAR(20)     NOT NULL DEFAULT (SUBSTRING(SUSER_NAME(), PATINDEX(N'%\%', SUSER_NAME()) + 1, 20)),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NULL,
         UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WMS_SyncStates UNIQUE (CompanyExtensionId, EntityType)
+        CONSTRAINT UQ_WmsSyncStates UNIQUE (CompanyExtensionId, EntityType),
+        CONSTRAINT FK_WmsSyncStates_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsSyncStates_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsSyncStates_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -2323,7 +2866,7 @@ GO
    ═══════════════════════════════════════════════════════════════════════ */
 
 -- Dövizler ve Türkçe açıklamaları Nebim cdCurrency / cdCurrencyDesc ile aynıdır.
-MERGE dbo.WMS_Currency AS target
+MERGE dbo.WmsCurrency AS target
 USING (VALUES
     (N'AED'), (N'ALL'), (N'ARS'), (N'AUD'), (N'BAM'), (N'BGN'), (N'BHD'), (N'BRL'), (N'CAD'), (N'CHF'),
     (N'CNY'), (N'CZK'), (N'DKK'), (N'DZD'), (N'EEK'), (N'EGP'), (N'EUR'), (N'GBP'), (N'GEL'), (N'HKD'),
@@ -2337,7 +2880,7 @@ WHEN NOT MATCHED THEN
     INSERT (Id, CurrencyCode) VALUES (NEWID(), source.CurrencyCode);
 GO
 
-MERGE dbo.WMS_CurrencyDesc AS target
+MERGE dbo.WmsCurrencyDesc AS target
 USING (VALUES
     (N'AED', N'Birleşik Arap Emirlikleri Dirhemi'),
     (N'ALL', N'Arnavutluk Leki'),
@@ -2404,7 +2947,7 @@ WHEN NOT MATCHED THEN
 GO
 
 -- Ödeme yöntemleri ve açıklamaları Nebim cdPaymentMethod / cdPaymentMethodDesc ile aynıdır.
-MERGE dbo.WMS_PaymentMethod AS target
+MERGE dbo.WmsPaymentMethod AS target
 USING (VALUES
     (N'AGREE'), (N'ANTICIP'), (N'CASH'), (N'CASHFAC'), (N'CASHINV'),
     (N'CONCREDOC'), (N'CONCREDOC/0m'), (N'CONCREDOC/1m'), (N'CONCREDOC/2m'), (N'CONCREDOC/3m'),
@@ -2416,7 +2959,7 @@ WHEN NOT MATCHED THEN
     INSERT (Id, PaymentMethodCode) VALUES (NEWID(), source.PaymentMethodCode);
 GO
 
-MERGE dbo.WMS_PaymentMethodDesc AS target
+MERGE dbo.WmsPaymentMethodDesc AS target
 USING (VALUES
     (N'AGREE',        N'TR', N'Anlaşma Şartlarına Göre Ödeme'),
     (N'AGREE',        N'EN', N'Payment by Agreement'),
@@ -2472,14 +3015,14 @@ WHEN NOT MATCHED THEN
 GO
 
 -- Sevk yöntemleri ve açıklamaları Nebim cdShipmentMethod / cdShipmentMethodDesc ile aynıdır.
-MERGE dbo.WMS_ShipmentMethod AS target
+MERGE dbo.WmsShipmentMethod AS target
 USING (VALUES (N'1'), (N'2'), (N'3')) AS source (ShipmentMethodCode)
 ON target.ShipmentMethodCode = source.ShipmentMethodCode
 WHEN NOT MATCHED THEN
     INSERT (Id, ShipmentMethodCode) VALUES (NEWID(), source.ShipmentMethodCode);
 GO
 
-MERGE dbo.WMS_ShipmentMethodDesc AS target
+MERGE dbo.WmsShipmentMethodDesc AS target
 USING (VALUES
     (N'1', N'Anında Teslim'),
     (N'2', N'Kargo Şirketi İle'),
@@ -2491,7 +3034,7 @@ WHEN NOT MATCHED THEN
     VALUES (NEWID(), source.ShipmentMethodCode, N'TR', source.ShipmentMethodDescription);
 GO
 
-MERGE dbo.WMS_WarehouseTypes AS target
+MERGE dbo.WmsWarehouseTypes AS target
 USING (VALUES
     (1, N'Ana Depo'),
     (2, N'Mağaza'),
@@ -2504,7 +3047,7 @@ WHEN NOT MATCHED THEN
     INSERT (Id, WarehouseTypeCode, WarehouseTypeDescription) VALUES (NEWID(), source.WarehouseTypeCode, source.WarehouseTypeDescription);
 GO
 
-MERGE dbo.WMS_CurrAccType AS target
+MERGE dbo.WmsCurrAccType AS target
 USING (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9)) AS source (CurrAccTypeCode)
 ON target.CurrAccTypeCode = source.CurrAccTypeCode
 WHEN NOT MATCHED THEN
@@ -2512,7 +3055,7 @@ WHEN NOT MATCHED THEN
 GO
 
 -- Açıklamalar Nebim bsCurrAccTypeDesc ile aynıdır.
-MERGE dbo.WMS_CurrAccTypeDesc AS target
+MERGE dbo.WmsCurrAccTypeDesc AS target
 USING (VALUES
     (1, N'Tedarikçi'),
     (2, N'Müşteri Adayı'),
@@ -2529,7 +3072,7 @@ WHEN NOT MATCHED THEN
     INSERT (Id, CurrAccTypeCode, LangCode, CurrAccTypeDescription) VALUES (NEWID(), source.CurrAccTypeCode, N'TR', source.CurrAccTypeDescription);
 GO
 
-MERGE dbo.WMS_CustomerCommunicationTypes AS target
+MERGE dbo.WmsCustomerCommunicationTypes AS target
 USING (VALUES
     (1, N'E-posta'),
     (2, N'Cep Telefonu'),
@@ -2543,7 +3086,7 @@ WHEN NOT MATCHED THEN
     VALUES (NEWID(), source.CommunicationTypeCode, source.CommunicationTypeDescription);
 GO
 
-MERGE dbo.WMS_ItemTypes AS target
+MERGE dbo.WmsItemTypes AS target
 USING (VALUES
     (1, N'Ürün'),
     (2, N'Malzeme'),
@@ -2555,7 +3098,7 @@ WHEN NOT MATCHED THEN
     INSERT (Id, ItemTypeCode, ItemTypeDescription) VALUES (NEWID(), source.ItemTypeCode, source.ItemTypeDescription);
 GO
 
-MERGE dbo.WMS_ItemBarcodeTypes AS target
+MERGE dbo.WmsItemBarcodeTypes AS target
 USING (VALUES
     (N'EAN13',    N'EAN-13',             13),
     (N'EAN8',     N'EAN-8',              8),
@@ -2570,7 +3113,7 @@ WHEN NOT MATCHED THEN
     VALUES (NEWID(), source.BarcodeTypeCode, source.BarcodeTypeDescription, source.BarcodeLength);
 GO
 
-MERGE dbo.WMS_PickingTypes AS target
+MERGE dbo.WmsPickingTypes AS target
 USING (VALUES
     (N'ORDER_PICK',  N'Sipariş Toplama',       2),
     (N'PUT_AWAY',    N'Mal Kabul Yerleştirme', 1),
@@ -2584,7 +3127,7 @@ WHEN NOT MATCHED THEN
     VALUES (NEWID(), source.PickingTypeCode, source.PickingTypeDescription, source.Direction);
 GO
 
-MERGE dbo.WMS_ShelfCountTypes AS target
+MERGE dbo.WmsShelfCountTypes AS target
 USING (VALUES
     (N'FULL',  N'Genel Sayım', 0),
     (N'SHELF', N'Raf Sayımı',  0),
@@ -2597,7 +3140,7 @@ WHEN NOT MATCHED THEN
 GO
 
 -- Trendyol paket durumları → WMS durumu (diğer sağlayıcılar aynı şekilde eklenir).
-MERGE dbo.WMS_OrderStatusMappings AS target
+MERGE dbo.WmsOrderStatusMappings AS target
 USING (VALUES
     (N'trendyol', N'Created',     0, 1),
     (N'trendyol', N'Picking',     2, 1),
@@ -2613,4 +3156,57 @@ ON target.SourceProvider = source.SourceProvider AND target.SourceStatus = sourc
 WHEN NOT MATCHED THEN
     INSERT (Id, SourceProvider, SourceStatus, Status, IsPickable)
     VALUES (NEWID(), source.SourceProvider, source.SourceStatus, source.Status, source.IsPickable);
+GO
+
+-- İç sevk işlem türleri: Nebim bsInnerProcess kodlarının depo operasyonunu ilgilendiren alt kümesi.
+-- Yeni tür eklemek için buraya satır eklemek yeterlidir; kodda karşılığı yoktur.
+MERGE dbo.WmsInnerProcess AS target
+USING (VALUES
+    (N'CI',    1, 1),   -- Sayım Fazlası Girişi
+    (N'SA',    1, 1),   -- Envanter (Stok) Düzeltme Fişi
+    (N'OP',    1, 1),   -- Sair İmalat Girişi
+    (N'ITS',   1, 1),   -- Test Numuneleri Girişi
+    (N'DI',    1, 0),   -- Evrak Girişi (stok hareketi doğurmaz)
+    (N'CO',    2, 1),   -- Sayım Eksiği Çıkışı
+    (N'OC',    2, 1),   -- Sair Sarf Çıkışı
+    (N'PS',    2, 1),   -- Iskartaya Çıkış
+    (N'SCRAP', 2, 1),   -- Hurdaya Ayrılma
+    (N'DO',    2, 0),   -- Evrak Çıkışı (stok hareketi doğurmaz)
+    (N'WT',    3, 1),   -- Depolar Arası Transfer
+    (N'IT',    3, 1),   -- Envanter Transferi
+    (N'LINK',  3, 1),   -- Set (Takım) Birleştirme
+    (N'ULINK', 3, 1)    -- Set (Takım) Çözme
+) AS source (InnerProcessCode, TransTypeCode, IsStockAffecting)
+ON target.InnerProcessCode = source.InnerProcessCode
+WHEN NOT MATCHED THEN
+    INSERT (Id, InnerProcessCode, TransTypeCode, IsStockAffecting)
+    VALUES (NEWID(), source.InnerProcessCode, source.TransTypeCode, source.IsStockAffecting);
+GO
+
+-- Açıklamalar Nebim bsInnerProcessDesc ile aynıdır.
+MERGE dbo.WmsInnerProcessDesc AS target
+USING (VALUES
+    (N'CI',    N'Sayım Fazlası Girişi'),
+    (N'SA',    N'Envanter (Stok) Düzeltme Fişi'),
+    (N'OP',    N'Sair İmalat Girişi'),
+    (N'ITS',   N'Test Numuneleri Girişi'),
+    (N'DI',    N'Evrak Girişi'),
+    (N'CO',    N'Sayım Eksiği Çıkışı'),
+    (N'OC',    N'Sair Sarf Çıkışı'),
+    (N'PS',    N'Iskartaya Çıkış'),
+    (N'SCRAP', N'Hurdaya Ayrılma'),
+    (N'DO',    N'Evrak Çıkışı'),
+    (N'WT',    N'Depolar Arası Transfer'),
+    (N'IT',    N'Envanter Transferi'),
+    (N'LINK',  N'Set (Takım) Birleştirme'),
+    (N'ULINK', N'Set (Takım) Çözme')
+) AS source (InnerProcessCode, InnerProcessDescription)
+ON target.InnerProcessCode = source.InnerProcessCode AND target.LangCode = N'TR'
+WHEN NOT MATCHED THEN
+    INSERT (Id, InnerProcessCode, LangCode, InnerProcessDescription)
+    VALUES (NEWID(), source.InnerProcessCode, N'TR', source.InnerProcessDescription);
+GO
+
+-- Guard açıksa kapat (kurulum iptal edilmişse buraya kadar hiçbir şey çalışmadı).
+SET NOEXEC OFF;
 GO

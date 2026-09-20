@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Trendyol müşteri soruları listesi response modeli (getQuestionFilter).

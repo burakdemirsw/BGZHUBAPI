@@ -3,15 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.Nebim;
-using Application.Repositories;
-using Application.Services.Nebim;
-using Domain.Entities;
+using Extension.Application.DTOs.Nebim;
+using Extension.Application.Repositories;
+using Extension.Application.Services.Nebim;
+using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
-namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
-
+namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// <summary>
 /// Nebim query catalog yönetim servisi.
 /// </summary>

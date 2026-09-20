@@ -1,4 +1,4 @@
-namespace Application.DTOs.Common;
+namespace Ai.Application.DTOs.Ai;
 
 /// <summary>
 /// AiRequestLog tabanlı Qwen fine-tune pipeline ayarları.

@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.ConversationListDescription;
-using Application.DTOs.ConversationList;
+using Ai.Application.DTOs.ConversationListDescription;
+using Ai.Application.DTOs.ConversationList;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// Konuşma listesi yönetimi için servis arayüzü.

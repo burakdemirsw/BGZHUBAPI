@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Domain.Entities.Common;
 
@@ -19,6 +19,6 @@ namespace Domain.Entities
         // Navigation
         public virtual User? User { get; set; }
         public virtual Company? Company { get; set; }
-        public virtual ICollection<ConversationSegment>? ConversationSegments { get; set; }
+        // ConversationSegment Ai.Domain katmanindadir; iliski FK uzerinden kurulur.
     }
 }

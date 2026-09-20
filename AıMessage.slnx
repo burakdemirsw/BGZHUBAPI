@@ -2,9 +2,18 @@
   <Folder Name="/Core/">
     <Project Path="Core/Application/Application.csproj" />
     <Project Path="Core/Domain/Domain.csproj" />
+    <Project Path="Core/Wms.Domain/Wms.Domain.csproj" />
+    <Project Path="Core/Wms.Application/Wms.Application.csproj" />
+    <Project Path="Core/Ai.Domain/Ai.Domain.csproj" />
+    <Project Path="Core/Ai.Application/Ai.Application.csproj" />
+    <Project Path="Core/Extension.Domain/Extension.Domain.csproj" />
+    <Project Path="Core/Extension.Application/Extension.Application.csproj" />
   </Folder>
   <Folder Name="/Infrastructure/">
     <Project Path="Infrastructure/Persistance/Persistance.csproj" />
+    <Project Path="Infrastructure/Wms.Persistance/Wms.Persistance.csproj" />
+    <Project Path="Infrastructure/Ai.Persistance/Ai.Persistance.csproj" />
+    <Project Path="Infrastructure/Extension.Persistance/Extension.Persistance.csproj" />
   </Folder>
   <Folder Name="/Presentation/">
     <Project Path="Presentation/Api/Api.csproj" />

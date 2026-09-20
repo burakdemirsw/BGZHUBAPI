@@ -7,6 +7,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Core\Domain\Domain.csproj" />
     <ProjectReference Include="..\..\Core\Application\Application.csproj" />
+    <!-- AI / sohbet tablolari AIMessageDbContext icinde map'lenir. -->
+    <ProjectReference Include="..\..\Core\Ai.Domain\Ai.Domain.csproj" />
+    <ProjectReference Include="..\..\Core\Ai.Application\Ai.Application.csproj" />
+    <!-- Extension tablolari AIMessageDbContext icinde map'lenir; AI chat extension sozlesmelerini kullanir. -->
+    <ProjectReference Include="..\..\Core\Extension.Domain\Extension.Domain.csproj" />
+    <ProjectReference Include="..\..\Core\Extension.Application\Extension.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.32" />

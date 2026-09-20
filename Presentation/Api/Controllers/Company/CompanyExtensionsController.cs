@@ -4,7 +4,8 @@ using System.Threading.Tasks;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Application.DTOs.Company;
-using Application.Services;
+using Extension.Application.DTOs.Company;
+using Extension.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Application.DTOs.Marketplace;
+using Extension.Application.DTOs.Marketplace;
 
-namespace Persistance.Concretes.Services.Marketplace.GraphQl;
-
+namespace Extension.Persistance.Concretes.Services.Website.GraphQl;
 /// <summary>
 /// İkas Admin GraphQL sorgu tanımları. Servis sadece HTTP/akış yönetir; sorgu metni burada yaşar.
 /// </summary>

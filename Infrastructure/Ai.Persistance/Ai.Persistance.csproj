@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>Ai.Persistance</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Ai.Domain\Ai.Domain.csproj" />
+    <ProjectReference Include="..\..\Core\Ai.Application\Ai.Application.csproj" />
+    <!-- AI chat, extension tool'larini yalnizca sozlesme uzerinden cagirir. -->
+    <ProjectReference Include="..\..\Core\Extension.Application\Extension.Application.csproj" />
+    <!-- AIMessageDbContext ve Repository<T> temel implementasyonu icin. -->
+    <ProjectReference Include="..\Persistance\Persistance.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

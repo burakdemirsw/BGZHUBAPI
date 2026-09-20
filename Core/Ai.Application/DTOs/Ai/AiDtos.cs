@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.Ai;
+namespace Ai.Application.DTOs.Ai;
 
 // ══════════════════════════════════════
 //  AI KNOWLEDGE TYPE

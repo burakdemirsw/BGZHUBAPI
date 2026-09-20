@@ -1,2 +1,4 @@
-using Domain.Entities;
-namespace Application.Repositories { public interface IConversationTypeRepository : IRepository<ConversationType> { } }
+using Ai.Domain.Entities;
+using Application.Repositories;
+
+namespace Ai.Application.Repositories { public interface IConversationTypeRepository : IRepository<ConversationType> { } }

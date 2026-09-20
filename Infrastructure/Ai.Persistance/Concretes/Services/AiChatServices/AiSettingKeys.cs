@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using Application.Services;
+using Ai.Application.Services;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// LLM istemcilerinin okuduğu ayar anahtarları. AiProviderSettingDefinitions / AiModelSettingDefinitions
 /// kayıtlarındaki Key bu değerlerle (büyük/küçük harf duyarsız) eşleşmelidir.

@@ -1,4 +1,4 @@
-namespace Application.DTOs.Common;
+namespace Ai.Application.DTOs.Ai;
 
 /// <summary>
 /// AI chat işleme hattının yük altındaki davranışını belirleyen ayarlar.

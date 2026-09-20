@@ -1,8 +1,8 @@
-using Application.DTOs.ConversationListDescription;
-using Application.DTOs.ConversationList;
+using Ai.Application.DTOs.ConversationListDescription;
+using Ai.Application.DTOs.ConversationList;
 using Application.DTOs.Common;
 using Api.Common.Models;
-using Application.Services;
+using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

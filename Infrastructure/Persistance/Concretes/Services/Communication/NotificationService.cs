@@ -9,6 +9,7 @@ using Application.DTOs.NotificationUser;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 
 namespace Persistance.Concretes.Services

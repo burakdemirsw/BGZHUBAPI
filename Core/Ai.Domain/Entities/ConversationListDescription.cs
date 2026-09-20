@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// Konuşma listesi tanımı (VIP, Takipte vb.)

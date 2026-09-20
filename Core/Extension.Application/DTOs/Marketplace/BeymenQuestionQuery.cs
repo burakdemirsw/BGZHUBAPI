@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Beymen müşteri sorularını filtreleme parametreleri (GET /questions/filter).

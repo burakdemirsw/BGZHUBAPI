@@ -1,8 +1,8 @@
 using System;
 using System.Text.Json.Serialization;
-using Application.DTOs.Marketplace;
+using Extension.Application.DTOs.Marketplace;
 
-namespace Application.DTOs.InvoiceIntegrator;
+namespace Extension.Application.DTOs.InvoiceIntegrator;
 
 // ══════════════════════════════════════════════════════════════
 // Sorgu / işlem istekleri

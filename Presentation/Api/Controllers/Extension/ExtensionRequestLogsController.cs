@@ -1,6 +1,6 @@
 using Application.DTOs.Common;
-using Application.DTOs.ExtensionRequestLog;
-using Application.Services;
+using Extension.Application.DTOs.ExtensionRequestLog;
+using Extension.Application.Services;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -1,23 +1,22 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Application.Services;
+using Ai.Application.Services;
+using Extension.Application;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Kullanıcı mesajından hangi extension'ın kullanılacağını çözer:
 /// "/reply {extension} {mesaj}" komutu, "@mention" ifadeleri veya şirketin varsayılan extension'ı.
 /// Saf fonksiyondur; veri erişimi yapmaz.
 /// </summary>
-internal static class AiChatExtensionResolver
+public static class AiChatExtensionResolver
 {
     private const string ReplyCommand = "/reply";
     private const string NoActiveExtensionError = "Şirket için aktif bir extension bulunamadı.";
 
     private static readonly Regex MentionRegex = new(@"@[a-zA-Z0-9_]+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
-    private static readonly char[] AliasSeparators = [',', ';', ' ', '\n', '\r', '\t'];
 
     /// <summary>
     /// Çözümleme sonucu. IsSuccess=false ise Error dolu, Extension null'dur.
@@ -75,20 +74,6 @@ internal static class AiChatExtensionResolver
         return new Result(true, null, effectiveMessage, selected);
     }
 
-    /// <summary>
-    /// Extension'ın mention alanındaki takma adları normalize ederek döner (örn. "@trendyol").
-    /// </summary>
-    internal static IEnumerable<string> ParseMentionAliases(string? mention)
-    {
-        if (string.IsNullOrWhiteSpace(mention))
-            return [];
-
-        return mention
-            .Split(AliasSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(NormalizeMentionToken)
-            .Where(token => !string.IsNullOrWhiteSpace(token));
-    }
-
     private static bool TryParseReplyCommand(string message, out string? extensionCode, out string effectiveMessage, out string? validationError)
     {
         extensionCode = null;
@@ -132,7 +117,7 @@ internal static class AiChatExtensionResolver
             return [];
 
         return MentionRegex.Matches(message)
-            .Select(x => NormalizeMentionToken(x.Value))
+            .Select(x => ExtensionMentionAliases.Normalize(x.Value))
             .Where(x => !string.IsNullOrWhiteSpace(x))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -140,25 +125,15 @@ internal static class AiChatExtensionResolver
 
     private static bool IsMentionMatch(AiChatExtensionInfo extension, string mention)
     {
-        var normalizedMention = NormalizeMentionToken(mention);
+        var normalizedMention = ExtensionMentionAliases.Normalize(mention);
         if (string.IsNullOrWhiteSpace(normalizedMention))
             return false;
 
-        if (string.Equals(normalizedMention, NormalizeMentionToken(extension.Code), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(normalizedMention, ExtensionMentionAliases.Normalize(extension.Code), StringComparison.OrdinalIgnoreCase))
             return true;
 
-        return ParseMentionAliases(extension.Mention)
+        return ExtensionMentionAliases.Parse(extension.Mention)
             .Any(alias => string.Equals(normalizedMention, alias, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static string NormalizeMentionToken(string token)
-    {
-        var trimmed = token?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmed))
-            return string.Empty;
-
-        return trimmed.StartsWith('@')
-            ? trimmed.ToLowerInvariant()
-            : $"@{trimmed.ToLowerInvariant()}";
-    }
 }

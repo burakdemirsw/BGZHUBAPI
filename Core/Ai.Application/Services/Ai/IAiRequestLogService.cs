@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Application.DTOs.AiRequestLog;
+using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     public interface IAiRequestLogService
     {

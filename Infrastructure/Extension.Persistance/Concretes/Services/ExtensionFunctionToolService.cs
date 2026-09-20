@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -7,15 +7,19 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.DTOs.Company;
+using Extension.Application.DTOs.Company;
 using Application.Repositories;
-using Application.Services;
-using Application.Services.Marketplace;
-using Domain.Entities;
+using Extension.Application.Repositories;
+using Ai.Application.Services;
+using Extension.Application.Services;
+using Extension.Application.Services.Marketplace;
+using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
-using Persistance.Concretes.Services.Ai.AiChatServices;
 
-namespace Persistance.Concretes.Services
+using Extension.Application;
+
+namespace Extension.Persistance.Concretes.Services
 {
     /// <summary>
     /// Extension function tool tanımlarının CRUD yönetimi.
@@ -332,7 +336,7 @@ namespace Persistance.Concretes.Services
         private IReadOnlyList<OpenAiTool> ResolveCodeTools(ExtensionDefinition extension)
         {
             var candidates = new[] { extension.Code }
-                .Concat(AiChatExtensionResolver.ParseMentionAliases(extension.Mention));
+                .Concat(ExtensionMentionAliases.Parse(extension.Mention));
 
             foreach (var candidate in candidates)
             {

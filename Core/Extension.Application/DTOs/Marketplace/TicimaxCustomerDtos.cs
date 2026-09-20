@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Ticimax üye (müşteri) select sorgu parametreleri. Tüm filtreler opsiyoneldir.

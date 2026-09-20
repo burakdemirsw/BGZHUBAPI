@@ -1,7 +1,8 @@
 using System;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// Sağlayıcı bazlı ayar değeri (ör. api_key). Tanımı AiProviderSettingDefinition'dır.

@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.ConversationTag;
+namespace Ai.Application.DTOs.ConversationTag;
 
 public record ConversationTagResponse(
     Guid Id,

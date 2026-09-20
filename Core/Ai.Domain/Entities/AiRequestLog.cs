@@ -1,7 +1,9 @@
 using System;
+using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// AI API istek logları - OpenAI ve diğer AI servislerine yapılan HTTP isteklerinin kaydı.

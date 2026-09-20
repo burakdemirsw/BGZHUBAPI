@@ -2,10 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Application.DTOs.Nebim;
+using Extension.Application.DTOs.Nebim;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Tool çıktısını modele geri verilecek, boyutu sınırlandırılmış önizleme JSON'una dönüştürür.
 /// Büyük sonuç kümelerinin context penceresini doldurmasını engeller.

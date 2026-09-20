@@ -3,14 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Application.DTOs.Ai;
+using Ai.Application.DTOs.Ai;
 using Application.DTOs.Common;
-using Application.Repositories;
-using Application.Services;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes.Services
+namespace Ai.Persistance.Concretes.Services
 {
     /// <summary>
     /// AiMessage CRUD işlemleri için servis implementasyonu.

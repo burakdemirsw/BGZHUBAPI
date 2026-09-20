@@ -4,13 +4,13 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.Message;
-using Application.Repositories;
-using Application.Services;
-using Domain.Entities;
+using Ai.Application.DTOs.Message;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes.Services
+namespace Ai.Persistance.Concretes.Services.Communication
 {
     public class MessageService : IMessageService
     {

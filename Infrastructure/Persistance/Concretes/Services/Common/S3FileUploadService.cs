@@ -11,6 +11,7 @@ using Amazon.S3.Model;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

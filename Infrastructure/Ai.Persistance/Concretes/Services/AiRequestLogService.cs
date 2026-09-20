@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Application.DTOs.AiRequestLog;
+using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
-using Application.Repositories;
-using Application.Services;
-using Domain.Entities;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes.Services
+namespace Ai.Persistance.Concretes.Services
 {
     /// <summary>
     /// AI istek logları servisi - OpenAI ve diğer AI servislerine yapılan HTTP isteklerini yönetir.

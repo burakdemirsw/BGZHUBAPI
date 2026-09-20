@@ -1,7 +1,9 @@
 using System;
+using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// AI asistan bilgi deposu - key-value formatında asistan konfigürasyonları.
@@ -21,7 +23,7 @@ namespace Domain.Entities
         public virtual Company Company { get; set; } = null!;
         public virtual User User { get; set; } = null!;
         public virtual AiAssistant Assistant { get; set; } = null!;
-        public virtual ExtensionDefinition Extension { get; set; } = null!;
+        // ExtensionId FK'si korunur; ExtensionDefinition navigation'i Extension.Domain'de oldugu icin burada tanimlanmaz.
         public virtual AiKnowledgeType? KnowledgeType { get; set; }
     }
 }

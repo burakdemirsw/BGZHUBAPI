@@ -4,13 +4,12 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
-using Application.DTOs.Ai;
+using Ai.Application.DTOs.Ai;
 using Application.DTOs.Common;
-using Application.Services;
+using Ai.Application.Services;
 using Microsoft.Extensions.Options;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Channel&lt;T&gt; tabanlı AI Chat kuyruğu.
 /// Bounded channel ile backpressure sağlar, lock-free thread-safe yapıdır.

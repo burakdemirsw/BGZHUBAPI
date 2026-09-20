@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Application.DTOs.Chat;
+using Ai.Application.DTOs.Chat;
 using Application.DTOs.Common;
 using Application.DTOs.Customer;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// Conversation CRUD işlemleri için servis arayüzü.

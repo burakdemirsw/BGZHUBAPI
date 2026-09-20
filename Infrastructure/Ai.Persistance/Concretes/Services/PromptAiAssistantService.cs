@@ -4,13 +4,13 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.PromptAiAssistant;
-using Application.Repositories;
-using Application.Services;
-using Domain.Entities;
+using Ai.Application.DTOs.PromptAiAssistant;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes.Services
+namespace Ai.Persistance.Concretes.Services
 {
     public class PromptAiAssistantService : IPromptAiAssistantService
     {

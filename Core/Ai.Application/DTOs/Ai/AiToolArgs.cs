@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Application.DTOs.Ai;
+namespace Ai.Application.DTOs.Ai;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // AI TOOL ARGUMENTS - OpenAI tool call parametrelerinin deserializasyon modelleri

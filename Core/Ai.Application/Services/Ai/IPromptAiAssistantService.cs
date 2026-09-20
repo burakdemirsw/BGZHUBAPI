@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.PromptAiAssistant;
+using Ai.Application.DTOs.PromptAiAssistant;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     public interface IPromptAiAssistantService
     {

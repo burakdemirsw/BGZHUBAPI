@@ -2,14 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using Application.DTOs.Marketplace;
-using Application.DTOs.Nebim;
-using Application.Services;
-using Persistance.Concretes.Services.Marketplace;
+using Ai.Application.DTOs.Ai;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.DTOs.Nebim;
+using Ai.Application.Services;
 using TicimaxOrderService;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Model yanıtı ve tool çıktılarından frontend'in render edeceği blokları (metin, tablo, görsel,
 /// sipariş/kargo kartı) ve kalıcı render payload'ını üretir.

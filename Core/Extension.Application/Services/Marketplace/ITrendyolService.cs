@@ -1,0 +1,78 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Extension.Application.DTOs.Marketplace;
+
+namespace Extension.Application.Services.Marketplace;
+
+/// <summary>
+/// Trendyol sipariş, ürün, müşteri sorusu ve iade operasyonları.
+/// Doğrulama veya Trendyol API hatasında InvalidOperationException fırlatır.
+/// </summary>
+public interface ITrendyolService
+{
+    /// <summary>
+    /// Trendyol sipariş paketlerini filtre parametreleriyle çeker.
+    /// </summary>
+    Task<TrendyolOrderResponse?> GetOrdersAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol sipariş paketlerini tarih aralığına göre çeker.
+    /// </summary>
+    Task<TrendyolOrderResponse?> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int page = 0, int size = 50, string? status = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da sipariş numarasına göre sipariş paketlerini çeker.
+    /// </summary>
+    Task<TrendyolOrderResponse?> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da paket numarasına (shipmentPackageId) göre sipariş paketini çeker.
+    /// </summary>
+    Task<TrendyolOrderResponse?> GetOrderByPackageNumberAsync(Guid companyId, string packageNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol onaylı ürünlerin stok ve fiyat bilgilerini listeler; filtre verilmezse tüm onaylı ürünleri sayfalı döner.
+    /// </summary>
+    Task<TrendyolProductInventoryResponse?> GetProductsInventoryAndPriceAsync(Guid companyId, TrendyolProductInventoryQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da barkod bazlı stok ve fiyat günceller (yazma işlemi). Asenkron çalışır; batchRequestId döner.
+    /// </summary>
+    Task<TrendyolBatchRequestResponse?> UpdatePriceAndInventoryAsync(Guid companyId, TrendyolUpdatePriceAndInventoryRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol toplu işleminin (ör. stok/fiyat güncelleme) kalem bazlı sonucunu çeker.
+    /// </summary>
+    Task<TrendyolBatchRequestResult?> GetBatchRequestResultAsync(Guid companyId, string batchRequestId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da barkoda göre ürün temel bilgisini (onay/arşiv durumu, contentId) çeker.
+    /// </summary>
+    Task<TrendyolProductBaseResponse?> GetProductBaseByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tarih aralığındaki siparişleri tarayıp müşteri ID, e-posta, ad veya telefon ile eşleşen müşteri profillerini türetir.
+    /// </summary>
+    Task<MarketplaceCustomerResponse> GetCustomersAsync(Guid companyId, TrendyolCustomerQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol müşteri sorularını durum, barkod ve tarih aralığına göre listeler.
+    /// </summary>
+    Task<TrendyolQuestionResponse?> GetCustomerQuestionsAsync(Guid companyId, TrendyolQuestionQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da cevap bekleyen bir müşteri sorusunu cevaplar (yazma işlemi; cevap müşteriye yayınlanır).
+    /// </summary>
+    Task<TrendyolAnswerQuestionResponse?> AnswerCustomerQuestionAsync(Guid companyId, TrendyolAnswerQuestionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol iade taleplerini (claim) durum, sipariş numarası ve tarih aralığına göre listeler.
+    /// </summary>
+    Task<TrendyolClaimResponse?> GetClaimsAsync(Guid companyId, TrendyolClaimQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trendyol'da WaitingInAction durumundaki iade kalemlerini onaylar (yazma işlemi). Trendyol gövdesiz HTTP 200 döner.
+    /// </summary>
+    Task ApproveClaimItemsAsync(Guid companyId, TrendyolApproveClaimItemsRequest request, CancellationToken cancellationToken = default);
+}

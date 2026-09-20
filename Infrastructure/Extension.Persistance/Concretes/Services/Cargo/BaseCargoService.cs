@@ -5,13 +5,12 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
-using Application.Services.Marketplace;
-using Application.Repositories;
-using Domain.Entities;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
+using Extension.Application.Repositories;
+using Extension.Domain.Entities;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Cargo;
 /// <summary>
 /// Kargo servisleri için ortak kimlik bilgisi, HTTP istek ve loglama fonksiyonlarını içeren taban sınıf.
 /// </summary>

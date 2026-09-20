@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using Application.DTOs.Marketplace;
+using Ai.Application.DTOs.Ai;
+using Extension.Application.DTOs.Marketplace;
 using TicimaxOrderService;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Hepsiburada, Trendyol, Shopify, Ikas ve Ticimax servislerinin kendine özgü sipariş
 /// modellerini <see cref="MarketplaceOrderCard"/> ortak modeline dönüştürür. Böylece hangi

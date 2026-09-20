@@ -1,2 +1,4 @@
-using Domain.Entities;
-namespace Application.Repositories { public interface IPromptTypeRepository : IRepository<PromptType> { } }
+using Ai.Domain.Entities;
+using Application.Repositories;
+
+namespace Ai.Application.Repositories { public interface IPromptTypeRepository : IRepository<PromptType> { } }

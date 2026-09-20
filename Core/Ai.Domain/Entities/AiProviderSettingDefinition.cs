@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// Bir sağlayıcının hangi ayarları (api_key, api_url, timeout_seconds...) aldığını ve panelde nasıl gösterileceğini tanımlar.

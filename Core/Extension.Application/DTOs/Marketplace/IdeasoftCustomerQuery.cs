@@ -1,4 +1,4 @@
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Ideasoft müşteri select sorgu parametreleri. CustomerId verilirse tekil kayıt (/admin-api/customers/{id}) çekilir;

@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Trendyol sipariş select sorgu parametreleri.

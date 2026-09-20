@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.AiProviderSetting;
+namespace Ai.Application.DTOs.AiProviderSetting;
 
 // ══════════════════════════════════════
 //  AI PROVIDER SETTING DEFINITION

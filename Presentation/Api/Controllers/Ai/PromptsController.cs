@@ -1,7 +1,7 @@
-using Application.DTOs.Prompt;
+using Ai.Application.DTOs.Prompt;
 using Application.DTOs.Common;
 using Api.Common.Models;
-using Application.Services;
+using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,8 +1,8 @@
 using Application.DTOs.Customer;
-using Application.DTOs.Chat;
+using Ai.Application.DTOs.Chat;
 using Application.DTOs.Common;
 using Api.Common.Models;
-using Application.Services;
+using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;

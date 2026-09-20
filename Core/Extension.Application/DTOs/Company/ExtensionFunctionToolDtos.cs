@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.Company;
+namespace Extension.Application.DTOs.Company;
 
 public record ExtensionFunctionToolResponse(
     Guid Id,

@@ -1,6 +1,6 @@
 using System.Threading.Tasks;
 
-namespace Application.Services;
+namespace Ai.Application.Services;
 
 /// <summary>
 /// AI Chat validasyon sonucu. Null döndüğünde validasyon başarılı demektir.

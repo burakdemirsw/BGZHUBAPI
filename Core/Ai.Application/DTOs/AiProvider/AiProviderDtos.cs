@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.AiProvider;
+namespace Ai.Application.DTOs.AiProvider;
 
 public record AiProviderResponse(
     Guid Id,

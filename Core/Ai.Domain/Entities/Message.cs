@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     public class Message : BaseEntity
     {
@@ -19,6 +21,6 @@ namespace Domain.Entities
         // Navigation
         public virtual Conversation? Conversation { get; set; }
         public virtual User? CreatedUser { get; set; }
-        public virtual ICollection<ConversationMessageExtension> MessageExtensions { get; set; } = [];
+        // Mesajin extension mention'lari Extension.Domain'deki ConversationMessageExtension'da tutulur.
     }
 }

@@ -9,15 +9,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.InvoiceIntegrator;
-using Application.DTOs.Marketplace;
-using Application.Services.InvoiceIntegrator;
-using Application.Services.Marketplace;
+using Extension.Application.DTOs.InvoiceIntegrator;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.InvoiceIntegrator;
+using Extension.Application.Services.Marketplace;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Extension.InvoiceIntegrator;
-
+namespace Extension.Persistance.Concretes.Services.InvoiceIntegrator;
 /// <summary>
 /// Trendyol E-Faturam (bireysel API kullanıcısı) e-arşiv, giden e-fatura ve mükellef sorgulama operasyonları.
 /// </summary>

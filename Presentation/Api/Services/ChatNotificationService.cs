@@ -1,5 +1,5 @@
 using Api.Hubs;
-using Application.Services;
+using Ai.Application.Services;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Api.Services;

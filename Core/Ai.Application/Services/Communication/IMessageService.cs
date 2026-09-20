@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.Message;
+using Ai.Application.DTOs.Message;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// Message CRUD işlemleri için servis arayüzü.

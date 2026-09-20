@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Application.Services;
+namespace Ai.Application.Services;
 
 /// <summary>
 /// AI chat turu için gereken, nadiren değişen konfigürasyon verilerini sağlar

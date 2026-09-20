@@ -1,7 +1,9 @@
 using System;
+using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// AI mesaj kaydı - OpenAI API çağrılarının loglanması için.

@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Extension endpoint'leri için ortak istek zarfı: yalnızca şirket kimliği taşıyan istekler.

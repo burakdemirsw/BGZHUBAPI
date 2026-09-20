@@ -1,4 +1,4 @@
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Ticimax sipariş durum güncelleme sorgu parametreleri.

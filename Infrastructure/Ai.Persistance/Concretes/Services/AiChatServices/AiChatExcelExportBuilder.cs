@@ -4,11 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Application.DTOs.Nebim;
+using Extension.Application.DTOs.Nebim;
 using ClosedXML.Excel;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Tool çıktılarını Excel dosyasına yazar ve indirme URL'i üretir.
 /// Şu an akışta çağrılmıyor (Excel export devre dışı); yeniden etkinleştirildiğinde

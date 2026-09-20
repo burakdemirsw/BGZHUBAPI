@@ -1,6 +1,8 @@
-using Domain.Entities;
+using Ai.Domain.Entities;
 
-namespace Application.Repositories
+using Application.Repositories;
+
+namespace Ai.Application.Repositories
 {
     public interface IAiAssistantRepository : IRepository<AiAssistant>
     {

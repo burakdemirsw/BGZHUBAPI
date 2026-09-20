@@ -1,4 +1,4 @@
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Shopify ürün listeleme sorgu parametreleri.

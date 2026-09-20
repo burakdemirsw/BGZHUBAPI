@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Net.Http;
 using Application.Repositories;
 using Application.Services;
@@ -13,13 +13,6 @@ using Persistance.Concretes.Services;
 using Persistance.Concretes.Services.Common;
 using Persistance.Concretes.Services.Settings;
 using Persistance.Context;
-using Persistance.Concretes.Services.Ai.AiChatServices;
-using Application.Services.Marketplace;
-using Persistance.Concretes.Services.Marketplace;
-using Persistance.Concretes.Services.Extensions;
-using Persistance.Concretes.Services.Extension.Erp.Nebim;
-using Persistance.Concretes.Services.Extension.InvoiceIntegrator;
-using Application.Services.InvoiceIntegrator;
 
 namespace Persistance
 {
@@ -63,10 +56,6 @@ namespace Persistance
             services.AddMemoryCache();
             services.AddSingleton<ILocationCacheService, LocationCacheService>();
 
-            services.AddScoped<IExtensionRequestLogContextAccessor, ExtensionRequestLogContextAccessor>();
-            services.AddTransient<ExtensionHttpRequestLoggingHandler>();
-            services.AddHttpClient("extension-http-logger")
-                .AddHttpMessageHandler<ExtensionHttpRequestLoggingHandler>();
             services.AddHttpClient();
             services.AddScoped<IAwsS3SettingRepository, AwsS3SettingRepository>();
             services.AddScoped<IMailSettingRepository, MailSettingRepository>();
@@ -76,84 +65,7 @@ namespace Persistance
 
             services.AddScoped<IRegisterInvitationRepository, RegisterInvitationRepository>();
 
-            services.AddScoped<IConversationTypeRepository, ConversationTypeRepository>();
-            services.AddScoped<IConversationTypeService, ConversationTypeService>();
             services.AddScoped<ITaxOfficeRepository, TaxOfficeRepository>();
-            services.AddScoped<ITagRepository, TagRepository>();
-            services.AddScoped<ITagService, TagService>();
-            services.AddScoped<IConversationTagRepository, ConversationTagRepository>();
-            services.AddScoped<IConversationTagService, ConversationTagService>();
-            services.AddScoped<IConversationNoteRepository, ConversationNoteRepository>();
-            services.AddScoped<IConversationNoteService, ConversationNoteService>();
-            services.AddScoped<IMessageRepository, MessageRepository>();
-            services.AddScoped<IMessageService, MessageService>();
-            services.AddScoped<IConversationRepository, ConversationRepository>();
-            services.AddScoped<IConversationService, ConversationService>();
-
-            services.AddScoped<IAiAssistantRepository, AiAssistantRepository>();
-            services.AddScoped<IAiAssistantService, AiAssistantService>();
-            services.AddScoped<IAiKnowledgeRepository, AiKnowledgeRepository>();
-            services.AddScoped<IAiKnowledgeTypeRepository, AiKnowledgeTypeRepository>();
-            services.AddScoped<IAiMessageRepository, AiMessageRepository>();
-            services.AddScoped<IAiService, AiService>();
-            services.AddScoped<IAiMessageService, AiMessageService>();
-            services.AddScoped<IAiModelRepository, AiModelRepository>();
-            services.AddScoped<IAiModelService, AiModelService>();
-            services.AddScoped<IAiProviderRepository, AiProviderRepository>();
-            services.AddScoped<IAiProviderService, AiProviderService>();
-            services.AddScoped<IAiProviderSettingDefinitionRepository, AiProviderSettingDefinitionRepository>();
-            services.AddScoped<IAiProviderSettingRepository, AiProviderSettingRepository>();
-            services.AddScoped<IAiProviderSettingService, AiProviderSettingService>();
-            services.AddScoped<IAiModelSettingDefinitionRepository, AiModelSettingDefinitionRepository>();
-            services.AddScoped<IAiModelSettingRepository, AiModelSettingRepository>();
-            services.AddScoped<IAiModelSettingService, AiModelSettingService>();
-            services.AddScoped<IAiToolGapReasonRepository, AiToolGapReasonRepository>();
-            services.AddScoped<IAiToolGapRepository, AiToolGapRepository>();
-            services.AddScoped<IAiToolGapService, AiToolGapService>();
-            services.AddScoped<IAiChatService, AiChatService>();
-            services.AddScoped<IOpenAiClientService, OpenAiClientService>();
-            services.AddScoped<INvidiaService, NvidiaService>();
-            services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));
-
-            // AI chat yük yönetimi: eşzamanlılık limiti, konfigürasyon önbelleği ve LLM bağlantı havuzu
-            services.Configure<AiChatProcessingOptions>(configuration.GetSection(AiChatProcessingOptions.SectionName));
-            services.AddSingleton<IAiChatConcurrencyLimiter, AiChatConcurrencyLimiter>();
-            services.AddSingleton<ILlmHttpTransport, LlmHttpTransport>();
-            services.AddScoped<IAiChatContextService, AiChatContextService>();
-            services.AddHttpClient(LlmHttpTransport.HttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-                {
-                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-                    PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-                    EnableMultipleHttp2Connections = true
-                });
-            services.AddScoped<IChatHistoryService, ChatHistoryService>();
-            services.AddScoped<IAiChatValidationService, Persistance.Concretes.Services.Ai.AiChatServices.Validators.AiChatValidationService>();
-            services.AddSingleton<IAiChatQueueService, AiChatQueueService>();
-            services.AddHostedService<AiChatBackgroundService>();
-            services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.SubscriptionValidator>();
-            services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.EscalateToHumanValidator>();
-            services.AddScoped<IAiChatValidator, Persistance.Concretes.Services.Ai.AiChatServices.Validators.WorkHoursValidator>();
-            services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
-            services.AddScoped<IAiRequestLogService, AiRequestLogService>();
-            services.AddScoped<IAiRequestLogFineTuneService, Persistance.Concretes.Services.Ai.AiRequestLogFineTuneService>();
-            services.Configure<AiRequestLogFineTuneOptions>(configuration.GetSection("AiRequestLogFineTune"));
-
-            // Nebim ERP
-            services.AddScoped<Application.Services.Nebim.INebimIntegratorService, NebimIntegratorService>();
-            services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
-            services.AddScoped<INebimQueryCategoryRepository, NebimQueryCategoryRepository>();
-            services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
-            services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
-            services.AddScoped<INebimQueryExecutionLogRepository, NebimQueryExecutionLogRepository>();
-            services.AddScoped<Application.Services.Nebim.INebimToolRouter, NebimToolRouter>();
-            services.AddScoped<Application.Services.Nebim.INebimQueryCatalogService, NebimQueryCatalogService>();
-
-            services.AddScoped<IPromptRepository, PromptRepository>();
-            services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();
-            services.AddScoped<IPromptAiAssistantService, PromptAiAssistantService>();
-            services.AddScoped<IPromptTypeRepository, PromptTypeRepository>();
-            services.AddScoped<IPromptTypeService, PromptTypeService>();
 
             services.AddScoped<INotificationRepository, NotificationRepository>();
             services.AddScoped<INotificationUserRepository, NotificationUserRepository>();
@@ -164,43 +76,11 @@ namespace Persistance
             services.AddScoped<ICompanyService, CompanyService>();
             services.AddScoped<ICompanySettingRepository, CompanySettingRepository>();
             services.AddScoped<ICompanySettingService, CompanySettingService>();
-            services.AddScoped<ICompanyExtensionService, CompanyExtensionService>();
-            services.AddScoped<IExtensionDefinitionRepository, ExtensionDefinitionRepository>();
-            services.AddScoped<IExtensionSettingDefinitionRepository, ExtensionSettingDefinitionRepository>();
-            services.AddScoped<ICompanyExtensionRepository, CompanyExtensionRepository>();
-            services.AddScoped<ICompanyExtensionSettingRepository, CompanyExtensionSettingRepository>();
-            services.AddScoped<IExtensionFunctionToolRepository, ExtensionFunctionToolRepository>();
-            services.AddScoped<IExtensionFunctionToolService, ExtensionFunctionToolService>();
-
-            services.AddScoped<IMarketplaceCredentialProvider, MarketplaceCredentialProvider>();
-            services.AddScoped<ITrendyolService, TrendyolService>();
-            services.AddScoped<IBeymenService, BeymenService>();
-            services.AddScoped<IBoynerService, BoynerService>();
-            services.AddScoped<ITicimaxService, TicimaxService>();
-            services.AddScoped<IIdeasoftService, IdeasoftService>();
-            services.AddScoped<IIkasService, IkasService>();
-            services.AddScoped<IShopifyService, ShopifyService>();
-            services.AddScoped<IHepsiburadaService, HepsiburadaService>();
-            services.AddScoped<IMngCargoService, MngCargoService>();
-            services.AddScoped<IHepsijetCargoService, HepsijetCargoService>();
-            services.AddScoped<IYurticiCargoService, YurticiCargoService>();
-            services.AddScoped<IArasCargoService, ArasCargoService>();
-            services.AddScoped<ISuratCargoService, SuratCargoService>();
-            services.AddScoped<ITrendyolEFaturamService, TrendyolEFaturamService>();
-            services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();
-            services.AddScoped<IExtensionRequestLogService, ExtensionRequestLogService>();
-            services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
-
             services.AddScoped<IDashboardService, DashboardService>();
 
             services.AddScoped<ISegmentRepository, SegmentRepository>();
-            services.AddScoped<IConversationSegmentRepository, ConversationSegmentRepository>();
             services.AddScoped<ISegmentService, SegmentService>();
             services.AddScoped<IConversationSegmentService, ConversationSegmentService>();
-
-            services.AddScoped<IConversationListDescriptionRepository, ConversationListDescriptionRepository>();
-            services.AddScoped<IConversationListRepository, ConversationListRepository>();
-            services.AddScoped<IConversationListService, ConversationListService>();
 
             services.AddScoped<IShortcutTypeRepository, ShortcutTypeRepository>();
             services.AddScoped<IShortcutRepository, ShortcutRepository>();

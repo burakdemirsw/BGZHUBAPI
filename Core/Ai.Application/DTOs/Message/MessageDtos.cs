@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.Message;
+namespace Ai.Application.DTOs.Message;
 
 public record MessageResponse(
     Guid Id,

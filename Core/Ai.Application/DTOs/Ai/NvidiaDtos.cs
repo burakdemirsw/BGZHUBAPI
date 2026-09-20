@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Application.Services;
+using Ai.Application.Services;
 
-namespace Application.DTOs.Ai;
+namespace Ai.Application.DTOs.Ai;
 
 // NVIDIA NIM OpenAI uyumlu Chat Completions sözleşmesi. Aynı record'lar hem API gövdesi (camelCase)
 // hem NVIDIA wire formatı (NvidiaService snake_case serialize eder) olarak kullanılır.

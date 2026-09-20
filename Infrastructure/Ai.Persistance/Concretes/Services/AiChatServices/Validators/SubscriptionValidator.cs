@@ -4,10 +4,10 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Application.Repositories;
-using Application.Services;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices.Validators;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 /// <summary>
 /// Firmanın aktif aboneliği ve mesaj limiti kontrolü.
 /// 1) Aktif abonelik var mı?

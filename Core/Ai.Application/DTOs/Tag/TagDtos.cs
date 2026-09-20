@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.Tag;
+namespace Ai.Application.DTOs.Tag;
 
 public record TagResponse(
     Guid Id,

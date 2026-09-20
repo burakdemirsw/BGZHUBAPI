@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
-using Application.Repositories;
-using Application.Services.Marketplace;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Repositories;
+using Extension.Application.Services.Marketplace;
 using Microsoft.EntityFrameworkCore;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// CompanyExtensionSettings üzerinden pazaryeri kimlik bilgilerini çözümler.
 /// </summary>

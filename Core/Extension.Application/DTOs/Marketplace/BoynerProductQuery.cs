@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Boyner ürün listeleme sorgu parametreleri.

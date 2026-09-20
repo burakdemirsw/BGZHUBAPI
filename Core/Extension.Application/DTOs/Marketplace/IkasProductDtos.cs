@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// İkas ürün select sorgu parametreleri. Tüm filtreler opsiyoneldir; hiçbiri verilmezse ürünler sayfalı listelenir.

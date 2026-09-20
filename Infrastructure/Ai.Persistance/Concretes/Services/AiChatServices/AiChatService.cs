@@ -1,26 +1,27 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Ai;
-using Application.DTOs.AiToolGap;
-using Application.DTOs.Message;
-using Application.DTOs.Nebim;
-using Application.Repositories;
-using Application.Services;
-using Application.Services.Marketplace;
-using Application.Services.Nebim;
+using Ai.Application.DTOs.Ai;
+using Ai.Application.DTOs.AiToolGap;
+using Ai.Application.DTOs.Message;
+using Extension.Application;
+using Extension.Application.DTOs.Nebim;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
+using Extension.Application.Services.Marketplace;
+using Extension.Application.Services.Nebim;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// AI Chat orkestratörü: extension/asistan çözümleme → geçmiş → LLM → tool döngüsü → kalıcılaştırma.
 /// Yardımcı sınıflar (resolver/builder) saf fonksiyondur; bu sınıf yalnızca akışı ve veri erişimini yönetir.
@@ -430,7 +431,7 @@ public class AiChatService : IAiChatService
     private static bool IsAssistantSource(string? source)
         => string.Equals(source, nameof(AiMessageSource.assistant), StringComparison.OrdinalIgnoreCase);
 
-    private Task<Application.DTOs.Message.MessageResponse> CreateUserMessageAsync(AiChatRequest request)
+    private Task<Ai.Application.DTOs.Message.MessageResponse> CreateUserMessageAsync(AiChatRequest request)
     {
         return _messageService.CreateAsync(new CreateMessageRequest(
             ConversationId: request.ConversationId,
@@ -497,7 +498,7 @@ public class AiChatService : IAiChatService
     /// </summary>
     private IReadOnlyList<OpenAiTool> ResolveMarketplaceTools(AiChatExtensionInfo extension)
     {
-        var candidates = new[] { extension.Code }.Concat(AiChatExtensionResolver.ParseMentionAliases(extension.Mention));
+        var candidates = new[] { extension.Code }.Concat(ExtensionMentionAliases.Parse(extension.Mention));
 
         foreach (var candidate in candidates)
         {

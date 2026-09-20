@@ -8,15 +8,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Application.Services;
-using Application.DTOs.Ai;
-using Application.DTOs.AiRequestLog;
+using Ai.Application.Services;
+using Ai.Application.DTOs.Ai;
+using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Enums;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// OpenAI Responses API / Ollama / NVIDIA NIM istemci servisi.
 /// İstemci, asistanın sağlayıcısının adından (AiProviders.FirmDescription) çözülür; bağlantı ayarları o sağlayıcının

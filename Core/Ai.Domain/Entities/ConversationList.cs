@@ -1,7 +1,8 @@
 using System;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// Konuşma-Liste ilişkisi (N:N cross table)

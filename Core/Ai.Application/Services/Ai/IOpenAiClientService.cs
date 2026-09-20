@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json.Serialization;
-using Application.DTOs.Ai;
+using Ai.Application.DTOs.Ai;
 using Domain.Entities;
+using Ai.Domain.Entities;
 
-namespace Application.Services;
+namespace Ai.Application.Services;
 
 /// <summary>
 /// OpenAI API ile iletişim kuran istemci servisi.

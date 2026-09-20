@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Ai;
+using Ai.Application.DTOs.Ai;
 
-namespace Application.Services;
+namespace Ai.Application.Services;
 
 /// <summary>
 /// NVIDIA NIM (OpenAI uyumlu) API istemcisi. Bağlantı SQL'den çözülür: sağlayıcı AiProviders (FirmDescription'ında

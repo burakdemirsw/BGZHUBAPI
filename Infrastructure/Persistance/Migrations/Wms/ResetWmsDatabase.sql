@@ -1,42 +1,47 @@
-/*
-    NebimAI_WMS: veritabanındaki TÜM tabloları kaldırır; ardından CreateWmsDatabase.sql ile şema temiz kurulur.
+﻿/*
+    NebimAI: yalnızca WMS tablolarını (dbo.Wms*) kaldırır; ardından CreateWmsDatabase.sql ile şema temiz kurulur.
 
-    Neden: Tablo adlandırması iki kez değişti (WMS_/cd/bs önekli → öneksiz → WMS_ önekli). CreateWmsDatabase.sql
-    var olan tabloyu yeniden oluşturmadığı için eski kuşak tablolar ve eski FK'ları veritabanında kalıyordu.
+    Neden: Tablo adlandırması birkaç kez değişti (WMS_/cd/bs önekli → öneksiz → WMS_ → Wms) ve WMS ayrı
+    veritabanından ana veritabanına taşındı. CreateWmsDatabase.sql var olan tabloyu yeniden oluşturmadığı için
+    eski kuşak tablolar ve FK'ları geride kalıyor.
 
-    Güvenlik: Yalnızca başlangıç verisi taşıyan tablolarda satır olabilir; başka herhangi bir tabloda satır varsa
-    script hiçbir şey silmeden durur. Başlangıç verisi CreateWmsDatabase.sql çalıştırıldığında yeniden yazılır.
+    ⚠ Bu script artık ANA veritabanında (NebimAI) çalışır. Bu yüzden iki koruma vardır:
+      1) Yalnızca adı 'Wms' ile başlayan tablolar silinir — ana sistem tabloları (Users, Companies, Orders...)
+         hiçbir koşulda silinmez.
+      2) Başlangıç verisi dışında satır taşıyan bir WMS tablosu varsa script hiçbir şey silmeden durur.
 
     Kullanım: 1) ResetWmsDatabase.sql  2) CreateWmsDatabase.sql
 */
-USE NebimAI_WMS;
+USE NebimAI;
 GO
 
 SET NOCOUNT ON;
 
--- Başlangıç verisi taşıyan tabloların öneksiz adları (her kuşakta: X, WMS_X, cdX, bsX).
+-- Başlangıç verisi taşıyan tabloların öneksiz adları.
 DECLARE @SeedBaseNames TABLE (BaseName SYSNAME PRIMARY KEY);
 INSERT @SeedBaseNames VALUES
     (N'CurrAccType'), (N'CurrAccTypeDesc'), (N'Currency'), (N'CurrencyDesc'),
     (N'PaymentMethod'), (N'PaymentMethodDesc'), (N'ShipmentMethod'), (N'ShipmentMethodDesc'),
     (N'CustomerCommunicationTypes'), (N'ItemBarcodeTypes'), (N'ItemTypes'), (N'OrderStatusMappings'),
-    (N'PickingTypes'), (N'ShelfCountTypes'), (N'WarehouseTypes');
+    (N'PickingTypes'), (N'ShelfCountTypes'), (N'WarehouseTypes'),
+    (N'InnerProcess'), (N'InnerProcessDesc');
 
 DECLARE @Tables TABLE (ObjectId INT PRIMARY KEY, TableName SYSNAME, BaseName SYSNAME);
 
+-- Koruma 1: yalnızca dbo şemasındaki Wms* tabloları. Eski kuşak adlar (WMS_x) da bu kalıba girer.
 INSERT @Tables (ObjectId, TableName, BaseName)
 SELECT t.object_id,
        t.name,
        CASE
            WHEN t.name LIKE N'WMS[_]%' THEN SUBSTRING(t.name, 5, 128)
-           WHEN t.name COLLATE Latin1_General_CS_AS LIKE N'cd[A-Z]%'
-             OR t.name COLLATE Latin1_General_CS_AS LIKE N'bs[A-Z]%'
-             OR t.name COLLATE Latin1_General_CS_AS LIKE N'pr[A-Z]%' THEN SUBSTRING(t.name, 3, 128)
-           ELSE t.name
+           ELSE SUBSTRING(t.name, 4, 128)
        END
 FROM sys.tables t
-WHERE t.is_ms_shipped = 0;
+WHERE t.is_ms_shipped = 0
+  AND SCHEMA_NAME(t.schema_id) = N'dbo'
+  AND t.name LIKE N'Wms%';
 
+-- Koruma 2: başlangıç verisi dışında satır var mı?
 DECLARE @TablesWithData NVARCHAR(MAX) =
 (
     SELECT STRING_AGG(CAST(tb.TableName AS NVARCHAR(MAX)), N', ')
@@ -53,6 +58,7 @@ END
 
 DECLARE @Sql NVARCHAR(MAX) = N'';
 
+-- Yalnızca WMS tablolarından çıkan FK'lar bırakılır; dbo.Users / dbo.Companies'e giden FK'lar da bunların içindedir.
 SELECT @Sql += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(fk.parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(fk.parent_object_id))
              + N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(10)
 FROM sys.foreign_keys fk
@@ -63,7 +69,7 @@ FROM @Tables;
 
 IF @Sql = N''
 BEGIN
-    PRINT N'Silinecek tablo yok.';
+    PRINT N'Silinecek WMS tablosu yok.';
     RETURN;
 END
 
@@ -72,5 +78,5 @@ BEGIN TRANSACTION;
 COMMIT TRANSACTION;
 
 DECLARE @DroppedCount INT = (SELECT COUNT(*) FROM @Tables);
-PRINT CONCAT(N'Silinen tablo sayısı: ', @DroppedCount, N'. Şimdi CreateWmsDatabase.sql çalıştırılmalı.');
+PRINT CONCAT(N'Silinen WMS tablosu sayısı: ', @DroppedCount, N'. Şimdi CreateWmsDatabase.sql çalıştırılmalı.');
 GO

@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>Extension.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Yalnizca BaseEntity ve cekirdek entity'lere (Company, User, Conversation) baglanmak icin. -->
+    <ProjectReference Include="..\Domain\Domain.csproj" />
+    <!-- Conversation / Message / ConversationToolCall navigation'lari icin. -->
+    <ProjectReference Include="..\Ai.Domain\Ai.Domain.csproj" />
+  </ItemGroup>
+</Project>

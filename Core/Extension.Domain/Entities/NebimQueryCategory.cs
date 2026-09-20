@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Domain.Entities.Common;
 
-namespace Domain.Entities;
+namespace Extension.Domain.Entities;
 
 /// <summary>
 /// Nebim sorgularının sınıflandırılması için kullanılan kategori tanımı.

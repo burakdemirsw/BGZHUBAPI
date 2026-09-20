@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Application.Services;
+using Ai.Application.Services;
 
-namespace Application.DTOs.Ai;
+namespace Ai.Application.DTOs.Ai;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // AI TOOL RESULTS - Tool call sonuç modelleri

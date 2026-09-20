@@ -13,158 +13,185 @@ awk '
   /^MERGE / {skip=1}
   skip && /^GO$/ {skip=0; next}
   skip {next}
-  /^IF DB_ID|^    CREATE DATABASE|^USE |^GO$|^SET |^IF OBJECT_ID|^BEGIN$|^END$/ {next}
+  /^IF DB_ID|^    CREATE DATABASE|^USE |^GO$|^SET |^IF OBJECT_ID|^BEGIN$|^END$|^    RAISERROR|^    SET NOEXEC|^   OR OBJECT_ID/ {next}
   {print}
-' CreateWmsDatabase.sql | sed -E 's/--.*$//' | perl -0 -pe 's{/\*.*?\*/}{}gs' > "$tmp_ddl"
+' CreateWmsDatabase.sql | sed -E 's/--.*$//' | perl -0 -pe 's{\A\xEF\xBB\xBF}{}; s{/\*.*?\*/}{}gs' > "$tmp_ddl"
+
+# WMS tabloları ana DB'deki dbo.Companies / dbo.Users'a FK verir; diyagramda çözülebilmeleri için
+# bu iki tablonun minimal tanımı DDL'in başına eklenir (asıl tanımları AIMessageDbContext'tedir).
+cat > "$tmp_ddl.head" <<'MAINDB'
+CREATE TABLE dbo.Companies (Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_Companies PRIMARY KEY, Name NVARCHAR(250) NOT NULL);
+CREATE TABLE dbo.Users (Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_Users PRIMARY KEY, Email NVARCHAR(100) NOT NULL);
+MAINDB
+cat "$tmp_ddl.head" "$tmp_ddl" > "$tmp_ddl.all" && mv "$tmp_ddl.all" "$tmp_ddl" && rm -f "$tmp_ddl.head"
 
 # 2) DDL -> DBML
 npx -y -p @dbml/cli sql2dbml "$tmp_ddl" --mssql -o "$tmp_dbml" >/dev/null
 
-# 3) Diyagram sadeleştirme: audit kolonları gizlenir, hesaplanan kolonlar okunur hale getirilir.
+# 3) Diyagram sadeleştirme: audit kolonları ve bunların dbo.Users ilişkileri gizlenir.
+#    (Her tablodan Users'a giden iki ok diyagramı okunamaz hale getiriyor; ilişki SQL'de duruyor.)
 {
   cat <<'HEADER'
-// WMS şema diyagramı – dbdiagram.io editörüne doğrudan yapıştırılır.
+// WMS şema diyagramı (ana veritabanı NebimAI, dbo şeması, Wms öneki) – dbdiagram.io editörüne doğrudan yapıştırılır.
 // OTOMATİK ÜRETİLİR: elle düzenlemeyin; CreateWmsDatabase.sql değişince ./generate-dbml.sh çalıştırın.
-// Okunabilirlik için audit kolonları (CreatedUserName, CreatedDate, LastUpdatedUserName, UpdatedDate) gösterilmez.
+// Okunabilirlik için audit kolonları (CreatedUserId, CreatedDate, LastUpdatedUserId, UpdatedDate) gösterilmez.
 
 Project NebimAI_WMS {
   database_type: 'SQL Server'
-  Note: 'Tanım tabloları Id ile değil KOD ile bağlanır: (CompanyId, XxxCode). Belge tabloları başlık-satır ilişkisini Id ile kurar.'
+  Note: 'WMS tabloları ana veritabanı NebimAI/dbo içinde Wms önekiyle yaşar. Tanım tabloları Id ile değil KOD ile bağlanır: (CompanyId, XxxCode). Belge tabloları başlık-satır ilişkisini Id ile kurar. Companies ve Users ana sistemin tablolarıdır.'
 }
 
 HEADER
-  grep -vE '^  "(CreatedUserName|CreatedDate|LastUpdatedUserName|UpdatedDate)" ' "$tmp_dbml" \
-    | sed -E 's/^  "DifferenceQuantity" "AS [^"]*"/  "DifferenceQuantity" DECIMAL(18,3) [note: '"'"'Hesaplanan: CountedQuantity - ExpectedQuantity'"'"']/' \
-    | sed -E 's/^  "FirstLastName" "AS [^"]*"/  "FirstLastName" NVARCHAR(121) [note: '"'"'Hesaplanan: FirstName + LastName'"'"']/'
+  grep -vE '^  "(CreatedUserId|CreatedDate|LastUpdatedUserId|UpdatedDate)" ' "$tmp_dbml" \
+    | grep -vE '^Ref "FK_[A-Za-z0-9]+_(CreatedUser|LastUpdatedUser)":'
   cat <<'GROUPS'
 
+TableGroup Cografya {
+  "dbo"."WmsCountry"
+  "dbo"."WmsCountryDesc"
+  "dbo"."WmsState"
+  "dbo"."WmsStateDesc"
+  "dbo"."WmsCity"
+  "dbo"."WmsCityDesc"
+  "dbo"."WmsDistrict"
+  "dbo"."WmsDistrictDesc"
+}
+
 TableGroup Ofis_Depo {
-  "dbo"."WMS_Offices"
-  "dbo"."WMS_WarehouseTypes"
-  "dbo"."WMS_Warehouses"
+  "dbo"."WmsOffices"
+  "dbo"."WmsOfficePostalAddresses"
+  "dbo"."WmsWarehouseTypes"
+  "dbo"."WmsWarehouses"
+  "dbo"."WmsWarehousePostalAddresses"
 }
 
 TableGroup Renk_Boyut {
-  "dbo"."WMS_Color"
-  "dbo"."WMS_ColorDesc"
-  "dbo"."WMS_ItemDim1"
-  "dbo"."WMS_ItemDim1Desc"
+  "dbo"."WmsColor"
+  "dbo"."WmsColorDesc"
+  "dbo"."WmsItemDim1"
+  "dbo"."WmsItemDim1Desc"
 }
 
 TableGroup Doviz {
-  "dbo"."WMS_Currency"
-  "dbo"."WMS_CurrencyDesc"
+  "dbo"."WmsCurrency"
+  "dbo"."WmsCurrencyDesc"
 }
 
 TableGroup Odeme {
-  "dbo"."WMS_PaymentMethod"
-  "dbo"."WMS_PaymentMethodDesc"
-  "dbo"."WMS_PaymentMethodMappings"
+  "dbo"."WmsPaymentMethod"
+  "dbo"."WmsPaymentMethodDesc"
+  "dbo"."WmsPaymentMethodMappings"
 }
 
 TableGroup Kargo {
-  "dbo"."WMS_DeliveryCompany"
-  "dbo"."WMS_DeliveryCompanyDesc"
-  "dbo"."WMS_DeliveryCompanyMappings"
-  "dbo"."WMS_ShipmentMethod"
-  "dbo"."WMS_ShipmentMethodDesc"
+  "dbo"."WmsDeliveryCompany"
+  "dbo"."WmsDeliveryCompanyDesc"
+  "dbo"."WmsDeliveryCompanyMappings"
+  "dbo"."WmsShipmentMethod"
+  "dbo"."WmsShipmentMethodDesc"
 }
 
 TableGroup Parti {
-  "dbo"."WMS_BatchGroup"
-  "dbo"."WMS_Batch"
-  "dbo"."WMS_BatchDesc"
+  "dbo"."WmsBatch"
+  "dbo"."WmsBatchDesc"
 }
 
 TableGroup Urun {
-  "dbo"."WMS_ItemTypes"
-  "dbo"."WMS_Items"
-  "dbo"."WMS_ItemDescriptions"
-  "dbo"."WMS_ItemVariants"
-  "dbo"."WMS_ItemAttributeType"
-  "dbo"."WMS_ItemAttributeTypeDesc"
-  "dbo"."WMS_ItemAttribute"
-  "dbo"."WMS_ItemAttributeDesc"
-  "dbo"."WMS_ItemAttributes"
-  "dbo"."WMS_ItemNotes"
-  "dbo"."WMS_ItemTestType"
-  "dbo"."WMS_ItemTestTypeDesc"
-  "dbo"."WMS_ItemBarcodeTypes"
-  "dbo"."WMS_ItemBarcodes"
-  "dbo"."WMS_ItemBasePriceDesc"
-  "dbo"."WMS_ItemBasePriceDescriptions"
-  "dbo"."WMS_ItemBasePrices"
+  "dbo"."WmsItemTypes"
+  "dbo"."WmsItems"
+  "dbo"."WmsItemDescriptions"
+  "dbo"."WmsItemVariants"
+  "dbo"."WmsItemAttributeType"
+  "dbo"."WmsItemAttributeTypeDesc"
+  "dbo"."WmsItemAttribute"
+  "dbo"."WmsItemAttributeDesc"
+  "dbo"."WmsItemAttributes"
+  "dbo"."WmsItemNotes"
+  "dbo"."WmsItemTestType"
+  "dbo"."WmsItemTestTypeDesc"
+  "dbo"."WmsItemBarcodeTypes"
+  "dbo"."WmsItemBarcodes"
+  "dbo"."WmsItemBasePriceDesc"
+  "dbo"."WmsItemBasePriceDescriptions"
+  "dbo"."WmsItemBasePrices"
 }
 
 TableGroup Raf {
-  "dbo"."WMS_Shelves"
-  "dbo"."WMS_PivotingShelves"
-  "dbo"."WMS_ShelfStock"
-  "dbo"."WMS_ShelfCountTypes"
-  "dbo"."WMS_ShelfCounts"
-  "dbo"."WMS_ShelfCountLines"
-}
-
-TableGroup SatisElemani {
-  "dbo"."WMS_Salesperson"
+  "dbo"."WmsShelves"
+  "dbo"."WmsPivotingShelves"
+  "dbo"."WmsShelfStock"
+  "dbo"."WmsShelfCountTypes"
+  "dbo"."WmsShelfCounts"
+  "dbo"."WmsShelfCountLines"
 }
 
 TableGroup Stok {
-  "dbo"."WMS_Stock"
+  "dbo"."WmsStock"
 }
 
 TableGroup Musteri {
-  "dbo"."WMS_CurrAccType"
-  "dbo"."WMS_CurrAccTypeDesc"
-  "dbo"."WMS_Customers"
-  "dbo"."WMS_CurrAccDesc"
-  "dbo"."WMS_CurrAccAttributeType"
-  "dbo"."WMS_CurrAccAttributeTypeDesc"
-  "dbo"."WMS_CustomerAttributes"
-  "dbo"."WMS_CustomerCommunicationTypes"
-  "dbo"."WMS_CustomerCommunications"
-  "dbo"."WMS_CustomerAddresses"
-  "dbo"."WMS_CurrAccDefault"
+  "dbo"."WmsCurrAccType"
+  "dbo"."WmsCurrAccTypeDesc"
+  "dbo"."WmsCustomers"
+  "dbo"."WmsCurrAccDesc"
+  "dbo"."WmsCurrAccAttributeType"
+  "dbo"."WmsCurrAccAttributeTypeDesc"
+  "dbo"."WmsCustomerAttributes"
+  "dbo"."WmsCustomerCommunicationTypes"
+  "dbo"."WmsCustomerCommunications"
+  "dbo"."WmsCustomerAddresses"
+  "dbo"."WmsCurrAccDefault"
+}
+
+TableGroup IcSevk {
+  "dbo"."WmsInnerProcess"
+  "dbo"."WmsInnerProcessDesc"
+  "dbo"."WmsInnerHeaders"
+  "dbo"."WmsInnerLines"
 }
 
 TableGroup Siparis {
-  "dbo"."WMS_OrderStatusMappings"
-  "dbo"."WMS_Orders"
-  "dbo"."WMS_OrderPostalAddresses"
-  "dbo"."WMS_OrderCargos"
-  "dbo"."WMS_OrderLines"
-  "dbo"."WMS_OrderLineCurrencies"
-  "dbo"."WMS_OrderDiscounts"
+  "dbo"."WmsOrderStatusMappings"
+  "dbo"."WmsOrders"
+  "dbo"."WmsOrderPostalAddresses"
+  "dbo"."WmsOrderCargos"
+  "dbo"."WmsOrderLines"
+  "dbo"."WmsOrderLineCurrencies"
 }
 
 TableGroup Fatura {
-  "dbo"."WMS_Invoices"
-  "dbo"."WMS_InvoicePostalAddresses"
-  "dbo"."WMS_InvoiceLines"
-  "dbo"."WMS_InvoiceLineCurrencies"
+  "dbo"."WmsInvoices"
+  "dbo"."WmsInvoicePostalAddresses"
+  "dbo"."WmsInvoiceLines"
+  "dbo"."WmsInvoiceLineCurrencies"
 }
 
 TableGroup Iade {
-  "dbo"."WMS_Claims"
-  "dbo"."WMS_ClaimLines"
+  "dbo"."WmsClaims"
+  "dbo"."WmsClaimLines"
 }
 
 TableGroup Emir {
-  "dbo"."WMS_PickingTypes"
-  "dbo"."WMS_PickingBaskets"
-  "dbo"."WMS_Pickings"
-  "dbo"."WMS_PickingLines"
-  "dbo"."WMS_PickingHeaders"
+  "dbo"."WmsPickingTypes"
+  "dbo"."WmsPickingBaskets"
+  "dbo"."WmsPickings"
+  "dbo"."WmsPickingLines"
+  "dbo"."WmsPickingHeaders"
 }
 
 TableGroup Etiket {
-  "dbo"."WMS_Labels"
-  "dbo"."WMS_LabelLines"
+  "dbo"."WmsLabels"
+  "dbo"."WmsLabelLines"
+}
+
+TableGroup AnaSistem {
+  "dbo"."Companies"
+  "dbo"."Users"
 }
 
 TableGroup Entegrasyon {
-  "dbo"."WMS_IntegrationInbox"
-  "dbo"."WMS_SyncStates"
+  "dbo"."WmsIntegrationInbox"
+  "dbo"."WmsSyncStates"
 }
 GROUPS
 } > WmsSchema.dbml

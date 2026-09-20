@@ -2,10 +2,11 @@ using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Api.Common.Models;
-using Application.DTOs.AiRequestLog;
+using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Dashboard;
 using Application.Repositories;
 using Application.Services;
+using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

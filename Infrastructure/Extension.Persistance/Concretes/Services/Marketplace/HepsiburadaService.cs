@@ -10,13 +10,12 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
-using Application.Services.Marketplace;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Hepsiburada sipariş, katalog ürün, listing (stok) ve Satıcıya Sor (müşteri sorusu) operasyonları.
 /// Okuma çağrılarının yanında soru cevaplama gibi yazma çağrısını da kapsar.

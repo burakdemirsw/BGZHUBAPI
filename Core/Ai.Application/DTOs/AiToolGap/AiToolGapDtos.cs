@@ -1,7 +1,7 @@
 using System;
 using Domain.Enums;
 
-namespace Application.DTOs.AiToolGap;
+namespace Ai.Application.DTOs.AiToolGap;
 
 // ══════════════════════════════════════
 //  AI TOOL GAP REASON

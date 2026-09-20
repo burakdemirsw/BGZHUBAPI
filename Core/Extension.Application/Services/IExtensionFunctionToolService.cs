@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.DTOs.Company;
+using Extension.Application.DTOs.Company;
 
-namespace Application.Services
+namespace Extension.Application.Services
 {
     /// <summary>
     /// Extension'lara bağlı function tool tanımlarının yönetimi için servis arayüzü.

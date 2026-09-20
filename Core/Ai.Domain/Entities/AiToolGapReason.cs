@@ -1,7 +1,8 @@
 using System.Collections.Generic;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// Tool yetersizliği türü kataloğu. Code, Domain.Enums.AiToolGapReasonCode değeridir; IsActive=false olan tür kaydedilmez.

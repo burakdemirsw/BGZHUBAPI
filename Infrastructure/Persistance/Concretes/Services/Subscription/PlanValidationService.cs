@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Application.Repositories;
+using Ai.Application.Repositories;
 using Application.Services;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
+using Ai.Application.DTOs.Ai;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// AI Chat servisi - OpenAI ile sohbet işlemleri için.

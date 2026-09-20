@@ -1,13 +1,13 @@
+﻿using Ai.Application.DTOs.Ai;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.Services;
+using Ai.Application.Services;
 using Microsoft.Extensions.Options;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Singleton eşzamanlılık sınırlayıcı.
 /// Global sohbet/LLM slotları SemaphoreSlim ile, konuşma kilitleri referans sayımlı sözlükle tutulur;

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace Application.Services;
+namespace Ai.Application.Services;
 
 /// <summary>
 /// Konuşma geçmişini birleştiren servis.

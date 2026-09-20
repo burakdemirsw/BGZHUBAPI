@@ -1,6 +1,6 @@
-using Application.DTOs.AiToolGap;
+using Ai.Application.DTOs.AiToolGap;
 using Application.DTOs.Common;
-using Application.Services;
+using Ai.Application.Services;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.ExtensionRequestLog;
+using Extension.Application.DTOs.ExtensionRequestLog;
 
-namespace Application.Services
+namespace Extension.Application.Services
 {
     /// <summary>
     /// Extension (pazaryeri, website, kargo, Nebim) dış API çağrı logları (ExtensionRequestLogs) ve kullanım raporu.

@@ -5,8 +5,10 @@ using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.DTOs.Segment;
 using Application.Repositories;
+using Ai.Application.Repositories;
 using Application.Services;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 

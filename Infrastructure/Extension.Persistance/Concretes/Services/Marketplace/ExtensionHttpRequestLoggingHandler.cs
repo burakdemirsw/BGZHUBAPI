@@ -4,13 +4,13 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.Repositories;
-using Application.Services.Marketplace;
-using Domain.Entities;
+using Extension.Application.Repositories;
+using Extension.Application.Services.Marketplace;
+using Ai.Domain.Entities;
+using Extension.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Extension kapsamındaki dış HTTP çağrılarını veritabanına loglar.
 /// </summary>

@@ -10,13 +10,12 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
-using Application.Services.Marketplace;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Marketplace;
 public class BoynerService(
     IHttpClientFactory httpClientFactory,
     IMarketplaceCredentialProvider credentialProvider,

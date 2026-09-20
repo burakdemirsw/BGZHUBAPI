@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Company;
+using Extension.Application.DTOs.Company;
 
-namespace Application.Services
+namespace Extension.Application.Services
 {
     public interface ICompanyExtensionService
     {

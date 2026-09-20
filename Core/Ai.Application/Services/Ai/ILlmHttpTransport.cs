@@ -3,7 +3,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Application.Services;
+namespace Ai.Application.Services;
 
 /// <summary>
 /// LLM sağlayıcılarına (OpenAI, Ollama, NVIDIA) ortak HTTP taşıma katmanı.

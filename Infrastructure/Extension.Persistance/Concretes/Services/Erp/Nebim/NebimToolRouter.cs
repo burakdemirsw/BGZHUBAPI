@@ -1,3 +1,4 @@
+﻿using Ai.Application.DTOs.Ai;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -6,18 +7,18 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.Nebim;
-using Application.Repositories;
-using Application.Services;
-using Application.Services.Nebim;
-using Domain.Entities;
+using Extension.Application.DTOs.Nebim;
+using Extension.Application.Repositories;
+using Ai.Application.Services;
+using Extension.Application.Services.Nebim;
+using Ai.Domain.Entities;
+using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
-namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
-
+namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// <summary>
 /// Veritabanındaki Nebim query kayıtlarından tool listesi üretir ve tool'u NebimIntegrator RunProc ile çalıştırır.
 /// Nebim veritabanına doğrudan bağlanılmaz; ProcedureName'i olmayan sorgu modele sunulmaz.

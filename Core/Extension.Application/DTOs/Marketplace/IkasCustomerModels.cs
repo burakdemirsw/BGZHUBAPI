@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// İkas müşteri (listCustomer) sorgu parametreleri. Tüm filtreler opsiyoneldir; hiçbiri verilmezse tüm müşteriler sayfalı listelenir.

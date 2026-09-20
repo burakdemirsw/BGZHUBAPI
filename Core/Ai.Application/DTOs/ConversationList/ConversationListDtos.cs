@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.ConversationList
+namespace Ai.Application.DTOs.ConversationList
 {
     public record ConversationListResponse(
         Guid Id,

@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>Extension.Persistance</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Extension.Domain\Extension.Domain.csproj" />
+    <ProjectReference Include="..\..\Core\Extension.Application\Extension.Application.csproj" />
+    <ProjectReference Include="..\..\Core\Ai.Application\Ai.Application.csproj" />
+    <!-- AIMessageDbContext ve Repository<T> temel implementasyonu icin. -->
+    <ProjectReference Include="..\Persistance\Persistance.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.ConversationType;
+namespace Ai.Application.DTOs.ConversationType;
 
 public record ConversationTypeResponse(
     Guid Id,

@@ -1,3 +1,4 @@
+﻿using Ai.Application.DTOs.Ai;
 using System;
 using System.Diagnostics;
 using System.Net;
@@ -7,12 +8,11 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.Services;
+using Ai.Application.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// LLM endpoint'lerine HTTP isteği atar. Global LLM slotu yalnızca istek süresince tutulur;
 /// 429/5xx, bağlantı hatası ve timeout durumlarında üstel bekleme ile tekrar dener.

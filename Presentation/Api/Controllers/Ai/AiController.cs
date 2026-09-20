@@ -1,8 +1,8 @@
-using Application.DTOs.Ai;
-using Application.DTOs.AiRequestLog;
+using Ai.Application.DTOs.Ai;
+using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
 using Api.Common.Models;
-using Application.Services;
+using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

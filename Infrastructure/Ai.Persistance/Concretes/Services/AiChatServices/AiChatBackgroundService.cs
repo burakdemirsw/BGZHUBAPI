@@ -1,17 +1,17 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Ai;
+using Ai.Application.DTOs.Ai;
 using Application.DTOs.Common;
-using Application.Services;
+using Ai.Application.Services;
+using Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Kuyruktan AI chat taleplerini okur, conversation bazlı debounce uygular ve işler.
 /// Aynı conversation için ardışık mesajlar geldiğinde bekler; sessizlik süresince yeni mesaj
@@ -124,7 +124,7 @@ public sealed class AiChatBackgroundService : BackgroundService
                         job.ConversationId,
                         response.Response,
                         response.ImageUrl,
-                        nameof(Domain.Enums.AiMessageSource.assistant),
+                        nameof(AiMessageSource.assistant),
                         false,
                         DateTime.Now));
 

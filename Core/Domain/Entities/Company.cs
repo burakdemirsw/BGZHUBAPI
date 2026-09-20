@@ -33,16 +33,10 @@ namespace Domain.Entities
         public virtual City? City { get; set; }
         public virtual District? District { get; set; }
         public virtual Neighbourhood? Neighbourhood { get; set; }
-        public virtual ICollection<Conversation> Conversations { get; set; } = [];
-        public virtual ICollection<ConversationNote> ConversationNotes { get; set; } = [];
-        public virtual ICollection<ConversationSegment> ConversationSegments { get; set; } = [];
-        public virtual ICollection<ConversationTag> ConversationTags { get; set; } = [];
-        public virtual ICollection<ConversationListDescription> ConversationListDescriptions { get; set; } = [];
+        // Sohbet ve AI iliskileri Ai.Domain katmaninda yasar; Domain oraya bagimli olamayacagi icin navigation tutulmaz.
         public virtual ICollection<CompanySetting> CompanySettings { get; set; } = [];
-        public virtual ICollection<CompanyExtension> CompanyExtensions { get; set; } = [];
-        public virtual ICollection<CompanyExtensionSetting> CompanyExtensionSettings { get; set; } = [];
+        // Extension iliskileri Extension.Domain katmaninda yasar; Domain oraya bagimli olamayacagi icin navigation tutulmaz.
         public virtual ICollection<Shortcut> Shortcuts { get; set; } = [];
-        public virtual ICollection<AiAssistant> AiAssistants { get; set; } = [];
         public virtual ICollection<QdrantCollection> QdrantCollections { get; set; } = [];
     }
 }

@@ -3,10 +3,9 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Application.Repositories;
-using Application.Services;
+using Ai.Application.Services;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices.Validators;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 /// <summary>
 /// Firmanın çalışma saatleri kontrolü.
 /// CompanySettings.IsUseWorkHours aktifse, mevcut saatin WorkHoursStart-WorkHoursEnd aralığında olup olmadığını doğrular.

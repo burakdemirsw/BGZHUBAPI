@@ -1,7 +1,6 @@
 using System;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Sağlayıcı adını (AiProviders.FirmDescription veya AiChatLlm:Provider) LLM istemci türüne çevirir.
 /// Ad normalize edilip içerik eşleşmesiyle bakıldığından "Open AI", "NVIDIA NIM", "Ollama (local)" gibi adlar da tanınır.

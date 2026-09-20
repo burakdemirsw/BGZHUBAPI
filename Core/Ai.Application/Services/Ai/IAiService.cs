@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Application.DTOs.Ai;
+using Ai.Application.DTOs.Ai;
 using Application.DTOs.Common;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// AiKnowledge ve AiMessage işlemleri için birleşik servis arayüzü.

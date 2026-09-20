@@ -1,9 +1,8 @@
 using System;
 using System.Threading;
-using Application.Services.Marketplace;
+using Extension.Application.Services.Marketplace;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Extension HTTP istek log context bilgisini AsyncLocal ile taşır.
 /// </summary>

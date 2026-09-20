@@ -1,5 +1,5 @@
-using Application.DTOs.AiProviderSetting;
-using Application.Services;
+using Ai.Application.DTOs.AiProviderSetting;
+using Ai.Application.Services;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

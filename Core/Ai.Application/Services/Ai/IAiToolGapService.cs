@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.AiToolGap;
+using Ai.Application.DTOs.AiToolGap;
 using Application.DTOs.Common;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// Tool'ların yetersiz kaldığı durumların kaydı (AiToolGaps) ve tür kataloğu (AiToolGapReasons).

@@ -6,14 +6,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
-using Application.DTOs.Nebim;
-using Application.Services.Marketplace;
-using Application.Services.Nebim;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.DTOs.Nebim;
+using Extension.Application.Services.Marketplace;
+using Extension.Application.Services.Nebim;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
-
+namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// <summary>
 /// Nebim Integrator istemcisi. Her post öncesi yeni session açar.
 /// </summary>

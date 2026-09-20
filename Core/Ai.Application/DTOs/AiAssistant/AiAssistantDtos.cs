@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.AiAssistant;
+namespace Ai.Application.DTOs.AiAssistant;
 
 public record AiAssistantResponse(
     Guid Id,

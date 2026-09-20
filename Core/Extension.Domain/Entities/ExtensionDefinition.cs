@@ -1,7 +1,8 @@
 using System.Collections.Generic;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Extension.Domain.Entities
 {
     public class ExtensionDefinition : BaseEntity
     {

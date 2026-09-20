@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Trendyol onaylı ürün stok ve fiyat listeleme parametreleri (Ürün Filtreleme – Onaylı Ürün V2 Stok ve Fiyat).

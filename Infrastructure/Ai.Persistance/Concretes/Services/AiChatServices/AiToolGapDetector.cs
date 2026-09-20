@@ -3,12 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Application.DTOs.Nebim;
-using Application.Services.Nebim;
+using Extension.Application.DTOs.Nebim;
+using Extension.Application.Services.Nebim;
 using Domain.Enums;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Tool'ların kullanıcı talebini karşılayamadığı durumları tespit eder (saf fonksiyon).
 /// Tespit edilen tür AiToolGapService ile kaydedilir; türün kaydedilip kaydedilmeyeceği AiToolGapReasons.IsActive ile yönetilir.

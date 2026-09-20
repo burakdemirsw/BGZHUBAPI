@@ -2,15 +2,14 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
-using Application.Services.Marketplace;
-using Application.Repositories;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
+using Extension.Application.Repositories;
 using Microsoft.Extensions.Logging;
 using SuratCargo;
 using System.Text.Json;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Cargo;
 /// <summary>
 /// Sürat Kargo için GET odaklı okuma operasyonları (SOAP).
 /// </summary>

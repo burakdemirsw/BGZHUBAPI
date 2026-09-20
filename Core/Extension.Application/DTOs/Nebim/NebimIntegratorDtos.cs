@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Application.DTOs.Nebim;
+namespace Extension.Application.DTOs.Nebim;
 
 /// <summary>
 /// Nebim RunProc sorgu parametresi. Name, sorgudaki parametre adıyla birebir aynı olmalıdır.

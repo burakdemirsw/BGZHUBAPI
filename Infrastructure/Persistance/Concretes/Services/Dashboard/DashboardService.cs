@@ -3,9 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Application.DTOs.Dashboard;
-using Application.Repositories;
+using Ai.Application.Repositories;
 using Application.Services;
-using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Persistance.Concretes.Services

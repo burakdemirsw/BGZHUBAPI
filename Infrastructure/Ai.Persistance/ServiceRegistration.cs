@@ -1,0 +1,103 @@
+﻿using System;
+using System.Net.Http;
+using Ai.Application.DTOs.Ai;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
+using Ai.Persistance.Concretes.Repositories;
+using Ai.Persistance.Concretes.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices;
+using Ai.Persistance.Concretes.Services.AiChatServices.Validators;
+using Ai.Persistance.Concretes.Services.Communication;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ai.Persistance
+{
+    public static class ServiceRegistration
+    {
+        /// <summary>
+        /// Sohbet (conversation/message) ve AI (asistan, model, sağlayıcı, chat akışı) repository ve servislerini DI'a kaydeder.
+        /// AIMessageDbContext ve Repository&lt;T&gt; tabanı Persistance katmanından geldiği için
+        /// <c>AddPersistanceServices</c> çağrısından sonra çağrılmalıdır.
+        /// </summary>
+        public static void AddAiServices(this IServiceCollection services, IConfiguration configuration)
+        {
+            // Sohbet ve mesajlar
+            services.AddScoped<IConversationTypeRepository, ConversationTypeRepository>();
+            services.AddScoped<IConversationTypeService, ConversationTypeService>();
+            services.AddScoped<ITagRepository, TagRepository>();
+            services.AddScoped<ITagService, TagService>();
+            services.AddScoped<IConversationTagRepository, ConversationTagRepository>();
+            services.AddScoped<IConversationTagService, ConversationTagService>();
+            services.AddScoped<IConversationNoteRepository, ConversationNoteRepository>();
+            services.AddScoped<IConversationNoteService, ConversationNoteService>();
+            services.AddScoped<IMessageRepository, MessageRepository>();
+            services.AddScoped<IMessageService, MessageService>();
+            services.AddScoped<IConversationRepository, ConversationRepository>();
+            services.AddScoped<IConversationService, ConversationService>();
+            services.AddScoped<IConversationSegmentRepository, ConversationSegmentRepository>();
+            services.AddScoped<IConversationListDescriptionRepository, ConversationListDescriptionRepository>();
+            services.AddScoped<IConversationListRepository, ConversationListRepository>();
+            services.AddScoped<IConversationListService, ConversationListService>();
+
+            // AI asistan, model ve sağlayıcı tanımları
+            services.AddScoped<IAiAssistantRepository, AiAssistantRepository>();
+            services.AddScoped<IAiAssistantService, AiAssistantService>();
+            services.AddScoped<IAiKnowledgeRepository, AiKnowledgeRepository>();
+            services.AddScoped<IAiKnowledgeTypeRepository, AiKnowledgeTypeRepository>();
+            services.AddScoped<IAiMessageRepository, AiMessageRepository>();
+            services.AddScoped<IAiService, AiService>();
+            services.AddScoped<IAiMessageService, AiMessageService>();
+            services.AddScoped<IAiModelRepository, AiModelRepository>();
+            services.AddScoped<IAiModelService, AiModelService>();
+            services.AddScoped<IAiProviderRepository, AiProviderRepository>();
+            services.AddScoped<IAiProviderService, AiProviderService>();
+            services.AddScoped<IAiProviderSettingDefinitionRepository, AiProviderSettingDefinitionRepository>();
+            services.AddScoped<IAiProviderSettingRepository, AiProviderSettingRepository>();
+            services.AddScoped<IAiProviderSettingService, AiProviderSettingService>();
+            services.AddScoped<IAiModelSettingDefinitionRepository, AiModelSettingDefinitionRepository>();
+            services.AddScoped<IAiModelSettingRepository, AiModelSettingRepository>();
+            services.AddScoped<IAiModelSettingService, AiModelSettingService>();
+            services.AddScoped<IAiToolGapReasonRepository, AiToolGapReasonRepository>();
+            services.AddScoped<IAiToolGapRepository, AiToolGapRepository>();
+            services.AddScoped<IAiToolGapService, AiToolGapService>();
+            services.AddScoped<IAiChatService, AiChatService>();
+            services.AddScoped<IOpenAiClientService, OpenAiClientService>();
+            services.AddScoped<INvidiaService, NvidiaService>();
+            services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));
+
+            // AI chat yük yönetimi: eşzamanlılık limiti, konfigürasyon önbelleği ve LLM bağlantı havuzu
+            services.Configure<AiChatProcessingOptions>(configuration.GetSection(AiChatProcessingOptions.SectionName));
+            services.AddSingleton<IAiChatConcurrencyLimiter, AiChatConcurrencyLimiter>();
+            services.AddSingleton<ILlmHttpTransport, LlmHttpTransport>();
+            services.AddScoped<IAiChatContextService, AiChatContextService>();
+            services.AddHttpClient(LlmHttpTransport.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                {
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                    PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+                    EnableMultipleHttp2Connections = true
+                });
+            services.AddScoped<IChatHistoryService, ChatHistoryService>();
+            services.AddScoped<IAiChatValidationService, AiChatValidationService>();
+            services.AddSingleton<IAiChatQueueService, AiChatQueueService>();
+            services.AddHostedService<AiChatBackgroundService>();
+            services.AddScoped<IAiChatValidator, SubscriptionValidator>();
+            services.AddScoped<IAiChatValidator, EscalateToHumanValidator>();
+            services.AddScoped<IAiChatValidator, WorkHoursValidator>();
+
+            // AI istek logları
+            services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
+            services.AddScoped<IAiRequestLogService, AiRequestLogService>();
+            services.AddScoped<IAiRequestLogFineTuneService, AiRequestLogFineTuneService>();
+            services.Configure<AiRequestLogFineTuneOptions>(configuration.GetSection("AiRequestLogFineTune"));
+
+            // Prompt tanımları
+            services.AddScoped<IPromptRepository, PromptRepository>();
+            services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();
+            services.AddScoped<IPromptAiAssistantService, PromptAiAssistantService>();
+            services.AddScoped<IPromptTypeRepository, PromptTypeRepository>();
+            services.AddScoped<IPromptTypeService, PromptTypeService>();
+        }
+    }
+}

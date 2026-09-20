@@ -3,13 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Application.DTOs.Company;
+using Extension.Application.DTOs.Company;
 using Application.Repositories;
-using Application.Services;
-using Domain.Entities;
+using Extension.Application.Repositories;
+using Extension.Application.Services;
+using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
-namespace Persistance.Concretes.Services
+namespace Extension.Persistance.Concretes.Services
 {
     public class CompanyExtensionService : ICompanyExtensionService
     {

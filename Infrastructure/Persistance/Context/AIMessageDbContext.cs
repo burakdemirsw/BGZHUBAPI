@@ -1,5 +1,7 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Domain.Entities;
+using Ai.Domain.Entities;
+using Extension.Domain.Entities;
 
 namespace Persistance.Context
 {
@@ -208,7 +210,7 @@ namespace Persistance.Context
                                             .OnDelete(DeleteBehavior.SetNull);
 
                                         entity.HasOne(c => c.Company)
-                                            .WithMany(co => co.Conversations)
+                                            .WithMany()
                                             .HasForeignKey(c => c.CompanyId)
                                             .OnDelete(DeleteBehavior.Restrict);
 
@@ -321,7 +323,7 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(x => x.Company)
-                    .WithMany(c => c.ConversationTags)
+                    .WithMany()
                     .HasForeignKey(x => x.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -362,7 +364,7 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(x => x.Company)
-                    .WithMany(c => c.ConversationNotes)
+                    .WithMany()
                     .HasForeignKey(x => x.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -463,7 +465,7 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(a => a.Company)
-                    .WithMany(c => c.AiAssistants)
+                    .WithMany()
                     .HasForeignKey(a => a.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -513,7 +515,7 @@ namespace Persistance.Context
                     .HasForeignKey(k => k.AiAssistantId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasOne(k => k.Extension)
+                entity.HasOne<ExtensionDefinition>()
                     .WithMany(e => e.AiKnowledges)
                     .HasForeignKey(k => k.ExtensionId)
                     .OnDelete(DeleteBehavior.Restrict);
@@ -1252,7 +1254,7 @@ namespace Persistance.Context
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
                 entity.HasOne(e => e.Company)
-                    .WithMany(c => c.CompanyExtensions)
+                    .WithMany()
                     .HasForeignKey(e => e.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -1282,7 +1284,7 @@ namespace Persistance.Context
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
                 entity.HasOne(e => e.Company)
-                    .WithMany(c => c.CompanyExtensionSettings)
+                    .WithMany()
                     .HasForeignKey(e => e.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -1317,7 +1319,7 @@ namespace Persistance.Context
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
                 entity.HasOne(e => e.Message)
-                    .WithMany(m => m.MessageExtensions)
+                    .WithMany()
                     .HasForeignKey(e => e.MessageId)
                     .OnDelete(DeleteBehavior.Cascade);
 
@@ -1350,7 +1352,7 @@ namespace Persistance.Context
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
-                entity.HasOne(e => e.ConversationMessageExtension)
+                entity.HasOne<ConversationMessageExtension>()
                     .WithMany(e => e.ToolCalls)
                     .HasForeignKey(e => e.ConversationMessageExtensionId)
                     .OnDelete(DeleteBehavior.Cascade);
@@ -1406,7 +1408,7 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Restrict);
 
                 // Extension tanımı silinse de kayıt denetim izi olarak kalır.
-                entity.HasOne(e => e.Extension)
+                entity.HasOne<ExtensionDefinition>()
                     .WithMany()
                     .HasForeignKey(e => e.ExtensionId)
                     .OnDelete(DeleteBehavior.SetNull);
@@ -1624,12 +1626,12 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasOne(e => e.Segment)
-                    .WithMany(s => s.ConversationSegments)
+                    .WithMany()
                     .HasForeignKey(e => e.SegmentId)
                     .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasOne(e => e.Company)
-                    .WithMany(c => c.ConversationSegments)
+                    .WithMany()
                     .HasForeignKey(e => e.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
@@ -1661,7 +1663,7 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(e => e.Company)
-                    .WithMany(c => c.ConversationListDescriptions)
+                    .WithMany()
                     .HasForeignKey(e => e.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 

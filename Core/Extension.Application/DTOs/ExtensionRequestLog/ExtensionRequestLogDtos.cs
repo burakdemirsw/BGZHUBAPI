@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.ExtensionRequestLog;
+namespace Extension.Application.DTOs.ExtensionRequestLog;
 
 // ══════════════════════════════════════
 //  LOG

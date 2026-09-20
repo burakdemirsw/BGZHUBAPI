@@ -1,20 +1,21 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Application.DTOs.Chat;
+using Ai.Application.DTOs.Chat;
 using Application.DTOs.Common;
 using Application.DTOs.Customer;
-using Application.Repositories;
-using Application.Services;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Persistance.Context;
 
-namespace Persistance.Concretes.Services
+namespace Ai.Persistance.Concretes.Services.Communication
 {
     /// <summary>
     /// Conversation servisi - sadele�tirilmi� iskelet implementasyon.
@@ -396,7 +397,7 @@ namespace Persistance.Concretes.Services
 
             if (isLiked.HasValue && !string.IsNullOrWhiteSpace(reason))
             {
-                var reactionReason = new Domain.Entities.MessageReactionReason
+                var reactionReason = new Ai.Domain.Entities.MessageReactionReason
                 {
                     Id = Guid.NewGuid(),
                     MessageId = messageId,

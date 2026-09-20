@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>Ai.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ai.Domain\Ai.Domain.csproj" />
+    <!-- IRepository<T>, ApiResponse ve ortak DTO'lar mevcut Application katmanindan kullanilir. -->
+    <ProjectReference Include="..\Application\Application.csproj" />
+  </ItemGroup>
+</Project>

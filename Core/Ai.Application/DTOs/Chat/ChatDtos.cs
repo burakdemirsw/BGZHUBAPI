@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Application.Services;
+using Ai.Application.Services;
 using Domain.Enums;
 
-namespace Application.DTOs.Chat;
+namespace Ai.Application.DTOs.Chat;
 
 // ══════════════════════════════════════
 //  SIDEBAR

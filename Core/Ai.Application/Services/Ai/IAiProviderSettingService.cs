@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Application.DTOs.AiProviderSetting;
+using Ai.Application.DTOs.AiProviderSetting;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// Sağlayıcı bazlı ayar tanımları (AiProviderSettingDefinitions) ve değerleri (AiProviderSettings).

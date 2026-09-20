@@ -1,8 +1,8 @@
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.AiRequestLog;
+using Ai.Application.DTOs.AiRequestLog;
 
-namespace Application.Services;
+namespace Ai.Application.Services;
 
 /// <summary>
 /// AiRequestLog kayıtlarından Qwen fine-tune dataseti üretir ve opsiyonel trainer çalıştırır.

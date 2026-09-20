@@ -5,8 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Persistance.Concretes.Services.Extension.Erp.Nebim;
-
+namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// <summary>
 /// Nebim Integrator'ın WCF (DataContractJsonSerializer) çıktısındaki tarih ve saat alanlarını okunur metne çevirir.
 /// Ham hali (<c>"\/Date(ms)\/"</c>, Ticks/TotalDays içeren TimeSpan nesnesi) modele verildiğinde model tarihi uyduruyor,

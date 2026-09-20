@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// AI konuşma geçmişi servisi - mesaj geçmişini yönetir ve OpenAI formatında hazırlar.

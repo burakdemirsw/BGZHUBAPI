@@ -1,10 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Application.Services;
+using Ai.Application.Services;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices.Validators;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 /// <summary>
 /// AI Chat validasyon servisi - Kayıtlı tüm validatörleri sırasıyla çalıştırır.
 /// </summary>

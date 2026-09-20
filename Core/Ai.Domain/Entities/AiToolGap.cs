@@ -1,7 +1,8 @@
 using System;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// AI chat'te tool'ların kullanıcı talebini karşılayamadığı bir durum kaydı (tüm extension'lar için).
@@ -30,6 +31,6 @@ namespace Domain.Entities
         public string? ResolutionNote { get; set; }
 
         public virtual AiToolGapReason AiToolGapReason { get; set; } = null!;
-        public virtual ExtensionDefinition? Extension { get; set; }
+        // ExtensionId FK'si korunur; ExtensionDefinition navigation'i Extension.Domain'de oldugu icin burada tanimlanmaz.
     }
 }

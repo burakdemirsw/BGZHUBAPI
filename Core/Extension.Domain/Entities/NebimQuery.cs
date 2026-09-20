@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities;
+namespace Extension.Domain.Entities;
 
 /// <summary>
 /// Veritabanında tutulan Nebim tool/query tanımı.

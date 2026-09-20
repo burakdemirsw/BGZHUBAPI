@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.Marketplace;
+namespace Ai.Application.DTOs.Ai;
 
 /// <summary>
 /// Hepsiburada, Trendyol, Shopify, Ikas ve Ticimax gibi farklı pazaryeri/website

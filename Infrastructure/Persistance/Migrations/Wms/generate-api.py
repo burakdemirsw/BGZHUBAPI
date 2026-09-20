@@ -1,0 +1,445 @@
+"""Uretilmis WMS entity'lerinden DTO + repository + service + controller + DI kaydi uretir.
+
+Kullanim (proje kokunden):
+  python Infrastructure/Persistance/Migrations/Wms/generate-entities.py
+  python Infrastructure/Persistance/Migrations/Wms/generate-api.py
+
+MANUAL kumesindeki entity'ler atlanir: o tablolar icin el yazimi servis/controller vardir
+(is mantigi eklenmis olanlar). Bir tabloyu ozellestirmek icin adini MANUAL'e ekleyip
+uretilen dosyalarini elle tasiyin.
+"""
+import io
+import os
+import re
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
+ENTITY_DIR = os.path.join(ROOT, 'Core', 'Wms.Domain', 'Entities')
+
+OUT = {
+    'dto': os.path.join(ROOT, 'Core', 'Wms.Application', 'DTOs', 'Generated'),
+    'irepo': os.path.join(ROOT, 'Core', 'Wms.Application', 'Repositories', 'Generated'),
+    'isvc': os.path.join(ROOT, 'Core', 'Wms.Application', 'Services', 'Generated'),
+    'repo': os.path.join(ROOT, 'Infrastructure', 'Wms.Persistance', 'Concretes', 'Repositories', 'Generated'),
+    'svc': os.path.join(ROOT, 'Infrastructure', 'Wms.Persistance', 'Concretes', 'Services', 'Generated'),
+    'ctrl': os.path.join(ROOT, 'Presentation', 'Api', 'Controllers', 'Wms', 'Generated'),
+}
+
+# El yazimi servis/controller'i olanlar; bunlar uretilmez.
+MANUAL = {'WmsWarehouse'}
+
+# Hata mesajlarinda kullanilan Turkce adlar.
+TR = {
+    'WmsBatch': 'Parti', 'WmsBatchDesc': 'Parti açıklaması',
+    'WmsCity': 'İl', 'WmsCityDesc': 'İl açıklaması',
+    'WmsClaim': 'İade', 'WmsClaimLine': 'İade satırı',
+    'WmsColor': 'Renk', 'WmsColorDesc': 'Renk açıklaması',
+    'WmsCountry': 'Ülke', 'WmsCountryDesc': 'Ülke açıklaması',
+    'WmsCurrAccAttributeType': 'Cari öznitelik tipi', 'WmsCurrAccAttributeTypeDesc': 'Cari öznitelik tipi açıklaması',
+    'WmsCurrAccDefault': 'Cari varsayılanı', 'WmsCurrAccDesc': 'Cari açıklaması',
+    'WmsCurrAccType': 'Cari tipi', 'WmsCurrAccTypeDesc': 'Cari tipi açıklaması',
+    'WmsCurrency': 'Döviz', 'WmsCurrencyDesc': 'Döviz açıklaması',
+    'WmsCustomer': 'Müşteri', 'WmsCustomerAddress': 'Müşteri adresi',
+    'WmsCustomerAttribute': 'Müşteri özniteliği', 'WmsCustomerCommunication': 'Müşteri iletişim bilgisi',
+    'WmsCustomerCommunicationType': 'Müşteri iletişim tipi',
+    'WmsDeliveryCompany': 'Kargo firması', 'WmsDeliveryCompanyDesc': 'Kargo firması açıklaması',
+    'WmsDeliveryCompanyMapping': 'Kargo firması eşlemesi',
+    'WmsDistrict': 'İlçe', 'WmsDistrictDesc': 'İlçe açıklaması',
+    'WmsInnerHeader': 'İç sevk belgesi', 'WmsInnerLine': 'İç sevk satırı',
+    'WmsInnerProcess': 'İç sevk işlem türü', 'WmsInnerProcessDesc': 'İç sevk işlem türü açıklaması',
+    'WmsIntegrationInbox': 'Entegrasyon gelen kutusu kaydı',
+    'WmsInvoice': 'Fatura', 'WmsInvoiceLine': 'Fatura satırı',
+    'WmsInvoiceLineCurrency': 'Fatura satırı döviz tutarı', 'WmsInvoicePostalAddress': 'Fatura adresi',
+    'WmsItem': 'Ürün', 'WmsItemAttribute': 'Ürün öznitelik değeri',
+    'WmsItemAttributeAssignment': 'Ürün özniteliği', 'WmsItemAttributeDesc': 'Ürün öznitelik değeri açıklaması',
+    'WmsItemAttributeType': 'Ürün öznitelik tipi', 'WmsItemAttributeTypeDesc': 'Ürün öznitelik tipi açıklaması',
+    'WmsItemBarcode': 'Ürün barkodu', 'WmsItemBarcodeType': 'Barkod tipi',
+    'WmsItemBasePrice': 'Ürün fiyatı', 'WmsItemBasePriceDesc': 'Fiyat listesi',
+    'WmsItemBasePriceDescription': 'Fiyat listesi açıklaması',
+    'WmsItemDescription': 'Ürün açıklaması', 'WmsItemDim1': 'Beden', 'WmsItemDim1Desc': 'Beden açıklaması',
+    'WmsItemNote': 'Ürün notu', 'WmsItemTestType': 'Ürün test tipi', 'WmsItemTestTypeDesc': 'Ürün test tipi açıklaması',
+    'WmsItemType': 'Ürün tipi', 'WmsItemVariant': 'Ürün varyantı',
+    'WmsLabel': 'Etiket', 'WmsLabelLine': 'Etiket satırı',
+    'WmsOffice': 'Ofis', 'WmsOfficePostalAddress': 'Ofis adresi',
+    'WmsOrder': 'Sipariş', 'WmsOrderCargo': 'Sipariş kargo bilgisi', 'WmsOrderLine': 'Sipariş satırı',
+    'WmsOrderLineCurrency': 'Sipariş satırı döviz tutarı', 'WmsOrderPostalAddress': 'Sipariş adresi',
+    'WmsOrderStatusMapping': 'Sipariş durumu eşlemesi',
+    'WmsPaymentMethod': 'Ödeme yöntemi', 'WmsPaymentMethodDesc': 'Ödeme yöntemi açıklaması',
+    'WmsPaymentMethodMapping': 'Ödeme yöntemi eşlemesi',
+    'WmsPicking': 'Toplama emri', 'WmsPickingBasket': 'Toplama sepeti', 'WmsPickingHeader': 'Raf hareketi',
+    'WmsPickingLine': 'Toplama emri satırı', 'WmsPickingType': 'Toplama emri tipi',
+    'WmsPivotingShelf': 'Devreden raf', 'WmsShelf': 'Raf',
+    'WmsShelfCount': 'Raf sayımı', 'WmsShelfCountLine': 'Raf sayımı satırı', 'WmsShelfCountType': 'Raf sayımı tipi',
+    'WmsShelfStock': 'Raf stoğu',
+    'WmsShipmentMethod': 'Sevkiyat yöntemi', 'WmsShipmentMethodDesc': 'Sevkiyat yöntemi açıklaması',
+    'WmsState': 'Bölge', 'WmsStateDesc': 'Bölge açıklaması',
+    'WmsStock': 'Stok hareketi', 'WmsSyncState': 'Senkronizasyon durumu',
+    'WmsWarehouse': 'Depo', 'WmsWarehousePostalAddress': 'Depo adresi', 'WmsWarehouseType': 'Depo tipi',
+}
+
+HEADER = ('// <auto-generated>\r\n'
+          '// Bu dosya Migrations/Wms/generate-api.py tarafindan uretilmistir.\r\n'
+          '// Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.\r\n'
+          '// </auto-generated>\r\n')
+
+
+def kebab(name):
+    return re.sub(r'(?<!^)(?=[A-Z0-9])', '-', name).lower().replace('--', '-')
+
+
+def write(path, text):
+    io.open(path, 'w', encoding='utf-8', newline='\r\n').write(text.replace('\r\n', '\n'))
+
+
+# ── entity'leri oku ─────────────────────────────────────────────────────────
+entities = []
+for fname in sorted(os.listdir(ENTITY_DIR)):
+    if not fname.endswith('.cs'):
+        continue
+    src = io.open(os.path.join(ENTITY_DIR, fname), encoding='utf-8').read()
+    cls = re.search(r'public class (\w+) : WmsBaseEntity', src)
+    if not cls:
+        continue
+    cls = cls.group(1)
+    table = re.search(r'<summary>dbo\.(\w+)</summary>', src).group(1)
+    props = [{'type': t, 'name': n}
+             for t, n in re.findall(r'public ([\w?\[\]]+) (\w+) \{ get; set; \}', src)]
+    entities.append({'cls': cls, 'table': table, 'props': props,
+                     'tr': TR.get(cls, cls),
+                     'short': cls[3:] if cls.startswith('Wms') else cls,
+                     # Rota tablo adindan turetilir: WmsOrderLines -> order-lines (tekil sinif adi degil,
+                     # boylece belge tablolari cogul kalir ve el yazimi controller'larla tutarli olur).
+                     'route': kebab(table[3:] if table.startswith('Wms') else table)})
+
+for d in OUT.values():
+    os.makedirs(d, exist_ok=True)
+    for f in os.listdir(d):
+        if f.endswith('.cs'):
+            os.remove(os.path.join(d, f))
+
+errors, registrations = [], []
+generated = 0
+
+for e in entities:
+    cls, short, tr = e['cls'], e['short'], e['tr']
+    errors.append('        /// <summary>%s bulunamadı.</summary>\r\n'
+                  '        public static AppException %sNotFound => new("WMS_%s_001", "%s bulunamadı.", (int)HttpStatusCode.NotFound);'
+                  % (tr, cls, short.upper(), tr))
+
+    if cls in MANUAL:
+        continue
+    generated += 1
+
+    has_company = any(p['name'] == 'CompanyId' for p in e['props'])
+    # Hesaplanan ve satir surumu kolonlari yazilamaz.
+    writable = [p for p in e['props'] if p['name'] not in ('FirstLastName', 'RowVersion')]
+    updatable = [p for p in writable if p['name'] != 'CompanyId']
+
+    def params(props, indent='        '):
+        return ',\r\n'.join('%s%s %s' % (indent, p['type'], p['name']) for p in props)
+
+    # ── DTO ────────────────────────────────────────────────────────────────
+    resp_props = [{'type': 'Guid', 'name': 'Id'}] + e['props'] + [
+        {'type': 'Guid?', 'name': 'CreatedUserId'}, {'type': 'DateTime', 'name': 'CreatedDate'},
+        {'type': 'Guid?', 'name': 'LastUpdatedUserId'}, {'type': 'DateTime', 'name': 'UpdatedDate'}]
+    write(os.path.join(OUT['dto'], short + 'Dtos.cs'), HEADER + """using System;
+
+namespace Wms.Application.DTOs.Generated
+{
+    /// <summary>%s (dbo.%s) yanıt modeli.</summary>
+    public record %sResponse(
+%s);
+
+    public record Create%sRequest(
+%s);
+
+    public record Update%sRequest(
+%s);
+}
+""" % (tr, e['table'], short, params(resp_props), short, params(writable), short, params(updatable)))
+
+    # ── repository ─────────────────────────────────────────────────────────
+    write(os.path.join(OUT['irepo'], 'I%sRepository.cs' % short), HEADER + """using Application.Repositories;
+using Wms.Domain.Entities;
+
+namespace Wms.Application.Repositories.Generated
+{
+    public interface I%sRepository : IRepository<%s>
+    {
+    }
+}
+""" % (short, cls))
+
+    write(os.path.join(OUT['repo'], '%sRepository.cs' % short), HEADER + """using Wms.Application.Repositories.Generated;
+using Wms.Domain.Entities;
+using Wms.Persistance.Context;
+
+namespace Wms.Persistance.Concretes.Repositories.Generated
+{
+    public class %sRepository : WmsRepository<%s>, I%sRepository
+    {
+        public %sRepository(WmsDbContext context) : base(context)
+        {
+        }
+    }
+}
+""" % (short, cls, short, short))
+
+    # ── service arayuzu ────────────────────────────────────────────────────
+    list_sig = ('Task<List<%sResponse>> GetByCompanyIdAsync(Guid companyId);' % short) if has_company \
+        else ('Task<List<%sResponse>> GetAllAsync();' % short)
+    write(os.path.join(OUT['isvc'], 'I%sService.cs' % short), HEADER + """using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Wms.Application.DTOs.Generated;
+
+namespace Wms.Application.Services.Generated
+{
+    /// <summary>%s (dbo.%s) CRUD sözleşmesi.</summary>
+    public interface I%sService
+    {
+        %s
+        Task<%sResponse> GetByIdAsync(Guid id);
+        Task<%sResponse> CreateAsync(Create%sRequest request, Guid? userId);
+        Task UpdateAsync(Guid id, Update%sRequest request, Guid? userId);
+        Task DeleteAsync(Guid id);
+    }
+}
+""" % (tr, e['table'], short, list_sig, short, short, short, short))
+
+    # ── service ────────────────────────────────────────────────────────────
+    if has_company:
+        list_impl = """        public async Task<List<%sResponse>> GetByCompanyIdAsync(Guid companyId)
+        {
+            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
+            return entities.Select(MapToResponse).ToList();
+        }""" % short
+    else:
+        list_impl = """        public async Task<List<%sResponse>> GetAllAsync()
+        {
+            var entities = await _repository.GetAll(tracking: false).ToListAsync();
+            return entities.Select(MapToResponse).ToList();
+        }""" % short
+
+    assigns_create = '\r\n'.join('                %s = request.%s,' % (p['name'], p['name']) for p in writable)
+    assigns_update = '\r\n'.join('            entity.%s = request.%s;' % (p['name'], p['name']) for p in updatable)
+    map_args = ',\r\n'.join(['                entity.Id'] +
+                            ['                entity.%s' % p['name'] for p in e['props']] +
+                            ['                entity.CreatedUserId', '                entity.CreatedDate',
+                             '                entity.LastUpdatedUserId', '                entity.UpdatedDate'])
+
+    write(os.path.join(OUT['svc'], '%sService.cs' % short), HEADER + """using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Generated;
+using Wms.Application.Repositories.Generated;
+using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
+using Wms.Domain.Exceptions;
+
+namespace Wms.Persistance.Concretes.Services.Generated
+{
+    /// <summary>%s (dbo.%s) temel CRUD işlemleri.</summary>
+    public class %sService : I%sService
+    {
+        private readonly I%sRepository _repository;
+
+        public %sService(I%sRepository repository)
+        {
+            _repository = repository;
+        }
+
+%s
+
+        public async Task<%sResponse> GetByIdAsync(Guid id)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw WmsErrors.%sNotFound;
+
+            return MapToResponse(entity);
+        }
+
+        public async Task<%sResponse> CreateAsync(Create%sRequest request, Guid? userId)
+        {
+            var now = DateTime.UtcNow;
+            var entity = new %s
+            {
+                Id = Guid.NewGuid(),
+%s
+                CreatedUserId = userId,
+                LastUpdatedUserId = userId,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+
+            await _repository.AddAsync(entity);
+            await _repository.SaveChangesAsync();
+
+            return MapToResponse(entity);
+        }
+
+        public async Task UpdateAsync(Guid id, Update%sRequest request, Guid? userId)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw WmsErrors.%sNotFound;
+
+%s
+            entity.LastUpdatedUserId = userId;
+            entity.UpdatedDate = DateTime.UtcNow;
+
+            _repository.Update(entity);
+            await _repository.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(Guid id)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw WmsErrors.%sNotFound;
+
+            _repository.Remove(entity);
+            await _repository.SaveChangesAsync();
+        }
+
+        private static %sResponse MapToResponse(%s entity) =>
+            new(
+%s);
+    }
+}
+""" % (tr, e['table'], short, short, short, short, short, list_impl, short, cls, short, short, cls,
+       assigns_create, short, cls, assigns_update, cls, short, cls, map_args))
+
+    # ── controller ─────────────────────────────────────────────────────────
+    if has_company:
+        list_action = """    /// <summary>
+    /// Şirketin %s kayıtlarını getirir.
+    /// </summary>
+    [HttpGet("by-company/{companyId:guid}")]
+    public async Task<ActionResult<ApiResponse<List<%sResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    {
+        var data = await _service.GetByCompanyIdAsync(companyId);
+        return Ok(ApiResponse<List<%sResponse>>.Success(data, data.Count));
+    }""" % (tr.lower(), short, short)
+    else:
+        list_action = """    /// <summary>
+    /// Tüm %s kayıtlarını getirir.
+    /// </summary>
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<List<%sResponse>>>> GetAllAsync()
+    {
+        var data = await _service.GetAllAsync();
+        return Ok(ApiResponse<List<%sResponse>>.Success(data, data.Count));
+    }""" % (tr.lower(), short, short)
+
+    write(os.path.join(OUT['ctrl'], '%sController.cs' % short), HEADER + """using Api.Common.Models;
+using Microsoft.AspNetCore.Mvc;
+using Wms.Application.DTOs.Generated;
+using Wms.Application.Services.Generated;
+
+namespace Api.Controllers.Wms.Generated;
+
+/// <summary>%s (dbo.%s).</summary>
+[Route("api/wms/%s")]
+public class %sController : WmsControllerBase
+{
+    private readonly I%sService _service;
+
+    public %sController(I%sService service)
+    {
+        _service = service;
+    }
+
+%s
+
+    /// <summary>
+    /// Id'ye göre kayıt getirir.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ApiResponse<%sResponse>>> GetByIdAsync(Guid id)
+    {
+        var data = await _service.GetByIdAsync(id);
+        return Ok(ApiResponse<%sResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Yeni kayıt oluşturur.
+    /// </summary>
+    [HttpPost]
+    public async Task<ActionResult<ApiResponse<%sResponse>>> CreateAsync([FromBody] Create%sRequest request)
+    {
+        var data = await _service.CreateAsync(request, CurrentUserId);
+        var response = ApiResponse<%sResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
+    }
+
+    /// <summary>
+    /// Mevcut kaydı günceller.
+    /// </summary>
+    [HttpPost("update/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] Update%sRequest request)
+    {
+        await _service.UpdateAsync(id, request, CurrentUserId);
+        return Ok(ApiResponse<object>.NoContent("%s başarıyla güncellendi."));
+    }
+
+    /// <summary>
+    /// Kaydı siler.
+    /// </summary>
+    [HttpPost("delete/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
+    {
+        await _service.DeleteAsync(id);
+        return Ok(ApiResponse<object>.NoContent("%s başarıyla silindi."));
+    }
+}
+""" % (tr, e['table'], e['route'], short, short, short, short, list_action,
+       short, short, short, short, short, short, tr, tr))
+
+    registrations.append('            services.AddScoped<I%sRepository, %sRepository>();\r\n'
+                         '            services.AddScoped<I%sService, %sService>();'
+                         % (short, short, short, short))
+
+# ── hata katalogu ───────────────────────────────────────────────────────────
+write(os.path.join(ROOT, 'Core', 'Wms.Domain', 'Exceptions', 'WmsErrors.Generated.cs'),
+      HEADER + """using System.Net;
+using Domain.Exceptions;
+
+namespace Wms.Domain.Exceptions
+{
+    /// <summary>Her WMS tablosu için "bulunamadı" hatası.</summary>
+    public static partial class WmsErrors
+    {
+%s
+    }
+}
+""" % ('\r\n\r\n'.join(errors)))
+
+# ── DI kaydi ────────────────────────────────────────────────────────────────
+write(os.path.join(ROOT, 'Infrastructure', 'Wms.Persistance', 'WmsServiceRegistration.Generated.cs'),
+      HEADER + """using Microsoft.Extensions.DependencyInjection;
+using Wms.Application.Repositories.Generated;
+using Wms.Application.Services.Generated;
+using Wms.Persistance.Concretes.Repositories.Generated;
+using Wms.Persistance.Concretes.Services.Generated;
+
+namespace Wms.Persistance
+{
+    public static partial class WmsServiceRegistration
+    {
+        /// <summary>Üretilmiş repository + service çiftlerini kaydeder.</summary>
+        private static void AddWmsGeneratedServices(IServiceCollection services)
+        {
+%s
+        }
+    }
+}
+""" % ('\r\n'.join(registrations)))
+
+print('%d entity islendi, %d tanesi icin CRUD uretildi (MANUAL: %s)'
+      % (len(entities), generated, ', '.join(sorted(MANUAL))))
+missing = [e['cls'] for e in entities if e['cls'] not in TR]
+if missing:
+    print('Turkce adi olmayanlar (sinif adi kullanildi): %s' % ', '.join(missing))

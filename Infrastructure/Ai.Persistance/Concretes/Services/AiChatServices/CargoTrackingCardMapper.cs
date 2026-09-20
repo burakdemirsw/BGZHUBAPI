@@ -4,10 +4,10 @@ using System.Globalization;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
-using Application.DTOs.Marketplace;
+using Ai.Application.DTOs.Ai;
+using Extension.Application.DTOs.Marketplace;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// MNG, Hepsijet, Yurtiçi, Aras ve Sürat kargo servislerinin kendine özgü takip cevaplarını
 /// <see cref="CargoTrackingCard"/> ortak modeline dönüştürür. Böylece hangi kargo firmasından

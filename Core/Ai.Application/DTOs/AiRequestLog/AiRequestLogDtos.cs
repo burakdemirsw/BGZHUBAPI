@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.AiRequestLog;
+namespace Ai.Application.DTOs.AiRequestLog;
 
 /// <summary>
 /// AI istek logu yanıt modeli.

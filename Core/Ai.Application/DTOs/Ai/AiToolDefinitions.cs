@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Application.Services;
+using Ai.Application.Services;
 
-namespace Application.DTOs.Ai;
+namespace Ai.Application.DTOs.Ai;
 
 /// <summary>
 /// AI Chat tool tanımları ve sabit isimleri. OpenAI function calling şemasını içerir.

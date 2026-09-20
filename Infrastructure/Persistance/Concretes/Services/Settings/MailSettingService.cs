@@ -10,6 +10,7 @@ using Application.Repositories;
 using Application.Services;
 using Application.Services.Settings;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
 

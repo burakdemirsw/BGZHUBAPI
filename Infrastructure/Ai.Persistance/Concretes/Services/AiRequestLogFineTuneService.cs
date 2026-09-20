@@ -1,3 +1,4 @@
+﻿using Ai.Application.DTOs.Ai;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -7,17 +8,16 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.AiRequestLog;
+using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
-using Application.Repositories;
-using Application.Services;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Persistance.Concretes.Services.Ai;
-
+namespace Ai.Persistance.Concretes.Services;
 /// <summary>
 /// AiRequestLog kayıtlarını Qwen için JSONL eğitim datasına dönüştürür.
 /// </summary>

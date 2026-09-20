@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Domain.Entities;
+using Ai.Domain.Entities;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Sistem yönergelerini (prompt + dinamik guidance) üretir.
 /// </summary>

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.Prompt;
+using Ai.Application.DTOs.Prompt;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     public interface IPromptService
     {

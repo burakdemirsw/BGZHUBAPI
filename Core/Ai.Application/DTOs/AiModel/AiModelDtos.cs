@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.AiModel;
+namespace Ai.Application.DTOs.AiModel;
 
 public record AiModelResponse(
     Guid Id,

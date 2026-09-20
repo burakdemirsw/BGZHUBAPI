@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.AiModel;
-using Application.Repositories;
-using Application.Services;
-using Domain.Entities;
+using Ai.Application.DTOs.AiModel;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
-namespace Persistance.Concretes.Services
+namespace Ai.Persistance.Concretes.Services
 {
     public class AiModelService : IAiModelService
     {

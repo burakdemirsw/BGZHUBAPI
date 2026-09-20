@@ -4,14 +4,14 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.ExtensionRequestLog;
-using Application.Repositories;
-using Application.Services;
-using Domain.Entities;
+using Extension.Application.DTOs.ExtensionRequestLog;
+using Extension.Application.Repositories;
+using Extension.Application.Services;
+using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
-namespace Persistance.Concretes.Services
+namespace Extension.Persistance.Concretes.Services
 {
     /// <summary>
     /// Extension dış API çağrı logları. Liste ve rapor sorguları büyük request/response JSON kolonlarını okumaz;

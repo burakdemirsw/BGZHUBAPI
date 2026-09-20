@@ -6,15 +6,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.InvoiceIntegrator;
-using Application.DTOs.Marketplace;
-using Application.Services;
-using Application.Services.InvoiceIntegrator;
-using Application.Services.Marketplace;
-using Persistance.Concretes.Services.Extension.InvoiceIntegrator;
+using Extension.Application.DTOs.InvoiceIntegrator;
+using Extension.Application.DTOs.Marketplace;
+using Ai.Application.Services;
+using Extension.Application.Services.InvoiceIntegrator;
+using Extension.Application.Services.Marketplace;
+using Extension.Persistance.Concretes.Services.InvoiceIntegrator;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Nebim dışı pazaryeri function tool yönlendiricisi.
 /// </summary>

@@ -1,11 +1,10 @@
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Application.Repositories;
-using Application.Services;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices.Validators;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 /// <summary>
 /// Konuşma insana devredilmişse AI yanıt üretmesini engeller.
 /// </summary>

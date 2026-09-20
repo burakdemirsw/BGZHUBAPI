@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.ConversationNote;
+namespace Ai.Application.DTOs.ConversationNote;
 
 public record ConversationNoteResponse(
     Guid Id,

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.InvoiceIntegrator;
+namespace Extension.Application.DTOs.InvoiceIntegrator;
 
 // Trendyol E-Faturam fatura oluşturma istek modelleri (createEArchive / createOutgoingEInvoice).
 // Alan adları API ile birebir aynıdır; servis camelCase serileştirir ve null alanları göndermez.

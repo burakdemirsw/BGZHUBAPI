@@ -3,11 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Application.DTOs.Nebim;
+using Extension.Application.DTOs.Nebim;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Modelin ürettiği tool argümanlarındaki "CALLBACK_PARAM_{ad}" yer tutucularını
 /// önceki tool çıktılarından gelen gerçek değerlerle değiştirir.

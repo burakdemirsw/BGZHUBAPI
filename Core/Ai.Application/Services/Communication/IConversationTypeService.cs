@@ -1,9 +1,9 @@
 using System;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.ConversationType;
+using Ai.Application.DTOs.ConversationType;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     public interface IConversationTypeService
     {

@@ -1,8 +1,9 @@
-using Application.DTOs.Message;
+using Ai.Application.DTOs.Message;
 using Application.DTOs.Common;
 using Api.Common.Models;
-using Application.Repositories;
+using Ai.Application.Repositories;
 using Application.Services;
+using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

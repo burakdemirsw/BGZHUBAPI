@@ -1,7 +1,9 @@
 using System;
+using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Extension.Domain.Entities
 {
     /// <summary>
     /// Extension (pazaryeri, website, kargo) tool isteklerinin log kaydı.

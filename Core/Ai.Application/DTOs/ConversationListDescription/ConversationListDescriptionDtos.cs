@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.ConversationListDescription
+namespace Ai.Application.DTOs.ConversationListDescription
 {
     public record ConversationListDescriptionResponse(
         Guid Id,

@@ -1,6 +1,7 @@
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     public class AiKnowledgeType : BaseEntity
     {

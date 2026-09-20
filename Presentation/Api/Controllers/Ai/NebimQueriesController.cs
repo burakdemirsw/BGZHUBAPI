@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Api.Common.Models;
 using Application.DTOs.Common;
-using Application.DTOs.Nebim;
-using Application.Services.Nebim;
+using Extension.Application.DTOs.Nebim;
+using Extension.Application.Services.Nebim;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

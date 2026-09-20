@@ -1,18 +1,19 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.AiToolGap;
+using Ai.Application.DTOs.AiToolGap;
 using Application.DTOs.Common;
-using Application.Repositories;
-using Application.Services;
-using Domain.Entities;
+using Ai.Application.Repositories;
+using Extension.Application.Repositories;
+using Ai.Application.Services;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services
+namespace Ai.Persistance.Concretes.Services
 {
     /// <summary>
     /// Tool yetersizlik kayıtları (AiToolGaps) ve tür kataloğu (AiToolGapReasons).
@@ -28,17 +29,20 @@ namespace Persistance.Concretes.Services
 
         private readonly IAiToolGapRepository _gapRepository;
         private readonly IAiToolGapReasonRepository _reasonRepository;
+        private readonly IExtensionDefinitionRepository _extensionRepository;
         private readonly IAiChatContextService _contextService;
         private readonly ILogger<AiToolGapService> _logger;
 
         public AiToolGapService(
             IAiToolGapRepository gapRepository,
             IAiToolGapReasonRepository reasonRepository,
+            IExtensionDefinitionRepository extensionRepository,
             IAiChatContextService contextService,
             ILogger<AiToolGapService> logger)
         {
             _gapRepository = gapRepository;
             _reasonRepository = reasonRepository;
+            _extensionRepository = extensionRepository;
             _contextService = contextService;
             _logger = logger;
         }
@@ -140,13 +144,14 @@ namespace Persistance.Concretes.Services
 
             var gaps = await query
                 .Include(g => g.AiToolGapReason)
-                .Include(g => g.Extension)
                 .OrderByDescending(g => g.CreatedDate)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
 
-            return PagedResult<AiToolGapResponse>.Create(gaps.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
+            var extensionCodes = await ResolveExtensionCodesAsync(gaps);
+
+            return PagedResult<AiToolGapResponse>.Create(gaps.Select(g => MapToResponse(g, extensionCodes)).ToList(), pageNumber, pageSize, totalCount);
         }
 
         /// <inheritdoc />
@@ -155,11 +160,10 @@ namespace Persistance.Concretes.Services
             var gap = await _gapRepository
                 .GetWhere(g => g.Id == id, tracking: false)
                 .Include(g => g.AiToolGapReason)
-                .Include(g => g.Extension)
                 .FirstOrDefaultAsync()
                 ?? throw AppErrors.AiToolGapNotFound;
 
-            return MapToResponse(gap);
+            return MapToResponse(gap, await ResolveExtensionCodesAsync([gap]));
         }
 
         /// <inheritdoc />
@@ -231,7 +235,22 @@ namespace Persistance.Concretes.Services
         private static string? Truncate(string? value, int maxLength)
             => value is { Length: > 0 } && value.Length > maxLength ? value[..maxLength] : value;
 
-        private static AiToolGapResponse MapToResponse(AiToolGap gap)
+        /// <summary>
+        /// Extension kodlari Extension.Domain katmaninda yasadigi icin AiToolGap uzerinde navigation yoktur;
+        /// kodlar ExtensionId uzerinden tek sorguda cozulur.
+        /// </summary>
+        private async Task<Dictionary<Guid, string>> ResolveExtensionCodesAsync(IReadOnlyCollection<AiToolGap> gaps)
+        {
+            var extensionIds = gaps.Where(g => g.ExtensionId.HasValue).Select(g => g.ExtensionId!.Value).Distinct().ToList();
+            if (extensionIds.Count == 0)
+                return [];
+
+            return await _extensionRepository
+                .GetWhere(e => extensionIds.Contains(e.Id), tracking: false)
+                .ToDictionaryAsync(e => e.Id, e => e.Code);
+        }
+
+        private static AiToolGapResponse MapToResponse(AiToolGap gap, IReadOnlyDictionary<Guid, string> extensionCodes)
         {
             return new AiToolGapResponse(
                 gap.Id,
@@ -240,7 +259,7 @@ namespace Persistance.Concretes.Services
                 gap.AiToolGapReason.Name,
                 gap.CompanyId,
                 gap.ExtensionId,
-                gap.Extension?.Code,
+                gap.ExtensionId is { } extensionId && extensionCodes.TryGetValue(extensionId, out var extensionCode) ? extensionCode : null,
                 gap.ConversationId,
                 gap.UserMessageId,
                 gap.UserId,

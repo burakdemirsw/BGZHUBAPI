@@ -47,6 +47,12 @@ services.AddScoped<IXxxRepository, XxxRepository>();
 services.AddScoped<IXxxService, XxxService>();
 ```
 
+Extension (pazaryeri, website, kargo, ERP, e-fatura) kayitlari ayri merkezdedir:
+```csharp
+// Extension.Persistance/ServiceRegistration.cs
+services.AddExtensionServices();   // Program.cs'de AddPersistanceServices()'ten sonra cagrilir
+```
+
 Api katmanındaki servisler `Program.cs` içinde kayıt edilir:
 ```csharp
 // Program.cs
@@ -63,7 +69,7 @@ services.AddScoped<IAuthService, AuthService>();
 |-------|----------|
 | Interface-first | Somut sınıf asla doğrudan inject edilmez |
 | Constructor injection | Property injection kullanılmaz |
-| Composition root | DI kaydı sadece `ServiceRegistration.cs` ve `Program.cs`'de |
+| Composition root | DI kaydı sadece `ServiceRegistration.cs` (Persistance + Extension.Persistance) ve `Program.cs`'de |
 | Sıralama | Repository → Service şeklinde çiftler halinde kayıt |
 | Birleşik servisler | Birden fazla repository tek service'e inject edilebilir (AppService, AddressService) |
 
@@ -97,12 +103,19 @@ Controller'a **asla** repository inject edilmez. Daima service üzerinden geçil
 
 | Katman | Bağımlı Olduğu | Asla Bağımlı Olmayacağı |
 |--------|-----------------|------------------------|
-| **Domain** | Hiçbir şey | Application, Persistance, Api |
-| **Application** | Domain | Persistance, Api |
-| **Persistance** | Application, Domain | Api |
-| **Api** | Application, Domain, Persistance* | — |
+| **Domain** | Hiçbir şey | Application, Persistance, Api, Extension.* |
+| **Application** | Domain | Persistance, Api, Extension.* |
+| **Persistance** | Application, Domain, Extension.Application, Extension.Domain | Api, Extension.Persistance |
+| **Extension.Domain** | Domain | Application, Persistance, Api |
+| **Extension.Application** | Extension.Domain, Application, Domain | Persistance, Extension.Persistance, Api |
+| **Extension.Persistance** | Extension.Application, Extension.Domain, Persistance, Application, Domain | Api |
+| **Api** | Application, Domain, Persistance*, Extension.Persistance* | — |
 
-> *Api → Persistance referansı sadece `AddPersistanceServices()` DI çağrısı içindir.
+> *Api → Persistance / Extension.Persistance referansı sadece `AddPersistanceServices()` ve
+> `AddExtensionServices()` DI çağrıları içindir.
+> Persistance → Extension.Application/Extension.Domain referansı, extension tablolarının tek
+> `AIMessageDbContext` içinde map'lenmesi ve AI chat'in extension sözleşmelerini kullanması içindir;
+> ters yönde (Extension.Persistance → Persistance) referans **döngü olmadığından** serbesttir.
 
 ### Katman Sorumlulukları
 
@@ -310,6 +323,31 @@ public class XxxsController : ControllerBase
 | `ApiResponse<T>` ile sar | DTO↔Entity mapping |
 | `CreatedAtAction("GetById", ...)` | Null check / iş mantığı |
 | XML summary her metoda | Repository inject etme |
+
+### 5.5 Extension Katmanları (Extension.Domain / Extension.Application / Extension.Persistance)
+
+**Amacı**: Pazaryeri, website, kargo, ERP (Nebim) ve e-fatura entegrasyonları çekirdek katmanlardan
+ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Application/Persistance'a dokunmaz.
+
+| Proje | Konum | İçeriği |
+|-------|-------|---------|
+| `Extension.Domain` | `Core/Extension.Domain/` | `ExtensionDefinition`, `ExtensionSettingDefinition`, `ExtensionFunctionTool`, `CompanyExtension`, `CompanyExtensionSetting`, `ConversationMessageExtension`, `ExtensionRequestLog`, `NebimQuery*` entity'leri |
+| `Extension.Application` | `Core/Extension.Application/` | `IXxxService` / `IXxxRepository` sözleşmeleri ve DTO'lar: `DTOs/{Marketplace,InvoiceIntegrator,Nebim,ExtensionRequestLog,Company}`, `Services/{Marketplace,InvoiceIntegrator,Nebim}`, `Repositories/{Extension,Nebim}` |
+| `Extension.Persistance` | `Infrastructure/Extension.Persistance/` | `Concretes/Repositories/`, `Concretes/Services/{Marketplace,Website,Cargo,Erp/Nebim,InvoiceIntegrator}`, `ServiceRegistration.cs` (`AddExtensionServices`) |
+
+**Kuralları:**
+- `Extension.Domain` yalnızca `Domain`'e bağımlıdır (`BaseEntity` + `Company`/`User`/`Conversation` navigation'ları).
+  Ters yön **yasak**: `Domain` entity'leri extension tiplerine navigation tutmaz, yalnızca FK (`ExtensionId`) taşır
+  (`AiKnowledge`, `AiToolGap`, `ConversationToolCall`, `Company`, `Message`). İlişki `OnModelCreating` içinde
+  `HasOne<ExtensionDefinition>()` / `WithMany()` ile kurulur.
+- Extension tabloları **aynı veritabanında** ve **tek `AIMessageDbContext`** içinde map'lenir; ayrı DbContext yoktur.
+  Bu yüzden `Persistance` → `Extension.Domain` + `Extension.Application` referansı verir.
+- `Extension.Persistance` repository implementasyonları `Persistance`'taki `Repository<T>` ve `AIMessageDbContext`'i kullanır.
+- AI chat (`Persistance`) extension'lara **yalnızca `Extension.Application` interface'leri üzerinden** erişir
+  (`IMarketplaceToolRouter`, `INebimToolRouter`, `IExtensionRequestLogService` …); somut sınıf kullanımı **yasak**.
+- Extension cevaplarını AI chat kartına çeviren `MarketplaceOrderCardMapper` / `CargoTrackingCardMapper`
+  `Persistance/Concretes/Services/Ai/AiChatServices/` altındadır (kart DTO'ları `Application.DTOs.Ai`),
+  çünkü bunları çağıran `AiChatRenderPayloadBuilder` çekirdek AI chat akışındadır.
 
 ---
 
@@ -526,8 +564,8 @@ Doğru yaklaşım: ...
 
 ## 12. Pazaryeri / E-Ticaret Entegrasyon Referansları
 
-Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core/Application/Services/Marketplace/`, implementasyonlar
-`Infrastructure/Persistance/Concretes/Services/Extension/{Marketplace|Website}/` altındadır. HTTP giriş noktası
+Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core/Extension.Application/Services/Marketplace/`, implementasyonlar
+`Infrastructure/Extension.Persistance/Concretes/Services/{Marketplace|Website|Cargo}/` altındadır. HTTP giriş noktası
 `ExtensionController` (`api/extension/{provider}/...`), AI tool giriş noktası `MarketplaceToolRouter`'dır.
 
 | Sağlayıcı | Dokümantasyon | Interface → Implementasyon | Provider kodu | Sipariş listeleme metodu |
@@ -538,7 +576,7 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 | Boyner | https://merchant.boyner.com.tr/api-documentation | `IBoynerService` → `Marketplace/BoynerService.cs` | `boyner` | `GetOrdersAsync(BoynerOrderQuery)` → `BoynerOrderResponse` |
 | Beymen | https://partner-docs.beymen.com/ (soru-cevap: https://partner-docs.beymen.com/#soru-cevap-entegrasyonu) | `IBeymenService` → `Marketplace/BeymenService.cs` | `beymen` | `GetOrdersAsync(BeymenOrderQuery)` → `BeymenOrderResponse` |
 | Hepsiburada | https://developers.hepsiburada.com/tr/companies/hepsiburada?category=baslangic&product=baslangic&version=v1.0&guide=getting-started&view=guide — sipariş listeleme referansı: https://developers.hepsiburada.com/tr/hepsiburada/reference/get_orders-merchantid-merchantid — Satıcıya Sor: https://developers.hepsiburada.com/tr/companies/hepsiburada?category=saticiya-sor-entegrasyonu&product=saticiya-sor-entegrasyonu&version=v1.0&op=Soru+Listesi&view=endpoint | `IHepsiburadaService` → `Marketplace/HepsiburadaService.cs` | `hepsiburada` | `GetOrderListAsync(HepsiburadaOrderListQuery)` → `HepsiburadaOrderPageResponse` |
-| Trendyol E-Faturam (InvoiceIntegrator) | https://developers.trendyolefaturam.com/OpenApi/trendyol-e-faturam-entegrasyon-dokumani (bireysel API kullanıcısı; Docusaurus SPA — şema sayfanın JS chunk'larında gömülü) | `ITrendyolEFaturamService` (`Core/Application/Services/InvoiceIntegrator/`) → `Extension/InvoiceIntegrator/TrendyolEFaturamService.cs`; DTO'lar `Core/Application/DTOs/InvoiceIntegrator/` | `trendyolefaturam` | — (fatura oluşturma/iptal/durum, mükellef sorgulama) |
+| Trendyol E-Faturam (InvoiceIntegrator) | https://developers.trendyolefaturam.com/OpenApi/trendyol-e-faturam-entegrasyon-dokumani (bireysel API kullanıcısı; Docusaurus SPA — şema sayfanın JS chunk'larında gömülü) | `ITrendyolEFaturamService` (`Core/Extension.Application/Services/InvoiceIntegrator/`) → `Extension.Persistance/Concretes/Services/InvoiceIntegrator/TrendyolEFaturamService.cs`; DTO'lar `Core/Extension.Application/DTOs/InvoiceIntegrator/` | `trendyolefaturam` | — (fatura oluşturma/iptal/durum, mükellef sorgulama) |
 | Ticimax | SOAP (site bazlı): `https://{site}/Servis/SiparisServis.svc`, `https://{site}/Servis/UyeServis.svc`, `https://{site}/Servis/UrunServis.svc` — örnek site: https://outfit-man.com | `ITicimaxService` → `Website/TicimaxService.cs`; WCF proxy'ler `Core/Application/Connected Services/Ticimax{Order,Customer,Product}Service/` | `ticimax` | `GetOrdersAsync(TicimaxOrderQuery)` → `List<WebSiparis>` |
 
 ### Sağlayıcı Notları

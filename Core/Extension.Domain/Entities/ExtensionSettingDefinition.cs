@@ -1,7 +1,7 @@
 using System;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Extension.Domain.Entities
 {
     public class ExtensionSettingDefinition : BaseEntity
     {

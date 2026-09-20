@@ -1,13 +1,13 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.ServiceModel;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
-using Application.DTOs.Marketplace;
-using Application.Services.Marketplace;
-using Application.Repositories;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
+using Extension.Application.Repositories;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 using TicimaxOrderService;
@@ -15,8 +15,7 @@ using TicimaxProductService;
 using System.Text.Json;
 using CustomerApi = TicimaxCustomerService;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Website;
 /// <summary>
 /// Ticimax için temel select (okuma) operasyonları.
 /// </summary>
@@ -277,7 +276,7 @@ public class TicimaxService(
         try
         {
             var now = DateTime.UtcNow;
-            var log = new Domain.Entities.ExtensionRequestLog
+            var log = new Extension.Domain.Entities.ExtensionRequestLog
             {
                 Id = Guid.NewGuid(),
                 CompanyId = companyId,

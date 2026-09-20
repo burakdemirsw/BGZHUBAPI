@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Application.DTOs.AiModelSetting;
+using Ai.Application.DTOs.AiModelSetting;
 
-namespace Application.Services
+namespace Ai.Application.Services
 {
     /// <summary>
     /// Model bazlı ayar tanımları (AiModelSettingDefinitions) ve değerleri (AiModelSettings).

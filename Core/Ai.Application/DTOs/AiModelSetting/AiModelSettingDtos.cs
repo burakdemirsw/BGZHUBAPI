@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.AiModelSetting;
+namespace Ai.Application.DTOs.AiModelSetting;
 
 // ══════════════════════════════════════
 //  AI MODEL SETTING DEFINITION

@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.Ai;
+namespace Ai.Application.DTOs.Ai;
 
 /// <summary>
 /// Channel kuyruğuna yazılan AI chat işleme talebi.

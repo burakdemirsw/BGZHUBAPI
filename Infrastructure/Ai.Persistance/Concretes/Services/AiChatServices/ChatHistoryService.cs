@@ -1,14 +1,13 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Application.Repositories;
-using Application.Services;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
 using Domain.Enums;
 
-namespace Persistance.Concretes.Services.Ai.AiChatServices;
-
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Messages, AiMessages ve ConversationNotes'u birleştirerek
 /// kronolojik sıralı chat geçmişi oluşturur.
@@ -104,7 +103,7 @@ public class ChatHistoryService : IChatHistoryService
     /// AI yanıtları CreatedUserId olmadan (arka plan işleme) kaydedilebildiği için
     /// Source alanı öncelikli, CreatedUserId (insan temsilci yanıtı) ikincil ölçüttür.
     /// </summary>
-    private static string ResolveMessageSource(Domain.Entities.Message message)
+    private static string ResolveMessageSource(Ai.Domain.Entities.Message message)
     {
         var isAssistant = string.Equals(message.Source, nameof(AiMessageSource.assistant), StringComparison.OrdinalIgnoreCase)
             || message.CreatedUserId.HasValue;

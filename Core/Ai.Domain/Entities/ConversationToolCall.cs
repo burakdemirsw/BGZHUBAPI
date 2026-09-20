@@ -1,7 +1,8 @@
 using System;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     public class ConversationToolCall : BaseEntity
     {
@@ -14,6 +15,6 @@ namespace Domain.Entities
         public string? ErrorCode { get; set; }
         public string? ErrorMessage { get; set; }
 
-        public virtual ConversationMessageExtension ConversationMessageExtension { get; set; }
+        // ConversationMessageExtensionId FK'si korunur; navigation Extension.Domain tarafinda tanimlidir.
     }
 }

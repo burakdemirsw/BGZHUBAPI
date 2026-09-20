@@ -5,11 +5,10 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
+using Extension.Application.DTOs.Marketplace;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services;
 /// <summary>
 /// Tek bir sipariş (Hepsiburada'da sipariş satırı) üzerinden okunan müşteri izi.
 /// Pazaryerlerinde müşteri listeleme API'si olmadığı için profiller bu izlerin gruplanmasıyla üretilir.

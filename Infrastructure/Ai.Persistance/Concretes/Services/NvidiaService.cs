@@ -6,16 +6,15 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Ai;
+using Ai.Application.DTOs.Ai;
 using Application.DTOs.Common;
-using Application.Services;
+using Ai.Application.Services;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Persistance.Concretes.Services.Ai.AiChatServices;
+using Ai.Persistance.Concretes.Services.AiChatServices;
 
-namespace Persistance.Concretes.Services;
-
+namespace Ai.Persistance.Concretes.Services;
 /// <summary>
 /// NVIDIA NIM API istemcisi (OpenAI uyumlu Chat Completions).
 /// Bağlantı SQL'den çözülür: sağlayıcı AiProviders, api_key/api_url/timeout_seconds AiProviderSettings,

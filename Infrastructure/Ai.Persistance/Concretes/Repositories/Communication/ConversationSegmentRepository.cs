@@ -1,8 +1,10 @@
 using Application.Repositories;
-using Domain.Entities;
+using Ai.Domain.Entities;
+using Ai.Application.Repositories;
+using Persistance.Concretes.Repositories;
 using Persistance.Context;
 
-namespace Persistance.Concretes.Repositories
+namespace Ai.Persistance.Concretes.Repositories
 {
     public class ConversationSegmentRepository : Repository<ConversationSegment>, IConversationSegmentRepository
     {

@@ -4,13 +4,14 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
-using Application.DTOs.ConversationNote;
-using Application.Repositories;
-using Application.Services;
+using Ai.Application.DTOs.ConversationNote;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Domain.Exceptions;
 
-namespace Persistance.Concretes.Services
+namespace Ai.Persistance.Concretes.Services.Communication
 {
     public class ConversationNoteService : IConversationNoteService
     {

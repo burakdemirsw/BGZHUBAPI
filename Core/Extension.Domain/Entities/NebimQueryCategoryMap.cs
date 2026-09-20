@@ -1,7 +1,7 @@
 using System;
 using Domain.Entities.Common;
 
-namespace Domain.Entities;
+namespace Extension.Domain.Entities;
 
 /// <summary>
 /// Nebim sorguları ile kategoriler arasındaki çoktan çoğa ilişki kaydı.

@@ -1,7 +1,7 @@
 using System;
 using Domain.Entities.Common;
 
-namespace Domain.Entities;
+namespace Extension.Domain.Entities;
 
 /// <summary>
 /// Nebim query çalıştırma log kaydı.

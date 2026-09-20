@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.Nebim;
+namespace Extension.Application.DTOs.Nebim;
 
 public record NebimQueryParameterResponse(
     Guid Id,

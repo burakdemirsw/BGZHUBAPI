@@ -1,8 +1,9 @@
-using System.Text;
+﻿using System.Text;
 using Api.Hubs;
 using Api.Middlewares;
 using Api.Services;
 using Application.Services;
+using Ai.Application.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.StaticFiles;
@@ -10,6 +11,10 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Persistance;
 using Scalar.AspNetCore;
+
+using Ai.Persistance;
+using Extension.Persistance;
+using Wms.Persistance;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -48,6 +53,15 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddPersistanceServices(connectionString, builder.Configuration);
+
+// WMS: ayni veritabani, ayri DbContext ve ayri kayit merkezi.
+builder.Services.AddWmsServices(connectionString);
+
+// AI ve sohbet: ayni DbContext, ayri Domain/Application/Persistance projeleri.
+builder.Services.AddAiServices(builder.Configuration);
+
+// Extension: ayni DbContext, ayri Domain/Application/Persistance projeleri.
+builder.Services.AddExtensionServices();
 
 
 

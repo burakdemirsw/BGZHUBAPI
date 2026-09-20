@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Ai.Domain.Entities;
 using Domain.Entities.Common;
 
-namespace Domain.Entities
+namespace Ai.Domain.Entities
 {
     /// <summary>
     /// Bir modelin hangi ayarları (temperature, top_p...) aldığını ve panelde nasıl gösterileceğini tanımlar.

@@ -2,18 +2,17 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
-using Application.Services.Marketplace;
-using Application.Repositories;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
+using Extension.Application.Repositories;
 using Microsoft.Extensions.Logging;
 using System.ServiceModel;
 using System.Xml;
 using YKSoap;
 using System.Text.Json;
-using Persistance.Concretes.Services.Marketplace;
+using Extension.Persistance.Concretes.Services.Marketplace;
 
-namespace Persistance.Concretes.Services.Extensions;
-
+namespace Extension.Persistance.Concretes.Services.Cargo;
 /// <summary>
 /// Yurtiçi Kargo için GET odaklı okuma operasyonları.
 /// </summary>

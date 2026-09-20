@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.PromptType;
+namespace Ai.Application.DTOs.PromptType;
 
 public record PromptTypeResponse(
     Guid Id,

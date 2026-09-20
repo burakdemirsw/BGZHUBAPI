@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.Marketplace;
+namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
 /// Trendyol müşteri sorgusu. Trendyol'da müşteri listeleme API'si bulunmadığından profil, verilen tarih aralığındaki

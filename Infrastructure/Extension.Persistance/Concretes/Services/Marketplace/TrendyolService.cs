@@ -9,13 +9,12 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Marketplace;
-using Application.Services.Marketplace;
+using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
-namespace Persistance.Concretes.Services.Marketplace;
-
+namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Trendyol sipariş, ürün, müşteri sorusu ve iade operasyonları.
 /// Okuma çağrılarının yanında soru cevaplama, iade onaylama ve stok/fiyat güncelleme gibi yazma çağrılarını da kapsar.

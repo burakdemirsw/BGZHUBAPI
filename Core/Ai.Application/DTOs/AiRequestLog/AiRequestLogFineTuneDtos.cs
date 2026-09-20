@@ -1,6 +1,6 @@
 using System;
 
-namespace Application.DTOs.AiRequestLog;
+namespace Ai.Application.DTOs.AiRequestLog;
 
 /// <summary>
 /// AiRequestLogs kayıtlarından Qwen fine-tune dataseti hazırlama isteği.

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Application.DTOs.Marketplace;
+namespace Ai.Application.DTOs.Ai;
 
 /// <summary>
 /// MNG, Hepsijet, Yurtiçi, Aras ve Sürat gibi farklı kargo entegrasyonlarından dönen takip

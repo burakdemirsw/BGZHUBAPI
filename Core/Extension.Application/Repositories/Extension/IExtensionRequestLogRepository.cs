@@ -1,6 +1,8 @@
-using Domain.Entities;
+using Extension.Domain.Entities;
 
-namespace Application.Repositories
+using Application.Repositories;
+
+namespace Extension.Application.Repositories
 {
     public interface IExtensionRequestLogRepository : IRepository<ExtensionRequestLog>
     {

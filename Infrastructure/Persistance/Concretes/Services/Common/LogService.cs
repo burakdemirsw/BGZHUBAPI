@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Application.Services;
 using Domain.Entities;
+using Ai.Domain.Entities;
 using Persistance.Context;
 
 namespace Persistance.Concretes.Services
