@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,50 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<ItemVariantResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<ItemVariantResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    (x.ImageUrl != null && x.ImageUrl.ToLower().Contains(searchTerm)) ||
+                    x.ItemCode.ToLower().Contains(searchTerm) ||
+                    (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
+                    (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "imageurl" => request.SortDescending ? query.OrderByDescending(x => x.ImageUrl) : query.OrderBy(x => x.ImageUrl),
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
+                "colorcode" => request.SortDescending ? query.OrderByDescending(x => x.ColorCode) : query.OrderBy(x => x.ColorCode),
+                "itemdim1code" => request.SortDescending ? query.OrderByDescending(x => x.ItemDim1Code) : query.OrderBy(x => x.ItemDim1Code),
+                "useinternet" => request.SortDescending ? query.OrderByDescending(x => x.UseInternet) : query.OrderBy(x => x.UseInternet),
+                "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<ItemVariantResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<ItemVariantResponse> GetByIdAsync(Guid id)
@@ -40,12 +83,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<ItemVariantResponse> CreateAsync(CreateItemVariantRequest request, Guid? userId)
+        public async Task<ItemVariantResponse> CreateAsync(CreateItemVariantRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsItemVariant
             {
                 Id = Guid.NewGuid(),
+                ImageUrl = request.ImageUrl,
                 CompanyId = request.CompanyId,
                 ItemCode = request.ItemCode,
                 ColorCode = request.ColorCode,
@@ -64,12 +108,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateItemVariantRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateItemVariantRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsItemVariantNotFound;
 
+            entity.ImageUrl = request.ImageUrl;
             entity.ItemCode = request.ItemCode;
             entity.ColorCode = request.ColorCode;
             entity.ItemDim1Code = request.ItemDim1Code;
@@ -95,6 +140,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
         private static ItemVariantResponse MapToResponse(WmsItemVariant entity) =>
             new(
                 entity.Id,
+                entity.ImageUrl,
                 entity.CompanyId,
                 entity.ItemCode,
                 entity.ColorCode,

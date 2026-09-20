@@ -13,9 +13,9 @@ namespace Wms.Application.DTOs.Generated
         byte TransTypeCode,
         bool IsStockAffecting,
         bool IsActive,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateInnerProcessRequest(

@@ -3,6 +3,7 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -21,13 +22,13 @@ public class ItemBasePriceDescriptionController : WmsControllerBase
     }
 
     /// <summary>
-    /// Tüm fiyat listesi açıklaması kayıtlarını getirir.
+    /// Fiyat listesi açıklaması kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<List<ItemBasePriceDescriptionResponse>>>> GetAllAsync()
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<ItemBasePriceDescriptionResponse>>>> GetPagedAsync([FromBody] AdminPaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetAllAsync();
-        return Ok(ApiResponse<List<ItemBasePriceDescriptionResponse>>.Success(data, data.Count));
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<ItemBasePriceDescriptionResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class ItemBasePriceDescriptionController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<ItemBasePriceDescriptionResponse>>> CreateAsync([FromBody] CreateItemBasePriceDescriptionRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<ItemBasePriceDescriptionResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -57,7 +58,7 @@ public class ItemBasePriceDescriptionController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateItemBasePriceDescriptionRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("Fiyat listesi açıklaması başarıyla güncellendi."));
     }
 

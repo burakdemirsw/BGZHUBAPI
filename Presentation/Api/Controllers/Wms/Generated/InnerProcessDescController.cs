@@ -3,6 +3,7 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -21,13 +22,13 @@ public class InnerProcessDescController : WmsControllerBase
     }
 
     /// <summary>
-    /// Tüm i̇ç sevk işlem türü açıklaması kayıtlarını getirir.
+    /// İç sevk işlem türü açıklaması kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<List<InnerProcessDescResponse>>>> GetAllAsync()
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<InnerProcessDescResponse>>>> GetPagedAsync([FromBody] AdminPaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetAllAsync();
-        return Ok(ApiResponse<List<InnerProcessDescResponse>>.Success(data, data.Count));
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<InnerProcessDescResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class InnerProcessDescController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<InnerProcessDescResponse>>> CreateAsync([FromBody] CreateInnerProcessDescRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<InnerProcessDescResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -57,7 +58,7 @@ public class InnerProcessDescController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateInnerProcessDescRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("İç sevk işlem türü açıklaması başarıyla güncellendi."));
     }
 

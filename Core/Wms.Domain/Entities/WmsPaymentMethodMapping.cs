@@ -14,5 +14,6 @@ namespace Wms.Domain.Entities
         public string SourcePaymentMethod { get; set; } = string.Empty;
         public string PaymentMethodCode { get; set; } = string.Empty;
         public bool IsCashOnDelivery { get; set; }
+        public bool IsAutoCreated { get; set; }
     }
 }

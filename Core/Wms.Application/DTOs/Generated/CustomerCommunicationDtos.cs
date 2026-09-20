@@ -10,29 +10,29 @@ namespace Wms.Application.DTOs.Generated
     public record CustomerCommunicationResponse(
         Guid Id,
         Guid CompanyId,
-        byte CurrAccTypeCode,
-        string CurrAccCode,
+        byte CustomerTypeCode,
+        string CustomerCode,
         byte CommunicationTypeCode,
         string CommAddress,
         bool CanSendAdvert,
         bool IsConfirmed,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateCustomerCommunicationRequest(
         Guid CompanyId,
-        byte CurrAccTypeCode,
-        string CurrAccCode,
+        byte CustomerTypeCode,
+        string CustomerCode,
         byte CommunicationTypeCode,
         string CommAddress,
         bool CanSendAdvert,
         bool IsConfirmed);
 
     public record UpdateCustomerCommunicationRequest(
-        byte CurrAccTypeCode,
-        string CurrAccCode,
+        byte CustomerTypeCode,
+        string CustomerCode,
         byte CommunicationTypeCode,
         string CommAddress,
         bool CanSendAdvert,

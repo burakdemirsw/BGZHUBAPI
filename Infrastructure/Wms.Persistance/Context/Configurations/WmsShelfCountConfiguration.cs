@@ -17,12 +17,15 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.WarehouseCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.StoreCode).HasMaxLength(30);
             builder.Property(e => e.ToOfficeCode).HasMaxLength(30);
             builder.Property(e => e.ToWarehouseCode).HasMaxLength(30);
             builder.Property(e => e.ShelfCountTypeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.CountNumber).HasMaxLength(50).IsRequired();
             builder.Property(e => e.Status).IsRequired();
             builder.Property(e => e.Description).HasMaxLength(500);
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.CountNumber }).IsUnique();
         }
     }

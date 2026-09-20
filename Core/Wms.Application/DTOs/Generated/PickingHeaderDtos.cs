@@ -29,9 +29,9 @@ namespace Wms.Application.DTOs.Generated
         Guid? UserId,
         DateTime MovementDate,
         string? Note,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreatePickingHeaderRequest(

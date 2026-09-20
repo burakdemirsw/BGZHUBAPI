@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Renk (dbo.WmsColor) CRUD sözleşmesi.</summary>
     public interface IColorService
     {
-        Task<List<ColorResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ColorResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ColorResponse> GetByIdAsync(Guid id);
-        Task<ColorResponse> CreateAsync(CreateColorRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateColorRequest request, Guid? userId);
+        Task<ColorResponse> CreateAsync(CreateColorRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateColorRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

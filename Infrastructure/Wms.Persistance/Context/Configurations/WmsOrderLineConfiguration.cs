@@ -25,10 +25,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.UsedBarcode).HasMaxLength(100);
             builder.Property(e => e.StockCode).HasMaxLength(100);
             builder.Property(e => e.ExternalProductId).HasMaxLength(100);
-            builder.Property(e => e.ProductName).HasMaxLength(500);
-            builder.Property(e => e.ProductColor).HasMaxLength(100);
-            builder.Property(e => e.ProductSize).HasMaxLength(100);
-            builder.Property(e => e.ProductImageUrl).HasMaxLength(1000);
             builder.Property(e => e.Quantity).IsRequired();
             builder.Property(e => e.CancelQuantity).IsRequired();
             builder.Property(e => e.PickedQuantity).IsRequired();
@@ -40,8 +36,9 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.PriceExchangeRate).HasColumnType("decimal(18,6)").IsRequired();
             builder.Property(e => e.Price).HasColumnType("money").IsRequired();
             builder.Property(e => e.CommissionRate).HasColumnType("decimal(9,4)");
-            builder.Property(e => e.SourceStatus).HasMaxLength(100);
-            builder.Property(e => e.Status).IsRequired();
+            builder.Property(e => e.StatusCode).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.OrderHeaderId, e.SortOrder }).IsUnique();
         }
     }

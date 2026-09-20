@@ -12,7 +12,7 @@ namespace Wms.Domain.Entities
     {
         public string SourceProvider { get; set; } = string.Empty;
         public string SourceStatus { get; set; } = string.Empty;
-        public byte Status { get; set; }
-        public bool IsPickable { get; set; }
+        public byte StatusCode { get; set; }
+        public bool IsAutoCreated { get; set; }
     }
 }

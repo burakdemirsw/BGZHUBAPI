@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace Wms.Domain.Entities.ReadOnly
 {
@@ -14,5 +14,8 @@ namespace Wms.Domain.Entities.ReadOnly
         public string LastName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public bool IsBlocked { get; set; }
+
+        /// <summary>Sistem kullanıcısı (en eski kayıt) seçiminde kullanılır.</summary>
+        public DateTime CreatedDate { get; set; }
     }
 }

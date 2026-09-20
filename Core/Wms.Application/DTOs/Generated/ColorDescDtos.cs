@@ -13,9 +13,9 @@ namespace Wms.Application.DTOs.Generated
         string ColorCode,
         string LangCode,
         string ColorDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateColorDescRequest(

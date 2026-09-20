@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,64 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<InnerLineResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<InnerLineResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.ItemCode.ToLower().Contains(searchTerm) ||
+                    (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
+                    (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)) ||
+                    (x.BatchCode != null && x.BatchCode.ToLower().Contains(searchTerm)) ||
+                    (x.UsedBarcode != null && x.UsedBarcode.ToLower().Contains(searchTerm)) ||
+                    (x.SerialNumber != null && x.SerialNumber.ToLower().Contains(searchTerm)) ||
+                    (x.CurrencyCode != null && x.CurrencyCode.ToLower().Contains(searchTerm)) ||
+                    (x.LineDescription != null && x.LineDescription.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "innerheaderid" => request.SortDescending ? query.OrderByDescending(x => x.InnerHeaderId) : query.OrderBy(x => x.InnerHeaderId),
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "sortorder" => request.SortDescending ? query.OrderByDescending(x => x.SortOrder) : query.OrderBy(x => x.SortOrder),
+                "itemtypecode" => request.SortDescending ? query.OrderByDescending(x => x.ItemTypeCode) : query.OrderBy(x => x.ItemTypeCode),
+                "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
+                "colorcode" => request.SortDescending ? query.OrderByDescending(x => x.ColorCode) : query.OrderBy(x => x.ColorCode),
+                "itemdim1code" => request.SortDescending ? query.OrderByDescending(x => x.ItemDim1Code) : query.OrderBy(x => x.ItemDim1Code),
+                "batchcode" => request.SortDescending ? query.OrderByDescending(x => x.BatchCode) : query.OrderBy(x => x.BatchCode),
+                "usedbarcode" => request.SortDescending ? query.OrderByDescending(x => x.UsedBarcode) : query.OrderBy(x => x.UsedBarcode),
+                "serialnumber" => request.SortDescending ? query.OrderByDescending(x => x.SerialNumber) : query.OrderBy(x => x.SerialNumber),
+                "manufacturedate" => request.SortDescending ? query.OrderByDescending(x => x.ManufactureDate) : query.OrderBy(x => x.ManufactureDate),
+                "expirydate" => request.SortDescending ? query.OrderByDescending(x => x.ExpiryDate) : query.OrderBy(x => x.ExpiryDate),
+                "quantity" => request.SortDescending ? query.OrderByDescending(x => x.Quantity) : query.OrderBy(x => x.Quantity),
+                "currencycode" => request.SortDescending ? query.OrderByDescending(x => x.CurrencyCode) : query.OrderBy(x => x.CurrencyCode),
+                "costprice" => request.SortDescending ? query.OrderByDescending(x => x.CostPrice) : query.OrderBy(x => x.CostPrice),
+                "costamount" => request.SortDescending ? query.OrderByDescending(x => x.CostAmount) : query.OrderBy(x => x.CostAmount),
+                "linedescription" => request.SortDescending ? query.OrderByDescending(x => x.LineDescription) : query.OrderBy(x => x.LineDescription),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<InnerLineResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<InnerLineResponse> GetByIdAsync(Guid id)
@@ -40,7 +97,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<InnerLineResponse> CreateAsync(CreateInnerLineRequest request, Guid? userId)
+        public async Task<InnerLineResponse> CreateAsync(CreateInnerLineRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsInnerLine
@@ -75,7 +132,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateInnerLineRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateInnerLineRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)

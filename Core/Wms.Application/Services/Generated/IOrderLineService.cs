@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Sipariş satırı (dbo.WmsOrderLines) CRUD sözleşmesi.</summary>
     public interface IOrderLineService
     {
-        Task<List<OrderLineResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<OrderLineResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<OrderLineResponse> GetByIdAsync(Guid id);
-        Task<OrderLineResponse> CreateAsync(CreateOrderLineRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateOrderLineRequest request, Guid? userId);
+        Task<OrderLineResponse> CreateAsync(CreateOrderLineRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateOrderLineRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

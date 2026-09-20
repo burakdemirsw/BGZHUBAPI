@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,47 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<PaymentMethodMappingResponse>> GetAllAsync()
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<PaymentMethodMappingResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetAll(tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetAll(tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.SourceProvider.ToLower().Contains(searchTerm) ||
+                    x.SourcePaymentMethod.ToLower().Contains(searchTerm) ||
+                    x.PaymentMethodCode.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
+                "sourcepaymentmethod" => request.SortDescending ? query.OrderByDescending(x => x.SourcePaymentMethod) : query.OrderBy(x => x.SourcePaymentMethod),
+                "paymentmethodcode" => request.SortDescending ? query.OrderByDescending(x => x.PaymentMethodCode) : query.OrderBy(x => x.PaymentMethodCode),
+                "iscashondelivery" => request.SortDescending ? query.OrderByDescending(x => x.IsCashOnDelivery) : query.OrderBy(x => x.IsCashOnDelivery),
+                "isautocreated" => request.SortDescending ? query.OrderByDescending(x => x.IsAutoCreated) : query.OrderBy(x => x.IsAutoCreated),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<PaymentMethodMappingResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<PaymentMethodMappingResponse> GetByIdAsync(Guid id)
@@ -40,7 +80,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<PaymentMethodMappingResponse> CreateAsync(CreatePaymentMethodMappingRequest request, Guid? userId)
+        public async Task<PaymentMethodMappingResponse> CreateAsync(CreatePaymentMethodMappingRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsPaymentMethodMapping
@@ -50,6 +90,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 SourcePaymentMethod = request.SourcePaymentMethod,
                 PaymentMethodCode = request.PaymentMethodCode,
                 IsCashOnDelivery = request.IsCashOnDelivery,
+                IsAutoCreated = request.IsAutoCreated,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -62,7 +103,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdatePaymentMethodMappingRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdatePaymentMethodMappingRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -72,6 +113,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.SourcePaymentMethod = request.SourcePaymentMethod;
             entity.PaymentMethodCode = request.PaymentMethodCode;
             entity.IsCashOnDelivery = request.IsCashOnDelivery;
+            entity.IsAutoCreated = request.IsAutoCreated;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -96,6 +138,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.SourcePaymentMethod,
                 entity.PaymentMethodCode,
                 entity.IsCashOnDelivery,
+                entity.IsAutoCreated,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

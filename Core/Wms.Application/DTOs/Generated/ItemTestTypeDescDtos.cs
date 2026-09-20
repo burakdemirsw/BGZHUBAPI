@@ -13,9 +13,9 @@ namespace Wms.Application.DTOs.Generated
         string ItemTestTypeCode,
         string LangCode,
         string ItemTestTypeDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemTestTypeDescRequest(

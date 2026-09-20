@@ -3,6 +3,7 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -21,13 +22,13 @@ public class PaymentMethodDescController : WmsControllerBase
     }
 
     /// <summary>
-    /// Tüm ödeme yöntemi açıklaması kayıtlarını getirir.
+    /// Ödeme yöntemi açıklaması kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<List<PaymentMethodDescResponse>>>> GetAllAsync()
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<PaymentMethodDescResponse>>>> GetPagedAsync([FromBody] AdminPaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetAllAsync();
-        return Ok(ApiResponse<List<PaymentMethodDescResponse>>.Success(data, data.Count));
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<PaymentMethodDescResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class PaymentMethodDescController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<PaymentMethodDescResponse>>> CreateAsync([FromBody] CreatePaymentMethodDescRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<PaymentMethodDescResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -57,7 +58,7 @@ public class PaymentMethodDescController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdatePaymentMethodDescRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("Ödeme yöntemi açıklaması başarıyla güncellendi."));
     }
 

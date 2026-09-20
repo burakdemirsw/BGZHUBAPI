@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Ürün varyantı (dbo.WmsItemVariants) CRUD sözleşmesi.</summary>
     public interface IItemVariantService
     {
-        Task<List<ItemVariantResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ItemVariantResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ItemVariantResponse> GetByIdAsync(Guid id);
-        Task<ItemVariantResponse> CreateAsync(CreateItemVariantRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateItemVariantRequest request, Guid? userId);
+        Task<ItemVariantResponse> CreateAsync(CreateItemVariantRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateItemVariantRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

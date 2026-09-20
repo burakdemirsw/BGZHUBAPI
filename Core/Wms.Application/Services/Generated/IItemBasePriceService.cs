@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Ürün fiyatı (dbo.WmsItemBasePrices) CRUD sözleşmesi.</summary>
     public interface IItemBasePriceService
     {
-        Task<List<ItemBasePriceResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ItemBasePriceResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ItemBasePriceResponse> GetByIdAsync(Guid id);
-        Task<ItemBasePriceResponse> CreateAsync(CreateItemBasePriceRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateItemBasePriceRequest request, Guid? userId);
+        Task<ItemBasePriceResponse> CreateAsync(CreateItemBasePriceRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateItemBasePriceRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

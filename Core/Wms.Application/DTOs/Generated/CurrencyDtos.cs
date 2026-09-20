@@ -11,9 +11,9 @@ namespace Wms.Application.DTOs.Generated
         Guid Id,
         string CurrencyCode,
         bool IsActive,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateCurrencyRequest(

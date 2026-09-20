@@ -85,6 +85,7 @@ namespace Persistance.Context
         public DbSet<UserType> UserTypes { get; set; }
 
         // Extension Management
+        public DbSet<ExtensionCategory> ExtensionCategories { get; set; }
         public DbSet<ExtensionDefinition> ExtensionDefinitions { get; set; }
         public DbSet<ExtensionSettingDefinition> ExtensionSettingDefinitions { get; set; }
         public DbSet<ExtensionFunctionTool> ExtensionFunctionTools { get; set; }
@@ -1153,6 +1154,26 @@ namespace Persistance.Context
             // COMPANY EXTENSION CONFIGURATION
             // ======================================================================
 
+            modelBuilder.Entity<ExtensionCategory>(entity =>
+            {
+                entity.ToTable("ExtensionCategories");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.PhotoUrl).HasMaxLength(600);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                // Extension tanımı kategoriye kod ile bağlandığı için kod tekil olmak zorundadır.
+                entity.HasIndex(e => e.Code)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ExtensionCategories_Code");
+            });
+
             modelBuilder.Entity<ExtensionDefinition>(entity =>
             {
                 entity.ToTable("ExtensionDefinitions");
@@ -1160,7 +1181,7 @@ namespace Persistance.Context
 
                 entity.Property(e => e.Code).IsRequired().HasMaxLength(50);
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
-                entity.Property(e => e.Category).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.CategoryCode).IsRequired().HasMaxLength(50);
                 entity.Property(e => e.PhotoUrl).HasMaxLength(600);
                 entity.Property(e => e.Mention).HasMaxLength(500);
                 entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
@@ -1170,6 +1191,16 @@ namespace Persistance.Context
                 entity.HasIndex(e => e.Code)
                     .IsUnique()
                     .HasDatabaseName("UQ_ExtensionDefinitions_Code");
+
+                // Kategori koda bağlanır; kategori silinmeden önce bağlı extension'lar taşınmalıdır.
+                entity.HasOne(e => e.Category)
+                    .WithMany(c => c.Extensions)
+                    .HasForeignKey(e => e.CategoryCode)
+                    .HasPrincipalKey(c => c.Code)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CategoryCode)
+                    .HasDatabaseName("idx_ExtensionDefinitions_CategoryCode");
             });
 
             modelBuilder.Entity<ExtensionSettingDefinition>(entity =>

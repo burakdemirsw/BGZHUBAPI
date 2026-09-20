@@ -11,7 +11,17 @@ USE NebimAI;
 GO
 
 SET NOCOUNT ON;
-GO
+
+/*
+    Audit kolonlari NOT NULL: baslangic verisi dbo.Users'taki en eski kullaniciya (sistem kullanicisi) yazilir.
+    Tum MERGE'ler tek batch'tedir; @SystemUserId her birinde kullanilir.
+*/
+DECLARE @SystemUserId UNIQUEIDENTIFIER = (SELECT TOP 1 u.Id FROM dbo.Users u ORDER BY u.CreatedDate, u.Id);
+IF @SystemUserId IS NULL
+BEGIN
+    RAISERROR(N'Cografya verisi yazilamadi: dbo.Users bos. Once en az bir kullanici acilmalidir.', 16, 1);
+    SET NOEXEC ON;
+END
 
 -- WmsCountry: 240 satır
 MERGE dbo.WmsCountry AS target
@@ -259,8 +269,7 @@ USING (VALUES
 ) AS source (CountryCode, CountryISOCode, IsActive)
 ON target.CountryCode = source.CountryCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, CountryCode, CountryISOCode, IsActive) VALUES (NEWID(), source.CountryCode, source.CountryISOCode, source.IsActive);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, CountryCode, CountryISOCode, IsActive) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CountryCode, source.CountryISOCode, source.IsActive);
 
 -- WmsCountryDesc: 471 satır
 MERGE dbo.WmsCountryDesc AS target
@@ -739,8 +748,7 @@ USING (VALUES
 ) AS source (CountryCode, LangCode, CountryDescription)
 ON target.CountryCode = source.CountryCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, CountryCode, LangCode, CountryDescription) VALUES (NEWID(), source.CountryCode, source.LangCode, source.CountryDescription);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, CountryCode, LangCode, CountryDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CountryCode, source.LangCode, source.CountryDescription);
 
 -- WmsState: 247 satır
 MERGE dbo.WmsState AS target
@@ -995,8 +1003,7 @@ USING (VALUES
 ) AS source (StateCode, CountryCode, IsActive)
 ON target.StateCode = source.StateCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, StateCode, CountryCode, IsActive) VALUES (NEWID(), source.StateCode, source.CountryCode, source.IsActive);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, StateCode, CountryCode, IsActive) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.StateCode, source.CountryCode, source.IsActive);
 
 -- WmsStateDesc: 254 satır
 MERGE dbo.WmsStateDesc AS target
@@ -1258,8 +1265,7 @@ USING (VALUES
 ) AS source (StateCode, LangCode, StateDescription)
 ON target.StateCode = source.StateCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, StateCode, LangCode, StateDescription) VALUES (NEWID(), source.StateCode, source.LangCode, source.StateDescription);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, StateCode, LangCode, StateDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.StateCode, source.LangCode, source.StateDescription);
 
 -- WmsCity: 82 satır
 MERGE dbo.WmsCity AS target
@@ -1349,8 +1355,7 @@ USING (VALUES
 ) AS source (CityCode, StateCode, IsActive)
 ON target.CityCode = source.CityCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, CityCode, StateCode, IsActive) VALUES (NEWID(), source.CityCode, source.StateCode, source.IsActive);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, CityCode, StateCode, IsActive) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CityCode, source.StateCode, source.IsActive);
 
 -- WmsCityDesc: 82 satır
 MERGE dbo.WmsCityDesc AS target
@@ -1440,8 +1445,7 @@ USING (VALUES
 ) AS source (CityCode, LangCode, CityDescription)
 ON target.CityCode = source.CityCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, CityCode, LangCode, CityDescription) VALUES (NEWID(), source.CityCode, source.LangCode, source.CityDescription);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, CityCode, LangCode, CityDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CityCode, source.LangCode, source.CityDescription);
 
 -- WmsDistrict: 1080 satır
 MERGE dbo.WmsDistrict AS target
@@ -2349,8 +2353,7 @@ USING (VALUES
 ) AS source (DistrictCode, CityCode, IsActive)
 ON target.DistrictCode = source.DistrictCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, DistrictCode, CityCode, IsActive) VALUES (NEWID(), source.DistrictCode, source.CityCode, source.IsActive);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, DistrictCode, CityCode, IsActive) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.DistrictCode, source.CityCode, source.IsActive);
 MERGE dbo.WmsDistrict AS target
 USING (VALUES
     (N'TR.06008', N'TR.60', 1),
@@ -2536,8 +2539,7 @@ USING (VALUES
 ) AS source (DistrictCode, CityCode, IsActive)
 ON target.DistrictCode = source.DistrictCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, DistrictCode, CityCode, IsActive) VALUES (NEWID(), source.DistrictCode, source.CityCode, source.IsActive);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, DistrictCode, CityCode, IsActive) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.DistrictCode, source.CityCode, source.IsActive);
 
 -- WmsDistrictDesc: 1080 satır
 MERGE dbo.WmsDistrictDesc AS target
@@ -3445,8 +3447,7 @@ USING (VALUES
 ) AS source (DistrictCode, LangCode, DistrictDescription)
 ON target.DistrictCode = source.DistrictCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, DistrictCode, LangCode, DistrictDescription) VALUES (NEWID(), source.DistrictCode, source.LangCode, source.DistrictDescription);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, DistrictCode, LangCode, DistrictDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.DistrictCode, source.LangCode, source.DistrictDescription);
 MERGE dbo.WmsDistrictDesc AS target
 USING (VALUES
     (N'TR.06008', N'TR', N'PAZAR'),
@@ -3632,5 +3633,4 @@ USING (VALUES
 ) AS source (DistrictCode, LangCode, DistrictDescription)
 ON target.DistrictCode = source.DistrictCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, DistrictCode, LangCode, DistrictDescription) VALUES (NEWID(), source.DistrictCode, source.LangCode, source.DistrictDescription);
-GO
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, DistrictCode, LangCode, DistrictDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.DistrictCode, source.LangCode, source.DistrictDescription);

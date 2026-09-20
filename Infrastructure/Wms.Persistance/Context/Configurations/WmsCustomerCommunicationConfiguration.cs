@@ -16,12 +16,14 @@ namespace Wms.Persistance.Context.Configurations
             builder.HasKey(e => e.Id);
             builder.Property(e => e.Id).HasColumnName("CommunicationId");
             builder.Property(e => e.CompanyId).IsRequired();
-            builder.Property(e => e.CurrAccTypeCode).IsRequired();
-            builder.Property(e => e.CurrAccCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.CustomerTypeCode).IsRequired();
+            builder.Property(e => e.CustomerCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.CommunicationTypeCode).IsRequired();
             builder.Property(e => e.CommAddress).HasMaxLength(250).IsRequired();
             builder.Property(e => e.CanSendAdvert).IsRequired();
             builder.Property(e => e.IsConfirmed).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

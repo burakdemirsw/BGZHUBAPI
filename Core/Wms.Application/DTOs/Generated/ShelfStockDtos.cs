@@ -12,6 +12,7 @@ namespace Wms.Application.DTOs.Generated
         Guid CompanyId,
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string ShelfCode,
         string ItemCode,
         string? ColorCode,
@@ -22,15 +23,16 @@ namespace Wms.Application.DTOs.Generated
         DateTime? LastMovementDate,
         DateTime? LastCountDate,
         byte[] RowVersion,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateShelfStockRequest(
         Guid CompanyId,
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string ShelfCode,
         string ItemCode,
         string? ColorCode,
@@ -44,6 +46,7 @@ namespace Wms.Application.DTOs.Generated
     public record UpdateShelfStockRequest(
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string ShelfCode,
         string ItemCode,
         string? ColorCode,

@@ -3,6 +3,7 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -21,13 +22,13 @@ public class ShelfCountLineController : WmsControllerBase
     }
 
     /// <summary>
-    /// Şirketin raf sayımı satırı kayıtlarını getirir.
+    /// Şirketin raf sayımı satırı kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<ShelfCountLineResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<ShelfCountLineResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetByCompanyIdAsync(companyId);
-        return Ok(ApiResponse<List<ShelfCountLineResponse>>.Success(data, data.Count));
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<ShelfCountLineResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class ShelfCountLineController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<ShelfCountLineResponse>>> CreateAsync([FromBody] CreateShelfCountLineRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<ShelfCountLineResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -57,7 +58,7 @@ public class ShelfCountLineController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateShelfCountLineRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("Raf sayımı satırı başarıyla güncellendi."));
     }
 

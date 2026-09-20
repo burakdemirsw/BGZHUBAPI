@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,61 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<WarehousePostalAddressResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<WarehousePostalAddressResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    x.WarehouseCode.ToLower().Contains(searchTerm) ||
+                    x.Address.ToLower().Contains(searchTerm) ||
+                    (x.CountryCode != null && x.CountryCode.ToLower().Contains(searchTerm)) ||
+                    (x.StateCode != null && x.StateCode.ToLower().Contains(searchTerm)) ||
+                    (x.CityCode != null && x.CityCode.ToLower().Contains(searchTerm)) ||
+                    (x.DistrictCode != null && x.DistrictCode.ToLower().Contains(searchTerm)) ||
+                    (x.QuarterName != null && x.QuarterName.ToLower().Contains(searchTerm)) ||
+                    (x.ZipCode != null && x.ZipCode.ToLower().Contains(searchTerm)) ||
+                    (x.Phone != null && x.Phone.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "addresstypecode" => request.SortDescending ? query.OrderByDescending(x => x.AddressTypeCode) : query.OrderBy(x => x.AddressTypeCode),
+                "address" => request.SortDescending ? query.OrderByDescending(x => x.Address) : query.OrderBy(x => x.Address),
+                "countrycode" => request.SortDescending ? query.OrderByDescending(x => x.CountryCode) : query.OrderBy(x => x.CountryCode),
+                "statecode" => request.SortDescending ? query.OrderByDescending(x => x.StateCode) : query.OrderBy(x => x.StateCode),
+                "citycode" => request.SortDescending ? query.OrderByDescending(x => x.CityCode) : query.OrderBy(x => x.CityCode),
+                "districtcode" => request.SortDescending ? query.OrderByDescending(x => x.DistrictCode) : query.OrderBy(x => x.DistrictCode),
+                "quartername" => request.SortDescending ? query.OrderByDescending(x => x.QuarterName) : query.OrderBy(x => x.QuarterName),
+                "zipcode" => request.SortDescending ? query.OrderByDescending(x => x.ZipCode) : query.OrderBy(x => x.ZipCode),
+                "phone" => request.SortDescending ? query.OrderByDescending(x => x.Phone) : query.OrderBy(x => x.Phone),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<WarehousePostalAddressResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<WarehousePostalAddressResponse> GetByIdAsync(Guid id)
@@ -40,7 +94,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<WarehousePostalAddressResponse> CreateAsync(CreateWarehousePostalAddressRequest request, Guid? userId)
+        public async Task<WarehousePostalAddressResponse> CreateAsync(CreateWarehousePostalAddressRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsWarehousePostalAddress
@@ -56,8 +110,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 CityCode = request.CityCode,
                 DistrictCode = request.DistrictCode,
                 QuarterName = request.QuarterName,
-                CityName = request.CityName,
-                DistrictName = request.DistrictName,
                 ZipCode = request.ZipCode,
                 Phone = request.Phone,
                 CreatedUserId = userId,
@@ -72,7 +124,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateWarehousePostalAddressRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateWarehousePostalAddressRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -87,8 +139,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.CityCode = request.CityCode;
             entity.DistrictCode = request.DistrictCode;
             entity.QuarterName = request.QuarterName;
-            entity.CityName = request.CityName;
-            entity.DistrictName = request.DistrictName;
             entity.ZipCode = request.ZipCode;
             entity.Phone = request.Phone;
             entity.LastUpdatedUserId = userId;
@@ -121,8 +171,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.CityCode,
                 entity.DistrictCode,
                 entity.QuarterName,
-                entity.CityName,
-                entity.DistrictName,
                 entity.ZipCode,
                 entity.Phone,
                 entity.CreatedUserId,

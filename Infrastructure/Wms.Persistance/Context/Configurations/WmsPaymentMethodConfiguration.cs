@@ -15,7 +15,11 @@ namespace Wms.Persistance.Context.Configurations
             builder.ToTable("WmsPaymentMethod", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.PaymentMethodCode).HasMaxLength(20).IsRequired();
+            builder.Property(e => e.MatchKeywords).HasMaxLength(500);
+            builder.Property(e => e.IsCashOnDelivery).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => e.PaymentMethodCode).IsUnique();
         }
     }

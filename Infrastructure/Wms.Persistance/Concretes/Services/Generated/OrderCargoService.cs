@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,59 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<OrderCargoResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<OrderCargoResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    (x.DeliveryCompanyCode != null && x.DeliveryCompanyCode.ToLower().Contains(searchTerm)) ||
+                    (x.CargoTrackingNumber != null && x.CargoTrackingNumber.ToLower().Contains(searchTerm)) ||
+                    (x.CargoTrackingLink != null && x.CargoTrackingLink.ToLower().Contains(searchTerm)) ||
+                    (x.CargoSenderNumber != null && x.CargoSenderNumber.ToLower().Contains(searchTerm)) ||
+                    (x.DeliveryType != null && x.DeliveryType.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "orderheaderid" => request.SortDescending ? query.OrderByDescending(x => x.OrderHeaderId) : query.OrderBy(x => x.OrderHeaderId),
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "deliverycompanycode" => request.SortDescending ? query.OrderByDescending(x => x.DeliveryCompanyCode) : query.OrderBy(x => x.DeliveryCompanyCode),
+                "cargotrackingnumber" => request.SortDescending ? query.OrderByDescending(x => x.CargoTrackingNumber) : query.OrderBy(x => x.CargoTrackingNumber),
+                "cargotrackinglink" => request.SortDescending ? query.OrderByDescending(x => x.CargoTrackingLink) : query.OrderBy(x => x.CargoTrackingLink),
+                "cargosendernumber" => request.SortDescending ? query.OrderByDescending(x => x.CargoSenderNumber) : query.OrderBy(x => x.CargoSenderNumber),
+                "cargodeci" => request.SortDescending ? query.OrderByDescending(x => x.CargoDeci) : query.OrderBy(x => x.CargoDeci),
+                "packagecount" => request.SortDescending ? query.OrderByDescending(x => x.PackageCount) : query.OrderBy(x => x.PackageCount),
+                "deliverytype" => request.SortDescending ? query.OrderByDescending(x => x.DeliveryType) : query.OrderBy(x => x.DeliveryType),
+                "isfastdelivery" => request.SortDescending ? query.OrderByDescending(x => x.IsFastDelivery) : query.OrderBy(x => x.IsFastDelivery),
+                "estimateddeliverystartdate" => request.SortDescending ? query.OrderByDescending(x => x.EstimatedDeliveryStartDate) : query.OrderBy(x => x.EstimatedDeliveryStartDate),
+                "estimateddeliveryenddate" => request.SortDescending ? query.OrderByDescending(x => x.EstimatedDeliveryEndDate) : query.OrderBy(x => x.EstimatedDeliveryEndDate),
+                "shippeddate" => request.SortDescending ? query.OrderByDescending(x => x.ShippedDate) : query.OrderBy(x => x.ShippedDate),
+                "delivereddate" => request.SortDescending ? query.OrderByDescending(x => x.DeliveredDate) : query.OrderBy(x => x.DeliveredDate),
+                "iscurrent" => request.SortDescending ? query.OrderByDescending(x => x.IsCurrent) : query.OrderBy(x => x.IsCurrent),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<OrderCargoResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<OrderCargoResponse> GetByIdAsync(Guid id)
@@ -40,7 +92,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<OrderCargoResponse> CreateAsync(CreateOrderCargoRequest request, Guid? userId)
+        public async Task<OrderCargoResponse> CreateAsync(CreateOrderCargoRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsOrderCargo
@@ -48,7 +100,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 Id = Guid.NewGuid(),
                 OrderHeaderId = request.OrderHeaderId,
                 CompanyId = request.CompanyId,
-                CargoProviderName = request.CargoProviderName,
                 DeliveryCompanyCode = request.DeliveryCompanyCode,
                 CargoTrackingNumber = request.CargoTrackingNumber,
                 CargoTrackingLink = request.CargoTrackingLink,
@@ -74,14 +125,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateOrderCargoRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateOrderCargoRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsOrderCargoNotFound;
 
             entity.OrderHeaderId = request.OrderHeaderId;
-            entity.CargoProviderName = request.CargoProviderName;
             entity.DeliveryCompanyCode = request.DeliveryCompanyCode;
             entity.CargoTrackingNumber = request.CargoTrackingNumber;
             entity.CargoTrackingLink = request.CargoTrackingLink;
@@ -117,7 +167,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.Id,
                 entity.OrderHeaderId,
                 entity.CompanyId,
-                entity.CargoProviderName,
                 entity.DeliveryCompanyCode,
                 entity.CargoTrackingNumber,
                 entity.CargoTrackingLink,

@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,48 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<ItemDescriptionResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<ItemDescriptionResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.ItemCode.ToLower().Contains(searchTerm) ||
+                    x.LangCode.ToLower().Contains(searchTerm) ||
+                    x.ItemDescription.ToLower().Contains(searchTerm) ||
+                    (x.LongDescription != null && x.LongDescription.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
+                "langcode" => request.SortDescending ? query.OrderByDescending(x => x.LangCode) : query.OrderBy(x => x.LangCode),
+                "itemdescription" => request.SortDescending ? query.OrderByDescending(x => x.ItemDescription) : query.OrderBy(x => x.ItemDescription),
+                "longdescription" => request.SortDescending ? query.OrderByDescending(x => x.LongDescription) : query.OrderBy(x => x.LongDescription),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<ItemDescriptionResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<ItemDescriptionResponse> GetByIdAsync(Guid id)
@@ -40,7 +81,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<ItemDescriptionResponse> CreateAsync(CreateItemDescriptionRequest request, Guid? userId)
+        public async Task<ItemDescriptionResponse> CreateAsync(CreateItemDescriptionRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsItemDescription
@@ -63,7 +104,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateItemDescriptionRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateItemDescriptionRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)

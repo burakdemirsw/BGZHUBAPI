@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -25,6 +25,9 @@ namespace Wms.Persistance.Context
         /// <summary>Ana sistem şirketleri — yalnızca okuma.</summary>
         public DbSet<CompanyRef> Companies => Set<CompanyRef>();
 
+        /// <summary>Extension tanımları (pazaryeri / website / kargo) — yalnızca okuma.</summary>
+        public DbSet<ExtensionRef> ExtensionDefinitions => Set<ExtensionRef>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -41,6 +44,7 @@ namespace Wms.Persistance.Context
                 entity.Property(e => e.Name).HasMaxLength(100);
                 entity.Property(e => e.LastName).HasMaxLength(100);
                 entity.Property(e => e.Email).HasMaxLength(100);
+                entity.Property(e => e.CreatedDate);
             });
 
             modelBuilder.Entity<CompanyRef>(entity =>
@@ -48,6 +52,14 @@ namespace Wms.Persistance.Context
                 entity.ToTable("Companies", "dbo");
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Name).HasMaxLength(250);
+            });
+
+            modelBuilder.Entity<ExtensionRef>(entity =>
+            {
+                entity.ToTable("ExtensionDefinitions", "dbo");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Code).HasMaxLength(50);
+                entity.Property(e => e.Name).HasMaxLength(150);
             });
         }
 
@@ -72,7 +84,7 @@ namespace Wms.Persistance.Context
             var changed = ChangeTracker.Entries()
                 .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
                 .Select(e => e.Entity)
-                .FirstOrDefault(e => e is UserRef or CompanyRef);
+                .FirstOrDefault(e => e is UserRef or CompanyRef or ExtensionRef);
 
             if (changed is not null)
                 throw new InvalidOperationException(

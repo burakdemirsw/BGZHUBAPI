@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,57 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<IntegrationInboxResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<IntegrationInboxResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.SourceProvider.ToLower().Contains(searchTerm) ||
+                    (x.EventType != null && x.EventType.ToLower().Contains(searchTerm)) ||
+                    (x.ExternalReference != null && x.ExternalReference.ToLower().Contains(searchTerm)) ||
+                    x.PayloadHash.ToLower().Contains(searchTerm) ||
+                    (x.ErrorMessage != null && x.ErrorMessage.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
+                "companyextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyExtensionId) : query.OrderBy(x => x.CompanyExtensionId),
+                "syncsource" => request.SortDescending ? query.OrderByDescending(x => x.SyncSource) : query.OrderBy(x => x.SyncSource),
+                "entitytype" => request.SortDescending ? query.OrderByDescending(x => x.EntityType) : query.OrderBy(x => x.EntityType),
+                "eventtype" => request.SortDescending ? query.OrderByDescending(x => x.EventType) : query.OrderBy(x => x.EventType),
+                "externalreference" => request.SortDescending ? query.OrderByDescending(x => x.ExternalReference) : query.OrderBy(x => x.ExternalReference),
+                "payloadhash" => request.SortDescending ? query.OrderByDescending(x => x.PayloadHash) : query.OrderBy(x => x.PayloadHash),
+                "status" => request.SortDescending ? query.OrderByDescending(x => x.Status) : query.OrderBy(x => x.Status),
+                "retrycount" => request.SortDescending ? query.OrderByDescending(x => x.RetryCount) : query.OrderBy(x => x.RetryCount),
+                "errormessage" => request.SortDescending ? query.OrderByDescending(x => x.ErrorMessage) : query.OrderBy(x => x.ErrorMessage),
+                "receiveddate" => request.SortDescending ? query.OrderByDescending(x => x.ReceivedDate) : query.OrderBy(x => x.ReceivedDate),
+                "processeddate" => request.SortDescending ? query.OrderByDescending(x => x.ProcessedDate) : query.OrderBy(x => x.ProcessedDate),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<IntegrationInboxResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<IntegrationInboxResponse> GetByIdAsync(Guid id)
@@ -40,7 +90,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<IntegrationInboxResponse> CreateAsync(CreateIntegrationInboxRequest request, Guid? userId)
+        public async Task<IntegrationInboxResponse> CreateAsync(CreateIntegrationInboxRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsIntegrationInbox
@@ -53,7 +103,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 EntityType = request.EntityType,
                 EventType = request.EventType,
                 ExternalReference = request.ExternalReference,
-                Payload = request.Payload,
                 PayloadHash = request.PayloadHash,
                 Status = request.Status,
                 RetryCount = request.RetryCount,
@@ -72,7 +121,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateIntegrationInboxRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateIntegrationInboxRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -84,7 +133,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.EntityType = request.EntityType;
             entity.EventType = request.EventType;
             entity.ExternalReference = request.ExternalReference;
-            entity.Payload = request.Payload;
             entity.PayloadHash = request.PayloadHash;
             entity.Status = request.Status;
             entity.RetryCount = request.RetryCount;
@@ -118,7 +166,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.EntityType,
                 entity.EventType,
                 entity.ExternalReference,
-                entity.Payload,
                 entity.PayloadHash,
                 entity.Status,
                 entity.RetryCount,

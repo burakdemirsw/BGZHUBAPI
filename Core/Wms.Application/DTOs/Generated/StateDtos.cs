@@ -12,9 +12,9 @@ namespace Wms.Application.DTOs.Generated
         string StateCode,
         string CountryCode,
         bool IsActive,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateStateRequest(

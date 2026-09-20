@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>İl açıklaması (dbo.WmsCityDesc) CRUD sözleşmesi.</summary>
     public interface ICityDescService
     {
-        Task<List<CityDescResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<CityDescResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<CityDescResponse> GetByIdAsync(Guid id);
-        Task<CityDescResponse> CreateAsync(CreateCityDescRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateCityDescRequest request, Guid? userId);
+        Task<CityDescResponse> CreateAsync(CreateCityDescRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateCityDescRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Etiket satırı (dbo.WmsLabelLines) CRUD sözleşmesi.</summary>
     public interface ILabelLineService
     {
-        Task<List<LabelLineResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<LabelLineResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<LabelLineResponse> GetByIdAsync(Guid id);
-        Task<LabelLineResponse> CreateAsync(CreateLabelLineRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateLabelLineRequest request, Guid? userId);
+        Task<LabelLineResponse> CreateAsync(CreateLabelLineRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateLabelLineRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

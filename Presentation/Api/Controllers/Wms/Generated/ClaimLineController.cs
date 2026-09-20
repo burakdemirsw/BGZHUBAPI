@@ -3,6 +3,7 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -21,13 +22,13 @@ public class ClaimLineController : WmsControllerBase
     }
 
     /// <summary>
-    /// Şirketin i̇ade satırı kayıtlarını getirir.
+    /// Şirketin i̇ade satırı kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<ClaimLineResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<ClaimLineResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetByCompanyIdAsync(companyId);
-        return Ok(ApiResponse<List<ClaimLineResponse>>.Success(data, data.Count));
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<ClaimLineResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class ClaimLineController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<ClaimLineResponse>>> CreateAsync([FromBody] CreateClaimLineRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<ClaimLineResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -57,7 +58,7 @@ public class ClaimLineController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateClaimLineRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("İade satırı başarıyla güncellendi."));
     }
 

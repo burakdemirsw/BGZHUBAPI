@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Beden (dbo.WmsItemDim1) CRUD sözleşmesi.</summary>
     public interface IItemDim1Service
     {
-        Task<List<ItemDim1Response>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ItemDim1Response>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ItemDim1Response> GetByIdAsync(Guid id);
-        Task<ItemDim1Response> CreateAsync(CreateItemDim1Request request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateItemDim1Request request, Guid? userId);
+        Task<ItemDim1Response> CreateAsync(CreateItemDim1Request request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateItemDim1Request request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

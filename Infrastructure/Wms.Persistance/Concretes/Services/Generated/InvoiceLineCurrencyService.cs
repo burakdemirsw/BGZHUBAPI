@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,59 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<InvoiceLineCurrencyResponse>> GetAllAsync()
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<InvoiceLineCurrencyResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetAll(tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetAll(tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.CurrencyCode.ToLower().Contains(searchTerm) ||
+                    x.RelationCurrencyCode.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "invoicelineid" => request.SortDescending ? query.OrderByDescending(x => x.InvoiceLineId) : query.OrderBy(x => x.InvoiceLineId),
+                "currencycode" => request.SortDescending ? query.OrderByDescending(x => x.CurrencyCode) : query.OrderBy(x => x.CurrencyCode),
+                "exchangerate" => request.SortDescending ? query.OrderByDescending(x => x.ExchangeRate) : query.OrderBy(x => x.ExchangeRate),
+                "relationcurrencycode" => request.SortDescending ? query.OrderByDescending(x => x.RelationCurrencyCode) : query.OrderBy(x => x.RelationCurrencyCode),
+                "pricevi" => request.SortDescending ? query.OrderByDescending(x => x.PriceVI) : query.OrderBy(x => x.PriceVI),
+                "amountvi" => request.SortDescending ? query.OrderByDescending(x => x.AmountVI) : query.OrderBy(x => x.AmountVI),
+                "price" => request.SortDescending ? query.OrderByDescending(x => x.Price) : query.OrderBy(x => x.Price),
+                "amount" => request.SortDescending ? query.OrderByDescending(x => x.Amount) : query.OrderBy(x => x.Amount),
+                "ldiscount" => request.SortDescending ? query.OrderByDescending(x => x.LDiscount) : query.OrderBy(x => x.LDiscount),
+                "ldiscountvi" => request.SortDescending ? query.OrderByDescending(x => x.LDiscountVI) : query.OrderBy(x => x.LDiscountVI),
+                "tdiscount" => request.SortDescending ? query.OrderByDescending(x => x.TDiscount) : query.OrderBy(x => x.TDiscount),
+                "tdiscountvi" => request.SortDescending ? query.OrderByDescending(x => x.TDiscountVI) : query.OrderBy(x => x.TDiscountVI),
+                "taxbase" => request.SortDescending ? query.OrderByDescending(x => x.TaxBase) : query.OrderBy(x => x.TaxBase),
+                "pct" => request.SortDescending ? query.OrderByDescending(x => x.Pct) : query.OrderBy(x => x.Pct),
+                "vat" => request.SortDescending ? query.OrderByDescending(x => x.Vat) : query.OrderBy(x => x.Vat),
+                "vatdeduction" => request.SortDescending ? query.OrderByDescending(x => x.VatDeduction) : query.OrderBy(x => x.VatDeduction),
+                "stoppageamount" => request.SortDescending ? query.OrderByDescending(x => x.StoppageAmount) : query.OrderBy(x => x.StoppageAmount),
+                "netamount" => request.SortDescending ? query.OrderByDescending(x => x.NetAmount) : query.OrderBy(x => x.NetAmount),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<InvoiceLineCurrencyResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<InvoiceLineCurrencyResponse> GetByIdAsync(Guid id)
@@ -40,7 +92,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<InvoiceLineCurrencyResponse> CreateAsync(CreateInvoiceLineCurrencyRequest request, Guid? userId)
+        public async Task<InvoiceLineCurrencyResponse> CreateAsync(CreateInvoiceLineCurrencyRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsInvoiceLineCurrency
@@ -76,7 +128,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateInvoiceLineCurrencyRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateInvoiceLineCurrencyRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)

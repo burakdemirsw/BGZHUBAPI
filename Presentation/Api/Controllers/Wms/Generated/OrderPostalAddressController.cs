@@ -3,6 +3,7 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -21,13 +22,13 @@ public class OrderPostalAddressController : WmsControllerBase
     }
 
     /// <summary>
-    /// Tüm sipariş adresi kayıtlarını getirir.
+    /// Sipariş adresi kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<List<OrderPostalAddressResponse>>>> GetAllAsync()
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<OrderPostalAddressResponse>>>> GetPagedAsync([FromBody] AdminPaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetAllAsync();
-        return Ok(ApiResponse<List<OrderPostalAddressResponse>>.Success(data, data.Count));
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<OrderPostalAddressResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class OrderPostalAddressController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<OrderPostalAddressResponse>>> CreateAsync([FromBody] CreateOrderPostalAddressRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<OrderPostalAddressResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -57,7 +58,7 @@ public class OrderPostalAddressController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateOrderPostalAddressRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("Sipariş adresi başarıyla güncellendi."));
     }
 

@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,80 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<StockResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<StockResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.ProcessCode.ToLower().Contains(searchTerm) ||
+                    (x.DocumentNumber != null && x.DocumentNumber.ToLower().Contains(searchTerm)) ||
+                    x.ItemCode.ToLower().Contains(searchTerm) ||
+                    (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
+                    (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)) ||
+                    (x.BatchCode != null && x.BatchCode.ToLower().Contains(searchTerm)) ||
+                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)) ||
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    x.WarehouseCode.ToLower().Contains(searchTerm) ||
+                    (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
+                    (x.FromOfficeCode != null && x.FromOfficeCode.ToLower().Contains(searchTerm)) ||
+                    (x.FromWarehouseCode != null && x.FromWarehouseCode.ToLower().Contains(searchTerm)) ||
+                    x.ApplicationCode.ToLower().Contains(searchTerm) ||
+                    (x.LineDescription != null && x.LineDescription.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "transtypecode" => request.SortDescending ? query.OrderByDescending(x => x.TransTypeCode) : query.OrderBy(x => x.TransTypeCode),
+                "processcode" => request.SortDescending ? query.OrderByDescending(x => x.ProcessCode) : query.OrderBy(x => x.ProcessCode),
+                "isreturn" => request.SortDescending ? query.OrderByDescending(x => x.IsReturn) : query.OrderBy(x => x.IsReturn),
+                "documentdate" => request.SortDescending ? query.OrderByDescending(x => x.DocumentDate) : query.OrderBy(x => x.DocumentDate),
+                "documenttime" => request.SortDescending ? query.OrderByDescending(x => x.DocumentTime) : query.OrderBy(x => x.DocumentTime),
+                "documentnumber" => request.SortDescending ? query.OrderByDescending(x => x.DocumentNumber) : query.OrderBy(x => x.DocumentNumber),
+                "operationdate" => request.SortDescending ? query.OrderByDescending(x => x.OperationDate) : query.OrderBy(x => x.OperationDate),
+                "operationtime" => request.SortDescending ? query.OrderByDescending(x => x.OperationTime) : query.OrderBy(x => x.OperationTime),
+                "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
+                "colorcode" => request.SortDescending ? query.OrderByDescending(x => x.ColorCode) : query.OrderBy(x => x.ColorCode),
+                "itemdim1code" => request.SortDescending ? query.OrderByDescending(x => x.ItemDim1Code) : query.OrderBy(x => x.ItemDim1Code),
+                "batchcode" => request.SortDescending ? query.OrderByDescending(x => x.BatchCode) : query.OrderBy(x => x.BatchCode),
+                "manufacturedate" => request.SortDescending ? query.OrderByDescending(x => x.ManufactureDate) : query.OrderBy(x => x.ManufactureDate),
+                "expirydate" => request.SortDescending ? query.OrderByDescending(x => x.ExpiryDate) : query.OrderBy(x => x.ExpiryDate),
+                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
+                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
+                "fromofficecode" => request.SortDescending ? query.OrderByDescending(x => x.FromOfficeCode) : query.OrderBy(x => x.FromOfficeCode),
+                "fromwarehousecode" => request.SortDescending ? query.OrderByDescending(x => x.FromWarehouseCode) : query.OrderBy(x => x.FromWarehouseCode),
+                "in_quantity" => request.SortDescending ? query.OrderByDescending(x => x.In_Quantity) : query.OrderBy(x => x.In_Quantity),
+                "out_quantity" => request.SortDescending ? query.OrderByDescending(x => x.Out_Quantity) : query.OrderBy(x => x.Out_Quantity),
+                "applicationcode" => request.SortDescending ? query.OrderByDescending(x => x.ApplicationCode) : query.OrderBy(x => x.ApplicationCode),
+                "applicationid" => request.SortDescending ? query.OrderByDescending(x => x.ApplicationId) : query.OrderBy(x => x.ApplicationId),
+                "linedescription" => request.SortDescending ? query.OrderByDescending(x => x.LineDescription) : query.OrderBy(x => x.LineDescription),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<StockResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<StockResponse> GetByIdAsync(Guid id)
@@ -40,7 +113,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<StockResponse> CreateAsync(CreateStockRequest request, Guid? userId)
+        public async Task<StockResponse> CreateAsync(CreateStockRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsStock
@@ -61,10 +134,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 BatchCode = request.BatchCode,
                 ManufactureDate = request.ManufactureDate,
                 ExpiryDate = request.ExpiryDate,
-                CurrAccTypeCode = request.CurrAccTypeCode,
-                CurrAccCode = request.CurrAccCode,
+                CustomerTypeCode = request.CustomerTypeCode,
+                CustomerCode = request.CustomerCode,
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
+                StoreCode = request.StoreCode,
                 FromOfficeCode = request.FromOfficeCode,
                 FromWarehouseCode = request.FromWarehouseCode,
                 In_Quantity = request.In_Quantity,
@@ -84,7 +158,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateStockRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateStockRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -104,10 +178,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.BatchCode = request.BatchCode;
             entity.ManufactureDate = request.ManufactureDate;
             entity.ExpiryDate = request.ExpiryDate;
-            entity.CurrAccTypeCode = request.CurrAccTypeCode;
-            entity.CurrAccCode = request.CurrAccCode;
+            entity.CustomerTypeCode = request.CustomerTypeCode;
+            entity.CustomerCode = request.CustomerCode;
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
+            entity.StoreCode = request.StoreCode;
             entity.FromOfficeCode = request.FromOfficeCode;
             entity.FromWarehouseCode = request.FromWarehouseCode;
             entity.In_Quantity = request.In_Quantity;
@@ -150,10 +225,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.BatchCode,
                 entity.ManufactureDate,
                 entity.ExpiryDate,
-                entity.CurrAccTypeCode,
-                entity.CurrAccCode,
+                entity.CustomerTypeCode,
+                entity.CustomerCode,
                 entity.OfficeCode,
                 entity.WarehouseCode,
+                entity.StoreCode,
                 entity.FromOfficeCode,
                 entity.FromWarehouseCode,
                 entity.In_Quantity,

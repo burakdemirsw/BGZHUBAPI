@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Toplama emri satırı (dbo.WmsPickingLines) CRUD sözleşmesi.</summary>
     public interface IPickingLineService
     {
-        Task<List<PickingLineResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<PickingLineResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<PickingLineResponse> GetByIdAsync(Guid id);
-        Task<PickingLineResponse> CreateAsync(CreatePickingLineRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdatePickingLineRequest request, Guid? userId);
+        Task<PickingLineResponse> CreateAsync(CreatePickingLineRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdatePickingLineRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

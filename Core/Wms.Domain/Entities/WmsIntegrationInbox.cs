@@ -17,7 +17,6 @@ namespace Wms.Domain.Entities
         public byte EntityType { get; set; }
         public string? EventType { get; set; }
         public string? ExternalReference { get; set; }
-        public string Payload { get; set; } = string.Empty;
         public string PayloadHash { get; set; } = string.Empty;
         public byte Status { get; set; }
         public int RetryCount { get; set; }

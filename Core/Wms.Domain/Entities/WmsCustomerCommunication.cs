@@ -11,8 +11,8 @@ namespace Wms.Domain.Entities
     public class WmsCustomerCommunication : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }
-        public byte CurrAccTypeCode { get; set; }
-        public string CurrAccCode { get; set; } = string.Empty;
+        public byte CustomerTypeCode { get; set; }
+        public string CustomerCode { get; set; } = string.Empty;
         public byte CommunicationTypeCode { get; set; }
         public string CommAddress { get; set; } = string.Empty;
         public bool CanSendAdvert { get; set; }

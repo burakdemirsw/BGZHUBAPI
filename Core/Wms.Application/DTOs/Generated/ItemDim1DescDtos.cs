@@ -13,9 +13,9 @@ namespace Wms.Application.DTOs.Generated
         string ItemDim1Code,
         string LangCode,
         string ItemDim1Description,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemDim1DescRequest(

@@ -17,6 +17,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.BatchCode).HasMaxLength(20).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.BatchCode }).IsUnique();
         }
     }

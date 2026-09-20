@@ -11,14 +11,14 @@ namespace Wms.Domain.Entities
     public class WmsCustomer : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }
-        public byte CurrAccTypeCode { get; set; }
-        public string CurrAccCode { get; set; } = string.Empty;
-        public string? OfficeCode { get; set; }
+        public byte CustomerTypeCode { get; set; }
+        public string CustomerCode { get; set; } = string.Empty;
+        public string OfficeCode { get; set; } = string.Empty;
         public string? FirstName { get; set; }
         public string? LastName { get; set; }
         public string? FirstLastName { get; set; }
         public bool IsIndividualAcc { get; set; }
-        public string? TaxOffice { get; set; }
+        public string? TaxOfficeCode { get; set; }
         public string? TaxNumber { get; set; }
         public string? IdentityNum { get; set; }
         public bool IsSubjectToEInvoice { get; set; }

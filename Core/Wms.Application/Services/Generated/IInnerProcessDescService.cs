@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>İç sevk işlem türü açıklaması (dbo.WmsInnerProcessDesc) CRUD sözleşmesi.</summary>
     public interface IInnerProcessDescService
     {
-        Task<List<InnerProcessDescResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<InnerProcessDescResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<InnerProcessDescResponse> GetByIdAsync(Guid id);
-        Task<InnerProcessDescResponse> CreateAsync(CreateInnerProcessDescRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateInnerProcessDescRequest request, Guid? userId);
+        Task<InnerProcessDescResponse> CreateAsync(CreateInnerProcessDescRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateInnerProcessDescRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

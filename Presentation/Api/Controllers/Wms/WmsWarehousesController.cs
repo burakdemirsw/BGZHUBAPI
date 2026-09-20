@@ -1,4 +1,5 @@
-using Api.Common.Models;
+﻿using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Warehouse;
 using Wms.Application.Services;
@@ -16,13 +17,13 @@ public class WmsWarehousesController : WmsControllerBase
     }
 
     /// <summary>
-    /// Şirketin depolarını getirir.
+    /// Şirketin depolarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<WarehouseResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<WarehouseResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _warehouseService.GetByCompanyIdAsync(companyId);
-        return Ok(ApiResponse<List<WarehouseResponse>>.Success(data, data.Count));
+        var data = await _warehouseService.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<WarehouseResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -51,7 +52,7 @@ public class WmsWarehousesController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<WarehouseResponse>>> CreateAsync([FromBody] CreateWarehouseRequest request)
     {
-        var data = await _warehouseService.CreateAsync(request, CurrentUserId);
+        var data = await _warehouseService.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<WarehouseResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -62,7 +63,7 @@ public class WmsWarehousesController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateWarehouseRequest request)
     {
-        await _warehouseService.UpdateAsync(id, request, CurrentUserId);
+        await _warehouseService.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("Depo başarıyla güncellendi."));
     }
 

@@ -18,13 +18,11 @@ namespace Wms.Application.DTOs.Generated
         string? CityCode,
         string? DistrictCode,
         string? QuarterName,
-        string? CityName,
-        string? DistrictName,
         string? ZipCode,
         string? Phone,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateOfficePostalAddressRequest(
@@ -37,8 +35,6 @@ namespace Wms.Application.DTOs.Generated
         string? CityCode,
         string? DistrictCode,
         string? QuarterName,
-        string? CityName,
-        string? DistrictName,
         string? ZipCode,
         string? Phone);
 
@@ -51,8 +47,6 @@ namespace Wms.Application.DTOs.Generated
         string? CityCode,
         string? DistrictCode,
         string? QuarterName,
-        string? CityName,
-        string? DistrictName,
         string? ZipCode,
         string? Phone);
 }

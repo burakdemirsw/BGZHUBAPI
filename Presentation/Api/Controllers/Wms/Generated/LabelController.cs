@@ -3,6 +3,7 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -21,13 +22,13 @@ public class LabelController : WmsControllerBase
     }
 
     /// <summary>
-    /// Şirketin etiket kayıtlarını getirir.
+    /// Şirketin etiket kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<LabelResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<LabelResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetByCompanyIdAsync(companyId);
-        return Ok(ApiResponse<List<LabelResponse>>.Success(data, data.Count));
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<LabelResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class LabelController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<LabelResponse>>> CreateAsync([FromBody] CreateLabelRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<LabelResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -57,7 +58,7 @@ public class LabelController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateLabelRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("Etiket başarıyla güncellendi."));
     }
 

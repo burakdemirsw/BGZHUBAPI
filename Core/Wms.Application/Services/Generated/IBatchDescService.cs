@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Parti açıklaması (dbo.WmsBatchDesc) CRUD sözleşmesi.</summary>
     public interface IBatchDescService
     {
-        Task<List<BatchDescResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<BatchDescResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<BatchDescResponse> GetByIdAsync(Guid id);
-        Task<BatchDescResponse> CreateAsync(CreateBatchDescRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateBatchDescRequest request, Guid? userId);
+        Task<BatchDescResponse> CreateAsync(CreateBatchDescRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateBatchDescRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

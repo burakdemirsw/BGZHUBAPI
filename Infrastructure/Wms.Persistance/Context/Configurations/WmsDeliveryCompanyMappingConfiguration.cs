@@ -18,6 +18,9 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.SourceProvider).HasMaxLength(50).IsRequired();
             builder.Property(e => e.SourceCargoProviderName).HasMaxLength(100).IsRequired();
             builder.Property(e => e.DeliveryCompanyCode).HasMaxLength(10).IsRequired();
+            builder.Property(e => e.IsAutoCreated).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.SourceProvider, e.SourceCargoProviderName }).IsUnique();
         }
     }

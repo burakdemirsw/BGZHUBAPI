@@ -13,9 +13,9 @@ namespace Wms.Application.DTOs.Generated
         string ItemCode,
         int LineNumber,
         string Note,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemNoteRequest(

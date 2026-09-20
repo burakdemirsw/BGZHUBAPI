@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,60 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<ShelfCountResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<ShelfCountResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    x.WarehouseCode.ToLower().Contains(searchTerm) ||
+                    (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
+                    (x.ToOfficeCode != null && x.ToOfficeCode.ToLower().Contains(searchTerm)) ||
+                    (x.ToWarehouseCode != null && x.ToWarehouseCode.ToLower().Contains(searchTerm)) ||
+                    x.ShelfCountTypeCode.ToLower().Contains(searchTerm) ||
+                    x.CountNumber.ToLower().Contains(searchTerm) ||
+                    (x.Description != null && x.Description.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
+                "toofficecode" => request.SortDescending ? query.OrderByDescending(x => x.ToOfficeCode) : query.OrderBy(x => x.ToOfficeCode),
+                "towarehousecode" => request.SortDescending ? query.OrderByDescending(x => x.ToWarehouseCode) : query.OrderBy(x => x.ToWarehouseCode),
+                "shelfcounttypecode" => request.SortDescending ? query.OrderByDescending(x => x.ShelfCountTypeCode) : query.OrderBy(x => x.ShelfCountTypeCode),
+                "countnumber" => request.SortDescending ? query.OrderByDescending(x => x.CountNumber) : query.OrderBy(x => x.CountNumber),
+                "status" => request.SortDescending ? query.OrderByDescending(x => x.Status) : query.OrderBy(x => x.Status),
+                "description" => request.SortDescending ? query.OrderByDescending(x => x.Description) : query.OrderBy(x => x.Description),
+                "starteddate" => request.SortDescending ? query.OrderByDescending(x => x.StartedDate) : query.OrderBy(x => x.StartedDate),
+                "completeddate" => request.SortDescending ? query.OrderByDescending(x => x.CompletedDate) : query.OrderBy(x => x.CompletedDate),
+                "approvedbyuserid" => request.SortDescending ? query.OrderByDescending(x => x.ApprovedByUserId) : query.OrderBy(x => x.ApprovedByUserId),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<ShelfCountResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<ShelfCountResponse> GetByIdAsync(Guid id)
@@ -40,7 +93,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<ShelfCountResponse> CreateAsync(CreateShelfCountRequest request, Guid? userId)
+        public async Task<ShelfCountResponse> CreateAsync(CreateShelfCountRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsShelfCount
@@ -49,6 +102,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 CompanyId = request.CompanyId,
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
+                StoreCode = request.StoreCode,
                 ToOfficeCode = request.ToOfficeCode,
                 ToWarehouseCode = request.ToWarehouseCode,
                 ShelfCountTypeCode = request.ShelfCountTypeCode,
@@ -70,7 +124,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateShelfCountRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateShelfCountRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -78,6 +132,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
 
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
+            entity.StoreCode = request.StoreCode;
             entity.ToOfficeCode = request.ToOfficeCode;
             entity.ToWarehouseCode = request.ToWarehouseCode;
             entity.ShelfCountTypeCode = request.ShelfCountTypeCode;
@@ -110,6 +165,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.CompanyId,
                 entity.OfficeCode,
                 entity.WarehouseCode,
+                entity.StoreCode,
                 entity.ToOfficeCode,
                 entity.ToWarehouseCode,
                 entity.ShelfCountTypeCode,

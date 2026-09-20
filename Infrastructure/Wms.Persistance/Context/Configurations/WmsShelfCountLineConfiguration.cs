@@ -26,6 +26,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.BatchCode).HasMaxLength(20);
             builder.Property(e => e.Barcode).HasMaxLength(100);
             builder.Property(e => e.Quantity).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

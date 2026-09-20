@@ -16,7 +16,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.HasKey(e => e.Id);
             builder.Property(e => e.OrderHeaderId).IsRequired();
             builder.Property(e => e.CompanyId).IsRequired();
-            builder.Property(e => e.CargoProviderName).HasMaxLength(100);
             builder.Property(e => e.DeliveryCompanyCode).HasMaxLength(10);
             builder.Property(e => e.CargoTrackingNumber).HasMaxLength(100);
             builder.Property(e => e.CargoTrackingLink).HasMaxLength(1000);
@@ -26,6 +25,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.DeliveryType).HasMaxLength(50);
             builder.Property(e => e.IsFastDelivery).IsRequired();
             builder.Property(e => e.IsCurrent).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

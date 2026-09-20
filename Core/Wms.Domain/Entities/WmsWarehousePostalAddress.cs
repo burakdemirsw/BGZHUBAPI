@@ -20,8 +20,6 @@ namespace Wms.Domain.Entities
         public string? CityCode { get; set; }
         public string? DistrictCode { get; set; }
         public string? QuarterName { get; set; }
-        public string? CityName { get; set; }
-        public string? DistrictName { get; set; }
         public string? ZipCode { get; set; }
         public string? Phone { get; set; }
     }

@@ -27,9 +27,9 @@ namespace Wms.Application.DTOs.Generated
         decimal VatDeduction,
         decimal StoppageAmount,
         decimal NetAmount,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateInvoiceLineCurrencyRequest(

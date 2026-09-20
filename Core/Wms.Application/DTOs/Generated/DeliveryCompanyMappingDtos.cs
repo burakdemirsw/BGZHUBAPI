@@ -13,19 +13,22 @@ namespace Wms.Application.DTOs.Generated
         string SourceProvider,
         string SourceCargoProviderName,
         string DeliveryCompanyCode,
-        Guid? CreatedUserId,
+        bool IsAutoCreated,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateDeliveryCompanyMappingRequest(
         Guid CompanyId,
         string SourceProvider,
         string SourceCargoProviderName,
-        string DeliveryCompanyCode);
+        string DeliveryCompanyCode,
+        bool IsAutoCreated);
 
     public record UpdateDeliveryCompanyMappingRequest(
         string SourceProvider,
         string SourceCargoProviderName,
-        string DeliveryCompanyCode);
+        string DeliveryCompanyCode,
+        bool IsAutoCreated);
 }

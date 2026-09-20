@@ -29,6 +29,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.Price).HasColumnType("decimal(18,4)");
             builder.Property(e => e.Quantity).IsRequired();
             builder.Property(e => e.PrintedQuantity).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

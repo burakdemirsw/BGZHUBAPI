@@ -3,6 +3,7 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -21,13 +22,13 @@ public class ShelfStockController : WmsControllerBase
     }
 
     /// <summary>
-    /// Şirketin raf stoğu kayıtlarını getirir.
+    /// Şirketin raf stoğu kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<ShelfStockResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<ShelfStockResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetByCompanyIdAsync(companyId);
-        return Ok(ApiResponse<List<ShelfStockResponse>>.Success(data, data.Count));
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<ShelfStockResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class ShelfStockController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<ShelfStockResponse>>> CreateAsync([FromBody] CreateShelfStockRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<ShelfStockResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -57,7 +58,7 @@ public class ShelfStockController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateShelfStockRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("Raf stoğu başarıyla güncellendi."));
     }
 

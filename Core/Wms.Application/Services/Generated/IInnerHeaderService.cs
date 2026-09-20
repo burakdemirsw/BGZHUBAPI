@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>İç sevk belgesi (dbo.WmsInnerHeaders) CRUD sözleşmesi.</summary>
     public interface IInnerHeaderService
     {
-        Task<List<InnerHeaderResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<InnerHeaderResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<InnerHeaderResponse> GetByIdAsync(Guid id);
-        Task<InnerHeaderResponse> CreateAsync(CreateInnerHeaderRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateInnerHeaderRequest request, Guid? userId);
+        Task<InnerHeaderResponse> CreateAsync(CreateInnerHeaderRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateInnerHeaderRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

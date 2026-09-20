@@ -14,9 +14,9 @@ namespace Wms.Application.DTOs.Generated
         string LangCode,
         string ItemDescription,
         string? LongDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemDescriptionRequest(

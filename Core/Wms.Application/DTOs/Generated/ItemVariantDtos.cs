@@ -9,18 +9,20 @@ namespace Wms.Application.DTOs.Generated
     /// <summary>Ürün varyantı (dbo.WmsItemVariants) yanıt modeli.</summary>
     public record ItemVariantResponse(
         Guid Id,
+        string? ImageUrl,
         Guid CompanyId,
         string ItemCode,
         string? ColorCode,
         string? ItemDim1Code,
         bool UseInternet,
         bool IsActive,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemVariantRequest(
+        string? ImageUrl,
         Guid CompanyId,
         string ItemCode,
         string? ColorCode,
@@ -29,6 +31,7 @@ namespace Wms.Application.DTOs.Generated
         bool IsActive);
 
     public record UpdateItemVariantRequest(
+        string? ImageUrl,
         string ItemCode,
         string? ColorCode,
         string? ItemDim1Code,

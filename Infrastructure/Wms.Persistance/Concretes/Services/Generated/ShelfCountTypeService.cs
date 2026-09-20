@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,45 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<ShelfCountTypeResponse>> GetAllAsync()
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<ShelfCountTypeResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetAll(tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetAll(tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.ShelfCountTypeCode.ToLower().Contains(searchTerm) ||
+                    x.ShelfCountTypeDescription.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "shelfcounttypecode" => request.SortDescending ? query.OrderByDescending(x => x.ShelfCountTypeCode) : query.OrderBy(x => x.ShelfCountTypeCode),
+                "shelfcounttypedescription" => request.SortDescending ? query.OrderByDescending(x => x.ShelfCountTypeDescription) : query.OrderBy(x => x.ShelfCountTypeDescription),
+                "isblind" => request.SortDescending ? query.OrderByDescending(x => x.IsBlind) : query.OrderBy(x => x.IsBlind),
+                "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<ShelfCountTypeResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<ShelfCountTypeResponse> GetByIdAsync(Guid id)
@@ -40,7 +78,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<ShelfCountTypeResponse> CreateAsync(CreateShelfCountTypeRequest request, Guid? userId)
+        public async Task<ShelfCountTypeResponse> CreateAsync(CreateShelfCountTypeRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsShelfCountType
@@ -62,7 +100,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateShelfCountTypeRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateShelfCountTypeRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)

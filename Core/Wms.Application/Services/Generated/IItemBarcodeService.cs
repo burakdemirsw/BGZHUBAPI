@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Ürün barkodu (dbo.WmsItemBarcodes) CRUD sözleşmesi.</summary>
     public interface IItemBarcodeService
     {
-        Task<List<ItemBarcodeResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ItemBarcodeResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ItemBarcodeResponse> GetByIdAsync(Guid id);
-        Task<ItemBarcodeResponse> CreateAsync(CreateItemBarcodeRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateItemBarcodeRequest request, Guid? userId);
+        Task<ItemBarcodeResponse> CreateAsync(CreateItemBarcodeRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateItemBarcodeRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

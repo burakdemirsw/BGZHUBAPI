@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,56 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<LabelResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<LabelResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    (x.OfficeCode != null && x.OfficeCode.ToLower().Contains(searchTerm)) ||
+                    (x.WarehouseCode != null && x.WarehouseCode.ToLower().Contains(searchTerm)) ||
+                    x.LabelNumber.ToLower().Contains(searchTerm) ||
+                    (x.TemplateCode != null && x.TemplateCode.ToLower().Contains(searchTerm)) ||
+                    (x.Description != null && x.Description.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "labelnumber" => request.SortDescending ? query.OrderByDescending(x => x.LabelNumber) : query.OrderBy(x => x.LabelNumber),
+                "labeltype" => request.SortDescending ? query.OrderByDescending(x => x.LabelType) : query.OrderBy(x => x.LabelType),
+                "templatecode" => request.SortDescending ? query.OrderByDescending(x => x.TemplateCode) : query.OrderBy(x => x.TemplateCode),
+                "referencetype" => request.SortDescending ? query.OrderByDescending(x => x.ReferenceType) : query.OrderBy(x => x.ReferenceType),
+                "referenceid" => request.SortDescending ? query.OrderByDescending(x => x.ReferenceId) : query.OrderBy(x => x.ReferenceId),
+                "status" => request.SortDescending ? query.OrderByDescending(x => x.Status) : query.OrderBy(x => x.Status),
+                "printcount" => request.SortDescending ? query.OrderByDescending(x => x.PrintCount) : query.OrderBy(x => x.PrintCount),
+                "lastprinteddate" => request.SortDescending ? query.OrderByDescending(x => x.LastPrintedDate) : query.OrderBy(x => x.LastPrintedDate),
+                "description" => request.SortDescending ? query.OrderByDescending(x => x.Description) : query.OrderBy(x => x.Description),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<LabelResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<LabelResponse> GetByIdAsync(Guid id)
@@ -40,7 +89,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<LabelResponse> CreateAsync(CreateLabelRequest request, Guid? userId)
+        public async Task<LabelResponse> CreateAsync(CreateLabelRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsLabel
@@ -70,7 +119,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateLabelRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateLabelRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)

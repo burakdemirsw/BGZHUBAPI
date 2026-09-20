@@ -12,9 +12,9 @@ namespace Wms.Application.DTOs.Generated
         string StateCode,
         string LangCode,
         string StateDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateStateDescRequest(

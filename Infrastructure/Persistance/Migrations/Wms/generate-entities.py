@@ -25,6 +25,9 @@ IRREGULAR = {
     'WmsIntegrationInbox': 'WmsIntegrationInbox',
     'WmsStock': 'WmsStock',
     'WmsShelfStock': 'WmsShelfStock',
+    # 'Status' tekil adin kendisidir; sondaki 's' atilirsa 'Statu' olur.
+    'WmsOrderStatus': 'WmsOrderStatus',
+    'WmsClaimStatus': 'WmsClaimStatus',
 }
 
 

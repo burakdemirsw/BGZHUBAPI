@@ -11,7 +11,6 @@ namespace Wms.Application.DTOs.Generated
         Guid Id,
         Guid OrderHeaderId,
         Guid CompanyId,
-        string? CargoProviderName,
         string? DeliveryCompanyCode,
         string? CargoTrackingNumber,
         string? CargoTrackingLink,
@@ -25,15 +24,14 @@ namespace Wms.Application.DTOs.Generated
         DateTime? ShippedDate,
         DateTime? DeliveredDate,
         bool IsCurrent,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateOrderCargoRequest(
         Guid OrderHeaderId,
         Guid CompanyId,
-        string? CargoProviderName,
         string? DeliveryCompanyCode,
         string? CargoTrackingNumber,
         string? CargoTrackingLink,
@@ -50,7 +48,6 @@ namespace Wms.Application.DTOs.Generated
 
     public record UpdateOrderCargoRequest(
         Guid OrderHeaderId,
-        string? CargoProviderName,
         string? DeliveryCompanyCode,
         string? CargoTrackingNumber,
         string? CargoTrackingLink,

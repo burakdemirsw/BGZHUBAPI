@@ -10,17 +10,23 @@ namespace Wms.Application.DTOs.Generated
     public record PaymentMethodResponse(
         Guid Id,
         string PaymentMethodCode,
+        string? MatchKeywords,
+        bool IsCashOnDelivery,
         bool IsActive,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreatePaymentMethodRequest(
         string PaymentMethodCode,
+        string? MatchKeywords,
+        bool IsCashOnDelivery,
         bool IsActive);
 
     public record UpdatePaymentMethodRequest(
         string PaymentMethodCode,
+        string? MatchKeywords,
+        bool IsCashOnDelivery,
         bool IsActive);
 }

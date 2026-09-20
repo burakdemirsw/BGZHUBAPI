@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -119,13 +119,19 @@ namespace Wms.Persistance.Concretes.Services.OrderImport.Adapters
             };
         }
 
-        /// <summary>Boyner satırda KDV oranı vermez; birim fiyat ve matrah varsa oran türetilir.</summary>
+        /// <summary>
+        /// Boyner satırda KDV oranını ayrı bir alanda vermez; birim fiyat ve <c>vatBaseAmount</c> varsa
+        /// oran türetilir. Alanın anlamı sağlayıcı tarafında net belgelenmediği için sonuç yalnızca
+        /// geçerli bir KDV oranı aralığına (0, 100] düşerse kullanılır; aksi halde 0 dönülür ve aktarım
+        /// ayardaki varsayılan oranı yazar. Böylece hatalı veri satır tutarlarını bozmaz.
+        /// </summary>
         private static decimal ResolveVatRate(BoynerOrderLine line)
         {
-            if (line.Price is > 0 && line.VatBaseAmount is > 0 && line.VatBaseAmount < line.Price)
-                return Math.Round((line.Price.Value / line.VatBaseAmount.Value - 1m) * 100m, 0);
+            if (line.Price is not > 0 || line.VatBaseAmount is not > 0 || line.VatBaseAmount >= line.Price)
+                return 0m;
 
-            return 0m;
+            var rate = Math.Round((line.Price.Value / line.VatBaseAmount.Value - 1m) * 100m, 0);
+            return rate > 0m && rate <= 100m ? rate : 0m;
         }
 
         private static WmsImportAddress? MapAddress(BoynerAddress? address)

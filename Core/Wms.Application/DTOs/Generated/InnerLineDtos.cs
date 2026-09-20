@@ -26,9 +26,9 @@ namespace Wms.Application.DTOs.Generated
         decimal CostPrice,
         decimal CostAmount,
         string? LineDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateInnerLineRequest(

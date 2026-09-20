@@ -28,6 +28,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.RequestedQuantity).IsRequired();
             builder.Property(e => e.PickedQuantity).IsRequired();
             builder.Property(e => e.Status).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Ödeme yöntemi (dbo.WmsPaymentMethod) CRUD sözleşmesi.</summary>
     public interface IPaymentMethodService
     {
-        Task<List<PaymentMethodResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<PaymentMethodResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<PaymentMethodResponse> GetByIdAsync(Guid id);
-        Task<PaymentMethodResponse> CreateAsync(CreatePaymentMethodRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdatePaymentMethodRequest request, Guid? userId);
+        Task<PaymentMethodResponse> CreateAsync(CreatePaymentMethodRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdatePaymentMethodRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

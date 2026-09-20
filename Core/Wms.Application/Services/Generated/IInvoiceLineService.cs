@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Fatura satırı (dbo.WmsInvoiceLines) CRUD sözleşmesi.</summary>
     public interface IInvoiceLineService
     {
-        Task<List<InvoiceLineResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<InvoiceLineResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<InvoiceLineResponse> GetByIdAsync(Guid id);
-        Task<InvoiceLineResponse> CreateAsync(CreateInvoiceLineRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateInvoiceLineRequest request, Guid? userId);
+        Task<InvoiceLineResponse> CreateAsync(CreateInvoiceLineRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateInvoiceLineRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

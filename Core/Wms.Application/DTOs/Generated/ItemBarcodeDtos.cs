@@ -19,9 +19,9 @@ namespace Wms.Application.DTOs.Generated
         string? SourceProvider,
         string? ExternalVariantId,
         bool IsDefault,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemBarcodeRequest(

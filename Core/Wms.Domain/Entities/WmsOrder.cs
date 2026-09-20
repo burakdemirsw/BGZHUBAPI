@@ -13,45 +13,42 @@ namespace Wms.Domain.Entities
         public Guid CompanyId { get; set; }
         public string OrderNumber { get; set; } = string.Empty;
         public string DocumentNumber { get; set; } = string.Empty;
+        public byte OrderTypeCode { get; set; }
+        public string ProcessCode { get; set; } = string.Empty;
         public bool IsCancelOrder { get; set; }
         public DateOnly OrderDate { get; set; }
         public TimeOnly OrderTime { get; set; }
         public string? Description { get; set; }
         public string? InternalDescription { get; set; }
-        public byte? CurrAccTypeCode { get; set; }
-        public string? CurrAccCode { get; set; }
+        public byte CustomerTypeCode { get; set; }
+        public string CustomerCode { get; set; } = string.Empty;
         public Guid? ShippingPostalAddressId { get; set; }
         public Guid? BillingPostalAddressId { get; set; }
-        public string? CustomerFullName { get; set; }
-        public string? CustomerEmail { get; set; }
-        public string? CustomerPhone { get; set; }
         public bool IsCommercial { get; set; }
-        public string? OfficeCode { get; set; }
-        public string? WarehouseCode { get; set; }
+        public string OfficeCode { get; set; } = string.Empty;
+        public string WarehouseCode { get; set; } = string.Empty;
+        public string? StoreCode { get; set; }
         public string Doc_CurrencyCode { get; set; } = string.Empty;
         public string LocalCurrencyCode { get; set; } = string.Empty;
         public decimal ExchangeRate { get; set; }
-        public string? SourcePaymentMethod { get; set; }
-        public string? PaymentMethodCode { get; set; }
         public bool IsVatIncluded { get; set; }
         public bool IsSalesViaInternet { get; set; }
         public bool IsCashOnDelivery { get; set; }
         public string? ShipmentMethodCode { get; set; }
-        public string SourceProvider { get; set; } = string.Empty;
+        public string ExtensionCode { get; set; } = string.Empty;
         public Guid? CompanyExtensionId { get; set; }
         public string SourceOrderKey { get; set; } = string.Empty;
         public string? ExternalOrderId { get; set; }
         public string? ExternalPackageId { get; set; }
         public string? SalesChannel { get; set; }
         public byte SyncSource { get; set; }
-        public string? SourceStatus { get; set; }
-        public byte Status { get; set; }
+        public string? PayloadHash { get; set; }
+        public byte StatusCode { get; set; }
         public DateTime? StatusDate { get; set; }
         public DateTime? SourceLastModifiedDate { get; set; }
         public DateTime? AgreedDeliveryDate { get; set; }
         public bool IsGiftBoxRequested { get; set; }
         public string? GiftMessage { get; set; }
-        public string? RawPayload { get; set; }
         public DateTime LastSyncedDate { get; set; }
     }
 }

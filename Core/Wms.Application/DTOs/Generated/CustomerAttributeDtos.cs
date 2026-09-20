@@ -10,27 +10,27 @@ namespace Wms.Application.DTOs.Generated
     public record CustomerAttributeResponse(
         Guid Id,
         Guid CompanyId,
-        byte CurrAccTypeCode,
-        string CurrAccCode,
+        byte CustomerTypeCode,
+        string CustomerCode,
         string AttributeTypeCode,
         string? AttributeCode,
         string AttributeValue,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateCustomerAttributeRequest(
         Guid CompanyId,
-        byte CurrAccTypeCode,
-        string CurrAccCode,
+        byte CustomerTypeCode,
+        string CustomerCode,
         string AttributeTypeCode,
         string? AttributeCode,
         string AttributeValue);
 
     public record UpdateCustomerAttributeRequest(
-        byte CurrAccTypeCode,
-        string CurrAccCode,
+        byte CustomerTypeCode,
+        string CustomerCode,
         string AttributeTypeCode,
         string? AttributeCode,
         string AttributeValue);

@@ -12,9 +12,9 @@ namespace Wms.Application.DTOs.Generated
         string CurrencyCode,
         string LangCode,
         string CurrencyDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateCurrencyDescRequest(

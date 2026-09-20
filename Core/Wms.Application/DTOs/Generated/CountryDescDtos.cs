@@ -12,9 +12,9 @@ namespace Wms.Application.DTOs.Generated
         string CountryCode,
         string LangCode,
         string CountryDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateCountryDescRequest(

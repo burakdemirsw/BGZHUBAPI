@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Müşteri adresi (dbo.WmsCustomerAddresses) CRUD sözleşmesi.</summary>
     public interface ICustomerAddressService
     {
-        Task<List<CustomerAddressResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<CustomerAddressResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<CustomerAddressResponse> GetByIdAsync(Guid id);
-        Task<CustomerAddressResponse> CreateAsync(CreateCustomerAddressRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateCustomerAddressRequest request, Guid? userId);
+        Task<CustomerAddressResponse> CreateAsync(CreateCustomerAddressRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateCustomerAddressRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

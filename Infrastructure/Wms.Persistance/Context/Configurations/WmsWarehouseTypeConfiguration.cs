@@ -17,6 +17,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.WarehouseTypeCode).IsRequired();
             builder.Property(e => e.WarehouseTypeDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => e.WarehouseTypeCode).IsUnique();
         }
     }

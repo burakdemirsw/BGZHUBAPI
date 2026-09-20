@@ -21,9 +21,9 @@ namespace Wms.Application.DTOs.Generated
         int PrintCount,
         DateTime? LastPrintedDate,
         string? Description,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateLabelRequest(

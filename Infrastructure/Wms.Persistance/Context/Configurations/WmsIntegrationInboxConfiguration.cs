@@ -20,11 +20,12 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.EntityType).IsRequired();
             builder.Property(e => e.EventType).HasMaxLength(100);
             builder.Property(e => e.ExternalReference).HasMaxLength(100);
-            builder.Property(e => e.Payload).IsRequired();
             builder.Property(e => e.PayloadHash).HasMaxLength(64).IsFixedLength().IsUnicode(false).IsRequired();
             builder.Property(e => e.Status).IsRequired();
             builder.Property(e => e.RetryCount).IsRequired();
             builder.Property(e => e.ReceivedDate).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.SourceProvider, e.PayloadHash }).IsUnique();
         }
     }

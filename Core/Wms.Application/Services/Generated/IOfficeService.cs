@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Ofis (dbo.WmsOffices) CRUD sözleşmesi.</summary>
     public interface IOfficeService
     {
-        Task<List<OfficeResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<OfficeResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<OfficeResponse> GetByIdAsync(Guid id);
-        Task<OfficeResponse> CreateAsync(CreateOfficeRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateOfficeRequest request, Guid? userId);
+        Task<OfficeResponse> CreateAsync(CreateOfficeRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateOfficeRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,45 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<PaymentMethodResponse>> GetAllAsync()
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<PaymentMethodResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetAll(tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetAll(tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.PaymentMethodCode.ToLower().Contains(searchTerm) ||
+                    (x.MatchKeywords != null && x.MatchKeywords.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "paymentmethodcode" => request.SortDescending ? query.OrderByDescending(x => x.PaymentMethodCode) : query.OrderBy(x => x.PaymentMethodCode),
+                "matchkeywords" => request.SortDescending ? query.OrderByDescending(x => x.MatchKeywords) : query.OrderBy(x => x.MatchKeywords),
+                "iscashondelivery" => request.SortDescending ? query.OrderByDescending(x => x.IsCashOnDelivery) : query.OrderBy(x => x.IsCashOnDelivery),
+                "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<PaymentMethodResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<PaymentMethodResponse> GetByIdAsync(Guid id)
@@ -40,13 +78,15 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<PaymentMethodResponse> CreateAsync(CreatePaymentMethodRequest request, Guid? userId)
+        public async Task<PaymentMethodResponse> CreateAsync(CreatePaymentMethodRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsPaymentMethod
             {
                 Id = Guid.NewGuid(),
                 PaymentMethodCode = request.PaymentMethodCode,
+                MatchKeywords = request.MatchKeywords,
+                IsCashOnDelivery = request.IsCashOnDelivery,
                 IsActive = request.IsActive,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -60,13 +100,15 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdatePaymentMethodRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdatePaymentMethodRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsPaymentMethodNotFound;
 
             entity.PaymentMethodCode = request.PaymentMethodCode;
+            entity.MatchKeywords = request.MatchKeywords;
+            entity.IsCashOnDelivery = request.IsCashOnDelivery;
             entity.IsActive = request.IsActive;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -89,6 +131,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             new(
                 entity.Id,
                 entity.PaymentMethodCode,
+                entity.MatchKeywords,
+                entity.IsCashOnDelivery,
                 entity.IsActive,
                 entity.CreatedUserId,
                 entity.CreatedDate,

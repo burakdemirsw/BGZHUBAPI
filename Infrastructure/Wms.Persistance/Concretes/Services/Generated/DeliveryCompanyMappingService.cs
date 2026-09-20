@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,47 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<DeliveryCompanyMappingResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<DeliveryCompanyMappingResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.SourceProvider.ToLower().Contains(searchTerm) ||
+                    x.SourceCargoProviderName.ToLower().Contains(searchTerm) ||
+                    x.DeliveryCompanyCode.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
+                "sourcecargoprovidername" => request.SortDescending ? query.OrderByDescending(x => x.SourceCargoProviderName) : query.OrderBy(x => x.SourceCargoProviderName),
+                "deliverycompanycode" => request.SortDescending ? query.OrderByDescending(x => x.DeliveryCompanyCode) : query.OrderBy(x => x.DeliveryCompanyCode),
+                "isautocreated" => request.SortDescending ? query.OrderByDescending(x => x.IsAutoCreated) : query.OrderBy(x => x.IsAutoCreated),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<DeliveryCompanyMappingResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<DeliveryCompanyMappingResponse> GetByIdAsync(Guid id)
@@ -40,7 +80,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<DeliveryCompanyMappingResponse> CreateAsync(CreateDeliveryCompanyMappingRequest request, Guid? userId)
+        public async Task<DeliveryCompanyMappingResponse> CreateAsync(CreateDeliveryCompanyMappingRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsDeliveryCompanyMapping
@@ -50,6 +90,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 SourceProvider = request.SourceProvider,
                 SourceCargoProviderName = request.SourceCargoProviderName,
                 DeliveryCompanyCode = request.DeliveryCompanyCode,
+                IsAutoCreated = request.IsAutoCreated,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -62,7 +103,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateDeliveryCompanyMappingRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateDeliveryCompanyMappingRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -71,6 +112,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.SourceProvider = request.SourceProvider;
             entity.SourceCargoProviderName = request.SourceCargoProviderName;
             entity.DeliveryCompanyCode = request.DeliveryCompanyCode;
+            entity.IsAutoCreated = request.IsAutoCreated;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -95,6 +137,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.SourceProvider,
                 entity.SourceCargoProviderName,
                 entity.DeliveryCompanyCode,
+                entity.IsAutoCreated,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

@@ -16,6 +16,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CurrencyCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => e.CurrencyCode).IsUnique();
         }
     }

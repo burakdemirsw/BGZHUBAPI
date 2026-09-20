@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Raf hareketi (dbo.WmsPickingHeaders) CRUD sözleşmesi.</summary>
     public interface IPickingHeaderService
     {
-        Task<List<PickingHeaderResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<PickingHeaderResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<PickingHeaderResponse> GetByIdAsync(Guid id);
-        Task<PickingHeaderResponse> CreateAsync(CreatePickingHeaderRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdatePickingHeaderRequest request, Guid? userId);
+        Task<PickingHeaderResponse> CreateAsync(CreatePickingHeaderRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdatePickingHeaderRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

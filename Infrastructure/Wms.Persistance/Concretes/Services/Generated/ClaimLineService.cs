@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,74 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<ClaimLineResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<ClaimLineResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.ExternalClaimLineId.ToLower().Contains(searchTerm) ||
+                    (x.Barcode != null && x.Barcode.ToLower().Contains(searchTerm)) ||
+                    (x.ItemCode != null && x.ItemCode.ToLower().Contains(searchTerm)) ||
+                    (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
+                    (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)) ||
+                    (x.StockCode != null && x.StockCode.ToLower().Contains(searchTerm)) ||
+                    (x.ReasonCode != null && x.ReasonCode.ToLower().Contains(searchTerm)) ||
+                    (x.ReasonDescription != null && x.ReasonDescription.ToLower().Contains(searchTerm)) ||
+                    (x.CustomerNote != null && x.CustomerNote.ToLower().Contains(searchTerm)) ||
+                    (x.InspectionNote != null && x.InspectionNote.ToLower().Contains(searchTerm)) ||
+                    (x.PutAwayOfficeCode != null && x.PutAwayOfficeCode.ToLower().Contains(searchTerm)) ||
+                    (x.PutAwayWarehouseCode != null && x.PutAwayWarehouseCode.ToLower().Contains(searchTerm)) ||
+                    (x.PutAwayShelfCode != null && x.PutAwayShelfCode.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "claimid" => request.SortDescending ? query.OrderByDescending(x => x.ClaimId) : query.OrderBy(x => x.ClaimId),
+                "orderlineid" => request.SortDescending ? query.OrderByDescending(x => x.OrderLineId) : query.OrderBy(x => x.OrderLineId),
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "externalclaimlineid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalClaimLineId) : query.OrderBy(x => x.ExternalClaimLineId),
+                "barcode" => request.SortDescending ? query.OrderByDescending(x => x.Barcode) : query.OrderBy(x => x.Barcode),
+                "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
+                "colorcode" => request.SortDescending ? query.OrderByDescending(x => x.ColorCode) : query.OrderBy(x => x.ColorCode),
+                "itemdim1code" => request.SortDescending ? query.OrderByDescending(x => x.ItemDim1Code) : query.OrderBy(x => x.ItemDim1Code),
+                "stockcode" => request.SortDescending ? query.OrderByDescending(x => x.StockCode) : query.OrderBy(x => x.StockCode),
+                "quantity" => request.SortDescending ? query.OrderByDescending(x => x.Quantity) : query.OrderBy(x => x.Quantity),
+                "acceptedquantity" => request.SortDescending ? query.OrderByDescending(x => x.AcceptedQuantity) : query.OrderBy(x => x.AcceptedQuantity),
+                "rejectedquantity" => request.SortDescending ? query.OrderByDescending(x => x.RejectedQuantity) : query.OrderBy(x => x.RejectedQuantity),
+                "unitprice" => request.SortDescending ? query.OrderByDescending(x => x.UnitPrice) : query.OrderBy(x => x.UnitPrice),
+                "reasoncode" => request.SortDescending ? query.OrderByDescending(x => x.ReasonCode) : query.OrderBy(x => x.ReasonCode),
+                "reasondescription" => request.SortDescending ? query.OrderByDescending(x => x.ReasonDescription) : query.OrderBy(x => x.ReasonDescription),
+                "customernote" => request.SortDescending ? query.OrderByDescending(x => x.CustomerNote) : query.OrderBy(x => x.CustomerNote),
+                "statuscode" => request.SortDescending ? query.OrderByDescending(x => x.StatusCode) : query.OrderBy(x => x.StatusCode),
+                "inspectionresult" => request.SortDescending ? query.OrderByDescending(x => x.InspectionResult) : query.OrderBy(x => x.InspectionResult),
+                "inspectionnote" => request.SortDescending ? query.OrderByDescending(x => x.InspectionNote) : query.OrderBy(x => x.InspectionNote),
+                "putawayofficecode" => request.SortDescending ? query.OrderByDescending(x => x.PutAwayOfficeCode) : query.OrderBy(x => x.PutAwayOfficeCode),
+                "putawaywarehousecode" => request.SortDescending ? query.OrderByDescending(x => x.PutAwayWarehouseCode) : query.OrderBy(x => x.PutAwayWarehouseCode),
+                "putawayshelfcode" => request.SortDescending ? query.OrderByDescending(x => x.PutAwayShelfCode) : query.OrderBy(x => x.PutAwayShelfCode),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<ClaimLineResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<ClaimLineResponse> GetByIdAsync(Guid id)
@@ -40,7 +107,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<ClaimLineResponse> CreateAsync(CreateClaimLineRequest request, Guid? userId)
+        public async Task<ClaimLineResponse> CreateAsync(CreateClaimLineRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsClaimLine
@@ -55,7 +122,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ColorCode = request.ColorCode,
                 ItemDim1Code = request.ItemDim1Code,
                 StockCode = request.StockCode,
-                ProductName = request.ProductName,
                 Quantity = request.Quantity,
                 AcceptedQuantity = request.AcceptedQuantity,
                 RejectedQuantity = request.RejectedQuantity,
@@ -63,8 +129,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ReasonCode = request.ReasonCode,
                 ReasonDescription = request.ReasonDescription,
                 CustomerNote = request.CustomerNote,
-                SourceStatus = request.SourceStatus,
-                Status = request.Status,
+                StatusCode = request.StatusCode,
                 InspectionResult = request.InspectionResult,
                 InspectionNote = request.InspectionNote,
                 PutAwayOfficeCode = request.PutAwayOfficeCode,
@@ -82,7 +147,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateClaimLineRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateClaimLineRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -96,7 +161,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ColorCode = request.ColorCode;
             entity.ItemDim1Code = request.ItemDim1Code;
             entity.StockCode = request.StockCode;
-            entity.ProductName = request.ProductName;
             entity.Quantity = request.Quantity;
             entity.AcceptedQuantity = request.AcceptedQuantity;
             entity.RejectedQuantity = request.RejectedQuantity;
@@ -104,8 +168,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ReasonCode = request.ReasonCode;
             entity.ReasonDescription = request.ReasonDescription;
             entity.CustomerNote = request.CustomerNote;
-            entity.SourceStatus = request.SourceStatus;
-            entity.Status = request.Status;
+            entity.StatusCode = request.StatusCode;
             entity.InspectionResult = request.InspectionResult;
             entity.InspectionNote = request.InspectionNote;
             entity.PutAwayOfficeCode = request.PutAwayOfficeCode;
@@ -140,7 +203,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ColorCode,
                 entity.ItemDim1Code,
                 entity.StockCode,
-                entity.ProductName,
                 entity.Quantity,
                 entity.AcceptedQuantity,
                 entity.RejectedQuantity,
@@ -148,8 +210,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ReasonCode,
                 entity.ReasonDescription,
                 entity.CustomerNote,
-                entity.SourceStatus,
-                entity.Status,
+                entity.StatusCode,
                 entity.InspectionResult,
                 entity.InspectionNote,
                 entity.PutAwayOfficeCode,

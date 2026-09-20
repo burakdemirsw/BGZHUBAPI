@@ -12,9 +12,9 @@ namespace Wms.Application.DTOs.Generated
         string CityCode,
         string LangCode,
         string CityDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateCityDescRequest(

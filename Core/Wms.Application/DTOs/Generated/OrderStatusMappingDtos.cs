@@ -11,22 +11,22 @@ namespace Wms.Application.DTOs.Generated
         Guid Id,
         string SourceProvider,
         string SourceStatus,
-        byte Status,
-        bool IsPickable,
-        Guid? CreatedUserId,
+        byte StatusCode,
+        bool IsAutoCreated,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateOrderStatusMappingRequest(
         string SourceProvider,
         string SourceStatus,
-        byte Status,
-        bool IsPickable);
+        byte StatusCode,
+        bool IsAutoCreated);
 
     public record UpdateOrderStatusMappingRequest(
         string SourceProvider,
         string SourceStatus,
-        byte Status,
-        bool IsPickable);
+        byte StatusCode,
+        bool IsAutoCreated);
 }

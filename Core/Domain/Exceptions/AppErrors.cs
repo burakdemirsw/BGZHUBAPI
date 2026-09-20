@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 
 namespace Domain.Exceptions
 {
@@ -204,6 +204,9 @@ namespace Domain.Exceptions
         public static AppException ExtensionFunctionToolNameInvalid => new("EXTENSION_012", "Tool adı yalnızca harf, rakam, alt çizgi ve tire içerebilir (en fazla 64 karakter).", (int)HttpStatusCode.BadRequest);
         public static AppException ExtensionFunctionToolInvalidJson => new("EXTENSION_013", "ParametersJson veya SchemaJson geçerli bir JSON değil.", (int)HttpStatusCode.BadRequest);
         public static AppException ExtensionRequestLogNotFound => new("EXTENSION_014", "Extension istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionCategoryNotFound => new("EXTENSION_015", "Extension kategorisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionCategoryCodeAlreadyExists => new("EXTENSION_016", "Bu kategori kodu zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionCategoryHasExtensions => new("EXTENSION_017", "Kategoriye bağlı extension tanımları olduğu için silinemez.", (int)HttpStatusCode.Conflict);
 
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);

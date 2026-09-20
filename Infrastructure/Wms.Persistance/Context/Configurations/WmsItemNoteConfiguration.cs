@@ -18,6 +18,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ItemCode).HasMaxLength(100).IsRequired();
             builder.Property(e => e.LineNumber).IsRequired();
             builder.Property(e => e.Note).HasMaxLength(2000).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.ItemCode, e.LineNumber }).IsUnique();
         }
     }

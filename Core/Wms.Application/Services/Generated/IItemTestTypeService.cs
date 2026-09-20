@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Ürün test tipi (dbo.WmsItemTestType) CRUD sözleşmesi.</summary>
     public interface IItemTestTypeService
     {
-        Task<List<ItemTestTypeResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ItemTestTypeResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ItemTestTypeResponse> GetByIdAsync(Guid id);
-        Task<ItemTestTypeResponse> CreateAsync(CreateItemTestTypeRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateItemTestTypeRequest request, Guid? userId);
+        Task<ItemTestTypeResponse> CreateAsync(CreateItemTestTypeRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateItemTestTypeRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

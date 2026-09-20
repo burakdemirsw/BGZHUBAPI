@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,52 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<SyncStateResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<SyncStateResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.SourceProvider.ToLower().Contains(searchTerm) ||
+                    (x.SyncCursor != null && x.SyncCursor.ToLower().Contains(searchTerm)) ||
+                    (x.LastErrorMessage != null && x.LastErrorMessage.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
+                "companyextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyExtensionId) : query.OrderBy(x => x.CompanyExtensionId),
+                "entitytype" => request.SortDescending ? query.OrderByDescending(x => x.EntityType) : query.OrderBy(x => x.EntityType),
+                "lastsynceddate" => request.SortDescending ? query.OrderByDescending(x => x.LastSyncedDate) : query.OrderBy(x => x.LastSyncedDate),
+                "synccursor" => request.SortDescending ? query.OrderByDescending(x => x.SyncCursor) : query.OrderBy(x => x.SyncCursor),
+                "lastrundate" => request.SortDescending ? query.OrderByDescending(x => x.LastRunDate) : query.OrderBy(x => x.LastRunDate),
+                "lastrunstatus" => request.SortDescending ? query.OrderByDescending(x => x.LastRunStatus) : query.OrderBy(x => x.LastRunStatus),
+                "lasterrormessage" => request.SortDescending ? query.OrderByDescending(x => x.LastErrorMessage) : query.OrderBy(x => x.LastErrorMessage),
+                "isenabled" => request.SortDescending ? query.OrderByDescending(x => x.IsEnabled) : query.OrderBy(x => x.IsEnabled),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<SyncStateResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<SyncStateResponse> GetByIdAsync(Guid id)
@@ -40,7 +85,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<SyncStateResponse> CreateAsync(CreateSyncStateRequest request, Guid? userId)
+        public async Task<SyncStateResponse> CreateAsync(CreateSyncStateRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsSyncState
@@ -68,7 +113,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateSyncStateRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateSyncStateRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)

@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Bölge (dbo.WmsState) CRUD sözleşmesi.</summary>
     public interface IStateService
     {
-        Task<List<StateResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<StateResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<StateResponse> GetByIdAsync(Guid id);
-        Task<StateResponse> CreateAsync(CreateStateRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateStateRequest request, Guid? userId);
+        Task<StateResponse> CreateAsync(CreateStateRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateStateRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

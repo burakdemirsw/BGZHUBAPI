@@ -12,6 +12,7 @@ namespace Wms.Application.DTOs.Generated
         Guid CompanyId,
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string? ToOfficeCode,
         string? ToWarehouseCode,
         string ShelfCountTypeCode,
@@ -21,15 +22,16 @@ namespace Wms.Application.DTOs.Generated
         DateTime? StartedDate,
         DateTime? CompletedDate,
         Guid? ApprovedByUserId,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateShelfCountRequest(
         Guid CompanyId,
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string? ToOfficeCode,
         string? ToWarehouseCode,
         string ShelfCountTypeCode,
@@ -43,6 +45,7 @@ namespace Wms.Application.DTOs.Generated
     public record UpdateShelfCountRequest(
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string? ToOfficeCode,
         string? ToWarehouseCode,
         string ShelfCountTypeCode,

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Api.Common.Models;
@@ -25,6 +25,39 @@ namespace Api.Controllers.Company
         {
             _service = service;
             _functionToolService = functionToolService;
+        }
+
+        /// <summary>Extension kategorilerini (pazaryeri, website, kargo ...) listeler.</summary>
+        [HttpGet("categories")]
+        public async Task<ActionResult<ApiResponse<List<ExtensionCategoryResponse>>>> GetCategories(CancellationToken cancellationToken)
+        {
+            var data = await _service.GetCategoriesAsync();
+            return Ok(ApiResponse<List<ExtensionCategoryResponse>>.Success(data, data.Count));
+        }
+
+        /// <summary>Yeni extension kategorisi açar.</summary>
+        [HttpPost("categories")]
+        public async Task<ActionResult<ApiResponse<ExtensionCategoryResponse>>> CreateCategory([FromBody] CreateExtensionCategoryRequest request, CancellationToken cancellationToken)
+        {
+            var data = await _service.CreateCategoryAsync(request);
+            var response = ApiResponse<ExtensionCategoryResponse>.Created(data);
+            return CreatedAtAction(nameof(GetCategories), routeValues: null, value: response);
+        }
+
+        /// <summary>Kategoriyi günceller (kod değiştirilmez; extension tanımları koda bağlıdır).</summary>
+        [HttpPost("categories/update/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> UpdateCategory(Guid id, [FromBody] UpdateExtensionCategoryRequest request, CancellationToken cancellationToken)
+        {
+            await _service.UpdateCategoryAsync(id, request);
+            return Ok(ApiResponse<object>.NoContent("Extension kategorisi başarıyla güncellendi."));
+        }
+
+        /// <summary>Kategoriyi siler; bağlı extension tanımı varsa silinmez.</summary>
+        [HttpPost("categories/delete/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> DeleteCategory(Guid id, CancellationToken cancellationToken)
+        {
+            await _service.DeleteCategoryAsync(id);
+            return Ok(ApiResponse<object>.NoContent("Extension kategorisi başarıyla silindi."));
         }
 
         [HttpGet("definitions")]

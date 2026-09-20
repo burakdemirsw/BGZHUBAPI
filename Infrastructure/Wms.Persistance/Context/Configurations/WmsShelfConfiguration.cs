@@ -28,6 +28,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.Capacity).HasColumnType("decimal(18,3)");
             builder.Property(e => e.MaxWeight).HasColumnType("decimal(18,3)");
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.WarehouseCode, e.ShelfCode }).IsUnique();
             builder.HasIndex(e => new { e.CompanyId, e.ShelfBarcode }).IsUnique();
         }

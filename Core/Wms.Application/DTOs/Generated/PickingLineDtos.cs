@@ -24,9 +24,9 @@ namespace Wms.Application.DTOs.Generated
         int RequestedQuantity,
         int PickedQuantity,
         byte Status,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreatePickingLineRequest(

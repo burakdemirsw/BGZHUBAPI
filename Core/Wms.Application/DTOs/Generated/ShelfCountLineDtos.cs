@@ -22,9 +22,9 @@ namespace Wms.Application.DTOs.Generated
         int Quantity,
         Guid? CountedByUserId,
         DateTime? CountedDate,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateShelfCountLineRequest(

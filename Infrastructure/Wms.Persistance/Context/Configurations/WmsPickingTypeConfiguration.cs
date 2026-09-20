@@ -18,6 +18,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.PickingTypeDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.Direction).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => e.PickingTypeCode).IsUnique();
         }
     }

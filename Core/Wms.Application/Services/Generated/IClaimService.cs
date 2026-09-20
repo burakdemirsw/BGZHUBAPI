@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>İade (dbo.WmsClaims) CRUD sözleşmesi.</summary>
     public interface IClaimService
     {
-        Task<List<ClaimResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ClaimResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ClaimResponse> GetByIdAsync(Guid id);
-        Task<ClaimResponse> CreateAsync(CreateClaimRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateClaimRequest request, Guid? userId);
+        Task<ClaimResponse> CreateAsync(CreateClaimRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateClaimRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

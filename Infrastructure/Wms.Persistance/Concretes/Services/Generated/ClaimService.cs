@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,74 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<ClaimResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<ClaimResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    x.WarehouseCode.ToLower().Contains(searchTerm) ||
+                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)) ||
+                    x.SourceProvider.ToLower().Contains(searchTerm) ||
+                    x.ExternalClaimId.ToLower().Contains(searchTerm) ||
+                    (x.SourceOrderKey != null && x.SourceOrderKey.ToLower().Contains(searchTerm)) ||
+                    (x.PayloadHash != null && x.PayloadHash.ToLower().Contains(searchTerm)) ||
+                    (x.DeliveryCompanyCode != null && x.DeliveryCompanyCode.ToLower().Contains(searchTerm)) ||
+                    (x.CargoTrackingNumber != null && x.CargoTrackingNumber.ToLower().Contains(searchTerm)) ||
+                    (x.CargoTrackingLink != null && x.CargoTrackingLink.ToLower().Contains(searchTerm)) ||
+                    (x.CargoSenderNumber != null && x.CargoSenderNumber.ToLower().Contains(searchTerm)) ||
+                    (x.Note != null && x.Note.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "orderheaderid" => request.SortDescending ? query.OrderByDescending(x => x.OrderHeaderId) : query.OrderBy(x => x.OrderHeaderId),
+                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
+                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
+                "companyextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyExtensionId) : query.OrderBy(x => x.CompanyExtensionId),
+                "externalclaimid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalClaimId) : query.OrderBy(x => x.ExternalClaimId),
+                "sourceorderkey" => request.SortDescending ? query.OrderByDescending(x => x.SourceOrderKey) : query.OrderBy(x => x.SourceOrderKey),
+                "syncsource" => request.SortDescending ? query.OrderByDescending(x => x.SyncSource) : query.OrderBy(x => x.SyncSource),
+                "claimdate" => request.SortDescending ? query.OrderByDescending(x => x.ClaimDate) : query.OrderBy(x => x.ClaimDate),
+                "statuscode" => request.SortDescending ? query.OrderByDescending(x => x.StatusCode) : query.OrderBy(x => x.StatusCode),
+                "sourcelastmodifieddate" => request.SortDescending ? query.OrderByDescending(x => x.SourceLastModifiedDate) : query.OrderBy(x => x.SourceLastModifiedDate),
+                "payloadhash" => request.SortDescending ? query.OrderByDescending(x => x.PayloadHash) : query.OrderBy(x => x.PayloadHash),
+                "deliverycompanycode" => request.SortDescending ? query.OrderByDescending(x => x.DeliveryCompanyCode) : query.OrderBy(x => x.DeliveryCompanyCode),
+                "cargotrackingnumber" => request.SortDescending ? query.OrderByDescending(x => x.CargoTrackingNumber) : query.OrderBy(x => x.CargoTrackingNumber),
+                "cargotrackinglink" => request.SortDescending ? query.OrderByDescending(x => x.CargoTrackingLink) : query.OrderBy(x => x.CargoTrackingLink),
+                "cargosendernumber" => request.SortDescending ? query.OrderByDescending(x => x.CargoSenderNumber) : query.OrderBy(x => x.CargoSenderNumber),
+                "receiveddate" => request.SortDescending ? query.OrderByDescending(x => x.ReceivedDate) : query.OrderBy(x => x.ReceivedDate),
+                "receivedbyuserid" => request.SortDescending ? query.OrderByDescending(x => x.ReceivedByUserId) : query.OrderBy(x => x.ReceivedByUserId),
+                "note" => request.SortDescending ? query.OrderByDescending(x => x.Note) : query.OrderBy(x => x.Note),
+                "lastsynceddate" => request.SortDescending ? query.OrderByDescending(x => x.LastSyncedDate) : query.OrderBy(x => x.LastSyncedDate),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<ClaimResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<ClaimResponse> GetByIdAsync(Guid id)
@@ -40,7 +107,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<ClaimResponse> CreateAsync(CreateClaimRequest request, Guid? userId)
+        public async Task<ClaimResponse> CreateAsync(CreateClaimRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsClaim
@@ -50,19 +117,17 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
                 OrderHeaderId = request.OrderHeaderId,
-                CurrAccTypeCode = request.CurrAccTypeCode,
-                CurrAccCode = request.CurrAccCode,
+                CustomerTypeCode = request.CustomerTypeCode,
+                CustomerCode = request.CustomerCode,
                 SourceProvider = request.SourceProvider,
                 CompanyExtensionId = request.CompanyExtensionId,
                 ExternalClaimId = request.ExternalClaimId,
-                OrderNumber = request.OrderNumber,
+                SourceOrderKey = request.SourceOrderKey,
                 SyncSource = request.SyncSource,
                 ClaimDate = request.ClaimDate,
-                SourceStatus = request.SourceStatus,
-                Status = request.Status,
+                StatusCode = request.StatusCode,
                 SourceLastModifiedDate = request.SourceLastModifiedDate,
-                CustomerFullName = request.CustomerFullName,
-                CargoProviderName = request.CargoProviderName,
+                PayloadHash = request.PayloadHash,
                 DeliveryCompanyCode = request.DeliveryCompanyCode,
                 CargoTrackingNumber = request.CargoTrackingNumber,
                 CargoTrackingLink = request.CargoTrackingLink,
@@ -70,7 +135,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ReceivedDate = request.ReceivedDate,
                 ReceivedByUserId = request.ReceivedByUserId,
                 Note = request.Note,
-                RawPayload = request.RawPayload,
                 LastSyncedDate = request.LastSyncedDate,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -84,7 +148,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateClaimRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateClaimRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -93,19 +157,17 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
             entity.OrderHeaderId = request.OrderHeaderId;
-            entity.CurrAccTypeCode = request.CurrAccTypeCode;
-            entity.CurrAccCode = request.CurrAccCode;
+            entity.CustomerTypeCode = request.CustomerTypeCode;
+            entity.CustomerCode = request.CustomerCode;
             entity.SourceProvider = request.SourceProvider;
             entity.CompanyExtensionId = request.CompanyExtensionId;
             entity.ExternalClaimId = request.ExternalClaimId;
-            entity.OrderNumber = request.OrderNumber;
+            entity.SourceOrderKey = request.SourceOrderKey;
             entity.SyncSource = request.SyncSource;
             entity.ClaimDate = request.ClaimDate;
-            entity.SourceStatus = request.SourceStatus;
-            entity.Status = request.Status;
+            entity.StatusCode = request.StatusCode;
             entity.SourceLastModifiedDate = request.SourceLastModifiedDate;
-            entity.CustomerFullName = request.CustomerFullName;
-            entity.CargoProviderName = request.CargoProviderName;
+            entity.PayloadHash = request.PayloadHash;
             entity.DeliveryCompanyCode = request.DeliveryCompanyCode;
             entity.CargoTrackingNumber = request.CargoTrackingNumber;
             entity.CargoTrackingLink = request.CargoTrackingLink;
@@ -113,7 +175,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ReceivedDate = request.ReceivedDate;
             entity.ReceivedByUserId = request.ReceivedByUserId;
             entity.Note = request.Note;
-            entity.RawPayload = request.RawPayload;
             entity.LastSyncedDate = request.LastSyncedDate;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -139,19 +200,17 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.OfficeCode,
                 entity.WarehouseCode,
                 entity.OrderHeaderId,
-                entity.CurrAccTypeCode,
-                entity.CurrAccCode,
+                entity.CustomerTypeCode,
+                entity.CustomerCode,
                 entity.SourceProvider,
                 entity.CompanyExtensionId,
                 entity.ExternalClaimId,
-                entity.OrderNumber,
+                entity.SourceOrderKey,
                 entity.SyncSource,
                 entity.ClaimDate,
-                entity.SourceStatus,
-                entity.Status,
+                entity.StatusCode,
                 entity.SourceLastModifiedDate,
-                entity.CustomerFullName,
-                entity.CargoProviderName,
+                entity.PayloadHash,
                 entity.DeliveryCompanyCode,
                 entity.CargoTrackingNumber,
                 entity.CargoTrackingLink,
@@ -159,7 +218,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ReceivedDate,
                 entity.ReceivedByUserId,
                 entity.Note,
-                entity.RawPayload,
                 entity.LastSyncedDate,
                 entity.CreatedUserId,
                 entity.CreatedDate,

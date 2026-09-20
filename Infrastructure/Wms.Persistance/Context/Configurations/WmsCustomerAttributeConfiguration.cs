@@ -15,12 +15,14 @@ namespace Wms.Persistance.Context.Configurations
             builder.ToTable("WmsCustomerAttributes", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CompanyId).IsRequired();
-            builder.Property(e => e.CurrAccTypeCode).IsRequired();
-            builder.Property(e => e.CurrAccCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.CustomerTypeCode).IsRequired();
+            builder.Property(e => e.CustomerCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.AttributeTypeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.AttributeCode).HasMaxLength(100);
             builder.Property(e => e.AttributeValue).HasMaxLength(500).IsRequired();
-            builder.HasIndex(e => new { e.CompanyId, e.CurrAccTypeCode, e.CurrAccCode, e.AttributeTypeCode }).IsUnique();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
+            builder.HasIndex(e => new { e.CompanyId, e.CustomerTypeCode, e.CustomerCode, e.AttributeTypeCode }).IsUnique();
         }
     }
 }

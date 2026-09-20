@@ -23,6 +23,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.Status).IsRequired();
             builder.Property(e => e.PrintCount).IsRequired();
             builder.Property(e => e.Description).HasMaxLength(500);
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.LabelNumber }).IsUnique();
         }
     }

@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,45 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<PaymentMethodDescResponse>> GetAllAsync()
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<PaymentMethodDescResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetAll(tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetAll(tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.PaymentMethodCode.ToLower().Contains(searchTerm) ||
+                    x.LangCode.ToLower().Contains(searchTerm) ||
+                    x.PaymentMethodDescription.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "paymentmethodcode" => request.SortDescending ? query.OrderByDescending(x => x.PaymentMethodCode) : query.OrderBy(x => x.PaymentMethodCode),
+                "langcode" => request.SortDescending ? query.OrderByDescending(x => x.LangCode) : query.OrderBy(x => x.LangCode),
+                "paymentmethoddescription" => request.SortDescending ? query.OrderByDescending(x => x.PaymentMethodDescription) : query.OrderBy(x => x.PaymentMethodDescription),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<PaymentMethodDescResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<PaymentMethodDescResponse> GetByIdAsync(Guid id)
@@ -40,7 +78,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<PaymentMethodDescResponse> CreateAsync(CreatePaymentMethodDescRequest request, Guid? userId)
+        public async Task<PaymentMethodDescResponse> CreateAsync(CreatePaymentMethodDescRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsPaymentMethodDesc
@@ -61,7 +99,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdatePaymentMethodDescRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdatePaymentMethodDescRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)

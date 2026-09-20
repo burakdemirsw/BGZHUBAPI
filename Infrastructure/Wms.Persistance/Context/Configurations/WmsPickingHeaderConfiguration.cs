@@ -29,6 +29,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.Quantity).IsRequired();
             builder.Property(e => e.MovementDate).IsRequired();
             builder.Property(e => e.Note).HasMaxLength(500);
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

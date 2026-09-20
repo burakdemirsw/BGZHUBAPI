@@ -18,9 +18,9 @@ namespace Wms.Application.DTOs.Generated
         int? Capacity,
         byte Status,
         bool IsActive,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreatePickingBasketRequest(

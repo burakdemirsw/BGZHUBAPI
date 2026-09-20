@@ -25,22 +25,31 @@ OUT = {
 }
 
 # El yazimi servis/controller'i olanlar; bunlar uretilmez.
-MANUAL = {'WmsWarehouse'}
+MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompanySetting'}
 
 # Hata mesajlarinda kullanilan Turkce adlar.
 TR = {
     'WmsBatch': 'Parti', 'WmsBatchDesc': 'Parti açıklaması',
     'WmsCity': 'İl', 'WmsCityDesc': 'İl açıklaması',
     'WmsClaim': 'İade', 'WmsClaimLine': 'İade satırı',
+    'WmsClaimStatus': 'İade durumu', 'WmsClaimStatusDesc': 'İade durumu açıklaması',
+    'WmsClaimStatusMapping': 'İade durumu eşlemesi',
+    'WmsCodeSequence': 'Kod üreteci',
+    'WmsOrderPayment': 'Sipariş ödemesi',
+    'WmsOrderType': 'Sipariş türü', 'WmsOrderTypeDesc': 'Sipariş türü açıklaması',
+    'WmsProcess': 'Süreç kodu', 'WmsProcessDesc': 'Süreç kodu açıklaması',
+    'WmsPickingInvoiceLine': 'Toplama fatura okutması', 'WmsPivotingInvoiceLine': 'Pivot fatura okutması',
+    'WmsOrderStatus': 'Sipariş durumu', 'WmsOrderStatusDesc': 'Sipariş durumu açıklaması',
+    'WmsTaxOffice': 'Vergi dairesi', 'WmsTaxOfficeDesc': 'Vergi dairesi açıklaması',
     'WmsColor': 'Renk', 'WmsColorDesc': 'Renk açıklaması',
     'WmsCountry': 'Ülke', 'WmsCountryDesc': 'Ülke açıklaması',
-    'WmsCurrAccAttributeType': 'Cari öznitelik tipi', 'WmsCurrAccAttributeTypeDesc': 'Cari öznitelik tipi açıklaması',
-    'WmsCurrAccDefault': 'Cari varsayılanı', 'WmsCurrAccDesc': 'Cari açıklaması',
-    'WmsCurrAccType': 'Cari tipi', 'WmsCurrAccTypeDesc': 'Cari tipi açıklaması',
     'WmsCurrency': 'Döviz', 'WmsCurrencyDesc': 'Döviz açıklaması',
     'WmsCustomer': 'Müşteri', 'WmsCustomerAddress': 'Müşteri adresi',
     'WmsCustomerAttribute': 'Müşteri özniteliği', 'WmsCustomerCommunication': 'Müşteri iletişim bilgisi',
+    'WmsCustomerAttributeType': 'Müşteri öznitelik tipi', 'WmsCustomerAttributeTypeDesc': 'Müşteri öznitelik tipi açıklaması',
     'WmsCustomerCommunicationType': 'Müşteri iletişim tipi',
+    'WmsCustomerDefault': 'Müşteri varsayılanı', 'WmsCustomerDesc': 'Müşteri açıklaması',
+    'WmsCustomerType': 'Müşteri tipi', 'WmsCustomerTypeDesc': 'Müşteri tipi açıklaması',
     'WmsDeliveryCompany': 'Kargo firması', 'WmsDeliveryCompanyDesc': 'Kargo firması açıklaması',
     'WmsDeliveryCompanyMapping': 'Kargo firması eşlemesi',
     'WmsDistrict': 'İlçe', 'WmsDistrictDesc': 'İlçe açıklaması',
@@ -72,6 +81,13 @@ TR = {
     'WmsShelfStock': 'Raf stoğu',
     'WmsShipmentMethod': 'Sevkiyat yöntemi', 'WmsShipmentMethodDesc': 'Sevkiyat yöntemi açıklaması',
     'WmsState': 'Bölge', 'WmsStateDesc': 'Bölge açıklaması',
+    'WmsStore': 'Mağaza', 'WmsStorePostalAddress': 'Mağaza adresi',
+    'WmsOperationModule': 'İşlem günlüğü modülü', 'WmsOperationModuleDesc': 'İşlem günlüğü modülü açıklaması',
+    'WmsLogSeverity': 'Günlük seviyesi', 'WmsLogSeverityDesc': 'Günlük seviyesi açıklaması',
+    'WmsOperationLog': 'İşlem günlüğü', 'WmsOrderImportSetting': 'Sipariş aktarım ayarı',
+    'WmsSettingCategory': 'Ayar kategorisi', 'WmsSettingCategoryDesc': 'Ayar kategorisi açıklaması',
+    'WmsSettingDefinition': 'Ayar tanımı', 'WmsSettingDefinitionOption': 'Ayar seçeneği',
+    'WmsCompanySetting': 'Şirket ayarı',
     'WmsStock': 'Stok hareketi', 'WmsSyncState': 'Senkronizasyon durumu',
     'WmsWarehouse': 'Depo', 'WmsWarehousePostalAddress': 'Depo adresi', 'WmsWarehouseType': 'Depo tipi',
 }
@@ -139,8 +155,8 @@ for e in entities:
 
     # ── DTO ────────────────────────────────────────────────────────────────
     resp_props = [{'type': 'Guid', 'name': 'Id'}] + e['props'] + [
-        {'type': 'Guid?', 'name': 'CreatedUserId'}, {'type': 'DateTime', 'name': 'CreatedDate'},
-        {'type': 'Guid?', 'name': 'LastUpdatedUserId'}, {'type': 'DateTime', 'name': 'UpdatedDate'}]
+        {'type': 'Guid', 'name': 'CreatedUserId'}, {'type': 'DateTime', 'name': 'CreatedDate'},
+        {'type': 'Guid', 'name': 'LastUpdatedUserId'}, {'type': 'DateTime', 'name': 'UpdatedDate'}]
     write(os.path.join(OUT['dto'], short + 'Dtos.cs'), HEADER + """using System;
 
 namespace Wms.Application.DTOs.Generated
@@ -185,11 +201,17 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 """ % (short, cls, short, short))
 
     # ── service arayuzu ────────────────────────────────────────────────────
-    list_sig = ('Task<List<%sResponse>> GetByCompanyIdAsync(Guid companyId);' % short) if has_company \
-        else ('Task<List<%sResponse>> GetAllAsync();' % short)
+    # Listeleme yalnizca sayfali sunulur: sirketli tabloda CompanyId istekten gelir,
+    # kod tablolarinda (CompanyId'siz) admin sayfalamasi kullanilir.
+    request_type = 'PaginationRequest' if has_company else 'AdminPaginationRequest'
+    list_sig = ('/// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>\r\n'
+                '        Task<PagedResult<%sResponse>> GetPagedAsync(%s request, CancellationToken cancellationToken = default);'
+                % (short, request_type))
     write(os.path.join(OUT['isvc'], 'I%sService.cs' % short), HEADER + """using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -199,26 +221,72 @@ namespace Wms.Application.Services.Generated
     {
         %s
         Task<%sResponse> GetByIdAsync(Guid id);
-        Task<%sResponse> CreateAsync(Create%sRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, Update%sRequest request, Guid? userId);
+        Task<%sResponse> CreateAsync(Create%sRequest request, Guid userId);
+        Task UpdateAsync(Guid id, Update%sRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }
 """ % (tr, e['table'], short, list_sig, short, short, short, short))
 
     # ── service ────────────────────────────────────────────────────────────
-    if has_company:
-        list_impl = """        public async Task<List<%sResponse>> GetByCompanyIdAsync(Guid companyId)
-        {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
-        }""" % short
+    # Arama tablonun metin kolonlarinda, siralama da tum kolonlarinda calisir; ikisi de
+    # entity'den uretilir, boylece yeni kolon eklendiginde listeleme kendiliginden kapsar.
+    search_props = [p for p in e['props'] if p['type'] in ('string', 'string?')]
+    if search_props:
+        conditions = ' ||\r\n                    '.join(
+            ('x.%s.ToLower().Contains(searchTerm)' % p['name']) if p['type'] == 'string'
+            else ('(x.%s != null && x.%s.ToLower().Contains(searchTerm))' % (p['name'], p['name']))
+            for p in search_props)
+        search_block = """
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    %s);
+            }
+""" % conditions
     else:
-        list_impl = """        public async Task<List<%sResponse>> GetAllAsync()
+        search_block = ''
+
+    sort_props, seen_sorts = [], set()
+    for p in e['props'] + [{'type': 'DateTime', 'name': 'CreatedDate'}, {'type': 'DateTime', 'name': 'UpdatedDate'}]:
+        if p['type'] == 'byte[]' or p['name'] in seen_sorts:
+            continue
+        seen_sorts.add(p['name'])
+        sort_props.append(p)
+    sort_cases = '\r\n'.join(
+        '                "%s" => request.SortDescending ? query.OrderByDescending(x => x.%s) : query.OrderBy(x => x.%s),'
+        % (p['name'].lower(), p['name'], p['name']) for p in sort_props)
+
+    source_query = ('_repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false)' if has_company
+                    else '_repository.GetAll(tracking: false)')
+    list_impl = """        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<%sResponse>> GetPagedAsync(%s request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetAll(tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
-        }""" % short
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = %s;
+%s
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+%s
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<%sResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
+        }""" % (short, request_type, source_query, search_block, sort_cases, short)
 
     assigns_create = '\r\n'.join('                %s = request.%s,' % (p['name'], p['name']) for p in writable)
     assigns_update = '\r\n'.join('            entity.%s = request.%s;' % (p['name'], p['name']) for p in updatable)
@@ -230,8 +298,11 @@ namespace Wms.Application.Services.Generated
     write(os.path.join(OUT['svc'], '%sService.cs' % short), HEADER + """using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -261,7 +332,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<%sResponse> CreateAsync(Create%sRequest request, Guid? userId)
+        public async Task<%sResponse> CreateAsync(Create%sRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new %s
@@ -280,7 +351,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, Update%sRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, Update%sRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -313,28 +384,20 @@ namespace Wms.Persistance.Concretes.Services.Generated
        assigns_create, short, cls, assigns_update, cls, short, cls, map_args))
 
     # ── controller ─────────────────────────────────────────────────────────
-    if has_company:
-        list_action = """    /// <summary>
-    /// Şirketin %s kayıtlarını getirir.
+    # Listeleme yalnizca sayfali uctan yapilir; filtre govdede geldigi icin POST kullanilir.
+    scope = ('Şirketin %s kayıtlarını' % tr.lower()) if has_company else ('%s kayıtlarını' % tr)
+    list_action = """    /// <summary>
+    /// %s sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
-    [HttpGet("by-company/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<%sResponse>>>> GetByCompanyIdAsync(Guid companyId)
+    [HttpPost("paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<%sResponse>>>> GetPagedAsync([FromBody] %s request, CancellationToken cancellationToken)
     {
-        var data = await _service.GetByCompanyIdAsync(companyId);
-        return Ok(ApiResponse<List<%sResponse>>.Success(data, data.Count));
-    }""" % (tr.lower(), short, short)
-    else:
-        list_action = """    /// <summary>
-    /// Tüm %s kayıtlarını getirir.
-    /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<ApiResponse<List<%sResponse>>>> GetAllAsync()
-    {
-        var data = await _service.GetAllAsync();
-        return Ok(ApiResponse<List<%sResponse>>.Success(data, data.Count));
-    }""" % (tr.lower(), short, short)
+        var data = await _service.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<%sResponse>>.Success(data, data.TotalCount));
+    }""" % (scope, short, request_type, short)
 
     write(os.path.join(OUT['ctrl'], '%sController.cs' % short), HEADER + """using Api.Common.Models;
+using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
@@ -370,7 +433,7 @@ public class %sController : WmsControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<%sResponse>>> CreateAsync([FromBody] Create%sRequest request)
     {
-        var data = await _service.CreateAsync(request, CurrentUserId);
+        var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<%sResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
@@ -381,7 +444,7 @@ public class %sController : WmsControllerBase
     [HttpPost("update/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] Update%sRequest request)
     {
-        await _service.UpdateAsync(id, request, CurrentUserId);
+        await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("%s başarıyla güncellendi."));
     }
 

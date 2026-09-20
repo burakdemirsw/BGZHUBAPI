@@ -32,6 +32,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.VatDeduction).HasColumnType("money").IsRequired();
             builder.Property(e => e.StoppageAmount).HasColumnType("money").IsRequired();
             builder.Property(e => e.NetAmount).HasColumnType("money").IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.InvoiceLineId, e.CurrencyCode }).IsUnique();
         }
     }

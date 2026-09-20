@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,98 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<OrderResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<OrderResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.OrderNumber.ToLower().Contains(searchTerm) ||
+                    x.DocumentNumber.ToLower().Contains(searchTerm) ||
+                    x.ProcessCode.ToLower().Contains(searchTerm) ||
+                    (x.Description != null && x.Description.ToLower().Contains(searchTerm)) ||
+                    (x.InternalDescription != null && x.InternalDescription.ToLower().Contains(searchTerm)) ||
+                    x.CustomerCode.ToLower().Contains(searchTerm) ||
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    x.WarehouseCode.ToLower().Contains(searchTerm) ||
+                    (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
+                    x.Doc_CurrencyCode.ToLower().Contains(searchTerm) ||
+                    x.LocalCurrencyCode.ToLower().Contains(searchTerm) ||
+                    (x.ShipmentMethodCode != null && x.ShipmentMethodCode.ToLower().Contains(searchTerm)) ||
+                    x.ExtensionCode.ToLower().Contains(searchTerm) ||
+                    x.SourceOrderKey.ToLower().Contains(searchTerm) ||
+                    (x.ExternalOrderId != null && x.ExternalOrderId.ToLower().Contains(searchTerm)) ||
+                    (x.ExternalPackageId != null && x.ExternalPackageId.ToLower().Contains(searchTerm)) ||
+                    (x.SalesChannel != null && x.SalesChannel.ToLower().Contains(searchTerm)) ||
+                    (x.PayloadHash != null && x.PayloadHash.ToLower().Contains(searchTerm)) ||
+                    (x.GiftMessage != null && x.GiftMessage.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "ordernumber" => request.SortDescending ? query.OrderByDescending(x => x.OrderNumber) : query.OrderBy(x => x.OrderNumber),
+                "documentnumber" => request.SortDescending ? query.OrderByDescending(x => x.DocumentNumber) : query.OrderBy(x => x.DocumentNumber),
+                "ordertypecode" => request.SortDescending ? query.OrderByDescending(x => x.OrderTypeCode) : query.OrderBy(x => x.OrderTypeCode),
+                "processcode" => request.SortDescending ? query.OrderByDescending(x => x.ProcessCode) : query.OrderBy(x => x.ProcessCode),
+                "iscancelorder" => request.SortDescending ? query.OrderByDescending(x => x.IsCancelOrder) : query.OrderBy(x => x.IsCancelOrder),
+                "orderdate" => request.SortDescending ? query.OrderByDescending(x => x.OrderDate) : query.OrderBy(x => x.OrderDate),
+                "ordertime" => request.SortDescending ? query.OrderByDescending(x => x.OrderTime) : query.OrderBy(x => x.OrderTime),
+                "description" => request.SortDescending ? query.OrderByDescending(x => x.Description) : query.OrderBy(x => x.Description),
+                "internaldescription" => request.SortDescending ? query.OrderByDescending(x => x.InternalDescription) : query.OrderBy(x => x.InternalDescription),
+                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
+                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "shippingpostaladdressid" => request.SortDescending ? query.OrderByDescending(x => x.ShippingPostalAddressId) : query.OrderBy(x => x.ShippingPostalAddressId),
+                "billingpostaladdressid" => request.SortDescending ? query.OrderByDescending(x => x.BillingPostalAddressId) : query.OrderBy(x => x.BillingPostalAddressId),
+                "iscommercial" => request.SortDescending ? query.OrderByDescending(x => x.IsCommercial) : query.OrderBy(x => x.IsCommercial),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
+                "doc_currencycode" => request.SortDescending ? query.OrderByDescending(x => x.Doc_CurrencyCode) : query.OrderBy(x => x.Doc_CurrencyCode),
+                "localcurrencycode" => request.SortDescending ? query.OrderByDescending(x => x.LocalCurrencyCode) : query.OrderBy(x => x.LocalCurrencyCode),
+                "exchangerate" => request.SortDescending ? query.OrderByDescending(x => x.ExchangeRate) : query.OrderBy(x => x.ExchangeRate),
+                "isvatincluded" => request.SortDescending ? query.OrderByDescending(x => x.IsVatIncluded) : query.OrderBy(x => x.IsVatIncluded),
+                "issalesviainternet" => request.SortDescending ? query.OrderByDescending(x => x.IsSalesViaInternet) : query.OrderBy(x => x.IsSalesViaInternet),
+                "iscashondelivery" => request.SortDescending ? query.OrderByDescending(x => x.IsCashOnDelivery) : query.OrderBy(x => x.IsCashOnDelivery),
+                "shipmentmethodcode" => request.SortDescending ? query.OrderByDescending(x => x.ShipmentMethodCode) : query.OrderBy(x => x.ShipmentMethodCode),
+                "extensioncode" => request.SortDescending ? query.OrderByDescending(x => x.ExtensionCode) : query.OrderBy(x => x.ExtensionCode),
+                "companyextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyExtensionId) : query.OrderBy(x => x.CompanyExtensionId),
+                "sourceorderkey" => request.SortDescending ? query.OrderByDescending(x => x.SourceOrderKey) : query.OrderBy(x => x.SourceOrderKey),
+                "externalorderid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalOrderId) : query.OrderBy(x => x.ExternalOrderId),
+                "externalpackageid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalPackageId) : query.OrderBy(x => x.ExternalPackageId),
+                "saleschannel" => request.SortDescending ? query.OrderByDescending(x => x.SalesChannel) : query.OrderBy(x => x.SalesChannel),
+                "syncsource" => request.SortDescending ? query.OrderByDescending(x => x.SyncSource) : query.OrderBy(x => x.SyncSource),
+                "payloadhash" => request.SortDescending ? query.OrderByDescending(x => x.PayloadHash) : query.OrderBy(x => x.PayloadHash),
+                "statuscode" => request.SortDescending ? query.OrderByDescending(x => x.StatusCode) : query.OrderBy(x => x.StatusCode),
+                "statusdate" => request.SortDescending ? query.OrderByDescending(x => x.StatusDate) : query.OrderBy(x => x.StatusDate),
+                "sourcelastmodifieddate" => request.SortDescending ? query.OrderByDescending(x => x.SourceLastModifiedDate) : query.OrderBy(x => x.SourceLastModifiedDate),
+                "agreeddeliverydate" => request.SortDescending ? query.OrderByDescending(x => x.AgreedDeliveryDate) : query.OrderBy(x => x.AgreedDeliveryDate),
+                "isgiftboxrequested" => request.SortDescending ? query.OrderByDescending(x => x.IsGiftBoxRequested) : query.OrderBy(x => x.IsGiftBoxRequested),
+                "giftmessage" => request.SortDescending ? query.OrderByDescending(x => x.GiftMessage) : query.OrderBy(x => x.GiftMessage),
+                "lastsynceddate" => request.SortDescending ? query.OrderByDescending(x => x.LastSyncedDate) : query.OrderBy(x => x.LastSyncedDate),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<OrderResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<OrderResponse> GetByIdAsync(Guid id)
@@ -40,7 +131,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<OrderResponse> CreateAsync(CreateOrderRequest request, Guid? userId)
+        public async Task<OrderResponse> CreateAsync(CreateOrderRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsOrder
@@ -49,45 +140,42 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 CompanyId = request.CompanyId,
                 OrderNumber = request.OrderNumber,
                 DocumentNumber = request.DocumentNumber,
+                OrderTypeCode = request.OrderTypeCode,
+                ProcessCode = request.ProcessCode,
                 IsCancelOrder = request.IsCancelOrder,
                 OrderDate = request.OrderDate,
                 OrderTime = request.OrderTime,
                 Description = request.Description,
                 InternalDescription = request.InternalDescription,
-                CurrAccTypeCode = request.CurrAccTypeCode,
-                CurrAccCode = request.CurrAccCode,
+                CustomerTypeCode = request.CustomerTypeCode,
+                CustomerCode = request.CustomerCode,
                 ShippingPostalAddressId = request.ShippingPostalAddressId,
                 BillingPostalAddressId = request.BillingPostalAddressId,
-                CustomerFullName = request.CustomerFullName,
-                CustomerEmail = request.CustomerEmail,
-                CustomerPhone = request.CustomerPhone,
                 IsCommercial = request.IsCommercial,
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
+                StoreCode = request.StoreCode,
                 Doc_CurrencyCode = request.Doc_CurrencyCode,
                 LocalCurrencyCode = request.LocalCurrencyCode,
                 ExchangeRate = request.ExchangeRate,
-                SourcePaymentMethod = request.SourcePaymentMethod,
-                PaymentMethodCode = request.PaymentMethodCode,
                 IsVatIncluded = request.IsVatIncluded,
                 IsSalesViaInternet = request.IsSalesViaInternet,
                 IsCashOnDelivery = request.IsCashOnDelivery,
                 ShipmentMethodCode = request.ShipmentMethodCode,
-                SourceProvider = request.SourceProvider,
+                ExtensionCode = request.ExtensionCode,
                 CompanyExtensionId = request.CompanyExtensionId,
                 SourceOrderKey = request.SourceOrderKey,
                 ExternalOrderId = request.ExternalOrderId,
                 ExternalPackageId = request.ExternalPackageId,
                 SalesChannel = request.SalesChannel,
                 SyncSource = request.SyncSource,
-                SourceStatus = request.SourceStatus,
-                Status = request.Status,
+                PayloadHash = request.PayloadHash,
+                StatusCode = request.StatusCode,
                 StatusDate = request.StatusDate,
                 SourceLastModifiedDate = request.SourceLastModifiedDate,
                 AgreedDeliveryDate = request.AgreedDeliveryDate,
                 IsGiftBoxRequested = request.IsGiftBoxRequested,
                 GiftMessage = request.GiftMessage,
-                RawPayload = request.RawPayload,
                 LastSyncedDate = request.LastSyncedDate,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -101,7 +189,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateOrderRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateOrderRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -109,45 +197,42 @@ namespace Wms.Persistance.Concretes.Services.Generated
 
             entity.OrderNumber = request.OrderNumber;
             entity.DocumentNumber = request.DocumentNumber;
+            entity.OrderTypeCode = request.OrderTypeCode;
+            entity.ProcessCode = request.ProcessCode;
             entity.IsCancelOrder = request.IsCancelOrder;
             entity.OrderDate = request.OrderDate;
             entity.OrderTime = request.OrderTime;
             entity.Description = request.Description;
             entity.InternalDescription = request.InternalDescription;
-            entity.CurrAccTypeCode = request.CurrAccTypeCode;
-            entity.CurrAccCode = request.CurrAccCode;
+            entity.CustomerTypeCode = request.CustomerTypeCode;
+            entity.CustomerCode = request.CustomerCode;
             entity.ShippingPostalAddressId = request.ShippingPostalAddressId;
             entity.BillingPostalAddressId = request.BillingPostalAddressId;
-            entity.CustomerFullName = request.CustomerFullName;
-            entity.CustomerEmail = request.CustomerEmail;
-            entity.CustomerPhone = request.CustomerPhone;
             entity.IsCommercial = request.IsCommercial;
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
+            entity.StoreCode = request.StoreCode;
             entity.Doc_CurrencyCode = request.Doc_CurrencyCode;
             entity.LocalCurrencyCode = request.LocalCurrencyCode;
             entity.ExchangeRate = request.ExchangeRate;
-            entity.SourcePaymentMethod = request.SourcePaymentMethod;
-            entity.PaymentMethodCode = request.PaymentMethodCode;
             entity.IsVatIncluded = request.IsVatIncluded;
             entity.IsSalesViaInternet = request.IsSalesViaInternet;
             entity.IsCashOnDelivery = request.IsCashOnDelivery;
             entity.ShipmentMethodCode = request.ShipmentMethodCode;
-            entity.SourceProvider = request.SourceProvider;
+            entity.ExtensionCode = request.ExtensionCode;
             entity.CompanyExtensionId = request.CompanyExtensionId;
             entity.SourceOrderKey = request.SourceOrderKey;
             entity.ExternalOrderId = request.ExternalOrderId;
             entity.ExternalPackageId = request.ExternalPackageId;
             entity.SalesChannel = request.SalesChannel;
             entity.SyncSource = request.SyncSource;
-            entity.SourceStatus = request.SourceStatus;
-            entity.Status = request.Status;
+            entity.PayloadHash = request.PayloadHash;
+            entity.StatusCode = request.StatusCode;
             entity.StatusDate = request.StatusDate;
             entity.SourceLastModifiedDate = request.SourceLastModifiedDate;
             entity.AgreedDeliveryDate = request.AgreedDeliveryDate;
             entity.IsGiftBoxRequested = request.IsGiftBoxRequested;
             entity.GiftMessage = request.GiftMessage;
-            entity.RawPayload = request.RawPayload;
             entity.LastSyncedDate = request.LastSyncedDate;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -172,45 +257,42 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.CompanyId,
                 entity.OrderNumber,
                 entity.DocumentNumber,
+                entity.OrderTypeCode,
+                entity.ProcessCode,
                 entity.IsCancelOrder,
                 entity.OrderDate,
                 entity.OrderTime,
                 entity.Description,
                 entity.InternalDescription,
-                entity.CurrAccTypeCode,
-                entity.CurrAccCode,
+                entity.CustomerTypeCode,
+                entity.CustomerCode,
                 entity.ShippingPostalAddressId,
                 entity.BillingPostalAddressId,
-                entity.CustomerFullName,
-                entity.CustomerEmail,
-                entity.CustomerPhone,
                 entity.IsCommercial,
                 entity.OfficeCode,
                 entity.WarehouseCode,
+                entity.StoreCode,
                 entity.Doc_CurrencyCode,
                 entity.LocalCurrencyCode,
                 entity.ExchangeRate,
-                entity.SourcePaymentMethod,
-                entity.PaymentMethodCode,
                 entity.IsVatIncluded,
                 entity.IsSalesViaInternet,
                 entity.IsCashOnDelivery,
                 entity.ShipmentMethodCode,
-                entity.SourceProvider,
+                entity.ExtensionCode,
                 entity.CompanyExtensionId,
                 entity.SourceOrderKey,
                 entity.ExternalOrderId,
                 entity.ExternalPackageId,
                 entity.SalesChannel,
                 entity.SyncSource,
-                entity.SourceStatus,
-                entity.Status,
+                entity.PayloadHash,
+                entity.StatusCode,
                 entity.StatusDate,
                 entity.SourceLastModifiedDate,
                 entity.AgreedDeliveryDate,
                 entity.IsGiftBoxRequested,
                 entity.GiftMessage,
-                entity.RawPayload,
                 entity.LastSyncedDate,
                 entity.CreatedUserId,
                 entity.CreatedDate,

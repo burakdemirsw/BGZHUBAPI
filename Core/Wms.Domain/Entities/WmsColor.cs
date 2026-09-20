@@ -12,7 +12,6 @@ namespace Wms.Domain.Entities
     {
         public Guid CompanyId { get; set; }
         public string ColorCode { get; set; } = string.Empty;
-        public string? ColorHex { get; set; }
         public int SortOrder { get; set; }
         public bool IsActive { get; set; }
     }

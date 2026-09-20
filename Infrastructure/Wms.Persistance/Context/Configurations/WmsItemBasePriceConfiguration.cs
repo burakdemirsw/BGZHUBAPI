@@ -22,6 +22,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.PriceDate).IsRequired();
             builder.Property(e => e.CurrencyCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.Price).HasColumnType("money").IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

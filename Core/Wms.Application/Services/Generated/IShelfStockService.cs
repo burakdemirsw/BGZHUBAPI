@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Raf stoğu (dbo.WmsShelfStock) CRUD sözleşmesi.</summary>
     public interface IShelfStockService
     {
-        Task<List<ShelfStockResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ShelfStockResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ShelfStockResponse> GetByIdAsync(Guid id);
-        Task<ShelfStockResponse> CreateAsync(CreateShelfStockRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateShelfStockRequest request, Guid? userId);
+        Task<ShelfStockResponse> CreateAsync(CreateShelfStockRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateShelfStockRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

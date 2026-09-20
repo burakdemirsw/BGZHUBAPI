@@ -11,24 +11,21 @@ namespace Wms.Application.DTOs.Generated
         Guid Id,
         Guid CompanyId,
         string ColorCode,
-        string? ColorHex,
         int SortOrder,
         bool IsActive,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateColorRequest(
         Guid CompanyId,
         string ColorCode,
-        string? ColorHex,
         int SortOrder,
         bool IsActive);
 
     public record UpdateColorRequest(
         string ColorCode,
-        string? ColorHex,
         int SortOrder,
         bool IsActive);
 }

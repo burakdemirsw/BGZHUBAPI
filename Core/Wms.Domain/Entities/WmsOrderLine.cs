@@ -20,10 +20,6 @@ namespace Wms.Domain.Entities
         public string? UsedBarcode { get; set; }
         public string? StockCode { get; set; }
         public string? ExternalProductId { get; set; }
-        public string? ProductName { get; set; }
-        public string? ProductColor { get; set; }
-        public string? ProductSize { get; set; }
-        public string? ProductImageUrl { get; set; }
         public string? LineDescription { get; set; }
         public int Quantity { get; set; }
         public int CancelQuantity { get; set; }
@@ -38,7 +34,6 @@ namespace Wms.Domain.Entities
         public decimal PriceExchangeRate { get; set; }
         public decimal Price { get; set; }
         public decimal? CommissionRate { get; set; }
-        public string? SourceStatus { get; set; }
-        public byte Status { get; set; }
+        public byte StatusCode { get; set; }
     }
 }

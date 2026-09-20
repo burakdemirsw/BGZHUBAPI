@@ -19,7 +19,6 @@ namespace Wms.Domain.Entities
         public string? ColorCode { get; set; }
         public string? ItemDim1Code { get; set; }
         public string? StockCode { get; set; }
-        public string? ProductName { get; set; }
         public int Quantity { get; set; }
         public int AcceptedQuantity { get; set; }
         public int RejectedQuantity { get; set; }
@@ -27,8 +26,7 @@ namespace Wms.Domain.Entities
         public string? ReasonCode { get; set; }
         public string? ReasonDescription { get; set; }
         public string? CustomerNote { get; set; }
-        public string? SourceStatus { get; set; }
-        public byte Status { get; set; }
+        public byte StatusCode { get; set; }
         public byte? InspectionResult { get; set; }
         public string? InspectionNote { get; set; }
         public string? PutAwayOfficeCode { get; set; }

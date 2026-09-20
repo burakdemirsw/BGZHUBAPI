@@ -17,9 +17,9 @@ namespace Wms.Application.DTOs.Generated
         DateOnly PriceDate,
         string CurrencyCode,
         decimal Price,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemBasePriceRequest(

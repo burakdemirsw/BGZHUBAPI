@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,100 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<InvoiceResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<InvoiceResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.ProcessCode.ToLower().Contains(searchTerm) ||
+                    x.InvoiceNumber.ToLower().Contains(searchTerm) ||
+                    (x.Series != null && x.Series.ToLower().Contains(searchTerm)) ||
+                    (x.EInvoiceNumber != null && x.EInvoiceNumber.ToLower().Contains(searchTerm)) ||
+                    (x.InvoiceLink != null && x.InvoiceLink.ToLower().Contains(searchTerm)) ||
+                    (x.Description != null && x.Description.ToLower().Contains(searchTerm)) ||
+                    (x.InternalDescription != null && x.InternalDescription.ToLower().Contains(searchTerm)) ||
+                    x.CustomerCode.ToLower().Contains(searchTerm) ||
+                    (x.ShipmentMethodCode != null && x.ShipmentMethodCode.ToLower().Contains(searchTerm)) ||
+                    (x.DeliveryCompanyCode != null && x.DeliveryCompanyCode.ToLower().Contains(searchTerm)) ||
+                    (x.DeliveryCompanyBarcode != null && x.DeliveryCompanyBarcode.ToLower().Contains(searchTerm)) ||
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    x.WarehouseCode.ToLower().Contains(searchTerm) ||
+                    (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
+                    x.Doc_CurrencyCode.ToLower().Contains(searchTerm) ||
+                    x.LocalCurrencyCode.ToLower().Contains(searchTerm) ||
+                    (x.PaymentMethodCode != null && x.PaymentMethodCode.ToLower().Contains(searchTerm)) ||
+                    (x.ApplicationCode != null && x.ApplicationCode.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "transtypecode" => request.SortDescending ? query.OrderByDescending(x => x.TransTypeCode) : query.OrderBy(x => x.TransTypeCode),
+                "processcode" => request.SortDescending ? query.OrderByDescending(x => x.ProcessCode) : query.OrderBy(x => x.ProcessCode),
+                "invoicenumber" => request.SortDescending ? query.OrderByDescending(x => x.InvoiceNumber) : query.OrderBy(x => x.InvoiceNumber),
+                "isreturn" => request.SortDescending ? query.OrderByDescending(x => x.IsReturn) : query.OrderBy(x => x.IsReturn),
+                "invoicedate" => request.SortDescending ? query.OrderByDescending(x => x.InvoiceDate) : query.OrderBy(x => x.InvoiceDate),
+                "invoicetime" => request.SortDescending ? query.OrderByDescending(x => x.InvoiceTime) : query.OrderBy(x => x.InvoiceTime),
+                "operationdate" => request.SortDescending ? query.OrderByDescending(x => x.OperationDate) : query.OrderBy(x => x.OperationDate),
+                "operationtime" => request.SortDescending ? query.OrderByDescending(x => x.OperationTime) : query.OrderBy(x => x.OperationTime),
+                "series" => request.SortDescending ? query.OrderByDescending(x => x.Series) : query.OrderBy(x => x.Series),
+                "seriesnumber" => request.SortDescending ? query.OrderByDescending(x => x.SeriesNumber) : query.OrderBy(x => x.SeriesNumber),
+                "invoicetypecode" => request.SortDescending ? query.OrderByDescending(x => x.InvoiceTypeCode) : query.OrderBy(x => x.InvoiceTypeCode),
+                "iseinvoice" => request.SortDescending ? query.OrderByDescending(x => x.IsEInvoice) : query.OrderBy(x => x.IsEInvoice),
+                "einvoicenumber" => request.SortDescending ? query.OrderByDescending(x => x.EInvoiceNumber) : query.OrderBy(x => x.EInvoiceNumber),
+                "einvoiceuuid" => request.SortDescending ? query.OrderByDescending(x => x.EInvoiceUuid) : query.OrderBy(x => x.EInvoiceUuid),
+                "einvoicestatuscode" => request.SortDescending ? query.OrderByDescending(x => x.EInvoiceStatusCode) : query.OrderBy(x => x.EInvoiceStatusCode),
+                "invoicelink" => request.SortDescending ? query.OrderByDescending(x => x.InvoiceLink) : query.OrderBy(x => x.InvoiceLink),
+                "sendinvoicebyemail" => request.SortDescending ? query.OrderByDescending(x => x.SendInvoiceByEMail) : query.OrderBy(x => x.SendInvoiceByEMail),
+                "sendinvoicebysms" => request.SortDescending ? query.OrderByDescending(x => x.SendInvoiceBySMS) : query.OrderBy(x => x.SendInvoiceBySMS),
+                "description" => request.SortDescending ? query.OrderByDescending(x => x.Description) : query.OrderBy(x => x.Description),
+                "internaldescription" => request.SortDescending ? query.OrderByDescending(x => x.InternalDescription) : query.OrderBy(x => x.InternalDescription),
+                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
+                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "shippingpostaladdressid" => request.SortDescending ? query.OrderByDescending(x => x.ShippingPostalAddressId) : query.OrderBy(x => x.ShippingPostalAddressId),
+                "billingpostaladdressid" => request.SortDescending ? query.OrderByDescending(x => x.BillingPostalAddressId) : query.OrderBy(x => x.BillingPostalAddressId),
+                "shipmentmethodcode" => request.SortDescending ? query.OrderByDescending(x => x.ShipmentMethodCode) : query.OrderBy(x => x.ShipmentMethodCode),
+                "deliverycompanycode" => request.SortDescending ? query.OrderByDescending(x => x.DeliveryCompanyCode) : query.OrderBy(x => x.DeliveryCompanyCode),
+                "deliverycompanybarcode" => request.SortDescending ? query.OrderByDescending(x => x.DeliveryCompanyBarcode) : query.OrderBy(x => x.DeliveryCompanyBarcode),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
+                "doc_currencycode" => request.SortDescending ? query.OrderByDescending(x => x.Doc_CurrencyCode) : query.OrderBy(x => x.Doc_CurrencyCode),
+                "localcurrencycode" => request.SortDescending ? query.OrderByDescending(x => x.LocalCurrencyCode) : query.OrderBy(x => x.LocalCurrencyCode),
+                "exchangerate" => request.SortDescending ? query.OrderByDescending(x => x.ExchangeRate) : query.OrderBy(x => x.ExchangeRate),
+                "paymentmethodcode" => request.SortDescending ? query.OrderByDescending(x => x.PaymentMethodCode) : query.OrderBy(x => x.PaymentMethodCode),
+                "isvatincluded" => request.SortDescending ? query.OrderByDescending(x => x.IsVatIncluded) : query.OrderBy(x => x.IsVatIncluded),
+                "issalesviainternet" => request.SortDescending ? query.OrderByDescending(x => x.IsSalesViaInternet) : query.OrderBy(x => x.IsSalesViaInternet),
+                "isorderbase" => request.SortDescending ? query.OrderByDescending(x => x.IsOrderBase) : query.OrderBy(x => x.IsOrderBase),
+                "iscompleted" => request.SortDescending ? query.OrderByDescending(x => x.IsCompleted) : query.OrderBy(x => x.IsCompleted),
+                "isprinted" => request.SortDescending ? query.OrderByDescending(x => x.IsPrinted) : query.OrderBy(x => x.IsPrinted),
+                "islocked" => request.SortDescending ? query.OrderByDescending(x => x.IsLocked) : query.OrderBy(x => x.IsLocked),
+                "applicationcode" => request.SortDescending ? query.OrderByDescending(x => x.ApplicationCode) : query.OrderBy(x => x.ApplicationCode),
+                "applicationid" => request.SortDescending ? query.OrderByDescending(x => x.ApplicationId) : query.OrderBy(x => x.ApplicationId),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<InvoiceResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<InvoiceResponse> GetByIdAsync(Guid id)
@@ -40,7 +133,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<InvoiceResponse> CreateAsync(CreateInvoiceRequest request, Guid? userId)
+        public async Task<InvoiceResponse> CreateAsync(CreateInvoiceRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsInvoice
@@ -64,13 +157,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 EInvoiceStatusCode = request.EInvoiceStatusCode,
                 InvoiceLink = request.InvoiceLink,
                 SendInvoiceByEMail = request.SendInvoiceByEMail,
-                EMailAddress = request.EMailAddress,
                 SendInvoiceBySMS = request.SendInvoiceBySMS,
-                GSMNo = request.GSMNo,
                 Description = request.Description,
                 InternalDescription = request.InternalDescription,
-                CurrAccTypeCode = request.CurrAccTypeCode,
-                CurrAccCode = request.CurrAccCode,
+                CustomerTypeCode = request.CustomerTypeCode,
+                CustomerCode = request.CustomerCode,
                 ShippingPostalAddressId = request.ShippingPostalAddressId,
                 BillingPostalAddressId = request.BillingPostalAddressId,
                 ShipmentMethodCode = request.ShipmentMethodCode,
@@ -78,6 +169,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 DeliveryCompanyBarcode = request.DeliveryCompanyBarcode,
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
+                StoreCode = request.StoreCode,
                 Doc_CurrencyCode = request.Doc_CurrencyCode,
                 LocalCurrencyCode = request.LocalCurrencyCode,
                 ExchangeRate = request.ExchangeRate,
@@ -102,7 +194,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateInvoiceRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateInvoiceRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -125,13 +217,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.EInvoiceStatusCode = request.EInvoiceStatusCode;
             entity.InvoiceLink = request.InvoiceLink;
             entity.SendInvoiceByEMail = request.SendInvoiceByEMail;
-            entity.EMailAddress = request.EMailAddress;
             entity.SendInvoiceBySMS = request.SendInvoiceBySMS;
-            entity.GSMNo = request.GSMNo;
             entity.Description = request.Description;
             entity.InternalDescription = request.InternalDescription;
-            entity.CurrAccTypeCode = request.CurrAccTypeCode;
-            entity.CurrAccCode = request.CurrAccCode;
+            entity.CustomerTypeCode = request.CustomerTypeCode;
+            entity.CustomerCode = request.CustomerCode;
             entity.ShippingPostalAddressId = request.ShippingPostalAddressId;
             entity.BillingPostalAddressId = request.BillingPostalAddressId;
             entity.ShipmentMethodCode = request.ShipmentMethodCode;
@@ -139,6 +229,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.DeliveryCompanyBarcode = request.DeliveryCompanyBarcode;
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
+            entity.StoreCode = request.StoreCode;
             entity.Doc_CurrencyCode = request.Doc_CurrencyCode;
             entity.LocalCurrencyCode = request.LocalCurrencyCode;
             entity.ExchangeRate = request.ExchangeRate;
@@ -189,13 +280,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.EInvoiceStatusCode,
                 entity.InvoiceLink,
                 entity.SendInvoiceByEMail,
-                entity.EMailAddress,
                 entity.SendInvoiceBySMS,
-                entity.GSMNo,
                 entity.Description,
                 entity.InternalDescription,
-                entity.CurrAccTypeCode,
-                entity.CurrAccCode,
+                entity.CustomerTypeCode,
+                entity.CustomerCode,
                 entity.ShippingPostalAddressId,
                 entity.BillingPostalAddressId,
                 entity.ShipmentMethodCode,
@@ -203,6 +292,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.DeliveryCompanyBarcode,
                 entity.OfficeCode,
                 entity.WarehouseCode,
+                entity.StoreCode,
                 entity.Doc_CurrencyCode,
                 entity.LocalCurrencyCode,
                 entity.ExchangeRate,

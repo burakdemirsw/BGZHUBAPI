@@ -12,6 +12,7 @@ namespace Wms.Application.DTOs.Generated
         Guid CompanyId,
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string PickingTypeCode,
         string PickingNumber,
         byte Status,
@@ -20,15 +21,16 @@ namespace Wms.Application.DTOs.Generated
         DateTime? StartedDate,
         DateTime? CompletedDate,
         string? Description,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreatePickingRequest(
         Guid CompanyId,
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string PickingTypeCode,
         string PickingNumber,
         byte Status,
@@ -41,6 +43,7 @@ namespace Wms.Application.DTOs.Generated
     public record UpdatePickingRequest(
         string OfficeCode,
         string WarehouseCode,
+        string? StoreCode,
         string PickingTypeCode,
         string PickingNumber,
         byte Status,

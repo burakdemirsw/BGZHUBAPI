@@ -23,7 +23,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ColorCode).HasMaxLength(30);
             builder.Property(e => e.ItemDim1Code).HasMaxLength(30);
             builder.Property(e => e.StockCode).HasMaxLength(100);
-            builder.Property(e => e.ProductName).HasMaxLength(500);
             builder.Property(e => e.Quantity).IsRequired();
             builder.Property(e => e.AcceptedQuantity).IsRequired();
             builder.Property(e => e.RejectedQuantity).IsRequired();
@@ -31,12 +30,13 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ReasonCode).HasMaxLength(100);
             builder.Property(e => e.ReasonDescription).HasMaxLength(500);
             builder.Property(e => e.CustomerNote).HasMaxLength(2000);
-            builder.Property(e => e.SourceStatus).HasMaxLength(100);
-            builder.Property(e => e.Status).IsRequired();
+            builder.Property(e => e.StatusCode).IsRequired();
             builder.Property(e => e.InspectionNote).HasMaxLength(1000);
             builder.Property(e => e.PutAwayOfficeCode).HasMaxLength(30);
             builder.Property(e => e.PutAwayWarehouseCode).HasMaxLength(30);
             builder.Property(e => e.PutAwayShelfCode).HasMaxLength(50);
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.ClaimId, e.ExternalClaimLineId }).IsUnique();
         }
     }

@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Ülke (dbo.WmsCountry) CRUD sözleşmesi.</summary>
     public interface ICountryService
     {
-        Task<List<CountryResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<CountryResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<CountryResponse> GetByIdAsync(Guid id);
-        Task<CountryResponse> CreateAsync(CreateCountryRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateCountryRequest request, Guid? userId);
+        Task<CountryResponse> CreateAsync(CreateCountryRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateCountryRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

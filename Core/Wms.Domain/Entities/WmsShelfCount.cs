@@ -13,6 +13,7 @@ namespace Wms.Domain.Entities
         public Guid CompanyId { get; set; }
         public string OfficeCode { get; set; } = string.Empty;
         public string WarehouseCode { get; set; } = string.Empty;
+        public string? StoreCode { get; set; }
         public string? ToOfficeCode { get; set; }
         public string? ToWarehouseCode { get; set; }
         public string ShelfCountTypeCode { get; set; } = string.Empty;

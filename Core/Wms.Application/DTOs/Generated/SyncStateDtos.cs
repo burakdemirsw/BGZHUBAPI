@@ -19,9 +19,9 @@ namespace Wms.Application.DTOs.Generated
         byte? LastRunStatus,
         string? LastErrorMessage,
         bool IsEnabled,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateSyncStateRequest(

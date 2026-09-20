@@ -12,9 +12,9 @@ namespace Wms.Application.DTOs.Generated
         string BasePriceCode,
         string LangCode,
         string BasePriceDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemBasePriceDescriptionRequest(

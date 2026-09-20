@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,13 +36,28 @@ namespace Wms.Persistance
             // Tablo başına üretilmiş repository + service çiftleri.
             AddWmsGeneratedServices(services);
 
+            // Kayıt sahibi çözümü (audit kolonları zorunlu): tüm WMS servisleri bunu kullanır.
+            services.AddScoped<IWmsSystemUserProvider, WmsSystemUserProvider>();
+
+            // 1-{tür}-{sıra} biçimindeki kodların (müşteri, sipariş, depo) ortak sıra üreteci.
+            services.AddScoped<IWmsCodeSequenceService, WmsCodeSequenceService>();
+
             // El yazımı (iş mantığı eklenmiş) servisler.
             services.AddScoped<IWmsOfficeRepository, WmsOfficeRepository>();
             services.AddScoped<IWmsWarehouseRepository, WmsWarehouseRepository>();
             services.AddScoped<IWmsWarehouseService, WmsWarehouseService>();
 
+            // Tüm modüllerin ortak işlem günlüğü (sipariş aktarımı, fatura, stok, iade).
+            services.AddScoped<IWmsOperationLogRepository, WmsOperationLogRepository>();
+            services.AddScoped<IWmsOperationLogService, WmsOperationLogService>();
+
+            // WMS ayarları: kategori → tanım → şirket değeri.
+            services.AddScoped<IWmsSettingService, WmsSettingService>();
+
             // Sipariş aktarımı: pazaryeri/website → WMS. Adaptörler yalnızca Extension.Application sözleşmelerini kullanır.
             services.Configure<WmsOrderSyncOptions>(configuration.GetSection(WmsOrderSyncOptions.SectionName));
+            services.AddScoped<IWmsOrderImportSettingRepository, WmsOrderImportSettingRepository>();
+            services.AddScoped<IWmsOrderImportSettingService, WmsOrderImportSettingService>();
             services.AddScoped<IWmsOrderSourceAdapter, TrendyolOrderSourceAdapter>();
             services.AddScoped<IWmsOrderSourceAdapter, HepsiburadaOrderSourceAdapter>();
             services.AddScoped<IWmsOrderSourceAdapter, IkasOrderSourceAdapter>();

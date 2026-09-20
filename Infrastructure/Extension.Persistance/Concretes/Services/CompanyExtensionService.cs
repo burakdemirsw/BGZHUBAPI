@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -15,6 +15,7 @@ namespace Extension.Persistance.Concretes.Services
 {
     public class CompanyExtensionService : ICompanyExtensionService
     {
+        private readonly IExtensionCategoryRepository _extensionCategoryRepository;
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
         private readonly ICompanyExtensionSettingRepository _companyExtensionSettingRepository;
@@ -22,12 +23,14 @@ namespace Extension.Persistance.Concretes.Services
         private readonly ICompanyRepository _companyRepository;
 
         public CompanyExtensionService(
+            IExtensionCategoryRepository extensionCategoryRepository,
             IExtensionDefinitionRepository extensionDefinitionRepository,
             ICompanyExtensionRepository companyExtensionRepository,
             ICompanyExtensionSettingRepository companyExtensionSettingRepository,
             IExtensionSettingDefinitionRepository extensionSettingDefinitionRepository,
             ICompanyRepository companyRepository)
         {
+            _extensionCategoryRepository = extensionCategoryRepository;
             _extensionDefinitionRepository = extensionDefinitionRepository;
             _companyExtensionRepository = companyExtensionRepository;
             _companyExtensionSettingRepository = companyExtensionSettingRepository;
@@ -35,10 +38,103 @@ namespace Extension.Persistance.Concretes.Services
             _companyRepository = companyRepository;
         }
 
+        // ══════════════════════════════════════════════════════════════════════════════
+        // KATEGORİLER
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        public async Task<List<ExtensionCategoryResponse>> GetCategoriesAsync()
+        {
+            // Kategori başına extension sayısı tek sorguda gelsin diye tanımlar birlikte okunur.
+            var items = await _extensionCategoryRepository
+                .GetAll(tracking: false)
+                .Select(x => new
+                {
+                    Category = x,
+                    ExtensionCount = x.Extensions.Count
+                })
+                .OrderBy(x => x.Category.SortOrder)
+                .ThenBy(x => x.Category.Name)
+                .ToListAsync();
+
+            return items.Select(x => MapToCategoryResponse(x.Category, x.ExtensionCount)).ToList();
+        }
+
+        public async Task<ExtensionCategoryResponse> CreateCategoryAsync(CreateExtensionCategoryRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Code))
+                throw new AppException("EXT_004", "Kategori kodu zorunludur.", 400);
+
+            var normalizedCode = request.Code.Trim().ToLowerInvariant();
+            var exists = await _extensionCategoryRepository
+                .GetWhere(x => x.Code == normalizedCode, tracking: false)
+                .AnyAsync();
+
+            if (exists)
+                throw AppErrors.ExtensionCategoryCodeAlreadyExists;
+
+            var entity = new ExtensionCategory
+            {
+                Id = Guid.NewGuid(),
+                Code = normalizedCode,
+                Name = request.Name,
+                Description = request.Description,
+                PhotoUrl = request.PhotoUrl,
+                SortOrder = request.SortOrder,
+                IsActive = request.IsActive,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
+            await _extensionCategoryRepository.AddAsync(entity);
+            await _extensionCategoryRepository.SaveChangesAsync();
+
+            return MapToCategoryResponse(entity, 0);
+        }
+
+        public async Task UpdateCategoryAsync(Guid id, UpdateExtensionCategoryRequest request)
+        {
+            var entity = await _extensionCategoryRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ExtensionCategoryNotFound;
+
+            // Kod değiştirilmez: extension tanımları koda FK verir, değişim tüm bağları koparır.
+            entity.Name = request.Name;
+            entity.Description = request.Description;
+            entity.PhotoUrl = request.PhotoUrl;
+            entity.SortOrder = request.SortOrder;
+            entity.IsActive = request.IsActive;
+            entity.UpdatedDate = DateTime.UtcNow;
+
+            _extensionCategoryRepository.Update(entity);
+            await _extensionCategoryRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteCategoryAsync(Guid id)
+        {
+            var entity = await _extensionCategoryRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ExtensionCategoryNotFound;
+
+            var isInUse = await _extensionDefinitionRepository
+                .GetWhere(x => x.CategoryCode == entity.Code, tracking: false)
+                .AnyAsync();
+
+            if (isInUse)
+                throw AppErrors.ExtensionCategoryHasExtensions;
+
+            _extensionCategoryRepository.Remove(entity);
+            await _extensionCategoryRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // EXTENSION TANIMLARI
+        // ══════════════════════════════════════════════════════════════════════════════
+
         public async Task<List<ExtensionDefinitionResponse>> GetDefinitionsAsync()
         {
             var items = await _extensionDefinitionRepository
                 .GetAll(tracking: false)
+                .Include(x => x.Category)
                 .OrderBy(x => x.Name)
                 .ToListAsync();
 
@@ -58,12 +154,14 @@ namespace Extension.Persistance.Concretes.Services
             if (exists)
                 throw AppErrors.ExtensionDefinitionCodeAlreadyExists;
 
+            var categoryCode = await EnsureCategoryExistsAsync(request.CategoryCode);
+
             var entity = new ExtensionDefinition
             {
                 Id = Guid.NewGuid(),
                 Code = normalizedCode,
                 Name = request.Name,
-                Category = request.Category,
+                CategoryCode = categoryCode,
                 PhotoUrl = request.PhotoUrl,
                 Mention = NormalizeMention(request.Mention),
                 IsActive = request.IsActive,
@@ -84,7 +182,7 @@ namespace Extension.Persistance.Concretes.Services
                 throw AppErrors.ExtensionDefinitionNotFound;
 
             entity.Name = request.Name;
-            entity.Category = request.Category;
+            entity.CategoryCode = await EnsureCategoryExistsAsync(request.CategoryCode);
             entity.PhotoUrl = request.PhotoUrl;
             entity.Mention = NormalizeMention(request.Mention);
             entity.IsActive = request.IsActive;
@@ -335,13 +433,42 @@ namespace Extension.Persistance.Concretes.Services
             await _extensionSettingDefinitionRepository.SaveChangesAsync();
         }
 
+        /// <summary>Kategori kodunu doğrular ve tabloda yazılı hâliyle döner (FK hedefi odur).</summary>
+        private async Task<string> EnsureCategoryExistsAsync(string? categoryCode)
+        {
+            if (string.IsNullOrWhiteSpace(categoryCode))
+                throw new AppException("EXT_005", "Kategori kodu zorunludur.", 400);
+
+            var normalized = categoryCode.Trim().ToLowerInvariant();
+            var category = await _extensionCategoryRepository
+                .GetSingleAsync(x => x.Code == normalized, tracking: false);
+
+            return category?.Code ?? throw AppErrors.ExtensionCategoryNotFound;
+        }
+
+        private static ExtensionCategoryResponse MapToCategoryResponse(ExtensionCategory entity, int extensionCount)
+        {
+            return new ExtensionCategoryResponse(
+                entity.Id,
+                entity.Code,
+                entity.Name,
+                entity.Description,
+                entity.PhotoUrl,
+                entity.SortOrder,
+                entity.IsActive,
+                extensionCount,
+                entity.CreatedDate,
+                entity.UpdatedDate);
+        }
+
         private static ExtensionDefinitionResponse MapToDefinitionResponse(ExtensionDefinition entity)
         {
             return new ExtensionDefinitionResponse(
                 entity.Id,
                 entity.Code,
                 entity.Name,
-                entity.Category,
+                entity.CategoryCode,
+                entity.Category?.Name,
                 entity.PhotoUrl,
                 entity.Mention,
                 entity.IsActive,

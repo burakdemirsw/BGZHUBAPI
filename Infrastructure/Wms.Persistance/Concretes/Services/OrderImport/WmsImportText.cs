@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
@@ -30,6 +30,13 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                     return letters.Length == 0 ? "XX" : letters;
             }
         }
+
+        /// <summary>
+        /// Sağlayıcı kodunu eşleştirme biçimine indirger: Türkçe harfler katlanır, harf/rakam dışı atılır,
+        /// küçük harfe inilir ("İkas" → "ikas"). ExtensionDefinitions'taki kod ile adaptör kodu bu biçimde
+        /// karşılaştırılır; <c>ToLowerInvariant</c> tek başına yetmez ('İ' → 'i̇' olur, 'i' ile eşleşmez).
+        /// </summary>
+        public static string NormalizeProvider(string? code) => NormalizeKey(code).ToLowerInvariant();
 
         public static string? Trim(string? value)
             => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

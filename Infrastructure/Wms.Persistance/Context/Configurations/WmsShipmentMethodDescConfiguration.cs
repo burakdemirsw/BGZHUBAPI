@@ -17,6 +17,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ShipmentMethodCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.LangCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.ShipmentMethodDescription).HasMaxLength(100).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.ShipmentMethodCode, e.LangCode }).IsUnique();
         }
     }

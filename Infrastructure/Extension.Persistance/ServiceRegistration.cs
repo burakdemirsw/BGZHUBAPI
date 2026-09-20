@@ -1,4 +1,4 @@
-using Extension.Application.Repositories;
+﻿using Extension.Application.Repositories;
 using Extension.Application.Services;
 using Extension.Application.Services.InvoiceIntegrator;
 using Extension.Application.Services.Marketplace;
@@ -30,6 +30,7 @@ namespace Extension.Persistance
                 .AddHttpMessageHandler<ExtensionHttpRequestLoggingHandler>();
 
             // Extension tanımları ve şirket bazlı ayarlar
+            services.AddScoped<IExtensionCategoryRepository, ExtensionCategoryRepository>();
             services.AddScoped<IExtensionDefinitionRepository, ExtensionDefinitionRepository>();
             services.AddScoped<IExtensionSettingDefinitionRepository, ExtensionSettingDefinitionRepository>();
             services.AddScoped<ICompanyExtensionRepository, CompanyExtensionRepository>();

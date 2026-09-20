@@ -12,9 +12,9 @@ namespace Wms.Application.DTOs.Generated
         string InnerProcessCode,
         string LangCode,
         string InnerProcessDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateInnerProcessDescRequest(

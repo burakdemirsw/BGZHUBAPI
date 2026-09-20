@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,57 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<PickingResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<PickingResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    x.WarehouseCode.ToLower().Contains(searchTerm) ||
+                    (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
+                    x.PickingTypeCode.ToLower().Contains(searchTerm) ||
+                    x.PickingNumber.ToLower().Contains(searchTerm) ||
+                    (x.Description != null && x.Description.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
+                "pickingtypecode" => request.SortDescending ? query.OrderByDescending(x => x.PickingTypeCode) : query.OrderBy(x => x.PickingTypeCode),
+                "pickingnumber" => request.SortDescending ? query.OrderByDescending(x => x.PickingNumber) : query.OrderBy(x => x.PickingNumber),
+                "status" => request.SortDescending ? query.OrderByDescending(x => x.Status) : query.OrderBy(x => x.Status),
+                "priority" => request.SortDescending ? query.OrderByDescending(x => x.Priority) : query.OrderBy(x => x.Priority),
+                "assigneduserid" => request.SortDescending ? query.OrderByDescending(x => x.AssignedUserId) : query.OrderBy(x => x.AssignedUserId),
+                "starteddate" => request.SortDescending ? query.OrderByDescending(x => x.StartedDate) : query.OrderBy(x => x.StartedDate),
+                "completeddate" => request.SortDescending ? query.OrderByDescending(x => x.CompletedDate) : query.OrderBy(x => x.CompletedDate),
+                "description" => request.SortDescending ? query.OrderByDescending(x => x.Description) : query.OrderBy(x => x.Description),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<PickingResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<PickingResponse> GetByIdAsync(Guid id)
@@ -40,7 +90,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<PickingResponse> CreateAsync(CreatePickingRequest request, Guid? userId)
+        public async Task<PickingResponse> CreateAsync(CreatePickingRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsPicking
@@ -49,6 +99,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 CompanyId = request.CompanyId,
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
+                StoreCode = request.StoreCode,
                 PickingTypeCode = request.PickingTypeCode,
                 PickingNumber = request.PickingNumber,
                 Status = request.Status,
@@ -69,7 +120,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdatePickingRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdatePickingRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -77,6 +128,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
 
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
+            entity.StoreCode = request.StoreCode;
             entity.PickingTypeCode = request.PickingTypeCode;
             entity.PickingNumber = request.PickingNumber;
             entity.Status = request.Status;
@@ -108,6 +160,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.CompanyId,
                 entity.OfficeCode,
                 entity.WarehouseCode,
+                entity.StoreCode,
                 entity.PickingTypeCode,
                 entity.PickingNumber,
                 entity.Status,

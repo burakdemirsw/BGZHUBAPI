@@ -31,16 +31,15 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.EInvoiceNumber).HasMaxLength(20);
             builder.Property(e => e.InvoiceLink).HasMaxLength(1000);
             builder.Property(e => e.SendInvoiceByEMail).IsRequired();
-            builder.Property(e => e.EMailAddress).HasMaxLength(250);
             builder.Property(e => e.SendInvoiceBySMS).IsRequired();
-            builder.Property(e => e.GSMNo).HasMaxLength(60);
-            builder.Property(e => e.CurrAccTypeCode).IsRequired();
-            builder.Property(e => e.CurrAccCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.CustomerTypeCode).IsRequired();
+            builder.Property(e => e.CustomerCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.ShipmentMethodCode).HasMaxLength(10);
             builder.Property(e => e.DeliveryCompanyCode).HasMaxLength(10);
             builder.Property(e => e.DeliveryCompanyBarcode).HasMaxLength(30);
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
-            builder.Property(e => e.WarehouseCode).HasMaxLength(30);
+            builder.Property(e => e.WarehouseCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.StoreCode).HasMaxLength(30);
             builder.Property(e => e.Doc_CurrencyCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.LocalCurrencyCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.ExchangeRate).HasColumnType("decimal(18,6)").IsRequired();
@@ -52,6 +51,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.IsPrinted).IsRequired();
             builder.Property(e => e.IsLocked).IsRequired();
             builder.Property(e => e.ApplicationCode).HasMaxLength(10);
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.InvoiceNumber }).IsUnique();
         }
     }

@@ -12,9 +12,9 @@ namespace Wms.Application.DTOs.Generated
         string DistrictCode,
         string LangCode,
         string DistrictDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateDistrictDescRequest(

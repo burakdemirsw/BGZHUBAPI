@@ -13,9 +13,9 @@ namespace Wms.Application.DTOs.Generated
         string BatchCode,
         string LangCode,
         string BatchDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateBatchDescRequest(

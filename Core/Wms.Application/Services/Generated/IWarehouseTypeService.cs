@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Depo tipi (dbo.WmsWarehouseTypes) CRUD sözleşmesi.</summary>
     public interface IWarehouseTypeService
     {
-        Task<List<WarehouseTypeResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<WarehouseTypeResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<WarehouseTypeResponse> GetByIdAsync(Guid id);
-        Task<WarehouseTypeResponse> CreateAsync(CreateWarehouseTypeRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateWarehouseTypeRequest request, Guid? userId);
+        Task<WarehouseTypeResponse> CreateAsync(CreateWarehouseTypeRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateWarehouseTypeRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

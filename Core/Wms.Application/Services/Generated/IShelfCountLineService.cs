@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Raf sayımı satırı (dbo.WmsShelfCountLines) CRUD sözleşmesi.</summary>
     public interface IShelfCountLineService
     {
-        Task<List<ShelfCountLineResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ShelfCountLineResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<ShelfCountLineResponse> GetByIdAsync(Guid id);
-        Task<ShelfCountLineResponse> CreateAsync(CreateShelfCountLineRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateShelfCountLineRequest request, Guid? userId);
+        Task<ShelfCountLineResponse> CreateAsync(CreateShelfCountLineRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateShelfCountLineRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

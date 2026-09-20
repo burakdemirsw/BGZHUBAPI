@@ -18,6 +18,9 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.SourcePaymentMethod).HasMaxLength(100).IsRequired();
             builder.Property(e => e.PaymentMethodCode).HasMaxLength(20).IsRequired();
             builder.Property(e => e.IsCashOnDelivery).IsRequired();
+            builder.Property(e => e.IsAutoCreated).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.SourceProvider, e.SourcePaymentMethod }).IsUnique();
         }
     }

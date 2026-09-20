@@ -130,17 +130,17 @@ TableGroup Stok {
 }
 
 TableGroup Musteri {
-  "dbo"."WmsCurrAccType"
-  "dbo"."WmsCurrAccTypeDesc"
+  "dbo"."WmsCustomerType"
+  "dbo"."WmsCustomerTypeDesc"
   "dbo"."WmsCustomers"
-  "dbo"."WmsCurrAccDesc"
-  "dbo"."WmsCurrAccAttributeType"
-  "dbo"."WmsCurrAccAttributeTypeDesc"
+  "dbo"."WmsCustomerDesc"
+  "dbo"."WmsCustomerAttributeType"
+  "dbo"."WmsCustomerAttributeTypeDesc"
   "dbo"."WmsCustomerAttributes"
   "dbo"."WmsCustomerCommunicationTypes"
   "dbo"."WmsCustomerCommunications"
   "dbo"."WmsCustomerAddresses"
-  "dbo"."WmsCurrAccDefault"
+  "dbo"."WmsCustomerDefault"
 }
 
 TableGroup IcSevk {

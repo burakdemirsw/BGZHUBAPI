@@ -9,22 +9,40 @@
       1) Yalnızca adı 'Wms' ile başlayan tablolar silinir — ana sistem tabloları (Users, Companies, Orders...)
          hiçbir koşulda silinmez.
       2) Başlangıç verisi dışında satır taşıyan bir WMS tablosu varsa script hiçbir şey silmeden durur.
+         Bu koruma @Force = 1 ile kapatılabilir (şema değişikliğinde WMS verisi bilerek atılıyorsa).
+         Koruma 1 her koşulda geçerlidir; @Force yalnızca veri kontrolünü atlar.
 
-    Kullanım: 1) ResetWmsDatabase.sql  2) CreateWmsDatabase.sql
+    Kullanım: 1) ResetWmsDatabase.sql  2) CreateWmsDatabase.sql  3) SeedWmsGeography.sql  4) SeedWmsTaxOffices.sql
 */
 USE NebimAI;
 GO
 
 SET NOCOUNT ON;
 
+-- 1 yapıldığında WMS verisi (sipariş, gelen kutusu, senkron durumu...) uyarı vermeden silinir.
+DECLARE @Force BIT = 0;
+
 -- Başlangıç verisi taşıyan tabloların öneksiz adları.
 DECLARE @SeedBaseNames TABLE (BaseName SYSNAME PRIMARY KEY);
 INSERT @SeedBaseNames VALUES
-    (N'CurrAccType'), (N'CurrAccTypeDesc'), (N'Currency'), (N'CurrencyDesc'),
+    (N'CustomerType'), (N'CustomerTypeDesc'), (N'Currency'), (N'CurrencyDesc'),
     (N'PaymentMethod'), (N'PaymentMethodDesc'), (N'ShipmentMethod'), (N'ShipmentMethodDesc'),
     (N'CustomerCommunicationTypes'), (N'ItemBarcodeTypes'), (N'ItemTypes'), (N'OrderStatusMappings'),
     (N'PickingTypes'), (N'ShelfCountTypes'), (N'WarehouseTypes'),
-    (N'InnerProcess'), (N'InnerProcessDesc');
+    (N'InnerProcess'), (N'InnerProcessDesc'),
+    -- Durum kod tablolari ve eslemeleri.
+    (N'OrderStatus'), (N'OrderStatusDesc'), (N'ClaimStatus'), (N'ClaimStatusDesc'), (N'ClaimStatusMappings'),
+    (N'OrderType'), (N'OrderTypeDesc'), (N'Process'), (N'ProcessDesc'),
+    -- Kurulumda her sirkete acilan varsayilan ofis/depo ve vergi dairesi katalogu.
+    (N'Offices'), (N'Warehouses'), (N'TaxOffice'), (N'TaxOfficeDesc'),
+    -- Islem gunlugu kod tablolari ve WMS ayar katalogu (kurulumda seed edilir).
+    (N'OperationModule'), (N'OperationModuleDesc'), (N'LogSeverity'), (N'LogSeverityDesc'),
+    (N'SettingCategories'), (N'SettingCategoryDesc'), (N'SettingDefinitions'),
+    -- SeedWmsGeography.sql ile dolan cografya tablolari.
+    (N'Country'), (N'CountryDesc'), (N'State'), (N'StateDesc'),
+    (N'City'), (N'CityDesc'), (N'District'), (N'DistrictDesc'),
+    -- Eski kusak adlar: CurrAcc -> Customer yeniden adlandirmasindan onceki veritabaninda da calissin.
+    (N'CurrAccType'), (N'CurrAccTypeDesc');
 
 DECLARE @Tables TABLE (ObjectId INT PRIMARY KEY, TableName SYSNAME, BaseName SYSNAME);
 
@@ -50,7 +68,7 @@ DECLARE @TablesWithData NVARCHAR(MAX) =
       AND EXISTS (SELECT 1 FROM sys.partitions p WHERE p.object_id = tb.ObjectId AND p.index_id IN (0, 1) AND p.rows > 0)
 );
 
-IF @TablesWithData IS NOT NULL
+IF @Force = 0 AND @TablesWithData IS NOT NULL
 BEGIN
     RAISERROR(N'Sıfırlama iptal edildi: şu tablolarda başlangıç verisi dışında satır var: %s', 16, 1, @TablesWithData);
     RETURN;

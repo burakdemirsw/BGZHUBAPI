@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,75 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<OrderLineResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<OrderLineResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    (x.ExternalLineId != null && x.ExternalLineId.ToLower().Contains(searchTerm)) ||
+                    (x.ItemCode != null && x.ItemCode.ToLower().Contains(searchTerm)) ||
+                    (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
+                    (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)) ||
+                    (x.UsedBarcode != null && x.UsedBarcode.ToLower().Contains(searchTerm)) ||
+                    (x.StockCode != null && x.StockCode.ToLower().Contains(searchTerm)) ||
+                    (x.ExternalProductId != null && x.ExternalProductId.ToLower().Contains(searchTerm)) ||
+                    (x.LineDescription != null && x.LineDescription.ToLower().Contains(searchTerm)) ||
+                    (x.CancelReason != null && x.CancelReason.ToLower().Contains(searchTerm)) ||
+                    x.Doc_CurrencyCode.ToLower().Contains(searchTerm) ||
+                    x.PriceCurrencyCode.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "orderheaderid" => request.SortDescending ? query.OrderByDescending(x => x.OrderHeaderId) : query.OrderBy(x => x.OrderHeaderId),
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "sortorder" => request.SortDescending ? query.OrderByDescending(x => x.SortOrder) : query.OrderBy(x => x.SortOrder),
+                "externallineid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalLineId) : query.OrderBy(x => x.ExternalLineId),
+                "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
+                "colorcode" => request.SortDescending ? query.OrderByDescending(x => x.ColorCode) : query.OrderBy(x => x.ColorCode),
+                "itemdim1code" => request.SortDescending ? query.OrderByDescending(x => x.ItemDim1Code) : query.OrderBy(x => x.ItemDim1Code),
+                "usedbarcode" => request.SortDescending ? query.OrderByDescending(x => x.UsedBarcode) : query.OrderBy(x => x.UsedBarcode),
+                "stockcode" => request.SortDescending ? query.OrderByDescending(x => x.StockCode) : query.OrderBy(x => x.StockCode),
+                "externalproductid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalProductId) : query.OrderBy(x => x.ExternalProductId),
+                "linedescription" => request.SortDescending ? query.OrderByDescending(x => x.LineDescription) : query.OrderBy(x => x.LineDescription),
+                "quantity" => request.SortDescending ? query.OrderByDescending(x => x.Quantity) : query.OrderBy(x => x.Quantity),
+                "cancelquantity" => request.SortDescending ? query.OrderByDescending(x => x.CancelQuantity) : query.OrderBy(x => x.CancelQuantity),
+                "pickedquantity" => request.SortDescending ? query.OrderByDescending(x => x.PickedQuantity) : query.OrderBy(x => x.PickedQuantity),
+                "returnedquantity" => request.SortDescending ? query.OrderByDescending(x => x.ReturnedQuantity) : query.OrderBy(x => x.ReturnedQuantity),
+                "canceldate" => request.SortDescending ? query.OrderByDescending(x => x.CancelDate) : query.OrderBy(x => x.CancelDate),
+                "cancelledbyuserid" => request.SortDescending ? query.OrderByDescending(x => x.CancelledByUserId) : query.OrderBy(x => x.CancelledByUserId),
+                "cancelreason" => request.SortDescending ? query.OrderByDescending(x => x.CancelReason) : query.OrderBy(x => x.CancelReason),
+                "vatrate" => request.SortDescending ? query.OrderByDescending(x => x.VatRate) : query.OrderBy(x => x.VatRate),
+                "doc_currencycode" => request.SortDescending ? query.OrderByDescending(x => x.Doc_CurrencyCode) : query.OrderBy(x => x.Doc_CurrencyCode),
+                "pricecurrencycode" => request.SortDescending ? query.OrderByDescending(x => x.PriceCurrencyCode) : query.OrderBy(x => x.PriceCurrencyCode),
+                "priceexchangerate" => request.SortDescending ? query.OrderByDescending(x => x.PriceExchangeRate) : query.OrderBy(x => x.PriceExchangeRate),
+                "price" => request.SortDescending ? query.OrderByDescending(x => x.Price) : query.OrderBy(x => x.Price),
+                "commissionrate" => request.SortDescending ? query.OrderByDescending(x => x.CommissionRate) : query.OrderBy(x => x.CommissionRate),
+                "statuscode" => request.SortDescending ? query.OrderByDescending(x => x.StatusCode) : query.OrderBy(x => x.StatusCode),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<OrderLineResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<OrderLineResponse> GetByIdAsync(Guid id)
@@ -40,7 +108,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<OrderLineResponse> CreateAsync(CreateOrderLineRequest request, Guid? userId)
+        public async Task<OrderLineResponse> CreateAsync(CreateOrderLineRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsOrderLine
@@ -56,10 +124,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 UsedBarcode = request.UsedBarcode,
                 StockCode = request.StockCode,
                 ExternalProductId = request.ExternalProductId,
-                ProductName = request.ProductName,
-                ProductColor = request.ProductColor,
-                ProductSize = request.ProductSize,
-                ProductImageUrl = request.ProductImageUrl,
                 LineDescription = request.LineDescription,
                 Quantity = request.Quantity,
                 CancelQuantity = request.CancelQuantity,
@@ -74,8 +138,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 PriceExchangeRate = request.PriceExchangeRate,
                 Price = request.Price,
                 CommissionRate = request.CommissionRate,
-                SourceStatus = request.SourceStatus,
-                Status = request.Status,
+                StatusCode = request.StatusCode,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -88,7 +151,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateOrderLineRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateOrderLineRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -103,10 +166,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.UsedBarcode = request.UsedBarcode;
             entity.StockCode = request.StockCode;
             entity.ExternalProductId = request.ExternalProductId;
-            entity.ProductName = request.ProductName;
-            entity.ProductColor = request.ProductColor;
-            entity.ProductSize = request.ProductSize;
-            entity.ProductImageUrl = request.ProductImageUrl;
             entity.LineDescription = request.LineDescription;
             entity.Quantity = request.Quantity;
             entity.CancelQuantity = request.CancelQuantity;
@@ -121,8 +180,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.PriceExchangeRate = request.PriceExchangeRate;
             entity.Price = request.Price;
             entity.CommissionRate = request.CommissionRate;
-            entity.SourceStatus = request.SourceStatus;
-            entity.Status = request.Status;
+            entity.StatusCode = request.StatusCode;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -153,10 +211,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.UsedBarcode,
                 entity.StockCode,
                 entity.ExternalProductId,
-                entity.ProductName,
-                entity.ProductColor,
-                entity.ProductSize,
-                entity.ProductImageUrl,
                 entity.LineDescription,
                 entity.Quantity,
                 entity.CancelQuantity,
@@ -171,8 +225,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.PriceExchangeRate,
                 entity.Price,
                 entity.CommissionRate,
-                entity.SourceStatus,
-                entity.Status,
+                entity.StatusCode,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

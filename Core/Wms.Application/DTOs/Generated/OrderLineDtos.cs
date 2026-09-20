@@ -19,10 +19,6 @@ namespace Wms.Application.DTOs.Generated
         string? UsedBarcode,
         string? StockCode,
         string? ExternalProductId,
-        string? ProductName,
-        string? ProductColor,
-        string? ProductSize,
-        string? ProductImageUrl,
         string? LineDescription,
         int Quantity,
         int CancelQuantity,
@@ -37,11 +33,10 @@ namespace Wms.Application.DTOs.Generated
         decimal PriceExchangeRate,
         decimal Price,
         decimal? CommissionRate,
-        string? SourceStatus,
-        byte Status,
-        Guid? CreatedUserId,
+        byte StatusCode,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateOrderLineRequest(
@@ -55,10 +50,6 @@ namespace Wms.Application.DTOs.Generated
         string? UsedBarcode,
         string? StockCode,
         string? ExternalProductId,
-        string? ProductName,
-        string? ProductColor,
-        string? ProductSize,
-        string? ProductImageUrl,
         string? LineDescription,
         int Quantity,
         int CancelQuantity,
@@ -73,8 +64,7 @@ namespace Wms.Application.DTOs.Generated
         decimal PriceExchangeRate,
         decimal Price,
         decimal? CommissionRate,
-        string? SourceStatus,
-        byte Status);
+        byte StatusCode);
 
     public record UpdateOrderLineRequest(
         Guid OrderHeaderId,
@@ -86,10 +76,6 @@ namespace Wms.Application.DTOs.Generated
         string? UsedBarcode,
         string? StockCode,
         string? ExternalProductId,
-        string? ProductName,
-        string? ProductColor,
-        string? ProductSize,
-        string? ProductImageUrl,
         string? LineDescription,
         int Quantity,
         int CancelQuantity,
@@ -104,6 +90,5 @@ namespace Wms.Application.DTOs.Generated
         decimal PriceExchangeRate,
         decimal Price,
         decimal? CommissionRate,
-        string? SourceStatus,
-        byte Status);
+        byte StatusCode);
 }

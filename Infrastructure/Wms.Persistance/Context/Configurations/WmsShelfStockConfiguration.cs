@@ -17,6 +17,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.WarehouseCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.StoreCode).HasMaxLength(30);
             builder.Property(e => e.ShelfCode).HasMaxLength(50).IsRequired();
             builder.Property(e => e.ItemCode).HasMaxLength(100).IsRequired();
             builder.Property(e => e.ColorCode).HasMaxLength(30);
@@ -25,6 +26,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.In_Quantity).IsRequired();
             builder.Property(e => e.Out_Quantity).IsRequired();
             builder.Property(e => e.RowVersion).IsRowVersion();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

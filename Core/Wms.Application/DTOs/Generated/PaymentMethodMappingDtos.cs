@@ -13,20 +13,23 @@ namespace Wms.Application.DTOs.Generated
         string SourcePaymentMethod,
         string PaymentMethodCode,
         bool IsCashOnDelivery,
-        Guid? CreatedUserId,
+        bool IsAutoCreated,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreatePaymentMethodMappingRequest(
         string SourceProvider,
         string SourcePaymentMethod,
         string PaymentMethodCode,
-        bool IsCashOnDelivery);
+        bool IsCashOnDelivery,
+        bool IsAutoCreated);
 
     public record UpdatePaymentMethodMappingRequest(
         string SourceProvider,
         string SourcePaymentMethod,
         string PaymentMethodCode,
-        bool IsCashOnDelivery);
+        bool IsCashOnDelivery,
+        bool IsAutoCreated);
 }

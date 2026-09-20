@@ -1,12 +1,14 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Extension.Application.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+using Wms.Application.DTOs.Common;
+using Wms.Application.DTOs.OperationLog;
 using Wms.Application.DTOs.OrderImport;
 using Wms.Application.Services;
 using Wms.Domain.Entities;
@@ -25,27 +27,33 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
     {
         private readonly WmsDbContext _context;
         private readonly IWmsOrderImportService _importService;
+        private readonly IWmsSystemUserProvider _systemUserProvider;
         private readonly IReadOnlyDictionary<string, IWmsOrderSourceAdapter> _adapters;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
-        private readonly WmsOrderSyncOptions _options;
+        private readonly IWmsOrderImportSettingService _settingService;
+        private readonly IWmsOperationLogService _logService;
         private readonly ILogger<WmsOrderSyncService> _logger;
 
         public WmsOrderSyncService(
             WmsDbContext context,
             IWmsOrderImportService importService,
+            IWmsSystemUserProvider systemUserProvider,
             IEnumerable<IWmsOrderSourceAdapter> adapters,
             ICompanyExtensionRepository companyExtensionRepository,
             IExtensionDefinitionRepository extensionDefinitionRepository,
-            IOptions<WmsOrderSyncOptions> options,
+            IWmsOrderImportSettingService settingService,
+            IWmsOperationLogService logService,
             ILogger<WmsOrderSyncService> logger)
         {
             _context = context;
             _importService = importService;
-            _adapters = adapters.ToDictionary(a => a.ProviderCode, StringComparer.OrdinalIgnoreCase);
+            _systemUserProvider = systemUserProvider;
+            _adapters = adapters.ToDictionary(a => WmsImportText.NormalizeProvider(a.ProviderCode));
             _companyExtensionRepository = companyExtensionRepository;
             _extensionDefinitionRepository = extensionDefinitionRepository;
-            _options = options.Value;
+            _settingService = settingService;
+            _logService = logService;
             _logger = logger;
         }
 
@@ -54,11 +62,14 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         {
             ArgumentNullException.ThrowIfNull(request);
 
+            // Audit kolonları zorunlu: arka plan taramasında oturum kullanıcısı olmadığı için sistem kullanıcısı yazılır.
+            var ownerId = await _systemUserProvider.ResolveAsync(userId, cancellationToken);
+
             if (request.StartDate.HasValue && request.EndDate.HasValue && request.StartDate > request.EndDate)
                 throw WmsErrors.OrderImportInvalidRequest("StartDate, EndDate değerinden büyük olamaz.");
 
-            var providerCode = WmsImportText.Trim(request.ProviderCode)?.ToLowerInvariant();
-            if (providerCode is not null && !_adapters.ContainsKey(providerCode))
+            var providerCode = request.ProviderCode is null ? null : WmsImportText.NormalizeProvider(request.ProviderCode);
+            if (providerCode is { Length: > 0 } && !_adapters.ContainsKey(providerCode))
                 throw WmsErrors.OrderImportProviderNotSupported(providerCode);
 
             var targets = await ResolveTargetsAsync(request.CompanyId, providerCode, cancellationToken);
@@ -67,7 +78,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
 
             var results = new List<WmsOrderSyncResult>();
             foreach (var target in targets)
-                results.Add(await SyncTargetAsync(target, request.StartDate, request.EndDate, request.MaxOrders, userId, isManual: true, cancellationToken));
+                results.Add(await SyncTargetAsync(target, request.StartDate, request.EndDate, request.MaxOrders, ownerId, isManual: true, cancellationToken));
 
             return results;
         }
@@ -75,6 +86,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         /// <inheritdoc />
         public async Task<List<WmsOrderSyncResult>> SyncAllAsync(CancellationToken cancellationToken = default)
         {
+            // Arka plan taraması: oturum kullanıcısı yoktur, kayıtların sahibi sistem kullanıcısıdır.
+            var ownerId = await _systemUserProvider.ResolveAsync(null, cancellationToken);
             var targets = await ResolveTargetsAsync(null, null, cancellationToken);
             var results = new List<WmsOrderSyncResult>();
 
@@ -83,7 +96,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    results.Add(await SyncTargetAsync(target, null, null, null, null, isManual: false, cancellationToken));
+                    results.Add(await SyncTargetAsync(target, null, null, null, ownerId, isManual: false, cancellationToken));
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -103,10 +116,12 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         /// <inheritdoc />
         public async Task<List<WmsOrderImportResult>> ImportByOrderNumberAsync(WmsImportOrderByNumberRequest request, Guid? userId, CancellationToken cancellationToken = default)
         {
+            var ownerId = await _systemUserProvider.ResolveAsync(userId, cancellationToken);
             ArgumentNullException.ThrowIfNull(request);
 
-            var providerCode = WmsImportText.Trim(request.ProviderCode)?.ToLowerInvariant()
-                ?? throw WmsErrors.OrderImportInvalidRequest("ProviderCode zorunludur.");
+            var providerCode = WmsImportText.Trim(request.ProviderCode) is { } rawProviderCode
+                ? WmsImportText.NormalizeProvider(rawProviderCode)
+                : throw WmsErrors.OrderImportInvalidRequest("ProviderCode zorunludur.");
             var orderNumber = WmsImportText.Trim(request.OrderNumber)
                 ?? throw WmsErrors.OrderImportInvalidRequest("OrderNumber zorunludur.");
 
@@ -124,27 +139,51 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             foreach (var order in orders)
             {
                 var prepared = order with { CompanyExtensionId = target.CompanyExtensionId, SyncSource = (byte)WmsSyncSource.Manual };
-                results.Add(await _importService.ImportAsync(request.CompanyId, prepared, userId, cancellationToken));
+                results.Add(await _importService.ImportAsync(request.CompanyId, prepared, ownerId, cancellationToken));
             }
 
             return results;
         }
 
         /// <inheritdoc />
-        public async Task<List<WmsSyncStateResponse>> GetSyncStatesAsync(Guid companyId)
+        public async Task<PagedResult<WmsSyncStateResponse>> GetSyncStatesPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var states = await _context.Set<WmsSyncState>().AsNoTracking()
-                .Where(s => s.CompanyId == companyId && s.EntityType == (byte)WmsIntegrationEntityType.Order)
-                .OrderBy(s => s.SourceProvider)
-                .ToListAsync();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
 
-            return states.Select(MapToResponse).ToList();
+            var query = _context.Set<WmsSyncState>().AsNoTracking()
+                .Where(s => s.CompanyId == request.CompanyId && s.EntityType == (byte)WmsIntegrationEntityType.Order);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(s => s.SourceProvider.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "lastsynceddate" => request.SortDescending ? query.OrderByDescending(s => s.LastSyncedDate) : query.OrderBy(s => s.LastSyncedDate),
+                "lastrundate" => request.SortDescending ? query.OrderByDescending(s => s.LastRunDate) : query.OrderBy(s => s.LastRunDate),
+                _ => request.SortDescending ? query.OrderByDescending(s => s.SourceProvider) : query.OrderBy(s => s.SourceProvider)
+            };
+
+            var states = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<WmsSyncStateResponse>.Create(
+                states.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         /// <inheritdoc />
         public async Task SetSyncEnabledAsync(Guid companyId, Guid companyExtensionId, UpdateWmsSyncStateRequest request, Guid? userId)
         {
             ArgumentNullException.ThrowIfNull(request);
+
+            var ownerId = await _systemUserProvider.ResolveAsync(userId, CancellationToken.None);
 
             var state = await _context.Set<WmsSyncState>()
                 .FirstOrDefaultAsync(s => s.CompanyId == companyId && s.CompanyExtensionId == companyExtensionId && s.EntityType == (byte)WmsIntegrationEntityType.Order);
@@ -155,12 +194,12 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 var target = (await ResolveTargetsAsync(companyId, null, CancellationToken.None))
                     .FirstOrDefault(t => t.CompanyExtensionId == companyExtensionId)
                     ?? throw WmsErrors.OrderImportSyncStateNotFound;
-                state = CreateState(target, userId);
+                state = CreateState(target, ownerId);
                 _context.Add(state);
             }
 
             state.IsEnabled = request.IsEnabled;
-            state.LastUpdatedUserId = userId;
+            state.LastUpdatedUserId = ownerId;
             state.UpdatedDate = DateTime.UtcNow;
             await _context.SaveChangesAsync();
         }
@@ -178,10 +217,11 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 .Select(d => new { d.Id, d.Code })
                 .ToListAsync(cancellationToken);
 
+            // Extension kodu ile adaptör kodu Türkçe harf farkına takılmadan eşleşir ("İkas" → "ikas").
             var definitionCodes = definitions
-                .Where(d => supportedCodes.Contains(d.Code.Trim().ToLowerInvariant()))
-                .Where(d => providerCode is null || string.Equals(d.Code.Trim(), providerCode, StringComparison.OrdinalIgnoreCase))
-                .ToDictionary(d => d.Id, d => d.Code.Trim().ToLowerInvariant());
+                .Where(d => supportedCodes.Contains(WmsImportText.NormalizeProvider(d.Code)))
+                .Where(d => providerCode is null || WmsImportText.NormalizeProvider(d.Code) == providerCode)
+                .ToDictionary(d => d.Id, d => WmsImportText.NormalizeProvider(d.Code));
 
             if (definitionCodes.Count == 0)
                 return [];
@@ -205,7 +245,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         // TEK MAĞAZA SENKRONU
         // ══════════════════════════════════════════════════════════════════════════════
 
-        private async Task<WmsOrderSyncResult> SyncTargetAsync(SyncTarget target, DateTime? startDate, DateTime? endDate, int? maxOrders, Guid? userId, bool isManual, CancellationToken cancellationToken)
+        private async Task<WmsOrderSyncResult> SyncTargetAsync(SyncTarget target, DateTime? startDate, DateTime? endDate, int? maxOrders, Guid userId, bool isManual, CancellationToken cancellationToken)
         {
             var adapter = _adapters[target.ProviderCode];
             var state = await GetOrCreateStateAsync(target, userId, cancellationToken);
@@ -218,15 +258,26 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 return new WmsOrderSyncResult(target.CompanyId, target.ProviderCode, target.CompanyExtensionId, now, now, 0, 0, 0, 0, 0, [], ["Senkron bu mağaza için kapalı."]);
             }
 
+            // Pencere ve sınırlar mağaza ayarından gelir (WmsOrderImportSettings); satır yoksa appsettings.
+            var settings = await _settingService.ResolveAsync(target.CompanyId, target.ProviderCode, cancellationToken);
+
+            // Mağaza bazlı tarama sıklığı: arka plan turu erken geldiyse bu mağaza atlanır.
+            if (!isManual && state.LastRunDate is { } lastRunDate && settings.SyncIntervalMinutes > 0
+                && lastRunDate.AddMinutes(settings.SyncIntervalMinutes) > now)
+            {
+                return new WmsOrderSyncResult(target.CompanyId, target.ProviderCode, target.CompanyExtensionId, now, now, 0, 0, 0, 0, 0, [],
+                    [$"Tarama sıklığı dolmadı ({settings.SyncIntervalMinutes} dk); bu turda atlandı."]);
+            }
+
             // Pencere: verilen tarih > kaldığı yer (overlap ile geriye) > ilk çalıştırmada geriye dönük gün sayısı.
             var windowEnd = endDate ?? now;
             var windowStart = startDate
-                ?? state.LastSyncedDate?.AddMinutes(-Math.Max(0, _options.OverlapMinutes))
-                ?? now.AddDays(-Math.Max(1, _options.InitialLookbackDays));
+                ?? state.LastSyncedDate?.AddMinutes(-Math.Max(0, settings.OverlapMinutes))
+                ?? now.AddDays(-Math.Max(1, settings.InitialLookbackDays));
             if (windowStart > windowEnd)
                 windowStart = windowEnd.AddMinutes(-1);
 
-            var limit = maxOrders ?? _options.MaxOrdersPerRun;
+            var limit = maxOrders ?? settings.MaxOrdersPerRun;
             int fetched = 0, created = 0, updated = 0, skipped = 0, failed = 0;
             var fetchFailed = false;
 
@@ -298,6 +349,15 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 fetchFailed = true;
                 errors.Add($"Sağlayıcı sorgusu başarısız: {ex.Message}");
                 _logger.LogError(ex, "WMS sipariş çekme hatası. Company={CompanyId}, Provider={Provider}", target.CompanyId, target.ProviderCode);
+                await _logService.WriteAsync(new WmsOperationLogEntry(
+                    CompanyId: target.CompanyId,
+                    ModuleCode: WmsLogModules.OrderSync,
+                    SeverityCode: (byte)WmsLogSeverityCode.Error,
+                    Message: $"Sağlayıcı sorgusu başarısız: {ex.Message}",
+                    Phase: WmsLogPhases.Fetch,
+                    Code: WmsLogCodes.FetchFailed,
+                    Detail: ex.ToString(),
+                    CompanyExtensionId: target.CompanyExtensionId), userId, cancellationToken);
             }
 
             state = await _context.Set<WmsSyncState>().FirstAsync(s => s.Id == state.Id, cancellationToken);
@@ -317,7 +377,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 fetched, created, updated, skipped, failed, errors, warnings);
         }
 
-        private async Task<WmsSyncState> GetOrCreateStateAsync(SyncTarget target, Guid? userId, CancellationToken cancellationToken)
+        private async Task<WmsSyncState> GetOrCreateStateAsync(SyncTarget target, Guid userId, CancellationToken cancellationToken)
         {
             var state = await _context.Set<WmsSyncState>()
                 .FirstOrDefaultAsync(s => s.CompanyExtensionId == target.CompanyExtensionId && s.EntityType == (byte)WmsIntegrationEntityType.Order, cancellationToken);
@@ -330,7 +390,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             return state;
         }
 
-        private static WmsSyncState CreateState(SyncTarget target, Guid? userId)
+        private static WmsSyncState CreateState(SyncTarget target, Guid userId)
         {
             var now = DateTime.UtcNow;
             return new WmsSyncState

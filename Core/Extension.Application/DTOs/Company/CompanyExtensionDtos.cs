@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Extension.Application.DTOs.Company;
@@ -7,7 +7,8 @@ public record ExtensionDefinitionResponse(
     Guid Id,
     string Code,
     string Name,
-    string Category,
+    string CategoryCode,
+    string? CategoryName,
     string? PhotoUrl,
     string? Mention,
     bool IsActive,
@@ -17,7 +18,7 @@ public record ExtensionDefinitionResponse(
 public record CreateExtensionDefinitionRequest(
     string Code,
     string Name,
-    string Category,
+    string CategoryCode,
     string? PhotoUrl,
     string? Mention = null,
     bool IsActive = true);
@@ -25,7 +26,7 @@ public record CreateExtensionDefinitionRequest(
 public record UpdateExtensionDefinitionRequest(
 
     string Name,
-    string Category,
+    string CategoryCode,
     string? PhotoUrl,
     bool IsActive,
     string? Mention = null);

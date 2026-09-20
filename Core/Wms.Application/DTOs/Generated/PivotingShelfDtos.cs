@@ -19,9 +19,9 @@ namespace Wms.Application.DTOs.Generated
         int Priority,
         int? MinQuantity,
         int? MaxQuantity,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreatePivotingShelfRequest(

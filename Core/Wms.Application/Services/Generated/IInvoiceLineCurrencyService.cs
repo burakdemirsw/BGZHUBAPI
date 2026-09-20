@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Fatura satırı döviz tutarı (dbo.WmsInvoiceLineCurrencies) CRUD sözleşmesi.</summary>
     public interface IInvoiceLineCurrencyService
     {
-        Task<List<InvoiceLineCurrencyResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<InvoiceLineCurrencyResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<InvoiceLineCurrencyResponse> GetByIdAsync(Guid id);
-        Task<InvoiceLineCurrencyResponse> CreateAsync(CreateInvoiceLineCurrencyRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateInvoiceLineCurrencyRequest request, Guid? userId);
+        Task<InvoiceLineCurrencyResponse> CreateAsync(CreateInvoiceLineCurrencyRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateInvoiceLineCurrencyRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

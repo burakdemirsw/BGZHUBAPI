@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,73 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<InnerHeaderResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<InnerHeaderResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.InnerProcessCode.ToLower().Contains(searchTerm) ||
+                    x.InnerNumber.ToLower().Contains(searchTerm) ||
+                    (x.Description != null && x.Description.ToLower().Contains(searchTerm)) ||
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    x.WarehouseCode.ToLower().Contains(searchTerm) ||
+                    (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
+                    (x.ToOfficeCode != null && x.ToOfficeCode.ToLower().Contains(searchTerm)) ||
+                    (x.ToWarehouseCode != null && x.ToWarehouseCode.ToLower().Contains(searchTerm)) ||
+                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)) ||
+                    (x.ApplicationCode != null && x.ApplicationCode.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "transtypecode" => request.SortDescending ? query.OrderByDescending(x => x.TransTypeCode) : query.OrderBy(x => x.TransTypeCode),
+                "innerprocesscode" => request.SortDescending ? query.OrderByDescending(x => x.InnerProcessCode) : query.OrderBy(x => x.InnerProcessCode),
+                "innernumber" => request.SortDescending ? query.OrderByDescending(x => x.InnerNumber) : query.OrderBy(x => x.InnerNumber),
+                "isreturn" => request.SortDescending ? query.OrderByDescending(x => x.IsReturn) : query.OrderBy(x => x.IsReturn),
+                "status" => request.SortDescending ? query.OrderByDescending(x => x.Status) : query.OrderBy(x => x.Status),
+                "documentdate" => request.SortDescending ? query.OrderByDescending(x => x.DocumentDate) : query.OrderBy(x => x.DocumentDate),
+                "operationdate" => request.SortDescending ? query.OrderByDescending(x => x.OperationDate) : query.OrderBy(x => x.OperationDate),
+                "operationtime" => request.SortDescending ? query.OrderByDescending(x => x.OperationTime) : query.OrderBy(x => x.OperationTime),
+                "description" => request.SortDescending ? query.OrderByDescending(x => x.Description) : query.OrderBy(x => x.Description),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
+                "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
+                "toofficecode" => request.SortDescending ? query.OrderByDescending(x => x.ToOfficeCode) : query.OrderBy(x => x.ToOfficeCode),
+                "towarehousecode" => request.SortDescending ? query.OrderByDescending(x => x.ToWarehouseCode) : query.OrderBy(x => x.ToWarehouseCode),
+                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
+                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "isprinted" => request.SortDescending ? query.OrderByDescending(x => x.IsPrinted) : query.OrderBy(x => x.IsPrinted),
+                "islocked" => request.SortDescending ? query.OrderByDescending(x => x.IsLocked) : query.OrderBy(x => x.IsLocked),
+                "completeddate" => request.SortDescending ? query.OrderByDescending(x => x.CompletedDate) : query.OrderBy(x => x.CompletedDate),
+                "transferapproveddate" => request.SortDescending ? query.OrderByDescending(x => x.TransferApprovedDate) : query.OrderBy(x => x.TransferApprovedDate),
+                "transferapprovedbyuserid" => request.SortDescending ? query.OrderByDescending(x => x.TransferApprovedByUserId) : query.OrderBy(x => x.TransferApprovedByUserId),
+                "applicationcode" => request.SortDescending ? query.OrderByDescending(x => x.ApplicationCode) : query.OrderBy(x => x.ApplicationCode),
+                "applicationid" => request.SortDescending ? query.OrderByDescending(x => x.ApplicationId) : query.OrderBy(x => x.ApplicationId),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<InnerHeaderResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<InnerHeaderResponse> GetByIdAsync(Guid id)
@@ -40,7 +106,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<InnerHeaderResponse> CreateAsync(CreateInnerHeaderRequest request, Guid? userId)
+        public async Task<InnerHeaderResponse> CreateAsync(CreateInnerHeaderRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsInnerHeader
@@ -58,10 +124,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 Description = request.Description,
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
+                StoreCode = request.StoreCode,
                 ToOfficeCode = request.ToOfficeCode,
                 ToWarehouseCode = request.ToWarehouseCode,
-                CurrAccTypeCode = request.CurrAccTypeCode,
-                CurrAccCode = request.CurrAccCode,
+                CustomerTypeCode = request.CustomerTypeCode,
+                CustomerCode = request.CustomerCode,
                 IsPrinted = request.IsPrinted,
                 IsLocked = request.IsLocked,
                 CompletedDate = request.CompletedDate,
@@ -81,7 +148,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateInnerHeaderRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateInnerHeaderRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -98,10 +165,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.Description = request.Description;
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
+            entity.StoreCode = request.StoreCode;
             entity.ToOfficeCode = request.ToOfficeCode;
             entity.ToWarehouseCode = request.ToWarehouseCode;
-            entity.CurrAccTypeCode = request.CurrAccTypeCode;
-            entity.CurrAccCode = request.CurrAccCode;
+            entity.CustomerTypeCode = request.CustomerTypeCode;
+            entity.CustomerCode = request.CustomerCode;
             entity.IsPrinted = request.IsPrinted;
             entity.IsLocked = request.IsLocked;
             entity.CompletedDate = request.CompletedDate;
@@ -141,10 +209,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.Description,
                 entity.OfficeCode,
                 entity.WarehouseCode,
+                entity.StoreCode,
                 entity.ToOfficeCode,
                 entity.ToWarehouseCode,
-                entity.CurrAccTypeCode,
-                entity.CurrAccCode,
+                entity.CustomerTypeCode,
+                entity.CustomerCode,
                 entity.IsPrinted,
                 entity.IsLocked,
                 entity.CompletedDate,

@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,49 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<CustomerAttributeResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<CustomerAttributeResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.CustomerCode.ToLower().Contains(searchTerm) ||
+                    x.AttributeTypeCode.ToLower().Contains(searchTerm) ||
+                    (x.AttributeCode != null && x.AttributeCode.ToLower().Contains(searchTerm)) ||
+                    x.AttributeValue.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
+                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "attributetypecode" => request.SortDescending ? query.OrderByDescending(x => x.AttributeTypeCode) : query.OrderBy(x => x.AttributeTypeCode),
+                "attributecode" => request.SortDescending ? query.OrderByDescending(x => x.AttributeCode) : query.OrderBy(x => x.AttributeCode),
+                "attributevalue" => request.SortDescending ? query.OrderByDescending(x => x.AttributeValue) : query.OrderBy(x => x.AttributeValue),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<CustomerAttributeResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<CustomerAttributeResponse> GetByIdAsync(Guid id)
@@ -40,15 +82,15 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<CustomerAttributeResponse> CreateAsync(CreateCustomerAttributeRequest request, Guid? userId)
+        public async Task<CustomerAttributeResponse> CreateAsync(CreateCustomerAttributeRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsCustomerAttribute
             {
                 Id = Guid.NewGuid(),
                 CompanyId = request.CompanyId,
-                CurrAccTypeCode = request.CurrAccTypeCode,
-                CurrAccCode = request.CurrAccCode,
+                CustomerTypeCode = request.CustomerTypeCode,
+                CustomerCode = request.CustomerCode,
                 AttributeTypeCode = request.AttributeTypeCode,
                 AttributeCode = request.AttributeCode,
                 AttributeValue = request.AttributeValue,
@@ -64,14 +106,14 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateCustomerAttributeRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateCustomerAttributeRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsCustomerAttributeNotFound;
 
-            entity.CurrAccTypeCode = request.CurrAccTypeCode;
-            entity.CurrAccCode = request.CurrAccCode;
+            entity.CustomerTypeCode = request.CustomerTypeCode;
+            entity.CustomerCode = request.CustomerCode;
             entity.AttributeTypeCode = request.AttributeTypeCode;
             entity.AttributeCode = request.AttributeCode;
             entity.AttributeValue = request.AttributeValue;
@@ -96,8 +138,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             new(
                 entity.Id,
                 entity.CompanyId,
-                entity.CurrAccTypeCode,
-                entity.CurrAccCode,
+                entity.CustomerTypeCode,
+                entity.CustomerCode,
                 entity.AttributeTypeCode,
                 entity.AttributeCode,
                 entity.AttributeValue,

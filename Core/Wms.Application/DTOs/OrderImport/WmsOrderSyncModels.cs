@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Wms.Application.DTOs.OrderImport
@@ -85,5 +85,20 @@ namespace Wms.Application.DTOs.OrderImport
 
         /// <summary>Kargo ücreti satırı için KDV oranı (%).</summary>
         public decimal ShippingFeeVatRate { get; set; } = 20m;
+
+        /// <summary>
+        /// Adreste ülke kodu gelmediğinde kullanılacak kod (WmsCountry). Kod tablolarında yoksa
+        /// aktarım sırasında açılır.
+        /// </summary>
+        public string DefaultCountryCode { get; set; } = "TR";
+
+        /// <summary>
+        /// Aktarılan siparişin süreç kodu (WmsProcess). Sipariş numarası da bu kodu taşır:
+        /// <c>1-{ProcessCode}-{sıra}</c>. Pazaryeri/website siparişi perakende sonra teslimdir (RSD).
+        /// </summary>
+        public string DefaultProcessCode { get; set; } = "RSD";
+
+        /// <summary>Aktarılan siparişin türü (WmsOrderType): 1 Alınan sipariş.</summary>
+        public byte DefaultOrderTypeCode { get; set; } = 1;
     }
 }

@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Sevkiyat yöntemi (dbo.WmsShipmentMethod) CRUD sözleşmesi.</summary>
     public interface IShipmentMethodService
     {
-        Task<List<ShipmentMethodResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<ShipmentMethodResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<ShipmentMethodResponse> GetByIdAsync(Guid id);
-        Task<ShipmentMethodResponse> CreateAsync(CreateShipmentMethodRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateShipmentMethodRequest request, Guid? userId);
+        Task<ShipmentMethodResponse> CreateAsync(CreateShipmentMethodRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateShipmentMethodRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

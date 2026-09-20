@@ -12,8 +12,8 @@ namespace Wms.Domain.Entities
     {
         public Guid CompanyId { get; set; }
         public string DeliveryCompanyCode { get; set; } = string.Empty;
-        public byte? CurrAccTypeCode { get; set; }
-        public string? CurrAccCode { get; set; }
+        public byte? CustomerTypeCode { get; set; }
+        public string? CustomerCode { get; set; }
         public bool IsActive { get; set; }
     }
 }

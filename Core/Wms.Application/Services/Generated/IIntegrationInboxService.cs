@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Entegrasyon gelen kutusu kaydı (dbo.WmsIntegrationInbox) CRUD sözleşmesi.</summary>
     public interface IIntegrationInboxService
     {
-        Task<List<IntegrationInboxResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<IntegrationInboxResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<IntegrationInboxResponse> GetByIdAsync(Guid id);
-        Task<IntegrationInboxResponse> CreateAsync(CreateIntegrationInboxRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateIntegrationInboxRequest request, Guid? userId);
+        Task<IntegrationInboxResponse> CreateAsync(CreateIntegrationInboxRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateIntegrationInboxRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

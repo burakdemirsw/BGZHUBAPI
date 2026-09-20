@@ -22,10 +22,11 @@ namespace Wms.Domain.Entities
         public string? Description { get; set; }
         public string OfficeCode { get; set; } = string.Empty;
         public string WarehouseCode { get; set; } = string.Empty;
+        public string? StoreCode { get; set; }
         public string? ToOfficeCode { get; set; }
         public string? ToWarehouseCode { get; set; }
-        public byte? CurrAccTypeCode { get; set; }
-        public string? CurrAccCode { get; set; }
+        public byte? CustomerTypeCode { get; set; }
+        public string? CustomerCode { get; set; }
         public bool IsPrinted { get; set; }
         public bool IsLocked { get; set; }
         public DateTime? CompletedDate { get; set; }

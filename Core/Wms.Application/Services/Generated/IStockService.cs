@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Stok hareketi (dbo.WmsStock) CRUD sözleşmesi.</summary>
     public interface IStockService
     {
-        Task<List<StockResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<StockResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<StockResponse> GetByIdAsync(Guid id);
-        Task<StockResponse> CreateAsync(CreateStockRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateStockRequest request, Guid? userId);
+        Task<StockResponse> CreateAsync(CreateStockRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateStockRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

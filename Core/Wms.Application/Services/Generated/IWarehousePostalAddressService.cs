@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Depo adresi (dbo.WmsWarehousePostalAddresses) CRUD sözleşmesi.</summary>
     public interface IWarehousePostalAddressService
     {
-        Task<List<WarehousePostalAddressResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<WarehousePostalAddressResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<WarehousePostalAddressResponse> GetByIdAsync(Guid id);
-        Task<WarehousePostalAddressResponse> CreateAsync(CreateWarehousePostalAddressRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateWarehousePostalAddressRequest request, Guid? userId);
+        Task<WarehousePostalAddressResponse> CreateAsync(CreateWarehousePostalAddressRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateWarehousePostalAddressRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

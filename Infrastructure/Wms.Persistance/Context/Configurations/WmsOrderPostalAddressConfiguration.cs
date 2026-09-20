@@ -27,12 +27,12 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CityCode).HasMaxLength(10);
             builder.Property(e => e.DistrictCode).HasMaxLength(30);
             builder.Property(e => e.QuarterName).HasMaxLength(200);
-            builder.Property(e => e.CityName).HasMaxLength(100);
-            builder.Property(e => e.DistrictName).HasMaxLength(100);
             builder.Property(e => e.ZipCode).HasMaxLength(20);
-            builder.Property(e => e.TaxOffice).HasMaxLength(100);
+            builder.Property(e => e.TaxOfficeCode).HasMaxLength(20);
             builder.Property(e => e.TaxNumber).HasMaxLength(20);
             builder.Property(e => e.IdentityNum).HasMaxLength(20);
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.OrderHeaderId, e.AddressTypeCode }).IsUnique();
         }
     }

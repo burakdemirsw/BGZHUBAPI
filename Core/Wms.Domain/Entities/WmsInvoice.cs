@@ -28,20 +28,19 @@ namespace Wms.Domain.Entities
         public short? EInvoiceStatusCode { get; set; }
         public string? InvoiceLink { get; set; }
         public bool SendInvoiceByEMail { get; set; }
-        public string? EMailAddress { get; set; }
         public bool SendInvoiceBySMS { get; set; }
-        public string? GSMNo { get; set; }
         public string? Description { get; set; }
         public string? InternalDescription { get; set; }
-        public byte CurrAccTypeCode { get; set; }
-        public string CurrAccCode { get; set; } = string.Empty;
+        public byte CustomerTypeCode { get; set; }
+        public string CustomerCode { get; set; } = string.Empty;
         public Guid? ShippingPostalAddressId { get; set; }
         public Guid? BillingPostalAddressId { get; set; }
         public string? ShipmentMethodCode { get; set; }
         public string? DeliveryCompanyCode { get; set; }
         public string? DeliveryCompanyBarcode { get; set; }
         public string OfficeCode { get; set; } = string.Empty;
-        public string? WarehouseCode { get; set; }
+        public string WarehouseCode { get; set; } = string.Empty;
+        public string? StoreCode { get; set; }
         public string Doc_CurrencyCode { get; set; } = string.Empty;
         public string LocalCurrencyCode { get; set; } = string.Empty;
         public decimal ExchangeRate { get; set; }

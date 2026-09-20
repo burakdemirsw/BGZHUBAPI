@@ -27,12 +27,15 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.Description).HasMaxLength(500);
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.WarehouseCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.StoreCode).HasMaxLength(30);
             builder.Property(e => e.ToOfficeCode).HasMaxLength(30);
             builder.Property(e => e.ToWarehouseCode).HasMaxLength(30);
-            builder.Property(e => e.CurrAccCode).HasMaxLength(30);
+            builder.Property(e => e.CustomerCode).HasMaxLength(30);
             builder.Property(e => e.IsPrinted).IsRequired();
             builder.Property(e => e.IsLocked).IsRequired();
             builder.Property(e => e.ApplicationCode).HasMaxLength(10);
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.InnerNumber }).IsUnique();
         }
     }

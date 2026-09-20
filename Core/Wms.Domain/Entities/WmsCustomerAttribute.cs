@@ -11,8 +11,8 @@ namespace Wms.Domain.Entities
     public class WmsCustomerAttribute : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }
-        public byte CurrAccTypeCode { get; set; }
-        public string CurrAccCode { get; set; } = string.Empty;
+        public byte CustomerTypeCode { get; set; }
+        public string CustomerCode { get; set; } = string.Empty;
         public string AttributeTypeCode { get; set; } = string.Empty;
         public string? AttributeCode { get; set; }
         public string AttributeValue { get; set; } = string.Empty;

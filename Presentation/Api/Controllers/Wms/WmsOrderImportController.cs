@@ -1,4 +1,6 @@
-using Api.Common.Models;
+﻿using Api.Common.Models;
+using Application.DTOs.Common;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.OrderImport;
 using Wms.Application.Services;
@@ -9,6 +11,7 @@ namespace Api.Controllers.Wms;
 /// Pazaryeri / website siparişlerini WMS'e aktarma uçları. Aktarım müşteri kartını, iletişim ve adreslerini,
 /// ürün / renk / beden / barkodu, sipariş başlığını, satırlarını, tutarlarını ve kargo bilgisini ilgili tablolara açar.
 /// </summary>
+[AllowAnonymous]
 [Route("api/wms/order-import")]
 public class WmsOrderImportController : WmsControllerBase
 {
@@ -53,13 +56,13 @@ public class WmsOrderImportController : WmsControllerBase
     }
 
     /// <summary>
-    /// Şirketin mağaza bazlı senkron durumlarını (kaldığı yer, son çalışma, hata) getirir.
+    /// Şirketin mağaza bazlı senkron durumlarını (kaldığı yer, son çalışma, hata) sayfalayarak getirir.
     /// </summary>
-    [HttpGet("sync-states/{companyId:guid}")]
-    public async Task<ActionResult<ApiResponse<List<WmsSyncStateResponse>>>> GetSyncStatesAsync(Guid companyId)
+    [HttpPost("sync-states/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<WmsSyncStateResponse>>>> GetSyncStatesPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _syncService.GetSyncStatesAsync(companyId);
-        return Ok(ApiResponse<List<WmsSyncStateResponse>>.Success(data, data.Count));
+        var data = await _syncService.GetSyncStatesPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<WmsSyncStateResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>

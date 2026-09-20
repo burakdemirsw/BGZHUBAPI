@@ -23,9 +23,9 @@ namespace Wms.Application.DTOs.Generated
         decimal? Price,
         int Quantity,
         int PrintedQuantity,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateLabelLineRequest(

@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,70 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<CustomerResponse>> GetByCompanyIdAsync(Guid companyId)
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<CustomerResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetWhere(x => x.CompanyId == companyId, tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.CustomerCode.ToLower().Contains(searchTerm) ||
+                    x.OfficeCode.ToLower().Contains(searchTerm) ||
+                    (x.FirstName != null && x.FirstName.ToLower().Contains(searchTerm)) ||
+                    (x.LastName != null && x.LastName.ToLower().Contains(searchTerm)) ||
+                    (x.FirstLastName != null && x.FirstLastName.ToLower().Contains(searchTerm)) ||
+                    (x.TaxOfficeCode != null && x.TaxOfficeCode.ToLower().Contains(searchTerm)) ||
+                    (x.TaxNumber != null && x.TaxNumber.ToLower().Contains(searchTerm)) ||
+                    (x.IdentityNum != null && x.IdentityNum.ToLower().Contains(searchTerm)) ||
+                    x.DataLanguageCode.ToLower().Contains(searchTerm) ||
+                    x.CurrencyCode.ToLower().Contains(searchTerm) ||
+                    x.SourceProvider.ToLower().Contains(searchTerm) ||
+                    (x.ExternalCustomerId != null && x.ExternalCustomerId.ToLower().Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
+                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
+                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
+                "firstname" => request.SortDescending ? query.OrderByDescending(x => x.FirstName) : query.OrderBy(x => x.FirstName),
+                "lastname" => request.SortDescending ? query.OrderByDescending(x => x.LastName) : query.OrderBy(x => x.LastName),
+                "firstlastname" => request.SortDescending ? query.OrderByDescending(x => x.FirstLastName) : query.OrderBy(x => x.FirstLastName),
+                "isindividualacc" => request.SortDescending ? query.OrderByDescending(x => x.IsIndividualAcc) : query.OrderBy(x => x.IsIndividualAcc),
+                "taxofficecode" => request.SortDescending ? query.OrderByDescending(x => x.TaxOfficeCode) : query.OrderBy(x => x.TaxOfficeCode),
+                "taxnumber" => request.SortDescending ? query.OrderByDescending(x => x.TaxNumber) : query.OrderBy(x => x.TaxNumber),
+                "identitynum" => request.SortDescending ? query.OrderByDescending(x => x.IdentityNum) : query.OrderBy(x => x.IdentityNum),
+                "issubjecttoeinvoice" => request.SortDescending ? query.OrderByDescending(x => x.IsSubjectToEInvoice) : query.OrderBy(x => x.IsSubjectToEInvoice),
+                "datalanguagecode" => request.SortDescending ? query.OrderByDescending(x => x.DataLanguageCode) : query.OrderBy(x => x.DataLanguageCode),
+                "currencycode" => request.SortDescending ? query.OrderByDescending(x => x.CurrencyCode) : query.OrderBy(x => x.CurrencyCode),
+                "issendadvertsms" => request.SortDescending ? query.OrderByDescending(x => x.IsSendAdvertSMS) : query.OrderBy(x => x.IsSendAdvertSMS),
+                "issendadvertmail" => request.SortDescending ? query.OrderByDescending(x => x.IsSendAdvertMail) : query.OrderBy(x => x.IsSendAdvertMail),
+                "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
+                "externalcustomerid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalCustomerId) : query.OrderBy(x => x.ExternalCustomerId),
+                "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<CustomerResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<CustomerResponse> GetByIdAsync(Guid id)
@@ -40,20 +103,20 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<CustomerResponse> CreateAsync(CreateCustomerRequest request, Guid? userId)
+        public async Task<CustomerResponse> CreateAsync(CreateCustomerRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsCustomer
             {
                 Id = Guid.NewGuid(),
                 CompanyId = request.CompanyId,
-                CurrAccTypeCode = request.CurrAccTypeCode,
-                CurrAccCode = request.CurrAccCode,
+                CustomerTypeCode = request.CustomerTypeCode,
+                CustomerCode = request.CustomerCode,
                 OfficeCode = request.OfficeCode,
                 FirstName = request.FirstName,
                 LastName = request.LastName,
                 IsIndividualAcc = request.IsIndividualAcc,
-                TaxOffice = request.TaxOffice,
+                TaxOfficeCode = request.TaxOfficeCode,
                 TaxNumber = request.TaxNumber,
                 IdentityNum = request.IdentityNum,
                 IsSubjectToEInvoice = request.IsSubjectToEInvoice,
@@ -76,19 +139,19 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateCustomerRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateCustomerRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsCustomerNotFound;
 
-            entity.CurrAccTypeCode = request.CurrAccTypeCode;
-            entity.CurrAccCode = request.CurrAccCode;
+            entity.CustomerTypeCode = request.CustomerTypeCode;
+            entity.CustomerCode = request.CustomerCode;
             entity.OfficeCode = request.OfficeCode;
             entity.FirstName = request.FirstName;
             entity.LastName = request.LastName;
             entity.IsIndividualAcc = request.IsIndividualAcc;
-            entity.TaxOffice = request.TaxOffice;
+            entity.TaxOfficeCode = request.TaxOfficeCode;
             entity.TaxNumber = request.TaxNumber;
             entity.IdentityNum = request.IdentityNum;
             entity.IsSubjectToEInvoice = request.IsSubjectToEInvoice;
@@ -120,14 +183,14 @@ namespace Wms.Persistance.Concretes.Services.Generated
             new(
                 entity.Id,
                 entity.CompanyId,
-                entity.CurrAccTypeCode,
-                entity.CurrAccCode,
+                entity.CustomerTypeCode,
+                entity.CustomerCode,
                 entity.OfficeCode,
                 entity.FirstName,
                 entity.LastName,
                 entity.FirstLastName,
                 entity.IsIndividualAcc,
-                entity.TaxOffice,
+                entity.TaxOfficeCode,
                 entity.TaxNumber,
                 entity.IdentityNum,
                 entity.IsSubjectToEInvoice,

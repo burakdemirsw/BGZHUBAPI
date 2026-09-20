@@ -11,6 +11,8 @@ namespace Wms.Domain.Entities
     public class WmsPaymentMethod : WmsBaseEntity
     {
         public string PaymentMethodCode { get; set; } = string.Empty;
+        public string? MatchKeywords { get; set; }
+        public bool IsCashOnDelivery { get; set; }
         public bool IsActive { get; set; }
     }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs.Company;
@@ -8,6 +8,11 @@ namespace Extension.Application.Services
 {
     public interface ICompanyExtensionService
     {
+        Task<List<ExtensionCategoryResponse>> GetCategoriesAsync();
+        Task<ExtensionCategoryResponse> CreateCategoryAsync(CreateExtensionCategoryRequest request);
+        Task UpdateCategoryAsync(Guid id, UpdateExtensionCategoryRequest request);
+        Task DeleteCategoryAsync(Guid id);
+
         Task<List<ExtensionDefinitionResponse>> GetDefinitionsAsync();
         Task<ExtensionDefinitionResponse> CreateDefinitionAsync(CreateExtensionDefinitionRequest request);
         Task UpdateDefinitionAsync(Guid id, UpdateExtensionDefinitionRequest request);

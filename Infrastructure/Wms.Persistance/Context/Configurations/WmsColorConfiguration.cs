@@ -16,9 +16,10 @@ namespace Wms.Persistance.Context.Configurations
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.ColorCode).HasMaxLength(30).IsRequired();
-            builder.Property(e => e.ColorHex).HasMaxLength(7);
             builder.Property(e => e.SortOrder).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.ColorCode }).IsUnique();
         }
     }

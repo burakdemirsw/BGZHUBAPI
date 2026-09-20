@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Sipariş durumu eşlemesi (dbo.WmsOrderStatusMappings) CRUD sözleşmesi.</summary>
     public interface IOrderStatusMappingService
     {
-        Task<List<OrderStatusMappingResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<OrderStatusMappingResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<OrderStatusMappingResponse> GetByIdAsync(Guid id);
-        Task<OrderStatusMappingResponse> CreateAsync(CreateOrderStatusMappingRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateOrderStatusMappingRequest request, Guid? userId);
+        Task<OrderStatusMappingResponse> CreateAsync(CreateOrderStatusMappingRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateOrderStatusMappingRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

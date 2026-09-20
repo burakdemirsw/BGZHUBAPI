@@ -15,24 +15,24 @@ namespace Wms.Persistance.Context.Configurations
             builder.ToTable("WmsClaims", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CompanyId).IsRequired();
-            builder.Property(e => e.OfficeCode).HasMaxLength(30);
-            builder.Property(e => e.WarehouseCode).HasMaxLength(30);
-            builder.Property(e => e.CurrAccCode).HasMaxLength(30);
+            builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.WarehouseCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.CustomerCode).HasMaxLength(30);
             builder.Property(e => e.SourceProvider).HasMaxLength(50).IsRequired();
             builder.Property(e => e.ExternalClaimId).HasMaxLength(100).IsRequired();
-            builder.Property(e => e.OrderNumber).HasMaxLength(100);
+            builder.Property(e => e.SourceOrderKey).HasMaxLength(100);
             builder.Property(e => e.SyncSource).IsRequired();
             builder.Property(e => e.ClaimDate).IsRequired();
-            builder.Property(e => e.SourceStatus).HasMaxLength(100);
-            builder.Property(e => e.Status).IsRequired();
-            builder.Property(e => e.CustomerFullName).HasMaxLength(250);
-            builder.Property(e => e.CargoProviderName).HasMaxLength(100);
+            builder.Property(e => e.StatusCode).IsRequired();
+            builder.Property(e => e.PayloadHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
             builder.Property(e => e.DeliveryCompanyCode).HasMaxLength(10);
             builder.Property(e => e.CargoTrackingNumber).HasMaxLength(100);
             builder.Property(e => e.CargoTrackingLink).HasMaxLength(1000);
             builder.Property(e => e.CargoSenderNumber).HasMaxLength(100);
             builder.Property(e => e.Note).HasMaxLength(2000);
             builder.Property(e => e.LastSyncedDate).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.SourceProvider, e.ExternalClaimId }).IsUnique();
         }
     }

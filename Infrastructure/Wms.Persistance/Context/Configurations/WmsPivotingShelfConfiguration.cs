@@ -22,6 +22,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ColorCode).HasMaxLength(30);
             builder.Property(e => e.ItemDim1Code).HasMaxLength(30);
             builder.Property(e => e.Priority).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

@@ -14,9 +14,9 @@ namespace Wms.Application.DTOs.Generated
         string AttributeCode,
         string LangCode,
         string AttributeDescription,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateItemAttributeDescRequest(

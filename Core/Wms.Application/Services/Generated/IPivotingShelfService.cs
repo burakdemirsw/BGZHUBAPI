@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Devreden raf (dbo.WmsPivotingShelves) CRUD sözleşmesi.</summary>
     public interface IPivotingShelfService
     {
-        Task<List<PivotingShelfResponse>> GetByCompanyIdAsync(Guid companyId);
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<PivotingShelfResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<PivotingShelfResponse> GetByIdAsync(Guid id);
-        Task<PivotingShelfResponse> CreateAsync(CreatePivotingShelfRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdatePivotingShelfRequest request, Guid? userId);
+        Task<PivotingShelfResponse> CreateAsync(CreatePivotingShelfRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdatePivotingShelfRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Toplama emri tipi (dbo.WmsPickingTypes) CRUD sözleşmesi.</summary>
     public interface IPickingTypeService
     {
-        Task<List<PickingTypeResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<PickingTypeResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<PickingTypeResponse> GetByIdAsync(Guid id);
-        Task<PickingTypeResponse> CreateAsync(CreatePickingTypeRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdatePickingTypeRequest request, Guid? userId);
+        Task<PickingTypeResponse> CreateAsync(CreatePickingTypeRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdatePickingTypeRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

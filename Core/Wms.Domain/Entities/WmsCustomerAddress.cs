@@ -11,8 +11,8 @@ namespace Wms.Domain.Entities
     public class WmsCustomerAddress : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }
-        public byte CurrAccTypeCode { get; set; }
-        public string CurrAccCode { get; set; } = string.Empty;
+        public byte CustomerTypeCode { get; set; }
+        public string CustomerCode { get; set; } = string.Empty;
         public byte AddressTypeCode { get; set; }
         public string? ExternalAddressId { get; set; }
         public string Address { get; set; } = string.Empty;
@@ -21,10 +21,8 @@ namespace Wms.Domain.Entities
         public string? CityCode { get; set; }
         public string? DistrictCode { get; set; }
         public string? QuarterName { get; set; }
-        public string? CityName { get; set; }
-        public string? DistrictName { get; set; }
         public string? ZipCode { get; set; }
-        public string? TaxOffice { get; set; }
+        public string? TaxOfficeCode { get; set; }
         public string? TaxNumber { get; set; }
         public string? RecipientFirstName { get; set; }
         public string? RecipientLastName { get; set; }

@@ -27,9 +27,9 @@ namespace Wms.Application.DTOs.Generated
         decimal Price,
         Guid? OrderLineId,
         Guid? PickingLineId,
-        Guid? CreatedUserId,
+        Guid CreatedUserId,
         DateTime CreatedDate,
-        Guid? LastUpdatedUserId,
+        Guid LastUpdatedUserId,
         DateTime UpdatedDate);
 
     public record CreateInvoiceLineRequest(

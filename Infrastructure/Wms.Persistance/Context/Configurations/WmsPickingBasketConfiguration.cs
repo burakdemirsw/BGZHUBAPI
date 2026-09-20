@@ -22,6 +22,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.BasketBarcode).HasMaxLength(100).IsRequired();
             builder.Property(e => e.Status).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.BasketCode }).IsUnique();
             builder.HasIndex(e => new { e.CompanyId, e.BasketBarcode }).IsUnique();
         }

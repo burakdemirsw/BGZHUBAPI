@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.OrderImport;
 
 namespace Wms.Application.Services
@@ -21,7 +22,8 @@ namespace Wms.Application.Services
         /// <summary>Tek siparişi sağlayıcıdan numarasıyla çekip aktarır.</summary>
         Task<List<WmsOrderImportResult>> ImportByOrderNumberAsync(WmsImportOrderByNumberRequest request, Guid? userId, CancellationToken cancellationToken = default);
 
-        Task<List<WmsSyncStateResponse>> GetSyncStatesAsync(Guid companyId);
+        /// <summary>Şirketin mağaza bazlı senkron durumlarını sayfalayarak getirir.</summary>
+        Task<PagedResult<WmsSyncStateResponse>> GetSyncStatesPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
 
         Task SetSyncEnabledAsync(Guid companyId, Guid companyExtensionId, UpdateWmsSyncStateRequest request, Guid? userId);
     }

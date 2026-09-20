@@ -4,7 +4,9 @@
 // </auto-generated>
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
@@ -12,10 +14,11 @@ namespace Wms.Application.Services.Generated
     /// <summary>Müşteri iletişim tipi (dbo.WmsCustomerCommunicationTypes) CRUD sözleşmesi.</summary>
     public interface ICustomerCommunicationTypeService
     {
-        Task<List<CustomerCommunicationTypeResponse>> GetAllAsync();
+        /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
+        Task<PagedResult<CustomerCommunicationTypeResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<CustomerCommunicationTypeResponse> GetByIdAsync(Guid id);
-        Task<CustomerCommunicationTypeResponse> CreateAsync(CreateCustomerCommunicationTypeRequest request, Guid? userId);
-        Task UpdateAsync(Guid id, UpdateCustomerCommunicationTypeRequest request, Guid? userId);
+        Task<CustomerCommunicationTypeResponse> CreateAsync(CreateCustomerCommunicationTypeRequest request, Guid userId);
+        Task UpdateAsync(Guid id, UpdateCustomerCommunicationTypeRequest request, Guid userId);
         Task DeleteAsync(Guid id);
     }
 }

@@ -17,6 +17,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.DistrictCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.CityCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => e.DistrictCode).IsUnique();
         }
     }

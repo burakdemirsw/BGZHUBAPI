@@ -16,8 +16,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.HasKey(e => e.Id);
             builder.Property(e => e.Id).HasColumnName("PostalAddressId");
             builder.Property(e => e.CompanyId).IsRequired();
-            builder.Property(e => e.CurrAccTypeCode).IsRequired();
-            builder.Property(e => e.CurrAccCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.CustomerTypeCode).IsRequired();
+            builder.Property(e => e.CustomerCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.AddressTypeCode).IsRequired();
             builder.Property(e => e.ExternalAddressId).HasMaxLength(100);
             builder.Property(e => e.Address).HasMaxLength(1000).IsRequired();
@@ -26,16 +26,16 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CityCode).HasMaxLength(10);
             builder.Property(e => e.DistrictCode).HasMaxLength(30);
             builder.Property(e => e.QuarterName).HasMaxLength(200);
-            builder.Property(e => e.CityName).HasMaxLength(100);
-            builder.Property(e => e.DistrictName).HasMaxLength(100);
             builder.Property(e => e.ZipCode).HasMaxLength(20);
-            builder.Property(e => e.TaxOffice).HasMaxLength(100);
+            builder.Property(e => e.TaxOfficeCode).HasMaxLength(20);
             builder.Property(e => e.TaxNumber).HasMaxLength(20);
             builder.Property(e => e.RecipientFirstName).HasMaxLength(60);
             builder.Property(e => e.RecipientLastName).HasMaxLength(60);
             builder.Property(e => e.RecipientCompanyName).HasMaxLength(250);
             builder.Property(e => e.RecipientPhone).HasMaxLength(50);
             builder.Property(e => e.AddressHash).HasMaxLength(64).IsFixedLength().IsUnicode(false).IsRequired();
+            builder.Property(e => e.CreatedUserId).IsRequired();
+            builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }
     }
 }

@@ -12,7 +12,6 @@ namespace Wms.Domain.Entities
     {
         public Guid OrderHeaderId { get; set; }
         public Guid CompanyId { get; set; }
-        public string? CargoProviderName { get; set; }
         public string? DeliveryCompanyCode { get; set; }
         public string? CargoTrackingNumber { get; set; }
         public string? CargoTrackingLink { get; set; }

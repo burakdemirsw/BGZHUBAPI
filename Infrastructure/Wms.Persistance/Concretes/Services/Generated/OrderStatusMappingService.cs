@@ -5,8 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Common;
 using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
 using Wms.Application.Services.Generated;
@@ -25,10 +28,45 @@ namespace Wms.Persistance.Concretes.Services.Generated
             _repository = repository;
         }
 
-        public async Task<List<OrderStatusMappingResponse>> GetAllAsync()
+        /// <summary>
+        /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
+        /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
+        /// </summary>
+        public async Task<PagedResult<OrderStatusMappingResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default)
         {
-            var entities = await _repository.GetAll(tracking: false).ToListAsync();
-            return entities.Select(MapToResponse).ToList();
+            var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
+            var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
+
+            var query = _repository.GetAll(tracking: false);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                query = query.Where(x =>
+                    x.SourceProvider.ToLower().Contains(searchTerm) ||
+                    x.SourceStatus.ToLower().Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            query = request.SortBy?.ToLowerInvariant() switch
+            {
+                "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
+                "sourcestatus" => request.SortDescending ? query.OrderByDescending(x => x.SourceStatus) : query.OrderBy(x => x.SourceStatus),
+                "statuscode" => request.SortDescending ? query.OrderByDescending(x => x.StatusCode) : query.OrderBy(x => x.StatusCode),
+                "isautocreated" => request.SortDescending ? query.OrderByDescending(x => x.IsAutoCreated) : query.OrderBy(x => x.IsAutoCreated),
+                "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
+                "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
+                _ => query.OrderByDescending(x => x.CreatedDate)
+            };
+
+            var entities = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return PagedResult<OrderStatusMappingResponse>.Create(
+                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<OrderStatusMappingResponse> GetByIdAsync(Guid id)
@@ -40,7 +78,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task<OrderStatusMappingResponse> CreateAsync(CreateOrderStatusMappingRequest request, Guid? userId)
+        public async Task<OrderStatusMappingResponse> CreateAsync(CreateOrderStatusMappingRequest request, Guid userId)
         {
             var now = DateTime.UtcNow;
             var entity = new WmsOrderStatusMapping
@@ -48,8 +86,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 Id = Guid.NewGuid(),
                 SourceProvider = request.SourceProvider,
                 SourceStatus = request.SourceStatus,
-                Status = request.Status,
-                IsPickable = request.IsPickable,
+                StatusCode = request.StatusCode,
+                IsAutoCreated = request.IsAutoCreated,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -62,7 +100,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             return MapToResponse(entity);
         }
 
-        public async Task UpdateAsync(Guid id, UpdateOrderStatusMappingRequest request, Guid? userId)
+        public async Task UpdateAsync(Guid id, UpdateOrderStatusMappingRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
@@ -70,8 +108,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
 
             entity.SourceProvider = request.SourceProvider;
             entity.SourceStatus = request.SourceStatus;
-            entity.Status = request.Status;
-            entity.IsPickable = request.IsPickable;
+            entity.StatusCode = request.StatusCode;
+            entity.IsAutoCreated = request.IsAutoCreated;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -94,8 +132,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.Id,
                 entity.SourceProvider,
                 entity.SourceStatus,
-                entity.Status,
-                entity.IsPickable,
+                entity.StatusCode,
+                entity.IsAutoCreated,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

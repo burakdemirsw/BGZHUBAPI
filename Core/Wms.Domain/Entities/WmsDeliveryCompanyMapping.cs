@@ -14,5 +14,6 @@ namespace Wms.Domain.Entities
         public string SourceProvider { get; set; } = string.Empty;
         public string SourceCargoProviderName { get; set; } = string.Empty;
         public string DeliveryCompanyCode { get; set; } = string.Empty;
+        public bool IsAutoCreated { get; set; }
     }
 }
