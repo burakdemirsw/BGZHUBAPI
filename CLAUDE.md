@@ -605,6 +605,16 @@ Yeni entity/CRUD eklerken **tam sıra**:
   HTTP `api/wms/settings` (listeleme `POST paged`, kategori bazında sayfalanır). Sipariş aktarımının tipli ve FK'lı ayarları burada değil `WmsOrderImportSettings`'tedir.
 - **Kurulum sırası** (önkoşul: dbo.Users, dbo.Companies ve dbo.ExtensionDefinitions dolu olmalı): `ResetWmsDatabase.sql` → `CreateWmsDatabase.sql` → `SeedWmsGeography.sql` → `SeedWmsTaxOffices.sql` (hepsi NebimAI'de, `sqlcmd -f 65001`). Seed'ler dbo.Users boşsa durur. `validate-schema.sh` scripti şemayı LocalDB'de iki kez kurarak doğrular (idempotency + FK). Raporlama görünümleri ayrıca kurulur: `CreateWmsViews.sql` (`WmsAllOrders` satır bazlı — Nebim `AllOrders` karşılığı, `WmsAllOrderHeaders` sipariş başına tek satır, `WmsAllCustomers`; açıklamalar `TR` dilinden okunur). Kurulu veritabanını güncellemek için `Migrations/Wms/AddWmsSettingsAndOperationLogs.sql` (aktarım ayarları + eşleme otomatik açma kolonları + işlem günlüğü + WMS ayar tabloları) çalıştırılır.
 - **Üreteç**: Şema değişince `generate-entities.py` → `generate-api.py` sırasıyla çalıştırılır (entity + EF konfigürasyonu, DTO + repository/servis/controller). `export-nebim-taxoffices.py` Nebim `cdTaxOffice`/`cdTaxOfficeDesc`'ten `SeedWmsTaxOffices.sql` üretir. Üretilen CRUD servislerinde kullanıcı zorunludur (`CreateAsync/UpdateAsync(..., Guid userId)`), controller'lar `WmsControllerBase.RequiredUserId` kullanır.
+- **Ekran (liste + detay) uçları**: sipariş, müşteri ve ürün ekranları üretilmiş CRUD'dan ayrı, salt okunur
+  sorgu servislerinden beslenir: `IWmsOrderQueryService`, `IWmsCustomerQueryService`, `IWmsItemQueryService`
+  (sözleşme `Wms.Application/Services/`, DTO `Wms.Application/DTOs/{Order,Customer,Item}/`, implementasyon
+  `Wms.Persistance/Concretes/Services/Queries/`). HTTP: `POST api/wms/{orders|customers|items}/list` (filtreli sayfalama)
+  ve `GET api/wms/{orders|customers|items}/{id}/details` (tek istekte tüm bölümler); controller'lar `Wms{Order,Customer,Item}ViewsController`,
+  aynı rota ön ekindeki üretilmiş CRUD uçlarıyla (`paged`, `{id}`, `update`, `delete`) çakışmaz. Bir kayıt ≈15 tabloya
+  yayıldığı için bu servisler de `WmsDbContext`'i doğrudan (AsNoTracking) kullanır. Önce sayfa kesilir, özet alanlar
+  (tutar, kargo, ödeme, stok) SQL alt sorgusuyla yalnızca sayfadaki kayıtlar için hesaplanır; kod açıklamaları (TR)
+  `WmsDescriptionLookups` ile geçen kodlar için toplu okunur. Müşteri/ürün detayındaki son siparişler sipariş listesiyle
+  aynı şekli taşır (`IWmsOrderQueryService.GetListAsync`, müşteri / `ItemCode` filtresi).
 - **Listeleme = sayfalama (WMS'te istisnasız)**: `Presentation/Api/Controllers/Wms/` altındaki hiçbir uç liste tamamını
   dönmez. Tüm listelemeler `POST api/wms/{rota}/paged` + gövdede `PaginationRequest` (şirketsiz kod tablolarında
   `AdminPaginationRequest`) alır ve `PagedResult<T>` döner; `GET by-company/{companyId}` ve filtresiz `GET` uçları yoktur.

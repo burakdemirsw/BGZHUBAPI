@@ -8,6 +8,7 @@ using Wms.Application.Services;
 using Wms.Persistance.Concretes.Repositories;
 using Wms.Persistance.Concretes.Services;
 using Wms.Persistance.Concretes.Services.OrderImport;
+using Wms.Persistance.Concretes.Services.Queries;
 using Wms.Persistance.Concretes.Services.OrderImport.Adapters;
 using Wms.Persistance.Context;
 
@@ -53,6 +54,11 @@ namespace Wms.Persistance
 
             // WMS ayarları: kategori → tanım → şirket değeri.
             services.AddScoped<IWmsSettingService, WmsSettingService>();
+
+            // Sipariş / müşteri / ürün ekranlarının liste + detay okuma servisleri (salt okunur, WmsDbContext).
+            services.AddScoped<IWmsOrderQueryService, WmsOrderQueryService>();
+            services.AddScoped<IWmsCustomerQueryService, WmsCustomerQueryService>();
+            services.AddScoped<IWmsItemQueryService, WmsItemQueryService>();
 
             // Sipariş aktarımı: pazaryeri/website → WMS. Adaptörler yalnızca Extension.Application sözleşmelerini kullanır.
             services.Configure<WmsOrderSyncOptions>(configuration.GetSection(WmsOrderSyncOptions.SectionName));
