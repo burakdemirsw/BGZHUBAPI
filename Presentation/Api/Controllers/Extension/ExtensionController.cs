@@ -1892,7 +1892,7 @@ public class ExtensionController : ControllerBase
     /// n11faturam faturasının görüntüleme linkini üretip siparişe kaydeder.
     /// </summary>
     [HttpPost("n11/orders/n11faturam-invoice-link")]
-    public async Task<ActionResult<ApiResponse<N11InvoiceLinkResponse>>> SaveN11N11FaturamInvoiceLinkAsync(
+    public async Task<ActionResult<ApiResponse<N11InvoiceLinkResponse>>> SaveN11FaturamInvoiceLinkAsync(
         [FromBody] ExtensionRequest<N11FaturamInvoiceLinkRequest> request,
         CancellationToken cancellationToken)
     {
