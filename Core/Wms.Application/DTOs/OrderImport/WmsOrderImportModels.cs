@@ -108,6 +108,8 @@ namespace Wms.Application.DTOs.OrderImport
         public string? ColorName { get; init; }
         public string? ColorCode { get; init; }
         public string? SizeName { get; init; }
+
+        /// <summary>Katalogda satırı kapsayan görsel yoksa WmsItemImages'a (renk seviyesinde) yazılır; satırda saklanmaz.</summary>
         public string? ImageUrl { get; init; }
         public string? Description { get; init; }
         public int CancelledQuantity { get; init; }

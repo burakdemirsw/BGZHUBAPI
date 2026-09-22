@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.BackgroundJobs;
 using Application.DTOs.Common;
+using Application.Services.BackgroundJobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Wms.Application.DTOs.Common;
@@ -20,8 +22,9 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
     /// <summary>
     /// Şirket + extension bazlı sipariş aktarım ayarları. Belge kodları (süreç, tür, ofis/depo, para birimi),
     /// müşteri tipi ve müşteri eşleştirme kuralları tablodan çözülür; tabloda satır yoksa veya alan boşsa
-    /// appsettings → "WmsOrderSync" değerleri kullanılır. Sevkiyat yöntemi, KDV, kod tablosu otomatik açma,
-    /// aktarım filtreleri ve senkron penceresi şu an tablo bazında tutulmaz, appsettings/sabit varsayılandan gelir.
+    /// appsettings → "WmsOrderSync" değerleri kullanılır. Sevkiyat yöntemi, KDV, kod tablosu otomatik açma
+    /// ve aktarım filtreleri tablo bazında tutulmaz; senkron penceresi (InitialLookbackDays, OverlapMinutes, MaxOrdersPerRun,
+    /// IntervalMinutes) dbo.BackgroundJobSettings'ten (WMS_ORDER_SYNC), yoksa appsettings/sabit varsayılandan gelir.
     ///
     /// Entity CRUD'u repository üzerinden yapılır; kod tablosu doğrulamaları (süreç, tür, ofis, depo, döviz…)
     /// tek tek repository enjekte etmemek için doğrudan <see cref="WmsDbContext"/> üzerinden okunur —
@@ -42,21 +45,28 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
 
         private readonly IWmsOrderImportSettingRepository _settingRepository;
         private readonly WmsDbContext _context;
-        private readonly WmsOrderSyncOptions _options;
+        private readonly IBackgroundJobService _backgroundJobService;
+        private readonly WmsOrderSyncOptions _defaultOptions;
+
+        // appsettings + dbo.BackgroundJobSettings (WMS_ORDER_SYNC) birleşimi; scope boyunca bir kez çözülür.
+        private WmsOrderSyncOptions? _options;
 
         public WmsOrderImportSettingService(
             IWmsOrderImportSettingRepository settingRepository,
             WmsDbContext context,
+            IBackgroundJobService backgroundJobService,
             IOptions<WmsOrderSyncOptions> options)
         {
             _settingRepository = settingRepository;
             _context = context;
-            _options = options.Value;
+            _backgroundJobService = backgroundJobService;
+            _defaultOptions = options.Value;
         }
 
         /// <inheritdoc />
         public async Task<WmsResolvedOrderImportSettings> ResolveAsync(Guid companyId, string? extensionCode, CancellationToken cancellationToken = default)
         {
+            var options = _options ??= await _backgroundJobService.BindSettingsAsync(BackgroundJobCodes.WmsOrderSync, _defaultOptions, cancellationToken);
             var rows = await _settingRepository
                 .GetWhere(x => x.CompanyId == companyId && x.IsActive, tracking: false)
                 .ToListAsync(cancellationToken);
@@ -85,8 +95,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             return new WmsResolvedOrderImportSettings(
                 CompanyId: companyId,
                 ExtensionCode: extensionRow?.ExtensionCode ?? extensionCode,
-                ProcessCode: (PickText(x => x.ProcessCode) ?? _options.DefaultProcessCode).ToUpperInvariant(),
-                OrderTypeCode: Pick(x => x.OrderTypeCode, _options.DefaultOrderTypeCode),
+                ProcessCode: (PickText(x => x.ProcessCode) ?? options.DefaultProcessCode).ToUpperInvariant(),
+                OrderTypeCode: Pick(x => x.OrderTypeCode, options.DefaultOrderTypeCode),
                 OfficeCode: PickText(x => x.OfficeCode),
                 WarehouseCode: PickText(x => x.WarehouseCode),
                 CustomerTypeCode: Pick(x => x.CustomerTypeCode, (byte)WmsCustomerTypeCode.RetailCustomer),
@@ -99,11 +109,11 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 ShipmentMethodCode: WmsDefaults.ShipmentMethodCargo,
                 IsMatchCustomerByPhone: DefaultIsMatchCustomer,
                 IsUpdateCustomerFromSource: DefaultIsUpdateCustomerFromSource,
-                DefaultVatRate: _options.DefaultVatRate,
-                ShippingFeeVatRate: _options.ShippingFeeVatRate,
+                DefaultVatRate: options.DefaultVatRate,
+                ShippingFeeVatRate: options.ShippingFeeVatRate,
                 IsShippingFeeAsLine: DefaultIsShippingFeeAsLine,
                 ShippingFeeItemCode: WmsDefaults.ShippingFeeItemCode,
-                DefaultCountryCode: _options.DefaultCountryCode.ToUpperInvariant(),
+                DefaultCountryCode: options.DefaultCountryCode.ToUpperInvariant(),
                 IsCreateMissingGeography: DefaultIsCreateMissing,
                 IsCreateMissingItem: DefaultIsCreateMissing,
                 IsCreateMissingMapping: DefaultIsCreateMissing,
@@ -111,10 +121,10 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 IsUpdateExistingOrders: DefaultIsUpdateExistingOrders,
                 IsSkipCancelledOrders: DefaultIsSkipCancelledOrders,
                 MinOrderDate: null,
-                InitialLookbackDays: _options.InitialLookbackDays,
-                OverlapMinutes: _options.OverlapMinutes,
-                MaxOrdersPerRun: _options.MaxOrdersPerRun,
-                SyncIntervalMinutes: _options.IntervalMinutes);
+                InitialLookbackDays: options.InitialLookbackDays,
+                OverlapMinutes: options.OverlapMinutes,
+                MaxOrdersPerRun: options.MaxOrdersPerRun,
+                SyncIntervalMinutes: options.IntervalMinutes);
         }
 
         /// <inheritdoc />

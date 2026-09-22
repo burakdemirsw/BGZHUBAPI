@@ -27,7 +27,7 @@ public class AuthController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
             return BadRequest(ApiResponse<AuthResponse>.Fail("Email ve şifre zorunludur.", 400));
 
-        var (token, user, _) = await _authService.LoginAsync(request.Email, request.Password);
+        var (token, user, _) = await _authService.LoginAsync(request.Email, request.Password, request.ApplicationCode);
 
         var data = MapAuthResponse(user, token, token.RefreshToken);
         return Ok(ApiResponse<AuthResponse>.Success(data));
@@ -52,7 +52,7 @@ public class AuthController : ControllerBase
             CompanyId = request.CompanyId
         };
 
-        var (token, registeredUser) = await _authService.RegisterAsync(user, request.Password);
+        var (token, registeredUser) = await _authService.RegisterAsync(user, request.Password, request.ApplicationCode);
 
         var data = MapAuthResponse(registeredUser, token, token.RefreshToken);
         return Ok(ApiResponse<AuthResponse>.Created(data));
@@ -88,7 +88,7 @@ public class AuthController : ControllerBase
     }
 }
 
-public record LoginRequest(string Email, string Password);
+public record LoginRequest(string Email, string Password, string? ApplicationCode = null);
 
 public record RegisterRequest(
     string Name,
@@ -96,7 +96,8 @@ public record RegisterRequest(
     string Email,
     string Password,
     string Gender,
-    Guid? CompanyId = null);
+    Guid? CompanyId = null,
+    string? ApplicationCode = null);
 
 public record RefreshTokenRequest(string RefreshToken);
 

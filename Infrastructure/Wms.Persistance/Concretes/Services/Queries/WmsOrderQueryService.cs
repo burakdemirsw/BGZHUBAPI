@@ -298,12 +298,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .Where(i => i.CompanyId == companyId && itemCodes.Contains(i.ItemCode))
                 .Select(i => new { i.ItemCode, i.Id })
                 .ToListAsync(cancellationToken);
-            var variants = await _context.Set<WmsItemVariant>().AsNoTracking()
-                .Where(v => v.CompanyId == companyId && itemCodes.Contains(v.ItemCode) && v.ImageUrl != null)
-                .OrderByDescending(v => v.IsActive)
-                .Select(v => new { v.ItemCode, v.ColorCode, v.ItemDim1Code, v.ImageUrl })
-                .ToListAsync(cancellationToken);
-            var variantImages = variants.Select(v => (v.ItemCode, v.ColorCode, v.ItemDim1Code, v.ImageUrl)).ToList();
+            var images = await _context.GetImagesAsync(companyId, itemCodes, cancellationToken);
 
             var itemDescriptions = await _context.GetItemDescriptionsAsync(companyId, itemCodes, cancellationToken);
             var colorDescriptions = await _context.GetColorDescriptionsAsync(
@@ -334,7 +329,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                     colorDescriptions.Describe(l.ColorCode),
                     l.ItemDim1Code,
                     itemDim1Descriptions.Describe(l.ItemDim1Code),
-                    FindImageUrl(variantImages, l),
+                    WmsItemImageLookup.FindImageUrl(images, l.ItemCode, l.ColorCode, l.ItemDim1Code),
                     l.UsedBarcode,
                     l.StockCode,
                     l.ExternalLineId,
@@ -594,21 +589,6 @@ namespace Wms.Persistance.Concretes.Services.Queries
         private static WmsOrderPostalAddress? FindAddress(List<WmsOrderPostalAddress> addresses, Guid? addressId, byte addressTypeCode) =>
             (addressId is { } id ? addresses.FirstOrDefault(a => a.Id == id) : null)
             ?? addresses.FirstOrDefault(a => a.AddressTypeCode == addressTypeCode);
-
-        /// <summary>Satırın renk/beden varyantındaki görsel; varyant boşsa ürünün herhangi bir görseline düşer.</summary>
-        private static string? FindImageUrl(
-            IEnumerable<(string ItemCode, string? ColorCode, string? ItemDim1Code, string? ImageUrl)> variants,
-            WmsOrderLine line)
-        {
-            var itemVariants = variants
-                .Where(v => string.Equals(v.ItemCode, line.ItemCode, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            return itemVariants.FirstOrDefault(v => WmsDescriptionLookups.SameCode(v.ColorCode, line.ColorCode)
-                        && WmsDescriptionLookups.SameCode(v.ItemDim1Code, line.ItemDim1Code)).ImageUrl
-                ?? itemVariants.FirstOrDefault(v => WmsDescriptionLookups.SameCode(v.ColorCode, line.ColorCode)).ImageUrl
-                ?? itemVariants.FirstOrDefault().ImageUrl;
-        }
 
         private static string? FullName(string? firstLastName, string? firstName, string? lastName)
         {

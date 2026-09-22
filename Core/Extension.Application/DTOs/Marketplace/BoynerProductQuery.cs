@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 
 namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
-/// Boyner ürün listeleme sorgu parametreleri.
+/// Boyner ürün listeleme sorgu parametreleri. Tarih filtresi <see cref="DateQueryType"/> ile
+/// oluşturma (CREATED_DATE) veya son güncelleme (LAST_MODIFIED_DATE) tarihine uygulanır.
 /// </summary>
 public sealed record BoynerProductQuery(
     string? Barcode = null,
@@ -13,7 +15,23 @@ public sealed record BoynerProductQuery(
     bool? IsOnSale = null,
     bool? IsArchived = null,
     int Page = 0,
-    int Size = 50);
+    int Size = 50,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null,
+    string? DateQueryType = null);
+
+/// <summary>
+/// Boyner ürün bilgisi sorgusu: barkod, ürün kodu (model kodu veya stok kodu) ya da tarih aralığı ile
+/// tüm sayfalar gezilerek ürünler döner. En az bir filtre zorunludur; barkod verilirse diğerleri yok sayılır.
+/// DateQueryType: CREATED_DATE (varsayılan) veya LAST_MODIFIED_DATE. MaxPages 200'lük sayfa sayısıdır (en fazla 50).
+/// </summary>
+public sealed record BoynerProductInfoQuery(
+    string? Barcode = null,
+    string? ProductCode = null,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null,
+    string? DateQueryType = null,
+    int? MaxPages = null);
 
 /// <summary>
 /// Boyner stok/fiyat güncelleme isteği.

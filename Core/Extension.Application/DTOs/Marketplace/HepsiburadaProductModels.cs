@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -62,7 +63,51 @@ public sealed class HepsiburadaCatalogProduct
 
     [JsonPropertyName("images")]
     public List<string> Images { get; set; } = [];
+
+    /// <summary>Ürün kartı özellikleri (ör. marka, garanti süresi).</summary>
+    [JsonPropertyName("baseAttributes")]
+    public List<HepsiburadaProductAttribute> BaseAttributes { get; set; } = [];
+
+    /// <summary>Varyantı ayıran özellikler (renk, beden, numara ...).</summary>
+    [JsonPropertyName("variantTypeAttributes")]
+    public List<HepsiburadaProductAttribute> VariantTypeAttributes { get; set; } = [];
+
+    [JsonPropertyName("productAttributes")]
+    public List<HepsiburadaProductAttribute> ProductAttributes { get; set; } = [];
 }
+
+/// <summary>
+/// Katalog ürün özelliği. Değer kategoriye göre sayı veya metin gelebildiği için metin olarak okunur.
+/// </summary>
+public sealed class HepsiburadaProductAttribute
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    [JsonPropertyName("value")]
+    [JsonConverter(typeof(NumberOrStringJsonConverter))]
+    public string? Value { get; set; }
+
+    [JsonPropertyName("mandatory")]
+    public bool? IsMandatory { get; set; }
+}
+
+/// <summary>
+/// Tarih aralığında sipariş alan ürünlerin katalog bilgisi. Katalogda bulunamayan ürünler sipariş satırından
+/// (ad, barkod, SKU, renk/beden) doldurulur ve <see cref="HepsiburadaCatalogProduct.Status"/> alanı boş kalır.
+/// </summary>
+/// <param name="TotalCount">Aralıkta bulunan farklı ürün (satıcı SKU) sayısı.</param>
+/// <param name="HasMore">Sonraki sayfada ürün var.</param>
+/// <param name="IsScanTruncated">Sipariş taraması istek sınırına takıldı; aralık daraltılmalı.</param>
+public sealed record HepsiburadaProductDateRangeResponse(
+    DateTime StartDate,
+    DateTime EndDate,
+    int TotalCount,
+    int Page,
+    int Size,
+    bool HasMore,
+    bool IsScanTruncated,
+    IReadOnlyList<HepsiburadaCatalogProduct> Products);
 
 /// <summary>
 /// Hepsiburada listing (satıştaki ürün) listesi response modeli.

@@ -7,25 +7,6 @@ using System.Threading.Tasks;
 namespace Application.Services;
 
 /// <summary>
-/// Dosya yükleme kategorileri. Klasör yapısını belirler.
-/// Yol formatı: companies/{companyId}/{category}/{subFolderId}
-/// </summary>
-public enum FileUploadCategory
-{
-    /// <summary>Genel dosyalar: companies/{companyId}/general</summary>
-    General,
-
-    /// <summary>Konuşma dosyaları: companies/{companyId}/conversations/{conversationId}</summary>
-    Conversation,
-
-    /// <summary>Profil fotoğrafları: companies/{companyId}/profiles/{userId}</summary>
-    Profile,
-
-    /// <summary>Dokümanlar: companies/{companyId}/documents/{subFolderId}</summary>
-    Document
-}
-
-/// <summary>
 /// Dosya yükleme servisi interface'i. Tüm dosyalar companyId bazlı klasör yapısında saklanır.
 /// </summary>
 public interface IFileUploadService
@@ -103,51 +84,3 @@ public interface IFileUploadService
         Guid? subFolderId = null,
         CancellationToken ct = default);
 }
-
-/// <summary>
-/// companyId ve kategori bilgisinden klasör yolu oluşturur.
-/// </summary>
-public static class FileUploadPathBuilder
-{
-    /// <summary>
-    /// Klasör yolu oluşturur: companies/{companyId}/{category}/{subFolderId}
-    /// </summary>
-    public static string BuildFolderPath(Guid companyId, FileUploadCategory category, Guid? subFolderId = null)
-    {
-        var categoryFolder = category switch
-        {
-            FileUploadCategory.Conversation => "conversations",
-            FileUploadCategory.Profile => "profiles",
-            FileUploadCategory.Document => "documents",
-            _ => "general"
-        };
-
-        return subFolderId.HasValue
-            ? $"companies/{companyId}/{categoryFolder}/{subFolderId.Value}"
-            : $"companies/{companyId}/{categoryFolder}";
-    }
-}
-
-/// <summary>
-/// Dosya yükleme isteği.
-/// </summary>
-public record FileUploadRequest(
-    Stream Stream,
-    string FileName,
-    string ContentType
-);
-
-/// <summary>
-/// Dosya yükleme sonucu.
-/// </summary>
-public record FileUploadResult(
-    bool Success,
-    string? FileId,
-    string? Url,
-    string? ViewUrl,
-    string? DownloadUrl,
-    string? FileName,
-    string? ContentType,
-    long? FileSize,
-    string? Error
-);

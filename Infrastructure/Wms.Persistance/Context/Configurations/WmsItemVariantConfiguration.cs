@@ -14,7 +14,6 @@ namespace Wms.Persistance.Context.Configurations
         {
             builder.ToTable("WmsItemVariants", "dbo");
             builder.HasKey(e => e.Id);
-            builder.Property(e => e.ImageUrl).HasMaxLength(1000);
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.ItemCode).HasMaxLength(100).IsRequired();
             builder.Property(e => e.ColorCode).HasMaxLength(30);

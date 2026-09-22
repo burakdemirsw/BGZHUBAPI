@@ -78,6 +78,8 @@ public record ExtensionSettingDefinitionResponse(
     Guid Id,
     Guid ExtensionId,
     string Key,
+    string CategoryCode,
+    string? CategoryName,
     string DisplayName,
     string InputType,
     bool IsRequired,
@@ -97,7 +99,8 @@ public record CreateExtensionSettingDefinitionRequest(
     string? Placeholder,
     string? DefaultValue,
     int SortOrder,
-    bool IsActive = true);
+    bool IsActive = true,
+    string? CategoryCode = null);
 
 public record UpdateExtensionSettingDefinitionRequest(
      string Key,
@@ -107,4 +110,5 @@ public record UpdateExtensionSettingDefinitionRequest(
     string? Placeholder,
     string? DefaultValue,
     int SortOrder,
-    bool IsActive);
+    bool IsActive,
+    string? CategoryCode = null);

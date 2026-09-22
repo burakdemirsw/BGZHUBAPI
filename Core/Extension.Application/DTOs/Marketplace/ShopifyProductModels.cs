@@ -88,8 +88,52 @@ public sealed record ShopifyProduct
     [JsonPropertyName("priceRangeV2")]
     public ShopifyPriceRange? PriceRange { get; init; }
 
+    /// <summary>Düz metin açıklama; yalnızca detaylı ürün sorgularında doldurulur.</summary>
+    [JsonPropertyName("description")]
+    public string? Description { get; init; }
+
+    [JsonPropertyName("createdAt")]
+    public string? CreatedAt { get; init; }
+
+    [JsonPropertyName("updatedAt")]
+    public string? UpdatedAt { get; init; }
+
+    /// <summary>Ürünün vitrin görseli; yalnızca detaylı ürün sorgularında doldurulur.</summary>
+    [JsonPropertyName("featuredMedia")]
+    public ShopifyFeaturedMedia? FeaturedMedia { get; init; }
+
     [JsonPropertyName("variants")]
     public ShopifyNodes<ShopifyProductVariant>? Variants { get; init; }
+}
+
+public sealed record ShopifyFeaturedMedia
+{
+    [JsonPropertyName("preview")]
+    public ShopifyMediaPreview? Preview { get; init; }
+}
+
+public sealed record ShopifyMediaPreview
+{
+    [JsonPropertyName("image")]
+    public ShopifyImage? Image { get; init; }
+}
+
+public sealed record ShopifyImage
+{
+    [JsonPropertyName("url")]
+    public string? Url { get; init; }
+}
+
+/// <summary>
+/// Varyantın seçenek değeri (örn. Renk: Siyah, Beden: M). Tek varyantlı üründe Shopify "Title: Default Title" döner.
+/// </summary>
+public sealed record ShopifySelectedOption
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("value")]
+    public string? Value { get; init; }
 }
 
 public sealed record ShopifyPriceRange
@@ -120,6 +164,14 @@ public sealed record ShopifyProductVariant
 
     [JsonPropertyName("price")]
     public string? Price { get; init; }
+
+    /// <summary>İndirim öncesi liste fiyatı; yalnızca detaylı ürün sorgularında doldurulur.</summary>
+    [JsonPropertyName("compareAtPrice")]
+    public string? CompareAtPrice { get; init; }
+
+    /// <summary>Renk/beden gibi seçenek değerleri; yalnızca detaylı ürün sorgularında doldurulur.</summary>
+    [JsonPropertyName("selectedOptions")]
+    public List<ShopifySelectedOption>? SelectedOptions { get; init; }
 
     /// <summary>Tüm lokasyonlardaki toplam satılabilir stok.</summary>
     [JsonPropertyName("inventoryQuantity")]

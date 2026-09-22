@@ -14,6 +14,7 @@ using Wms.Domain.Entities;
 using Wms.Domain.Entities.Common;
 using Wms.Domain.Enums;
 using Wms.Domain.Exceptions;
+using Wms.Persistance.Concretes.Services.ItemImport;
 using Wms.Persistance.Context;
 // Durum kodu artik WmsOrderStatus tablosunda; enum yalnizca kodda okunabilirlik icin kullanilir.
 using WmsOrderStatusCode = Wms.Domain.Enums.WmsOrderStatus;
@@ -1357,140 +1358,17 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             return new ItemRef(itemCode, colorCode, sizeCode);
         }
 
-        private async Task EnsureItemAsync(ImportContext ctx, string itemCode, string description, WmsItemTypeCode type, CancellationToken ct)
-        {
-            var items = _context.Set<WmsItem>();
-            var exists = items.Local.Any(x => x.CompanyId == ctx.CompanyId && x.ItemCode == itemCode)
-                || await items.AnyAsync(x => x.CompanyId == ctx.CompanyId && x.ItemCode == itemCode, ct);
-            if (exists)
-                return;
+        private Task EnsureItemAsync(ImportContext ctx, string itemCode, string description, WmsItemTypeCode type, CancellationToken ct)
+            => WmsItemCatalogWriter.EnsureItemAsync(_context, ctx.Stamp, itemCode, description, type, ct);
 
-            items.Add(new WmsItem
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = ctx.CompanyId,
-                ItemTypeCode = (byte)type,
-                ItemCode = itemCode,
-                IsActive = true,
-                CreatedUserId = ctx.UserId,
-                LastUpdatedUserId = ctx.UserId,
-                CreatedDate = ctx.Now,
-                UpdatedDate = ctx.Now
-            });
-            await FlushAsync(ct);
+        private Task EnsureColorAsync(ImportContext ctx, string colorCode, string description, CancellationToken ct)
+            => WmsItemCatalogWriter.EnsureColorAsync(_context, ctx.Stamp, colorCode, description, ct);
 
-            _context.Set<WmsItemDescription>().Add(new WmsItemDescription
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = ctx.CompanyId,
-                ItemCode = itemCode,
-                LangCode = TrLang,
-                ItemDescription = WmsImportText.Truncate(description, 500) ?? itemCode,
-                CreatedUserId = ctx.UserId,
-                LastUpdatedUserId = ctx.UserId,
-                CreatedDate = ctx.Now,
-                UpdatedDate = ctx.Now
-            });
-        }
+        private Task EnsureDim1Async(ImportContext ctx, string dim1Code, string description, CancellationToken ct)
+            => WmsItemCatalogWriter.EnsureDim1Async(_context, ctx.Stamp, dim1Code, description, ct);
 
-        private async Task EnsureColorAsync(ImportContext ctx, string colorCode, string description, CancellationToken ct)
-        {
-            var colors = _context.Set<WmsColor>();
-            var exists = colors.Local.Any(x => x.CompanyId == ctx.CompanyId && x.ColorCode == colorCode)
-                || await colors.AnyAsync(x => x.CompanyId == ctx.CompanyId && x.ColorCode == colorCode, ct);
-            if (exists)
-                return;
-
-            colors.Add(new WmsColor
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = ctx.CompanyId,
-                ColorCode = colorCode,
-                SortOrder = 0,
-                IsActive = true,
-                CreatedUserId = ctx.UserId,
-                LastUpdatedUserId = ctx.UserId,
-                CreatedDate = ctx.Now,
-                UpdatedDate = ctx.Now
-            });
-            await FlushAsync(ct);
-
-            _context.Set<WmsColorDesc>().Add(new WmsColorDesc
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = ctx.CompanyId,
-                ColorCode = colorCode,
-                LangCode = TrLang,
-                ColorDescription = WmsImportText.Truncate(description, 200) ?? colorCode,
-                CreatedUserId = ctx.UserId,
-                LastUpdatedUserId = ctx.UserId,
-                CreatedDate = ctx.Now,
-                UpdatedDate = ctx.Now
-            });
-        }
-
-        private async Task EnsureDim1Async(ImportContext ctx, string dim1Code, string description, CancellationToken ct)
-        {
-            var dims = _context.Set<WmsItemDim1>();
-            var exists = dims.Local.Any(x => x.CompanyId == ctx.CompanyId && x.ItemDim1Code == dim1Code)
-                || await dims.AnyAsync(x => x.CompanyId == ctx.CompanyId && x.ItemDim1Code == dim1Code, ct);
-            if (exists)
-                return;
-
-            dims.Add(new WmsItemDim1
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = ctx.CompanyId,
-                ItemDim1Code = dim1Code,
-                SortOrder = 0,
-                IsActive = true,
-                CreatedUserId = ctx.UserId,
-                LastUpdatedUserId = ctx.UserId,
-                CreatedDate = ctx.Now,
-                UpdatedDate = ctx.Now
-            });
-            await FlushAsync(ct);
-
-            _context.Set<WmsItemDim1Desc>().Add(new WmsItemDim1Desc
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = ctx.CompanyId,
-                ItemDim1Code = dim1Code,
-                LangCode = TrLang,
-                ItemDim1Description = WmsImportText.Truncate(description, 200) ?? dim1Code,
-                CreatedUserId = ctx.UserId,
-                LastUpdatedUserId = ctx.UserId,
-                CreatedDate = ctx.Now,
-                UpdatedDate = ctx.Now
-            });
-        }
-
-        private async Task EnsureVariantAsync(ImportContext ctx, string itemCode, string? colorCode, string? dim1Code, CancellationToken ct)
-        {
-            var variants = _context.Set<WmsItemVariant>();
-            var exists = variants.Local.Any(x => x.CompanyId == ctx.CompanyId && x.ItemCode == itemCode && x.ColorCode == colorCode && x.ItemDim1Code == dim1Code)
-                || await variants.AnyAsync(x => x.CompanyId == ctx.CompanyId && x.ItemCode == itemCode && x.ColorCode == colorCode && x.ItemDim1Code == dim1Code, ct);
-            if (exists)
-                return;
-
-            variants.Add(new WmsItemVariant
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = ctx.CompanyId,
-                ItemCode = itemCode,
-                ColorCode = colorCode,
-                ItemDim1Code = dim1Code,
-                UseInternet = true,
-                IsActive = true,
-                CreatedUserId = ctx.UserId,
-                LastUpdatedUserId = ctx.UserId,
-                CreatedDate = ctx.Now,
-                UpdatedDate = ctx.Now
-            });
-
-            // Barkod ve sipariş satırı varyanta FK ile bağlanır; varyant önce yazılır.
-            await FlushAsync(ct);
-        }
+        private Task EnsureVariantAsync(ImportContext ctx, string itemCode, string? colorCode, string? dim1Code, CancellationToken ct)
+            => WmsItemCatalogWriter.EnsureVariantAsync(_context, ctx.Stamp, itemCode, colorCode, dim1Code, ct);
 
         // ══════════════════════════════════════════════════════════════════════════════
         // SİPARİŞ BAŞLIĞI
@@ -1879,6 +1757,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 existing ??= existingLines.FirstOrDefault(x => x.SortOrder == i + 1 && x.ExternalLineId is null && !matched.Contains(x.Id));
 
                 var item = await ResolveItemAsync(ctx, line, ct);
+                if (item.ItemCode is not null && !line.IsServiceLine)
+                    await WmsItemCatalogWriter.EnsureImageAsync(_context, ctx.Stamp, item.ItemCode, item.ColorCode, item.ItemDim1Code, line.ImageUrl, ct);
                 var lineStatus = await ResolveStatusAsync(ctx, line.SourceStatus, ct);
                 var status = lineStatus?.StatusCode ?? headerStatus;
                 var isCancelled = status == (byte)WmsOrderStatusCode.Cancelled;
@@ -2187,6 +2067,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             public string SourceOrderKey { get; }
             public Guid UserId { get; }
             public DateTime Now { get; }
+            public WmsCatalogStamp Stamp => new(CompanyId, UserId, Now);
             public WmsOrderImportRequest Request { get; }
             public string PayloadHash { get; }
             public WmsResolvedOrderImportSettings Settings { get; }

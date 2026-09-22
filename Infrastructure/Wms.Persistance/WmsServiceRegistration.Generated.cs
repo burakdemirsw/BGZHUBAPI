@@ -125,6 +125,8 @@ namespace Wms.Persistance
             services.AddScoped<IItemDim1Service, ItemDim1Service>();
             services.AddScoped<IItemDim1DescRepository, ItemDim1DescRepository>();
             services.AddScoped<IItemDim1DescService, ItemDim1DescService>();
+            services.AddScoped<IItemImageRepository, ItemImageRepository>();
+            services.AddScoped<IItemImageService, ItemImageService>();
             services.AddScoped<IItemNoteRepository, ItemNoteRepository>();
             services.AddScoped<IItemNoteService, ItemNoteService>();
             services.AddScoped<IItemTestTypeRepository, ItemTestTypeRepository>();

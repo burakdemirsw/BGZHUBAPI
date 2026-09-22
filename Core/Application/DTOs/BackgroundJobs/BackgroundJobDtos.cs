@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Application.DTOs.BackgroundJobs;
+
+/// <summary>dbo.BackgroundJobs.Code değerleri.</summary>
+public static class BackgroundJobCodes
+{
+    public const string MarketplaceQuestionSync = "MARKETPLACE_QUESTION_SYNC";
+    public const string WmsOrderSync = "WMS_ORDER_SYNC";
+}
+
+/// <summary>BackgroundJobSettingDefinitions.DataType değerleri.</summary>
+public static class BackgroundJobSettingDataTypes
+{
+    public const string Int = "int";
+    public const string Decimal = "decimal";
+    public const string Bool = "bool";
+    public const string String = "string";
+}
+
+/// <summary>
+/// İşin ilk kayıt değerleri. dbo.BackgroundJobs'ta satır yoksa bu değerlerle açılır (genelde appsettings'ten gelir);
+/// satır varsa dokunulmaz, eksik parametre tanımları eklenir.
+/// </summary>
+public sealed record BackgroundJobDefinition(
+    string Code,
+    string Name,
+    string Description,
+    bool IsEnabled,
+    int IntervalSeconds,
+    int? MaxParallelism,
+    int LockTimeoutSeconds,
+    IReadOnlyList<BackgroundJobSettingSeed> Settings);
+
+/// <summary>
+/// İşin bir parametresinin tanımı. <see cref="Key"/> işin options property adıdır; <see cref="DefaultValue"/>
+/// ilk kayıtta tanımın varsayılanı olarak yazılır (genelde appsettings değeri).
+/// </summary>
+public sealed record BackgroundJobSettingSeed(
+    string Key,
+    string DisplayName,
+    string Description,
+    string DataType,
+    string? DefaultValue,
+    string? MinValue = null,
+    string? MaxValue = null)
+{
+    /// <summary>Tam sayı parametresi; değer ve sınırlar invariant biçimde yazılır.</summary>
+    public static BackgroundJobSettingSeed Int(string key, string displayName, string description, int defaultValue, int minValue, int maxValue) =>
+        new(key, displayName, description, BackgroundJobSettingDataTypes.Int,
+            defaultValue.ToString(CultureInfo.InvariantCulture),
+            minValue.ToString(CultureInfo.InvariantCulture),
+            maxValue.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Açık/kapalı parametresi.</summary>
+    public static BackgroundJobSettingSeed Bool(string key, string displayName, string description, bool defaultValue) =>
+        new(key, displayName, description, BackgroundJobSettingDataTypes.Bool, defaultValue ? "true" : "false");
+}
+
+/// <summary>Kilidi alınmış çalışma. Ayarlar çalışma anında DB'den okunmuş değerlerdir.</summary>
+public sealed record BackgroundJobLease(
+    Guid JobId,
+    string Code,
+    int? MaxParallelism,
+    DateTime StartedDate);
+
+public sealed record BackgroundJobResponse(
+    Guid Id,
+    string Code,
+    string Name,
+    string? Description,
+    bool IsEnabled,
+    int IntervalSeconds,
+    int? MaxParallelism,
+    int LockTimeoutSeconds,
+    DateTime NextRunDate,
+    DateTime? LockedUntil,
+    string? LockedBy,
+    DateTime? LastRunStartDate,
+    DateTime? LastRunEndDate,
+    byte? LastRunStatus,
+    string? LastErrorMessage,
+    long? LastDurationMs,
+    int? LastProcessedCount,
+    List<BackgroundJobSettingResponse> Settings);
+
+/// <summary>Parametre tanımı + değeri. <see cref="EffectiveValue"/> çalışma anında kullanılan değerdir (değer, yoksa varsayılan).</summary>
+public sealed record BackgroundJobSettingResponse(
+    Guid DefinitionId,
+    string Key,
+    string DisplayName,
+    string? Description,
+    string DataType,
+    string InputType,
+    bool IsRequired,
+    string? DefaultValue,
+    string? MinValue,
+    string? MaxValue,
+    int SortOrder,
+    bool IsActive,
+    string? Value,
+    string? EffectiveValue);
+
+/// <summary>İşi açar/kapatır, aralığını ve paralelliğini değiştirir. Boş alanlar değişmez.</summary>
+public sealed record UpdateBackgroundJobRequest(
+    bool? IsEnabled = null,
+    int? IntervalSeconds = null,
+    int? MaxParallelism = null,
+    int? LockTimeoutSeconds = null);
+
+/// <summary>Parametrenin değerini yazar; tanımdaki tipe ve sınırlara göre doğrulanır. Boş değer varsayılana döner.</summary>
+public sealed record UpsertBackgroundJobSettingRequest(string? Value);
+
+/// <summary>
+/// İşe yeni parametre tanımı ekler. <see cref="Key"/> işin options property adı olmalıdır; karşılığı olmayan anahtar
+/// çalışma anında yok sayılır. <see cref="SortOrder"/> verilmezse sona eklenir.
+/// </summary>
+public sealed record CreateBackgroundJobSettingDefinitionRequest(
+    string Key,
+    string DataType,
+    string? DisplayName = null,
+    string? Description = null,
+    string? DefaultValue = null,
+    string? MinValue = null,
+    string? MaxValue = null,
+    bool IsRequired = false,
+    int? SortOrder = null,
+    bool IsActive = true);
+
+/// <summary>Parametre tanımını günceller (görünen ad, açıklama, varsayılan, sınırlar, aktiflik). Boş alanlar değişmez.</summary>
+public sealed record UpdateBackgroundJobSettingDefinitionRequest(
+    string? DisplayName = null,
+    string? Description = null,
+    string? DefaultValue = null,
+    string? MinValue = null,
+    string? MaxValue = null,
+    bool? IsRequired = null,
+    int? SortOrder = null,
+    bool? IsActive = null);

@@ -28,6 +28,13 @@ namespace Extension.Application.Services
         Task UpdateSettingAsync(Guid id, UpdateCompanyExtensionSettingRequest request);
         Task DeleteSettingAsync(Guid id);
 
+        /// <summary>Ayar alanı kategorileri (Bağlantı Bilgileri, Otomasyon ...); tüm extension'lar için ortaktır.</summary>
+        Task<List<ExtensionSettingCategoryResponse>> GetSettingCategoriesAsync();
+        Task<ExtensionSettingCategoryResponse> CreateSettingCategoryAsync(CreateExtensionSettingCategoryRequest request);
+        Task UpdateSettingCategoryAsync(Guid id, UpdateExtensionSettingCategoryRequest request);
+        Task DeleteSettingCategoryAsync(Guid id);
+
+        /// <summary>Extension'ın ayar alanları; kategori sırasına, sonra alan sırasına göre.</summary>
         Task<List<ExtensionSettingDefinitionResponse>> GetSettingDefinitionsAsync(Guid extensionId);
         Task<ExtensionSettingDefinitionResponse> CreateSettingDefinitionAsync(CreateExtensionSettingDefinitionRequest request);
         Task UpdateSettingDefinitionAsync(Guid id, UpdateExtensionSettingDefinitionRequest request);

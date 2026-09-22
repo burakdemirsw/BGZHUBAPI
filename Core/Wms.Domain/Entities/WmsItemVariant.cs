@@ -10,7 +10,6 @@ namespace Wms.Domain.Entities
     /// <summary>dbo.WmsItemVariants</summary>
     public class WmsItemVariant : WmsBaseEntity
     {
-        public string? ImageUrl { get; set; }
         public Guid CompanyId { get; set; }
         public string ItemCode { get; set; } = string.Empty;
         public string? ColorCode { get; set; }

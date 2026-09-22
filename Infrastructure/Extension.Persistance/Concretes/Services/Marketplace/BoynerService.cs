@@ -27,6 +27,11 @@ public class BoynerService(
     private const int MaxProductPageSize = 200;
     private const int MaxPriceAndInventoryItemCount = 1000;
     private const int MaxStockLookupPageCount = 10;
+    private const int DefaultProductInfoPageCount = 10;
+    // Trendyol sözleşmesindeki page × size ≤ 10.000 sınırı: 200'lük sayfalarla en fazla 50 sayfa.
+    private const int MaxProductInfoPageCount = 50;
+    private const string CreatedDateQueryType = "CREATED_DATE";
+    private const string LastModifiedDateQueryType = "LAST_MODIFIED_DATE";
     private const string CustomersToolName = "boyner_get_customers";
 
     // Boyner sipariş listesi Trendyol sözleşmesini izler: startDate-endDate aralığı en fazla 2 hafta.
@@ -67,12 +72,54 @@ public class BoynerService(
         if (query.Size is < 1 or > MaxProductPageSize)
             throw new InvalidOperationException($"size 1 ile {MaxProductPageSize} arasında olmalıdır.");
 
+        ValidateDateRange(query.StartDate, query.EndDate);
+        var normalizedQuery = query with { DateQueryType = NormalizeDateQueryType(query.DateQueryType, query.StartDate, query.EndDate) };
+
         return ExecuteWithLogContextAsync<BoynerProductResponse>(
             companyId,
             "boyner_get_products",
-            sellerId => BuildProductsPath(sellerId, query),
+            sellerId => BuildProductsPath(sellerId, normalizedQuery),
             body: null,
             cancellationToken);
+    }
+
+    public Task<BoynerProductInfoResponse> GetProductInfoAsync(Guid companyId, BoynerProductInfoQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var barcode = query.Barcode?.Trim();
+        var productCode = query.ProductCode?.Trim();
+        var hasDateFilter = query.StartDate.HasValue || query.EndDate.HasValue;
+
+        if (string.IsNullOrEmpty(barcode) && string.IsNullOrEmpty(productCode) && !hasDateFilter)
+            throw new InvalidOperationException("barcode, productCode veya startDate/endDate alanlarından en az biri zorunludur.");
+
+        ValidateDateRange(query.StartDate, query.EndDate);
+        var maxPages = Math.Clamp(query.MaxPages ?? DefaultProductInfoPageCount, 1, MaxProductInfoPageCount);
+
+        // Barkod tek varyantı işaret eder; tarih filtresi yalnızca ürün kodu ve tarih bazlı sorguda uygulanır.
+        var dateFilter = new BoynerProductQuery(
+            StartDate: query.StartDate,
+            EndDate: query.EndDate,
+            DateQueryType: NormalizeDateQueryType(query.DateQueryType, query.StartDate, query.EndDate));
+
+        return RunWithLogContextAsync(companyId, "boyner_get_product_info", async () =>
+        {
+            var result = !string.IsNullOrEmpty(barcode)
+                ? await GetAllProductPagesAsync(companyId, new BoynerProductQuery(Barcode: barcode), maxPages, cancellationToken)
+                : !string.IsNullOrEmpty(productCode)
+                    ? await GetProductsByProductCodeAsync(companyId, productCode, dateFilter, maxPages, cancellationToken)
+                    : await GetAllProductPagesAsync(companyId, dateFilter, maxPages, cancellationToken);
+
+            return new BoynerProductInfoResponse(
+                barcode,
+                productCode,
+                query.StartDate,
+                query.EndDate,
+                result.TotalElements,
+                result.IsTruncated,
+                result.Products);
+        });
     }
 
     public Task<BoynerProductStockResponse> GetProductStockAsync(Guid companyId, BoynerProductStockQuery query, CancellationToken cancellationToken = default)
@@ -87,11 +134,11 @@ public class BoynerService(
 
         return RunWithLogContextAsync(companyId, "boyner_get_product_stock", async () =>
         {
-            var products = !string.IsNullOrEmpty(barcode)
-                ? await GetAllProductPagesAsync(companyId, new BoynerProductQuery(Barcode: barcode), cancellationToken)
-                : await GetProductsByProductCodeAsync(companyId, productCode!, cancellationToken);
+            var result = !string.IsNullOrEmpty(barcode)
+                ? await GetAllProductPagesAsync(companyId, new BoynerProductQuery(Barcode: barcode), MaxStockLookupPageCount, cancellationToken)
+                : await GetProductsByProductCodeAsync(companyId, productCode!, new BoynerProductQuery(), MaxStockLookupPageCount, cancellationToken);
 
-            var items = products.Select(MapToStockItem).ToList();
+            var items = result.Products.Select(MapToStockItem).ToList();
             return new BoynerProductStockResponse(barcode, productCode, items.Sum(item => item.Quantity), items);
         });
     }
@@ -267,23 +314,31 @@ public class BoynerService(
     /// Satıcılar "ürün kodu" olarak model kodunu (productMainId) ya da varyant kodunu (stockCode) kullanabildiği için
     /// önce model kodu, sonuç yoksa stok kodu denenir.
     /// </summary>
-    private async Task<List<BoynerProduct>> GetProductsByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken)
+    private async Task<ProductPageScan> GetProductsByProductCodeAsync(
+        Guid companyId,
+        string productCode,
+        BoynerProductQuery baseFilter,
+        int maxPages,
+        CancellationToken cancellationToken)
     {
-        var products = await GetAllProductPagesAsync(companyId, new BoynerProductQuery(ProductMainId: productCode), cancellationToken);
-        if (products.Count > 0)
-            return products;
+        var result = await GetAllProductPagesAsync(companyId, baseFilter with { ProductMainId = productCode }, maxPages, cancellationToken);
+        if (result.Products.Count > 0)
+            return result;
 
-        return await GetAllProductPagesAsync(companyId, new BoynerProductQuery(StockCode: productCode), cancellationToken);
+        return await GetAllProductPagesAsync(companyId, baseFilter with { StockCode = productCode }, maxPages, cancellationToken);
     }
 
     /// <summary>
-    /// Bir model kodunun varyantları tek sayfaya sığmayabileceği için sayfalar sınırlı sayıda gezilir.
+    /// Bir model kodunun varyantları veya bir tarih aralığının ürünleri tek sayfaya sığmayabileceği için
+    /// sayfalar <paramref name="maxPages"/> sınırına kadar gezilir; sınıra takılırsa sonuç kesik işaretlenir.
     /// </summary>
-    private async Task<List<BoynerProduct>> GetAllProductPagesAsync(Guid companyId, BoynerProductQuery filter, CancellationToken cancellationToken)
+    private async Task<ProductPageScan> GetAllProductPagesAsync(Guid companyId, BoynerProductQuery filter, int maxPages, CancellationToken cancellationToken)
     {
         var products = new List<BoynerProduct>();
+        var totalElements = 0;
+        var totalPages = 0;
 
-        for (var page = 0; page < MaxStockLookupPageCount; page++)
+        for (var page = 0; page < maxPages; page++)
         {
             var pageQuery = filter with { Page = page, Size = MaxProductPageSize };
             var response = await SendRequestAsync<BoynerProductResponse>(
@@ -296,12 +351,39 @@ public class BoynerService(
                 break;
 
             products.AddRange(response.Content);
+            totalElements = response.TotalElements ?? products.Count;
+            totalPages = response.TotalPages ?? 0;
 
-            if (page + 1 >= (response.TotalPages ?? 0))
+            if (page + 1 >= totalPages)
                 break;
         }
 
-        return products;
+        return new ProductPageScan(products, Math.Max(totalElements, products.Count), totalPages > maxPages);
+    }
+
+    private sealed record ProductPageScan(List<BoynerProduct> Products, int TotalElements, bool IsTruncated);
+
+    private static void ValidateDateRange(DateTime? startDate, DateTime? endDate)
+    {
+        if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            throw new InvalidOperationException("startDate, endDate değerinden büyük olamaz.");
+    }
+
+    /// <summary>
+    /// Tarih filtresi yoksa tür gönderilmez; varsa oluşturma tarihi varsayılandır.
+    /// </summary>
+    private static string? NormalizeDateQueryType(string? dateQueryType, DateTime? startDate, DateTime? endDate)
+    {
+        if (!startDate.HasValue && !endDate.HasValue)
+            return null;
+
+        var normalized = dateQueryType?.Trim().ToUpperInvariant();
+        return normalized switch
+        {
+            null or "" or CreatedDateQueryType => CreatedDateQueryType,
+            LastModifiedDateQueryType => LastModifiedDateQueryType,
+            _ => throw new InvalidOperationException($"dateQueryType {CreatedDateQueryType} veya {LastModifiedDateQueryType} olmalıdır.")
+        };
     }
 
     private static BoynerProductStockItem MapToStockItem(BoynerProduct product) => new(
@@ -377,6 +459,13 @@ public class BoynerService(
         AddIfHasValue(queryParams, "approved", query.IsApproved);
         AddIfHasValue(queryParams, "onSale", query.IsOnSale);
         AddIfHasValue(queryParams, "archived", query.IsArchived);
+        AddIfNotEmpty(queryParams, "dateQueryType", query.DateQueryType);
+
+        if (query.StartDate.HasValue)
+            queryParams.Add($"startDate={ToUnixTimeMilliseconds(query.StartDate.Value)}");
+
+        if (query.EndDate.HasValue)
+            queryParams.Add($"endDate={ToUnixTimeMilliseconds(query.EndDate.Value)}");
 
         return $"/suppliers/{Uri.EscapeDataString(sellerId)}/products?{string.Join("&", queryParams)}";
     }

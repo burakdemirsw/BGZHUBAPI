@@ -176,15 +176,19 @@ FROM dbo.WmsOrderLines ol
     LEFT JOIN dbo.WmsItemDescriptions itd ON itd.CompanyId = ol.CompanyId AND itd.ItemCode = ol.ItemCode AND itd.LangCode = N'TR'
     LEFT JOIN dbo.WmsColorDesc cld ON cld.CompanyId = ol.CompanyId AND cld.ColorCode = ol.ColorCode AND cld.LangCode = N'TR'
     LEFT JOIN dbo.WmsItemDim1Desc dmd ON dmd.CompanyId = ol.CompanyId AND dmd.ItemDim1Code = ol.ItemDim1Code AND dmd.LangCode = N'TR'
-    -- Varyant görseli: renk/beden boş olabildiği için eşitlik yerine APPLY ile tek kayıt alınır.
+    -- Satırı kapsayan en özel görsel: boş renk/beden "tümü" demektir, renk → beden → partisiz sırasıyla seçilir.
     OUTER APPLY (
-        SELECT TOP 1 v.ImageUrl
-        FROM dbo.WmsItemVariants v
-        WHERE v.CompanyId = ol.CompanyId
-          AND v.ItemCode = ol.ItemCode
-          AND (v.ColorCode = ol.ColorCode OR (v.ColorCode IS NULL AND ol.ColorCode IS NULL))
-          AND (v.ItemDim1Code = ol.ItemDim1Code OR (v.ItemDim1Code IS NULL AND ol.ItemDim1Code IS NULL))
-        ORDER BY v.IsActive DESC
+        SELECT TOP 1 m.ImageUrl
+        FROM dbo.WmsItemImages m
+        WHERE m.CompanyId = ol.CompanyId
+          AND m.ItemCode = ol.ItemCode
+          AND m.IsActive = 1
+          AND (m.ColorCode = ol.ColorCode OR m.ColorCode IS NULL)
+          AND (m.ItemDim1Code = ol.ItemDim1Code OR m.ItemDim1Code IS NULL)
+        ORDER BY CASE WHEN m.ColorCode IS NULL THEN 1 ELSE 0 END,
+                 CASE WHEN m.ItemDim1Code IS NULL THEN 1 ELSE 0 END,
+                 CASE WHEN m.BatchCode IS NULL THEN 0 ELSE 1 END,
+                 m.IsDefault DESC, m.SortOrder
     ) ivr
     -- Kargo ve ödeme başlık bazındadır; satır çoğaltmamak için tek kayıt alınır.
     OUTER APPLY (

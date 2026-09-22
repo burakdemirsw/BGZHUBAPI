@@ -7,8 +7,16 @@ namespace Application.Services
 {
     public interface IAuthService
     {
-        Task<(Token token, User user, Subscription? subscription)> LoginAsync(string email, string password);
-        Task<(Token token, User user)> RegisterAsync(User user, string password);
+        /// <summary>
+        /// E-posta/şifre ile giriş yapar. <paramref name="applicationCode"/> verilirse kullanıcının o uygulamaya aktif erişimi olmalıdır;
+        /// verilmezse yalnızca e-posta/şifre kontrol edilir.
+        /// </summary>
+        Task<(Token token, User user, Subscription? subscription)> LoginAsync(string email, string password, string? applicationCode = null);
+        /// <summary>
+        /// Yeni kullanıcı kaydı yapar. <paramref name="applicationCode"/> verilirse kullanıcı o uygulamaya bağlanır
+        /// (uygulama yoksa veya pasifse kayıt açılmaz).
+        /// </summary>
+        Task<(Token token, User user)> RegisterAsync(User user, string password, string? applicationCode = null);
 
         /// <summary>
         /// Şirket ID'si ile yeni kullanıcı kaydı yapar.

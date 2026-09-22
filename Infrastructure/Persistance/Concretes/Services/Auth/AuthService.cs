@@ -3,6 +3,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using Application.DTOs.Apps;
 using Application.DTOs.RegisterInvitation;
 using Application.Repositories;
 using Application.Services;
@@ -26,6 +27,7 @@ namespace Persistance.Concretes.Services
         private readonly IRegisterInvitationRepository _registerInvitationRepository;
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly ITokenService _tokenService;
+        private readonly IAppService _appService;
         private readonly IConfiguration _configuration;
         private readonly IPasswordHasher<User> _passwordHasher;
 
@@ -37,6 +39,7 @@ namespace Persistance.Concretes.Services
             IRegisterInvitationRepository registerInvitationRepository,
             ISubscriptionRepository subscriptionRepository,
             ITokenService tokenService,
+            IAppService appService,
             IConfiguration configuration)
         {
             _userRepository = userRepository;
@@ -46,11 +49,12 @@ namespace Persistance.Concretes.Services
             _registerInvitationRepository = registerInvitationRepository;
             _subscriptionRepository = subscriptionRepository;
             _tokenService = tokenService;
+            _appService = appService;
             _configuration = configuration;
             _passwordHasher = new PasswordHasher<User>();
         }
 
-        public async Task<(Token token, User user, Domain.Entities.Subscription? subscription)> LoginAsync(string email, string password)
+        public async Task<(Token token, User user, Domain.Entities.Subscription? subscription)> LoginAsync(string email, string password, string? applicationCode = null)
         {
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
                 throw AppErrors.InvalidCredentials;
@@ -66,6 +70,11 @@ namespace Persistance.Concretes.Services
             if (user.IsBlocked)
                 throw AppErrors.UserBlocked;
 
+            // Kimlik doğrulandıktan sonra kontrol edilir: şifresi yanlış olana uygulama üyeliği sızdırılmaz.
+            // Kod göndermeyen eski istemciler yalnızca e-posta/şifre ile girer.
+            if (!string.IsNullOrWhiteSpace(applicationCode))
+                await _appService.EnsureUserCanAccessAsync(user.Id, applicationCode);
+
             var token = await _tokenService.CreateAccessTokenAsync(user);
             await UpdateRefreshTokenAsync(user, token);
 
@@ -79,7 +88,7 @@ namespace Persistance.Concretes.Services
             return (token, user, subscription);
         }
 
-        public async Task<(Token token, User user)> RegisterAsync(User user, string password)
+        public async Task<(Token token, User user)> RegisterAsync(User user, string password, string? applicationCode = null)
         {
             ArgumentNullException.ThrowIfNull(user);
             if (string.IsNullOrWhiteSpace(user.Email) || string.IsNullOrWhiteSpace(password))
@@ -89,6 +98,11 @@ namespace Persistance.Concretes.Services
             var existingUser = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: false);
             if (existingUser is not null)
                 throw AppErrors.EmailAlreadyExists;
+
+            // Şirket/kullanıcı açılmadan önce doğrulanır: geçersiz kodla yarım kayıt kalmaz.
+            Guid? applicationId = string.IsNullOrWhiteSpace(applicationCode)
+                ? null
+                : await _appService.GetActiveApplicationIdAsync(applicationCode);
 
             var company = await CreateCompanyForUserAsync(user);
             var now = DateTime.Now;
@@ -112,6 +126,9 @@ namespace Persistance.Concretes.Services
             await _userRepository.SaveChangesAsync();
 
             await AssignCustomerRoleAsync(user.Id);
+
+            if (applicationId.HasValue)
+                await _appService.CreateAppUserAsync(new CreateAppUserRequest(applicationId.Value, user.Id));
 
             return (token, user);
         }

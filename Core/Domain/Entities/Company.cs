@@ -19,20 +19,15 @@ namespace Domain.Entities
         public string? Website { get; set; }
         public string? LogoUrl { get; set; }
 
-        public Guid? CountryId { get; set; }
-        public Guid? CityId { get; set; }
-        public Guid? DistrictId { get; set; }
-        public Guid? NeighbourhoodId { get; set; }
+        public string? Country { get; set; }
+        public string? City { get; set; }
+        public string? District { get; set; }
         public string? Address { get; set; }
         public string? PostalCode { get; set; }
 
         public bool IsBlocked { get; set; }
 
         // Navigation
-        public virtual Country? Country { get; set; }
-        public virtual City? City { get; set; }
-        public virtual District? District { get; set; }
-        public virtual Neighbourhood? Neighbourhood { get; set; }
         // Sohbet ve AI iliskileri Ai.Domain katmaninda yasar; Domain oraya bagimli olamayacagi icin navigation tutulmaz.
         public virtual ICollection<CompanySetting> CompanySettings { get; set; } = [];
         // Extension iliskileri Extension.Domain katmaninda yasar; Domain oraya bagimli olamayacagi icin navigation tutulmaz.

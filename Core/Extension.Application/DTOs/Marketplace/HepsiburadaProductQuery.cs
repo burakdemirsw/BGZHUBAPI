@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Extension.Application.DTOs.Marketplace;
@@ -9,6 +10,23 @@ public sealed record HepsiburadaProductQuery(
     string? Barcode = null,
     string? MerchantSku = null,
     string? HepsiburadaSku = null,
+    int Page = 0,
+    int Size = 50);
+
+/// <summary>
+/// Hepsiburada ürün kodu sorgusu. Kod "HB" ile başlıyorsa Hepsiburada SKU, aksi halde satıcı SKU (merchantSku) sayılır.
+/// </summary>
+public sealed record HepsiburadaProductCodeQuery(string? ProductCode = null);
+
+/// <summary>
+/// Hepsiburada tarih bazlı ürün sorgusu. Katalog API'si tarih filtresi sunmadığı için aralıktaki OMS siparişleri
+/// 24 saatlik pencerelerle taranır ve sipariş alan ürünlerin katalog bilgisi döner (en fazla 31 gün).
+/// </summary>
+/// <param name="Page">0 tabanlı sayfa; sayfalama bulunan farklı ürünler üzerinde yapılır.</param>
+/// <param name="Size">Sayfa boyutu (1-100); her ürün için bir katalog isteği atılır.</param>
+public sealed record HepsiburadaProductDateRangeQuery(
+    DateTime StartDate,
+    DateTime EndDate,
     int Page = 0,
     int Size = 50);
 

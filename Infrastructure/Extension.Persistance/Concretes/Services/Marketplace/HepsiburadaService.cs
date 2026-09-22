@@ -50,6 +50,12 @@ public class HepsiburadaService : IHepsiburadaService
     private static readonly TimeSpan DefaultCustomerScanRange = TimeSpan.FromDays(3);
     private const int MaxCustomerScanRequests = 40;
 
+    // Ürün taraması 31 günlük aralıkta gün başına birkaç OMS sayfasına izin verir; üstü kesilir ve işaretlenir.
+    private static readonly TimeSpan MaxProductDateRange = TimeSpan.FromDays(31);
+    private const int MaxProductScanRequests = 150;
+    // Barkod / SKU filtresi birkaç kayıt döner; filtre yok sayılırsa tüm kataloğu çekmemek için sayfa sınırı.
+    private const int MaxCatalogFilterPages = 5;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -149,6 +155,72 @@ public class HepsiburadaService : IHepsiburadaService
     }
 
     /// <summary>
+    /// Barkoda ait katalog ürünlerini çeker.
+    /// </summary>
+    public Task<IReadOnlyList<HepsiburadaCatalogProduct>> GetProductsByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(barcode))
+            throw AppErrors.HepsiburadaInvalidRequest("barcode zorunludur.");
+
+        return RunWithLogContextAsync(companyId, "hepsiburada_get_products_by_barcode", () =>
+            GetAllCatalogProductsAsync(companyId, new HepsiburadaProductQuery(Barcode: barcode.Trim(), Size: MaxProductPageSize), cancellationToken));
+    }
+
+    /// <summary>
+    /// Ürün koduna ait katalog ürünlerini çeker; "HB" ile başlayan kod Hepsiburada SKU, diğerleri satıcı SKU sayılır.
+    /// </summary>
+    public Task<IReadOnlyList<HepsiburadaCatalogProduct>> GetProductsByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(productCode))
+            throw AppErrors.HepsiburadaInvalidRequest("productCode zorunludur.");
+
+        return RunWithLogContextAsync(companyId, "hepsiburada_get_products_by_product_code", () =>
+            GetAllCatalogProductsAsync(companyId, BuildProductCodeQuery(productCode.Trim()), cancellationToken));
+    }
+
+    /// <summary>
+    /// Hepsiburada katalog API'si tarih filtresi sunmadığından aralıktaki OMS siparişleri 24 saatlik pencerelerle
+    /// taranır; sipariş alan farklı ürünler (satıcı SKU) bulunur ve yalnızca istenen sayfadaki ürünler için katalog
+    /// sorgulanır. Katalogda bulunamayan ürün sipariş satırındaki bilgiyle döner.
+    /// </summary>
+    public Task<HepsiburadaProductDateRangeResponse> GetProductsByDateRangeAsync(Guid companyId, HepsiburadaProductDateRangeQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate >= query.EndDate)
+            throw AppErrors.HepsiburadaInvalidRequest("startDate, endDate değerinden küçük olmalıdır.");
+
+        if (query.EndDate - query.StartDate > MaxProductDateRange)
+            throw AppErrors.HepsiburadaInvalidRequest($"Tarih aralığı en fazla {MaxProductDateRange.TotalDays:0} gün olabilir.");
+
+        if (query.Page < 0)
+            throw AppErrors.HepsiburadaInvalidRequest("page 0'dan küçük olamaz.");
+
+        if (query.Size is < 1 or > MaxProductPageSize)
+            throw AppErrors.HepsiburadaInvalidRequest($"size 1 ile {MaxProductPageSize} arasında olmalıdır.");
+
+        return RunWithLogContextAsync(companyId, "hepsiburada_get_products_by_date_range", async () =>
+        {
+            var (orderItems, isTruncated) = await ScanOrderedProductsAsync(companyId, query.StartDate, query.EndDate, cancellationToken);
+            var pageItems = orderItems.Skip(query.Page * query.Size).Take(query.Size).ToList();
+
+            var products = new List<HepsiburadaCatalogProduct>(pageItems.Count);
+            foreach (var orderItem in pageItems)
+            {
+                var catalogQuery = !string.IsNullOrWhiteSpace(orderItem.MerchantSku)
+                    ? new HepsiburadaProductQuery(MerchantSku: orderItem.MerchantSku.Trim(), Size: MaxProductPageSize)
+                    : new HepsiburadaProductQuery(Barcode: ResolveOrderItemBarcode(orderItem), Size: MaxProductPageSize);
+
+                var catalogProducts = (await GetCatalogProductsCoreAsync(companyId, catalogQuery, cancellationToken))?.Data ?? [];
+                products.AddRange(catalogProducts.Count > 0 ? catalogProducts : [MapOrderItemToProduct(orderItem)]);
+            }
+
+            var hasMore = (query.Page + 1) * query.Size < orderItems.Count;
+            return new HepsiburadaProductDateRangeResponse(query.StartDate, query.EndDate, orderItems.Count, query.Page, query.Size, hasMore, isTruncated, products);
+        });
+    }
+
+    /// <summary>
     /// Hepsiburada listing'lerini (stok, fiyat, satış durumu) SKU listeleriyle çeker.
     /// </summary>
     public Task<HepsiburadaListingResponse?> GetListingsAsync(Guid companyId, HepsiburadaListingQuery query, CancellationToken cancellationToken = default)
@@ -183,9 +255,7 @@ public class HepsiburadaService : IHepsiburadaService
             // Listing API barkod filtresi sunmadığı için barkod önce katalogda satıcı SKU'ya çevrilir.
             var catalogFilter = !string.IsNullOrEmpty(barcode)
                 ? new HepsiburadaProductQuery(Barcode: barcode, Size: MaxProductPageSize)
-                : IsHepsiburadaSku(productCode!)
-                    ? new HepsiburadaProductQuery(HepsiburadaSku: productCode, Size: MaxProductPageSize)
-                    : new HepsiburadaProductQuery(MerchantSku: productCode, Size: MaxProductPageSize);
+                : BuildProductCodeQuery(productCode!);
 
             var catalogProducts = (await GetCatalogProductsCoreAsync(companyId, catalogFilter, cancellationToken))?.Data ?? [];
 
@@ -511,6 +581,100 @@ public class HepsiburadaService : IHepsiburadaService
 
         return response;
     }
+
+    /// <summary>
+    /// Filtreye uyan tüm katalog sayfalarını toplar; tek barkod/SKU birkaç kayıt döndüğü için sayfa sınırı yalnızca korumadır.
+    /// </summary>
+    private async Task<IReadOnlyList<HepsiburadaCatalogProduct>> GetAllCatalogProductsAsync(Guid companyId, HepsiburadaProductQuery query, CancellationToken cancellationToken)
+    {
+        var products = new List<HepsiburadaCatalogProduct>();
+
+        for (var page = 0; page < MaxCatalogFilterPages; page++)
+        {
+            var response = await GetCatalogProductsCoreAsync(companyId, query with { Page = page }, cancellationToken);
+            products.AddRange(response?.Data ?? []);
+
+            if (response is null || page + 1 >= (response.TotalPages ?? 0))
+                break;
+        }
+
+        return products;
+    }
+
+    private static HepsiburadaProductQuery BuildProductCodeQuery(string productCode) =>
+        IsHepsiburadaSku(productCode)
+            ? new HepsiburadaProductQuery(HepsiburadaSku: productCode, Size: MaxProductPageSize)
+            : new HepsiburadaProductQuery(MerchantSku: productCode, Size: MaxProductPageSize);
+
+    /// <summary>
+    /// Aralıktaki OMS sipariş satırlarını tarar ve ürün başına (satıcı SKU, yoksa barkod) ilk satırı döner.
+    /// İstek sınırına takılırsa o ana kadar bulunan ürünler döner ve tarama kesik işaretlenir.
+    /// </summary>
+    private async Task<(List<HepsiburadaOrderItem> Items, bool IsTruncated)> ScanOrderedProductsAsync(
+        Guid companyId, DateTime startDate, DateTime endDate, CancellationToken cancellationToken)
+    {
+        var items = new List<HepsiburadaOrderItem>();
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var requestCount = 0;
+
+        for (var windowStart = startDate; windowStart < endDate; windowStart += MaxOmsOrderWindow)
+        {
+            var windowEnd = windowStart + MaxOmsOrderWindow < endDate ? windowStart + MaxOmsOrderWindow : endDate;
+
+            for (var offset = 0; ; offset += MaxOrderListLimit)
+            {
+                if (requestCount++ >= MaxProductScanRequests)
+                    return (items, true);
+
+                var queryParams = new List<string> { $"offset={offset}", $"limit={MaxOrderListLimit}" };
+                AddIfNotEmpty(queryParams, "begindate", FormatOmsDate(windowStart));
+                AddIfNotEmpty(queryParams, "enddate", FormatOmsDate(windowEnd));
+
+                var response = await SendRequestAsync<HepsiburadaOrderPageResponse>(
+                    companyId,
+                    HepsiburadaApi.Oms,
+                    sellerId => $"/orders/merchantid/{Uri.EscapeDataString(sellerId)}?{string.Join("&", queryParams)}",
+                    body: null,
+                    cancellationToken);
+
+                var pageItems = response?.Items ?? [];
+                foreach (var item in pageItems)
+                {
+                    var key = OrderedProductKey(item);
+                    if (key is not null && seenKeys.Add(key))
+                        items.Add(item);
+                }
+
+                if (pageItems.Count < MaxOrderListLimit || offset + pageItems.Count >= (response?.TotalCount ?? 0))
+                    break;
+            }
+        }
+
+        return (items, false);
+    }
+
+    private static string? OrderedProductKey(HepsiburadaOrderItem item)
+    {
+        var key = string.IsNullOrWhiteSpace(item.MerchantSku) ? ResolveOrderItemBarcode(item) : item.MerchantSku;
+        return string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+    }
+
+    private static string? ResolveOrderItemBarcode(HepsiburadaOrderItem item) =>
+        string.IsNullOrWhiteSpace(item.ProductBarcode) ? item.Barcode?.Trim() : item.ProductBarcode.Trim();
+
+    /// <summary>Kataloğa henüz düşmemiş (veya kaldırılmış) ürün sipariş satırındaki bilgiyle temsil edilir.</summary>
+    private static HepsiburadaCatalogProduct MapOrderItemToProduct(HepsiburadaOrderItem item) => new()
+    {
+        MerchantSku = item.MerchantSku?.Trim(),
+        Barcode = ResolveOrderItemBarcode(item),
+        HepsiburadaSku = item.Sku?.Trim(),
+        ProductName = item.Name,
+        Tax = item.VatRate,
+        Price = item.UnitPrice?.Amount,
+        VariantTypeAttributes = item.Properties
+            .Select(property => new HepsiburadaProductAttribute { Name = property.DisplayName ?? property.Name, Value = property.Value })
+            .ToList()
+    };
 
     private Task<HepsiburadaListingResponse?> GetListingsCoreAsync(Guid companyId, HepsiburadaListingQuery query, CancellationToken cancellationToken)
     {

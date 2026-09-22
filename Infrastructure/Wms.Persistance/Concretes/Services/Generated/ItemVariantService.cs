@@ -43,7 +43,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
                 query = query.Where(x =>
-                    (x.ImageUrl != null && x.ImageUrl.ToLower().Contains(searchTerm)) ||
                     x.ItemCode.ToLower().Contains(searchTerm) ||
                     (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
                     (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)));
@@ -53,7 +52,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
 
             query = request.SortBy?.ToLowerInvariant() switch
             {
-                "imageurl" => request.SortDescending ? query.OrderByDescending(x => x.ImageUrl) : query.OrderBy(x => x.ImageUrl),
                 "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
                 "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
                 "colorcode" => request.SortDescending ? query.OrderByDescending(x => x.ColorCode) : query.OrderBy(x => x.ColorCode),
@@ -89,7 +87,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             var entity = new WmsItemVariant
             {
                 Id = Guid.NewGuid(),
-                ImageUrl = request.ImageUrl,
                 CompanyId = request.CompanyId,
                 ItemCode = request.ItemCode,
                 ColorCode = request.ColorCode,
@@ -114,7 +111,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (entity is null)
                 throw WmsErrors.WmsItemVariantNotFound;
 
-            entity.ImageUrl = request.ImageUrl;
             entity.ItemCode = request.ItemCode;
             entity.ColorCode = request.ColorCode;
             entity.ItemDim1Code = request.ItemDim1Code;
@@ -140,7 +136,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
         private static ItemVariantResponse MapToResponse(WmsItemVariant entity) =>
             new(
                 entity.Id,
-                entity.ImageUrl,
                 entity.CompanyId,
                 entity.ItemCode,
                 entity.ColorCode,

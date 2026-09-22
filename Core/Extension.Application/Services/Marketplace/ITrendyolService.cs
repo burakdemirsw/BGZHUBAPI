@@ -37,6 +37,27 @@ public interface ITrendyolService
     Task<TrendyolProductInventoryResponse?> GetProductsInventoryAndPriceAsync(Guid companyId, TrendyolProductInventoryQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Trendyol onaylı ürünlerini içerik bilgisiyle (başlık, marka, kategori, görsel, özellikler, varyantlar) listeler.
+    /// Filtre verilmezse tüm onaylı ürünleri sayfalı döner.
+    /// </summary>
+    Task<TrendyolApprovedProductResponse?> GetApprovedProductsAsync(Guid companyId, TrendyolApprovedProductQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün (model) koduna — Trendyol productMainId — göre onaylı ürünün tüm renk ve varyantlarını çeker.
+    /// </summary>
+    Task<TrendyolApprovedProductResponse?> GetApprovedProductsByProductCodeAsync(Guid companyId, string productCode, int page = 0, int size = 50, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Barkoda göre onaylı ürünü (barkodun bağlı olduğu content ve varyantlarıyla) çeker.
+    /// </summary>
+    Task<TrendyolApprovedProductResponse?> GetApprovedProductsByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tarih aralığında açılan veya değişen onaylı ürünleri çeker; dateQueryType verilmezse Trendyol varsayılanı uygulanır.
+    /// </summary>
+    Task<TrendyolApprovedProductResponse?> GetApprovedProductsByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, string? dateQueryType = null, int page = 0, int size = 50, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Trendyol'da barkod bazlı stok ve fiyat günceller (yazma işlemi). Asenkron çalışır; batchRequestId döner.
     /// </summary>
     Task<TrendyolBatchRequestResponse?> UpdatePriceAndInventoryAsync(Guid companyId, TrendyolUpdatePriceAndInventoryRequest request, CancellationToken cancellationToken = default);

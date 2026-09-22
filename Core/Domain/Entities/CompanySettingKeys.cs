@@ -1,0 +1,29 @@
+namespace Domain.Entities
+{
+    /// <summary>
+    /// Runtime'ın okuduğu dbo.CompanySettingDefinitions.Key değerleri. Tanımın kendisi (tip, varsayılan, kategori)
+    /// veritabanındadır; panelden eklenen diğer anahtarlar koda dokunmadan okunabilir.
+    /// </summary>
+    public static class CompanySettingKeys
+    {
+        public const string TwoFactorAuthEnabled = "two_factor_auth_enabled";
+        public const string AutoReplyEnabled = "auto_reply_enabled";
+        public const string WorkHoursEnabled = "work_hours_enabled";
+        public const string WorkHoursStart = "work_hours_start";
+        public const string WorkHoursEnd = "work_hours_end";
+    }
+
+    /// <summary>dbo.CompanySettingDefinitions.DataType değerleri.</summary>
+    public static class CompanySettingDataTypes
+    {
+        public const string Int = "int";
+        public const string Decimal = "decimal";
+        public const string Bool = "bool";
+        public const string String = "string";
+
+        /// <summary>Günün saati, HH:mm biçiminde saklanır.</summary>
+        public const string Time = "time";
+
+        public static readonly string[] All = [Int, Decimal, Bool, String, Time];
+    }
+}

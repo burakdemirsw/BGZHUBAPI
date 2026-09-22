@@ -24,10 +24,6 @@ namespace Persistance.Concretes.Services
         public async Task<PagedResult<CompanyResponse>> GetPagedAsync(PaginationRequest request)
         {
             var query = _repository.GetWhere(c => c.Id == request.CompanyId, tracking: false)
-                .Include(c => c.Country)
-                .Include(c => c.City)
-                .Include(c => c.District)
-                .Include(c => c.Neighbourhood)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
@@ -62,10 +58,6 @@ namespace Persistance.Concretes.Services
         public async Task<CompanyResponse> GetByIdAsync(Guid id)
         {
             var entity = await _repository.GetWhere(x => x.Id == id, tracking: false)
-                .Include(c => c.Country)
-                .Include(c => c.City)
-                .Include(c => c.District)
-                .Include(c => c.Neighbourhood)
                 .FirstOrDefaultAsync();
 
             if (entity is null)
@@ -77,10 +69,6 @@ namespace Persistance.Concretes.Services
         public async Task<CompanyResponse> GetByTaxNumberAsync(string taxNumber)
         {
             var entity = await _repository.GetWhere(x => x.TaxNumber == taxNumber, tracking: false)
-                .Include(c => c.Country)
-                .Include(c => c.City)
-                .Include(c => c.District)
-                .Include(c => c.Neighbourhood)
                 .FirstOrDefaultAsync();
 
             if (entity is null)
@@ -103,10 +91,9 @@ namespace Persistance.Concretes.Services
                 Email = request.Email,
                 Website = request.Website,
                 LogoUrl = request.LogoUrl,
-                CountryId = request.CountryId,
-                CityId = request.CityId,
-                DistrictId = request.DistrictId,
-                NeighbourhoodId = request.NeighbourhoodId,
+                Country = request.Country,
+                City = request.City,
+                District = request.District,
                 Address = request.Address,
                 PostalCode = request.PostalCode,
                 IsBlocked = false,
@@ -135,10 +122,9 @@ namespace Persistance.Concretes.Services
             entity.Email = request.Email;
             entity.Website = request.Website;
             entity.LogoUrl = request.LogoUrl;
-            entity.CountryId = request.CountryId;
-            entity.CityId = request.CityId;
-            entity.DistrictId = request.DistrictId;
-            entity.NeighbourhoodId = request.NeighbourhoodId;
+            entity.Country = request.Country;
+            entity.City = request.City;
+            entity.District = request.District;
             entity.Address = request.Address;
             entity.PostalCode = request.PostalCode;
             entity.IsBlocked = request.IsBlocked;
@@ -163,10 +149,7 @@ namespace Persistance.Concretes.Services
             return new CompanyResponse(
                 c.Id, c.Name, c.TaxNumber, c.TaxOffice, c.TradeRegisterNo, c.MersisNo,
                 c.Phone, c.Email, c.Website, c.LogoUrl,
-                c.CountryId, c.Country?.Name,
-                c.CityId, c.City?.Name,
-                c.DistrictId, c.District?.Name,
-                c.NeighbourhoodId, c.Neighbourhood?.Name,
+                c.Country, c.City, c.District,
                 c.Address, c.PostalCode, c.IsBlocked,
                 c.CreatedDate, c.UpdatedDate);
         }

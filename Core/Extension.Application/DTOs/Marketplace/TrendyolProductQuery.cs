@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Extension.Application.DTOs.Marketplace;
@@ -20,6 +21,37 @@ public sealed record TrendyolProductInventoryQuery(
     string? ProductCode = null,
     string? StockCode = null,
     string? ContentId = null,
+    string? Status = null,
+    string? OrderByDirection = null,
+    string? NextPageToken = null,
+    int Page = 0,
+    int Size = 50);
+
+/// <summary>
+/// Trendyol onaylı ürün içerik listeleme parametreleri (Ürün Filtreleme – Onaylı Ürün V2, filterApprovedProducts).
+/// Yanıt content bazlıdır: her content (model + renk) altında barkod bazlı varyantlar döner.
+/// Filtre verilmezse tüm onaylı ürünler sayfalı döner.
+/// </summary>
+/// <param name="Barcode">Varyant barkodu; barkodun bağlı olduğu content'i döner.</param>
+/// <param name="Barcodes">Virgülle ayrılmış barkod listesi (en fazla 50).</param>
+/// <param name="ProductCode">Ürün (model) kodu; Trendyol'daki productMainId alanına karşılık gelir.</param>
+/// <param name="StockCode">Satıcı stok kodu.</param>
+/// <param name="ContentId">Trendyol içerik (ürün) id değeri.</param>
+/// <param name="StartDate">Tarih filtresinin başlangıcı; DateQueryType'taki tarihe uygulanır.</param>
+/// <param name="EndDate">Tarih filtresinin bitişi.</param>
+/// <param name="DateQueryType">VARIANT_CREATED_DATE (sellerCreatedDate), VARIANT_MODIFIED_DATE (sellerModifiedDate), CONTENT_MODIFIED_DATE (lastModifiedDate).</param>
+/// <param name="Status">archived, blacklisted, locked, onSale, notOnSale.</param>
+/// <param name="OrderByDirection">Satıcı oluşturma tarihine göre ASC veya DESC.</param>
+/// <param name="NextPageToken">page × size 10.000'i aşan sonuçlar için önceki yanıttaki nextPageToken.</param>
+public sealed record TrendyolApprovedProductQuery(
+    string? Barcode = null,
+    string? Barcodes = null,
+    string? ProductCode = null,
+    string? StockCode = null,
+    string? ContentId = null,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null,
+    string? DateQueryType = null,
     string? Status = null,
     string? OrderByDirection = null,
     string? NextPageToken = null,

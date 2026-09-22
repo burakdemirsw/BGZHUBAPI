@@ -60,6 +60,39 @@ namespace Api.Controllers.Company
             return Ok(ApiResponse<object>.NoContent("Extension kategorisi başarıyla silindi."));
         }
 
+        /// <summary>Ayar alanı kategorilerini (Bağlantı Bilgileri, Otomasyon ...) listeler; tüm extension'lar için ortaktır.</summary>
+        [HttpGet("setting-categories")]
+        public async Task<ActionResult<ApiResponse<List<ExtensionSettingCategoryResponse>>>> GetSettingCategories(CancellationToken cancellationToken)
+        {
+            var data = await _service.GetSettingCategoriesAsync();
+            return Ok(ApiResponse<List<ExtensionSettingCategoryResponse>>.Success(data, data.Count));
+        }
+
+        /// <summary>Yeni ayar alanı kategorisi açar.</summary>
+        [HttpPost("setting-categories")]
+        public async Task<ActionResult<ApiResponse<ExtensionSettingCategoryResponse>>> CreateSettingCategory([FromBody] CreateExtensionSettingCategoryRequest request, CancellationToken cancellationToken)
+        {
+            var data = await _service.CreateSettingCategoryAsync(request);
+            var response = ApiResponse<ExtensionSettingCategoryResponse>.Created(data);
+            return CreatedAtAction(nameof(GetSettingCategories), routeValues: null, value: response);
+        }
+
+        /// <summary>Ayar kategorisini günceller (kod değiştirilmez; ayar alanları koda bağlıdır).</summary>
+        [HttpPost("setting-categories/update/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> UpdateSettingCategory(Guid id, [FromBody] UpdateExtensionSettingCategoryRequest request, CancellationToken cancellationToken)
+        {
+            await _service.UpdateSettingCategoryAsync(id, request);
+            return Ok(ApiResponse<object>.NoContent("Ayar kategorisi başarıyla güncellendi."));
+        }
+
+        /// <summary>Ayar kategorisini siler; bağlı ayar alanı varsa silinmez.</summary>
+        [HttpPost("setting-categories/delete/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> DeleteSettingCategory(Guid id, CancellationToken cancellationToken)
+        {
+            await _service.DeleteSettingCategoryAsync(id);
+            return Ok(ApiResponse<object>.NoContent("Ayar kategorisi başarıyla silindi."));
+        }
+
         [HttpGet("definitions")]
         public async Task<ActionResult<ApiResponse<List<ExtensionDefinitionResponse>>>> GetDefinitions(CancellationToken cancellationToken)
         {

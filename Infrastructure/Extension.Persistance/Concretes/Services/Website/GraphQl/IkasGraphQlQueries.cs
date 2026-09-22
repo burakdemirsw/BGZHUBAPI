@@ -60,6 +60,7 @@ internal static class IkasGraphQlQueries
     """;
 
     // searchProducts bazı mağaza uygulamalarında totalCount dolu olsa da data'yı hep boş döndürdüğü için listProduct kullanılır.
+    // listProduct'ta tarih argümanı (updatedAt) yoktur; tarih aralığı "-updatedAt" sıralı sayfalardan serviste süzülür.
     public const string ListProductsQuery = $$"""
         query ($id: StringFilterInput, $sku: StringFilterInput, $barcodeList: StringFilterInput, $search: String, $pagination: PaginationInput) {
           listProduct(id: $id, sku: $sku, barcodeList: $barcodeList, search: $search, pagination: $pagination, sort: "-updatedAt") {
@@ -69,6 +70,8 @@ internal static class IkasGraphQlQueries
               name
               type
               deleted
+              createdAt
+              updatedAt
               brand { name }
               categories { name }
               tags { name }

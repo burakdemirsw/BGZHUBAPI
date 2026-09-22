@@ -1,4 +1,41 @@
+using System;
+
 namespace Extension.Application.DTOs.Marketplace;
+
+/// <summary>
+/// Ürün kodu (varyant SKU) ile ürün kartı sorgusu. Tam eşleşme yoksa kod model kodu kabul edilip
+/// SKU öneki ile aranır (ABC123 → ABC123-RED-M).
+/// </summary>
+public sealed record ShopifyProductCodeQuery(string ProductCode);
+
+/// <summary>
+/// Barkod ile ürün kartı sorgusu (tam eşleşme).
+/// </summary>
+public sealed record ShopifyProductBarcodeQuery(string Barcode);
+
+/// <summary>
+/// Tarih filtresinin uygulanacağı ürün alanı.
+/// </summary>
+public enum ShopifyProductDateField
+{
+    /// <summary>Ürünün son güncellenme tarihi (değişen ürünleri çekmek için).</summary>
+    Updated = 0,
+
+    /// <summary>Ürünün oluşturulma tarihi (yeni ürünleri çekmek için).</summary>
+    Created = 1
+}
+
+/// <summary>
+/// Tarih aralığına göre ürün kartı sorgusu. Tarihlerden en az biri zorunludur; ürünler tüm varyantlarıyla döner.
+/// </summary>
+/// <param name="Limit">Sayfa başına ürün sayısı (1-5). Varyantlar da çekildiği için sorgu maliyeti sınırı düşüktür.</param>
+/// <param name="After">Sonraki sayfa için önceki yanıttaki EndCursor.</param>
+public sealed record ShopifyProductDateRangeQuery(
+    DateTime? StartDate = null,
+    DateTime? EndDate = null,
+    ShopifyProductDateField DateField = ShopifyProductDateField.Updated,
+    int Limit = 5,
+    string? After = null);
 
 /// <summary>
 /// Shopify ürün listeleme sorgu parametreleri.

@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Application.Services.BackgroundJobs;
 using Wms.Application.DTOs.OrderImport;
 using Wms.Application.Repositories;
 using Wms.Application.Services;
@@ -73,7 +74,19 @@ namespace Wms.Persistance
             services.AddScoped<IWmsOrderSourceAdapter, TicimaxOrderSourceAdapter>();
             services.AddScoped<IWmsOrderImportService, WmsOrderImportService>();
             services.AddScoped<IWmsOrderSyncService, WmsOrderSyncService>();
-            services.AddHostedService<WmsOrderSyncBackgroundService>();
+            // Zamanlanmış iş: çalışma/aralık dbo.BackgroundJobs (WMS_ORDER_SYNC) satırından yönetilir.
+            services.AddScoped<IScheduledJob, WmsOrderSyncJob>();
+
+            // Ürün aktarımı: website/pazaryeri ürün kartları → WMS katalog tabloları (stok/fiyat aktarılmaz).
+            services.AddScoped<IWmsItemImportService, Concretes.Services.ItemImport.WmsItemImportService>();
+            services.AddScoped<IWmsItemSyncService, Concretes.Services.ItemImport.WmsItemSyncService>();
+            services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.TicimaxItemSourceAdapter>();
+            services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.IkasItemSourceAdapter>();
+            services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.ShopifyItemSourceAdapter>();
+            services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.BoynerItemSourceAdapter>();
+            services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.TrendyolItemSourceAdapter>();
+            services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.HepsiburadaItemSourceAdapter>();
+            services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.BeymenItemSourceAdapter>();
         }
     }
 }

@@ -14,6 +14,88 @@ namespace TicimaxProductService
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
     [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.Runtime.Serialization.DataContractAttribute(Name="KategoriSayfalama", Namespace="http://schemas.datacontract.org/2004/07/")]
+    public partial class KategoriSayfalama : object
+    {
+        
+        private int KayitSayisiField;
+        
+        private int LastIdField;
+        
+        private int SayfaNoField;
+        
+        private string SiralamaDegeriField;
+        
+        private string SiralamaYonuField;
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public int KayitSayisi
+        {
+            get
+            {
+                return this.KayitSayisiField;
+            }
+            set
+            {
+                this.KayitSayisiField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public int LastId
+        {
+            get
+            {
+                return this.LastIdField;
+            }
+            set
+            {
+                this.LastIdField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public int SayfaNo
+        {
+            get
+            {
+                return this.SayfaNoField;
+            }
+            set
+            {
+                this.SayfaNoField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string SiralamaDegeri
+        {
+            get
+            {
+                return this.SiralamaDegeriField;
+            }
+            set
+            {
+                this.SiralamaDegeriField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string SiralamaYonu
+        {
+            get
+            {
+                return this.SiralamaYonuField;
+            }
+            set
+            {
+                this.SiralamaYonuField = value;
+            }
+        }
+    }
+    
+    [System.Diagnostics.DebuggerStepThroughAttribute()]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
     [System.Runtime.Serialization.DataContractAttribute(Name="Kategori", Namespace="http://schemas.datacontract.org/2004/07/")]
     public partial class Kategori : object
     {
@@ -30,7 +112,11 @@ namespace TicimaxProductService
         
         private string KodField;
         
+        private string MobileSpecialFieldField;
+        
         private int PIDField;
+        
+        private TicimaxProductService.PaylasimAyar PaylasimAyarField;
         
         private string SeoAnahtarKelimeField;
         
@@ -39,6 +125,8 @@ namespace TicimaxProductService
         private string SeoSayfaBaslikField;
         
         private int SiraField;
+        
+        private System.Nullable<bool> SosyaMedyaPaylasimBilgiGuncelleField;
         
         private string TanimField;
         
@@ -122,6 +210,19 @@ namespace TicimaxProductService
             }
         }
         
+        [System.Runtime.Serialization.DataMemberAttribute(EmitDefaultValue=false)]
+        public string MobileSpecialField
+        {
+            get
+            {
+                return this.MobileSpecialFieldField;
+            }
+            set
+            {
+                this.MobileSpecialFieldField = value;
+            }
+        }
+        
         [System.Runtime.Serialization.DataMemberAttribute()]
         public int PID
         {
@@ -132,6 +233,19 @@ namespace TicimaxProductService
             set
             {
                 this.PIDField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public TicimaxProductService.PaylasimAyar PaylasimAyar
+        {
+            get
+            {
+                return this.PaylasimAyarField;
+            }
+            set
+            {
+                this.PaylasimAyarField = value;
             }
         }
         
@@ -187,6 +301,19 @@ namespace TicimaxProductService
             }
         }
         
+        [System.Runtime.Serialization.DataMemberAttribute(EmitDefaultValue=false)]
+        public System.Nullable<bool> SosyaMedyaPaylasimBilgiGuncelle
+        {
+            get
+            {
+                return this.SosyaMedyaPaylasimBilgiGuncelleField;
+            }
+            set
+            {
+                this.SosyaMedyaPaylasimBilgiGuncelleField = value;
+            }
+        }
+        
         [System.Runtime.Serialization.DataMemberAttribute()]
         public string Tanim
         {
@@ -210,6 +337,73 @@ namespace TicimaxProductService
             set
             {
                 this.UrlField = value;
+            }
+        }
+    }
+    
+    [System.Diagnostics.DebuggerStepThroughAttribute()]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.Runtime.Serialization.DataContractAttribute(Name="PaylasimAyar", Namespace="http://schemas.datacontract.org/2004/07/")]
+    public partial class PaylasimAyar : object
+    {
+        
+        private string AciklamaField;
+        
+        private string BaslikField;
+        
+        private string DilField;
+        
+        private string ResimField;
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string Aciklama
+        {
+            get
+            {
+                return this.AciklamaField;
+            }
+            set
+            {
+                this.AciklamaField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string Baslik
+        {
+            get
+            {
+                return this.BaslikField;
+            }
+            set
+            {
+                this.BaslikField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string Dil
+        {
+            get
+            {
+                return this.DilField;
+            }
+            set
+            {
+                this.DilField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string Resim
+        {
+            get
+            {
+                return this.ResimField;
+            }
+            set
+            {
+                this.ResimField = value;
             }
         }
     }
@@ -1845,6 +2039,8 @@ namespace TicimaxProductService
         
         private string IcerikField;
         
+        private System.Nullable<bool> PaketteGosterField;
+        
         private int SiraField;
         
         private string TanimField;
@@ -1876,6 +2072,19 @@ namespace TicimaxProductService
             set
             {
                 this.IcerikField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public System.Nullable<bool> PaketteGoster
+        {
+            get
+            {
+                return this.PaketteGosterField;
+            }
+            set
+            {
+                this.PaketteGosterField = value;
             }
         }
         
@@ -2838,6 +3047,8 @@ namespace TicimaxProductService
         
         private string IcerikField;
         
+        private TicimaxProductService.PaylasimAyar PaylasimAyarField;
+        
         private string ResimField;
         
         private string SeoAnahtarKelimeField;
@@ -2847,6 +3058,8 @@ namespace TicimaxProductService
         private string SeoSayfaBaslikField;
         
         private int SiraField;
+        
+        private System.Nullable<bool> SosyaMedyaPaylasimBilgiGuncelleField;
         
         private string TanimField;
         
@@ -2931,6 +3144,19 @@ namespace TicimaxProductService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
+        public TicimaxProductService.PaylasimAyar PaylasimAyar
+        {
+            get
+            {
+                return this.PaylasimAyarField;
+            }
+            set
+            {
+                this.PaylasimAyarField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
         public string Resim
         {
             get
@@ -2992,6 +3218,19 @@ namespace TicimaxProductService
             set
             {
                 this.SiraField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute(EmitDefaultValue=false)]
+        public System.Nullable<bool> SosyaMedyaPaylasimBilgiGuncelle
+        {
+            get
+            {
+                return this.SosyaMedyaPaylasimBilgiGuncelleField;
+            }
+            set
+            {
+                this.SosyaMedyaPaylasimBilgiGuncelleField = value;
             }
         }
         
@@ -3112,6 +3351,12 @@ namespace TicimaxProductService
         
         private int IDField;
         
+        private string IcerikField;
+        
+        private System.Nullable<bool> IcerikGuncelleField;
+        
+        private TicimaxProductService.PaylasimAyar PaylasimAyarField;
+        
         private string ResimField;
         
         private string SeoAnahtarKelimeField;
@@ -3119,6 +3364,8 @@ namespace TicimaxProductService
         private string SeoSayfaAciklamaField;
         
         private string SeoSayfaBaslikField;
+        
+        private System.Nullable<bool> SosyaMedyaPaylasimBilgiGuncelleField;
         
         private string TanimField;
         
@@ -3134,6 +3381,45 @@ namespace TicimaxProductService
             set
             {
                 this.IDField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string Icerik
+        {
+            get
+            {
+                return this.IcerikField;
+            }
+            set
+            {
+                this.IcerikField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute(EmitDefaultValue=false)]
+        public System.Nullable<bool> IcerikGuncelle
+        {
+            get
+            {
+                return this.IcerikGuncelleField;
+            }
+            set
+            {
+                this.IcerikGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public TicimaxProductService.PaylasimAyar PaylasimAyar
+        {
+            get
+            {
+                return this.PaylasimAyarField;
+            }
+            set
+            {
+                this.PaylasimAyarField = value;
             }
         }
         
@@ -3189,6 +3475,19 @@ namespace TicimaxProductService
             }
         }
         
+        [System.Runtime.Serialization.DataMemberAttribute(EmitDefaultValue=false)]
+        public System.Nullable<bool> SosyaMedyaPaylasimBilgiGuncelle
+        {
+            get
+            {
+                return this.SosyaMedyaPaylasimBilgiGuncelleField;
+            }
+            set
+            {
+                this.SosyaMedyaPaylasimBilgiGuncelleField = value;
+            }
+        }
+        
         [System.Runtime.Serialization.DataMemberAttribute()]
         public string Tanim
         {
@@ -3224,6 +3523,8 @@ namespace TicimaxProductService
         
         private bool AktifField;
         
+        private string DilKoduField;
+        
         private string DovizKoduField;
         
         private System.DateTime GuncellemeTarihiField;
@@ -3244,6 +3545,19 @@ namespace TicimaxProductService
             set
             {
                 this.AktifField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string DilKodu
+        {
+            get
+            {
+                return this.DilKoduField;
+            }
+            set
+            {
+                this.DilKoduField = value;
             }
         }
         
@@ -3321,6 +3635,8 @@ namespace TicimaxProductService
         
         private int IDField;
         
+        private System.Nullable<bool> KaynakIdAtamaAktifField;
+        
         private int SiraField;
         
         private string TanimField;
@@ -3335,6 +3651,19 @@ namespace TicimaxProductService
             set
             {
                 this.IDField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public System.Nullable<bool> KaynakIdAtamaAktif
+        {
+            get
+            {
+                return this.KaynakIdAtamaAktifField;
+            }
+            set
+            {
+                this.KaynakIdAtamaAktifField = value;
             }
         }
         
@@ -3449,6 +3778,8 @@ namespace TicimaxProductService
         
         private int IDField;
         
+        private System.Nullable<bool> KaynakIdAtamaAktifField;
+        
         private string KodField;
         
         private int SiraField;
@@ -3478,6 +3809,19 @@ namespace TicimaxProductService
             set
             {
                 this.IDField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public System.Nullable<bool> KaynakIdAtamaAktif
+        {
+            get
+            {
+                return this.KaynakIdAtamaAktifField;
+            }
+            set
+            {
+                this.KaynakIdAtamaAktifField = value;
             }
         }
         
@@ -3603,6 +3947,8 @@ namespace TicimaxProductService
         
         private int IDField;
         
+        private System.Nullable<bool> KaynakIdAtamaAktifField;
+        
         private string KodField;
         
         private int OzellikIDField;
@@ -3621,6 +3967,19 @@ namespace TicimaxProductService
             set
             {
                 this.IDField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public System.Nullable<bool> KaynakIdAtamaAktif
+        {
+            get
+            {
+                return this.KaynakIdAtamaAktifField;
+            }
+            set
+            {
+                this.KaynakIdAtamaAktifField = value;
             }
         }
         
@@ -4994,6 +5353,8 @@ namespace TicimaxProductService
         
         private bool KayitSayisinaGoreGetirField;
         
+        private int LastIdField;
+        
         private string SiralamaDegeriField;
         
         private string SiralamaYonuField;
@@ -5034,6 +5395,19 @@ namespace TicimaxProductService
             set
             {
                 this.KayitSayisinaGoreGetirField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public int LastId
+        {
+            get
+            {
+                return this.LastIdField;
+            }
+            set
+            {
+                this.LastIdField = value;
             }
         }
         
@@ -5174,6 +5548,8 @@ namespace TicimaxProductService
         
         private string OzelAlan5Field;
         
+        private bool PaketUrunuMuField;
+        
         private int PuanDegerField;
         
         private bool PuanKullanimiIptalAktifField;
@@ -5263,6 +5639,8 @@ namespace TicimaxProductService
         private bool YeniUrunField;
         
         private string YonlendirmeAdresiField;
+        
+        private bool YurtDisiKapaliField;
         
         [System.Runtime.Serialization.DataMemberAttribute()]
         public string Aciklama
@@ -5941,6 +6319,19 @@ namespace TicimaxProductService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool PaketUrunuMu
+        {
+            get
+            {
+                return this.PaketUrunuMuField;
+            }
+            set
+            {
+                this.PaketUrunuMuField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
         public int PuanDeger
         {
             get
@@ -6524,6 +6915,19 @@ namespace TicimaxProductService
                 this.YonlendirmeAdresiField = value;
             }
         }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool YurtDisiKapali
+        {
+            get
+            {
+                return this.YurtDisiKapaliField;
+            }
+            set
+            {
+                this.YurtDisiKapaliField = value;
+            }
+        }
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
@@ -6818,6 +7222,8 @@ namespace TicimaxProductService
         
         private int IDField;
         
+        private double IndirimliBirimFiyatiField;
+        
         private double IndirimliFiyatiField;
         
         private double IndirimliFiyati1Field;
@@ -6982,6 +7388,8 @@ namespace TicimaxProductService
         
         private System.Collections.Generic.List<TicimaxProductService.VaryasyonOzellik> OzelliklerField;
         
+        private int PaketAdediField;
+        
         private string ParaBirimiField;
         
         private int ParaBirimi10IdField;
@@ -7031,6 +7439,8 @@ namespace TicimaxProductService
         private double PiyasaFiyatiField;
         
         private System.Collections.Generic.List<string> ResimlerField;
+        
+        private double SatisBirimFiyatiField;
         
         private double SatisFiyatiField;
         
@@ -7153,6 +7563,28 @@ namespace TicimaxProductService
         private double UyeTipiFiyat8Field;
         
         private double UyeTipiFiyat9Field;
+        
+        private System.Collections.Generic.List<string> VaryasyonAktifPazaryeriListField;
+        
+        private bool VaryasyonMarketPlaceAktifField;
+        
+        private bool VaryasyonMarketPlaceAktif2Field;
+        
+        private bool VaryasyonMarketPlaceAktif3Field;
+        
+        private bool VaryasyonMarketPlaceAktif4Field;
+        
+        private bool VaryasyonMarketPlaceAktif5Field;
+        
+        private TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup1AyarField;
+        
+        private TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup2AyarField;
+        
+        private TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup3AyarField;
+        
+        private TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup4AyarField;
+        
+        private TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup5AyarField;
         
         [System.Runtime.Serialization.DataMemberAttribute()]
         public bool Aktif
@@ -7320,6 +7752,19 @@ namespace TicimaxProductService
             set
             {
                 this.IDField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public double IndirimliBirimFiyati
+        {
+            get
+            {
+                return this.IndirimliBirimFiyatiField;
+            }
+            set
+            {
+                this.IndirimliBirimFiyatiField = value;
             }
         }
         
@@ -8390,6 +8835,19 @@ namespace TicimaxProductService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
+        public int PaketAdedi
+        {
+            get
+            {
+                return this.PaketAdediField;
+            }
+            set
+            {
+                this.PaketAdediField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
         public string ParaBirimi
         {
             get
@@ -8711,6 +9169,19 @@ namespace TicimaxProductService
             set
             {
                 this.ResimlerField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public double SatisBirimFiyati
+        {
+            get
+            {
+                return this.SatisBirimFiyatiField;
+            }
+            set
+            {
+                this.SatisBirimFiyatiField = value;
             }
         }
         
@@ -9506,6 +9977,231 @@ namespace TicimaxProductService
                 this.UyeTipiFiyat9Field = value;
             }
         }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public System.Collections.Generic.List<string> VaryasyonAktifPazaryeriList
+        {
+            get
+            {
+                return this.VaryasyonAktifPazaryeriListField;
+            }
+            set
+            {
+                this.VaryasyonAktifPazaryeriListField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool VaryasyonMarketPlaceAktif
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceAktifField;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceAktifField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool VaryasyonMarketPlaceAktif2
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceAktif2Field;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceAktif2Field = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool VaryasyonMarketPlaceAktif3
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceAktif3Field;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceAktif3Field = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool VaryasyonMarketPlaceAktif4
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceAktif4Field;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceAktif4Field = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool VaryasyonMarketPlaceAktif5
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceAktif5Field;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceAktif5Field = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup1Ayar
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceGrup1AyarField;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceGrup1AyarField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup2Ayar
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceGrup2AyarField;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceGrup2AyarField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup3Ayar
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceGrup3AyarField;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceGrup3AyarField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup4Ayar
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceGrup4AyarField;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceGrup4AyarField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public TicimaxProductService.VaryasyonMarketPlaceGrupAyar VaryasyonMarketPlaceGrup5Ayar
+        {
+            get
+            {
+                return this.VaryasyonMarketPlaceGrup5AyarField;
+            }
+            set
+            {
+                this.VaryasyonMarketPlaceGrup5AyarField = value;
+            }
+        }
+    }
+    
+    [System.Diagnostics.DebuggerStepThroughAttribute()]
+    [System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.Tools.ServiceModel.Svcutil", "8.0.0")]
+    [System.Runtime.Serialization.DataContractAttribute(Name="VaryasyonMarketPlaceGrupAyar", Namespace="http://schemas.datacontract.org/2004/07/")]
+    public partial class VaryasyonMarketPlaceGrupAyar : object
+    {
+        
+        private bool AktifField;
+        
+        private double EksiStokAdediField;
+        
+        private string GrupAdiField;
+        
+        private double KomisyonDegerField;
+        
+        private int KomisyonTipField;
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool Aktif
+        {
+            get
+            {
+                return this.AktifField;
+            }
+            set
+            {
+                this.AktifField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public double EksiStokAdedi
+        {
+            get
+            {
+                return this.EksiStokAdediField;
+            }
+            set
+            {
+                this.EksiStokAdediField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public string GrupAdi
+        {
+            get
+            {
+                return this.GrupAdiField;
+            }
+            set
+            {
+                this.GrupAdiField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public double KomisyonDeger
+        {
+            get
+            {
+                return this.KomisyonDegerField;
+            }
+            set
+            {
+                this.KomisyonDegerField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public int KomisyonTip
+        {
+            get
+            {
+                return this.KomisyonTipField;
+            }
+            set
+            {
+                this.KomisyonTipField = value;
+            }
+        }
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
@@ -10081,6 +10777,8 @@ namespace TicimaxProductService
         
         private bool OzelAlan5GuncelleField;
         
+        private bool PaketUrunuMuGuncelleField;
+        
         private bool ParaPuanGuncelleField;
         
         private bool PuanKullanimiIptalAktifGuncelleField;
@@ -10162,6 +10860,8 @@ namespace TicimaxProductService
         private bool YayinTarihiGuncelleField;
         
         private bool YeniUrunGuncelleField;
+        
+        private bool YurtDisiKapaliGuncelleField;
         
         [System.Runtime.Serialization.DataMemberAttribute()]
         public bool AciklamaGuncelle
@@ -10697,6 +11397,19 @@ namespace TicimaxProductService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool PaketUrunuMuGuncelle
+        {
+            get
+            {
+                return this.PaketUrunuMuGuncelleField;
+            }
+            set
+            {
+                this.PaketUrunuMuGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
         public bool ParaPuanGuncelle
         {
             get
@@ -11228,6 +11941,19 @@ namespace TicimaxProductService
                 this.YeniUrunGuncelleField = value;
             }
         }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool YurtDisiKapaliGuncelle
+        {
+            get
+            {
+                return this.YurtDisiKapaliGuncelleField;
+            }
+            set
+            {
+                this.YurtDisiKapaliGuncelleField = value;
+            }
+        }
     }
     
     [System.Diagnostics.DebuggerStepThroughAttribute()]
@@ -11237,6 +11963,8 @@ namespace TicimaxProductService
     {
         
         private bool AktifGuncelleField;
+        
+        private bool AktifPazaryeriListGuncelleField;
         
         private bool AlisFiyatiGuncelleField;
         
@@ -11270,7 +11998,21 @@ namespace TicimaxProductService
         
         private bool KonsinyeUrunStokAdediGuncelleField;
         
+        private bool MarketPlaceAktif2GuncelleField;
+        
+        private bool MarketPlaceAktif3GuncelleField;
+        
+        private bool MarketPlaceAktif4GuncelleField;
+        
+        private bool MarketPlaceAktif5GuncelleField;
+        
+        private bool MarketPlaceAktifGuncelleField;
+        
+        private bool MarketPlaceAyarGuncelleField;
+        
         private bool OncekiResimleriSilField;
+        
+        private bool PaketAdediGuncelleField;
         
         private bool ParaBirimiGuncelleField;
         
@@ -11364,6 +12106,19 @@ namespace TicimaxProductService
             set
             {
                 this.AktifGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool AktifPazaryeriListGuncelle
+        {
+            get
+            {
+                return this.AktifPazaryeriListGuncelleField;
+            }
+            set
+            {
+                this.AktifPazaryeriListGuncelleField = value;
             }
         }
         
@@ -11576,6 +12331,84 @@ namespace TicimaxProductService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool MarketPlaceAktif2Guncelle
+        {
+            get
+            {
+                return this.MarketPlaceAktif2GuncelleField;
+            }
+            set
+            {
+                this.MarketPlaceAktif2GuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool MarketPlaceAktif3Guncelle
+        {
+            get
+            {
+                return this.MarketPlaceAktif3GuncelleField;
+            }
+            set
+            {
+                this.MarketPlaceAktif3GuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool MarketPlaceAktif4Guncelle
+        {
+            get
+            {
+                return this.MarketPlaceAktif4GuncelleField;
+            }
+            set
+            {
+                this.MarketPlaceAktif4GuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool MarketPlaceAktif5Guncelle
+        {
+            get
+            {
+                return this.MarketPlaceAktif5GuncelleField;
+            }
+            set
+            {
+                this.MarketPlaceAktif5GuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool MarketPlaceAktifGuncelle
+        {
+            get
+            {
+                return this.MarketPlaceAktifGuncelleField;
+            }
+            set
+            {
+                this.MarketPlaceAktifGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool MarketPlaceAyarGuncelle
+        {
+            get
+            {
+                return this.MarketPlaceAyarGuncelleField;
+            }
+            set
+            {
+                this.MarketPlaceAyarGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
         public bool OncekiResimleriSil
         {
             get
@@ -11585,6 +12418,19 @@ namespace TicimaxProductService
             set
             {
                 this.OncekiResimleriSilField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool PaketAdediGuncelle
+        {
+            get
+            {
+                return this.PaketAdediGuncelleField;
+            }
+            set
+            {
+                this.PaketAdediGuncelleField = value;
             }
         }
         
@@ -15808,6 +16654,8 @@ namespace TicimaxProductService
         
         private string IcerikField;
         
+        private System.Nullable<bool> PaketteGosterField;
+        
         private int SiraField;
         
         private string TanimField;
@@ -15835,6 +16683,19 @@ namespace TicimaxProductService
             set
             {
                 this.IcerikField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public System.Nullable<bool> PaketteGoster
+        {
+            get
+            {
+                return this.PaketteGosterField;
+            }
+            set
+            {
+                this.PaketteGosterField = value;
             }
         }
         
@@ -16655,6 +17516,8 @@ namespace TicimaxProductService
         
         private int IDField;
         
+        private System.Nullable<bool> PaketteGosterField;
+        
         private System.Collections.Generic.List<TicimaxProductService.UrunDetayTabContentByLang> UrunDetayTabBilgileriField;
         
         private int UrunKartiIDField;
@@ -16669,6 +17532,19 @@ namespace TicimaxProductService
             set
             {
                 this.IDField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public System.Nullable<bool> PaketteGoster
+        {
+            get
+            {
+                return this.PaketteGosterField;
+            }
+            set
+            {
+                this.PaketteGosterField = value;
             }
         }
         
@@ -17254,7 +18130,21 @@ namespace TicimaxProductService
         
         private int KdvOraniField;
         
+        private double PiyasaFiyatiField;
+        
         private double SatisFiyatiField;
+        
+        private int UrunKampanyaAdetField;
+        
+        private bool UrunKampanyaAktifField;
+        
+        private bool UrunKampanyaKosulsuzEklenebilirField;
+        
+        private bool UrunKampanyaNormalFiyatKullanField;
+        
+        private double UrunKampanyaSepetTutariField;
+        
+        private double UrunKampanyaUrunFiyatField;
         
         private double UyeTipiFiyat1Field;
         
@@ -17306,6 +18196,19 @@ namespace TicimaxProductService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
+        public double PiyasaFiyati
+        {
+            get
+            {
+                return this.PiyasaFiyatiField;
+            }
+            set
+            {
+                this.PiyasaFiyatiField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
         public double SatisFiyati
         {
             get
@@ -17315,6 +18218,84 @@ namespace TicimaxProductService
             set
             {
                 this.SatisFiyatiField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public int UrunKampanyaAdet
+        {
+            get
+            {
+                return this.UrunKampanyaAdetField;
+            }
+            set
+            {
+                this.UrunKampanyaAdetField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool UrunKampanyaAktif
+        {
+            get
+            {
+                return this.UrunKampanyaAktifField;
+            }
+            set
+            {
+                this.UrunKampanyaAktifField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool UrunKampanyaKosulsuzEklenebilir
+        {
+            get
+            {
+                return this.UrunKampanyaKosulsuzEklenebilirField;
+            }
+            set
+            {
+                this.UrunKampanyaKosulsuzEklenebilirField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool UrunKampanyaNormalFiyatKullan
+        {
+            get
+            {
+                return this.UrunKampanyaNormalFiyatKullanField;
+            }
+            set
+            {
+                this.UrunKampanyaNormalFiyatKullanField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public double UrunKampanyaSepetTutari
+        {
+            get
+            {
+                return this.UrunKampanyaSepetTutariField;
+            }
+            set
+            {
+                this.UrunKampanyaSepetTutariField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public double UrunKampanyaUrunFiyat
+        {
+            get
+            {
+                return this.UrunKampanyaUrunFiyatField;
+            }
+            set
+            {
+                this.UrunKampanyaUrunFiyatField = value;
             }
         }
         
@@ -17394,11 +18375,19 @@ namespace TicimaxProductService
         
         private bool IndirimliFiyatGuncelleField;
         
+        private bool KDVDahilGuncelleField;
+        
+        private bool KdvOraniGuncelleField;
+        
+        private bool PiyasaFiyatiGuncelleField;
+        
         private bool TedarikciKodu2GoreGuncelleField;
         
         private bool TedarikciKodunaGoreGuncelleField;
         
         private bool UrunIdGoreGuncelleField;
+        
+        private bool UrunKampanyaGuncelleField;
         
         private bool UrunKartiIdGoreGuncelleField;
         
@@ -17441,6 +18430,45 @@ namespace TicimaxProductService
         }
         
         [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool KDVDahilGuncelle
+        {
+            get
+            {
+                return this.KDVDahilGuncelleField;
+            }
+            set
+            {
+                this.KDVDahilGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool KdvOraniGuncelle
+        {
+            get
+            {
+                return this.KdvOraniGuncelleField;
+            }
+            set
+            {
+                this.KdvOraniGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool PiyasaFiyatiGuncelle
+        {
+            get
+            {
+                return this.PiyasaFiyatiGuncelleField;
+            }
+            set
+            {
+                this.PiyasaFiyatiGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
         public bool TedarikciKodu2GoreGuncelle
         {
             get
@@ -17476,6 +18504,19 @@ namespace TicimaxProductService
             set
             {
                 this.UrunIdGoreGuncelleField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool UrunKampanyaGuncelle
+        {
+            get
+            {
+                return this.UrunKampanyaGuncelleField;
+            }
+            set
+            {
+                this.UrunKampanyaGuncelleField = value;
             }
         }
         
@@ -19834,7 +20875,7 @@ namespace TicimaxProductService
     {
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SelectKategori", ReplyAction="http://tempuri.org/IUrunServis/SelectKategoriResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Kategori>> SelectKategoriAsync(string UyeKodu, int kategoriID, string dil, System.Nullable<int> parentID);
+        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Kategori>> SelectKategoriAsync(string UyeKodu, int kategoriID, string dil, System.Nullable<int> parentID, TicimaxProductService.KategoriSayfalama sayfalama);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SaveKategori", ReplyAction="http://tempuri.org/IUrunServis/SaveKategoriResponse")]
         System.Threading.Tasks.Task<int> SaveKategoriAsync(string UyeKodu, TicimaxProductService.Kategori kategori);
@@ -19849,7 +20890,7 @@ namespace TicimaxProductService
         System.Threading.Tasks.Task<TicimaxProductService.WebServisResponse> UpdateKategoriDilAsync(string UyeKodu, TicimaxProductService.UpdateKategoriDilRequest request);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SelectMarka", ReplyAction="http://tempuri.org/IUrunServis/SelectMarkaResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Marka>> SelectMarkaAsync(string UyeKodu, int markaID, int kategoriID);
+        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Marka>> SelectMarkaAsync(string UyeKodu, int markaID, int kategoriID, string pasifPazaryeriDahil);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SaveMarka", ReplyAction="http://tempuri.org/IUrunServis/SaveMarkaResponse")]
         System.Threading.Tasks.Task<int> SaveMarkaAsync(string UyeKodu, TicimaxProductService.Marka marka);
@@ -19858,7 +20899,7 @@ namespace TicimaxProductService
         System.Threading.Tasks.Task<TicimaxProductService.WebServisResponse> DeleteMarkaAsync(string UyeKodu, int MarkaID);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SelectTedarikci", ReplyAction="http://tempuri.org/IUrunServis/SelectTedarikciResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Tedarikci>> SelectTedarikciAsync(string UyeKodu, int tedarikciID, int kategoriID);
+        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Tedarikci>> SelectTedarikciAsync(string UyeKodu, int tedarikciID, int kategoriID, string pasifPazaryeriDahil);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SaveTedarikci", ReplyAction="http://tempuri.org/IUrunServis/SaveTedarikciResponse")]
         System.Threading.Tasks.Task<int> SaveTedarikciAsync(string UyeKodu, TicimaxProductService.Tedarikci tedarikci);
@@ -19879,7 +20920,7 @@ namespace TicimaxProductService
         System.Threading.Tasks.Task<int> SaveParaBirimiAsync(string UyeKodu, TicimaxProductService.ParaBirimi parabirimi);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SelectTeknikDetayGrup", ReplyAction="http://tempuri.org/IUrunServis/SelectTeknikDetayGrupResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayGrup>> SelectTeknikDetayGrupAsync(string UyeKodu, int teknikDetayGrupId, string dil, int kategoriId);
+        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayGrup>> SelectTeknikDetayGrupAsync(string UyeKodu, int teknikDetayGrupId, string dil, int kategoriId, string pasifPazaryeriDahil);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SaveTeknikDetayGrup", ReplyAction="http://tempuri.org/IUrunServis/SaveTeknikDetayGrupResponse")]
         System.Threading.Tasks.Task<int> SaveTeknikDetayGrupAsync(string UyeKodu, TicimaxProductService.TeknikDetayGrup m);
@@ -19888,7 +20929,7 @@ namespace TicimaxProductService
         System.Threading.Tasks.Task<TicimaxProductService.WebServisResponse> UpdateTeknikDetayGrupDilAsync(string UyeKodu, TicimaxProductService.UpdateTeknikDetayGrupDilRequest request);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SelectTeknikDetayOzellik", ReplyAction="http://tempuri.org/IUrunServis/SelectTeknikDetayOzellikResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayOzellik>> SelectTeknikDetayOzellikAsync(string UyeKodu, int teknikDetayOzellikId, string dil, int kategoriId, int grupId);
+        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayOzellik>> SelectTeknikDetayOzellikAsync(string UyeKodu, int teknikDetayOzellikId, string dil, int kategoriId, int grupId, string pasifPazaryeriDahil);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SaveTeknikDetayOzellik", ReplyAction="http://tempuri.org/IUrunServis/SaveTeknikDetayOzellikResponse")]
         System.Threading.Tasks.Task<int> SaveTeknikDetayOzellikAsync(string UyeKodu, TicimaxProductService.TeknikDetayOzellik m);
@@ -19897,7 +20938,7 @@ namespace TicimaxProductService
         System.Threading.Tasks.Task<TicimaxProductService.WebServisResponse> UpdateTeknikDetayOzellikDilAsync(string UyeKodu, TicimaxProductService.UpdateTeknikDetayOzellikDilRequest request);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SelectTeknikDetayDeger", ReplyAction="http://tempuri.org/IUrunServis/SelectTeknikDetayDegerResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayDeger>> SelectTeknikDetayDegerAsync(string UyeKodu, int teknikDetayDegerId, string dil, int kategoriId, int ozellikId);
+        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayDeger>> SelectTeknikDetayDegerAsync(string UyeKodu, int teknikDetayDegerId, string dil, int kategoriId, int ozellikId, string pasifPazaryeriDahil);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SaveTeknikDetayDeger", ReplyAction="http://tempuri.org/IUrunServis/SaveTeknikDetayDegerResponse")]
         System.Threading.Tasks.Task<int> SaveTeknikDetayDegerAsync(string UyeKodu, TicimaxProductService.TeknikDetayDeger m);
@@ -19924,7 +20965,7 @@ namespace TicimaxProductService
         System.Threading.Tasks.Task<TicimaxProductService.WebServisResponse> UpdateEkSecenekGrupDilAsync(string UyeKodu, TicimaxProductService.UpdateEkSecenekGrupDilRequest request);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/SelectEkSecenekDeger", ReplyAction="http://tempuri.org/IUrunServis/SelectEkSecenekDegerResponse")]
-        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.EkSecenekDeger>> SelectEkSecenekDegerAsync(string UyeKodu, int ekSecenekGrupId, string dil, int kategoriId);
+        System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.EkSecenekDeger>> SelectEkSecenekDegerAsync(string UyeKodu, int ekSecenekGrupId, string dil, int kategoriId, string pasifPazaryeriDahil);
         
         [System.ServiceModel.OperationContractAttribute(Action="http://tempuri.org/IUrunServis/UpdateEkSecenekDegerDil", ReplyAction="http://tempuri.org/IUrunServis/UpdateEkSecenekDegerDilResponse")]
         System.Threading.Tasks.Task<TicimaxProductService.WebServisResponse> UpdateEkSecenekDegerDilAsync(string UyeKodu, TicimaxProductService.UpdateEkSecenekDegerDilRequest request);
@@ -20248,9 +21289,9 @@ namespace TicimaxProductService
         {
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Kategori>> SelectKategoriAsync(string UyeKodu, int kategoriID, string dil, System.Nullable<int> parentID)
+        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Kategori>> SelectKategoriAsync(string UyeKodu, int kategoriID, string dil, System.Nullable<int> parentID, TicimaxProductService.KategoriSayfalama sayfalama)
         {
-            return base.Channel.SelectKategoriAsync(UyeKodu, kategoriID, dil, parentID);
+            return base.Channel.SelectKategoriAsync(UyeKodu, kategoriID, dil, parentID, sayfalama);
         }
         
         public System.Threading.Tasks.Task<int> SaveKategoriAsync(string UyeKodu, TicimaxProductService.Kategori kategori)
@@ -20273,9 +21314,9 @@ namespace TicimaxProductService
             return base.Channel.UpdateKategoriDilAsync(UyeKodu, request);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Marka>> SelectMarkaAsync(string UyeKodu, int markaID, int kategoriID)
+        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Marka>> SelectMarkaAsync(string UyeKodu, int markaID, int kategoriID, string pasifPazaryeriDahil)
         {
-            return base.Channel.SelectMarkaAsync(UyeKodu, markaID, kategoriID);
+            return base.Channel.SelectMarkaAsync(UyeKodu, markaID, kategoriID, pasifPazaryeriDahil);
         }
         
         public System.Threading.Tasks.Task<int> SaveMarkaAsync(string UyeKodu, TicimaxProductService.Marka marka)
@@ -20288,9 +21329,9 @@ namespace TicimaxProductService
             return base.Channel.DeleteMarkaAsync(UyeKodu, MarkaID);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Tedarikci>> SelectTedarikciAsync(string UyeKodu, int tedarikciID, int kategoriID)
+        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.Tedarikci>> SelectTedarikciAsync(string UyeKodu, int tedarikciID, int kategoriID, string pasifPazaryeriDahil)
         {
-            return base.Channel.SelectTedarikciAsync(UyeKodu, tedarikciID, kategoriID);
+            return base.Channel.SelectTedarikciAsync(UyeKodu, tedarikciID, kategoriID, pasifPazaryeriDahil);
         }
         
         public System.Threading.Tasks.Task<int> SaveTedarikciAsync(string UyeKodu, TicimaxProductService.Tedarikci tedarikci)
@@ -20323,9 +21364,9 @@ namespace TicimaxProductService
             return base.Channel.SaveParaBirimiAsync(UyeKodu, parabirimi);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayGrup>> SelectTeknikDetayGrupAsync(string UyeKodu, int teknikDetayGrupId, string dil, int kategoriId)
+        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayGrup>> SelectTeknikDetayGrupAsync(string UyeKodu, int teknikDetayGrupId, string dil, int kategoriId, string pasifPazaryeriDahil)
         {
-            return base.Channel.SelectTeknikDetayGrupAsync(UyeKodu, teknikDetayGrupId, dil, kategoriId);
+            return base.Channel.SelectTeknikDetayGrupAsync(UyeKodu, teknikDetayGrupId, dil, kategoriId, pasifPazaryeriDahil);
         }
         
         public System.Threading.Tasks.Task<int> SaveTeknikDetayGrupAsync(string UyeKodu, TicimaxProductService.TeknikDetayGrup m)
@@ -20338,9 +21379,9 @@ namespace TicimaxProductService
             return base.Channel.UpdateTeknikDetayGrupDilAsync(UyeKodu, request);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayOzellik>> SelectTeknikDetayOzellikAsync(string UyeKodu, int teknikDetayOzellikId, string dil, int kategoriId, int grupId)
+        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayOzellik>> SelectTeknikDetayOzellikAsync(string UyeKodu, int teknikDetayOzellikId, string dil, int kategoriId, int grupId, string pasifPazaryeriDahil)
         {
-            return base.Channel.SelectTeknikDetayOzellikAsync(UyeKodu, teknikDetayOzellikId, dil, kategoriId, grupId);
+            return base.Channel.SelectTeknikDetayOzellikAsync(UyeKodu, teknikDetayOzellikId, dil, kategoriId, grupId, pasifPazaryeriDahil);
         }
         
         public System.Threading.Tasks.Task<int> SaveTeknikDetayOzellikAsync(string UyeKodu, TicimaxProductService.TeknikDetayOzellik m)
@@ -20353,9 +21394,9 @@ namespace TicimaxProductService
             return base.Channel.UpdateTeknikDetayOzellikDilAsync(UyeKodu, request);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayDeger>> SelectTeknikDetayDegerAsync(string UyeKodu, int teknikDetayDegerId, string dil, int kategoriId, int ozellikId)
+        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.TeknikDetayDeger>> SelectTeknikDetayDegerAsync(string UyeKodu, int teknikDetayDegerId, string dil, int kategoriId, int ozellikId, string pasifPazaryeriDahil)
         {
-            return base.Channel.SelectTeknikDetayDegerAsync(UyeKodu, teknikDetayDegerId, dil, kategoriId, ozellikId);
+            return base.Channel.SelectTeknikDetayDegerAsync(UyeKodu, teknikDetayDegerId, dil, kategoriId, ozellikId, pasifPazaryeriDahil);
         }
         
         public System.Threading.Tasks.Task<int> SaveTeknikDetayDegerAsync(string UyeKodu, TicimaxProductService.TeknikDetayDeger m)
@@ -20398,9 +21439,9 @@ namespace TicimaxProductService
             return base.Channel.UpdateEkSecenekGrupDilAsync(UyeKodu, request);
         }
         
-        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.EkSecenekDeger>> SelectEkSecenekDegerAsync(string UyeKodu, int ekSecenekGrupId, string dil, int kategoriId)
+        public System.Threading.Tasks.Task<System.Collections.Generic.List<TicimaxProductService.EkSecenekDeger>> SelectEkSecenekDegerAsync(string UyeKodu, int ekSecenekGrupId, string dil, int kategoriId, string pasifPazaryeriDahil)
         {
-            return base.Channel.SelectEkSecenekDegerAsync(UyeKodu, ekSecenekGrupId, dil, kategoriId);
+            return base.Channel.SelectEkSecenekDegerAsync(UyeKodu, ekSecenekGrupId, dil, kategoriId, pasifPazaryeriDahil);
         }
         
         public System.Threading.Tasks.Task<TicimaxProductService.WebServisResponse> UpdateEkSecenekDegerDilAsync(string UyeKodu, TicimaxProductService.UpdateEkSecenekDegerDilRequest request)

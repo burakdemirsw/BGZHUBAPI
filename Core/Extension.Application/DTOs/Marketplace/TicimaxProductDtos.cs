@@ -15,6 +15,42 @@ public sealed record TicimaxProductQuery(
     int PageSize = 20);
 
 /// <summary>
+/// Ürün kodu (varyasyon stok kodu) ile ürün kartı sorgusu.
+/// </summary>
+public sealed record TicimaxProductCodeQuery(string ProductCode);
+
+/// <summary>
+/// Barkod ile ürün kartı sorgusu.
+/// </summary>
+public sealed record TicimaxProductBarcodeQuery(string Barcode);
+
+/// <summary>
+/// Tarih filtresinin uygulanacağı ürün alanı.
+/// </summary>
+public enum TicimaxProductDateField
+{
+    /// <summary>Ürün kartının son düzenlenme tarihi (değişen ürünleri çekmek için).</summary>
+    Modified = 0,
+
+    /// <summary>Ürün kartının eklenme tarihi (yeni ürünleri çekmek için).</summary>
+    Created = 1,
+
+    /// <summary>Varyasyon stoğunun son güncellenme tarihi.</summary>
+    StockUpdated = 2
+}
+
+/// <summary>
+/// Tarih aralığına göre ürün kartı sorgusu. Sayfa boyutu en fazla 100'dür.
+/// </summary>
+public sealed record TicimaxProductDateRangeQuery(
+    DateTime StartDate,
+    DateTime EndDate,
+    TicimaxProductDateField DateField = TicimaxProductDateField.Modified,
+    bool? IsActive = null,
+    int Page = 1,
+    int PageSize = 100);
+
+/// <summary>
 /// Ticimax stok sorgusu. Stok genelde barkod veya ürün (stok) kodu ile sorulur; en az biri zorunludur.
 /// </summary>
 public sealed record TicimaxStockQuery(
@@ -85,9 +121,12 @@ public sealed record TicimaxVariantResponse(
     double VatRate,
     string? Currency,
     bool IsActive,
-    List<TicimaxVariantAttributeResponse> Attributes);
+    List<TicimaxVariantAttributeResponse> Attributes,
+    List<string> Barcodes,
+    string? ImageUrl);
 
 /// <summary>
-/// Varyasyon özelliği (örn. Renk: Siyah, Beden: M).
+/// Varyasyon özelliği (örn. Renk: Siyah, Beden: M). <c>Type</c> Ticimax varyasyon türüdür
+/// (Renk, Beden, Cinsiyet ...); özelliğin renk mi beden mi olduğu adından değil bu alandan anlaşılır.
 /// </summary>
-public sealed record TicimaxVariantAttributeResponse(string? Name, string? Value);
+public sealed record TicimaxVariantAttributeResponse(string? Name, string? Value, string? Type = null);

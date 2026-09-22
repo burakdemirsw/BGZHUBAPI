@@ -21,6 +21,11 @@ public interface IBoynerService
     Task<BoynerProductResponse?> GetProductsAsync(Guid companyId, BoynerProductQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Barkod, ürün kodu veya tarih aralığı ile ürün bilgilerini (tüm varyantlar, tüm sayfalar) çeker.
+    /// </summary>
+    Task<BoynerProductInfoResponse> GetProductInfoAsync(Guid companyId, BoynerProductInfoQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Barkod veya ürün kodu ile ürünün (tüm varyantlarıyla) stok ve fiyat bilgisini çeker.
     /// </summary>
     Task<BoynerProductStockResponse> GetProductStockAsync(Guid companyId, BoynerProductStockQuery query, CancellationToken cancellationToken = default);

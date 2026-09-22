@@ -42,6 +42,12 @@ public class IkasService(
     // Bir kod çok sayıda ürüne bağlı olabildiği için kod aramasında en fazla 10 × 200 ürün okunur.
     private const int MaxProductScanPages = 10;
 
+    // Tarih aralığı sorgusunda en fazla 50 × 200 ürün taranır (listProduct tarih filtresi almaz).
+    private const int MaxDateScanPages = 50;
+
+    // Kod/barkod bazlı ürün sorgusunda tek istekte kabul edilen kod sayısı (50'lik parçalar halinde sorgulanır).
+    private const int MaxProductLookupCodeCount = 200;
+
     // listCustomer sayfa başına en fazla 200 kayıt döndürür.
     private const int MaxCustomerPageLimit = 200;
 
@@ -139,6 +145,133 @@ public class IkasService(
 
             return page.Products.Select(p => MapToProductResponse(p, variantTypes, page.LocationNames)).ToList();
         });
+    }
+
+    /// <summary>
+    /// Ürün kodu (varyant SKU) listesine uyan ürünleri getirir; ürünün eşleşmeyen varyantları da döner.
+    /// </summary>
+    public Task<List<IkasProductDetailResponse>> GetProductsBySkusAsync(Guid companyId, IReadOnlyCollection<string> skus, CancellationToken cancellationToken = default)
+    {
+        var codes = NormalizeCodes(skus);
+        return ExecuteWithLogContextAsync(companyId, "ikas_get_products_by_sku",
+            () => ListProductsByCodesAsync(companyId, codes, chunk => new IkasProductFilter(Skus: chunk), cancellationToken));
+    }
+
+    /// <summary>
+    /// Barkod listesine uyan ürünleri getirir; ürünün eşleşmeyen varyantları da döner.
+    /// </summary>
+    public Task<List<IkasProductDetailResponse>> GetProductsByBarcodesAsync(Guid companyId, IReadOnlyCollection<string> barcodes, CancellationToken cancellationToken = default)
+    {
+        var codes = NormalizeCodes(barcodes);
+        return ExecuteWithLogContextAsync(companyId, "ikas_get_products_by_barcode",
+            () => ListProductsByCodesAsync(companyId, codes, chunk => new IkasProductFilter(Barcodes: chunk), cancellationToken));
+    }
+
+    /// <summary>
+    /// Son güncellenme tarihi (updatedAt) aralığındaki ürünleri sayfalı getirir; en son güncellenen önce gelir.
+    /// </summary>
+    public Task<IkasProductPage> GetProductsByDateRangeAsync(Guid companyId, IkasProductsByDateQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (!query.StartDate.HasValue && !query.EndDate.HasValue)
+            throw AppErrors.IkasProductDateRangeRequired;
+        if (query.StartDate > query.EndDate)
+            throw AppErrors.IkasInvalidDateRange;
+
+        return ExecuteWithLogContextAsync(companyId, "ikas_get_products_by_date", async () =>
+        {
+            var page = NormalizePage(query.Page);
+            var limit = Math.Clamp(query.Limit <= 0 ? 50 : query.Limit, 1, MaxProductPageLimit);
+
+            var result = await ListProductsByUpdatedAtAsync(companyId, query.StartDate, query.EndDate, (page - 1) * limit, limit, cancellationToken);
+            var variantTypes = await GetVariantTypesAsync(companyId, result.Products, cancellationToken);
+
+            return new IkasProductPage(
+                result.Products.Select(p => MapToProductResponse(p, variantTypes, result.LocationNames)).ToList(),
+                result.HasNext,
+                page,
+                limit);
+        });
+    }
+
+    /// <summary>
+    /// updatedAt aralığındaki ürünlerden <paramref name="skip"/> sonrasını <paramref name="take"/> kadar döndürür.
+    /// listProduct tarih filtresi almadığı için "-updatedAt" sıralı sayfalar baştan taranır: aralıktan yeni ürünler
+    /// atlanır, alt sınırın altına inilince durulur. Sıralamanın tutmadığı görülürse erken durma kapatılır ve tüm
+    /// katalog taranır. Tarama sınırına aralık bitmeden ulaşılırsa eksik sonuç yerine hata verilir.
+    /// </summary>
+    private async Task<IkasProductListPage> ListProductsByUpdatedAtAsync(
+        Guid companyId, DateTime? startDate, DateTime? endDate, int skip, int take, CancellationToken cancellationToken)
+    {
+        var from = startDate.HasValue ? new DateTimeOffset(startDate.Value).ToUnixTimeMilliseconds() : long.MinValue;
+        var to = endDate.HasValue ? new DateTimeOffset(endDate.Value).ToUnixTimeMilliseconds() : long.MaxValue;
+
+        var matches = new List<IkasListProduct>();
+        var locationNames = new Dictionary<string, string>();
+        var isSorted = true;
+        long? previous = null;
+
+        for (var sourcePage = 1; sourcePage <= MaxDateScanPages; sourcePage++)
+        {
+            var result = await ListProductsAsync(companyId, new IkasProductFilter(), sourcePage, MaxProductPageLimit, cancellationToken);
+            locationNames = result.LocationNames;
+
+            foreach (var product in result.Products)
+            {
+                var updatedAt = product.UpdatedAt ?? long.MinValue;
+                if (previous < updatedAt)
+                    isSorted = false;
+                previous = updatedAt;
+
+                if (updatedAt >= from && updatedAt <= to)
+                    matches.Add(product);
+            }
+
+            // Bir fazlası HasNext'i belirler.
+            var isPageFilled = matches.Count > skip + take;
+            var isBelowRange = isSorted && previous < from;
+            if (!result.HasNext || isPageFilled || isBelowRange)
+                return new IkasProductListPage(matches.Skip(skip).Take(take).ToList(), isPageFilled, locationNames);
+        }
+
+        throw AppErrors.IkasProductDateScanLimitExceeded(MaxDateScanPages * MaxProductPageLimit);
+    }
+
+    private async Task<List<IkasProductDetailResponse>> ListProductsByCodesAsync(
+        Guid companyId, List<string> codes, Func<string[], IkasProductFilter> filterFactory, CancellationToken cancellationToken)
+    {
+        var products = new List<IkasListProduct>();
+        var locationNames = new Dictionary<string, string>();
+
+        // "in" filtresi çok uzun listede isteği büyüttüğü için kodlar parça parça sorgulanır.
+        foreach (var chunk in codes.Chunk(MaxStockCodeCount))
+        {
+            var result = await ListAllProductsAsync(companyId, filterFactory(chunk), cancellationToken);
+            products.AddRange(result.Products);
+            locationNames = result.LocationNames;
+        }
+
+        var distinctProducts = products.DistinctBy(p => p.Id).ToList();
+        var variantTypes = await GetVariantTypesAsync(companyId, distinctProducts, cancellationToken);
+
+        return distinctProducts.Select(p => MapToProductResponse(p, variantTypes, locationNames)).ToList();
+    }
+
+    private static List<string> NormalizeCodes(IReadOnlyCollection<string>? codes)
+    {
+        var normalized = (codes ?? [])
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (normalized.Count == 0)
+            throw AppErrors.IkasProductCodesRequired;
+        if (normalized.Count > MaxProductLookupCodeCount)
+            throw AppErrors.IkasTooManyProductCodes(MaxProductLookupCodeCount);
+
+        return normalized;
     }
 
     /// <summary>
@@ -489,6 +622,38 @@ public class IkasService(
         });
     }
 
+    // ══════════════════════════════════════════════════════════════
+    // Ham GraphQL
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Ham GraphQL sorgusunu çalıştırır; token ve istek logu diğer İkas çağrılarıyla aynı altyapıdan geçer.
+    /// </summary>
+    public Task<JsonElement?> ExecuteGraphQlAsync(Guid companyId, GraphQlQueryRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        GraphQlOperationGuard.Validate(request);
+
+        return ExecuteWithLogContextAsync(companyId, "ikas_graphql", async () =>
+        {
+            JsonElement response;
+            try
+            {
+                response = await RunGraphQlQueryAsync<JsonElement>(companyId, request.Query, request.Variables, cancellationToken);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw AppErrors.ExtensionGraphQlFailed("İkas", ex.Message);
+            }
+
+            return response.ValueKind == JsonValueKind.Object
+                && response.TryGetProperty("data", out var data)
+                && data.ValueKind != JsonValueKind.Null
+                    ? data
+                    : (JsonElement?)null;
+        });
+    }
+
     private async Task<T> ExecuteWithLogContextAsync<T>(Guid companyId, string operationName, Func<Task<T>> action)
     {
         var isLocalContext = contextAccessor.Current == null;
@@ -529,7 +694,9 @@ public class IkasService(
             Categories: product.Categories?.Select(c => c.Name).ToList() ?? [],
             Tags: product.Tags?.Select(t => t.Name).ToList() ?? [],
             TotalStock: variants.Sum(v => v.TotalStock),
-            Variants: variants);
+            Variants: variants,
+            CreatedAt: FromUnixMilliseconds(product.CreatedAt),
+            UpdatedAt: FromUnixMilliseconds(product.UpdatedAt));
     }
 
     private static IkasVariantResponse MapToVariantResponse(
@@ -574,6 +741,9 @@ public class IkasService(
         => (locations ?? [])
             .GroupBy(l => l.Id)
             .ToDictionary(g => g.Key, g => g.First().Name);
+
+    private static DateTime? FromUnixMilliseconds(long? milliseconds)
+        => milliseconds is null or 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(milliseconds.Value).UtcDateTime;
 
     private static int NormalizePage(int page) => page <= 0 ? 1 : page;
 
@@ -757,6 +927,8 @@ public class IkasService(
         string Name,
         string? Type,
         bool? Deleted,
+        long? CreatedAt,
+        long? UpdatedAt,
         IkasNamed? Brand,
         List<IkasNamed>? Categories,
         List<IkasNamed>? Tags,

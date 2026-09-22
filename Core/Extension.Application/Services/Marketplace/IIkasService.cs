@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Marketplace;
@@ -27,6 +28,21 @@ public interface IIkasService
     Task<List<IkasProductDetailResponse>> GetProductsAsync(Guid companyId, IkasProductQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Ürün kodu (varyant SKU) listesine uyan ürünleri tüm varyantlarıyla getirir.
+    /// </summary>
+    Task<List<IkasProductDetailResponse>> GetProductsBySkusAsync(Guid companyId, IReadOnlyCollection<string> skus, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Barkod listesine uyan ürünleri tüm varyantlarıyla getirir.
+    /// </summary>
+    Task<List<IkasProductDetailResponse>> GetProductsByBarcodesAsync(Guid companyId, IReadOnlyCollection<string> barcodes, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Son güncellenme tarihi (updatedAt) aralığındaki ürünleri sayfalı getirir.
+    /// </summary>
+    Task<IkasProductPage> GetProductsByDateRangeAsync(Guid companyId, IkasProductsByDateQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Barkod/ürün kodu ile varyant stoklarını getirir. Kod verilmeyip MaxStockCount verilirse kritik stok taraması yapar.
     /// </summary>
     Task<List<IkasVariantStockResponse>> GetStocksAsync(Guid companyId, IkasStockQuery query, CancellationToken cancellationToken = default);
@@ -50,4 +66,10 @@ public interface IIkasService
     /// Müşterileri ID, e-posta, telefon veya serbest metin ile arar; adresleriyle birlikte sayfalı döner.
     /// </summary>
     Task<IkasCustomerPage> GetCustomersAsync(Guid companyId, IkasCustomerQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ham GraphQL sorgusunu İkas Admin API'sinde çalıştırır ve yanıtın <c>data</c> bölümünü olduğu gibi döner.
+    /// Mutation yalnızca <see cref="GraphQlQueryRequest.AllowMutation"/> true ise çalışır.
+    /// </summary>
+    Task<JsonElement?> ExecuteGraphQlAsync(Guid companyId, GraphQlQueryRequest request, CancellationToken cancellationToken = default);
 }

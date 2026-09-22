@@ -15,6 +15,7 @@ namespace Domain.Entities
         public int OrderIndex { get; set; }
         public bool IsBlocked { get; set; }
         public bool IsInvisible { get; set; }
+        public bool IsTitle { get; set; }
 
         public virtual Menu Parent { get; set; }
         public virtual ICollection<Menu> Children { get; set; }

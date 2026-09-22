@@ -178,6 +178,9 @@ namespace Wms.Domain.Exceptions
         /// <summary>Beden açıklaması bulunamadı.</summary>
         public static AppException WmsItemDim1DescNotFound => new("WMS_ITEMDIM1DESC_001", "Beden açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        /// <summary>Ürün görseli bulunamadı.</summary>
+        public static AppException WmsItemImageNotFound => new("WMS_ITEMIMAGE_001", "Ürün görseli bulunamadı.", (int)HttpStatusCode.NotFound);
+
         /// <summary>Ürün notu bulunamadı.</summary>
         public static AppException WmsItemNoteNotFound => new("WMS_ITEMNOTE_001", "Ürün notu bulunamadı.", (int)HttpStatusCode.NotFound);
 

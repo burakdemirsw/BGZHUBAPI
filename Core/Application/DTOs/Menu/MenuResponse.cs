@@ -13,5 +13,6 @@ public record MenuResponse(
     int OrderIndex,
     bool IsBlocked,
     bool IsInvisible,
+    bool IsTitle,
     DateTime CreatedDate,
     DateTime UpdatedDate);

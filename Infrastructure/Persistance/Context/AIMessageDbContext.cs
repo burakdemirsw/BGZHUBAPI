@@ -22,6 +22,8 @@ namespace Persistance.Context
         public DbSet<RequestStatus> RequestStatuses { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<RoleUser> RoleUsers { get; set; }
+        public DbSet<App> Applications { get; set; }
+        public DbSet<AppUser> ApplicationUsers { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<UserCompany> UserCompanies { get; set; }
         public DbSet<UserInvoice> UserInvoices { get; set; }
@@ -60,6 +62,8 @@ namespace Persistance.Context
         // Company
         public DbSet<Company> Companies { get; set; }
         public DbSet<CompanySetting> CompanySettings { get; set; }
+        public DbSet<CompanySettingCategory> CompanySettingCategories { get; set; }
+        public DbSet<CompanySettingDefinition> CompanySettingDefinitions { get; set; }
         public DbSet<NebimQuery> NebimQueries { get; set; }
         public DbSet<NebimQueryCategory> NebimQueryCategories { get; set; }
         public DbSet<NebimQueryCategoryMap> NebimQueryCategoryMaps { get; set; }
@@ -87,7 +91,9 @@ namespace Persistance.Context
         // Extension Management
         public DbSet<ExtensionCategory> ExtensionCategories { get; set; }
         public DbSet<ExtensionDefinition> ExtensionDefinitions { get; set; }
+        public DbSet<ExtensionSettingCategory> ExtensionSettingCategories { get; set; }
         public DbSet<ExtensionSettingDefinition> ExtensionSettingDefinitions { get; set; }
+        public DbSet<BackgroundJobExtensionSetting> BackgroundJobExtensionSettings { get; set; }
         public DbSet<ExtensionFunctionTool> ExtensionFunctionTools { get; set; }
         public DbSet<CompanyExtension> CompanyExtensions { get; set; }
         public DbSet<CompanyExtensionSetting> CompanyExtensionSettings { get; set; }
@@ -105,6 +111,18 @@ namespace Persistance.Context
 
         // Extension Request Logs
         public DbSet<ExtensionRequestLog> ExtensionRequestLogs { get; set; }
+
+        // Background Jobs (zamanlanmış işlerin SQL'den yönetimi)
+        public DbSet<BackgroundJob> BackgroundJobs { get; set; }
+        public DbSet<BackgroundJobSettingDefinition> BackgroundJobSettingDefinitions { get; set; }
+        public DbSet<BackgroundJobSetting> BackgroundJobSettings { get; set; }
+
+        // Marketplace Questions
+        public DbSet<MarketplaceQuestionStatus> MarketplaceQuestionStatuses { get; set; }
+        public DbSet<MarketplaceQuestionStatusMapping> MarketplaceQuestionStatusMappings { get; set; }
+        public DbSet<MarketplaceQuestion> MarketplaceQuestions { get; set; }
+        public DbSet<MarketplaceQuestionAnswer> MarketplaceQuestionAnswers { get; set; }
+        public DbSet<MarketplaceQuestionSyncState> MarketplaceQuestionSyncStates { get; set; }
 
         // Feed Sync Jobs
 
@@ -171,6 +189,7 @@ namespace Persistance.Context
                 entity.ToTable("Menus");
                 entity.Property(m => m.ColorCode).HasMaxLength(20);
                 entity.Property(m => m.IsInvisible).IsRequired().HasDefaultValue(false);
+                entity.Property(m => m.IsTitle).IsRequired().HasDefaultValue(false);
             });
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
             modelBuilder.Entity<MailSetting>().ToTable("MailSettings");
@@ -851,6 +870,30 @@ namespace Persistance.Context
                 .HasForeignKey(ru => ru.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // Application / ApplicationUser
+            modelBuilder.Entity<App>(entity =>
+            {
+                entity.ToTable("Applications");
+                entity.Property(a => a.Code).HasMaxLength(50).IsRequired();
+                entity.Property(a => a.Name).HasMaxLength(100).IsRequired();
+                entity.Property(a => a.Description).HasMaxLength(500);
+                entity.HasIndex(a => a.Code).IsUnique();
+            });
+
+            modelBuilder.Entity<AppUser>(entity =>
+            {
+                entity.ToTable("ApplicationUsers");
+                entity.HasIndex(au => new { au.ApplicationId, au.UserId }).IsUnique();
+                entity.HasOne(au => au.Application)
+                    .WithMany(a => a.AppUsers)
+                    .HasForeignKey(au => au.ApplicationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(au => au.User)
+                    .WithMany()
+                    .HasForeignKey(au => au.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
             // UserCompany relationships
             modelBuilder.Entity<UserCompany>()
                 .HasOne(uc => uc.User)
@@ -1095,36 +1138,67 @@ namespace Persistance.Context
                 entity.Property(e => e.LogoUrl).HasMaxLength(500);
                 entity.Property(e => e.Address).HasMaxLength(500);
                 entity.Property(e => e.PostalCode).HasMaxLength(20);
-                entity.Property(e => e.NeighbourhoodId).HasColumnName("NeighborhoodId");
-
-                entity.HasOne(e => e.Country)
-                    .WithMany()
-                    .HasForeignKey(e => e.CountryId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.City)
-                    .WithMany()
-                    .HasForeignKey(e => e.CityId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.District)
-                    .WithMany()
-                    .HasForeignKey(e => e.DistrictId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Neighbourhood)
-                    .WithMany()
-                    .HasForeignKey(e => e.NeighbourhoodId)
-                    .OnDelete(DeleteBehavior.Restrict);
+                entity.Property(e => e.Country).HasMaxLength(100);
+                entity.Property(e => e.City).HasMaxLength(100);
+                entity.Property(e => e.District).HasMaxLength(100);
 
                 entity.HasIndex(e => e.Name).HasDatabaseName("idx_Companies_Name");
                 entity.HasIndex(e => e.TaxNumber).HasDatabaseName("idx_Companies_TaxNumber");
-                entity.HasIndex(e => e.NeighbourhoodId).HasDatabaseName("idx_Companies_NeighbourhoodId");
             });
 
             // ==============================================================================
             // COMPANY SETTING CONFIGURATION
             // ==============================================================================
+
+            modelBuilder.Entity<CompanySettingCategory>(entity =>
+            {
+                entity.ToTable("CompanySettingCategories");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+
+                entity.HasIndex(e => e.Code)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CompanySettingCategories_Code");
+            });
+
+            modelBuilder.Entity<CompanySettingDefinition>(entity =>
+            {
+                entity.ToTable("CompanySettingDefinitions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Key).IsRequired().HasMaxLength(120);
+                entity.Property(e => e.CategoryCode).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.DisplayName).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.DataType).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.InputType).IsRequired().HasMaxLength(40);
+                entity.Property(e => e.IsRequired).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.Placeholder).HasMaxLength(300);
+                entity.Property(e => e.DefaultValue).HasMaxLength(2000);
+                entity.Property(e => e.MinValue).HasMaxLength(50);
+                entity.Property(e => e.MaxValue).HasMaxLength(50);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+
+                entity.HasIndex(e => e.Key)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CompanySettingDefinitions_Key");
+
+                // Kategori koda bağlanır; bağlı tanımı olan kategori silinmez.
+                entity.HasOne(e => e.Category)
+                    .WithMany(c => c.SettingDefinitions)
+                    .HasForeignKey(e => e.CategoryCode)
+                    .HasPrincipalKey(c => c.Code)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CategoryCode)
+                    .HasDatabaseName("IX_CompanySettingDefinitions_CategoryCode");
+            });
 
             modelBuilder.Entity<CompanySetting>(entity =>
             {
@@ -1132,11 +1206,8 @@ namespace Persistance.Context
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.IsTwoFactorAuthEnabled).IsRequired();
-                entity.Property(e => e.IsAutoReplyEnabled).IsRequired();
-                entity.Property(e => e.IsUseWorkHours).IsRequired().HasDefaultValue(false);
-                entity.Property(e => e.WorkHoursStart).IsRequired(false);
-                entity.Property(e => e.WorkHoursEnd).IsRequired(false);
+                entity.Property(e => e.CompanySettingDefinitionId).IsRequired();
+                entity.Property(e => e.Value).HasMaxLength(2000);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
@@ -1145,9 +1216,18 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasIndex(e => e.CompanyId)
+                // Tanım silinince şirket değerleri de silinir.
+                entity.HasOne(e => e.Definition)
+                    .WithMany(d => d.Settings)
+                    .HasForeignKey(e => e.CompanySettingDefinitionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.CompanyId, e.CompanySettingDefinitionId })
                     .IsUnique()
-                    .HasDatabaseName("UQ_CompanySettings_CompanyId");
+                    .HasDatabaseName("UQ_CompanySettings_Company_Definition");
+
+                entity.HasIndex(e => e.CompanySettingDefinitionId)
+                    .HasDatabaseName("IX_CompanySettings_CompanySettingDefinitionId");
             });
 
             // ======================================================================
@@ -1203,6 +1283,22 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_ExtensionDefinitions_CategoryCode");
             });
 
+            modelBuilder.Entity<ExtensionSettingCategory>(entity =>
+            {
+                entity.ToTable("ExtensionSettingCategories");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+
+                entity.HasIndex(e => e.Code)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_ExtensionSettingCategories_Code");
+            });
+
             modelBuilder.Entity<ExtensionSettingDefinition>(entity =>
             {
                 entity.ToTable("ExtensionSettingDefinitions");
@@ -1228,6 +1324,14 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.ExtensionId, e.Key })
                     .IsUnique()
                     .HasDatabaseName("UQ_ExtensionSettingDefinitions_ExtensionId_Key");
+
+                // Kategori koda bağlanır; kategori kodu değiştirilmez, bağlı tanımı olan kategori silinmez.
+                entity.Property(e => e.CategoryCode).IsRequired().HasMaxLength(50);
+                entity.HasOne(e => e.Category)
+                    .WithMany(c => c.SettingDefinitions)
+                    .HasForeignKey(e => e.CategoryCode)
+                    .HasPrincipalKey(c => c.Code)
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(e => new { e.ExtensionId, e.IsActive, e.SortOrder })
                     .HasDatabaseName("idx_ExtensionSettingDefinitions_ExtensionId_IsActive_SortOrder");
@@ -1928,6 +2032,225 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.IsSuccess)
                     .HasDatabaseName("idx_ExtensionRequestLogs_IsSuccess");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // BACKGROUND JOBS (zamanlanmış işler + parametre tanımları + değerler)
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<BackgroundJob>(entity =>
+            {
+                entity.ToTable("BackgroundJobs");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.LockedBy).HasMaxLength(200);
+                entity.Property(e => e.LastErrorMessage).HasMaxLength(2000);
+
+                entity.HasIndex(e => e.Code)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_BackgroundJobs_Code");
+            });
+
+            modelBuilder.Entity<BackgroundJobSettingDefinition>(entity =>
+            {
+                entity.ToTable("BackgroundJobSettingDefinitions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Key).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.DisplayName).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.DataType).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.InputType).IsRequired().HasMaxLength(40);
+                entity.Property(e => e.DefaultValue).HasMaxLength(1000);
+                entity.Property(e => e.MinValue).HasMaxLength(50);
+                entity.Property(e => e.MaxValue).HasMaxLength(50);
+
+                entity.HasOne(e => e.BackgroundJob)
+                    .WithMany(j => j.SettingDefinitions)
+                    .HasForeignKey(e => e.BackgroundJobId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.BackgroundJobId, e.Key })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_BackgroundJobSettingDefinitions_Job_Key");
+            });
+
+            modelBuilder.Entity<BackgroundJobSetting>(entity =>
+            {
+                entity.ToTable("BackgroundJobSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Value).HasMaxLength(1000);
+
+                entity.HasOne(e => e.SettingDefinition)
+                    .WithMany(d => d.Settings)
+                    .HasForeignKey(e => e.SettingDefinitionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.SettingDefinitionId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_BackgroundJobSettings_SettingDefinitionId");
+            });
+
+            // İş parametresi ↔ extension ayar tanımı (şirket bazında ezme); iki taraf da Id ile bağlanır.
+            modelBuilder.Entity<BackgroundJobExtensionSetting>(entity =>
+            {
+                entity.ToTable("BackgroundJobExtensionSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.HasOne(e => e.BackgroundJobSettingDefinition)
+                    .WithMany()
+                    .HasForeignKey(e => e.BackgroundJobSettingDefinitionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.ExtensionSettingDefinition)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionSettingDefinitionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.BackgroundJobSettingDefinitionId, e.ExtensionSettingDefinitionId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_BackgroundJobExtensionSettings_JobSetting_ExtensionSetting");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // MARKETPLACE QUESTIONS (pazaryeri müşteri soruları + cevaplar + şirket bazlı senkron takibi)
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<MarketplaceQuestionStatus>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionStatuses");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+
+                entity.HasIndex(e => e.Code)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionStatuses_Code");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionStatusMapping>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionStatusMappings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.SourceStatus).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.StatusCode).IsRequired().HasMaxLength(30);
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Status)
+                    .WithMany()
+                    .HasForeignKey(e => e.StatusCode)
+                    .HasPrincipalKey(s => s.Code)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.ExtensionId, e.SourceStatus })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionStatusMappings_Extension_SourceStatus");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestion>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ExternalQuestionId).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.QuestionText).IsRequired();
+                entity.Property(e => e.Subject).HasMaxLength(250);
+                entity.Property(e => e.StatusCode).HasMaxLength(30);
+                entity.Property(e => e.SourceStatus).HasMaxLength(50);
+                entity.Property(e => e.CustomerName).HasMaxLength(200);
+                entity.Property(e => e.ExternalCustomerId).HasMaxLength(100);
+                entity.Property(e => e.ProductName).HasMaxLength(500);
+                entity.Property(e => e.ProductCode).HasMaxLength(100);
+                entity.Property(e => e.Barcode).HasMaxLength(100);
+                entity.Property(e => e.ProductUrl).HasMaxLength(1000);
+                entity.Property(e => e.ImageUrl).HasMaxLength(1000);
+                entity.Property(e => e.OrderNumber).HasMaxLength(100);
+                entity.Property(e => e.PayloadHash).IsRequired().HasMaxLength(64);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.CompanyExtension)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Status)
+                    .WithMany()
+                    .HasForeignKey(e => e.StatusCode)
+                    .HasPrincipalKey(s => s.Code)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyExtensionId, e.ExternalQuestionId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestions_CompanyExtension_ExternalId");
+
+                entity.HasIndex(e => new { e.CompanyId, e.QuestionDate })
+                    .IsDescending(false, true)
+                    .HasDatabaseName("IX_MarketplaceQuestions_Company_QuestionDate");
+
+                entity.HasIndex(e => new { e.CompanyExtensionId, e.StatusCode })
+                    .HasDatabaseName("IX_MarketplaceQuestions_CompanyExtension_Status");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionAnswer>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionAnswers");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ExternalAnswerId).HasMaxLength(100);
+                entity.Property(e => e.AnswerText).IsRequired();
+                entity.Property(e => e.RejectReason).HasMaxLength(1000);
+
+                entity.HasOne(e => e.Question)
+                    .WithMany(q => q.Answers)
+                    .HasForeignKey(e => e.QuestionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.AnsweredByUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.AnsweredByUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.QuestionId)
+                    .HasDatabaseName("IX_MarketplaceQuestionAnswers_QuestionId");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionSyncState>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionSyncStates");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.LastErrorMessage).HasMaxLength(2000);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.CompanyExtension)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyExtensionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.CompanyExtensionId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionSyncStates_CompanyExtensionId");
+
+                entity.HasIndex(e => new { e.IsEnabled, e.NextRunDate })
+                    .HasDatabaseName("IX_MarketplaceQuestionSyncStates_Due");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

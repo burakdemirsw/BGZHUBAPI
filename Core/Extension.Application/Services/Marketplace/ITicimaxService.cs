@@ -33,6 +33,21 @@ public interface ITicimaxService
     Task<List<TicimaxProductResponse>> GetProductsAsync(Guid companyId, TicimaxProductQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Ürün (varyasyon stok) koduna göre ürün kartlarını tüm varyasyonlarıyla getirir.
+    /// </summary>
+    Task<List<TicimaxProductResponse>> GetProductsByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Barkoda göre ürün kartını tüm varyasyonlarıyla getirir.
+    /// </summary>
+    Task<List<TicimaxProductResponse>> GetProductsByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Düzenlenme, eklenme veya stok güncelleme tarihine göre ürün kartlarını sayfalı getirir.
+    /// </summary>
+    Task<List<TicimaxProductResponse>> GetProductsByDateRangeAsync(Guid companyId, TicimaxProductDateRangeQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Barkod veya ürün koduna göre ürünün varyasyon bazlı stok bilgisini getirir.
     /// </summary>
     Task<List<TicimaxProductStockResponse>> GetStocksAsync(Guid companyId, TicimaxStockQuery query, CancellationToken cancellationToken = default);

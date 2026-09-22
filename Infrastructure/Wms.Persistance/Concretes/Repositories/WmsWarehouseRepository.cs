@@ -10,11 +10,4 @@ namespace Wms.Persistance.Concretes.Repositories
         {
         }
     }
-
-    public class WmsOfficeRepository : WmsRepository<WmsOffice>, IWmsOfficeRepository
-    {
-        public WmsOfficeRepository(WmsDbContext context) : base(context)
-        {
-        }
-    }
 }

@@ -57,15 +57,21 @@ namespace Wms.Application.DTOs.OrderImport
 
     /// <summary>
     /// Arka plan sipariş senkronizasyonu ayarları. appsettings.json → "WmsOrderSync".
+    /// Enabled ve IntervalMinutes iş dbo.BackgroundJobs'ta (WMS_ORDER_SYNC) ilk kez açılırken yazılır, sonrasında
+    /// iş satırından yönetilir. Senkron penceresi ayarları aynı adla dbo.BackgroundJobSettings'e yazılır ve oradan okunur;
+    /// diğer alanlar için de aynı adla ayar satırı eklenirse appsettings değerinin yerine geçer.
     /// </summary>
     public sealed class WmsOrderSyncOptions
     {
         public const string SectionName = "WmsOrderSync";
 
-        /// <summary>Arka plan görevi çalışsın mı. Kapalıysa yalnızca HTTP ile tetiklenir.</summary>
+        /// <summary>Arka plan görevi çalışsın mı (ilk değer; sonrası BackgroundJobs.IsEnabled).</summary>
         public bool Enabled { get; set; } = false;
 
-        /// <summary>İki tarama arasındaki bekleme (dakika).</summary>
+        /// <summary>
+        /// İki tarama arasındaki bekleme (dakika). İşin ilk aralığı olarak BackgroundJobs.IntervalSeconds'a yazılır;
+        /// mağaza bazında iki tarama arasındaki en kısa süre olarak da BackgroundJobSettings'ten okunur.
+        /// </summary>
         public int IntervalMinutes { get; set; } = 10;
 
         /// <summary>Daha önce hiç çekilmemiş mağazada geriye dönük kaç gün taranacağı.</summary>

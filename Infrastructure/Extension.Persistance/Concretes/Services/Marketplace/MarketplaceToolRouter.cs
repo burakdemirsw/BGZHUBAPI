@@ -17,7 +17,7 @@ namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Nebim dışı pazaryeri function tool yönlendiricisi.
 /// </summary>
-public class MarketplaceToolRouter : IMarketplaceToolRouter
+public partial class MarketplaceToolRouter : IMarketplaceToolRouter
 {
     private const string TrendyolGetOrdersTool = "trendyol_get_orders";
     private const string TrendyolGetOrdersByDateTool = "trendyol_get_orders_by_date";
@@ -35,6 +35,15 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string BeymenGetCustomerQuestionsTool = "beymen_get_customer_questions";
     private const string BeymenAnswerCustomerQuestionTool = "beymen_answer_customer_question";
     private const string BeymenReportQuestionIssueTool = "beymen_report_question_issue";
+    private const string CicekSepetiGetOrdersTool = "ciceksepeti_get_orders";
+    private const string CicekSepetiGetProductsTool = "ciceksepeti_get_products";
+    private const string CicekSepetiUpdatePriceAndStockTool = "ciceksepeti_update_price_and_stock";
+    private const string CicekSepetiGetBatchStatusTool = "ciceksepeti_get_batch_status";
+    private const string CicekSepetiGetClaimsTool = "ciceksepeti_get_claims";
+    private const string CicekSepetiMarkRefundReceivedTool = "ciceksepeti_mark_refund_received";
+    private const string CicekSepetiGetCustomerQuestionsTool = "ciceksepeti_get_customer_questions";
+    private const string CicekSepetiAnswerCustomerQuestionTool = "ciceksepeti_answer_customer_question";
+    private const string CicekSepetiGetQuestionActionsTool = "ciceksepeti_get_question_actions";
     private const string BoynerGetOrdersTool = "boyner_get_orders";
     private const string BoynerGetProductsTool = "boyner_get_products";
     private const string BoynerGetProductStockTool = "boyner_get_product_stock";
@@ -52,6 +61,10 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string HepsiburadaGetCustomerQuestionsTool = "hepsiburada_get_customer_questions";
     private const string HepsiburadaAnswerCustomerQuestionTool = "hepsiburada_answer_customer_question";
     private const string HepsiburadaGetCustomerQuestionCountsTool = "hepsiburada_get_customer_question_counts";
+    private const string ModanisaGetOrdersTool = "modanisa_get_orders";
+    private const string ModanisaGetProductsTool = "modanisa_get_products";
+    private const string ModanisaUpdatePriceTool = "modanisa_update_price";
+    private const string ModanisaUpdateStockTool = "modanisa_update_stock";
     private const string MngGetPackageStatusTool = "mng_get_package_status";
     private const string HepsijetGetTrackingTool = "hepsijet_get_tracking";
     private const string YurticiGetTrackingTool = "yurtici_get_tracking";
@@ -78,9 +91,13 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         ["ticimax"] = "ticimax",
         ["beymen"] = "beymen",
         ["boyner"] = "boyner",
+        ["n11"] = N11ToolNames.ProviderCode,
         ["ideasoft"] = "ideasoft",
         ["shopify"] = "shopify",
         ["hepsiburada"] = "hepsiburada",
+        ["ciceksepeti"] = CicekSepetiService.ProviderCode,
+        ["modanisa"] = "modanisa",
+        ["idefix"] = IdefixToolNames.ProviderCode,
         ["mng"] = "mngcargo",
         ["mngkargo"] = "mngcargo",
         ["mngcargo"] = "mngcargo",
@@ -104,11 +121,15 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly ITrendyolService _trendyolService;
     private readonly IBeymenService _beymenService;
     private readonly IBoynerService _boynerService;
+    private readonly IN11Service _n11Service;
     private readonly ITicimaxService _ticimaxService;
     private readonly IIdeasoftService _ideasoftService;
     private readonly IIkasService _ikasService;
     private readonly IShopifyService _shopifyService;
     private readonly IHepsiburadaService _hepsiburadaService;
+    private readonly ICicekSepetiService _cicekSepetiService;
+    private readonly IModanisaService _modanisaService;
+    private readonly IIdefixService _idefixService;
     private readonly IMngCargoService _mngCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
     private readonly IYurticiCargoService _yurticiCargoService;
@@ -121,11 +142,15 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         ITrendyolService trendyolService,
         IBeymenService beymenService,
         IBoynerService boynerService,
+        IN11Service n11Service,
         ITicimaxService ticimaxService,
         IIdeasoftService ideasoftService,
         IIkasService ikasService,
         IShopifyService shopifyService,
         IHepsiburadaService hepsiburadaService,
+        ICicekSepetiService cicekSepetiService,
+        IModanisaService modanisaService,
+        IIdefixService idefixService,
         IMngCargoService mngCargoService,
         IHepsijetCargoService hepsijetCargoService,
         IYurticiCargoService yurticiCargoService,
@@ -137,11 +162,15 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         _trendyolService = trendyolService;
         _beymenService = beymenService;
         _boynerService = boynerService;
+        _n11Service = n11Service;
         _ticimaxService = ticimaxService;
         _ideasoftService = ideasoftService;
         _ikasService = ikasService;
         _shopifyService = shopifyService;
         _hepsiburadaService = hepsiburadaService;
+        _cicekSepetiService = cicekSepetiService;
+        _modanisaService = modanisaService;
+        _idefixService = idefixService;
         _mngCargoService = mngCargoService;
         _hepsijetCargoService = hepsijetCargoService;
         _yurticiCargoService = yurticiCargoService;
@@ -202,6 +231,7 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 BuildBoynerBatchRequestResultTool()
             ],
             "ideasoft" => [BuildIdeasoftOrdersTool()],
+            N11ToolNames.ProviderCode => BuildN11Tools(),
             "shopify" => [BuildShopifyOrdersTool()],
             "hepsiburada" =>
             [
@@ -210,6 +240,26 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                 BuildHepsiburadaAnswerCustomerQuestionTool(),
                 BuildHepsiburadaCustomerQuestionCountsTool()
             ],
+            CicekSepetiService.ProviderCode =>
+            [
+                BuildCicekSepetiOrdersTool(),
+                BuildCicekSepetiProductsTool(),
+                BuildCicekSepetiUpdatePriceAndStockTool(),
+                BuildCicekSepetiBatchStatusTool(),
+                BuildCicekSepetiClaimsTool(),
+                BuildCicekSepetiMarkRefundReceivedTool(),
+                BuildCicekSepetiCustomerQuestionsTool(),
+                BuildCicekSepetiAnswerCustomerQuestionTool(),
+                BuildCicekSepetiQuestionActionsTool()
+            ],
+            "modanisa" =>
+            [
+                BuildModanisaOrdersTool(),
+                BuildModanisaProductsTool(),
+                BuildModanisaUpdatePriceTool(),
+                BuildModanisaUpdateStockTool()
+            ],
+            IdefixToolNames.ProviderCode => IdefixToolCatalog.GetTools(),
             "mngcargo" => [BuildMngPackageStatusTool()],
             "hepsijetcargo" => [BuildHepsijetTrackingTool()],
             "yurticicargo" => [BuildYurticiTrackingTool()],
@@ -297,13 +347,28 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(HepsiburadaGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsiburadaAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsiburadaGetCustomerQuestionCountsTool, StringComparison.OrdinalIgnoreCase)
+            || IsModanisaTool(toolName)
+            || IdefixToolNames.Contains(toolName)
             || toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(ArasGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase)
+            || IsCicekSepetiTool(toolName)
+            || IsN11Tool(toolName)
             || IsTrendyolEFaturamTool(toolName);
     }
+
+    private static bool IsCicekSepetiTool(string toolName)
+        => toolName.Equals(CicekSepetiGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(CicekSepetiGetProductsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(CicekSepetiUpdatePriceAndStockTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(CicekSepetiGetBatchStatusTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(CicekSepetiGetClaimsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(CicekSepetiMarkRefundReceivedTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(CicekSepetiGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(CicekSepetiAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(CicekSepetiGetQuestionActionsTool, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsTrendyolEFaturamTool(string toolName)
         => toolName.Equals(TrendyolEFaturamGetTaxPayersTool, StringComparison.OrdinalIgnoreCase)
@@ -312,6 +377,12 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(TrendyolEFaturamGetSentReplyTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolEFaturamCancelEArchiveTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolEFaturamReSendEInvoiceTool, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsModanisaTool(string toolName)
+        => toolName.Equals(ModanisaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(ModanisaGetProductsTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(ModanisaUpdatePriceTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(ModanisaUpdateStockTool, StringComparison.OrdinalIgnoreCase);
 
     public async Task<MarketplaceToolResult> ExecuteToolAsync(
         Guid companyId,
@@ -385,6 +456,12 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(HepsiburadaGetCustomerQuestionCountsTool, StringComparison.OrdinalIgnoreCase))
             return "hepsiburada";
 
+        if (IsModanisaTool(toolName))
+            return "modanisa";
+
+        if (IdefixToolNames.Contains(toolName))
+            return IdefixToolNames.ProviderCode;
+
         if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
             return "mngcargo";
 
@@ -400,6 +477,12 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase))
             return "suratcargo";
 
+        if (IsCicekSepetiTool(toolName))
+            return CicekSepetiService.ProviderCode;
+
+        if (IsN11Tool(toolName))
+            return N11ToolNames.ProviderCode;
+
         if (IsTrendyolEFaturamTool(toolName))
             return TrendyolEFaturamService.ProviderCode;
 
@@ -413,6 +496,12 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         CancellationToken cancellationToken)
     {
         var payload = string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson;
+
+        if (IsCicekSepetiTool(toolName))
+            return await ExecuteCicekSepetiToolAsync(companyId, toolName, payload, cancellationToken);
+
+        if (IsN11Tool(toolName))
+            return await ExecuteN11ToolAsync(companyId, toolName, payload, cancellationToken);
 
         if (toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
@@ -529,6 +618,33 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             var request = DeserializeOrDefault<BeymenReportQuestionIssueRequest>(payload) ?? new BeymenReportQuestionIssueRequest();
             return await _beymenService.ReportQuestionIssueAsync(companyId, request, cancellationToken);
+        }
+
+        if (IdefixToolNames.Contains(toolName))
+            return await IdefixToolCatalog.ExecuteAsync(_idefixService, companyId, toolName, payload, JsonOptions, cancellationToken);
+
+        if (toolName.Equals(ModanisaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<ModanisaOrderQuery>(payload) ?? new ModanisaOrderQuery();
+            return await _modanisaService.GetOrdersAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(ModanisaGetProductsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<ModanisaProductQuery>(payload) ?? new ModanisaProductQuery();
+            return await _modanisaService.GetProductsAsync(companyId, query, cancellationToken);
+        }
+
+        if (toolName.Equals(ModanisaUpdatePriceTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<ModanisaUpdatePriceRequest>(payload) ?? new ModanisaUpdatePriceRequest();
+            return await _modanisaService.UpdatePriceAsync(companyId, request, cancellationToken);
+        }
+
+        if (toolName.Equals(ModanisaUpdateStockTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<ModanisaUpdateStockRequest>(payload) ?? new ModanisaUpdateStockRequest();
+            return await _modanisaService.UpdateStockAsync(companyId, request, cancellationToken);
         }
 
         if (toolName.Equals(BoynerGetOrdersTool, StringComparison.OrdinalIgnoreCase))
@@ -870,6 +986,268 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
         }
     }
 
+    // ══════════════════════════════════════════════════════════════
+    // Çiçeksepeti
+    // ══════════════════════════════════════════════════════════════
+
+    private Task<MarketplaceToolResult> ExecuteCicekSepetiToolAsync(Guid companyId, string toolName, string payload, CancellationToken cancellationToken)
+    {
+        const string provider = CicekSepetiService.ProviderCode;
+
+        if (toolName.Equals(CicekSepetiGetOrdersTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<CicekSepetiOrderQuery>(payload) ?? new CicekSepetiOrderQuery();
+            return ExecuteTypedAsync(provider, CicekSepetiGetOrdersTool,
+                () => _cicekSepetiService.GetOrdersAsync(companyId, query, cancellationToken), r => r?.Orders.Count);
+        }
+
+        if (toolName.Equals(CicekSepetiGetProductsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<CicekSepetiProductQuery>(payload) ?? new CicekSepetiProductQuery();
+            return ExecuteTypedAsync(provider, CicekSepetiGetProductsTool,
+                () => _cicekSepetiService.GetProductsAsync(companyId, query, cancellationToken), r => r?.Products.Count);
+        }
+
+        if (toolName.Equals(CicekSepetiUpdatePriceAndStockTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<CicekSepetiUpdatePriceAndStockRequest>(payload) ?? new CicekSepetiUpdatePriceAndStockRequest();
+            return ExecuteTypedAsync(provider, CicekSepetiUpdatePriceAndStockTool,
+                () => _cicekSepetiService.UpdatePriceAndStockAsync(companyId, request, cancellationToken), _ => request.Items?.Count);
+        }
+
+        if (toolName.Equals(CicekSepetiGetBatchStatusTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<CicekSepetiBatchStatusQuery>(payload) ?? new CicekSepetiBatchStatusQuery();
+            return ExecuteTypedAsync(provider, CicekSepetiGetBatchStatusTool,
+                () => _cicekSepetiService.GetBatchStatusAsync(companyId, query.BatchId ?? string.Empty, cancellationToken), r => r?.Items.Count);
+        }
+
+        if (toolName.Equals(CicekSepetiGetClaimsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<CicekSepetiClaimQuery>(payload) ?? new CicekSepetiClaimQuery();
+            return ExecuteTypedAsync(provider, CicekSepetiGetClaimsTool,
+                () => _cicekSepetiService.GetClaimsAsync(companyId, query, cancellationToken), r => r?.Items.Count);
+        }
+
+        if (toolName.Equals(CicekSepetiMarkRefundReceivedTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<CicekSepetiRefundReceivedRequest>(payload) ?? new CicekSepetiRefundReceivedRequest();
+            return ExecuteTypedAsync(provider, CicekSepetiMarkRefundReceivedTool,
+                () => _cicekSepetiService.MarkRefundReceivedAsync(companyId, request, cancellationToken), r => r?.OrderItems.Count);
+        }
+
+        if (toolName.Equals(CicekSepetiGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<CicekSepetiQuestionQuery>(payload) ?? new CicekSepetiQuestionQuery();
+            return ExecuteTypedAsync(provider, CicekSepetiGetCustomerQuestionsTool,
+                () => _cicekSepetiService.GetCustomerQuestionsAsync(companyId, query, cancellationToken), r => r?.Items.Count);
+        }
+
+        if (toolName.Equals(CicekSepetiAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var request = DeserializeOrDefault<CicekSepetiAnswerQuestionRequest>(payload) ?? new CicekSepetiAnswerQuestionRequest();
+            return ExecuteTypedAsync(provider, CicekSepetiAnswerCustomerQuestionTool,
+                () => _cicekSepetiService.AnswerCustomerQuestionAsync(companyId, request, cancellationToken), _ => 1);
+        }
+
+        return ExecuteTypedAsync(provider, CicekSepetiGetQuestionActionsTool,
+            () => _cicekSepetiService.GetQuestionActionsAsync(companyId, cancellationToken), _ => null);
+    }
+
+    private static OpenAiTool BuildCicekSepetiOrdersTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiGetOrdersTool,
+            Description = "Çiçeksepeti siparişlerini alt sipariş (orderItemId) bazında çeker; aynı orderId birden fazla satırda geçebilir. orderNo veya orderItemNo verilmezse startDate ve endDate zorunludur, aralık en fazla 14 gün. Aynı sorgu dakikada bir kez atılabilir. Gerekli ayarlar: api_key, seller_id (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderNo"] = new() { Type = "integer", Description = "Ana sipariş numarası (opsiyonel)." },
+                    ["orderItemNo"] = new() { Type = "integer", Description = "Alt sipariş numarası (opsiyonel)." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (başlangıçtan en fazla 14 gün sonra)." },
+                    ["statusId"] = new() { Type = "integer", Description = "Durum (opsiyonel): 1 Yeni, 2 Hazırlanıyor, 11 Kargoya Verilecek, 5 Kargoya Verildi, 7 Teslim Edildi." },
+                    ["isOrderStatusActive"] = new() { Type = "boolean", Description = "Aktif siparişler true, pasifler false (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "0 tabanlı sayfa numarası. Varsayılan 0." },
+                    ["pageSize"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 100. Varsayılan 100." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildCicekSepetiProductsTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiGetProductsTool,
+            Description = "Çiçeksepeti'ndeki ürünleri listeler (ad, Çiçeksepeti kodu, tedarikçi stok kodu, varyant, stok, fiyat, durum, görseller). Gerekli ayarlar: api_key, seller_id (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["stockCode"] = new() { Type = "string", Description = "Tedarikçi varyant kodu (opsiyonel)." },
+                    ["variantName"] = new() { Type = "string", Description = "Varyant adı (opsiyonel)." },
+                    ["productStatus"] = new() { Type = "integer", Description = "Durum (opsiyonel): 2 Onay Bekleyen, 3 Satışta, 4 Reddedilen, 5 Satışa Kapalı, 7 Stoğu Tükenen, 8 Kilitli." },
+                    ["sortMethod"] = new() { Type = "integer", Description = "Sıralama (opsiyonel): 1/2 ad artan/azalan, 3/4 stok, 5/6 fiyat, 7/8 oluşturulma tarihi." },
+                    ["page"] = new() { Type = "integer", Description = "1 tabanlı sayfa numarası. Varsayılan 1." },
+                    ["pageSize"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 60. Varsayılan 60." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildCicekSepetiUpdatePriceAndStockTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiUpdatePriceAndStockTool,
+            Description = "Çiçeksepeti'nde ürünlerin stok ve/veya fiyatını tedarikçi stok koduyla günceller (en fazla 200 kalem). Bu bir yazma işlemidir ve satıştaki fiyatı/stoku değiştirir: yalnızca kullanıcı değerleri açıkça onayladıktan sonra çağır. İstek kuyruğa alınır; dönen batchId ile ciceksepeti_get_batch_status çağrılarak sonuç kontrol edilir. Fiyat tek seferde mevcut fiyatın %50'sinin altına indirilemez; listPrice yalnızca salesPrice ile birlikte gönderilir.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["items"] = new()
+                    {
+                        Type = "array",
+                        Description = "Güncellenecek kalemler (en az 1, en fazla 200). stockQuantity veya salesPrice'tan en az biri verilmelidir.",
+                        Items = new()
+                        {
+                            Type = "object",
+                            Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                            {
+                                ["stockCode"] = new() { Type = "string", Description = "Tedarikçi varyant kodu." },
+                                ["stockQuantity"] = new() { Type = "integer", Description = "Yeni stok adedi (opsiyonel)." },
+                                ["salesPrice"] = new() { Type = "number", Description = "Yeni satış fiyatı (opsiyonel)." },
+                                ["listPrice"] = new() { Type = "number", Description = "Üstü çizili fiyat; yalnızca salesPrice ile birlikte (opsiyonel)." }
+                            },
+                            Required = ["stockCode"]
+                        }
+                    }
+                },
+                Required = ["items"]
+            }
+        };
+
+    private static OpenAiTool BuildCicekSepetiBatchStatusTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiGetBatchStatusTool,
+            Description = "Çiçeksepeti stok-fiyat veya ürün işleminin kalem bazlı sonucunu getirir (Pending, Processing, Success, Failed, Warning ve hata nedenleri). Aynı batchId dakikada bir kez sorgulanabilir.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["batchId"] = new() { Type = "string", Description = "ciceksepeti_update_price_and_stock çıktısındaki batchId." }
+                },
+                Required = ["batchId"]
+            }
+        };
+
+    private static OpenAiTool BuildCicekSepetiClaimsTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiGetClaimsTool,
+            Description = "Çiçeksepeti'nde iade veya değişim talebi gelmiş siparişleri listeler (iade nedeni, iade durumu, kargo bilgisi). Tarih verilmezse son 1 ay döner; aralık en fazla 1 ay. Sipariş tarihi (startDate/endDate) ile iade tarihi (cancellationStartDate/cancellationEndDate) birlikte gönderilemez. Gerekli ayarlar: api_key.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderItemStatusId"] = new() { Type = "integer", Description = "İade durumu (opsiyonel): 20 İade Süreci Başladı, 21 İade Kargoda, 22 İade Tedarikçide, 23 İade Tedarikçi Onayı Bekliyor. Müşteriye geri gönderilecek iadeler için 1 + iade tarih aralığı." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Sipariş oluşma tarihi başlangıcı (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Sipariş oluşma tarihi bitişi (opsiyonel)." },
+                    ["cancellationStartDate"] = new() { Type = "string", Format = "date-time", Description = "İptal/iade tarihi başlangıcı (opsiyonel)." },
+                    ["cancellationEndDate"] = new() { Type = "string", Format = "date-time", Description = "İptal/iade tarihi bitişi (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "0 tabanlı sayfa numarası. Varsayılan 0." },
+                    ["pageSize"] = new() { Type = "integer", Description = "Sayfa boyutu, en fazla 100. Varsayılan 50." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildCicekSepetiMarkRefundReceivedTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiMarkRefundReceivedTool,
+            Description = "Çiçeksepeti'nde kargosu entegrasyon dışında gelen iade siparişinin tedarikçiye ulaştığını bildirir; yalnızca 'İade Süreci Başladı' durumundaki siparişlerde çalışır ve durumu 'İade Tedarikçide' yapar. Bu bir yazma işlemidir: yalnızca kullanıcı alt sipariş numaralarını açıkça onayladıktan sonra çağır.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["orderItemIds"] = new()
+                    {
+                        Type = "array",
+                        Description = "Teslim alınan iadelerin alt sipariş numaraları (ciceksepeti_get_claims çıktısındaki orderItemId).",
+                        Items = new() { Type = "integer" }
+                    }
+                },
+                Required = ["orderItemIds"]
+            }
+        };
+
+    private static OpenAiTool BuildCicekSepetiCustomerQuestionsTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiGetCustomerQuestionsTool,
+            Description = "Çiçeksepeti'ndeki ürün sorularını listeler (soru, ürün, verilen cevap, cevaplanma ve yayın durumu). id verilmezse createStartDate ve createEndDate zorunludur, aralık en fazla 32 gün. Cevap bekleyen sorular için answered=false kullan. Gerekli ayarlar: api_key.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["id"] = new() { Type = "string", Description = "Tek soru id'si (opsiyonel)." },
+                    ["productCode"] = new() { Type = "string", Description = "Ürün kodu filtresi (opsiyonel)." },
+                    ["answered"] = new() { Type = "boolean", Description = "true cevaplanan, false cevaplanmayan; boşsa tümü." },
+                    ["createStartDate"] = new() { Type = "string", Format = "date-time", Description = "Soru başlangıç tarihi." },
+                    ["createEndDate"] = new() { Type = "string", Format = "date-time", Description = "Soru bitiş tarihi (başlangıçtan en fazla 32 gün sonra)." },
+                    ["approve"] = new() { Type = "boolean", Description = "true sitede yayınlanmış, false yayınlanmamış (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildCicekSepetiAnswerCustomerQuestionTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiAnswerCustomerQuestionTool,
+            Description = "Çiçeksepeti'nde bir ürün sorusuna işlem uygular. branchActionId: 1 Soru ve Cevabı Yayınla (answer zorunlu), 2 Cevabı Sadece Müşteriye Gönder (answer + branchActionDetailId zorunlu), 3 Uygunsuz İçerik (branchDescription zorunlu), 4 Başka Satıcıya Ait Soru (diğer alanlar boş). Alt türler için ciceksepeti_get_question_actions kullan. Bu bir yazma işlemidir ve cevap müşteriye/siteye yayınlanır: yalnızca kullanıcı işlem türünü ve metni açıkça onayladıktan sonra çağır.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["questionId"] = new() { Type = "string", Description = "Soru id'si (ciceksepeti_get_customer_questions çıktısındaki id)." },
+                    ["branchActionId"] = new() { Type = "integer", Description = "İşlem türü: 1, 2, 3 veya 4." },
+                    ["answer"] = new() { Type = "string", Description = "Müşteriye verilecek cevap (1 ve 2 için)." },
+                    ["branchActionDetailId"] = new() { Type = "integer", Description = "İşlem alt türü (yalnızca 2 için)." },
+                    ["branchDescription"] = new() { Type = "string", Description = "Çağrı merkezine not (yalnızca 3 için)." }
+                },
+                Required = ["questionId", "branchActionId"]
+            }
+        };
+
+    private static OpenAiTool BuildCicekSepetiQuestionActionsTool()
+        => new()
+        {
+            Type = "function",
+            Name = CicekSepetiGetQuestionActionsTool,
+            Description = "Çiçeksepeti soru cevaplamada kullanılabilecek işlem türlerini (branchActionId) ve alt türlerini (branchActionDetailId) getirir.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>()
+            }
+        };
+
     private static T? DeserializeOrDefault<T>(string json)
     {
         try
@@ -1038,6 +1416,118 @@ public class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["reportReason"] = new() { Type = "string", Description = "Sorun bildirme nedeni (örn. 'Soru uygunsuz içerik barındırıyor.')." }
                 },
                 Required = ["questionId", "reportReason"]
+            }
+        };
+
+    private static OpenAiTool BuildModanisaOrdersTool()
+        => new()
+        {
+            Type = "function",
+            Name = ModanisaGetOrdersTool,
+            Description = "Modanisa siparişlerini çeker (sipariş no, ödeme durumu, tarih, ürün satırları: ürün adı, barkod, varyant, renk/beden, fiyat, adet, durum). Tarih aralığı en fazla 7 gündür; tarih verilmezse son 7 gün sorgulanır. Tarih biçimi yyyy-MM-dd HH:mm:ss. Gerekli ayarlar: username, password, integrator_name (opsiyonel), base_url (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["startDateTime"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
+                    ["endDateTime"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel, başlangıçtan en fazla 7 gün sonra)." },
+                    ["orderId"] = new() { Type = "integer", Description = "Sipariş numarası (opsiyonel)." },
+                    ["paymentStatus"] = new() { Type = "string", Enum = ["approved", "pending", "rejected"], Description = "Ödeme durumu (opsiyonel)." },
+                    ["dateType"] = new() { Type = "string", Enum = ["order", "payment"], Description = "Tarih filtresi sipariş mi ödeme tarihine mi uygulanır (opsiyonel)." },
+                    ["sort"] = new() { Type = "string", Enum = ["ASC", "DESC"], Description = "Tarih sıralaması (opsiyonel)." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası (1 tabanlı). Varsayılan 1." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 100." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildModanisaProductsTool()
+        => new()
+        {
+            Type = "function",
+            Name = ModanisaGetProductsTool,
+            Description = "Modanisa'ya gönderilen ürünleri listeler: gönderim durumu (CREATE_PRODUCT_SUCCESS / CREATE_PRODUCT_ERROR), hata mesajları, Modanisa ürün/varyant id, varyant barkodu ve stok. Gerekli ayarlar: username, password, integrator_name (opsiyonel), base_url (opsiyonel).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["productId"] = new() { Type = "string", Description = "Tedarikçi ürün kodu (opsiyonel)." },
+                    ["barcode"] = new() { Type = "string", Description = "Varyant barkodu (opsiyonel)." },
+                    ["requestId"] = new() { Type = "integer", Description = "Modanisa takip kodu (opsiyonel)." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Gönderim tarihi başlangıcı (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Gönderim tarihi bitişi (opsiyonel)." },
+                    ["approve"] = new() { Type = "boolean", Description = "Onay durumu filtresi (opsiyonel)." },
+                    ["productType"] = new() { Type = "string", Enum = ["api", "all"], Description = "api: yalnızca API ile gönderilenler (varsayılan), all: tümü." },
+                    ["page"] = new() { Type = "integer", Description = "Sayfa numarası (1 tabanlı). Varsayılan 1." },
+                    ["size"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
+                }
+            }
+        };
+
+    private static OpenAiTool BuildModanisaUpdatePriceTool()
+        => new()
+        {
+            Type = "function",
+            Name = ModanisaUpdatePriceTool,
+            Description = "Modanisa'da varyant kodu veya barkod bazlı satış fiyatı (ve opsiyonel üstü çizili fiyat) günceller. Bu bir yazma işlemidir ve ürünün satıştaki fiyatını değiştirir: yalnızca kullanıcı ürünleri ve yeni fiyatları açıkça onayladıktan sonra çağır. oldPrice verilirse price'tan büyük olmalıdır. İşlem asenkron çalışır ve batchId döner. Gerekli ayarlar: username, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["items"] = new()
+                    {
+                        Type = "array",
+                        Description = "Güncellenecek kalemler (en az 1). Her kalemde variantId veya barcode'dan biri zorunlu.",
+                        Items = new()
+                        {
+                            Type = "object",
+                            Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                            {
+                                ["variantId"] = new() { Type = "string", Description = "Tedarikçi varyant kodu." },
+                                ["barcode"] = new() { Type = "string", Description = "Ürünün barkodlarından herhangi biri." },
+                                ["price"] = new() { Type = "number", Description = "Yeni satış fiyatı (zorunlu)." },
+                                ["oldPrice"] = new() { Type = "number", Description = "Üstü çizili fiyat (opsiyonel)." }
+                            },
+                            Required = ["price"]
+                        }
+                    }
+                },
+                Required = ["items"]
+            }
+        };
+
+    private static OpenAiTool BuildModanisaUpdateStockTool()
+        => new()
+        {
+            Type = "function",
+            Name = ModanisaUpdateStockTool,
+            Description = "Modanisa'da varyant kodu veya barkod bazlı stok adedi günceller. Bu bir yazma işlemidir ve ürünün satılabilir stokunu değiştirir: yalnızca kullanıcı ürünleri ve yeni adetleri açıkça onayladıktan sonra çağır. İşlem asenkron çalışır ve batchId döner. Gerekli ayarlar: username, password.",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Type = "object",
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["items"] = new()
+                    {
+                        Type = "array",
+                        Description = "Güncellenecek kalemler (en az 1). Her kalemde variantId veya barcode'dan biri zorunlu.",
+                        Items = new()
+                        {
+                            Type = "object",
+                            Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                            {
+                                ["variantId"] = new() { Type = "string", Description = "Tedarikçi varyant kodu." },
+                                ["barcode"] = new() { Type = "string", Description = "Varyant barkodu." },
+                                ["quantity"] = new() { Type = "integer", Description = "Yeni stok adedi (zorunlu, 0 veya büyük)." }
+                            },
+                            Required = ["quantity"]
+                        }
+                    }
+                },
+                Required = ["items"]
             }
         };
 

@@ -1,0 +1,662 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<XtraReportsLayoutSerializer SerializerVersion="25.2.3.0" Ref="0" ControlType="DevExpress.XtraReports.UI.XtraReport, DevExpress.XtraReports.v25.2, Version=25.2.3.0, Culture=neutral, PublicKeyToken=b88d1754d700e49a" Name="RTS_RetunInvoice" Dpi="254" SnapGridSize="25" ReportUnit="TenthsOfAMillimeter" Landscape="true" Margins="0, 0, 20, 50" PaperKind="A4" PageWidthF="2970" PageHeightF="2100" Version="25.2" Font="Arial, 9.75pt">
+  <Bands>
+    <Item1 Ref="1" ControlType="TopMarginBand" Name="TopMargin" Dpi="254" HeightF="20" />
+    <Item2 Ref="2" ControlType="BottomMarginBand" Name="BottomMargin" Dpi="254" HeightF="50" />
+    <Item3 Ref="3" ControlType="DetailBand" Name="Detail" Dpi="254" KeepTogetherWithDetailReports="true" HeightF="0" KeepTogether="true">
+      <HierarchyPrintOptions Ref="4" Indent="50.8" />
+      <MultiColumn Ref="5" Mode="UseColumnCount" />
+    </Item3>
+    <Item4 Ref="7" ControlType="DetailReportBand" Name="DetailReport" Dpi="254" Level="1" DataMember="MSG_Receipt_ReturnInvoice_Lines" DataSource="#Ref-6">
+      <Bands>
+        <Item1 Ref="8" ControlType="DetailBand" Name="Detail1" Dpi="254" HeightF="101.5504">
+          <HierarchyPrintOptions Ref="9" Indent="50.8" />
+          <Controls>
+            <Item1 Ref="10" ControlType="XRTable" Name="xrTable7" Dpi="254" SizeF="940.0002,64" LocationFloat="2016.693,0" Font="Arial, 7.75pt" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="11" ControlType="XRTableRow" Name="xrTableRow11" Dpi="254" Weight="0.56097560975609762">
+                  <Cells>
+                    <Item1 Ref="12" ControlType="XRTableCell" Name="xrTableCell31" Dpi="254" Weight="0.54862958213289836" Multiline="true" Text="xrTableCell1" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="13" EventName="BeforePrint" PropertyName="Text" Expression="[ItemDescription]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="14" UseTextAlignment="false" />
+                    </Item1>
+                    <Item2 Ref="15" ControlType="XRTableCell" Name="xrTableCell32" Dpi="254" Weight="0.22674754559070243" Multiline="true" Text="xrTableCell3" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="16" EventName="BeforePrint" PropertyName="Text" Expression="[VatCode]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="17" UseTextAlignment="false" />
+                    </Item2>
+                    <Item3 Ref="18" ControlType="XRTableCell" Name="xrTableCell33" Dpi="254" Weight="0.29005911388713751" Multiline="true" Text="xrTableCell5" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="19" EventName="BeforePrint" PropertyName="Text" Expression="[Qty1]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="20" UseTextAlignment="false" />
+                    </Item3>
+                    <Item4 Ref="21" ControlType="XRTableCell" Name="xrTableCell34" Dpi="254" Weight="0.4261744966442953" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell6" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="22" EventName="BeforePrint" PropertyName="Text" Expression="[Loc_NetAmount]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="23" UseTextAlignment="false" />
+                    </Item4>
+                  </Cells>
+                </Item1>
+              </Rows>
+              <StylePriority Ref="24" UseFont="false" />
+            </Item1>
+            <Item2 Ref="25" ControlType="XRTable" Name="xrTable4" Dpi="254" SizeF="940.0002,64" LocationFloat="1033.339,0" Font="Arial, 7.75pt" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="26" ControlType="XRTableRow" Name="xrTableRow4" Dpi="254" Weight="0.56097560975609762">
+                  <Cells>
+                    <Item1 Ref="27" ControlType="XRTableCell" Name="xrTableCell2" Dpi="254" Weight="0.54862958213289836" Multiline="true" Text="xrTableCell1" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="28" EventName="BeforePrint" PropertyName="Text" Expression="[ItemDescription]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="29" UseTextAlignment="false" />
+                    </Item1>
+                    <Item2 Ref="30" ControlType="XRTableCell" Name="xrTableCell12" Dpi="254" Weight="0.22674754559070243" Multiline="true" Text="xrTableCell3" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="31" EventName="BeforePrint" PropertyName="Text" Expression="[VatCode]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="32" UseTextAlignment="false" />
+                    </Item2>
+                    <Item3 Ref="33" ControlType="XRTableCell" Name="xrTableCell13" Dpi="254" Weight="0.29005911388713751" Multiline="true" Text="xrTableCell5" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="34" EventName="BeforePrint" PropertyName="Text" Expression="[Qty1]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="35" UseTextAlignment="false" />
+                    </Item3>
+                    <Item4 Ref="36" ControlType="XRTableCell" Name="xrTableCell21" Dpi="254" Weight="0.4261744966442953" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell6" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="37" EventName="BeforePrint" PropertyName="Text" Expression="[Loc_NetAmount]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="38" UseTextAlignment="false" />
+                    </Item4>
+                  </Cells>
+                </Item1>
+              </Rows>
+              <StylePriority Ref="39" UseFont="false" />
+            </Item2>
+            <Item3 Ref="40" ControlType="XRTable" Name="xrTable1" Dpi="254" SizeF="940.0002,64" LocationFloat="44.0001,0" Font="Arial, 7.75pt" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="41" ControlType="XRTableRow" Name="xrTableRow1" Dpi="254" Weight="0.56097560975609762">
+                  <Cells>
+                    <Item1 Ref="42" ControlType="XRTableCell" Name="xrTableCell1" Dpi="254" Weight="0.54862958213289836" Multiline="true" Text="xrTableCell1" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="43" EventName="BeforePrint" PropertyName="Text" Expression="[ItemDescription]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="44" UseTextAlignment="false" />
+                    </Item1>
+                    <Item2 Ref="45" ControlType="XRTableCell" Name="xrTableCell3" Dpi="254" Weight="0.22674754559070243" Multiline="true" Text="xrTableCell3" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="46" EventName="BeforePrint" PropertyName="Text" Expression="[VatCode]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="47" UseTextAlignment="false" />
+                    </Item2>
+                    <Item3 Ref="48" ControlType="XRTableCell" Name="xrTableCell5" Dpi="254" Weight="0.29005911388713751" Multiline="true" Text="xrTableCell5" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="49" EventName="BeforePrint" PropertyName="Text" Expression="[Qty1]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="50" UseTextAlignment="false" />
+                    </Item3>
+                    <Item4 Ref="51" ControlType="XRTableCell" Name="xrTableCell6" Dpi="254" Weight="0.4261744966442953" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell6" TextAlignment="MiddleLeft">
+                      <ExpressionBindings>
+                        <Item1 Ref="52" EventName="BeforePrint" PropertyName="Text" Expression="[Loc_NetAmount]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="53" UseTextAlignment="false" />
+                    </Item4>
+                  </Cells>
+                </Item1>
+              </Rows>
+              <StylePriority Ref="54" UseFont="false" />
+            </Item3>
+          </Controls>
+        </Item1>
+      </Bands>
+    </Item4>
+    <Item5 Ref="56" ControlType="DetailReportBand" Name="DetailReport1" Dpi="254" Level="0" DataMember="MSG_Receipt_ReturnInvoice_Details" DataSource="#Ref-55">
+      <Bands>
+        <Item1 Ref="57" ControlType="DetailBand" Name="Detail2" Dpi="254" HeightF="904.8178">
+          <HierarchyPrintOptions Ref="58" Indent="50.8" />
+          <MultiColumn Ref="59" Mode="UseColumnCount" />
+          <Controls>
+            <Item1 Ref="60" ControlType="XRLabel" Name="xrLabel30" Dpi="254" Multiline="true" Text="xrLabel28" SizeF="254,58.42" LocationFloat="2688.122,767.0592" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="61" EventName="BeforePrint" PropertyName="Text" Expression="[PaymentDescription]" />
+              </ExpressionBindings>
+              <StylePriority Ref="62" UseFont="false" />
+            </Item1>
+            <Item2 Ref="63" ControlType="XRLabel" Name="xrLabel29" Dpi="254" Multiline="true" Text="xrLabel28" SizeF="254,58.42" LocationFloat="1719.339,767.0592" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="64" EventName="BeforePrint" PropertyName="Text" Expression="[PaymentDescription]" />
+              </ExpressionBindings>
+              <StylePriority Ref="65" UseFont="false" />
+            </Item2>
+            <Item3 Ref="66" ControlType="XRLabel" Name="xrLabel28" Dpi="254" Multiline="true" Text="xrLabel28" SizeF="254,58.42" LocationFloat="711.0002,767.0592" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="67" EventName="BeforePrint" PropertyName="Text" Expression="[PaymentDescription]" />
+              </ExpressionBindings>
+              <StylePriority Ref="68" UseFont="false" />
+            </Item3>
+            <Item4 Ref="69" ControlType="XRTable" Name="xrTable6" Dpi="254" SizeF="940.0002,33.13204" LocationFloat="1033.339,871.6857" Font="Arial, 7.75pt" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="70" ControlType="XRTableRow" Name="xrTableRow10" Dpi="254" Weight="0.56097560975609762">
+                  <Cells>
+                    <Item1 Ref="71" ControlType="XRTableCell" Name="xrTableCell27" Dpi="254" Weight="0.54862958213289836" Multiline="true" Text="ÜRÜN ADI" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="72" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item1>
+                    <Item2 Ref="73" ControlType="XRTableCell" Name="xrTableCell28" Dpi="254" Weight="0.22674754559070243" Multiline="true" Text="KDV" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="74" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item2>
+                    <Item3 Ref="75" ControlType="XRTableCell" Name="xrTableCell29" Dpi="254" Weight="0.29005911388713751" Multiline="true" Text="MİKTAR" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="76" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item3>
+                    <Item4 Ref="77" ControlType="XRTableCell" Name="xrTableCell30" Dpi="254" Weight="0.4261744966442953" Multiline="true" Text="FİYAT" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="78" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item4>
+                  </Cells>
+                </Item1>
+              </Rows>
+              <StylePriority Ref="79" UseFont="false" />
+            </Item4>
+            <Item5 Ref="80" ControlType="XRTable" Name="xrTable5" Dpi="254" SizeF="940.0002,33.13204" LocationFloat="2016.693,871.6858" Font="Arial, 7.75pt" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="81" ControlType="XRTableRow" Name="xrTableRow9" Dpi="254" Weight="0.56097560975609762">
+                  <Cells>
+                    <Item1 Ref="82" ControlType="XRTableCell" Name="xrTableCell23" Dpi="254" Weight="0.54862958213289836" Multiline="true" Text="ÜRÜN ADI" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="83" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item1>
+                    <Item2 Ref="84" ControlType="XRTableCell" Name="xrTableCell24" Dpi="254" Weight="0.22674754559070243" Multiline="true" Text="KDV" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="85" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item2>
+                    <Item3 Ref="86" ControlType="XRTableCell" Name="xrTableCell25" Dpi="254" Weight="0.29005911388713751" Multiline="true" Text="MİKTAR" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="87" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item3>
+                    <Item4 Ref="88" ControlType="XRTableCell" Name="xrTableCell26" Dpi="254" Weight="0.4261744966442953" Multiline="true" Text="FİYAT" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="89" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item4>
+                  </Cells>
+                </Item1>
+              </Rows>
+              <StylePriority Ref="90" UseFont="false" />
+            </Item5>
+            <Item6 Ref="91" ControlType="XRTable" Name="xrTable3" Dpi="254" SizeF="940.0002,33.13204" LocationFloat="44.00005,871.6857" Font="Arial, 7.75pt" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="92" ControlType="XRTableRow" Name="xrTableRow8" Dpi="254" Weight="0.56097560975609762">
+                  <Cells>
+                    <Item1 Ref="93" ControlType="XRTableCell" Name="xrTableCell4" Dpi="254" Weight="0.54862958213289836" Multiline="true" Text="ÜRÜN ADI" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="94" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item1>
+                    <Item2 Ref="95" ControlType="XRTableCell" Name="xrTableCell7" Dpi="254" Weight="0.22674754559070243" Multiline="true" Text="KDV" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="96" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item2>
+                    <Item3 Ref="97" ControlType="XRTableCell" Name="xrTableCell20" Dpi="254" Weight="0.29005911388713751" Multiline="true" Text="MİKTAR" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="98" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item3>
+                    <Item4 Ref="99" ControlType="XRTableCell" Name="xrTableCell22" Dpi="254" Weight="0.4261744966442953" Multiline="true" Text="FİYAT" TextAlignment="MiddleLeft" Font="Arial, 7.75pt, style=Bold" Padding="5,5,5,5,254" Borders="Bottom">
+                      <StylePriority Ref="100" UseFont="false" UsePadding="false" UseBorders="false" UseTextAlignment="false" />
+                    </Item4>
+                  </Cells>
+                </Item1>
+              </Rows>
+              <StylePriority Ref="101" UseFont="false" />
+            </Item6>
+            <Item7 Ref="102" ControlType="XRLabel" Name="xrLabel9" Dpi="254" Multiline="true" Text="xrLabel9" SizeF="601.0051,58.42" LocationFloat="44.00003,650.2195" Font="Arial, 8.75pt, style=Bold" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="103" EventName="BeforePrint" PropertyName="Text" Expression="[CurrAccDescription]" />
+              </ExpressionBindings>
+              <StylePriority Ref="104" UseFont="false" />
+            </Item7>
+            <Item8 Ref="105" ControlType="XRLabel" Name="xrLabel8" Dpi="254" Multiline="true" Text="xrLabel6" SizeF="601.0051,58.42001" LocationFloat="44.00001,786.4622" Font="Arial, 6.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="106" EventName="BeforePrint" PropertyName="Text" Expression="[City]+'/'+[District]+'/'+[Country]" />
+              </ExpressionBindings>
+              <StylePriority Ref="107" UseFont="false" />
+            </Item8>
+            <Item9 Ref="108" ControlType="XRLabel" Name="xrLabel6" Dpi="254" Multiline="true" Text="xrLabel6" SizeF="601.0051,58.42001" LocationFloat="44.00001,728.0424" Font="Arial, 6.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="109" EventName="BeforePrint" PropertyName="Text" Expression="[Address]" />
+              </ExpressionBindings>
+              <StylePriority Ref="110" UseFont="false" />
+            </Item9>
+            <Item10 Ref="111" ControlType="XRLabel" Name="xrLabel5" Dpi="254" Multiline="true" Text="xrLabel5" SizeF="254,58.42" LocationFloat="711.0002,708.6392" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="112" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceNumber]" />
+              </ExpressionBindings>
+              <StylePriority Ref="113" UseFont="false" />
+            </Item10>
+            <Item11 Ref="114" ControlType="XRLabel" Name="xrLabel4" Dpi="254" Multiline="true" Text="xrLabel4" SizeF="254,58.42" LocationFloat="711.0002,650.2192" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="115" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceTime]" />
+              </ExpressionBindings>
+              <StylePriority Ref="116" UseFont="false" />
+            </Item11>
+            <Item12 Ref="117" ControlType="XRLabel" Name="xrLabel3" Dpi="254" TextFormatString="{0:d}" Multiline="true" Text="xrLabel3" SizeF="254,58.42" LocationFloat="711.0002,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="118" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceDate]" />
+              </ExpressionBindings>
+              <StylePriority Ref="119" UseFont="false" />
+            </Item12>
+            <Item13 Ref="120" ControlType="XRLabel" Name="xrLabel2" Dpi="254" Multiline="true" Text="xrLabel2" SizeF="254,58.42" LocationFloat="254.7048,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="121" EventName="BeforePrint" PropertyName="Text" Expression="[CurrAccCode]" />
+              </ExpressionBindings>
+              <StylePriority Ref="122" UseFont="false" />
+            </Item13>
+            <Item14 Ref="123" ControlType="XRLabel" Name="xrLabel1" Dpi="254" Multiline="true" Text="Müşteri No:" SizeF="210.7045,58.41999" LocationFloat="44.00003,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <StylePriority Ref="124" UseFont="false" />
+            </Item14>
+            <Item15 Ref="125" ControlType="XRLabel" Name="xrLabel17" Dpi="254" Multiline="true" Text="Müşteri No:" SizeF="210.7045,58.41999" LocationFloat="1033.339,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <StylePriority Ref="126" UseFont="false" />
+            </Item15>
+            <Item16 Ref="127" ControlType="XRLabel" Name="xrLabel16" Dpi="254" Multiline="true" Text="xrLabel2" SizeF="254,58.42" LocationFloat="1244.044,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="128" EventName="BeforePrint" PropertyName="Text" Expression="[CurrAccCode]" />
+              </ExpressionBindings>
+              <StylePriority Ref="129" UseFont="false" />
+            </Item16>
+            <Item17 Ref="130" ControlType="XRLabel" Name="xrLabel15" Dpi="254" TextFormatString="{0:d}" Multiline="true" Text="xrLabel3" SizeF="254,58.42" LocationFloat="1719.339,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="131" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceDate]" />
+              </ExpressionBindings>
+              <StylePriority Ref="132" UseFont="false" />
+            </Item17>
+            <Item18 Ref="133" ControlType="XRLabel" Name="xrLabel14" Dpi="254" Multiline="true" Text="xrLabel4" SizeF="254,58.42" LocationFloat="1719.339,650.2195" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="134" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceTime]" />
+              </ExpressionBindings>
+              <StylePriority Ref="135" UseFont="false" />
+            </Item18>
+            <Item19 Ref="136" ControlType="XRLabel" Name="xrLabel13" Dpi="254" Multiline="true" Text="xrLabel5" SizeF="254,58.42" LocationFloat="1719.339,708.6395" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="137" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceNumber]" />
+              </ExpressionBindings>
+              <StylePriority Ref="138" UseFont="false" />
+            </Item19>
+            <Item20 Ref="139" ControlType="XRLabel" Name="xrLabel12" Dpi="254" Multiline="true" Text="xrLabel6" SizeF="601.0051,58.42001" LocationFloat="1033.339,728.0424" Font="Arial, 6.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="140" EventName="BeforePrint" PropertyName="Text" Expression="[Address]" />
+              </ExpressionBindings>
+              <StylePriority Ref="141" UseFont="false" />
+            </Item20>
+            <Item21 Ref="142" ControlType="XRLabel" Name="xrLabel11" Dpi="254" Multiline="true" Text="xrLabel6" SizeF="601.0051,58.42001" LocationFloat="1033.339,786.4622" Font="Arial, 6.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="143" EventName="BeforePrint" PropertyName="Text" Expression="[City]+'/'+[District]+'/'+[Country]" />
+              </ExpressionBindings>
+              <StylePriority Ref="144" UseFont="false" />
+            </Item21>
+            <Item22 Ref="145" ControlType="XRLabel" Name="xrLabel7" Dpi="254" Multiline="true" Text="xrLabel9" SizeF="601.0051,58.42" LocationFloat="1033.339,650.2195" Font="Arial, 8.75pt, style=Bold" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="146" EventName="BeforePrint" PropertyName="Text" Expression="[CurrAccDescription]" />
+              </ExpressionBindings>
+              <StylePriority Ref="147" UseFont="false" />
+            </Item22>
+            <Item23 Ref="148" ControlType="XRLabel" Name="xrLabel25" Dpi="254" Multiline="true" Text="Müşteri No:" SizeF="210.7045,58.41999" LocationFloat="2016.693,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <StylePriority Ref="149" UseFont="false" />
+            </Item23>
+            <Item24 Ref="150" ControlType="XRLabel" Name="xrLabel24" Dpi="254" Multiline="true" Text="xrLabel2" SizeF="254,58.42" LocationFloat="2227.398,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="151" EventName="BeforePrint" PropertyName="Text" Expression="[CurrAccCode]" />
+              </ExpressionBindings>
+              <StylePriority Ref="152" UseFont="false" />
+            </Item24>
+            <Item25 Ref="153" ControlType="XRLabel" Name="xrLabel23" Dpi="254" TextFormatString="{0:d}" Multiline="true" Text="xrLabel3" SizeF="254,58.42" LocationFloat="2683,591.7993" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="154" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceDate]" />
+              </ExpressionBindings>
+              <StylePriority Ref="155" UseFont="false" />
+            </Item25>
+            <Item26 Ref="156" ControlType="XRLabel" Name="xrLabel22" Dpi="254" Multiline="true" Text="xrLabel4" SizeF="254,58.42" LocationFloat="2683,650.2192" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="157" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceTime]" />
+              </ExpressionBindings>
+              <StylePriority Ref="158" UseFont="false" />
+            </Item26>
+            <Item27 Ref="159" ControlType="XRLabel" Name="xrLabel21" Dpi="254" Multiline="true" Text="xrLabel5" SizeF="254,58.42" LocationFloat="2683,708.6392" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="160" EventName="BeforePrint" PropertyName="Text" Expression="[InvoiceNumber]" />
+              </ExpressionBindings>
+              <StylePriority Ref="161" UseFont="false" />
+            </Item27>
+            <Item28 Ref="162" ControlType="XRLabel" Name="xrLabel20" Dpi="254" Multiline="true" Text="xrLabel6" SizeF="601.0051,58.42001" LocationFloat="2016.693,728.0424" Font="Arial, 6.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="163" EventName="BeforePrint" PropertyName="Text" Expression="[Address]" />
+              </ExpressionBindings>
+              <StylePriority Ref="164" UseFont="false" />
+            </Item28>
+            <Item29 Ref="165" ControlType="XRLabel" Name="xrLabel19" Dpi="254" Multiline="true" Text="xrLabel6" SizeF="601.0051,58.42001" LocationFloat="2016.693,786.4622" Font="Arial, 6.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="166" EventName="BeforePrint" PropertyName="Text" Expression="[City]+'/'+[District]+'/'+[Country]" />
+              </ExpressionBindings>
+              <StylePriority Ref="167" UseFont="false" />
+            </Item29>
+            <Item30 Ref="168" ControlType="XRLabel" Name="xrLabel18" Dpi="254" Multiline="true" Text="xrLabel9" SizeF="601.0051,58.42" LocationFloat="2016.693,650.2192" Font="Arial, 8.75pt, style=Bold" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="169" EventName="BeforePrint" PropertyName="Text" Expression="[CurrAccDescription]" />
+              </ExpressionBindings>
+              <StylePriority Ref="170" UseFont="false" />
+            </Item30>
+          </Controls>
+        </Item1>
+      </Bands>
+    </Item5>
+    <Item6 Ref="172" ControlType="DetailReportBand" Name="DetailReport2" Dpi="254" Level="2" DataMember="Query" DataSource="#Ref-171">
+      <Bands>
+        <Item1 Ref="173" ControlType="DetailBand" Name="Detail3" Dpi="254" HeightF="439.1111">
+          <HierarchyPrintOptions Ref="174" Indent="50.8" />
+          <Controls>
+            <Item1 Ref="175" ControlType="XRTable" Name="xrTable9" Dpi="254" SizeF="436.8752,350" LocationFloat="2500.125,24.99997" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="176" ControlType="XRTableRow" Name="xrTableRow19" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="177" ControlType="XRTableCell" Name="xrTableCell49" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Toplam" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="178" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="179" ControlType="XRTableCell" Name="xrTableCell50" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell10" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="180" EventName="BeforePrint" PropertyName="Text" Expression="[Tutar]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="181" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item1>
+                <Item2 Ref="182" ControlType="XRTableRow" Name="xrTableRow20" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="183" ControlType="XRTableCell" Name="xrTableCell51" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="İskonto" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="184" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="185" ControlType="XRTableCell" Name="xrTableCell52" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell11" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="186" EventName="BeforePrint" PropertyName="Text" Expression="[Toplam_Satır_Iskonto]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="187" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item2>
+                <Item3 Ref="188" ControlType="XRTableRow" Name="xrTableRow21" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="189" ControlType="XRTableCell" Name="xrTableCell53" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv Matrah %10" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="190" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="191" ControlType="XRTableCell" Name="xrTableCell54" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell15" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="192" EventName="BeforePrint" PropertyName="Text" Expression="[Vergi_Matrahı_10]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="193" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item3>
+                <Item4 Ref="194" ControlType="XRTableRow" Name="xrTableRow22" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="195" ControlType="XRTableCell" Name="xrTableCell55" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv %10" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="196" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="197" ControlType="XRTableCell" Name="xrTableCell56" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell17" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="198" EventName="BeforePrint" PropertyName="Text" Expression="[Kdv_10]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="199" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item4>
+                <Item5 Ref="200" ControlType="XRTableRow" Name="xrTableRow23" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="201" ControlType="XRTableCell" Name="xrTableCell57" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv Matrah %20" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="202" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="203" ControlType="XRTableCell" Name="xrTableCell58" Dpi="254" Weight="0.5286842639152507" Multiline="true" Text="xrTableCell62" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="204" EventName="BeforePrint" PropertyName="Text" Expression="[Vergi_Matrahı_20]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="205" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item5>
+                <Item6 Ref="206" ControlType="XRTableRow" Name="xrTableRow24" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="207" ControlType="XRTableCell" Name="xrTableCell59" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv %20" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="208" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="209" ControlType="XRTableCell" Name="xrTableCell60" Dpi="254" Weight="0.5286842639152507" Multiline="true" Text="xrTableCell64" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="210" EventName="BeforePrint" PropertyName="Text" Expression="[Kdv_20]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="211" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item6>
+                <Item7 Ref="212" ControlType="XRTableRow" Name="xrTableRow27" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="213" ControlType="XRTableCell" Name="xrTableCell65" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Net Tutar" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="214" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="215" ControlType="XRTableCell" Name="xrTableCell66" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell19" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="216" EventName="BeforePrint" PropertyName="Text" Expression="[Net_tutar]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="217" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item7>
+              </Rows>
+            </Item1>
+            <Item2 Ref="218" ControlType="XRLabel" Name="xrLabel27" Dpi="254" Multiline="true" SizeF="268.5715,99.99997" LocationFloat="2016,239.111" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="219" EventName="BeforePrint" PropertyName="Text" Expression="[Yaziile]" />
+              </ExpressionBindings>
+              <StylePriority Ref="220" UseFont="false" />
+            </Item2>
+            <Item3 Ref="221" ControlType="XRTable" Name="xrTable8" Dpi="254" SizeF="436.8752,350" LocationFloat="1536.464,25.00009" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="222" ControlType="XRTableRow" Name="xrTableRow12" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="223" ControlType="XRTableCell" Name="xrTableCell35" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Toplam" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="224" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="225" ControlType="XRTableCell" Name="xrTableCell36" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell10" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="226" EventName="BeforePrint" PropertyName="Text" Expression="[Tutar]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="227" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item1>
+                <Item2 Ref="228" ControlType="XRTableRow" Name="xrTableRow13" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="229" ControlType="XRTableCell" Name="xrTableCell37" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="İskonto" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="230" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="231" ControlType="XRTableCell" Name="xrTableCell38" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell11" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="232" EventName="BeforePrint" PropertyName="Text" Expression="[Toplam_Satır_Iskonto]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="233" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item2>
+                <Item3 Ref="234" ControlType="XRTableRow" Name="xrTableRow14" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="235" ControlType="XRTableCell" Name="xrTableCell39" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv Matrah %10" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="236" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="237" ControlType="XRTableCell" Name="xrTableCell40" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell15" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="238" EventName="BeforePrint" PropertyName="Text" Expression="[Vergi_Matrahı_10]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="239" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item3>
+                <Item4 Ref="240" ControlType="XRTableRow" Name="xrTableRow15" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="241" ControlType="XRTableCell" Name="xrTableCell41" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv %10" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="242" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="243" ControlType="XRTableCell" Name="xrTableCell42" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell17" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="244" EventName="BeforePrint" PropertyName="Text" Expression="[Kdv_10]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="245" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item4>
+                <Item5 Ref="246" ControlType="XRTableRow" Name="xrTableRow16" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="247" ControlType="XRTableCell" Name="xrTableCell43" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv Matrah %20" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="248" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="249" ControlType="XRTableCell" Name="xrTableCell44" Dpi="254" Weight="0.5286842639152507" Multiline="true" Text="xrTableCell62" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="250" EventName="BeforePrint" PropertyName="Text" Expression="[Vergi_Matrahı_20]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="251" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item5>
+                <Item6 Ref="252" ControlType="XRTableRow" Name="xrTableRow17" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="253" ControlType="XRTableCell" Name="xrTableCell45" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv %20" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="254" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="255" ControlType="XRTableCell" Name="xrTableCell46" Dpi="254" Weight="0.5286842639152507" Multiline="true" Text="xrTableCell64" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="256" EventName="BeforePrint" PropertyName="Text" Expression="[Kdv_20]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="257" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item6>
+                <Item7 Ref="258" ControlType="XRTableRow" Name="xrTableRow18" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="259" ControlType="XRTableCell" Name="xrTableCell47" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Net Tutar" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="260" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="261" ControlType="XRTableCell" Name="xrTableCell48" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell19" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="262" EventName="BeforePrint" PropertyName="Text" Expression="[Net_tutar]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="263" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item7>
+              </Rows>
+            </Item3>
+            <Item4 Ref="264" ControlType="XRLabel" Name="xrLabel26" Dpi="254" Multiline="true" SizeF="268.5715,99.99997" LocationFloat="1052.339,239.1112" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="265" EventName="BeforePrint" PropertyName="Text" Expression="[Yaziile]" />
+              </ExpressionBindings>
+              <StylePriority Ref="266" UseFont="false" />
+            </Item4>
+            <Item5 Ref="267" ControlType="XRLabel" Name="xrLabel10" Dpi="254" Multiline="true" SizeF="268.5715,99.99997" LocationFloat="44.00002,239.1112" Font="Arial, 7.75pt" Padding="5,5,0,0,254">
+              <ExpressionBindings>
+                <Item1 Ref="268" EventName="BeforePrint" PropertyName="Text" Expression="[Yaziile]" />
+              </ExpressionBindings>
+              <StylePriority Ref="269" UseFont="false" />
+            </Item5>
+            <Item6 Ref="270" ControlType="XRTable" Name="xrTable2" Dpi="254" SizeF="436.8752,350" LocationFloat="528.125,25.00001" Padding="2,2,0,0,96">
+              <Rows>
+                <Item1 Ref="271" ControlType="XRTableRow" Name="xrTableRow2" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="272" ControlType="XRTableCell" Name="xrTableCell9" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Toplam" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="273" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="274" ControlType="XRTableCell" Name="xrTableCell10" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell10" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="275" EventName="BeforePrint" PropertyName="Text" Expression="[Tutar]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="276" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item1>
+                <Item2 Ref="277" ControlType="XRTableRow" Name="xrTableRow3" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="278" ControlType="XRTableCell" Name="xrTableCell8" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="İskonto" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="279" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="280" ControlType="XRTableCell" Name="xrTableCell11" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell11" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="281" EventName="BeforePrint" PropertyName="Text" Expression="[Toplam_Satır_Iskonto]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="282" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item2>
+                <Item3 Ref="283" ControlType="XRTableRow" Name="xrTableRow5" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="284" ControlType="XRTableCell" Name="xrTableCell14" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv Matrah %10" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="285" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="286" ControlType="XRTableCell" Name="xrTableCell15" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell15" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="287" EventName="BeforePrint" PropertyName="Text" Expression="[Vergi_Matrahı_10]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="288" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item3>
+                <Item4 Ref="289" ControlType="XRTableRow" Name="xrTableRow6" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="290" ControlType="XRTableCell" Name="xrTableCell16" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv %10" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="291" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="292" ControlType="XRTableCell" Name="xrTableCell17" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell17" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="293" EventName="BeforePrint" PropertyName="Text" Expression="[Kdv_10]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="294" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item4>
+                <Item5 Ref="295" ControlType="XRTableRow" Name="xrTableRow25" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="296" ControlType="XRTableCell" Name="xrTableCell61" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv Matrah %20" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="297" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="298" ControlType="XRTableCell" Name="xrTableCell62" Dpi="254" Weight="0.5286842639152507" Multiline="true" Text="xrTableCell62" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="299" EventName="BeforePrint" PropertyName="Text" Expression="[Vergi_Matrahı_20]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="300" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item5>
+                <Item6 Ref="301" ControlType="XRTableRow" Name="xrTableRow26" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="302" ControlType="XRTableCell" Name="xrTableCell63" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Ürün Kdv %20" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="303" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="304" ControlType="XRTableCell" Name="xrTableCell64" Dpi="254" Weight="0.5286842639152507" Multiline="true" Text="xrTableCell64" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="305" EventName="BeforePrint" PropertyName="Text" Expression="[Kdv_20]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="306" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item6>
+                <Item7 Ref="307" ControlType="XRTableRow" Name="xrTableRow7" Dpi="254" Weight="1">
+                  <Cells>
+                    <Item1 Ref="308" ControlType="XRTableCell" Name="xrTableCell18" Dpi="254" Weight="1.1912965667971955" Multiline="true" Text="Net Tutar" Font="Arial, 7.75pt, style=Bold">
+                      <StylePriority Ref="309" UseFont="false" />
+                    </Item1>
+                    <Item2 Ref="310" ControlType="XRTableCell" Name="xrTableCell19" Dpi="254" Weight="0.5286842639152507" TextFormatString="{0:#,##0.00}" Multiline="true" Text="xrTableCell19" Font="Arial, 7.75pt">
+                      <ExpressionBindings>
+                        <Item1 Ref="311" EventName="BeforePrint" PropertyName="Text" Expression="[Net_tutar]" />
+                      </ExpressionBindings>
+                      <StylePriority Ref="312" UseFont="false" />
+                    </Item2>
+                  </Cells>
+                </Item7>
+              </Rows>
+            </Item6>
+          </Controls>
+        </Item1>
+      </Bands>
+    </Item6>
+  </Bands>
+  <ComponentStorage>
+    <Item1 Ref="55" ObjectType="DevExpress.DataAccess.Sql.SqlDataSource,DevExpress.DataAccess.v25.2" Name="sqlDataSource1" Base64="PFNxbERhdGFTb3VyY2UgTmFtZT0ic3FsRGF0YVNvdXJjZTEiPjxDb25uZWN0aW9uIE5hbWU9IlZPSURfTyIgRnJvbUFwcENvbmZpZz0idHJ1ZSIgLz48UXVlcnkgVHlwZT0iU3RvcmVkUHJvY1F1ZXJ5IiBOYW1lPSJNU0dfUmVjZWlwdF9SZXR1cm5JbnZvaWNlX0RldGFpbHMiPjxQYXJhbWV0ZXIgTmFtZT0iQEludm9pY2VOdW1iZXIiIFR5cGU9IlN5c3RlbS5TdHJpbmciPjEtUi03LTQwMjI4NzwvUGFyYW1ldGVyPjxQcm9jTmFtZT5NU0dfUmVjZWlwdF9SZXR1cm5JbnZvaWNlX0RldGFpbHM8L1Byb2NOYW1lPjwvUXVlcnk+PFJlc3VsdFNjaGVtYT48RGF0YVNldCBOYW1lPSJzcWxEYXRhU291cmNlMSI+PFZpZXcgTmFtZT0iTVNHX1JlY2VpcHRfUmV0dXJuSW52b2ljZV9EZXRhaWxzIj48RmllbGQgTmFtZT0iQ3VyckFjY0NvZGUiIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iSW52b2ljZURhdGUiIFR5cGU9IkRhdGVUaW1lIiAvPjxGaWVsZCBOYW1lPSJJbnZvaWNlVGltZSIgVHlwZT0iVW5rbm93biIgLz48RmllbGQgTmFtZT0iQ3VyckFjY0Rlc2NyaXB0aW9uIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9IkFkZHJlc3MiIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iQ291bnRyeSIgVHlwZT0iU3RyaW5nIiAvPjxGaWVsZCBOYW1lPSJDaXR5IiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9IkRpc3RyaWN0IiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9Ikludm9pY2VOdW1iZXIiIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iUGF5bWVudERlc2NyaXB0aW9uIiBUeXBlPSJTdHJpbmciIC8+PC9WaWV3PjwvRGF0YVNldD48L1Jlc3VsdFNjaGVtYT48Q29ubmVjdGlvbk9wdGlvbnMgQ2xvc2VDb25uZWN0aW9uPSJ0cnVlIiAvPjwvU3FsRGF0YVNvdXJjZT4=" />
+    <Item2 Ref="6" ObjectType="DevExpress.DataAccess.Sql.SqlDataSource,DevExpress.DataAccess.v25.2" Name="sqlDataSource2" Base64="PFNxbERhdGFTb3VyY2UgTmFtZT0ic3FsRGF0YVNvdXJjZTIiPjxDb25uZWN0aW9uIE5hbWU9IlZPSURfTyIgRnJvbUFwcENvbmZpZz0idHJ1ZSIgLz48UXVlcnkgVHlwZT0iU3RvcmVkUHJvY1F1ZXJ5IiBOYW1lPSJNU0dfUmVjZWlwdF9SZXR1cm5JbnZvaWNlX0xpbmVzIj48UGFyYW1ldGVyIE5hbWU9IkBJbnZvaWNlTnVtYmVyIiBUeXBlPSJTeXN0ZW0uU3RyaW5nIj4xLVItNy00MDIyODc8L1BhcmFtZXRlcj48UHJvY05hbWU+TVNHX1JlY2VpcHRfUmV0dXJuSW52b2ljZV9MaW5lczwvUHJvY05hbWU+PC9RdWVyeT48UmVzdWx0U2NoZW1hPjxEYXRhU2V0IE5hbWU9InNxbERhdGFTb3VyY2UyIj48VmlldyBOYW1lPSJNU0dfUmVjZWlwdF9SZXR1cm5JbnZvaWNlX0xpbmVzIj48RmllbGQgTmFtZT0iSXRlbURlc2NyaXB0aW9uIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9Ikl0ZW1Db2RlIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9IkNvbG9yRGVzY3JpcHRpb24iIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iSXRlbURpbTFDb2RlIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9IkxvY19UYXhCYXNlIiBUeXBlPSJEZWNpbWFsIiAvPjxGaWVsZCBOYW1lPSJWYXRSYXRlIiBUeXBlPSJTaW5nbGUiIC8+PEZpZWxkIE5hbWU9IlZhdENvZGUiIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iUXR5MSIgVHlwZT0iRG91YmxlIiAvPjxGaWVsZCBOYW1lPSJQcmljZSIgVHlwZT0iRGVjaW1hbCIgLz48RmllbGQgTmFtZT0iTG9jX05ldEFtb3VudCIgVHlwZT0iRGVjaW1hbCIgLz48L1ZpZXc+PC9EYXRhU2V0PjwvUmVzdWx0U2NoZW1hPjxDb25uZWN0aW9uT3B0aW9ucyBDbG9zZUNvbm5lY3Rpb249InRydWUiIC8+PC9TcWxEYXRhU291cmNlPg==" />
+    <Item3 Ref="171" ObjectType="DevExpress.DataAccess.Sql.SqlDataSource,DevExpress.DataAccess.v25.2" Name="sqlDataSource3" Base64="PFNxbERhdGFTb3VyY2UgTmFtZT0ic3FsRGF0YVNvdXJjZTMiPjxDb25uZWN0aW9uIE5hbWU9IlZPSURfTyIgRnJvbUFwcENvbmZpZz0idHJ1ZSIgLz48UXVlcnkgVHlwZT0iU3RvcmVkUHJvY1F1ZXJ5IiBOYW1lPSJRdWVyeSI+PFBhcmFtZXRlciBOYW1lPSJASW52b2ljZU51bWJlciIgVHlwZT0iU3lzdGVtLlN0cmluZyI+MS1SLTctNDAyMjg3PC9QYXJhbWV0ZXI+PFByb2NOYW1lPk1TR19SZWNlaXB0X1JldHVybkludm9pY2VfVG90YWxMaW5lczwvUHJvY05hbWU+PC9RdWVyeT48UmVzdWx0U2NoZW1hPjxEYXRhU2V0IE5hbWU9InNxbERhdGFTb3VyY2UzIj48VmlldyBOYW1lPSJRdWVyeSI+PEZpZWxkIE5hbWU9IlR1dGFyIiBUeXBlPSJEZWNpbWFsIiAvPjxGaWVsZCBOYW1lPSJUb3BsYW1fU2F0xLFyX0lza29udG8iIFR5cGU9IkRlY2ltYWwiIC8+PEZpZWxkIE5hbWU9IlRvcGxhbV9EaXBfSXNrb250byIgVHlwZT0iRGVjaW1hbCIgLz48RmllbGQgTmFtZT0iVmVyZ2lfTWF0cmFoxLFfMTAiIFR5cGU9IkRlY2ltYWwiIC8+PEZpZWxkIE5hbWU9IlZlcmdpX01hdHJhaMSxXzIwIiBUeXBlPSJEZWNpbWFsIiAvPjxGaWVsZCBOYW1lPSJLZHZfMTAiIFR5cGU9IkRlY2ltYWwiIC8+PEZpZWxkIE5hbWU9Iktkdl8yMCIgVHlwZT0iRGVjaW1hbCIgLz48RmllbGQgTmFtZT0iTmV0X3R1dGFyIiBUeXBlPSJEZWNpbWFsIiAvPjxGaWVsZCBOYW1lPSJZYXppaWxlIiBUeXBlPSJTdHJpbmciIC8+PC9WaWV3PjwvRGF0YVNldD48L1Jlc3VsdFNjaGVtYT48Q29ubmVjdGlvbk9wdGlvbnMgQ2xvc2VDb25uZWN0aW9uPSJ0cnVlIiAvPjwvU3FsRGF0YVNvdXJjZT4=" />
+  </ComponentStorage>
+</XtraReportsLayoutSerializer>

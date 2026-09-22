@@ -46,6 +46,68 @@ internal static class ShopifyGraphQlQueries
         }
         """;
 
+    // Detaylı ürün sorgularının varyant alanları; ilk sayfa ürünle birlikte, kalanı ProductVariantsPage ile gelir.
+    private const string ProductDetailVariantFields = """
+                  id
+                  title
+                  sku
+                  barcode
+                  price
+                  compareAtPrice
+                  inventoryQuantity
+                  selectedOptions { name value }
+        """;
+
+    /// <summary>
+    /// Ürünleri WMS aktarımı için gereken tüm alanlarla (açıklama, görsel, varyant seçenekleri) listeler.
+    /// Değişkenler: first, after, query, sortKey. Varyantların ilk 50'si gelir; fazlası
+    /// <see cref="ProductVariantsPage"/> ile tamamlanır. Maliyet ≈ first × 105 puan olduğundan first en fazla 5'tir.
+    /// </summary>
+    public const string ProductDetails = $$"""
+        query GetProductDetails($first: Int!, $after: String, $query: String, $sortKey: ProductSortKeys) {
+          products(first: $first, after: $after, query: $query, sortKey: $sortKey, reverse: true) {
+            nodes {
+              id
+              title
+              handle
+              status
+              vendor
+              productType
+              tags
+              description
+              createdAt
+              updatedAt
+              totalInventory
+              onlineStoreUrl
+              featuredMedia { preview { image { url } } }
+              variants(first: 50) {
+                nodes {
+        {{ProductDetailVariantFields}}
+                }
+                pageInfo { hasNextPage endCursor }
+              }
+            }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Tek ürünün varyantlarını cursor ile sayfalar (50'den fazla varyantlı ürünler için). Değişkenler: id, after.
+    /// </summary>
+    public const string ProductVariantsPage = $$"""
+        query GetProductVariants($id: ID!, $after: String) {
+          product(id: $id) {
+            variants(first: 100, after: $after) {
+              nodes {
+        {{ProductDetailVariantFields}}
+              }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }
+        """;
+
     /// <summary>
     /// Varyantların lokasyon bazlı stok bilgisini getirir. Değişkenler: first, query.
     /// </summary>
@@ -413,6 +475,35 @@ internal static class ShopifyGraphQlQueries
 
         return $"sku:{code}*";
     }
+
+    /// <summary>Ürün kodu (varyant SKU) tam eşleşme filtresi.</summary>
+    public static string BuildProductSkuSearchQuery(string productCode) =>
+        $"sku:{QuoteSearchValue(productCode)}";
+
+    /// <summary>Varyant barkodu tam eşleşme filtresi.</summary>
+    public static string BuildProductBarcodeSearchQuery(string barcode) =>
+        $"barcode:{QuoteSearchValue(barcode)}";
+
+    /// <summary>
+    /// Tarih aralığı filtresini seçilen alana (updated_at / created_at) göre üretir; sınırlar dahildir.
+    /// </summary>
+    public static string BuildProductDateSearchQuery(ShopifyProductDateRangeQuery query)
+    {
+        var field = query.DateField == ShopifyProductDateField.Created ? "created_at" : "updated_at";
+        var filters = new List<string>();
+
+        if (query.StartDate.HasValue)
+            filters.Add($"{field}:>='{FormatSearchDate(query.StartDate.Value)}'");
+
+        if (query.EndDate.HasValue)
+            filters.Add($"{field}:<='{FormatSearchDate(query.EndDate.Value)}'");
+
+        return string.Join(" AND ", filters);
+    }
+
+    /// <summary>Tarih alanına karşılık gelen ProductSortKeys değeri (en yeni önce sıralanır).</summary>
+    public static string ProductSortKey(ShopifyProductDateField dateField) =>
+        dateField == ShopifyProductDateField.Created ? "CREATED_AT" : "UPDATED_AT";
 
     private static bool IsSafePrefixChar(char c) =>
         char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.';

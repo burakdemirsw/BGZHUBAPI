@@ -3,12 +3,17 @@ using Extension.Application.Services;
 using Extension.Application.Services.InvoiceIntegrator;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
+using Extension.Application.DTOs.MarketplaceQuestions;
+using Extension.Application.Services.MarketplaceQuestions;
+using Application.Services.BackgroundJobs;
 using Extension.Persistance.Concretes.Repositories;
 using Extension.Persistance.Concretes.Services;
 using Extension.Persistance.Concretes.Services.Cargo;
 using Extension.Persistance.Concretes.Services.Erp.Nebim;
 using Extension.Persistance.Concretes.Services.InvoiceIntegrator;
 using Extension.Persistance.Concretes.Services.Marketplace;
+using Extension.Persistance.Concretes.Services.MarketplaceQuestions;
+using Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters;
 using Extension.Persistance.Concretes.Services.Website;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,7 +37,11 @@ namespace Extension.Persistance
             // Extension tanımları ve şirket bazlı ayarlar
             services.AddScoped<IExtensionCategoryRepository, ExtensionCategoryRepository>();
             services.AddScoped<IExtensionDefinitionRepository, ExtensionDefinitionRepository>();
+            services.AddScoped<IExtensionSettingCategoryRepository, ExtensionSettingCategoryRepository>();
             services.AddScoped<IExtensionSettingDefinitionRepository, ExtensionSettingDefinitionRepository>();
+            // İş parametresi ↔ extension ayarı bağları: arka plan işlerinin şirket bazında açılıp kapanması.
+            services.AddScoped<IBackgroundJobExtensionSettingRepository, BackgroundJobExtensionSettingRepository>();
+            services.AddScoped<IBackgroundJobExtensionSettingService, BackgroundJobExtensionSettingService>();
             services.AddScoped<ICompanyExtensionRepository, CompanyExtensionRepository>();
             services.AddScoped<ICompanyExtensionSettingRepository, CompanyExtensionSettingRepository>();
             services.AddScoped<ICompanyExtensionService, CompanyExtensionService>();
@@ -54,11 +63,15 @@ namespace Extension.Persistance
             services.AddScoped<ITrendyolService, TrendyolService>();
             services.AddScoped<IBeymenService, BeymenService>();
             services.AddScoped<IBoynerService, BoynerService>();
+            services.AddScoped<IN11Service, N11Service>();
             services.AddScoped<ITicimaxService, TicimaxService>();
             services.AddScoped<IIdeasoftService, IdeasoftService>();
             services.AddScoped<IIkasService, IkasService>();
             services.AddScoped<IShopifyService, ShopifyService>();
             services.AddScoped<IHepsiburadaService, HepsiburadaService>();
+            services.AddScoped<ICicekSepetiService, CicekSepetiService>();
+            services.AddScoped<IModanisaService, ModanisaService>();
+            services.AddScoped<IIdefixService, IdefixService>();
 
             // Kargo sağlayıcıları
             services.AddScoped<IMngCargoService, MngCargoService>();
@@ -74,6 +87,18 @@ namespace Extension.Persistance
             services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();
             services.AddScoped<IExtensionRequestLogService, ExtensionRequestLogService>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
+
+            // Pazaryeri soruları: şirket bazlı senkron (dbo.MarketplaceQuestionSyncStates) + zamanlanmış iş (dbo.BackgroundJobs).
+            services.AddOptions<MarketplaceQuestionSyncOptions>().BindConfiguration(MarketplaceQuestionSyncOptions.SectionName);
+            services.AddScoped<IMarketplaceQuestionRepository, MarketplaceQuestionRepository>();
+            services.AddScoped<IMarketplaceQuestionStatusRepository, MarketplaceQuestionStatusRepository>();
+            services.AddScoped<IMarketplaceQuestionStatusMappingRepository, MarketplaceQuestionStatusMappingRepository>();
+            services.AddScoped<IMarketplaceQuestionSyncStateRepository, MarketplaceQuestionSyncStateRepository>();
+            services.AddScoped<IMarketplaceQuestionSourceAdapter, TrendyolQuestionSourceAdapter>();
+            services.AddScoped<IMarketplaceQuestionSourceAdapter, HepsiburadaQuestionSourceAdapter>();
+            services.AddScoped<IMarketplaceQuestionSyncService, MarketplaceQuestionSyncService>();
+            services.AddScoped<IMarketplaceQuestionService, MarketplaceQuestionService>();
+            services.AddScoped<IScheduledJob, MarketplaceQuestionSyncJob>();
         }
     }
 }

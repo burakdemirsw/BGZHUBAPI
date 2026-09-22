@@ -35,6 +35,10 @@ public class TrendyolService(
     private const string UpdatePriceAndInventoryToolName = "trendyol_update_price_and_inventory";
     private const string BatchRequestResultToolName = "trendyol_get_batch_request_result";
     private const string ProductBaseToolName = "trendyol_get_product_by_barcode";
+    private const string ApprovedProductsToolName = "trendyol_get_products";
+    private const string ApprovedProductsByCodeToolName = "trendyol_get_products_by_code";
+    private const string ApprovedProductsByBarcodeToolName = "trendyol_get_products_by_barcode";
+    private const string ApprovedProductsByDateToolName = "trendyol_get_products_by_date";
     private const string CustomerQuestionsToolName = "trendyol_get_customer_questions";
     private const string AnswerCustomerQuestionToolName = "trendyol_answer_customer_question";
     private const string ClaimsToolName = "trendyol_get_claims";
@@ -71,6 +75,7 @@ public class TrendyolService(
     private static readonly string[] SortDirections = ["ASC", "DESC"];
     private static readonly string[] ClaimItemStatuses = ["Created", "WaitingInAction", "Accepted", "Cancelled", "Rejected", "Unresolved", "InAnalysis", "WaitingFraudCheck"];
     private static readonly string[] ProductStatuses = ["archived", "blacklisted", "locked", "onSale", "notOnSale"];
+    private static readonly string[] ProductDateQueryTypes = ["VARIANT_CREATED_DATE", "VARIANT_MODIFIED_DATE", "CONTENT_MODIFIED_DATE"];
 
     // ══════════════════════════════════════════════════════════════
     // Sipariş
@@ -106,6 +111,36 @@ public class TrendyolService(
 
         return ExecuteWithLogContextAsync<TrendyolProductInventoryResponse>(companyId, ProductsInventoryToolName, ApiRequest.Get(ProductModule, BuildInventoryPath(query)), cancellationToken);
     }
+
+    public Task<TrendyolApprovedProductResponse?> GetApprovedProductsAsync(Guid companyId, TrendyolApprovedProductQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ThrowIfInvalid(ValidateApprovedProductQuery(query));
+
+        return ExecuteWithLogContextAsync<TrendyolApprovedProductResponse>(companyId, ResolveApprovedProductsToolName(query), ApiRequest.Get(ProductModule, BuildApprovedProductsPath(query)), cancellationToken);
+    }
+
+    public Task<TrendyolApprovedProductResponse?> GetApprovedProductsByProductCodeAsync(Guid companyId, string productCode, int page = 0, int size = 50, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(productCode))
+            throw new InvalidOperationException("productCode zorunludur.");
+
+        return GetApprovedProductsAsync(companyId, new TrendyolApprovedProductQuery(ProductCode: productCode, Page: page, Size: size), cancellationToken);
+    }
+
+    public Task<TrendyolApprovedProductResponse?> GetApprovedProductsByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(barcode))
+            throw new InvalidOperationException("barcode zorunludur.");
+
+        return GetApprovedProductsAsync(companyId, new TrendyolApprovedProductQuery(Barcode: barcode), cancellationToken);
+    }
+
+    public Task<TrendyolApprovedProductResponse?> GetApprovedProductsByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, string? dateQueryType = null, int page = 0, int size = 50, CancellationToken cancellationToken = default)
+        => GetApprovedProductsAsync(
+            companyId,
+            new TrendyolApprovedProductQuery(StartDate: startDate, EndDate: endDate, DateQueryType: dateQueryType, Page: page, Size: size),
+            cancellationToken);
 
     public Task<TrendyolBatchRequestResponse?> UpdatePriceAndInventoryAsync(Guid companyId, TrendyolUpdatePriceAndInventoryRequest request, CancellationToken cancellationToken = default)
     {
@@ -417,6 +452,57 @@ public class TrendyolService(
         AddIfNotEmpty(parts, "nextPageToken", query.NextPageToken);
 
         return $"/products/approved/inventory-and-price?{string.Join("&", parts)}";
+    }
+
+    private static string? ValidateApprovedProductQuery(TrendyolApprovedProductQuery query)
+    {
+        var pagingError = ValidatePaging(query.Page, query.Size, MaxInventoryPageSize);
+        if (pagingError is not null)
+            return pagingError;
+
+        if (string.IsNullOrWhiteSpace(query.NextPageToken) && (long)(query.Page + 1) * query.Size > MaxInventoryPagedResultWindow)
+            return $"page × size en fazla {MaxInventoryPagedResultWindow} olabilir; daha sonraki kayıtlar için önceki yanıttaki nextPageToken'ı kullanın.";
+
+        if (SplitBarcodes(query.Barcodes).Count > MaxInventoryBarcodes)
+            return $"barcodes en fazla {MaxInventoryBarcodes} barkod içerebilir.";
+
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
+            return "startDate, endDate değerinden büyük olamaz.";
+
+        return ValidateEnumValue(query.Status, ProductStatuses, "status")
+            ?? ValidateEnumValue(query.OrderByDirection, SortDirections, "orderByDirection")
+            ?? ValidateEnumValue(query.DateQueryType, ProductDateQueryTypes, "dateQueryType");
+    }
+
+    private static string ResolveApprovedProductsToolName(TrendyolApprovedProductQuery query)
+    {
+        if (!string.IsNullOrWhiteSpace(query.Barcode) || !string.IsNullOrWhiteSpace(query.Barcodes))
+            return ApprovedProductsByBarcodeToolName;
+
+        if (!string.IsNullOrWhiteSpace(query.ProductCode))
+            return ApprovedProductsByCodeToolName;
+
+        return query.StartDate.HasValue || query.EndDate.HasValue ? ApprovedProductsByDateToolName : ApprovedProductsToolName;
+    }
+
+    private static string BuildApprovedProductsPath(TrendyolApprovedProductQuery query)
+    {
+        var parts = new List<string> { $"page={query.Page}", $"size={query.Size}" };
+
+        AddIfNotEmpty(parts, "barcode", query.Barcode);
+        AddIfNotEmpty(parts, "barcodes", string.Join(",", SplitBarcodes(query.Barcodes)));
+        AddIfNotEmpty(parts, "productMainId", query.ProductCode);
+        AddIfNotEmpty(parts, "stockCode", query.StockCode);
+        AddIfNotEmpty(parts, "contentId", query.ContentId);
+        AddDateIfPresent(parts, "startDate", query.StartDate);
+        // Yalnızca başlangıç verilirse aralık bugüne kadar uzanır.
+        AddDateIfPresent(parts, "endDate", query.EndDate ?? (query.StartDate.HasValue ? DateTime.UtcNow : null));
+        AddIfNotEmpty(parts, "dateQueryType", NormalizeEnumValue(query.DateQueryType, ProductDateQueryTypes));
+        AddIfNotEmpty(parts, "status", NormalizeEnumValue(query.Status, ProductStatuses));
+        AddIfNotEmpty(parts, "orderByDirection", NormalizeEnumValue(query.OrderByDirection, SortDirections));
+        AddIfNotEmpty(parts, "nextPageToken", query.NextPageToken);
+
+        return $"/products/approved?{string.Join("&", parts)}";
     }
 
     private static List<string> SplitBarcodes(string? barcodes)

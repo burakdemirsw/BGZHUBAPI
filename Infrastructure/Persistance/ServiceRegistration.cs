@@ -3,6 +3,7 @@ using System.Net.Http;
 using Application.Repositories;
 using Application.Services;
 using Application.Services.Settings;
+using Application.Services.BackgroundJobs;
 using Application.DTOs.Common;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Persistance.Concretes.Repositories;
 using Persistance.Concretes.Services;
+using Persistance.Concretes.Services.BackgroundJobs;
 using Persistance.Concretes.Services.Common;
 using Persistance.Concretes.Services.Settings;
 using Persistance.Context;
@@ -42,6 +44,9 @@ namespace Persistance
             services.AddScoped<IRoleMenuService, RoleMenuService>();
             services.AddScoped<IRoleUserRepository, RoleUserRepository>();
             services.AddScoped<IRoleUserService, RoleUserService>();
+            services.AddScoped<IAppRepository, AppRepository>();
+            services.AddScoped<IAppUserRepository, AppUserRepository>();
+            services.AddScoped<IAppService, AppService>();
             services.AddScoped<IUserCompanyRepository, UserCompanyRepository>();
             services.AddScoped<IUserCompanyService, UserCompanyService>();
             services.AddScoped<IUserTypeRepository, UserTypeRepository>();
@@ -74,6 +79,8 @@ namespace Persistance
 
             services.AddScoped<ICompanyRepository, CompanyRepository>();
             services.AddScoped<ICompanyService, CompanyService>();
+            services.AddScoped<ICompanySettingCategoryRepository, CompanySettingCategoryRepository>();
+            services.AddScoped<ICompanySettingDefinitionRepository, CompanySettingDefinitionRepository>();
             services.AddScoped<ICompanySettingRepository, CompanySettingRepository>();
             services.AddScoped<ICompanySettingService, CompanySettingService>();
             services.AddScoped<IDashboardService, DashboardService>();
@@ -93,6 +100,13 @@ namespace Persistance
             services.AddScoped<ISubscriptionService, Persistance.Concretes.Services.Subscription.SubscriptionService>();
             services.AddScoped<ISubscriptionPaymentRepository, SubscriptionPaymentRepository>();
             services.AddScoped<ISubscriptionUsageRepository, SubscriptionUsageRepository>();
+
+            // Zamanlanmış işler: tek zamanlayıcı, modüllerin IScheduledJob kayıtlarını dbo.BackgroundJobs'a göre çalıştırır.
+            services.AddScoped<IBackgroundJobRepository, BackgroundJobRepository>();
+            services.AddScoped<IBackgroundJobSettingDefinitionRepository, BackgroundJobSettingDefinitionRepository>();
+            services.AddScoped<IBackgroundJobSettingRepository, BackgroundJobSettingRepository>();
+            services.AddScoped<IBackgroundJobService, BackgroundJobService>();
+            services.AddHostedService<ScheduledJobHostedService>();
 
             var fileStorageProvider = configuration.GetValue<int>("FileStorage:Provider");
             if (fileStorageProvider == 3)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
@@ -188,3 +189,16 @@ public sealed record BoynerProductStockItem(
     decimal? SalePrice,
     decimal? ListPrice,
     bool IsOnSale);
+
+/// <summary>
+/// Barkod, ürün kodu veya tarih aralığı ile çekilen ürünler. IsTruncated true ise sayfa sınırına
+/// ulaşılmıştır; kalan ürünler daha dar bir tarih aralığıyla çekilmelidir.
+/// </summary>
+public sealed record BoynerProductInfoResponse(
+    string? Barcode,
+    string? ProductCode,
+    DateTime? StartDate,
+    DateTime? EndDate,
+    int TotalElements,
+    bool IsTruncated,
+    IReadOnlyList<BoynerProduct> Products);

@@ -53,6 +53,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
 
             var descriptions = _context.Set<WmsItemDescription>();
             var variants = _context.Set<WmsItemVariant>();
+            var images = _context.Set<WmsItemImage>();
             var barcodes = _context.Set<WmsItemBarcode>();
             var stocks = _context.Set<WmsStock>();
 
@@ -65,10 +66,15 @@ namespace Wms.Persistance.Concretes.Services.Queries
                         .Where(d => d.CompanyId == i.CompanyId && d.ItemCode == i.ItemCode && d.LangCode == Lang)
                         .Select(d => d.ItemDescription)
                         .FirstOrDefault(),
-                    ImageUrl = variants
-                        .Where(v => v.CompanyId == i.CompanyId && v.ItemCode == i.ItemCode && v.ImageUrl != null)
-                        .OrderByDescending(v => v.IsActive)
-                        .Select(v => v.ImageUrl)
+                    // Kapak: genel görsel, yoksa herhangi bir renk/bedenin kapağı (WmsItemImageLookup.FindCardImageUrl ile aynı sıra).
+                    ImageUrl = images
+                        .Where(m => m.CompanyId == i.CompanyId && m.ItemCode == i.ItemCode && m.IsActive)
+                        .OrderBy(m => m.ColorCode != null)
+                        .ThenBy(m => m.ItemDim1Code != null)
+                        .ThenBy(m => m.BatchCode != null)
+                        .ThenByDescending(m => m.IsDefault)
+                        .ThenBy(m => m.SortOrder)
+                        .Select(m => m.ImageUrl)
                         .FirstOrDefault(),
                     VariantCount = variants.Count(v => v.CompanyId == i.CompanyId && v.ItemCode == i.ItemCode),
                     BarcodeCount = barcodes.Count(b => b.CompanyId == i.CompanyId && b.ItemCode == i.ItemCode),
@@ -186,6 +192,8 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .ThenBy(v => v.ItemDim1Code)
                 .ToListAsync(cancellationToken);
 
+            var images = await _context.GetImagesAsync(companyId, [itemCode], cancellationToken);
+
             var barcodes = await _context.Set<WmsItemBarcode>().AsNoTracking()
                 .Where(b => b.CompanyId == companyId && b.ItemCode == itemCode)
                 .OrderByDescending(b => b.IsDefault)
@@ -225,7 +233,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 item.ItemCode,
                 localDescription?.ItemDescription,
                 localDescription?.LongDescription,
-                variants.OrderByDescending(v => v.IsActive).FirstOrDefault(v => v.ImageUrl != null)?.ImageUrl,
+                WmsItemImageLookup.FindCardImageUrl(images),
                 stocks.Sum(s => s.Quantity),
                 item.IsActive,
                 item.CreatedUserId,
@@ -244,7 +252,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                         colorDescriptions.Describe(v.ColorCode),
                         v.ItemDim1Code,
                         itemDim1Descriptions.Describe(v.ItemDim1Code),
-                        v.ImageUrl,
+                        WmsItemImageLookup.FindImageUrl(images, v.ItemCode, v.ColorCode, v.ItemDim1Code),
                         v.UseInternet,
                         v.IsActive,
                         stocks.Where(s => IsSameVariant(s.ColorCode, s.ItemDim1Code, v)).Sum(s => s.Quantity),

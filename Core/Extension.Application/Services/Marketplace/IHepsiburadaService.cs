@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Marketplace;
@@ -24,6 +25,21 @@ public interface IHepsiburadaService
     /// Hepsiburada katalog ürünlerini barkod / satıcı SKU / Hepsiburada SKU filtresiyle listeler.
     /// </summary>
     Task<HepsiburadaCatalogProductResponse?> GetProductsAsync(Guid companyId, HepsiburadaProductQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Barkoda ait katalog ürünlerini çeker.
+    /// </summary>
+    Task<IReadOnlyList<HepsiburadaCatalogProduct>> GetProductsByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün koduna (satıcı SKU veya "HB" ile başlayan Hepsiburada SKU) ait katalog ürünlerini çeker.
+    /// </summary>
+    Task<IReadOnlyList<HepsiburadaCatalogProduct>> GetProductsByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tarih aralığında sipariş alan ürünlerin katalog bilgisini sayfalı çeker (katalog API'sinde tarih filtresi yoktur).
+    /// </summary>
+    Task<HepsiburadaProductDateRangeResponse> GetProductsByDateRangeAsync(Guid companyId, HepsiburadaProductDateRangeQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Hepsiburada listing'lerini (stok, fiyat, satış durumu) SKU listeleriyle çeker.

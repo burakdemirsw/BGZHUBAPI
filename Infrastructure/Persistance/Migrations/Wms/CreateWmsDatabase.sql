@@ -741,8 +741,7 @@ BEGIN
     CREATE TABLE dbo.WmsItemVariants
     (
         Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemVariants PRIMARY KEY DEFAULT NEWID(),
-        ImageUrl            NVARCHAR(1000)   NULL,      -- varyant görseli (sipariş satırında tekrar edilmez)
-        CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        CompanyId          UNIQUEIDENTIFIER NOT NULL,
         ItemCode            NVARCHAR(100)    NOT NULL,
         ColorCode           NVARCHAR(30)     NULL,
         ItemDim1Code        NVARCHAR(30)     NULL,
@@ -998,6 +997,46 @@ BEGIN
         CONSTRAINT FK_WmsItemBarcodes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
     CREATE INDEX IX_WmsItemBarcodes_Variant ON dbo.WmsItemBarcodes (CompanyId, ItemCode, ColorCode, ItemDim1Code);
+END
+GO
+
+/*
+    Ürün görselleri: ürün + renk + beden + parti bazında birden fazla görsel (SortOrder sırasıyla).
+    Boş bırakılan boyut "tümü" anlamına gelir: yalnızca renk dolu satır o rengin tüm bedenlerinde,
+    hepsi boş satır ürünün genel görselidir. En özel eşleşme kazanır (parti → beden → renk → ürün).
+    Renk-beden kombinasyonu varyant olarak açılmamış olabileceği için FK varyanta değil boyut tablolarına verilir.
+    Ürün görselinin tek kaynağıdır: varyant ve sipariş satırı görsel taşımaz.
+*/
+IF OBJECT_ID(N'dbo.WmsItemImages', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemImages
+    (
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemImages PRIMARY KEY DEFAULT NEWID(),
+        CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        ItemCode            NVARCHAR(100)    NOT NULL,
+        ColorCode           NVARCHAR(30)     NULL,
+        ItemDim1Code        NVARCHAR(30)     NULL,
+        BatchCode           NVARCHAR(20)     NULL,
+        SortOrder           INT              NOT NULL DEFAULT 1,
+        ImageUrl            NVARCHAR(1000)   NOT NULL,
+        IsDefault           BIT              NOT NULL DEFAULT 0,  -- listelerde gösterilecek kapak görseli
+        IsActive            BIT              NOT NULL DEFAULT 1,
+        CreatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        -- SQL Server UNIQUE kısıtında NULL'lar eşit sayılır: aynı boyut kombinasyonunda sıra tekildir.
+        CONSTRAINT UQ_WmsItemImages UNIQUE (CompanyId, ItemCode, ColorCode, ItemDim1Code, BatchCode, SortOrder),
+        CONSTRAINT FK_WmsItemImages_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemImages_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsItemImages_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT FK_WmsItemImages_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
+        CONSTRAINT FK_WmsItemImages_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemImages_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemImages_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+    -- Kapak görseli boyut kombinasyonu başına tektir.
+    CREATE UNIQUE INDEX UX_WmsItemImages_Default ON dbo.WmsItemImages (CompanyId, ItemCode, ColorCode, ItemDim1Code, BatchCode) WHERE IsDefault = 1;
 END
 GO
 
@@ -4253,7 +4292,9 @@ USING (VALUES
     (N'ORDER',   N'Order.AllowNegativeStock',      N'Stoksuz sipariş kabul et',        N'Stok yetersizken de sipariş toplama emrine alınabilir.',                N'bool',    N'switch', N'false', NULL, NULL, 20),
     (N'STOCK',   N'Stock.CountVarianceTolerance',  N'Sayım fark toleransı (%)',        N'Bu oranın altındaki sayım farkı uyarı üretmez.',                        N'decimal', N'number', N'1',    0,    100,  10),
     (N'PICKING', N'Picking.MaxLinesPerBasket',     N'Sepet başına en fazla satır',     N'Bir toplama sepetine konulabilecek en fazla satır sayısı.',             N'int',     N'number', N'50',   1,    1000, 10),
-    (N'INVOICE', N'Invoice.AutoCreateOnShipment',  N'Sevkiyatta fatura oluştur',       N'Sipariş kargoya verildiğinde fatura belgesi otomatik açılır.',          N'bool',    N'switch', N'false', NULL, NULL, 10)
+    (N'INVOICE', N'Invoice.AutoCreateOnShipment',  N'Sevkiyatta fatura oluştur',       N'Sipariş kargoya verildiğinde fatura belgesi otomatik açılır.',          N'bool',    N'switch', N'false', NULL, NULL, 10),
+    (N'INTEGRATION', N'ItemImport.ColorVariantKeywords', N'Renk varyant tipi anahtar kelimeleri', N'Ürün aktarımında adı bu kelimelerden birini içeren varyant tipi (virgüllü) renk sayılır.',  N'string', N'text', N'renk,color,colour',        NULL, NULL, 10),
+    (N'INTEGRATION', N'ItemImport.SizeVariantKeywords',  N'Beden varyant tipi anahtar kelimeleri', N'Ürün aktarımında adı bu kelimelerden birini içeren varyant tipi (virgüllü) beden sayılır.', N'string', N'text', N'beden,size,numara,olcu',   NULL, NULL, 20)
 ) AS source (CategoryCode, SettingKey, DisplayName, Description, DataType, InputType, DefaultValue, MinValue, MaxValue, SortOrder)
 ON target.SettingKey = source.SettingKey
 WHEN NOT MATCHED THEN

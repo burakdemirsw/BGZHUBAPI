@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -14,7 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
-/// Beymen sipariş okuma ve müşteri soru-cevap operasyonları.
+/// Beymen sipariş ve ürün okuma, müşteri soru-cevap operasyonları.
 /// </summary>
 public class BeymenService : IBeymenService
 {
@@ -31,6 +32,15 @@ public class BeymenService : IBeymenService
     private const int CustomerScanPageSize = 100;
     private const int MaxCustomerScanRequests = 40;
     private const int MaxQuestionPageSize = 100;
+    private const string ProductsToolName = "beymen_get_products";
+    private const string ProductsByDateRangeToolName = "beymen_get_products_by_date_range";
+    private const int MaxProductPageSize = 100;
+    // Filtresi yok sayılan bir sorgu tüm kataloğu sayfalamasın diye tek filtre için okunacak sayfa sınırı.
+    private const int MaxProductScanPages = 20;
+    private const int ProductScanOrderPageSize = 100;
+    private const int MaxProductScanOrderRequests = 100;
+    // Tarih taramasında model başına bir ürün isteği atıldığından çözülecek model sayısı sınırlanır.
+    private const int MaxProductScanModelCount = 200;
     private static readonly TimeSpan DefaultCustomerScanRange = TimeSpan.FromDays(30);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -93,13 +103,8 @@ public class BeymenService : IBeymenService
         var (startDate, endDate) = MarketplaceCustomerAggregator.ResolveDateRange(query.StartDate, query.EndDate, DefaultCustomerScanRange);
         var maxRequests = MarketplaceCustomerAggregator.ClampMaxRequests(query.MaxRequests, MaxCustomerScanRequests);
 
-        var isLocalContext = _contextAccessor.Current == null;
-        if (isLocalContext)
-            _contextAccessor.Set(companyId, ProviderCode, CustomersToolName);
-
-        try
-        {
-            return await MarketplaceCustomerAggregator.ScanAsync(
+        return await RunWithLogContextAsync(companyId, CustomersToolName, () =>
+            MarketplaceCustomerAggregator.ScanAsync(
                 ProviderCode,
                 startDate,
                 endDate,
@@ -124,13 +129,114 @@ public class BeymenService : IBeymenService
 
                     return new MarketplaceCustomerPageResult(orders.Select(ToCustomerFact).ToList(), hasNextPage);
                 },
-                cancellationToken);
-        }
-        finally
+                cancellationToken));
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Ürün
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Beymen ürünlerini GET /products ile sayfalı listeler.
+    /// </summary>
+    public Task<BeymenProductListResponse> GetProductsAsync(Guid companyId, BeymenProductQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.Page < 0)
+            throw AppErrors.BeymenInvalidRequest("page 0 veya daha büyük olmalıdır.");
+
+        if (query.Size is < 1 or > MaxProductPageSize)
+            throw AppErrors.BeymenInvalidRequest($"size 1 ile {MaxProductPageSize} arasında olmalıdır.");
+
+        return RunWithLogContextAsync(companyId, ProductsToolName, () => GetProductPageCoreAsync(companyId, query, cancellationToken));
+    }
+
+    /// <summary>
+    /// Kodu önce model kodu olarak arar (modelin tüm renk/beden varyantları); sonuç yoksa stok kodu olarak arar.
+    /// </summary>
+    public Task<List<BeymenCatalogProduct>> GetProductsByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken = default)
+    {
+        var code = RequireText(productCode, "productCode");
+
+        return RunWithLogContextAsync(companyId, ProductsToolName, async () =>
         {
-            if (isLocalContext)
-                _contextAccessor.Clear();
-        }
+            var byModelCode = await GetAllProductsAsync(companyId, new BeymenProductQuery(ModelCode: code), cancellationToken);
+            return byModelCode.Count > 0
+                ? byModelCode
+                : await GetAllProductsAsync(companyId, new BeymenProductQuery(StockCode: code), cancellationToken);
+        });
+    }
+
+    /// <summary>
+    /// Barkoda uyan ürünü getirir.
+    /// </summary>
+    public Task<List<BeymenCatalogProduct>> GetProductsByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default)
+    {
+        var code = RequireText(barcode, "barcode");
+
+        return RunWithLogContextAsync(companyId, ProductsToolName, () =>
+            GetAllProductsAsync(companyId, new BeymenProductQuery(Barcode: code), cancellationToken));
+    }
+
+    /// <summary>
+    /// Beymen ürün API'sinde tarih filtresi olmadığı için aralıktaki siparişler sayfa sayfa taranır; satırlarda geçen
+    /// modeller model koduyla (tüm varyantlarıyla), model kodu olmayan satırlar barkodla çözülür.
+    /// </summary>
+    public Task<BeymenProductDateRangeResponse> GetProductsByDateRangeAsync(Guid companyId, BeymenProductDateRangeQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate > query.EndDate)
+            throw AppErrors.BeymenInvalidRequest("startDate, endDate değerinden büyük olamaz.");
+
+        if (query.Page < 0)
+            throw AppErrors.BeymenInvalidRequest("page 0 veya daha büyük olmalıdır.");
+
+        if (query.MaxOrderRequests is < 1 or > MaxProductScanOrderRequests)
+            throw AppErrors.BeymenInvalidRequest($"maxOrderRequests 1 ile {MaxProductScanOrderRequests} arasında olmalıdır.");
+
+        return RunWithLogContextAsync(companyId, ProductsByDateRangeToolName, async () =>
+        {
+            var productKeys = new List<ProductKey>();
+            var seenKeys = new HashSet<ProductKey>();
+            var scannedOrderCount = 0;
+            int? nextPage = query.Page;
+
+            for (var requestCount = 0; nextPage.HasValue && requestCount < query.MaxOrderRequests && productKeys.Count < MaxProductScanModelCount; requestCount++)
+            {
+                var page = nextPage.Value;
+                var orderQuery = new BeymenOrderQuery(StartDate: query.StartDate, EndDate: query.EndDate, Page: page, Size: ProductScanOrderPageSize);
+                var response = await GetTypedAsync<BeymenOrderResponse>(companyId, BuildOrdersPath(orderQuery), ProductsByDateRangeToolName, cancellationToken);
+
+                scannedOrderCount += response.Items.Count;
+                foreach (var key in response.Items.SelectMany(order => order.ShipmentLines).Select(line => ProductKey.From(line.Product)).OfType<ProductKey>())
+                {
+                    if (seenKeys.Add(key))
+                        productKeys.Add(key);
+                }
+
+                var hasNextPage = response.Items.Count > 0
+                    && int.TryParse(response.PageCount, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pageCount)
+                    && page + 1 < pageCount;
+                nextPage = hasNextPage ? page + 1 : null;
+            }
+
+            var products = new List<BeymenCatalogProduct>();
+            var seenProducts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in productKeys)
+            {
+                var filter = key.IsModelCode ? new BeymenProductQuery(ModelCode: key.Value) : new BeymenProductQuery(Barcode: key.Value);
+                foreach (var product in await GetAllProductsAsync(companyId, filter, cancellationToken))
+                {
+                    // Aynı model hem model koduyla hem de barkodla gelebilir; ürün tek kez döner.
+                    if (seenProducts.Add(product.Id ?? product.Barcode ?? string.Empty))
+                        products.Add(product);
+                }
+            }
+
+            return new BeymenProductDateRangeResponse(query.StartDate, query.EndDate, scannedOrderCount, nextPage.HasValue, nextPage, products);
+        });
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -192,31 +298,47 @@ public class BeymenService : IBeymenService
     /// <summary>
     /// Router dışından (ör. controller) gelen çağrılarda da istek loglarının doğru tool adıyla yazılmasını sağlar.
     /// </summary>
-    private async Task<MarketplaceToolResult> ExecuteWithLogContextAsync(
+    private Task<MarketplaceToolResult> ExecuteWithLogContextAsync(
         Guid companyId,
         ApiRequest request,
         string toolName,
         Func<string, int?> countResolver,
         CancellationToken cancellationToken)
+        => RunWithLogContextAsync(companyId, toolName, () => ExecuteApiRequestAsync(companyId, request, toolName, countResolver, cancellationToken));
+
+    /// <summary>
+    /// Birden fazla Beymen çağrısı yapan akışların (tarama, sayfalı okuma) tüm isteklerini tek tool adıyla loglar.
+    /// Router zaten bağlam açtıysa onunkini korur.
+    /// </summary>
+    private async Task<T> RunWithLogContextAsync<T>(Guid companyId, string toolName, Func<Task<T>> action)
     {
-        var isLocalContext = false;
-        if (_contextAccessor.Current == null)
-        {
+        var isLocalContext = _contextAccessor.Current == null;
+        if (isLocalContext)
             _contextAccessor.Set(companyId, ProviderCode, toolName);
-            isLocalContext = true;
-        }
 
         try
         {
-            return await ExecuteApiRequestAsync(companyId, request, toolName, countResolver, cancellationToken);
+            return await action();
         }
         finally
         {
             if (isLocalContext)
-            {
                 _contextAccessor.Clear();
-            }
         }
+    }
+
+    /// <summary>
+    /// Tipli yanıt bekleyen akışlar için isteği çalıştırır; Beymen hatasını <see cref="AppErrors.BeymenApiError"/> olarak fırlatır.
+    /// </summary>
+    private async Task<T> GetTypedAsync<T>(Guid companyId, string path, string toolName, CancellationToken cancellationToken) where T : new()
+    {
+        var result = await ExecuteApiRequestAsync(companyId, ApiRequest.Get(path), toolName, _ => null, cancellationToken);
+        if (!result.Success)
+            throw AppErrors.BeymenApiError(result.ErrorMessage);
+
+        return string.IsNullOrWhiteSpace(result.DataJson)
+            ? new T()
+            : JsonSerializer.Deserialize<T>(result.DataJson, JsonOptions) ?? new T();
     }
 
     /// <summary>
@@ -304,6 +426,78 @@ public class BeymenService : IBeymenService
 
         return $"orders?{string.Join("&", parameters)}";
     }
+
+    // ══════════════════════════════════════════════════════════════
+    // Ürün yardımcıları
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Sipariş satırından çözülecek ürün anahtarı: model kodu varsa model (tüm varyantlar), yoksa barkod.
+    /// </summary>
+    private sealed record ProductKey(string Value, bool IsModelCode)
+    {
+        public static ProductKey? From(BeymenProduct? product)
+        {
+            if (!string.IsNullOrWhiteSpace(product?.ModelCode))
+                return new ProductKey(product.ModelCode.Trim().ToUpperInvariant(), true);
+
+            return string.IsNullOrWhiteSpace(product?.Barcode) ? null : new ProductKey(product.Barcode.Trim(), false);
+        }
+    }
+
+    private async Task<BeymenProductListResponse> GetProductPageCoreAsync(Guid companyId, BeymenProductQuery query, CancellationToken cancellationToken)
+    {
+        var response = await GetTypedAsync<BeymenProductListResponse>(companyId, BuildProductsPath(query), ProductsToolName, cancellationToken);
+
+        // Filtre yok sayılırsa tüm ürünler döneceği için sonuç istemci tarafında da daraltılır.
+        response.Items.RemoveAll(product =>
+            !Matches(product.Barcode, query.Barcode)
+            || !Matches(product.ModelCode, query.ModelCode)
+            || !Matches(product.StockCode, query.StockCode));
+
+        return response;
+    }
+
+    /// <summary>
+    /// Filtreye uyan ürünlerin tüm sayfalarını okur; filtre yok sayılıp katalog baştan sona dönmesin diye sayfa sayısı sınırlıdır.
+    /// </summary>
+    private async Task<List<BeymenCatalogProduct>> GetAllProductsAsync(Guid companyId, BeymenProductQuery filter, CancellationToken cancellationToken)
+    {
+        var products = new List<BeymenCatalogProduct>();
+        for (var page = 0; page < MaxProductScanPages; page++)
+        {
+            var response = await GetProductPageCoreAsync(companyId, filter with { Page = page, Size = MaxProductPageSize }, cancellationToken);
+            products.AddRange(response.Items);
+
+            var hasNextPage = response.PageCount > page + 1 || response.Total > (page + 1) * MaxProductPageSize;
+            if (!hasNextPage)
+                break;
+        }
+
+        return products;
+    }
+
+    private static string BuildProductsPath(BeymenProductQuery query)
+    {
+        var parameters = new List<string>
+        {
+            $"size={query.Size}",
+            $"page={query.Page}"
+        };
+
+        AddIfNotEmpty(parameters, "barcode", query.Barcode);
+        AddIfNotEmpty(parameters, "modelCode", query.ModelCode);
+        AddIfNotEmpty(parameters, "stockCode", query.StockCode);
+        AddIfNotEmpty(parameters, "status", query.Status);
+
+        return $"products?{string.Join("&", parameters)}";
+    }
+
+    private static string RequireText(string? value, string fieldName)
+        => string.IsNullOrWhiteSpace(value) ? throw AppErrors.BeymenInvalidRequest($"{fieldName} zorunludur.") : value.Trim();
+
+    private static bool Matches(string? actual, string? expected) =>
+        string.IsNullOrWhiteSpace(expected) || string.Equals(actual?.Trim(), expected.Trim(), StringComparison.OrdinalIgnoreCase);
 
     // ══════════════════════════════════════════════════════════════
     // Müşteri sorusu yardımcıları

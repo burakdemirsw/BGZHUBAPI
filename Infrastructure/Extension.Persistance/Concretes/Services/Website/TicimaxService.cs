@@ -89,6 +89,45 @@ public class TicimaxService(
     }
 
     /// <summary>
+    /// Ürün (varyasyon stok) koduna göre ürün kartlarını tüm varyasyonlarıyla getirir.
+    /// </summary>
+    public Task<List<TicimaxProductResponse>> GetProductsByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(productCode);
+
+        return GetProductsAsync(companyId, new TicimaxProductQuery(ProductCode: productCode.Trim(), PageSize: MaxProductPageSize), cancellationToken);
+    }
+
+    /// <summary>
+    /// Barkoda göre ürün kartını tüm varyasyonlarıyla getirir.
+    /// </summary>
+    public Task<List<TicimaxProductResponse>> GetProductsByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(barcode);
+
+        return GetProductsAsync(companyId, new TicimaxProductQuery(Barcode: barcode.Trim(), PageSize: MaxProductPageSize), cancellationToken);
+    }
+
+    /// <summary>
+    /// Düzenlenme, eklenme veya stok güncelleme tarihine göre ürün kartlarını sayfalı getirir.
+    /// </summary>
+    public async Task<List<TicimaxProductResponse>> GetProductsByDateRangeAsync(Guid companyId, TicimaxProductDateRangeQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate > query.EndDate)
+            throw AppErrors.TicimaxInvalidDateRange;
+
+        var filter = BuildProductFilter(new TicimaxProductQuery(IsActive: query.IsActive));
+        ApplyDateRange(filter, query);
+
+        var products = await ExecuteProductSelectAsync(companyId, ProductsToolName, query, cancellationToken, async (client, webServiceCode) =>
+            await client.SelectUrunAsync(webServiceCode, filter, BuildProductPaging(query.Page, query.PageSize)));
+
+        return products.Select(MapToProductResponse).ToList();
+    }
+
+    /// <summary>
     /// Barkod veya ürün koduna göre ürünün varyasyon bazlı stok bilgisini getirir.
     /// </summary>
     public async Task<List<TicimaxProductStockResponse>> GetStocksAsync(Guid companyId, TicimaxStockQuery query, CancellationToken cancellationToken = default)
@@ -360,6 +399,25 @@ public class TicimaxService(
             Barkod = query.Barcode?.Trim() ?? string.Empty
         };
 
+    private static void ApplyDateRange(UrunFiltre filter, TicimaxProductDateRangeQuery query)
+    {
+        switch (query.DateField)
+        {
+            case TicimaxProductDateField.Created:
+                filter.EklemeTarihiBaslangic = query.StartDate;
+                filter.EklemeTarihiBitis = query.EndDate;
+                break;
+            case TicimaxProductDateField.StockUpdated:
+                filter.StokGuncellemeTarihiBaslangic = query.StartDate;
+                filter.StokGuncellemeTarihiBitis = query.EndDate;
+                break;
+            default:
+                filter.DuzenlemeTarihiBaslangic = query.StartDate;
+                filter.DuzenlemeTarihiBitis = query.EndDate;
+                break;
+        }
+    }
+
     private static UrunSayfalama BuildProductPaging(int page, int pageSize)
     {
         var safePage = page <= 0 ? 1 : page;
@@ -403,7 +461,19 @@ public class TicimaxService(
             varyasyon.KdvOrani,
             varyasyon.ParaBirimiKodu ?? varyasyon.ParaBirimi,
             varyasyon.Aktif,
-            MapToAttributes(varyasyon));
+            MapToAttributes(varyasyon),
+            CollectBarcodes(varyasyon),
+            varyasyon.Resimler?.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r)));
+
+    // Ana barkod, ek barkod listesi ve barkod grupları tek listede tekilleştirilir.
+    private static List<string> CollectBarcodes(Varyasyon varyasyon) =>
+        new[] { varyasyon.Barkod }
+            .Concat(varyasyon.Barkodlar ?? [])
+            .Concat((varyasyon.UrunBarkodlar ?? []).Select(b => b?.Barkod))
+            .Where(b => !string.IsNullOrWhiteSpace(b))
+            .Select(b => b!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     private static TicimaxProductStockResponse MapToProductStockResponse(UrunKarti urun, string? barcode, string? productCode) =>
         new(
@@ -442,7 +512,7 @@ public class TicimaxService(
 
     private static List<TicimaxVariantAttributeResponse> MapToAttributes(Varyasyon varyasyon) =>
         (varyasyon.Ozellikler ?? [])
-            .Select(o => new TicimaxVariantAttributeResponse(o.Tanim, o.Deger))
+            .Select(o => new TicimaxVariantAttributeResponse(o.Tanim, o.Deger, o.Tur.ToString()))
             .ToList();
 
     // Ticimax int filtrelerinde -1 "tümü" anlamına gelir; boş string filtre uygulanmaz demektir.

@@ -15,6 +15,35 @@ public sealed record IkasProductQuery(
     int Limit = 20);
 
 /// <summary>
+/// İkas ürünlerini ürün kodu (varyant SKU) listesiyle getirme sorgusu. Kodlar birebir eşleşir.
+/// </summary>
+public sealed record IkasProductsBySkuQuery(List<string>? Skus = null);
+
+/// <summary>
+/// İkas ürünlerini barkod listesiyle getirme sorgusu. Barkodlar birebir eşleşir.
+/// </summary>
+public sealed record IkasProductsByBarcodeQuery(List<string>? Barcodes = null);
+
+/// <summary>
+/// İkas ürünlerini son güncellenme tarihine (updatedAt) göre sayfalı getirme sorgusu.
+/// Tarihlerden en az biri zorunludur; en son güncellenen ürün önce gelir.
+/// </summary>
+public sealed record IkasProductsByDateQuery(
+    DateTime? StartDate = null,
+    DateTime? EndDate = null,
+    int Page = 1,
+    int Limit = 50);
+
+/// <summary>
+/// Tarih bazlı ürün sorgusunun sayfası. HasNext true ise Page + 1 ile devam edilir.
+/// </summary>
+public sealed record IkasProductPage(
+    List<IkasProductDetailResponse> Products,
+    bool HasNext,
+    int Page,
+    int Limit);
+
+/// <summary>
 /// İkas stok sorgu parametreleri. Codes veya MaxStockCount alanlarından en az biri zorunludur.
 /// </summary>
 /// <param name="Codes">Barkod veya ürün kodu (SKU) listesi; her kod iki alanda da aranır.</param>
@@ -58,7 +87,9 @@ public sealed record IkasProductDetailResponse(
     List<string> Categories,
     List<string> Tags,
     decimal TotalStock,
-    List<IkasVariantResponse> Variants);
+    List<IkasVariantResponse> Variants,
+    DateTime? CreatedAt = null,
+    DateTime? UpdatedAt = null);
 
 /// <summary>
 /// İkas varyant bilgisi; fiyat, depo bazlı stok ve varyant değerleri (örn. Renk: Kırmızı) ile.

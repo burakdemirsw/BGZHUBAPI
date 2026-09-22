@@ -11,4 +11,5 @@ public record UpdateMenuRequest(
     string? ColorCode,
     int OrderIndex,
     bool IsBlocked,
-    bool IsInvisible);
+    bool IsInvisible,
+    bool IsTitle = false);

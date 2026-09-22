@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.Repositories;
@@ -17,6 +18,10 @@ namespace Extension.Persistance.Concretes.Services.Marketplace;
 public class ExtensionHttpRequestLoggingHandler : DelegatingHandler
 {
     private const int MaxContentLength = 10000;
+
+    private static readonly Regex SoapSecretPattern = new(
+        "(?<open><(?:[A-Za-z0-9_]+:)?appSecret>)[^<]*(?<close></(?:[A-Za-z0-9_]+:)?appSecret>)",
+        RegexOptions.Compiled);
 
     private readonly IExtensionRequestLogContextAccessor _contextAccessor;
     private readonly IExtensionRequestLogRepository _extensionRequestLogRepository;
@@ -114,8 +119,14 @@ public class ExtensionHttpRequestLoggingHandler : DelegatingHandler
             return null;
 
         var body = await request.Content.ReadAsStringAsync(cancellationToken);
-        return Truncate(body, MaxContentLength);
+        return Truncate(MaskSoapSecrets(body), MaxContentLength);
     }
+
+    // SOAP servisleri (ör. n11) kimliği gövdede taşır; gizli anahtar log tablosuna düşmemeli.
+    private static string MaskSoapSecrets(string body)
+        => body.Contains("appSecret", StringComparison.Ordinal)
+            ? SoapSecretPattern.Replace(body, "${open}***${close}")
+            : body;
 
     private static async Task<string?> ReadResponseBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {

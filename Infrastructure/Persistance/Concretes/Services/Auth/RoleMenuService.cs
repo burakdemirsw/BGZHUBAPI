@@ -75,6 +75,7 @@ namespace Persistance.Concretes.Services
                 m.ColorCode,
                 m.OrderIndex,
                 m.IsInvisible,
+                m.IsTitle,
                 m.ParentId
             )).ToList();
         }

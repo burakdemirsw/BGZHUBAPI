@@ -1,47 +1,43 @@
 using System;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Application.Repositories;
+using Application.Services;
 using Ai.Application.Services;
+using Domain.Entities;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 /// <summary>
 /// Firmanın çalışma saatleri kontrolü.
-/// CompanySettings.IsUseWorkHours aktifse, mevcut saatin WorkHoursStart-WorkHoursEnd aralığında olup olmadığını doğrular.
+/// Şirketin work_hours_enabled ayarı açıksa, mevcut saatin work_hours_start - work_hours_end aralığında olup olmadığını doğrular.
 /// </summary>
 public sealed class WorkHoursValidator : IAiChatValidator
 {
-    private readonly ICompanySettingRepository _companySettingRepository;
+    private readonly ICompanySettingService _companySettingService;
     private readonly ILogger<WorkHoursValidator> _logger;
 
     public int Order => 3;
 
     public WorkHoursValidator(
-        ICompanySettingRepository companySettingRepository,
+        ICompanySettingService companySettingService,
         ILogger<WorkHoursValidator> logger)
     {
-        _companySettingRepository = companySettingRepository;
+        _companySettingService = companySettingService;
         _logger = logger;
     }
 
     public async Task<AiChatValidationResult?> ValidateAsync(AiChatRequest request)
     {
-        var setting = await _companySettingRepository
-            .GetWhere(s => s.CompanyId == request.CompanyId, tracking: false)
-            .FirstOrDefaultAsync();
+        var settings = await _companySettingService.GetValuesAsync(request.CompanyId);
 
-        // Ayar yoksa veya çalışma saatleri devre dışıysa geç
-        if (setting is null || !setting.IsUseWorkHours)
+        if (!settings.GetBool(CompanySettingKeys.WorkHoursEnabled))
             return null;
 
         // Çalışma saatleri tanımlanmamışsa geç
-        if (setting.WorkHoursStart is null || setting.WorkHoursEnd is null)
+        if (settings.GetTime(CompanySettingKeys.WorkHoursStart) is not { } start
+            || settings.GetTime(CompanySettingKeys.WorkHoursEnd) is not { } end)
             return null;
 
         var now = DateTime.Now.TimeOfDay;
-        var start = setting.WorkHoursStart.Value;
-        var end = setting.WorkHoursEnd.Value;
 
         // Gece geçişi desteği (ör. 22:00 - 06:00)
         bool isWithinWorkHours = start <= end

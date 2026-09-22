@@ -33,8 +33,12 @@ public class ExtensionController : ControllerBase
     private readonly IIdeasoftService _ideasoftService;
     private readonly ITrendyolService _trendyolService;
     private readonly IHepsiburadaService _hepsiburadaService;
+    private readonly ICicekSepetiService _cicekSepetiService;
     private readonly IBoynerService _boynerService;
+    private readonly IN11Service _n11Service;
     private readonly IBeymenService _beymenService;
+    private readonly IModanisaService _modanisaService;
+    private readonly IIdefixService _idefixService;
     private readonly IArasCargoService _arasCargoService;
     private readonly IYurticiCargoService _yurticiCargoService;
     private readonly IMngCargoService _mngCargoService;
@@ -50,8 +54,12 @@ public class ExtensionController : ControllerBase
         IIdeasoftService ideasoftService,
         ITrendyolService trendyolService,
         IHepsiburadaService hepsiburadaService,
+        ICicekSepetiService cicekSepetiService,
         IBoynerService boynerService,
+        IN11Service n11Service,
         IBeymenService beymenService,
+        IModanisaService modanisaService,
+        IIdefixService idefixService,
         IArasCargoService arasCargoService,
         IYurticiCargoService yurticiCargoService,
         IMngCargoService mngCargoService,
@@ -66,8 +74,12 @@ public class ExtensionController : ControllerBase
         _ideasoftService = ideasoftService;
         _trendyolService = trendyolService;
         _hepsiburadaService = hepsiburadaService;
+        _cicekSepetiService = cicekSepetiService;
         _boynerService = boynerService;
+        _n11Service = n11Service;
         _beymenService = beymenService;
+        _modanisaService = modanisaService;
+        _idefixService = idefixService;
         _arasCargoService = arasCargoService;
         _yurticiCargoService = yurticiCargoService;
         _mngCargoService = mngCargoService;
@@ -127,6 +139,51 @@ public class ExtensionController : ControllerBase
 
         var result = await _ikasService.GetProductsAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<List<IkasProductDetailResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// İkas ürünlerini ürün kodu (varyant SKU) listesine göre tüm varyantlarıyla getirir (en fazla 200 kod).
+    /// </summary>
+    [HttpPost("ikas/products/by-sku")]
+    public async Task<ActionResult<ApiResponse<List<IkasProductDetailResponse>>>> GetIkasProductsBySkuAsync(
+        [FromBody] ExtensionRequest<IkasProductsBySkuQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<IkasProductDetailResponse>>.Fail(error, 400));
+
+        var result = await _ikasService.GetProductsBySkusAsync(request.CompanyId, request.Payload.Skus ?? [], cancellationToken);
+        return Ok(ApiResponse<List<IkasProductDetailResponse>>.Success(result, result.Count));
+    }
+
+    /// <summary>
+    /// İkas ürünlerini barkod listesine göre tüm varyantlarıyla getirir (en fazla 200 barkod).
+    /// </summary>
+    [HttpPost("ikas/products/by-barcode")]
+    public async Task<ActionResult<ApiResponse<List<IkasProductDetailResponse>>>> GetIkasProductsByBarcodeAsync(
+        [FromBody] ExtensionRequest<IkasProductsByBarcodeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<IkasProductDetailResponse>>.Fail(error, 400));
+
+        var result = await _ikasService.GetProductsByBarcodesAsync(request.CompanyId, request.Payload.Barcodes ?? [], cancellationToken);
+        return Ok(ApiResponse<List<IkasProductDetailResponse>>.Success(result, result.Count));
+    }
+
+    /// <summary>
+    /// İkas ürünlerini son güncellenme tarihi aralığına göre sayfalı getirir.
+    /// </summary>
+    [HttpPost("ikas/products/by-date-range")]
+    public async Task<ActionResult<ApiResponse<IkasProductPage>>> GetIkasProductsByDateRangeAsync(
+        [FromBody] ExtensionRequest<IkasProductsByDateQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<IkasProductPage>.Fail(error, 400));
+
+        var result = await _ikasService.GetProductsByDateRangeAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<IkasProductPage>.Success(result, result.Products.Count));
     }
 
     /// <summary>
@@ -223,6 +280,22 @@ public class ExtensionController : ControllerBase
         return Ok(ApiResponse<IkasCustomerPage>.Success(result));
     }
 
+    /// <summary>
+    /// Ham GraphQL sorgusunu İkas Admin API'sinde çalıştırır; yanıtın <c>data</c> bölümü döner.
+    /// Mutation yalnızca <c>AllowMutation=true</c> ile çalışır.
+    /// </summary>
+    [HttpPost("ikas/graphql")]
+    public async Task<ActionResult<ApiResponse<JsonElement?>>> ExecuteIkasGraphQlAsync(
+        [FromBody] ExtensionRequest<GraphQlQueryRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<JsonElement?>.Fail(error, 400));
+
+        var result = await _ikasService.ExecuteGraphQlAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<JsonElement?>.Success(result));
+    }
+
     // ══════════════════════════════════════════════════════════════
     // Shopify
     // ══════════════════════════════════════════════════════════════
@@ -285,6 +358,73 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// Shopify ürün kartlarını ürün koduna (varyant SKU) göre tüm varyantlarıyla getirir.
+    /// Tam eşleşme yoksa kod model kodu kabul edilip SKU öneki ile aranır.
+    /// </summary>
+    [HttpPost("shopify/products/by-product-code")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<ShopifyProduct>>>> GetShopifyProductsByProductCodeAsync(
+        [FromBody] ExtensionRequest<ShopifyProductCodeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<IReadOnlyList<ShopifyProduct>>.Fail(error, 400));
+
+        if (string.IsNullOrWhiteSpace(request.Payload.ProductCode))
+            return BadRequest(ApiResponse<IReadOnlyList<ShopifyProduct>>.Fail("ProductCode zorunludur.", 400));
+
+        var result = await _shopifyService.GetProductsByProductCodeAsync(request.CompanyId, request.Payload.ProductCode, cancellationToken);
+        if (result is null)
+            return StatusCode(502, ApiResponse<IReadOnlyList<ShopifyProduct>>.Fail("Shopify ürünleri alınamadı.", 502));
+
+        if (result.Count == 0)
+            return NotFound(ApiResponse<IReadOnlyList<ShopifyProduct>>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<IReadOnlyList<ShopifyProduct>>.Success(result));
+    }
+
+    /// <summary>
+    /// Shopify ürün kartını barkoda göre tüm varyantlarıyla getirir.
+    /// </summary>
+    [HttpPost("shopify/products/by-barcode")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<ShopifyProduct>>>> GetShopifyProductsByBarcodeAsync(
+        [FromBody] ExtensionRequest<ShopifyProductBarcodeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<IReadOnlyList<ShopifyProduct>>.Fail(error, 400));
+
+        if (string.IsNullOrWhiteSpace(request.Payload.Barcode))
+            return BadRequest(ApiResponse<IReadOnlyList<ShopifyProduct>>.Fail("Barcode zorunludur.", 400));
+
+        var result = await _shopifyService.GetProductsByBarcodeAsync(request.CompanyId, request.Payload.Barcode, cancellationToken);
+        if (result is null)
+            return StatusCode(502, ApiResponse<IReadOnlyList<ShopifyProduct>>.Fail("Shopify ürünleri alınamadı.", 502));
+
+        if (result.Count == 0)
+            return NotFound(ApiResponse<IReadOnlyList<ShopifyProduct>>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<IReadOnlyList<ShopifyProduct>>.Success(result));
+    }
+
+    /// <summary>
+    /// Shopify ürün kartlarını güncellenme / oluşturulma tarih aralığına göre tüm varyantlarıyla, cursor sayfalama ile getirir.
+    /// </summary>
+    [HttpPost("shopify/products/by-date-range")]
+    public async Task<ActionResult<ApiResponse<ShopifyProductPage?>>> GetShopifyProductsByDateRangeAsync(
+        [FromBody] ExtensionRequest<ShopifyProductDateRangeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<ShopifyProductPage?>.Fail(error, 400));
+
+        var result = await _shopifyService.GetProductsByDateRangeAsync(request.CompanyId, request.Payload, cancellationToken);
+        if (result is null)
+            return StatusCode(502, ApiResponse<ShopifyProductPage?>.Fail("Shopify ürünleri alınamadı.", 502));
+
+        return Ok(ApiResponse<ShopifyProductPage?>.Success(result));
+    }
+
+    /// <summary>
     /// Shopify varyantlarının lokasyon bazlı stok bilgisini barkod veya ürün kodu ile getirir.
     /// </summary>
     [HttpPost("shopify/stock")]
@@ -324,6 +464,22 @@ public class ExtensionController : ControllerBase
             return StatusCode(502, ApiResponse<ShopifyCustomerPage?>.Fail("Shopify müşterileri alınamadı.", 502));
 
         return Ok(ApiResponse<ShopifyCustomerPage?>.Success(result));
+    }
+
+    /// <summary>
+    /// Ham GraphQL sorgusunu Shopify Admin API'sinde çalıştırır; yanıtın <c>data</c> bölümü döner.
+    /// Mutation yalnızca <c>AllowMutation=true</c> ile çalışır.
+    /// </summary>
+    [HttpPost("shopify/graphql")]
+    public async Task<ActionResult<ApiResponse<JsonElement?>>> ExecuteShopifyGraphQlAsync(
+        [FromBody] ExtensionRequest<GraphQlQueryRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<JsonElement?>.Fail(error, 400));
+
+        var result = await _shopifyService.ExecuteGraphQlAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<JsonElement?>.Success(result));
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -399,6 +555,63 @@ public class ExtensionController : ControllerBase
             return BadRequest(ApiResponse<List<TicimaxProductResponse>>.Fail(error, 400));
 
         var result = await _ticimaxService.GetProductsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<List<TicimaxProductResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// Ticimax ürün kartlarını ürün (varyasyon stok) koduna göre getirir.
+    /// </summary>
+    [HttpPost("ticimax/products/by-product-code")]
+    public async Task<ActionResult<ApiResponse<List<TicimaxProductResponse>>>> GetTicimaxProductsByProductCodeAsync(
+        [FromBody] ExtensionRequest<TicimaxProductCodeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<TicimaxProductResponse>>.Fail(error, 400));
+
+        if (string.IsNullOrWhiteSpace(request.Payload.ProductCode))
+            return BadRequest(ApiResponse<List<TicimaxProductResponse>>.Fail("ProductCode zorunludur.", 400));
+
+        var result = await _ticimaxService.GetProductsByProductCodeAsync(request.CompanyId, request.Payload.ProductCode, cancellationToken);
+        if (result.Count == 0)
+            return NotFound(ApiResponse<List<TicimaxProductResponse>>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<List<TicimaxProductResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// Ticimax ürün kartını barkoda göre getirir.
+    /// </summary>
+    [HttpPost("ticimax/products/by-barcode")]
+    public async Task<ActionResult<ApiResponse<List<TicimaxProductResponse>>>> GetTicimaxProductsByBarcodeAsync(
+        [FromBody] ExtensionRequest<TicimaxProductBarcodeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<TicimaxProductResponse>>.Fail(error, 400));
+
+        if (string.IsNullOrWhiteSpace(request.Payload.Barcode))
+            return BadRequest(ApiResponse<List<TicimaxProductResponse>>.Fail("Barcode zorunludur.", 400));
+
+        var result = await _ticimaxService.GetProductsByBarcodeAsync(request.CompanyId, request.Payload.Barcode, cancellationToken);
+        if (result.Count == 0)
+            return NotFound(ApiResponse<List<TicimaxProductResponse>>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<List<TicimaxProductResponse>>.Success(result));
+    }
+
+    /// <summary>
+    /// Ticimax ürün kartlarını düzenlenme / eklenme / stok güncelleme tarih aralığına göre sayfalı getirir.
+    /// </summary>
+    [HttpPost("ticimax/products/by-date-range")]
+    public async Task<ActionResult<ApiResponse<List<TicimaxProductResponse>>>> GetTicimaxProductsByDateRangeAsync(
+        [FromBody] ExtensionRequest<TicimaxProductDateRangeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<TicimaxProductResponse>>.Fail(error, 400));
+
+        var result = await _ticimaxService.GetProductsByDateRangeAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<List<TicimaxProductResponse>>.Success(result));
     }
 
@@ -540,6 +753,74 @@ public class ExtensionController : ControllerBase
 
         var result = await _trendyolService.GetProductsInventoryAndPriceAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<TrendyolProductInventoryResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Trendyol onaylı ürünlerini içerik bilgisiyle (başlık, marka, kategori, görsel, özellik, varyant) listeler.
+    /// Barkod, ürün kodu, stok kodu, tarih ve durum filtreleri birlikte verilebilir; filtre yoksa tüm onaylı ürünler sayfalı döner.
+    /// </summary>
+    [HttpPost("trendyol/products")]
+    public async Task<ActionResult<ApiResponse<TrendyolApprovedProductResponse?>>> GetTrendyolProductsAsync(
+        [FromBody] ExtensionRequest<TrendyolApprovedProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolApprovedProductResponse?>.Fail(error, 400));
+
+        var result = await _trendyolService.GetApprovedProductsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<TrendyolApprovedProductResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Trendyol onaylı ürününü ürün (model) koduna — productMainId — göre tüm renk ve varyantlarıyla getirir.
+    /// </summary>
+    [HttpPost("trendyol/products-by-code")]
+    public async Task<ActionResult<ApiResponse<TrendyolApprovedProductResponse?>>> GetTrendyolProductsByCodeAsync(
+        [FromBody] ExtensionRequest<TrendyolApprovedProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolApprovedProductResponse?>.Fail(error, 400));
+
+        var payload = request.Payload;
+        var result = await _trendyolService.GetApprovedProductsByProductCodeAsync(request.CompanyId, payload.ProductCode ?? string.Empty, payload.Page, payload.Size, cancellationToken);
+        return Ok(ApiResponse<TrendyolApprovedProductResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Trendyol onaylı ürününü barkoda göre içerik ve tüm varyantlarıyla getirir.
+    /// </summary>
+    [HttpPost("trendyol/products-by-barcode")]
+    public async Task<ActionResult<ApiResponse<TrendyolApprovedProductResponse?>>> GetTrendyolProductsByBarcodeAsync(
+        [FromBody] ExtensionRequest<TrendyolApprovedProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolApprovedProductResponse?>.Fail(error, 400));
+
+        var result = await _trendyolService.GetApprovedProductsByBarcodeAsync(request.CompanyId, request.Payload.Barcode ?? string.Empty, cancellationToken);
+        return Ok(ApiResponse<TrendyolApprovedProductResponse?>.Success(result));
+    }
+
+    /// <summary>
+    /// Trendyol'da tarih aralığında açılan / değişen onaylı ürünleri getirir.
+    /// DateQueryType: VARIANT_CREATED_DATE, VARIANT_MODIFIED_DATE, CONTENT_MODIFIED_DATE. EndDate verilmezse bugündür.
+    /// </summary>
+    [HttpPost("trendyol/products-by-date")]
+    public async Task<ActionResult<ApiResponse<TrendyolApprovedProductResponse?>>> GetTrendyolProductsByDateAsync(
+        [FromBody] ExtensionRequest<TrendyolApprovedProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<TrendyolApprovedProductResponse?>.Fail(error, 400));
+
+        var payload = request.Payload;
+        if (payload.StartDate is not { } startDate)
+            return BadRequest(ApiResponse<TrendyolApprovedProductResponse?>.Fail("StartDate zorunludur.", 400));
+
+        var result = await _trendyolService.GetApprovedProductsByDateRangeAsync(
+            request.CompanyId, startDate, payload.EndDate ?? DateTime.UtcNow, payload.DateQueryType, payload.Page, payload.Size, cancellationToken);
+        return Ok(ApiResponse<TrendyolApprovedProductResponse?>.Success(result));
     }
 
     /// <summary>
@@ -722,6 +1003,51 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// Hepsiburada katalog ürün bilgisini barkodla getirir.
+    /// </summary>
+    [HttpPost("hepsiburada/products/by-barcode")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<HepsiburadaCatalogProduct>>>> GetHepsiburadaProductsByBarcodeAsync(
+        [FromBody] ExtensionRequest<HepsiburadaProductStockQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<IReadOnlyList<HepsiburadaCatalogProduct>>.Fail(error, 400));
+
+        var result = await _hepsiburadaService.GetProductsByBarcodeAsync(request.CompanyId, request.Payload.Barcode ?? string.Empty, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<HepsiburadaCatalogProduct>>.Success(result, result.Count));
+    }
+
+    /// <summary>
+    /// Hepsiburada katalog ürün bilgisini ürün koduyla (satıcı SKU veya "HB" ile başlayan Hepsiburada SKU) getirir.
+    /// </summary>
+    [HttpPost("hepsiburada/products/by-product-code")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<HepsiburadaCatalogProduct>>>> GetHepsiburadaProductsByProductCodeAsync(
+        [FromBody] ExtensionRequest<HepsiburadaProductCodeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<IReadOnlyList<HepsiburadaCatalogProduct>>.Fail(error, 400));
+
+        var result = await _hepsiburadaService.GetProductsByProductCodeAsync(request.CompanyId, request.Payload.ProductCode ?? string.Empty, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<HepsiburadaCatalogProduct>>.Success(result, result.Count));
+    }
+
+    /// <summary>
+    /// Tarih aralığında sipariş alan Hepsiburada ürünlerinin katalog bilgisini sayfalı getirir (en fazla 31 gün).
+    /// </summary>
+    [HttpPost("hepsiburada/products/by-date-range")]
+    public async Task<ActionResult<ApiResponse<HepsiburadaProductDateRangeResponse>>> GetHepsiburadaProductsByDateRangeAsync(
+        [FromBody] ExtensionRequest<HepsiburadaProductDateRangeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<HepsiburadaProductDateRangeResponse>.Fail(error, 400));
+
+        var result = await _hepsiburadaService.GetProductsByDateRangeAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<HepsiburadaProductDateRangeResponse>.Success(result, result.TotalCount));
+    }
+
+    /// <summary>
     /// Hepsiburada listing'lerini (stok, fiyat, satış durumu) SKU listeleriyle getirir.
     /// </summary>
     [HttpPost("hepsiburada/listings")]
@@ -893,6 +1219,24 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
+    /// Boyner ürün bilgilerini barkod, ürün kodu (model/stok kodu) veya tarih aralığı ile tüm sayfalarıyla getirir.
+    /// </summary>
+    [HttpPost("boyner/products/info")]
+    public async Task<ActionResult<ApiResponse<BoynerProductInfoResponse>>> GetBoynerProductInfoAsync(
+        [FromBody] ExtensionRequest<BoynerProductInfoQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<BoynerProductInfoResponse>.Fail(error, 400));
+
+        var result = await _boynerService.GetProductInfoAsync(request.CompanyId, request.Payload, cancellationToken);
+        if (result.Products.Count == 0)
+            return NotFound(ApiResponse<BoynerProductInfoResponse>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<BoynerProductInfoResponse>.Success(result, result.Products.Count));
+    }
+
+    /// <summary>
     /// Boyner ürün stoğunu barkod veya ürün kodu ile getirir.
     /// </summary>
     [HttpPost("boyner/products/stock")]
@@ -963,6 +1307,254 @@ public class ExtensionController : ControllerBase
     }
 
     // ══════════════════════════════════════════════════════════════
+    // Modanisa
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Modanisa siparişlerini tarih aralığı (en fazla 7 gün) ve filtrelerle getirir (ham JSON).
+    /// </summary>
+    [HttpPost("modanisa/orders")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetModanisaOrdersAsync(
+        [FromBody] ExtensionRequest<ModanisaOrderQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _modanisaService.GetOrdersAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// Modanisa'ya gönderilen ürünleri ürün kodu, barkod, takip kodu, onay durumu ve tarihe göre getirir (ham JSON).
+    /// </summary>
+    [HttpPost("modanisa/products")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetModanisaProductsAsync(
+        [FromBody] ExtensionRequest<ModanisaProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _modanisaService.GetProductsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// Modanisa'da varyant kodu veya barkod bazlı fiyat günceller; yanıtta batchId döner.
+    /// </summary>
+    [HttpPost("modanisa/products/price")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> UpdateModanisaPriceAsync(
+        [FromBody] ExtensionRequest<ModanisaUpdatePriceRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _modanisaService.UpdatePriceAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// Modanisa'da varyant kodu veya barkod bazlı stok günceller; yanıtta batchId döner.
+    /// </summary>
+    [HttpPost("modanisa/products/stock")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> UpdateModanisaStockAsync(
+        [FromBody] ExtensionRequest<ModanisaUpdateStockRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _modanisaService.UpdateStockAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // İdefix
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// İdefix ürün havuzundaki ürünleri barkod ve durum filtresiyle listeler (ham JSON).
+    /// </summary>
+    [HttpPost("idefix/products")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetIdefixProductsAsync(
+        [FromBody] ExtensionRequest<IdefixProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.GetProductsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// İdefix'e barkod bazlı stok ve fiyat gönderir; yanıtta batchRequestId döner.
+    /// </summary>
+    [HttpPost("idefix/products/inventory")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> UploadIdefixInventoryAsync(
+        [FromBody] ExtensionRequest<IdefixInventoryUploadRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.UploadInventoryAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// İdefix stok ve fiyat gönderiminin sonucunu batchRequestId ile sorgular (ham JSON).
+    /// </summary>
+    [HttpPost("idefix/products/inventory-result")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetIdefixInventoryResultAsync(
+        [FromBody] ExtensionRequest<IdefixInventoryResultQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.GetInventoryResultAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// İdefix sevkiyatlarını (satıcı bazlı siparişleri) filtreyle listeler (ham JSON).
+    /// </summary>
+    [HttpPost("idefix/orders")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetIdefixOrdersAsync(
+        [FromBody] ExtensionRequest<IdefixOrderQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.GetOrdersAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// Satıcının kestiği e-Arşiv / e-Fatura linkini İdefix sevkiyatına iletir.
+    /// </summary>
+    [HttpPost("idefix/orders/invoice-link")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> SendIdefixInvoiceLinkAsync(
+        [FromBody] ExtensionRequest<IdefixInvoiceLinkRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.SendInvoiceLinkAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// İdefix iade taleplerini listeler (ham JSON).
+    /// </summary>
+    [HttpPost("idefix/claims")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetIdefixClaimsAsync(
+        [FromBody] ExtensionRequest<IdefixClaimQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.GetClaimsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// İdefix ürün sorularını barkod ve tarih aralığıyla listeler (ham JSON).
+    /// </summary>
+    [HttpPost("idefix/questions")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetIdefixCustomerQuestionsAsync(
+        [FromBody] ExtensionRequest<IdefixQuestionQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.GetCustomerQuestionsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// Tek bir İdefix ürün sorusunu id ile getirir (ham JSON).
+    /// </summary>
+    [HttpPost("idefix/questions/by-id")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetIdefixCustomerQuestionAsync(
+        [FromBody] ExtensionRequest<IdefixQuestionIdQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.GetCustomerQuestionAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// İdefix ürün sorusunu yanıtlar; yanıt müşteriye yayınlanır.
+    /// </summary>
+    [HttpPost("idefix/questions/answer")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> AnswerIdefixCustomerQuestionAsync(
+        [FromBody] ExtensionRequest<IdefixAnswerQuestionRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.AnswerCustomerQuestionAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// İdefix sipariş sorularını sipariş, sevkiyat, durum ve tarih aralığıyla listeler (ham JSON).
+    /// </summary>
+    [HttpPost("idefix/order-questions")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetIdefixOrderQuestionsAsync(
+        [FromBody] ExtensionRequest<IdefixOrderQuestionQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.GetOrderQuestionsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// Tek bir İdefix sipariş sorusunu id ile getirir (ham JSON).
+    /// </summary>
+    [HttpPost("idefix/order-questions/by-id")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> GetIdefixOrderQuestionAsync(
+        [FromBody] ExtensionRequest<IdefixQuestionIdQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.GetOrderQuestionAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    /// <summary>
+    /// İdefix sipariş sorusunu yanıtlar; yanıt müşteriye iletilir.
+    /// </summary>
+    [HttpPost("idefix/order-questions/answer")]
+    public async Task<ActionResult<ApiResponse<MarketplaceToolResult>>> AnswerIdefixOrderQuestionAsync(
+        [FromBody] ExtensionRequest<IdefixAnswerOrderQuestionRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<MarketplaceToolResult>.Fail(error, 400));
+
+        var result = await _idefixService.AnswerOrderQuestionAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
     // Beymen
     // ══════════════════════════════════════════════════════════════
 
@@ -994,6 +1586,73 @@ public class ExtensionController : ControllerBase
 
         var result = await _beymenService.GetCustomersAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<MarketplaceCustomerResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Beymen ürünlerini barkod, model kodu, stok kodu ve durum filtresiyle sayfalı listeler.
+    /// </summary>
+    [HttpPost("beymen/products")]
+    public async Task<ActionResult<ApiResponse<BeymenProductListResponse>>> GetBeymenProductsAsync(
+        [FromBody] ExtensionRequest<BeymenProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<BeymenProductListResponse>.Fail(error, 400));
+
+        var result = await _beymenService.GetProductsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<BeymenProductListResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Beymen ürünlerini ürün koduna göre getirir; kod önce model kodu (tüm varyantlar), sonra stok kodu olarak aranır.
+    /// </summary>
+    [HttpPost("beymen/products/by-product-code")]
+    public async Task<ActionResult<ApiResponse<List<BeymenCatalogProduct>>>> GetBeymenProductsByProductCodeAsync(
+        [FromBody] ExtensionRequest<BeymenProductCodeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<BeymenCatalogProduct>>.Fail(error, 400));
+
+        var result = await _beymenService.GetProductsByProductCodeAsync(request.CompanyId, request.Payload.ProductCode, cancellationToken);
+        if (result.Count == 0)
+            return NotFound(ApiResponse<List<BeymenCatalogProduct>>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<List<BeymenCatalogProduct>>.Success(result));
+    }
+
+    /// <summary>
+    /// Beymen ürününü barkoda göre getirir.
+    /// </summary>
+    [HttpPost("beymen/products/by-barcode")]
+    public async Task<ActionResult<ApiResponse<List<BeymenCatalogProduct>>>> GetBeymenProductsByBarcodeAsync(
+        [FromBody] ExtensionRequest<BeymenProductBarcodeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<BeymenCatalogProduct>>.Fail(error, 400));
+
+        var result = await _beymenService.GetProductsByBarcodeAsync(request.CompanyId, request.Payload.Barcode, cancellationToken);
+        if (result.Count == 0)
+            return NotFound(ApiResponse<List<BeymenCatalogProduct>>.Fail("Ürün bulunamadı.", 404));
+
+        return Ok(ApiResponse<List<BeymenCatalogProduct>>.Success(result));
+    }
+
+    /// <summary>
+    /// Tarih aralığındaki Beymen siparişlerinde geçen modellerin ürün kartlarını getirir (Beymen ürün API'sinde tarih filtresi yoktur).
+    /// Yanıtta HasMore dönerse aynı aralık NextPage ile tekrar sorgulanır.
+    /// </summary>
+    [HttpPost("beymen/products/by-date-range")]
+    public async Task<ActionResult<ApiResponse<BeymenProductDateRangeResponse>>> GetBeymenProductsByDateRangeAsync(
+        [FromBody] ExtensionRequest<BeymenProductDateRangeQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<BeymenProductDateRangeResponse>.Fail(error, 400));
+
+        var result = await _beymenService.GetProductsByDateRangeAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<BeymenProductDateRangeResponse>.Success(result));
     }
 
     /// <summary>
@@ -1039,6 +1698,435 @@ public class ExtensionController : ControllerBase
 
         var result = await _beymenService.ReportQuestionIssueAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<MarketplaceToolResult>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Çiçeksepeti
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Çiçeksepeti ürünlerini durum, stok kodu ve varyant adı filtresiyle sayfalı listeler.
+    /// </summary>
+    [HttpPost("ciceksepeti/products")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiProductListResponse>>> GetCicekSepetiProductsAsync(
+        [FromBody] ExtensionRequest<CicekSepetiProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiProductListResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.GetProductsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiProductListResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Çiçeksepeti stok ve fiyatlarını tedarikçi varyant koduyla günceller (en fazla 200 kalem); dönen batchId ile sonuç izlenir.
+    /// </summary>
+    [HttpPost("ciceksepeti/products/price-and-stock")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiBatchResponse>>> UpdateCicekSepetiPriceAndStockAsync(
+        [FromBody] ExtensionRequest<CicekSepetiUpdatePriceAndStockRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiBatchResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.UpdatePriceAndStockAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiBatchResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Çiçeksepeti ürün / stok-fiyat işleminin kalem bazlı sonucunu batchId ile getirir.
+    /// </summary>
+    [HttpPost("ciceksepeti/products/batch-status")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiBatchStatusResponse>>> GetCicekSepetiBatchStatusAsync(
+        [FromBody] ExtensionRequest<CicekSepetiBatchStatusQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiBatchStatusResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.GetBatchStatusAsync(request.CompanyId, request.Payload.BatchId ?? string.Empty, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiBatchStatusResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Çiçeksepeti siparişlerini alt sipariş bazında tarih aralığı, durum veya sipariş numarasına göre listeler.
+    /// </summary>
+    [HttpPost("ciceksepeti/orders")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiOrderResponse>>> GetCicekSepetiOrdersAsync(
+        [FromBody] ExtensionRequest<CicekSepetiOrderQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiOrderResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.GetOrdersAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiOrderResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Çiçeksepeti alt siparişlerine fatura (base64 PDF veya PDF linki) gönderir; müşteriye mail atılır.
+    /// </summary>
+    [HttpPost("ciceksepeti/orders/invoice")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiRawResponse>>> SendCicekSepetiInvoiceAsync(
+        [FromBody] ExtensionRequest<CicekSepetiSendInvoiceRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiRawResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.SendInvoiceAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiRawResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Çiçeksepeti iade / değişim talebi gelmiş siparişleri listeler.
+    /// </summary>
+    [HttpPost("ciceksepeti/claims")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiClaimResponse>>> GetCicekSepetiClaimsAsync(
+        [FromBody] ExtensionRequest<CicekSepetiClaimQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiClaimResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.GetClaimsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiClaimResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Entegrasyon dışı kargoyla gelen iadenin teslim alındığını bildirir ("İade Tedarikçide").
+    /// </summary>
+    [HttpPost("ciceksepeti/claims/refund-received")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiRefundReceivedResponse>>> MarkCicekSepetiRefundReceivedAsync(
+        [FromBody] ExtensionRequest<CicekSepetiRefundReceivedRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiRefundReceivedResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.MarkRefundReceivedAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiRefundReceivedResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Çiçeksepeti ürün sorularını tarih aralığı, ürün kodu, cevap ve yayın durumuna göre listeler.
+    /// </summary>
+    [HttpPost("ciceksepeti/customer-questions")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiQuestionResponse>>> GetCicekSepetiCustomerQuestionsAsync(
+        [FromBody] ExtensionRequest<CicekSepetiQuestionQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiQuestionResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.GetCustomerQuestionsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiQuestionResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Çiçeksepeti ürün sorusuna işlem uygular (cevapla ve yayınla, yalnızca müşteriye cevapla, uygunsuz içerik, başka satıcıya ait).
+    /// </summary>
+    [HttpPost("ciceksepeti/customer-questions/answer")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiRawResponse>>> AnswerCicekSepetiCustomerQuestionAsync(
+        [FromBody] ExtensionRequest<CicekSepetiAnswerQuestionRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiRawResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.AnswerCustomerQuestionAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiRawResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Çiçeksepeti soru cevaplama işlem türlerini (BranchActionId) ve alt türlerini (BranchActionDetailId) getirir.
+    /// </summary>
+    [HttpPost("ciceksepeti/customer-questions/actions")]
+    public async Task<ActionResult<ApiResponse<CicekSepetiRawResponse>>> GetCicekSepetiQuestionActionsAsync(
+        [FromBody] ExtensionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CicekSepetiRawResponse>.Fail(error, 400));
+
+        var result = await _cicekSepetiService.GetQuestionActionsAsync(request.CompanyId, cancellationToken);
+        return Ok(ApiResponse<CicekSepetiRawResponse>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // n11 — Sipariş
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Sipariş paketlerini tarih, durum, sipariş/paket numarası filtreleriyle listeler.
+    /// </summary>
+    [HttpPost("n11/orders")]
+    public async Task<ActionResult<ApiResponse<N11OrderPage>>> GetN11OrdersAsync(
+        [FromBody] ExtensionRequest<N11OrderQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11OrderPage>.Fail(error, 400));
+
+        var result = await _n11Service.GetOrdersAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11OrderPage>.Success(result));
+    }
+
+    /// <summary>
+    /// Siparişe fatura linki kaydeder (önceki link yenisiyle değişir).
+    /// </summary>
+    [HttpPost("n11/orders/invoice-link")]
+    public async Task<ActionResult<ApiResponse<N11InvoiceLinkResponse>>> SaveN11InvoiceLinkAsync(
+        [FromBody] ExtensionRequest<N11InvoiceLinkRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11InvoiceLinkResponse>.Fail(error, 400));
+
+        var result = await _n11Service.SaveInvoiceLinkAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11InvoiceLinkResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// n11faturam faturasının görüntüleme linkini üretip siparişe kaydeder.
+    /// </summary>
+    [HttpPost("n11/orders/n11faturam-invoice-link")]
+    public async Task<ActionResult<ApiResponse<N11InvoiceLinkResponse>>> SaveN11N11FaturamInvoiceLinkAsync(
+        [FromBody] ExtensionRequest<N11FaturamInvoiceLinkRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11InvoiceLinkResponse>.Fail(error, 400));
+
+        var result = await _n11Service.SaveN11FaturamInvoiceLinkAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11InvoiceLinkResponse>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // n11 — Ürün
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Satıcı ürünlerini filtrelerle listeler.
+    /// </summary>
+    [HttpPost("n11/products")]
+    public async Task<ActionResult<ApiResponse<N11ProductPage>>> GetN11ProductsAsync(
+        [FromBody] ExtensionRequest<N11ProductQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11ProductPage>.Fail(error, 400));
+
+        var result = await _n11Service.GetProductsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11ProductPage>.Success(result));
+    }
+
+    /// <summary>
+    /// Stok kodu bazında fiyat/stok günceller; task id döner.
+    /// </summary>
+    [HttpPost("n11/products/price-stock")]
+    public async Task<ActionResult<ApiResponse<N11ProductTaskResponse>>> UpdateN11PriceAndStockAsync(
+        [FromBody] ExtensionRequest<N11PriceStockUpdateRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11ProductTaskResponse>.Fail(error, 400));
+
+        var result = await _n11Service.UpdatePriceAndStockAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11ProductTaskResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Ürün task'ının SKU bazlı sonucunu getirir.
+    /// </summary>
+    [HttpPost("n11/products/task-detail")]
+    public async Task<ActionResult<ApiResponse<N11TaskDetailResponse>>> GetN11TaskDetailAsync(
+        [FromBody] ExtensionRequest<N11TaskDetailQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11TaskDetailResponse>.Fail(error, 400));
+
+        var result = await _n11Service.GetTaskDetailAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11TaskDetailResponse>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // n11 — Kategori
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// n11 kategori ağacının tamamını getirir.
+    /// </summary>
+    [HttpPost("n11/categories")]
+    public async Task<ActionResult<ApiResponse<N11CategoryTree>>> GetN11CategoriesAsync(
+        [FromBody] ExtensionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11CategoryTree>.Fail(error, 400));
+
+        var result = await _n11Service.GetCategoriesAsync(request.CompanyId, cancellationToken);
+        return Ok(ApiResponse<N11CategoryTree>.Success(result));
+    }
+
+    /// <summary>
+    /// Kategori ağacında ada göre arar.
+    /// </summary>
+    [HttpPost("n11/categories/search")]
+    public async Task<ActionResult<ApiResponse<List<N11CategoryMatch>>>> SearchN11CategoriesAsync(
+        [FromBody] ExtensionRequest<N11CategorySearchQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<N11CategoryMatch>>.Fail(error, 400));
+
+        var result = await _n11Service.SearchCategoriesAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<List<N11CategoryMatch>>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // n11 — Müşteri soruları
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Müşteri sorularını listeler.
+    /// </summary>
+    [HttpPost("n11/customer-questions")]
+    public async Task<ActionResult<ApiResponse<N11QuestionListResponse>>> GetN11CustomerQuestionsAsync(
+        [FromBody] ExtensionRequest<N11QuestionQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11QuestionListResponse>.Fail(error, 400));
+
+        var result = await _n11Service.GetCustomerQuestionsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11QuestionListResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Müşteri sorusunun detayını getirir.
+    /// </summary>
+    [HttpPost("n11/customer-questions/detail")]
+    public async Task<ActionResult<ApiResponse<N11QuestionDetail>>> GetN11CustomerQuestionDetailAsync(
+        [FromBody] ExtensionRequest<N11QuestionDetailQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11QuestionDetail>.Fail(error, 400));
+
+        var result = await _n11Service.GetCustomerQuestionDetailAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11QuestionDetail>.Success(result));
+    }
+
+    /// <summary>
+    /// Müşteri sorusunu yanıtlar.
+    /// </summary>
+    [HttpPost("n11/customer-questions/answer")]
+    public async Task<ActionResult<ApiResponse<N11OperationResponse>>> AnswerN11CustomerQuestionAsync(
+        [FromBody] ExtensionRequest<N11AnswerQuestionRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11OperationResponse>.Fail(error, 400));
+
+        var result = await _n11Service.AnswerCustomerQuestionAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11OperationResponse>.Success(result));
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // n11 — İade
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// İade taleplerini listeler.
+    /// </summary>
+    [HttpPost("n11/claims")]
+    public async Task<ActionResult<ApiResponse<N11ClaimListResponse>>> GetN11ClaimsAsync(
+        [FromBody] ExtensionRequest<N11ClaimQuery> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11ClaimListResponse>.Fail(error, 400));
+
+        var result = await _n11Service.GetClaimsAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11ClaimListResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// İade ret nedenlerini getirir.
+    /// </summary>
+    [HttpPost("n11/claims/deny-reasons")]
+    public async Task<ActionResult<ApiResponse<List<N11ReasonType>>>> GetN11ClaimDenyReasonsAsync(
+        [FromBody] ExtensionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<N11ReasonType>>.Fail(error, 400));
+
+        var result = await _n11Service.GetClaimDenyReasonsAsync(request.CompanyId, cancellationToken);
+        return Ok(ApiResponse<List<N11ReasonType>>.Success(result));
+    }
+
+    /// <summary>
+    /// İade erteleme nedenlerini getirir.
+    /// </summary>
+    [HttpPost("n11/claims/pending-reasons")]
+    public async Task<ActionResult<ApiResponse<List<N11ReasonType>>>> GetN11ClaimPendingReasonsAsync(
+        [FromBody] ExtensionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<List<N11ReasonType>>.Fail(error, 400));
+
+        var result = await _n11Service.GetClaimPendingReasonsAsync(request.CompanyId, cancellationToken);
+        return Ok(ApiResponse<List<N11ReasonType>>.Success(result));
+    }
+
+    /// <summary>
+    /// İade talebini onaylar.
+    /// </summary>
+    [HttpPost("n11/claims/approve")]
+    public async Task<ActionResult<ApiResponse<N11OperationResponse>>> ApproveN11ClaimAsync(
+        [FromBody] ExtensionRequest<N11ApproveClaimRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11OperationResponse>.Fail(error, 400));
+
+        var result = await _n11Service.ApproveClaimAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11OperationResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// İade talebini reddeder.
+    /// </summary>
+    [HttpPost("n11/claims/deny")]
+    public async Task<ActionResult<ApiResponse<N11OperationResponse>>> DenyN11ClaimAsync(
+        [FromBody] ExtensionRequest<N11DenyClaimRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11OperationResponse>.Fail(error, 400));
+
+        var result = await _n11Service.DenyClaimAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11OperationResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// İade talebini erteler.
+    /// </summary>
+    [HttpPost("n11/claims/pend")]
+    public async Task<ActionResult<ApiResponse<N11OperationResponse>>> PendN11ClaimAsync(
+        [FromBody] ExtensionRequest<N11PendClaimRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<N11OperationResponse>.Fail(error, 400));
+
+        var result = await _n11Service.PendClaimAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<N11OperationResponse>.Success(result));
     }
 
     // ══════════════════════════════════════════════════════════════

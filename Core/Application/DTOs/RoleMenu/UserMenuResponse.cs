@@ -14,4 +14,5 @@ public record UserMenuResponse(
     string? ColorCode,
     int OrderIndex,
     bool IsInvisible,
+    bool IsTitle,
     Guid? ParentId);

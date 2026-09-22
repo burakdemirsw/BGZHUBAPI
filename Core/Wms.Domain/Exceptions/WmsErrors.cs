@@ -28,6 +28,11 @@ namespace Wms.Domain.Exceptions
         public static AppException OrderImportSyncStateNotFound => new("WMS_ORDERIMPORT_005", "Senkronizasyon durumu bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException OrderImportOrderSkipped(string reason) => new("WMS_ORDERIMPORT_006", $"Sipariş aktarılmadı: {reason}", (int)HttpStatusCode.BadRequest);
 
+        // ── Ürün aktarımı (website / pazaryeri → WMS katalog) ──
+        public static AppException ItemImportInvalidRequest(string detail) => new("WMS_ITEMIMPORT_001", $"Ürün aktarım isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException ItemImportProviderNotSupported(string provider) => new("WMS_ITEMIMPORT_002", $"'{provider}' sağlayıcısı için ürün aktarımı desteklenmiyor.", (int)HttpStatusCode.BadRequest);
+        public static AppException ItemImportItemNotFound(string provider, string key) => new("WMS_ITEMIMPORT_003", $"'{provider}' üzerinde '{key}' ile eşleşen ürün bulunamadı.", (int)HttpStatusCode.NotFound);
+
         // ── Sipariş aktarım ayarları (şirket + extension) ──
         public static AppException WmsOrderImportSettingAlreadyExists => new("WMS_ORDERIMPORTSETTING_002", "Bu şirket ve extension için ayar satırı zaten var.", (int)HttpStatusCode.Conflict);
 

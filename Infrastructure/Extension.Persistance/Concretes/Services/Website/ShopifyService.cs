@@ -29,6 +29,7 @@ public class ShopifyService(
     private const string GetProductsToolName = "shopify_get_products";
     private const string GetStockToolName = "shopify_get_stock";
     private const string GetCustomersToolName = "shopify_get_customers";
+    private const string GraphQlToolName = "shopify_graphql";
     private const string CustomerGidPrefix = "gid://shopify/Customer/";
 
     // Müşteri alanları görece dar olduğundan sipariş listesinden daha büyük sayfa kullanılabilir.
@@ -37,6 +38,10 @@ public class ShopifyService(
     // Shopify tek sorgu maliyet limiti 1000 puan; iç içe bağlantılarla bu sınırın altında kalmak için.
     private const int MaxPageSize = 25;
     private const int MaxStockPageSize = 50;
+
+    // Detaylı ürün sorgusu ürün başına ~105 puan (50 varyant + seçenekler) tuttuğundan sayfa küçük tutulur.
+    private const int MaxProductDetailPageSize = 5;
+    private const int MaxProductLookupPages = 10;
 
     // Sipariş alanları ürünlere göre daha geniş olduğundan sayfa başına maliyet için daha küçük tutulur.
     private const int MaxOrderPageSize = 10;
@@ -124,6 +129,153 @@ public class ShopifyService(
                 products.PageInfo?.HasNextPage ?? false,
                 products.PageInfo?.EndCursor);
         });
+    }
+
+    /// <summary>
+    /// Ürün koduna (varyant SKU) uyan ürün kartlarını tüm varyantlarıyla getirir.
+    /// Tam eşleşme yoksa kod model kodu kabul edilip SKU öneki ile tekrar aranır.
+    /// </summary>
+    public async Task<IReadOnlyList<ShopifyProduct>?> GetProductsByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(productCode))
+            throw AppErrors.ShopifyInvalidRequest("productCode zorunludur.");
+
+        return await ExecuteSelectAsync(companyId, GetProductsToolName, "ürün koduna göre ürün", async () =>
+        {
+            var exactSearch = ShopifyGraphQlQueries.BuildProductSkuSearchQuery(productCode);
+            var products = await SearchAllProductDetailsAsync(companyId, exactSearch, cancellationToken);
+            if (products.Count > 0)
+                return products;
+
+            var prefixSearch = ShopifyGraphQlQueries.BuildStockPrefixSearchQuery(productCode);
+            return prefixSearch is null
+                ? products
+                : await SearchAllProductDetailsAsync(companyId, prefixSearch, cancellationToken);
+        });
+    }
+
+    /// <summary>
+    /// Barkoda uyan ürün kartını tüm varyantlarıyla getirir.
+    /// </summary>
+    public async Task<IReadOnlyList<ShopifyProduct>?> GetProductsByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(barcode))
+            throw AppErrors.ShopifyInvalidRequest("barcode zorunludur.");
+
+        return await ExecuteSelectAsync(companyId, GetProductsToolName, "barkoda göre ürün", async () =>
+            await SearchAllProductDetailsAsync(companyId, ShopifyGraphQlQueries.BuildProductBarcodeSearchQuery(barcode), cancellationToken));
+    }
+
+    /// <summary>
+    /// Güncellenme veya oluşturulma tarihine göre ürün kartlarını tüm varyantlarıyla, cursor sayfalama ile getirir.
+    /// </summary>
+    public async Task<ShopifyProductPage?> GetProductsByDateRangeAsync(Guid companyId, ShopifyProductDateRangeQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (!query.StartDate.HasValue && !query.EndDate.HasValue)
+            throw AppErrors.ShopifyInvalidRequest("Tarih bazlı ürün sorgusu için startDate veya endDate zorunludur.");
+
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
+            throw AppErrors.ShopifyInvalidRequest("startDate, endDate değerinden büyük olamaz.");
+
+        return await ExecuteSelectAsync(companyId, GetProductsToolName, "tarihe göre ürün", async () =>
+        {
+            var (products, pageInfo) = await GetProductDetailPageAsync(
+                companyId,
+                ShopifyGraphQlQueries.BuildProductDateSearchQuery(query),
+                ShopifyGraphQlQueries.ProductSortKey(query.DateField),
+                Math.Clamp(query.Limit, 1, MaxProductDetailPageSize),
+                query.After,
+                cancellationToken);
+
+            return new ShopifyProductPage(products, pageInfo?.HasNextPage ?? false, pageInfo?.EndCursor);
+        });
+    }
+
+    /// <summary>
+    /// Arama filtresine uyan tüm ürünleri sayfalar. Kod/barkod araması birkaç ürün döndürdüğünden
+    /// sayfa sınırı yalnızca çok geniş bir önek aramasının isteği uzatmaması içindir.
+    /// </summary>
+    private async Task<List<ShopifyProduct>> SearchAllProductDetailsAsync(Guid companyId, string searchQuery, CancellationToken cancellationToken)
+    {
+        var products = new List<ShopifyProduct>();
+        string? after = null;
+
+        for (var page = 0; page < MaxProductLookupPages; page++)
+        {
+            var (pageProducts, pageInfo) = await GetProductDetailPageAsync(
+                companyId, searchQuery, ShopifyGraphQlQueries.ProductSortKey(ShopifyProductDateField.Updated),
+                MaxProductDetailPageSize, after, cancellationToken);
+
+            products.AddRange(pageProducts);
+            if (pageInfo is not { HasNextPage: true, EndCursor: not null })
+                break;
+
+            after = pageInfo.EndCursor;
+        }
+
+        return products;
+    }
+
+    /// <summary>
+    /// Detaylı ürün sayfasını çeker ve 50'den fazla varyantı olan ürünlerin kalan varyantlarını tamamlar.
+    /// Eksik varyantla dönmek WMS'te yarım ürün kartı açacağından sayfa hatası istisna olarak yukarı taşınır.
+    /// </summary>
+    private async Task<(List<ShopifyProduct> Products, ShopifyPageInfo? PageInfo)> GetProductDetailPageAsync(
+        Guid companyId,
+        string searchQuery,
+        string sortKey,
+        int first,
+        string? after,
+        CancellationToken cancellationToken)
+    {
+        var variables = new
+        {
+            first,
+            after = string.IsNullOrWhiteSpace(after) ? null : after.Trim(),
+            query = searchQuery,
+            sortKey
+        };
+
+        var content = await RunGraphQlQueryAsync(companyId, ShopifyGraphQlQueries.ProductDetails, variables, cancellationToken)
+            ?? throw new InvalidOperationException("Shopify ürün detay sorgusu başarısız.");
+
+        var page = ExtractData<ShopifyNodes<ShopifyProduct>>(content, "products");
+        var products = new List<ShopifyProduct>();
+        foreach (var product in page?.Nodes ?? [])
+            products.Add(await CompleteVariantsAsync(companyId, product, cancellationToken));
+
+        return (products, page?.PageInfo);
+    }
+
+    private async Task<ShopifyProduct> CompleteVariantsAsync(Guid companyId, ShopifyProduct product, CancellationToken cancellationToken)
+    {
+        var pageInfo = product.Variants?.PageInfo;
+        if (pageInfo is not { HasNextPage: true, EndCursor: not null } || string.IsNullOrWhiteSpace(product.Id))
+            return product;
+
+        var variants = new List<ShopifyProductVariant>(product.Variants?.Nodes ?? []);
+        var after = pageInfo.EndCursor;
+
+        while (after is not null)
+        {
+            var content = await RunGraphQlQueryAsync(companyId, ShopifyGraphQlQueries.ProductVariantsPage, new { id = product.Id, after }, cancellationToken)
+                ?? throw new InvalidOperationException($"Shopify ürün varyantları alınamadı. ProductId={product.Id}");
+
+            var page = ExtractData<ShopifyVariantsHolder>(content, "product")?.Variants;
+            variants.AddRange(page?.Nodes ?? []);
+            after = page?.PageInfo is { HasNextPage: true, EndCursor: not null } next ? next.EndCursor : null;
+        }
+
+        return product with { Variants = new ShopifyNodes<ShopifyProductVariant> { Nodes = variants } };
+    }
+
+    // product(id) { variants { ... } } yanıtının yalnızca varyant bağlantısını okumak için.
+    private sealed record ShopifyVariantsHolder
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("variants")]
+        public ShopifyNodes<ShopifyProductVariant>? Variants { get; init; }
     }
 
     /// <summary>
@@ -264,6 +416,40 @@ public class ShopifyService(
             return trimmed;
 
         return trimmed.All(char.IsDigit) ? $"{CustomerGidPrefix}{trimmed}" : null;
+    }
+
+    /// <summary>
+    /// Ham GraphQL sorgusunu çalıştırır. Select metodlarından farklı olarak hata yutulmaz: çağıran sorgusunun
+    /// neden başarısız olduğunu (GraphQL hata mesajı) görmelidir.
+    /// </summary>
+    public async Task<JsonElement?> ExecuteGraphQlAsync(Guid companyId, GraphQlQueryRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        GraphQlOperationGuard.Validate(request);
+
+        var isLocalContext = contextAccessor.Current == null;
+        if (isLocalContext)
+            contextAccessor.Set(companyId, ProviderCode, GraphQlToolName);
+
+        try
+        {
+            var (isSuccess, content, errorMessage) = await SendGraphQlAsync(companyId, request.Query, request.Variables, cancellationToken);
+            if (!isSuccess)
+                throw AppErrors.ExtensionGraphQlFailed("Shopify", errorMessage ?? "Bilinmeyen hata.");
+
+            if (string.IsNullOrWhiteSpace(content))
+                return null;
+
+            using var document = JsonDocument.Parse(content);
+            return document.RootElement.TryGetProperty("data", out var data) && data.ValueKind != JsonValueKind.Null
+                ? data.Clone()
+                : null;
+        }
+        finally
+        {
+            if (isLocalContext)
+                contextAccessor.Clear();
+        }
     }
 
     private async Task<T?> ExecuteSelectAsync<T>(Guid companyId, string toolName, string operationLabel, Func<Task<T?>> action)

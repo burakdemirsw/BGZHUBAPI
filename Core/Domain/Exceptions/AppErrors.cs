@@ -13,6 +13,8 @@ namespace Domain.Exceptions
         public static AppException UserBlocked => new("AUTH_002", "Kullanıcı hesabı engellenmiştir.", (int)HttpStatusCode.Forbidden);
         public static AppException EmailAlreadyExists => new("AUTH_003", "Bu e-posta adresine ait kullanıcı bulunmaktadır.", (int)HttpStatusCode.Conflict);
         public static AppException InvalidRefreshToken => new("AUTH_004", "Geçersiz veya süresi dolmuş refresh token.", (int)HttpStatusCode.Unauthorized);
+        public static AppException InvalidApplication => new("AUTH_005", "Uygulama bulunamadı veya pasif.", (int)HttpStatusCode.BadRequest);
+        public static AppException ApplicationAccessDenied => new("AUTH_006", "Kullanıcının bu uygulamaya erişim yetkisi yok.", (int)HttpStatusCode.Forbidden);
 
         // ── User ──
         public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -42,6 +44,9 @@ namespace Domain.Exceptions
         public static AppException ApplicationNotFound => new("APP_001", "Uygulama bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ApplicationUserNotFound => new("APP_002", "Uygulama-Kullanıcı ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ApplicationPropertyNotFound => new("APP_003", "Uygulama özelliği bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ApplicationCodeAlreadyExists => new("APP_004", "Bu koda sahip bir uygulama zaten var.", (int)HttpStatusCode.Conflict);
+        public static AppException ApplicationUserAlreadyExists => new("APP_005", "Kullanıcı bu uygulamaya zaten bağlı.", (int)HttpStatusCode.Conflict);
+        public static AppException ApplicationHasUsers => new("APP_006", "Kullanıcısı olan uygulama silinemez.", (int)HttpStatusCode.Conflict);
 
         // ── IntegrationType ──
         public static AppException IntegrationTypeNotFound => new("INTEGRATION_TYPE_001", "Entegrasyon türü bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -186,8 +191,14 @@ namespace Domain.Exceptions
         public static AppException ConversationTypeNotFound => new("CONVERSATION_TYPE_001", "Konuşma türü bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── CompanySetting ──
-        public static AppException CompanySettingNotFound => new("COMPANY_SETTING_001", "Şirket ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException CompanySettingAlreadyExists => new("COMPANY_SETTING_002", "Bu şirket için ayar zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException CompanySettingDefinitionNotFound(string key) => new("COMPANY_SETTING_001", $"'{key}' şirket ayarı tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException CompanySettingDefinitionAlreadyExists(string key) => new("COMPANY_SETTING_002", $"'{key}' şirket ayarı tanımı zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException CompanySettingValueInvalid(string key, string detail) => new("COMPANY_SETTING_003", $"'{key}' ayarının değeri geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException CompanySettingCategoryNotFound => new("COMPANY_SETTING_004", "Şirket ayar kategorisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException CompanySettingCategoryCodeAlreadyExists => new("COMPANY_SETTING_005", "Bu şirket ayar kategorisi kodu zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException CompanySettingCategoryHasDefinitions => new("COMPANY_SETTING_006", "Kategoriye bağlı ayar tanımları olduğu için silinemez.", (int)HttpStatusCode.Conflict);
+        public static AppException CompanySettingCategoryCodeRequired => new("COMPANY_SETTING_007", "Şirket ayar kategorisi kodu zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException CompanySettingKeyRequired => new("COMPANY_SETTING_008", "Şirket ayarı anahtarı zorunludur.", (int)HttpStatusCode.BadRequest);
 
         // ── Extension ──
         public static AppException ExtensionDefinitionNotFound => new("EXTENSION_001", "Extension tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -207,6 +218,12 @@ namespace Domain.Exceptions
         public static AppException ExtensionCategoryNotFound => new("EXTENSION_015", "Extension kategorisi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ExtensionCategoryCodeAlreadyExists => new("EXTENSION_016", "Bu kategori kodu zaten mevcut.", (int)HttpStatusCode.Conflict);
         public static AppException ExtensionCategoryHasExtensions => new("EXTENSION_017", "Kategoriye bağlı extension tanımları olduğu için silinemez.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionSettingCategoryNotFound => new("EXTENSION_018", "Extension ayar kategorisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionSettingCategoryCodeAlreadyExists => new("EXTENSION_019", "Bu ayar kategorisi kodu zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionSettingCategoryHasDefinitions => new("EXTENSION_020", "Kategoriye bağlı ayar alanları olduğu için silinemez.", (int)HttpStatusCode.Conflict);
+        public static AppException BackgroundJobExtensionSettingNotFound => new("EXTENSION_021", "İş parametresi ile extension ayarı arasındaki bağ bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException BackgroundJobExtensionSettingAlreadyExists => new("EXTENSION_022", "Bu extension ayarı bu iş parametresine zaten bağlı.", (int)HttpStatusCode.Conflict);
+        public static AppException BackgroundJobExtensionSettingDuplicateExtension => new("EXTENSION_023", "İş parametresi aynı extension'da yalnızca bir ayara bağlanabilir.", (int)HttpStatusCode.Conflict);
 
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -311,6 +328,10 @@ namespace Domain.Exceptions
         public static AppException IkasNegativeValueNotAllowed => new("IKAS_004", "Stok ve fiyat değerleri negatif olamaz.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasStockFilterRequired => new("IKAS_005", "Stok sorgusu için barkod/ürün kodu veya kritik stok eşiği (maxStockCount) zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasInvalidDateRange => new("IKAS_006", "startDate, endDate değerinden büyük olamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasProductCodesRequired => new("IKAS_007", "En az bir ürün kodu veya barkod gönderilmelidir.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasTooManyProductCodes(int maxCount) => new("IKAS_008", $"Tek istekte en fazla {maxCount} ürün kodu veya barkod sorgulanabilir.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasProductDateRangeRequired => new("IKAS_009", "Tarih bazlı ürün sorgusu için startDate veya endDate zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasProductDateScanLimitExceeded(int maxCount) => new("IKAS_010", $"Tarih aralığı taranırken {maxCount} ürün sınırına ulaşıldı; aralığı daraltın.", (int)HttpStatusCode.BadRequest);
 
         // ── Shopify ──
         /// <summary>
@@ -318,6 +339,26 @@ namespace Domain.Exceptions
         /// </summary>
         public static AppException ShopifyInvalidRequest(string detail) =>
             new("SHOPIFY_001", detail, (int)HttpStatusCode.BadRequest);
+
+        // ── Arka plan işleri ──
+        public static AppException BackgroundJobNotFound(string code) => new("BGJOB_001", $"'{code}' arka plan işi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException BackgroundJobSettingNotFound(string code, string settingKey) => new("BGJOB_002", $"'{code}' işinde '{settingKey}' parametre tanımı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException BackgroundJobDisabled(string code) => new("BGJOB_003", $"'{code}' arka plan işi kapalı; önce açılmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException BackgroundJobInvalidRequest(string detail) => new("BGJOB_004", $"Arka plan işi isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException BackgroundJobSettingValueInvalid(string settingKey, string detail) => new("BGJOB_005", $"'{settingKey}' parametresinin değeri geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException BackgroundJobSettingAlreadyExists(string code, string settingKey) => new("BGJOB_006", $"'{code}' işinde '{settingKey}' parametre tanımı zaten var.", (int)HttpStatusCode.Conflict);
+
+        // ── Pazaryeri soruları ──
+        public static AppException MarketplaceQuestionNotFound => new("MPQUESTION_001", "Pazaryeri sorusu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException MarketplaceQuestionSyncStateNotFound => new("MPQUESTION_002", "Pazaryeri soru senkron durumu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException MarketplaceQuestionProviderNotSupported(string provider) => new("MPQUESTION_003", $"'{provider}' için soru senkronu desteklenmiyor.", (int)HttpStatusCode.BadRequest);
+        public static AppException MarketplaceQuestionExtensionNotEnabled(string provider) => new("MPQUESTION_004", $"'{provider}' extension'ı şirket için aktif değil veya tanımlı değil.", (int)HttpStatusCode.BadRequest);
+        public static AppException MarketplaceQuestionInvalidRequest(string detail) => new("MPQUESTION_005", $"Pazaryeri soru isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
+
+        // ── Ham GraphQL (İkas, Shopify) ──
+        public static AppException ExtensionGraphQlQueryRequired => new("GRAPHQL_001", "GraphQL sorgusu (query) zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionGraphQlMutationNotAllowed => new("GRAPHQL_002", "Sorgu mağaza verisini değiştiren bir mutation/subscription içeriyor; çalıştırmak için AllowMutation=true gönderin.", (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionGraphQlFailed(string provider, string detail) => new("GRAPHQL_003", $"{provider} GraphQL isteği başarısız: {detail}", (int)HttpStatusCode.BadGateway);
 
         // ── Hepsiburada ──
         public static AppException HepsiburadaStockFilterRequired => new("HEPSIBURADA_001", "barcode veya productCode alanlarından en az biri zorunludur.", (int)HttpStatusCode.BadRequest);
@@ -335,6 +376,45 @@ namespace Domain.Exceptions
         /// </summary>
         public static AppException HepsiburadaApiError(string? detail = null) =>
             new("HEPSIBURADA_API", detail ?? "Hepsiburada API hatası.", (int)HttpStatusCode.BadGateway);
+
+        // ── Beymen ──
+        /// <summary>
+        /// Beymen isteklerinde parametre doğrulama hataları için factory method.
+        /// </summary>
+        public static AppException BeymenInvalidRequest(string detail) =>
+            new("BEYMEN_001", detail, (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Beymen API'den dönen dinamik hata mesajları için factory method.
+        /// </summary>
+        public static AppException BeymenApiError(string? detail = null) =>
+            new("BEYMEN_API", detail ?? "Beymen API hatası.", (int)HttpStatusCode.BadGateway);
+
+        // ── Çiçeksepeti ──
+        /// <summary>
+        /// Çiçeksepeti isteklerinde parametre doğrulama hataları için factory method.
+        /// </summary>
+        public static AppException CicekSepetiInvalidRequest(string detail) =>
+            new("CICEKSEPETI_001", detail, (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Çiçeksepeti API'den dönen dinamik hata mesajları için factory method.
+        /// </summary>
+        public static AppException CicekSepetiApiError(string? detail = null) =>
+            new("CICEKSEPETI_API", detail ?? "Çiçeksepeti API hatası.", (int)HttpStatusCode.BadGateway);
+
+        // ── n11 ──
+        /// <summary>
+        /// n11 isteklerinde parametre doğrulama hataları için factory method.
+        /// </summary>
+        public static AppException N11InvalidRequest(string detail) =>
+            new("N11_001", detail, (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// n11 REST/SOAP servislerinden dönen hata mesajları için factory method.
+        /// </summary>
+        public static AppException N11ApiError(string? detail = null) =>
+            new("N11_API", detail ?? "n11 API hatası.", (int)HttpStatusCode.BadGateway);
 
         // ── Marketplace Customer (siparişlerden türetilen müşteri araması) ──
         public static AppException MarketplaceCustomerFilterRequired => new("MARKETPLACE_001", "Müşteri araması için customerId, email, name veya phone alanlarından en az biri zorunludur.", (int)HttpStatusCode.BadRequest);

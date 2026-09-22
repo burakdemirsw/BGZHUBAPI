@@ -64,7 +64,7 @@ TR = {
     'WmsItemBarcode': 'Ürün barkodu', 'WmsItemBarcodeType': 'Barkod tipi',
     'WmsItemBasePrice': 'Ürün fiyatı', 'WmsItemBasePriceDesc': 'Fiyat listesi',
     'WmsItemBasePriceDescription': 'Fiyat listesi açıklaması',
-    'WmsItemDescription': 'Ürün açıklaması', 'WmsItemDim1': 'Beden', 'WmsItemDim1Desc': 'Beden açıklaması',
+    'WmsItemDescription': 'Ürün açıklaması', 'WmsItemImage': 'Ürün görseli','WmsItemDim1': 'Beden', 'WmsItemDim1Desc': 'Beden açıklaması',
     'WmsItemNote': 'Ürün notu', 'WmsItemTestType': 'Ürün test tipi', 'WmsItemTestTypeDesc': 'Ürün test tipi açıklaması',
     'WmsItemType': 'Ürün tipi', 'WmsItemVariant': 'Ürün varyantı',
     'WmsLabel': 'Etiket', 'WmsLabelLine': 'Etiket satırı',
