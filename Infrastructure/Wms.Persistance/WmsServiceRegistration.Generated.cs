@@ -15,10 +15,14 @@ namespace Wms.Persistance
         /// <summary>Üretilmiş repository + service çiftlerini kaydeder.</summary>
         private static void AddWmsGeneratedServices(IServiceCollection services)
         {
+            services.AddScoped<IAfterReturnActionRepository, AfterReturnActionRepository>();
+            services.AddScoped<IAfterReturnActionService, AfterReturnActionService>();
             services.AddScoped<IBatchRepository, BatchRepository>();
             services.AddScoped<IBatchService, BatchService>();
             services.AddScoped<IBatchDescRepository, BatchDescRepository>();
             services.AddScoped<IBatchDescService, BatchDescService>();
+            services.AddScoped<IBeforeClaimInstructionRepository, BeforeClaimInstructionRepository>();
+            services.AddScoped<IBeforeClaimInstructionService, BeforeClaimInstructionService>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<ICityService, CityService>();
             services.AddScoped<ICityDescRepository, CityDescRepository>();
@@ -171,6 +175,10 @@ namespace Wms.Persistance
             services.AddScoped<IOrderStatusDescService, OrderStatusDescService>();
             services.AddScoped<IOrderStatusMappingRepository, OrderStatusMappingRepository>();
             services.AddScoped<IOrderStatusMappingService, OrderStatusMappingService>();
+            services.AddScoped<IOrderTrackingSettingRepository, OrderTrackingSettingRepository>();
+            services.AddScoped<IOrderTrackingSettingService, OrderTrackingSettingService>();
+            services.AddScoped<IOrderTrackingSettingDefinitionRepository, OrderTrackingSettingDefinitionRepository>();
+            services.AddScoped<IOrderTrackingSettingDefinitionService, OrderTrackingSettingDefinitionService>();
             services.AddScoped<IOrderTypeRepository, OrderTypeRepository>();
             services.AddScoped<IOrderTypeService, OrderTypeService>();
             services.AddScoped<IOrderTypeDescRepository, OrderTypeDescRepository>();
@@ -201,6 +209,14 @@ namespace Wms.Persistance
             services.AddScoped<IProcessService, ProcessService>();
             services.AddScoped<IProcessDescRepository, ProcessDescRepository>();
             services.AddScoped<IProcessDescService, ProcessDescService>();
+            services.AddScoped<IReturnCargoCompanyRepository, ReturnCargoCompanyRepository>();
+            services.AddScoped<IReturnCargoCompanyService, ReturnCargoCompanyService>();
+            services.AddScoped<IReturnClaimRepository, ReturnClaimRepository>();
+            services.AddScoped<IReturnClaimService, ReturnClaimService>();
+            services.AddScoped<IReturnClaimLineRepository, ReturnClaimLineRepository>();
+            services.AddScoped<IReturnClaimLineService, ReturnClaimLineService>();
+            services.AddScoped<IReturnReasonRepository, ReturnReasonRepository>();
+            services.AddScoped<IReturnReasonService, ReturnReasonService>();
             services.AddScoped<ISettingCategoryRepository, SettingCategoryRepository>();
             services.AddScoped<ISettingCategoryService, SettingCategoryService>();
             services.AddScoped<ISettingCategoryDescRepository, SettingCategoryDescRepository>();

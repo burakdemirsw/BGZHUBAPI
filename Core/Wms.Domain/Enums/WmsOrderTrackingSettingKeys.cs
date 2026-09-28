@@ -1,0 +1,21 @@
+namespace Wms.Domain.Enums
+{
+    /// <summary>
+    /// Runtime'ın okuduğu dbo.WmsOrderTrackingSettingDefinitions.SettingKey değerleri. Tanımın kendisi
+    /// (tip, giriş biçimi, varsayılan) veritabanındadır; panelden eklenen diğer anahtarlar koda dokunmadan okunur.
+    /// </summary>
+    public static class WmsOrderTrackingSettingKeys
+    {
+        /// <summary>Doğrulama ekranındaki marka adı; boşsa şirketin adı kullanılır.</summary>
+        public const string BrandName = "brand_name";
+
+        /// <summary>Doğrulama ekranındaki logonun adresi.</summary>
+        public const string LogoUrl = "logo_url";
+
+        /// <summary>Doğrulama SMS'ini gönderecek extension kodu (netgsm, telsam).</summary>
+        public const string SmsExtensionCode = "sms_extension_code";
+
+        /// <summary>İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı.</summary>
+        public const string ReturnShippingDayLimit = "return_shipping_day_limit";
+    }
+}

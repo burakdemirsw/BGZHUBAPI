@@ -29,6 +29,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.UnitPrice).HasColumnType("decimal(18,4)");
             builder.Property(e => e.ReasonCode).HasMaxLength(100);
             builder.Property(e => e.ReasonDescription).HasMaxLength(500);
+            builder.Property(e => e.ReturnReasonCode).HasMaxLength(10);
             builder.Property(e => e.CustomerNote).HasMaxLength(2000);
             builder.Property(e => e.StatusCode).IsRequired();
             builder.Property(e => e.InspectionNote).HasMaxLength(1000);

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Common.Models;
+using Extension.Application.DTOs.Cargo;
 using Extension.Application.DTOs.InvoiceIntegrator;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.DTOs.Nebim;
@@ -2391,6 +2392,160 @@ public class ExtensionController : ControllerBase
 
         var result = await _hepsijetCargoService.GetTrackingAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<HepsijetTrackingData>.Success(result));
+    }
+
+    // ── Kargo oluşturma (tüm firmalar aynı CreateCargoRequest'i alır; denemeler CargoLogs'a yazılır) ──
+
+    /// <summary>
+    /// MNG Kargo'da gönderi oluşturur (createOrder).
+    /// </summary>
+    [HttpPost("mng/create-cargo")]
+    public async Task<ActionResult<ApiResponse<CreateCargoResponse>>> CreateMngCargoAsync(
+        [FromBody] ExtensionRequest<CreateCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CreateCargoResponse>.Fail(error, 400));
+
+        var result = await _mngCargoService.CreateCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CreateCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Aras Kargo'da gönderi oluşturur (SetOrder).
+    /// </summary>
+    [HttpPost("aras/create-cargo")]
+    public async Task<ActionResult<ApiResponse<CreateCargoResponse>>> CreateArasCargoAsync(
+        [FromBody] ExtensionRequest<CreateCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CreateCargoResponse>.Fail(error, 400));
+
+        var result = await _arasCargoService.CreateCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CreateCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Yurtiçi Kargo'da gönderi oluşturur (createShipment).
+    /// </summary>
+    [HttpPost("yurtici/create-cargo")]
+    public async Task<ActionResult<ApiResponse<CreateCargoResponse>>> CreateYurticiCargoAsync(
+        [FromBody] ExtensionRequest<CreateCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CreateCargoResponse>.Fail(error, 400));
+
+        var result = await _yurticiCargoService.CreateCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CreateCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Sürat Kargo'da gönderi ve barkod oluşturur (OrtakBarkodOlustur).
+    /// </summary>
+    [HttpPost("surat/create-cargo")]
+    public async Task<ActionResult<ApiResponse<CreateCargoResponse>>> CreateSuratCargoAsync(
+        [FromBody] ExtensionRequest<CreateCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CreateCargoResponse>.Fail(error, 400));
+
+        var result = await _suratCargoService.CreateCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CreateCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsijet'te gönderi oluşturur (sendDeliveryOrderEnhanced) ve ZPL barkodları döner.
+    /// </summary>
+    [HttpPost("hepsijet/create-cargo")]
+    public async Task<ActionResult<ApiResponse<CreateCargoResponse>>> CreateHepsijetCargoAsync(
+        [FromBody] ExtensionRequest<CreateCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CreateCargoResponse>.Fail(error, 400));
+
+        var result = await _hepsijetCargoService.CreateCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CreateCargoResponse>.Success(result));
+    }
+
+    // ── Kargo iptal / silme (tüm firmalar aynı CancelCargoRequest'i alır; denemeler CargoLogs'a yazılır) ──
+
+    /// <summary>
+    /// MNG Kargo gönderisini iptal eder (cancelshipment).
+    /// </summary>
+    [HttpPost("mng/cancel-cargo")]
+    public async Task<ActionResult<ApiResponse<CancelCargoResponse>>> CancelMngCargoAsync(
+        [FromBody] ExtensionRequest<CancelCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CancelCargoResponse>.Fail(error, 400));
+
+        var result = await _mngCargoService.CancelCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CancelCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Aras Kargo gönderisini iptal eder (CancelDispatch).
+    /// </summary>
+    [HttpPost("aras/cancel-cargo")]
+    public async Task<ActionResult<ApiResponse<CancelCargoResponse>>> CancelArasCargoAsync(
+        [FromBody] ExtensionRequest<CancelCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CancelCargoResponse>.Fail(error, 400));
+
+        var result = await _arasCargoService.CancelCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CancelCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Yurtiçi Kargo gönderisini iptal eder (cancelShipment).
+    /// </summary>
+    [HttpPost("yurtici/cancel-cargo")]
+    public async Task<ActionResult<ApiResponse<CancelCargoResponse>>> CancelYurticiCargoAsync(
+        [FromBody] ExtensionRequest<CancelCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CancelCargoResponse>.Fail(error, 400));
+
+        var result = await _yurticiCargoService.CancelCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CancelCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Sürat Kargo gönderisini siler (GonderiSil).
+    /// </summary>
+    [HttpPost("surat/cancel-cargo")]
+    public async Task<ActionResult<ApiResponse<CancelCargoResponse>>> CancelSuratCargoAsync(
+        [FromBody] ExtensionRequest<CancelCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CancelCargoResponse>.Fail(error, 400));
+
+        var result = await _suratCargoService.CancelCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CancelCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// Hepsijet gönderisini siler (deleteDeliveryOrder).
+    /// </summary>
+    [HttpPost("hepsijet/cancel-cargo")]
+    public async Task<ActionResult<ApiResponse<CancelCargoResponse>>> CancelHepsijetCargoAsync(
+        [FromBody] ExtensionRequest<CancelCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CancelCargoResponse>.Fail(error, 400));
+
+        var result = await _hepsijetCargoService.CancelCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CancelCargoResponse>.Success(result));
     }
 
     // ══════════════════════════════════════════════════════════════

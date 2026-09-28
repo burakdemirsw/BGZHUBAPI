@@ -416,6 +416,50 @@ namespace Domain.Exceptions
         public static AppException N11ApiError(string? detail = null) =>
             new("N11_API", detail ?? "n11 API hatası.", (int)HttpStatusCode.BadGateway);
 
+        // ── Kargo (MNG, Aras, Yurtiçi, Sürat, Hepsijet) ──
+        /// <summary>
+        /// Kargo oluşturma isteğindeki eksik/hatalı alanlar için factory method.
+        /// </summary>
+        public static AppException CargoInvalidRequest(string detail) =>
+            new("CARGO_001", detail, (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Kargo firmasının gönderiyi reddetmesi veya servise ulaşılamaması için factory method.
+        /// </summary>
+        public static AppException CargoCreateFailed(string providerName, string? detail = null) =>
+            new("CARGO_API", $"{providerName} kargo oluşturulamadı: {detail ?? "bilinmeyen hata"}", (int)HttpStatusCode.BadGateway);
+
+        /// <summary>
+        /// Kargo firmasının iptali reddetmesi veya servise ulaşılamaması için factory method.
+        /// </summary>
+        public static AppException CargoCancelFailed(string providerName, string? detail = null) =>
+            new("CARGO_API", $"{providerName} kargo iptal edilemedi: {detail ?? "bilinmeyen hata"}", (int)HttpStatusCode.BadGateway);
+
+        // ── Sipariş takip (müşteriye açık ekran) ──
+        public static AppException OrderTrackingExtensionNotFound => new("ORDERTRACK_001", "Sipariş takibi için extension bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException OrderTrackingProviderNotSupported(string provider) => new("ORDERTRACK_002", $"'{provider}' için sipariş takibi desteklenmiyor.", (int)HttpStatusCode.BadRequest);
+        public static AppException OrderTrackingExtensionNotEnabled(string provider) => new("ORDERTRACK_003", $"'{provider}' extension'ı şirket için aktif değil.", (int)HttpStatusCode.BadRequest);
+        public static AppException OrderTrackingOrderNotFound => new("ORDERTRACK_004", "Sipariş bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException OrderTrackingOrderNumberRequired => new("ORDERTRACK_005", "Sipariş numarası zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException OrderTrackingPhoneNotFound => new("ORDERTRACK_006", "Siparişte doğrulama kodu gönderilecek telefon numarası yok.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Doğrulama kodu SMS'i gönderilemediğinde; kod üretilmiş ama aktif edilmemiştir.
+        /// </summary>
+        public static AppException OrderTrackingSmsFailed(string? detail = null) =>
+            new("ORDERTRACK_007", $"Doğrulama kodu gönderilemedi: {detail ?? "bilinmeyen hata"}", (int)HttpStatusCode.BadGateway);
+
+        // ── Müşteri doğrulama kodu (SMS) ──
+        public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException VerificationCodeInvalid => new("VERIFICATION_002", "Doğrulama kodu geçersiz veya artık kullanılamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException VerificationCodeReferenceRequired => new("VERIFICATION_003", "Doğrulama kodu için belge numarası (ReferenceNumber) zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException VerificationCodeExpired => new("VERIFICATION_005", "Doğrulama kodunun süresi doldu, yeni kod isteyin.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Benzersiz 6 haneli kod üretilemediğinde (aynı şirket + sağlayıcıda tüm denemeler çakıştı).
+        /// </summary>
+        public static AppException VerificationCodeGenerationFailed => new("VERIFICATION_004", "Benzersiz doğrulama kodu üretilemedi, lütfen tekrar deneyin.", (int)HttpStatusCode.InternalServerError);
+
         // ── Marketplace Customer (siparişlerden türetilen müşteri araması) ──
         public static AppException MarketplaceCustomerFilterRequired => new("MARKETPLACE_001", "Müşteri araması için customerId, email, name veya phone alanlarından en az biri zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException MarketplaceCustomerInvalidDateRange => new("MARKETPLACE_002", "startDate, endDate değerinden büyük olamaz.", (int)HttpStatusCode.BadRequest);

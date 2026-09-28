@@ -51,6 +51,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     (x.StockCode != null && x.StockCode.ToLower().Contains(searchTerm)) ||
                     (x.ReasonCode != null && x.ReasonCode.ToLower().Contains(searchTerm)) ||
                     (x.ReasonDescription != null && x.ReasonDescription.ToLower().Contains(searchTerm)) ||
+                    (x.ReturnReasonCode != null && x.ReturnReasonCode.ToLower().Contains(searchTerm)) ||
                     (x.CustomerNote != null && x.CustomerNote.ToLower().Contains(searchTerm)) ||
                     (x.InspectionNote != null && x.InspectionNote.ToLower().Contains(searchTerm)) ||
                     (x.PutAwayOfficeCode != null && x.PutAwayOfficeCode.ToLower().Contains(searchTerm)) ||
@@ -77,6 +78,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "unitprice" => request.SortDescending ? query.OrderByDescending(x => x.UnitPrice) : query.OrderBy(x => x.UnitPrice),
                 "reasoncode" => request.SortDescending ? query.OrderByDescending(x => x.ReasonCode) : query.OrderBy(x => x.ReasonCode),
                 "reasondescription" => request.SortDescending ? query.OrderByDescending(x => x.ReasonDescription) : query.OrderBy(x => x.ReasonDescription),
+                "returnreasoncode" => request.SortDescending ? query.OrderByDescending(x => x.ReturnReasonCode) : query.OrderBy(x => x.ReturnReasonCode),
                 "customernote" => request.SortDescending ? query.OrderByDescending(x => x.CustomerNote) : query.OrderBy(x => x.CustomerNote),
                 "statuscode" => request.SortDescending ? query.OrderByDescending(x => x.StatusCode) : query.OrderBy(x => x.StatusCode),
                 "inspectionresult" => request.SortDescending ? query.OrderByDescending(x => x.InspectionResult) : query.OrderBy(x => x.InspectionResult),
@@ -128,6 +130,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 UnitPrice = request.UnitPrice,
                 ReasonCode = request.ReasonCode,
                 ReasonDescription = request.ReasonDescription,
+                ReturnReasonCode = request.ReturnReasonCode,
                 CustomerNote = request.CustomerNote,
                 StatusCode = request.StatusCode,
                 InspectionResult = request.InspectionResult,
@@ -167,6 +170,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.UnitPrice = request.UnitPrice;
             entity.ReasonCode = request.ReasonCode;
             entity.ReasonDescription = request.ReasonDescription;
+            entity.ReturnReasonCode = request.ReturnReasonCode;
             entity.CustomerNote = request.CustomerNote;
             entity.StatusCode = request.StatusCode;
             entity.InspectionResult = request.InspectionResult;
@@ -209,6 +213,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.UnitPrice,
                 entity.ReasonCode,
                 entity.ReasonDescription,
+                entity.ReturnReasonCode,
                 entity.CustomerNote,
                 entity.StatusCode,
                 entity.InspectionResult,

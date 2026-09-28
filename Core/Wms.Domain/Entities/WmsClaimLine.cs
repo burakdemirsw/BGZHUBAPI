@@ -25,6 +25,7 @@ namespace Wms.Domain.Entities
         public decimal? UnitPrice { get; set; }
         public string? ReasonCode { get; set; }
         public string? ReasonDescription { get; set; }
+        public string? ReturnReasonCode { get; set; }
         public string? CustomerNote { get; set; }
         public byte StatusCode { get; set; }
         public byte? InspectionResult { get; set; }

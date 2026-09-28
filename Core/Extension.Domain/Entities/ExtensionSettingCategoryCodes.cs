@@ -1,6 +1,6 @@
 namespace Extension.Domain.Entities
 {
-    /// <summary>dbo.ExtensionSettingCategories.Code değerleri (seed: Migrations/Extension/AddExtensionSettingCategories.sql).</summary>
+    /// <summary>dbo.ExtensionSettingCategories.Code değerleri (seed: Migrations/Extension/2026-09-22/AddExtensionSettingCategories.sql).</summary>
     public static class ExtensionSettingCategoryCodes
     {
         /// <summary>Bağlantı bilgileri (api_key, seller_id ...).</summary>

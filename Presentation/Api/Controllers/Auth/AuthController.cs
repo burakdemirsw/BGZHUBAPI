@@ -95,7 +95,7 @@ public record RegisterRequest(
     string LastName,
     string Email,
     string Password,
-    string Gender,
+    string? Gender  = "Company",
     Guid? CompanyId = null,
     string? ApplicationCode = null);
 

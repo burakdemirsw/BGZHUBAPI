@@ -17,6 +17,10 @@ CONFIG_DIR = os.path.join(ROOT, 'Infrastructure', 'Wms.Persistance', 'Context', 
 
 AUDIT = {'CreatedUserId', 'CreatedDate', 'LastUpdatedUserId', 'UpdatedDate'}
 
+# Musterinin actigi belgeler: oturum kullanicisi yoktur, tabloda audit kullanici kolonu bulunmaz.
+# WmsBaseEntity'den gelen kullanici alanlari bu tablolarda EF tarafindan yok sayilir.
+NO_AUDIT_USER = {'WmsReturnClaim', 'WmsReturnClaimLine'}
+
 IRREGULAR = {
     'WmsShelves': 'WmsShelf',
     # Tanim tablosu WmsItemAttribute ile cakismasin diye: bu tablo urun-oznitelik bagidir.
@@ -174,6 +178,9 @@ namespace Wms.Domain.Entities
 
     cfg = ['            builder.ToTable("%s", "dbo");' % t['table'],
            '            builder.HasKey(e => e.Id);']
+    if t['cls'] in NO_AUDIT_USER:
+        cfg.append('            builder.Ignore(e => e.CreatedUserId);')
+        cfg.append('            builder.Ignore(e => e.LastUpdatedUserId);')
     if t['pk'] != 'Id':
         cfg.append('            builder.Property(e => e.Id).HasColumnName("%s");' % t['pk'])
 

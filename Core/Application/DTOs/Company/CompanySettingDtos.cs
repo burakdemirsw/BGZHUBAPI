@@ -136,6 +136,9 @@ public sealed record CompanySettingValues(IReadOnlyDictionary<string, string> Va
 {
     public string? GetString(string key) => Values.TryGetValue(key, out var value) ? value : null;
 
+    public int GetInt(string key, int fallback) =>
+        int.TryParse(GetString(key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : fallback;
+
     public bool GetBool(string key, bool fallback = false) =>
         bool.TryParse(GetString(key), out var value) ? value : fallback;
 

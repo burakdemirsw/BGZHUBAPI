@@ -1,10 +1,14 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Security;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Exceptions;
+using Extension.Application.DTOs.Cargo;
 using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Repositories;
 using ArasCargoSoap;
@@ -13,20 +17,24 @@ using Microsoft.Extensions.Logging;
 
 namespace Extension.Persistance.Concretes.Services.Cargo;
 /// <summary>
-/// Aras Kargo için GET odaklı okuma operasyonları.
+/// Aras Kargo gönderi oluşturma ve takip operasyonları.
 /// </summary>
 public class ArasCargoService : BaseCargoService, IArasCargoService
 {
     private const string ProviderCode = "arascargo";
+    private const string ProviderName = "Aras";
     private const string ToolName = "aras_get_tracking";
+    private const string CreateToolName = "aras_create_cargo";
+    private const string CancelToolName = "aras_cancel_cargo";
     private readonly ILogger<ArasCargoService> _logger;
 
     public ArasCargoService(
         IMarketplaceCredentialProvider credentialProvider,
         IExtensionRequestLogRepository extensionRequestLogRepository,
         IExtensionRequestLogContextAccessor contextAccessor,
+        ICargoLogService cargoLogService,
         ILogger<ArasCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoLogService)
     {
         _logger = logger;
     }
@@ -88,6 +96,116 @@ public class ArasCargoService : BaseCargoService, IArasCargoService
                 errorMessage,
                 stopwatch.ElapsedMilliseconds);
         }
+    }
+
+    /// <summary>
+    /// Aras'ta gönderi oluşturur (SOAP SetOrder). IntegrationCode = ReferenceId; takip bu kodla yapılır.
+    /// </summary>
+    public Task<CreateCargoResponse> CreateCargoAsync(Guid companyId, CreateCargoRequest request, CancellationToken cancellationToken = default)
+        => RunCreateCargoAsync(companyId, ProviderCode, ProviderName, CreateToolName, request, async attempt =>
+        {
+            var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var userName = credentials.RequireAny("user_name", "username");
+            var password = credentials.Require("password");
+            var wsUrl = credentials.Get("ws_url");
+
+            var order = BuildOrder(request);
+            // Kimlik bilgisi log'a düşmesin diye gövde, kullanıcı/şifre eklenmeden serileştirilir.
+            attempt.RequestJson = JsonSerializer.Serialize(order);
+            order.UserName = userName;
+            order.Password = password;
+
+            var endpoint = ServiceSoapClient.EndpointConfiguration.ServiceSoap;
+            using var client = string.IsNullOrWhiteSpace(wsUrl)
+                ? new ServiceSoapClient(endpoint)
+                : new ServiceSoapClient(endpoint, wsUrl.Trim());
+
+            var response = await client.SetOrderAsync(new SetOrderRequest([order], userName, password)).WaitAsync(cancellationToken);
+            var result = response?.SetOrderResult?.FirstOrDefault();
+            attempt.ResponseJson = result is null ? null : JsonSerializer.Serialize(result);
+
+            if (result is null)
+                throw AppErrors.CargoCreateFailed(ProviderName, "Servis boş cevap döndü.");
+
+            // Aras'ta "0" başarılı, diğer kodlar ResultMessage ile açıklanan red nedenidir.
+            if (result.ResultCode != "0")
+                throw AppErrors.CargoCreateFailed(ProviderName, $"{result.ResultCode} - {result.ResultMessage}");
+
+            var referenceId = request.Order.ReferenceId.Trim();
+            return new CreateCargoResponse(ProviderCode, request.Order.OrderNumber.Trim(), referenceId, referenceId, null, [], attempt.ResponseJson);
+        });
+
+    /// <summary>
+    /// Aras gönderisini iptal eder (SOAP CancelDispatch, IntegrationCode = ReferenceId).
+    /// </summary>
+    public Task<CancelCargoResponse> CancelCargoAsync(Guid companyId, CancelCargoRequest request, CancellationToken cancellationToken = default)
+        => RunCancelCargoAsync(companyId, ProviderCode, ProviderName, CancelToolName, request, async attempt =>
+        {
+            var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var userName = credentials.RequireAny("user_name", "username");
+            var password = credentials.Require("password");
+            var wsUrl = credentials.Get("ws_url");
+
+            var integrationCode = request.ReferenceId.Trim();
+            attempt.RequestJson = JsonSerializer.Serialize(new { integrationCode });
+
+            var endpoint = ServiceSoapClient.EndpointConfiguration.ServiceSoap;
+            using var client = string.IsNullOrWhiteSpace(wsUrl)
+                ? new ServiceSoapClient(endpoint)
+                : new ServiceSoapClient(endpoint, wsUrl.Trim());
+
+            var response = await client.CancelDispatchAsync(new CancelDispatchRequest(userName, password, integrationCode)).WaitAsync(cancellationToken);
+            var result = response?.CancelDispatchResult;
+            attempt.ResponseJson = result is null ? null : JsonSerializer.Serialize(result);
+
+            if (result is null)
+                throw AppErrors.CargoCancelFailed(ProviderName, "Servis boş cevap döndü.");
+
+            // Kaynak projede "0" dışı kodlar da başarılı sayılıp yerel kayıt siliniyordu; burada red nedeni hata olarak döner.
+            if (result.ResultCode != "0")
+                throw AppErrors.CargoCancelFailed(ProviderName, $"{result.ResultCode} - {result.ResultMessage}");
+
+            return new CancelCargoResponse(ProviderCode, integrationCode, attempt.ResponseJson);
+        });
+
+    private static Order BuildOrder(CreateCargoRequest request)
+    {
+        var order = request.Order;
+        var recipient = request.Recipient;
+        var referenceId = order.ReferenceId.Trim();
+        var pieces = request.Pieces;
+
+        return new Order
+        {
+            TradingWaybillNumber = order.OrderNumber.Trim(),
+            IntegrationCode = referenceId,
+            ReceiverName = recipient.FullName,
+            ReceiverAddress = recipient.Address,
+            ReceiverPhone1 = recipient.MobilePhoneNumber,
+            ReceiverPhone2 = recipient.HomePhoneNumber,
+            ReceiverCityName = recipient.CityName,
+            ReceiverTownName = recipient.DistrictName,
+            Weight = pieces.Sum(p => p.Kg).ToString(CultureInfo.InvariantCulture),
+            VolumetricWeight = pieces.Sum(p => p.Desi).ToString(CultureInfo.InvariantCulture),
+            PayorTypeCode = order.PaymentType == 1 ? "1" : "2",
+            IsCod = order.IsCashOnDelivery ? "1" : "0",
+            CodAmount = order.IsCashOnDelivery ? order.CodAmount.ToString(CultureInfo.InvariantCulture) : "0",
+            // Aras: 0 nakit, 1 kredi kartı. Belirtilmezse kaynak projedeki gibi kredi kartı.
+            CodCollectionType = order.IsCashOnDelivery ? (order.IsCashPayment == true ? "0" : "1") : null,
+            Description = order.Description,
+            PieceCount = pieces.Count.ToString(CultureInfo.InvariantCulture),
+            PieceDetails = pieces.Select((piece, index) => new PieceDetail
+            {
+                Description = piece.Content ?? order.Content,
+                ProductNumber = piece.Content ?? order.Content,
+                // Çok parçalı gönderide her parça ReferenceId + "0" + sıra barkodu alır (kaynak projedeki kural).
+                BarcodeNumber = !string.IsNullOrWhiteSpace(piece.Barcode)
+                    ? piece.Barcode.Trim()
+                    : pieces.Count > 1 ? $"{referenceId}0{index}" : referenceId,
+                Weight = piece.Kg.ToString(CultureInfo.InvariantCulture),
+                VolumetricWeight = piece.Desi.ToString(CultureInfo.InvariantCulture)
+            }).ToArray()
+        };
     }
 
     private static async Task<ArasTrackingResponse> QueryByTrackingNumberAsync(

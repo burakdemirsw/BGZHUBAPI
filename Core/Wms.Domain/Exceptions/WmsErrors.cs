@@ -20,6 +20,13 @@ namespace Wms.Domain.Exceptions
         public static AppException WarehouseCodeAlreadyExists => new("WMS_WAREHOUSE_002", "Bu depo kodu şirket içinde zaten kullanılıyor.", (int)HttpStatusCode.Conflict);
         public static AppException WarehouseHasStock => new("WMS_WAREHOUSE_003", "Depoda stok hareketi bulunduğu için silinemez.", (int)HttpStatusCode.Conflict);
 
+        // ── İade talebi (müşteriye açık ekran) ──
+        public static AppException ReturnClaimItemsRequired => new("WMS_RETURNCLAIM_001", "İade edilecek en az bir ürün seçilmelidir.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimAlreadyExists => new("WMS_RETURNCLAIM_002", "Bu sipariş için zaten açık bir iade talebi var.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimNotAllowed => new("WMS_RETURNCLAIM_003", "Siparişin durumu iade talebine uygun değil.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimInvalidQuantity => new("WMS_RETURNCLAIM_004", "İade adedi sıfırdan büyük olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimCargoCompanyNotFound => new("WMS_RETURNCLAIM_005", "Seçilen kargo şirketi iade gönderimi için tanımlı değil.", (int)HttpStatusCode.BadRequest);
+
         // ── Sipariş aktarımı (pazaryeri / website → WMS) ──
         public static AppException OrderImportInvalidRequest(string detail) => new("WMS_ORDERIMPORT_001", $"Sipariş aktarım isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
         public static AppException OrderImportProviderNotSupported(string provider) => new("WMS_ORDERIMPORT_002", $"'{provider}' sağlayıcısı için sipariş aktarımı desteklenmiyor.", (int)HttpStatusCode.BadRequest);

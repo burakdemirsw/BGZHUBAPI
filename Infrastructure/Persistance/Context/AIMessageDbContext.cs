@@ -111,6 +111,11 @@ namespace Persistance.Context
 
         // Extension Request Logs
         public DbSet<ExtensionRequestLog> ExtensionRequestLogs { get; set; }
+        public DbSet<CargoLog> CargoLogs { get; set; }
+        public DbSet<CargoLogOperation> CargoLogOperations { get; set; }
+
+        // Müşteri doğrulama kodları (SMS)
+        public DbSet<VerificationCode> VerificationCodes { get; set; }
 
         // Background Jobs (zamanlanmış işlerin SQL'den yönetimi)
         public DbSet<BackgroundJob> BackgroundJobs { get; set; }
@@ -2032,6 +2037,96 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.IsSuccess)
                     .HasDatabaseName("idx_ExtensionRequestLogs_IsSuccess");
+            });
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // CARGO LOG CONFIGURATION (kargo oluşturma denemeleri)
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<CargoLogOperation>(entity =>
+            {
+                entity.ToTable("CargoLogOperations");
+                entity.HasKey(e => e.Code);
+                entity.Property(e => e.Code).HasMaxLength(20);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            });
+
+            modelBuilder.Entity<CargoLog>(entity =>
+            {
+                entity.ToTable("CargoLogs");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.OperationCode).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.OrderNumber).HasMaxLength(100);
+                entity.Property(e => e.ReferenceId).HasMaxLength(100);
+                entity.Property(e => e.TrackingNumber).HasMaxLength(100);
+                entity.Property(e => e.ErrorCode).HasMaxLength(100);
+                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Operation)
+                    .WithMany()
+                    .HasForeignKey(e => e.OperationCode)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyId, e.OrderNumber })
+                    .HasDatabaseName("idx_CargoLogs_Company_OrderNumber");
+
+                entity.HasIndex(e => new { e.CompanyId, e.ReferenceId })
+                    .HasDatabaseName("idx_CargoLogs_Company_ReferenceId");
+
+                entity.HasIndex(e => new { e.ExtensionId, e.IsSuccess, e.CreatedDate })
+                    .HasDatabaseName("idx_CargoLogs_Extension_IsSuccess_CreatedDate");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // CUSTOMER VERIFICATION CODE CONFIGURATION (SMS doğrulama kodları)
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<VerificationCode>(entity =>
+            {
+                entity.ToTable("VerificationCodes");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ReferenceNumber).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Key).IsRequired().HasMaxLength(6).IsFixedLength();
+                entity.Property(e => e.ExtensionCode).IsRequired().HasMaxLength(50);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Kod alanı da aynı tanıma FK verir; metin serbest yazılamaz.
+                entity.HasOne<ExtensionDefinition>()
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionCode)
+                    .HasPrincipalKey(e => e.Code)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Doğrulama sorgusu: belgenin geçerli kodları.
+                entity.HasIndex(e => new { e.CompanyId, e.ExtensionId, e.ReferenceNumber, e.IsActive })
+                    .HasDatabaseName("idx_VerificationCodes_Lookup");
+
+                entity.HasIndex(e => new { e.CompanyId, e.ExtensionId, e.Key, e.IsActive })
+                    .HasDatabaseName("idx_VerificationCodes_Key");
+
+                entity.HasIndex(e => e.ExpireDate)
+                    .HasDatabaseName("idx_VerificationCodes_ExpireDate");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

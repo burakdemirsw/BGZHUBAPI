@@ -11,6 +11,9 @@ namespace Domain.Entities
         public const string WorkHoursEnabled = "work_hours_enabled";
         public const string WorkHoursStart = "work_hours_start";
         public const string WorkHoursEnd = "work_hours_end";
+
+        /// <summary>Müşteri doğrulama kodunun (SMS) geçerlilik süresi, saniye. Varsayılan 120.</summary>
+        public const string VerificationCodeLifetimeSeconds = "verification_code_lifetime_seconds";
     }
 
     /// <summary>dbo.CompanySettingDefinitions.DataType değerleri.</summary>

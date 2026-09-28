@@ -1,0 +1,59 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Extension.Application.DTOs.OrderTracking;
+
+namespace Extension.Application.Services
+{
+    /// <summary>
+    /// Müşteriye açık sipariş takip ekranının veri kaynağı: sipariş numarasıyla siparişin
+    /// durumunu ve kargo bilgisini sağlayıcıdan okur. Şu an yalnızca Ticimax desteklenir.
+    /// </summary>
+    public interface IOrderTrackingService
+    {
+        /// <summary>
+        /// Sipariş sorgulama: siparişin özetini (durum, kargo firması, takip numarası) döner.
+        /// Sağlayıcı desteklenmiyorsa veya sipariş yoksa <c>AppErrors.OrderTracking*</c> fırlatılır.
+        /// </summary>
+        Task<OrderTrackingSummaryResponse> GetOrderAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sipariş numarası için doğrulama kodu üretir (sipariş sağlayıcıda yoksa kod üretilmez).
+        /// Kod müşteriye SMS ile gider; yanıtta kodun kendisi dönmez.
+        /// </summary>
+        /// <param name="smsProviderCode">
+        /// Doğrulama SMS'ini gönderecek sağlayıcı kodu (WmsOrderTrackingSettings'ten gelir).
+        /// Boşsa şirketin aktif SMS extension'ı kullanılır.
+        /// </param>
+        Task<OrderTrackingVerificationResponse> SendVerificationCodeAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            string? smsProviderCode = null,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sipariş detayı: siparişin tüm bilgilerini (tutarlar, adres, ürün satırları) döner.
+        /// </summary>
+        Task<OrderTrackingDetailResponse> GetOrderDetailAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Müşterinin girdiği kodu doğrular ve doğruysa siparişin tüm bilgilerini döner.
+        /// Kod yanlış veya süresi dolmuşsa <c>AppErrors.VerificationCode*</c> fırlatılır.
+        /// </summary>
+        Task<OrderTrackingDetailResponse> VerifyAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            string key,
+            CancellationToken cancellationToken = default);
+    }
+}

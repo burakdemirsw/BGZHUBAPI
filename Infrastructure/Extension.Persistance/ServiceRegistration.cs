@@ -3,12 +3,16 @@ using Extension.Application.Services;
 using Extension.Application.Services.InvoiceIntegrator;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
+using Extension.Application.Services.Sms;
 using Extension.Application.DTOs.MarketplaceQuestions;
 using Extension.Application.Services.MarketplaceQuestions;
 using Application.Services.BackgroundJobs;
 using Extension.Persistance.Concretes.Repositories;
 using Extension.Persistance.Concretes.Services;
 using Extension.Persistance.Concretes.Services.Cargo;
+using Extension.Persistance.Concretes.Services.OrderTracking;
+using Extension.Persistance.Concretes.Services.Sms;
+using Extension.Persistance.Concretes.Services.Verification;
 using Extension.Persistance.Concretes.Services.Erp.Nebim;
 using Extension.Persistance.Concretes.Services.InvoiceIntegrator;
 using Extension.Persistance.Concretes.Services.Marketplace;
@@ -74,11 +78,25 @@ namespace Extension.Persistance
             services.AddScoped<IIdefixService, IdefixService>();
 
             // Kargo sağlayıcıları
+            services.AddScoped<ICargoLogRepository, CargoLogRepository>();
+            services.AddScoped<ICargoLogService, CargoLogService>();
             services.AddScoped<IMngCargoService, MngCargoService>();
             services.AddScoped<IHepsijetCargoService, HepsijetCargoService>();
             services.AddScoped<IYurticiCargoService, YurticiCargoService>();
             services.AddScoped<IArasCargoService, ArasCargoService>();
             services.AddScoped<ISuratCargoService, SuratCargoService>();
+
+            // Müşteri doğrulama kodları (SMS): kayıt açılır, gönderim NetGsm tarafındadır.
+            services.AddScoped<IVerificationCodeRepository, VerificationCodeRepository>();
+            services.AddScoped<IVerificationCodeService, VerificationCodeService>();
+
+            // SMS gönderimi: sağlayıcı şirketin 'sms' kategorisindeki extension'ından seçilir.
+            services.AddScoped<INetGsmService, NetGsmService>();
+            services.AddScoped<ITelsamService, TelsamService>();
+            services.AddScoped<ISmsSenderService, SmsSenderService>();
+
+            // Müşteriye açık sipariş takip ekranı (şu an Ticimax).
+            services.AddScoped<IOrderTrackingService, OrderTrackingService>();
 
             // E-fatura entegratörü
             services.AddScoped<ITrendyolEFaturamService, TrendyolEFaturamService>();

@@ -10,6 +10,7 @@ using Wms.Persistance.Concretes.Repositories;
 using Wms.Persistance.Concretes.Services;
 using Wms.Persistance.Concretes.Services.OrderImport;
 using Wms.Persistance.Concretes.Services.Queries;
+using Wms.Persistance.Concretes.Services.Return;
 using Wms.Persistance.Concretes.Services.OrderImport.Adapters;
 using Wms.Persistance.Context;
 
@@ -60,6 +61,9 @@ namespace Wms.Persistance
             services.AddScoped<IWmsOrderQueryService, WmsOrderQueryService>();
             services.AddScoped<IWmsCustomerQueryService, WmsCustomerQueryService>();
             services.AddScoped<IWmsItemQueryService, WmsItemQueryService>();
+            services.AddScoped<IWmsReturnCatalogQueryService, WmsReturnCatalogQueryService>();
+            services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();
+            services.AddScoped<IWmsReturnClaimService, WmsReturnClaimService>();
 
             // Sipariş aktarımı: pazaryeri/website → WMS. Adaptörler yalnızca Extension.Application sözleşmelerini kullanır.
             services.Configure<WmsOrderSyncOptions>(configuration.GetSection(WmsOrderSyncOptions.SectionName));

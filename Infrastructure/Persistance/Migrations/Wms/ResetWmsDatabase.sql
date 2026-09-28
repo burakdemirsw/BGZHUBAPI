@@ -32,6 +32,8 @@ INSERT @SeedBaseNames VALUES
     (N'InnerProcess'), (N'InnerProcessDesc'),
     -- Durum kod tablolari ve eslemeleri.
     (N'OrderStatus'), (N'OrderStatusDesc'), (N'ClaimStatus'), (N'ClaimStatusDesc'), (N'ClaimStatusMappings'),
+    (N'ReturnReasons'),
+    (N'AfterReturnActions'),
     (N'OrderType'), (N'OrderTypeDesc'), (N'Process'), (N'ProcessDesc'),
     -- Kurulumda her sirkete acilan varsayilan ofis/depo ve vergi dairesi katalogu.
     (N'Offices'), (N'Warehouses'), (N'TaxOffice'), (N'TaxOfficeDesc'),
