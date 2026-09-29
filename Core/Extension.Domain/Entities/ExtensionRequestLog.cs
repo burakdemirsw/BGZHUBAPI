@@ -15,7 +15,7 @@ namespace Extension.Domain.Entities
         public Guid? UserId { get; set; }
         public Guid? ConversationId { get; set; }
 
-        /// <summary>Extension kodu (ikas, trendyol, shopify, mngcargo vb.).</summary>
+        /// <summary>Extension kodu (ikas, trendyol, shopify, dhlcargo vb.).</summary>
         public string ProviderCode { get; set; } = string.Empty;
 
         /// <summary>Çalıştırılan function tool adı (ör. ikas_get_orders).</summary>

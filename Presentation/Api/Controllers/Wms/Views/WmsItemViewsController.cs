@@ -1,4 +1,4 @@
-using Api.Common.Models;
+﻿using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Item;
@@ -13,11 +13,11 @@ namespace Api.Controllers.Wms.Views;
 [Route("api/wms/items")]
 public class WmsItemViewsController : WmsControllerBase
 {
-    private readonly IWmsItemQueryService _itemQueryService;
+    private readonly IWmsItemService _itemService;
 
-    public WmsItemViewsController(IWmsItemQueryService itemQueryService)
+    public WmsItemViewsController(IWmsItemService itemService)
     {
-        _itemQueryService = itemQueryService;
+        _itemService = itemService;
     }
 
     /// <summary>
@@ -27,7 +27,7 @@ public class WmsItemViewsController : WmsControllerBase
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<PagedResult<WmsItemListItem>>>> GetListAsync([FromBody] WmsItemListRequest request, CancellationToken cancellationToken)
     {
-        var data = await _itemQueryService.GetListAsync(request, cancellationToken);
+        var data = await _itemService.GetListAsync(request, cancellationToken);
         return Ok(ApiResponse<PagedResult<WmsItemListItem>>.Success(data, data.TotalCount));
     }
 
@@ -38,7 +38,7 @@ public class WmsItemViewsController : WmsControllerBase
     [HttpGet("{id:guid}/details")]
     public async Task<ActionResult<ApiResponse<WmsItemDetailResponse>>> GetDetailAsync(Guid id, CancellationToken cancellationToken)
     {
-        var data = await _itemQueryService.GetDetailAsync(id, cancellationToken);
+        var data = await _itemService.GetDetailAsync(id, cancellationToken);
         return Ok(ApiResponse<WmsItemDetailResponse>.Success(data));
     }
 }

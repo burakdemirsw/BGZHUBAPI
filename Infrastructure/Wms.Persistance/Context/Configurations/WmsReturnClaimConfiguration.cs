@@ -19,7 +19,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.ClaimNumber).HasMaxLength(30).IsRequired();
             builder.Property(e => e.OrderNumber).HasMaxLength(100).IsRequired();
-            builder.Property(e => e.CustomerCode).HasMaxLength(30);
             builder.Property(e => e.ExtensionCode).HasMaxLength(50).IsRequired();
             builder.Property(e => e.ExternalClaimId).HasMaxLength(100);
             builder.Property(e => e.SyncSource).IsRequired();
@@ -29,10 +28,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.AfterReturnActionCode).HasMaxLength(10);
             builder.Property(e => e.CustomerNote).HasMaxLength(2000);
             builder.Property(e => e.PayloadHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
-            builder.Property(e => e.DeliveryCompanyCode).HasMaxLength(10);
+            builder.Property(e => e.CargoReferenceId).HasMaxLength(50);
             builder.Property(e => e.CargoTrackingNumber).HasMaxLength(100);
-            builder.Property(e => e.CargoTrackingLink).HasMaxLength(1000);
-            builder.Property(e => e.CargoSenderNumber).HasMaxLength(100);
             builder.Property(e => e.Note).HasMaxLength(2000);
             builder.Property(e => e.LastSyncedDate).IsRequired();
             builder.Property(e => e.CreatedIp).HasMaxLength(45);

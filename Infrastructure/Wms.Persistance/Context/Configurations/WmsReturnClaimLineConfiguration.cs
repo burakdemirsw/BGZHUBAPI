@@ -22,6 +22,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.SortOrder).IsRequired();
             builder.Property(e => e.ExternalClaimLineId).HasMaxLength(100);
             builder.Property(e => e.SourceItemCode).HasMaxLength(100);
+            builder.Property(e => e.SourceImageUrl).HasMaxLength(1000);
             builder.Property(e => e.ItemCode).HasMaxLength(100);
             builder.Property(e => e.ColorCode).HasMaxLength(30);
             builder.Property(e => e.ItemDim1Code).HasMaxLength(30);

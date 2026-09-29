@@ -4,9 +4,9 @@ using System.Text.Json.Serialization;
 namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
-/// MNG Kargo takip durum detayları.
+/// DHL Kargo takip durum detayları.
 /// </summary>
-public sealed class MngShipmentStatus
+public sealed class DhlShipmentStatus
 {
     [JsonPropertyName("shipmentId")]
     public string? ShipmentId { get; set; }
@@ -28,12 +28,12 @@ public sealed class MngShipmentStatus
 }
 
 /// <summary>
-/// MNG Kargo paket durum servis cevabı.
+/// DHL Kargo paket durum servis cevabı.
 /// </summary>
-public sealed class MngPackageStatusResponse
+public sealed class DhlPackageStatusResponse
 {
     [JsonPropertyName("statuses")]
-    public List<MngShipmentStatus>? Statuses { get; set; }
+    public List<DhlShipmentStatus>? Statuses { get; set; }
 
     [JsonPropertyName("rawJson")]
     public string? RawJson { get; set; }

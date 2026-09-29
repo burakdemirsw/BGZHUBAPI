@@ -45,17 +45,14 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 query = query.Where(x =>
                     x.ClaimNumber.ToLower().Contains(searchTerm) ||
                     x.OrderNumber.ToLower().Contains(searchTerm) ||
-                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)) ||
                     x.ExtensionCode.ToLower().Contains(searchTerm) ||
                     (x.ExternalClaimId != null && x.ExternalClaimId.ToLower().Contains(searchTerm)) ||
                     (x.ReturnReasonCode != null && x.ReturnReasonCode.ToLower().Contains(searchTerm)) ||
                     (x.AfterReturnActionCode != null && x.AfterReturnActionCode.ToLower().Contains(searchTerm)) ||
                     (x.CustomerNote != null && x.CustomerNote.ToLower().Contains(searchTerm)) ||
                     (x.PayloadHash != null && x.PayloadHash.ToLower().Contains(searchTerm)) ||
-                    (x.DeliveryCompanyCode != null && x.DeliveryCompanyCode.ToLower().Contains(searchTerm)) ||
+                    (x.CargoReferenceId != null && x.CargoReferenceId.ToLower().Contains(searchTerm)) ||
                     (x.CargoTrackingNumber != null && x.CargoTrackingNumber.ToLower().Contains(searchTerm)) ||
-                    (x.CargoTrackingLink != null && x.CargoTrackingLink.ToLower().Contains(searchTerm)) ||
-                    (x.CargoSenderNumber != null && x.CargoSenderNumber.ToLower().Contains(searchTerm)) ||
                     (x.Note != null && x.Note.ToLower().Contains(searchTerm)) ||
                     (x.CreatedIp != null && x.CreatedIp.ToLower().Contains(searchTerm)));
             }
@@ -67,9 +64,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
                 "claimnumber" => request.SortDescending ? query.OrderByDescending(x => x.ClaimNumber) : query.OrderBy(x => x.ClaimNumber),
                 "ordernumber" => request.SortDescending ? query.OrderByDescending(x => x.OrderNumber) : query.OrderBy(x => x.OrderNumber),
-                "orderheaderid" => request.SortDescending ? query.OrderByDescending(x => x.OrderHeaderId) : query.OrderBy(x => x.OrderHeaderId),
-                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
-                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
                 "extensioncode" => request.SortDescending ? query.OrderByDescending(x => x.ExtensionCode) : query.OrderBy(x => x.ExtensionCode),
                 "companyextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyExtensionId) : query.OrderBy(x => x.CompanyExtensionId),
                 "externalclaimid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalClaimId) : query.OrderBy(x => x.ExternalClaimId),
@@ -82,12 +76,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "sourcelastmodifieddate" => request.SortDescending ? query.OrderByDescending(x => x.SourceLastModifiedDate) : query.OrderBy(x => x.SourceLastModifiedDate),
                 "payloadhash" => request.SortDescending ? query.OrderByDescending(x => x.PayloadHash) : query.OrderBy(x => x.PayloadHash),
                 "cargoextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CargoExtensionId) : query.OrderBy(x => x.CargoExtensionId),
-                "deliverycompanycode" => request.SortDescending ? query.OrderByDescending(x => x.DeliveryCompanyCode) : query.OrderBy(x => x.DeliveryCompanyCode),
+                "cargoreferenceid" => request.SortDescending ? query.OrderByDescending(x => x.CargoReferenceId) : query.OrderBy(x => x.CargoReferenceId),
                 "cargotrackingnumber" => request.SortDescending ? query.OrderByDescending(x => x.CargoTrackingNumber) : query.OrderBy(x => x.CargoTrackingNumber),
-                "cargotrackinglink" => request.SortDescending ? query.OrderByDescending(x => x.CargoTrackingLink) : query.OrderBy(x => x.CargoTrackingLink),
-                "cargosendernumber" => request.SortDescending ? query.OrderByDescending(x => x.CargoSenderNumber) : query.OrderBy(x => x.CargoSenderNumber),
                 "receiveddate" => request.SortDescending ? query.OrderByDescending(x => x.ReceivedDate) : query.OrderBy(x => x.ReceivedDate),
-                "receivedbyuserid" => request.SortDescending ? query.OrderByDescending(x => x.ReceivedByUserId) : query.OrderBy(x => x.ReceivedByUserId),
                 "note" => request.SortDescending ? query.OrderByDescending(x => x.Note) : query.OrderBy(x => x.Note),
                 "lastsynceddate" => request.SortDescending ? query.OrderByDescending(x => x.LastSyncedDate) : query.OrderBy(x => x.LastSyncedDate),
                 "createdip" => request.SortDescending ? query.OrderByDescending(x => x.CreatedIp) : query.OrderBy(x => x.CreatedIp),
@@ -123,9 +114,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 CompanyId = request.CompanyId,
                 ClaimNumber = request.ClaimNumber,
                 OrderNumber = request.OrderNumber,
-                OrderHeaderId = request.OrderHeaderId,
-                CustomerTypeCode = request.CustomerTypeCode,
-                CustomerCode = request.CustomerCode,
                 ExtensionCode = request.ExtensionCode,
                 CompanyExtensionId = request.CompanyExtensionId,
                 ExternalClaimId = request.ExternalClaimId,
@@ -138,12 +126,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 SourceLastModifiedDate = request.SourceLastModifiedDate,
                 PayloadHash = request.PayloadHash,
                 CargoExtensionId = request.CargoExtensionId,
-                DeliveryCompanyCode = request.DeliveryCompanyCode,
+                CargoReferenceId = request.CargoReferenceId,
                 CargoTrackingNumber = request.CargoTrackingNumber,
-                CargoTrackingLink = request.CargoTrackingLink,
-                CargoSenderNumber = request.CargoSenderNumber,
                 ReceivedDate = request.ReceivedDate,
-                ReceivedByUserId = request.ReceivedByUserId,
                 Note = request.Note,
                 LastSyncedDate = request.LastSyncedDate,
                 CreatedIp = request.CreatedIp,
@@ -167,9 +152,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
 
             entity.ClaimNumber = request.ClaimNumber;
             entity.OrderNumber = request.OrderNumber;
-            entity.OrderHeaderId = request.OrderHeaderId;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.CustomerCode = request.CustomerCode;
             entity.ExtensionCode = request.ExtensionCode;
             entity.CompanyExtensionId = request.CompanyExtensionId;
             entity.ExternalClaimId = request.ExternalClaimId;
@@ -182,12 +164,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.SourceLastModifiedDate = request.SourceLastModifiedDate;
             entity.PayloadHash = request.PayloadHash;
             entity.CargoExtensionId = request.CargoExtensionId;
-            entity.DeliveryCompanyCode = request.DeliveryCompanyCode;
+            entity.CargoReferenceId = request.CargoReferenceId;
             entity.CargoTrackingNumber = request.CargoTrackingNumber;
-            entity.CargoTrackingLink = request.CargoTrackingLink;
-            entity.CargoSenderNumber = request.CargoSenderNumber;
             entity.ReceivedDate = request.ReceivedDate;
-            entity.ReceivedByUserId = request.ReceivedByUserId;
             entity.Note = request.Note;
             entity.LastSyncedDate = request.LastSyncedDate;
             entity.CreatedIp = request.CreatedIp;
@@ -214,9 +193,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.CompanyId,
                 entity.ClaimNumber,
                 entity.OrderNumber,
-                entity.OrderHeaderId,
-                entity.CustomerTypeCode,
-                entity.CustomerCode,
                 entity.ExtensionCode,
                 entity.CompanyExtensionId,
                 entity.ExternalClaimId,
@@ -229,12 +205,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.SourceLastModifiedDate,
                 entity.PayloadHash,
                 entity.CargoExtensionId,
-                entity.DeliveryCompanyCode,
+                entity.CargoReferenceId,
                 entity.CargoTrackingNumber,
-                entity.CargoTrackingLink,
-                entity.CargoSenderNumber,
                 entity.ReceivedDate,
-                entity.ReceivedByUserId,
                 entity.Note,
                 entity.LastSyncedDate,
                 entity.CreatedIp,

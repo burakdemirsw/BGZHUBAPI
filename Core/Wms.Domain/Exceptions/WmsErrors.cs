@@ -26,6 +26,12 @@ namespace Wms.Domain.Exceptions
         public static AppException ReturnClaimNotAllowed => new("WMS_RETURNCLAIM_003", "Siparişin durumu iade talebine uygun değil.", (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimInvalidQuantity => new("WMS_RETURNCLAIM_004", "İade adedi sıfırdan büyük olmalıdır.", (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimCargoCompanyNotFound => new("WMS_RETURNCLAIM_005", "Seçilen kargo şirketi iade gönderimi için tanımlı değil.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimNotFound => new("WMS_RETURNCLAIM_006", "İade talebi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ReturnClaimCancelled => new("WMS_RETURNCLAIM_007", "İptal edilmiş iade talebine kargo gönderisi açılamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimCargoAlreadyExists => new("WMS_RETURNCLAIM_008", "Bu iade talebi için zaten açık bir kargo gönderisi var.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimCargoNotFound => new("WMS_RETURNCLAIM_009", "İade talebinin açık kargo gönderisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ReturnClaimAlreadyDecided => new("WMS_RETURNCLAIM_011", "İade talebi zaten sonuçlandırılmış.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimCargoCustomerNoMissing => new("WMS_RETURNCLAIM_010", "İade gönderisi açılamaz: şirketin kargo firmasındaki müşteri numarası (anlaşmalı gönderi no) tanımlı değil.", (int)HttpStatusCode.BadRequest);
 
         // ── Sipariş aktarımı (pazaryeri / website → WMS) ──
         public static AppException OrderImportInvalidRequest(string detail) => new("WMS_ORDERIMPORT_001", $"Sipariş aktarım isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);

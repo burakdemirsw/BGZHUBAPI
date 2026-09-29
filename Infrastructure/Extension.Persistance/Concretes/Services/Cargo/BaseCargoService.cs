@@ -1,6 +1,5 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -12,6 +11,7 @@ using Domain.Exceptions;
 using Extension.Application.DTOs.Cargo;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
+using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Repositories;
 using Extension.Domain.Entities;
@@ -26,61 +26,95 @@ public abstract class BaseCargoService
     protected readonly IHttpClientFactory? HttpClientFactory;
     protected readonly IExtensionRequestLogRepository ExtensionRequestLogRepository;
     protected readonly IExtensionRequestLogContextAccessor ContextAccessor;
-    protected readonly ICargoLogService CargoLogService;
+    protected readonly ICargoShipmentService CargoShipmentService;
 
     protected BaseCargoService(
         IMarketplaceCredentialProvider credentialProvider,
         IExtensionRequestLogRepository extensionRequestLogRepository,
         IExtensionRequestLogContextAccessor contextAccessor,
-        ICargoLogService cargoLogService,
+        ICargoShipmentService cargoShipmentService,
         IHttpClientFactory? httpClientFactory = null)
     {
         CredentialProvider = credentialProvider;
         ExtensionRequestLogRepository = extensionRequestLogRepository;
         ContextAccessor = contextAccessor;
-        CargoLogService = cargoLogService;
+        CargoShipmentService = cargoShipmentService;
         HttpClientFactory = httpClientFactory;
     }
 
     /// <summary>
-    /// Kargo oluşturma akışı: istek doğrulama + ortak iskelet (süre, CargoLogs kaydı, hata sarmalama).
-    /// Firma gönderiyi reddederse <paramref name="createAsync"/> AppErrors.CargoCreateFailed fırlatmalıdır.
+    /// Kargo oluşturma akışı: istek doğrulama + ortak iskelet (hata sarmalama). Gönderi açılırsa
+    /// CargoShipments'a yazılır. Firma gönderiyi reddederse <paramref name="createAsync"/>
+    /// AppErrors.CargoCreateFailed fırlatmalıdır.
     /// </summary>
-    protected Task<CreateCargoResponse> RunCreateCargoAsync(
+    protected async Task<CreateCargoResponse> RunCreateCargoAsync(
         Guid companyId,
         string providerCode,
         string providerName,
         string toolName,
         CreateCargoRequest request,
         Func<CargoOperationAttempt, Task<CreateCargoResponse>> createAsync)
-        => RunCargoOperationAsync(
-            new CargoOperationContext(companyId, providerCode, providerName, toolName, CargoLogOperationCodes.Create,
-                request?.Order?.OrderNumber?.Trim(), request?.Order?.ReferenceId?.Trim()),
-            request,
-            () => ValidateCreateRequest(request!),
+    {
+        var response = await RunCargoOperationAsync(
+            new CargoOperationContext(companyId, providerCode, providerName, toolName),
+            () => ValidateCreateRequest(request),
             createAsync,
-            response => response.TrackingNumber,
             detail => AppErrors.CargoCreateFailed(providerName, detail));
 
+        await RecordShipmentAsync(companyId, providerCode, request.Order, request.Pieces, isReturn: false,
+            response.TrackingNumber, response.TrackingUrl, JoinZplBarcodes(response.ZplBarcodes));
+
+        return response;
+    }
+
     /// <summary>
-    /// Kargo iptal akışı: istek doğrulama + ortak iskelet (süre, CargoLogs kaydı, hata sarmalama).
-    /// Firma iptali reddederse <paramref name="cancelAsync"/> AppErrors.CargoCancelFailed fırlatmalıdır.
+    /// İade gönderisi oluşturma akışı: normal gönderiyle aynı iskelet, farkı gönderici (shipper)
+    /// doğrulaması ve gönderinin iade olarak kaydedilmesidir.
     /// </summary>
-    protected Task<CancelCargoResponse> RunCancelCargoAsync(
+    protected async Task<CreateReturnCargoResponse> RunCreateReturnCargoAsync(
+        Guid companyId,
+        string providerCode,
+        string providerName,
+        string toolName,
+        CreateReturnCargoRequest request,
+        Func<CargoOperationAttempt, Task<CreateReturnCargoResponse>> createAsync)
+    {
+        var response = await RunCargoOperationAsync(
+            new CargoOperationContext(companyId, providerCode, providerName, toolName),
+            () => ValidateCreateReturnRequest(request),
+            createAsync,
+            detail => AppErrors.CargoCreateFailed(providerName, detail));
+
+        // İade ucunda takip numarası yerine fatura numarası, takip adresi yerine müşteriye
+        // gönderilen etiket adresi döner; ikisi de aynı kolonlarda saklanır.
+        await RecordShipmentAsync(companyId, providerCode, request.Order, request.Pieces, isReturn: true,
+            response.OrderInvoiceId, response.ReturnLabelUrl, null);
+
+        return response;
+    }
+
+    /// <summary>
+    /// Kargo iptal akışı: istek doğrulama + ortak iskelet. İptal edilen gönderi yeni satır açmaz,
+    /// CargoShipments'taki satır iptal olarak işaretlenir.
+    /// </summary>
+    protected async Task<CancelCargoResponse> RunCancelCargoAsync(
         Guid companyId,
         string providerCode,
         string providerName,
         string toolName,
         CancelCargoRequest request,
         Func<CargoOperationAttempt, Task<CancelCargoResponse>> cancelAsync)
-        => RunCargoOperationAsync(
-            new CargoOperationContext(companyId, providerCode, providerName, toolName, CargoLogOperationCodes.Cancel,
-                request?.OrderNumber?.Trim(), request?.ReferenceId?.Trim()),
-            request,
-            () => ValidateCancelRequest(request!),
+    {
+        var response = await RunCargoOperationAsync(
+            new CargoOperationContext(companyId, providerCode, providerName, toolName),
+            () => ValidateCancelRequest(request),
             cancelAsync,
-            _ => null,
             detail => AppErrors.CargoCancelFailed(providerName, detail));
+
+        await CargoShipmentService.MarkCancelledAsync(companyId, providerCode, request.ReferenceId);
+
+        return response;
+    }
 
     /// <summary>
     /// Yurtiçi/Sürat gibi gönderici (GO) ve alıcı (AO) ödemeli ayrı hesap kullanan firmalarda
@@ -89,18 +123,12 @@ public abstract class BaseCargoService
     protected static string RequireByPaymentType(MarketplaceCredentials credentials, int paymentType, string[] senderKeys, string[] receiverKeys)
         => paymentType == 2 ? credentials.RequireAny(receiverKeys) : credentials.RequireAny(senderKeys);
 
-    private async Task<TResponse> RunCargoOperationAsync<TRequest, TResponse>(
+    private async Task<TResponse> RunCargoOperationAsync<TResponse>(
         CargoOperationContext context,
-        TRequest? request,
         Action validate,
         Func<CargoOperationAttempt, Task<TResponse>> executeAsync,
-        Func<TResponse, string?> trackingNumberSelector,
         Func<string?, AppException> toProviderError)
-        where TRequest : class
     {
-        var attempt = new CargoOperationAttempt { RequestJson = request is null ? null : JsonSerializer.Serialize(request) };
-        var stopwatch = Stopwatch.StartNew();
-
         var isLocalContext = false;
         if (ContextAccessor.Current == null)
         {
@@ -111,20 +139,16 @@ public abstract class BaseCargoService
         try
         {
             validate();
-
-            var response = await executeAsync(attempt);
-            await LogAttemptAsync(context, attempt, stopwatch, trackingNumberSelector(response), null, null);
-            return response;
+            return await executeAsync(new CargoOperationAttempt());
         }
-        catch (AppException ex)
+        catch (AppException)
         {
-            await LogAttemptAsync(context, attempt, stopwatch, null, ex.ErrorCode, ex.Message);
             throw;
         }
         catch (Exception ex)
         {
-            // Ağ, SOAP ve kimlik bilgisi hataları standart kargo hatasına çevrilir; asıl tip log'da kalır.
-            await LogAttemptAsync(context, attempt, stopwatch, null, ex.GetType().Name, ex.Message);
+            // Ağ, SOAP ve kimlik bilgisi hataları standart kargo hatasına çevrilir; ham istek ve
+            // cevap ExtensionRequestLogs'ta kalır.
             throw toProviderError(ex.Message);
         }
         finally
@@ -135,6 +159,41 @@ public abstract class BaseCargoService
             }
         }
     }
+
+    /// <summary>
+    /// Açılan gönderiyi CargoShipments'a yazar: parça sayısı, desi ve kg toplamı parçalardan gelir.
+    /// </summary>
+    private Task RecordShipmentAsync(
+        Guid companyId,
+        string providerCode,
+        CargoOrderInfo order,
+        IReadOnlyList<CargoPieceInfo> pieces,
+        bool isReturn,
+        string? trackingNumber,
+        string? trackingUrl,
+        string? barcodeZplCode)
+        => CargoShipmentService.RecordAsync(new CargoShipmentEntry(
+            companyId,
+            providerCode,
+            order.OrderNumber?.Trim(),
+            order.ReferenceId.Trim(),
+            isReturn,
+            trackingNumber,
+            trackingUrl,
+            barcodeZplCode,
+            order.PackagingType,
+            order.PaymentType,
+            order.IsCashOnDelivery,
+            order.IsCashOnDelivery ? order.CodAmount : 0,
+            pieces.Count,
+            pieces.Sum(p => p.Desi),
+            pieces.Sum(p => p.Kg)));
+
+    /// <summary>
+    /// Çok parçalı gönderide her parçanın etiketi ayrı döner; satır satır tek alanda saklanır.
+    /// </summary>
+    private static string? JoinZplBarcodes(IReadOnlyList<string> zplBarcodes)
+        => zplBarcodes is { Count: > 0 } ? string.Join(Environment.NewLine, zplBarcodes) : null;
 
     private static void ValidateCreateRequest(CreateCargoRequest request)
     {
@@ -164,6 +223,50 @@ public abstract class BaseCargoService
             throw AppErrors.CargoInvalidRequest("Parça desi/kg değeri negatif olamaz.");
     }
 
+    /// <summary>
+    /// İade gönderisinde gönderici ya müşteri numarasıyla ya da ad + adres + il/ilçe + bir telefonla verilir
+    /// (DHL sözleşmesi). Diğer alanlar normal gönderiyle aynı kurallara tabidir.
+    /// </summary>
+    private static void ValidateCreateReturnRequest(CreateReturnCargoRequest request)
+    {
+        if (request is null)
+            throw AppErrors.CargoInvalidRequest("İade kargosu oluşturma isteği boş olamaz.");
+
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(request.Order?.OrderNumber)) missing.Add("order.orderNumber");
+        if (string.IsNullOrWhiteSpace(request.Order?.ReferenceId)) missing.Add("order.referenceId");
+        if (request.Pieces is not { Count: > 0 }) missing.Add("pieces");
+
+        if (missing.Count > 0)
+            throw AppErrors.CargoInvalidRequest($"Zorunlu alanlar eksik: {string.Join(", ", missing)}");
+
+        var shipper = request.Shipper;
+        var hasCustomerId = !string.IsNullOrWhiteSpace(shipper?.CustomerId);
+        if (!hasCustomerId)
+        {
+            var shipperMissing = new List<string>();
+            if (string.IsNullOrWhiteSpace(shipper?.FullName)) shipperMissing.Add("shipper.fullName");
+            if (string.IsNullOrWhiteSpace(shipper?.Address)) shipperMissing.Add("shipper.address");
+            if (string.IsNullOrWhiteSpace(shipper?.CityName) && shipper?.CityCode is not > 0) shipperMissing.Add("shipper.cityName");
+            if (string.IsNullOrWhiteSpace(shipper?.DistrictName) && shipper?.DistrictCode is not > 0) shipperMissing.Add("shipper.districtName");
+
+            var hasPhone = !string.IsNullOrWhiteSpace(shipper?.MobilePhoneNumber)
+                        || !string.IsNullOrWhiteSpace(shipper?.HomePhoneNumber)
+                        || !string.IsNullOrWhiteSpace(shipper?.BusinessPhoneNumber);
+            if (!hasPhone) shipperMissing.Add("shipper.mobilePhoneNumber");
+
+            if (shipperMissing.Count > 0)
+                throw AppErrors.CargoInvalidRequest(
+                    $"İade gönderisinde ya shipper.customerId ya da şu alanlar zorunludur: {string.Join(", ", shipperMissing)}");
+        }
+
+        if (request.Order!.PaymentType is not (1 or 2))
+            throw AppErrors.CargoInvalidRequest("order.paymentType 1 (gönderici) veya 2 (alıcı) olmalıdır.");
+
+        if (request.Pieces.Any(p => p.Desi < 0 || p.Kg < 0))
+            throw AppErrors.CargoInvalidRequest("Parça desi/kg değeri negatif olamaz.");
+    }
+
     private static void ValidateCancelRequest(CancelCargoRequest request)
     {
         if (request is null)
@@ -174,30 +277,6 @@ public abstract class BaseCargoService
 
         if (request.PaymentType is not (1 or 2))
             throw AppErrors.CargoInvalidRequest("paymentType 1 (gönderici) veya 2 (alıcı) olmalıdır.");
-    }
-
-    private Task LogAttemptAsync(
-        CargoOperationContext context,
-        CargoOperationAttempt attempt,
-        Stopwatch stopwatch,
-        string? trackingNumber,
-        string? errorCode,
-        string? errorMessage)
-    {
-        stopwatch.Stop();
-        return CargoLogService.LogAsync(new CargoLogEntry(
-            context.CompanyId,
-            context.ProviderCode,
-            context.OperationCode,
-            context.OrderNumber,
-            context.ReferenceId,
-            errorCode is null,
-            trackingNumber,
-            errorCode,
-            errorMessage,
-            attempt.RequestJson,
-            attempt.ResponseJson,
-            stopwatch.ElapsedMilliseconds));
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 /*
-    WmsAfterReturnActions: iade paketi teslim alındığında yapılacak işlem (müşterinin iade talebinde seçtiği).
+    WmsAfterReturnClaimActions: iade paketi teslim alındığında yapılacak işlem (müşterinin iade talebinde seçtiği).
 
     Şirket kendi seçeneklerini kodu ve açıklamasıyla tanımlar; ayrı açıklama tablosu yoktur.
     WmsReturnClaims.AfterReturnActionCode bu tabloya (CompanyId, ActionCode) ikilisiyle FK verir.
@@ -22,11 +22,11 @@ END
 GO
 
 -- İade paketi teslim alınınca yapılacak işlem (müşterinin iade talebinde seçtiği).
-IF OBJECT_ID(N'dbo.WmsAfterReturnActions', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsAfterReturnClaimActions', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WmsAfterReturnActions
+    CREATE TABLE dbo.WmsAfterReturnClaimActions
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsAfterReturnActions PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsAfterReturnClaimActions PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         ActionCode                  NVARCHAR(10)     NOT NULL,
         ActionDescription           NVARCHAR(200)    NOT NULL,
@@ -35,22 +35,22 @@ BEGIN
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WmsAfterReturnActions_ActionCode UNIQUE (CompanyId, ActionCode),
-        CONSTRAINT FK_WmsAfterReturnActions_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
-        CONSTRAINT FK_WmsAfterReturnActions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
-        CONSTRAINT FK_WmsAfterReturnActions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+        CONSTRAINT UQ_WmsAfterReturnClaimActions_ActionCode UNIQUE (CompanyId, ActionCode),
+        CONSTRAINT FK_WmsAfterReturnClaimActions_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsAfterReturnClaimActions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsAfterReturnClaimActions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Önceki sürümde ayrı açıklama tablosu vardı; kaldırıldı.
-IF OBJECT_ID(N'dbo.WmsAfterReturnActionDesc', N'U') IS NOT NULL
-    DROP TABLE dbo.WmsAfterReturnActionDesc;
+IF OBJECT_ID(N'dbo.WmsAfterReturnClaimActionDesc', N'U') IS NOT NULL
+    DROP TABLE dbo.WmsAfterReturnClaimActionDesc;
 GO
 
 DECLARE @ActionUserId UNIQUEIDENTIFIER = (SELECT TOP 1 Id FROM dbo.Users ORDER BY CreatedDate, Id);
 
-MERGE dbo.WmsAfterReturnActions AS target
+MERGE dbo.WmsAfterReturnClaimActions AS target
 USING (
     SELECT c.Id AS CompanyId, a.ActionCode, a.ActionDescription, a.SortOrder
     FROM dbo.Companies AS c

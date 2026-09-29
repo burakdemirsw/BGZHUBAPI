@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -6,6 +6,7 @@ using Domain.Exceptions;
 using Extension.Application.DTOs.Cargo;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
+using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Repositories;
 using Microsoft.Extensions.Logging;
@@ -32,9 +33,9 @@ public class YurticiCargoService : BaseCargoService, IYurticiCargoService
         IMarketplaceCredentialProvider credentialProvider,
         IExtensionRequestLogRepository extensionRequestLogRepository,
         IExtensionRequestLogContextAccessor contextAccessor,
-        ICargoLogService cargoLogService,
+        ICargoShipmentService cargoShipmentService,
         ILogger<YurticiCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoLogService)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService)
     {
         _logger = logger;
     }

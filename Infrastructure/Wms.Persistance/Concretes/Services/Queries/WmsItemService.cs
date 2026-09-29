@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -21,18 +21,18 @@ namespace Wms.Persistance.Concretes.Services.Queries
     /// fiyat, öznitelik, not, stok ve sipariş satırı tablolarına bağlandığı için <see cref="WmsDbContext"/>
     /// üzerinden salt okunur sorgu yapar; kayıt yazmaz. Stok, WmsStock hareketlerinin giriş − çıkış toplamıdır.
     /// </summary>
-    public sealed class WmsItemQueryService : IWmsItemQueryService
+    public sealed class WmsItemService : IWmsItemService
     {
         private const string Lang = WmsDefaults.LangCode;
         private const int RecentOrderCount = 10;
 
         private readonly WmsDbContext _context;
-        private readonly IWmsOrderQueryService _orderQueryService;
+        private readonly IWmsOrderService _orderService;
 
-        public WmsItemQueryService(WmsDbContext context, IWmsOrderQueryService orderQueryService)
+        public WmsItemService(WmsDbContext context, IWmsOrderService orderService)
         {
             _context = context;
-            _orderQueryService = orderQueryService;
+            _orderService = orderService;
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -211,7 +211,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
             var prices = await GetPricesAsync(item, cancellationToken);
             var attributes = await GetAttributesAsync(item, cancellationToken);
             var orderStats = await GetOrderStatsAsync(item, cancellationToken);
-            var recentOrders = await _orderQueryService.GetListAsync(
+            var recentOrders = await _orderService.GetListAsync(
                 new WmsOrderListRequest(companyId, PageSize: RecentOrderCount, ItemCode: itemCode),
                 cancellationToken);
 

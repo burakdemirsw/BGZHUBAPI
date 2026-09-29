@@ -11,7 +11,7 @@ namespace Wms.Domain.Exceptions
     public static partial class WmsErrors
     {
         /// <summary>İade sonrası işlem bulunamadı.</summary>
-        public static AppException WmsAfterReturnActionNotFound => new("WMS_AFTERRETURNACTION_001", "İade sonrası işlem bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException WmsAfterReturnClaimActionNotFound => new("WMS_AFTERRETURNCLAIMACTION_001", "İade sonrası işlem bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>Parti bulunamadı.</summary>
         public static AppException WmsBatchNotFound => new("WMS_BATCH_001", "Parti bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -20,7 +20,7 @@ namespace Wms.Domain.Exceptions
         public static AppException WmsBatchDescNotFound => new("WMS_BATCHDESC_001", "Parti açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>İade öncesi bilgilendirme maddesi bulunamadı.</summary>
-        public static AppException WmsBeforeClaimInstructionNotFound => new("WMS_BEFORECLAIMINSTRUCTION_001", "İade öncesi bilgilendirme maddesi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException WmsBeforeReturnClaimInstructionNotFound => new("WMS_BEFORERETURNCLAIMINSTRUCTION_001", "İade öncesi bilgilendirme maddesi bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>İl bulunamadı.</summary>
         public static AppException WmsCityNotFound => new("WMS_CITY_001", "İl bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -33,12 +33,6 @@ namespace Wms.Domain.Exceptions
 
         /// <summary>İade satırı bulunamadı.</summary>
         public static AppException WmsClaimLineNotFound => new("WMS_CLAIMLINE_001", "İade satırı bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>İade durumu bulunamadı.</summary>
-        public static AppException WmsClaimStatusNotFound => new("WMS_CLAIMSTATUS_001", "İade durumu bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>İade durumu açıklaması bulunamadı.</summary>
-        public static AppException WmsClaimStatusDescNotFound => new("WMS_CLAIMSTATUSDESC_001", "İade durumu açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>İade durumu eşlemesi bulunamadı.</summary>
         public static AppException WmsClaimStatusMappingNotFound => new("WMS_CLAIMSTATUSMAPPING_001", "İade durumu eşlemesi bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -310,17 +304,23 @@ namespace Wms.Domain.Exceptions
         /// <summary>Süreç kodu açıklaması bulunamadı.</summary>
         public static AppException WmsProcessDescNotFound => new("WMS_PROCESSDESC_001", "Süreç kodu açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
-        /// <summary>İade kargo şirketi bulunamadı.</summary>
-        public static AppException WmsReturnCargoCompanyNotFound => new("WMS_RETURNCARGOCOMPANY_001", "İade kargo şirketi bulunamadı.", (int)HttpStatusCode.NotFound);
-
         /// <summary>Site siparişi iadesi bulunamadı.</summary>
         public static AppException WmsReturnClaimNotFound => new("WMS_RETURNCLAIM_001", "Site siparişi iadesi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>İade kargo gönderisi bulunamadı.</summary>
+        public static AppException WmsReturnClaimCargoNotFound => new("WMS_RETURNCLAIMCARGO_001", "İade kargo gönderisi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>İade kargo şirketi bulunamadı.</summary>
+        public static AppException WmsReturnClaimCargoCompanyNotFound => new("WMS_RETURNCLAIMCARGOCOMPANY_001", "İade kargo şirketi bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>Site siparişi iade satırı bulunamadı.</summary>
         public static AppException WmsReturnClaimLineNotFound => new("WMS_RETURNCLAIMLINE_001", "Site siparişi iade satırı bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>İade sebebi bulunamadı.</summary>
-        public static AppException WmsReturnReasonNotFound => new("WMS_RETURNREASON_001", "İade sebebi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException WmsReturnClaimReasonNotFound => new("WMS_RETURNCLAIMREASON_001", "İade sebebi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>İade durumu bulunamadı.</summary>
+        public static AppException WmsReturnClaimStatusNotFound => new("WMS_RETURNCLAIMSTATUS_001", "İade durumu bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>Ayar kategorisi bulunamadı.</summary>
         public static AppException WmsSettingCategoryNotFound => new("WMS_SETTINGCATEGORY_001", "Ayar kategorisi bulunamadı.", (int)HttpStatusCode.NotFound);

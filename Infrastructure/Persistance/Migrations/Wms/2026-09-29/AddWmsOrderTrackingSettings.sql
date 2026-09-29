@@ -1,4 +1,4 @@
-/*
+﻿/*
     WmsOrderTrackingSettingDefinitions + WmsOrderTrackingSettings:
     müşteriye açık sipariş takip / iade ekranının ayarları.
 
@@ -85,7 +85,9 @@ USING (VALUES
     (N'brand_name',         N'Marka Adı',          N'Doğrulama ekranında gösterilen ad; boşsa şirketin adı kullanılır.', N'string', N'text',   0, NULL, 10),
     (N'logo_url',           N'Logo Adresi',        N'Doğrulama ekranında gösterilen logonun URL''si.',                    N'string', N'url',    0, NULL, 20),
     (N'sms_extension_code', N'SMS Sağlayıcı Kodu', N'Doğrulama SMS''ini gönderecek extension kodu (netgsm, telsam).',     N'string', N'select', 0, NULL, 30),
-    (N'return_shipping_day_limit', N'İade Gönderim Süresi (gün)', N'İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı.', N'int', N'number', 0, N'7', 40)
+    (N'return_shipping_day_limit', N'İade Gönderim Süresi (gün)', N'İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı.', N'int', N'number', 0, N'7', 40),
+    (N'return_claim_approved_sms', N'İade Onay SMS Metni', N'İade talebi onaylandığında müşteriye gidecek metin. Yer tutucular: {claimNumber}, {orderNumber}, {brandName}, {note}.', N'string', N'text', 0, N'{brandName} - {claimNumber} numarali iade talebiniz onaylandi. Siparis: {orderNumber}', 50),
+    (N'return_claim_rejected_sms', N'İade Ret SMS Metni', N'İade talebi reddedildiğinde müşteriye gidecek metin. Yer tutucular: {claimNumber}, {orderNumber}, {brandName}, {note}.', N'string', N'text', 0, N'{brandName} - {claimNumber} numarali iade talebiniz reddedildi. Siparis: {orderNumber}', 60)
 ) AS source (SettingKey, DisplayName, Description, DataType, InputType, IsRequired, DefaultValue, SortOrder)
 ON target.SettingKey = source.SettingKey
 WHEN NOT MATCHED THEN

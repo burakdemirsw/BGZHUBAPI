@@ -7,8 +7,8 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsBeforeClaimInstructions</summary>
-    public class WmsBeforeClaimInstruction : WmsBaseEntity
+    /// <summary>dbo.WmsBeforeReturnClaimInstructions</summary>
+    public class WmsBeforeReturnClaimInstruction : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }
         public int SortOrder { get; set; }

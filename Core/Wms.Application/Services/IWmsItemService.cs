@@ -10,7 +10,7 @@ namespace Wms.Application.Services
     /// Ürün ekranlarının okuma servisi: liste ve tek ürünün tüm detayı. Kayıt yazmaz;
     /// tablo bazlı CRUD üretilmiş <c>IItemService</c>'tedir.
     /// </summary>
-    public interface IWmsItemQueryService
+    public interface IWmsItemService
     {
         /// <summary>Ürünleri filtreleyip sayfalar; satır başına görsel, varyant/barkod sayısı ve stok döner.</summary>
         Task<PagedResult<WmsItemListItem>> GetListAsync(WmsItemListRequest request, CancellationToken cancellationToken = default);

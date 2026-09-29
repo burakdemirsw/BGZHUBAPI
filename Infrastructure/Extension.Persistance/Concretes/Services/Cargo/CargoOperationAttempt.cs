@@ -1,7 +1,8 @@
 namespace Extension.Persistance.Concretes.Services.Cargo;
 
 /// <summary>
-/// Kargo oluşturma/iptal sırasında firmaya giden/gelen gövdeyi toplar; hata olsa bile CargoLogs'a bu değerler yazılır.
+/// Kargo oluşturma/iptal sırasında firmaya giden/gelen gövdeyi toplar; hata ayıklamada kullanılır,
+/// kalıcı kaydı ExtensionRequestLogs tutar.
 /// </summary>
 public sealed class CargoOperationAttempt
 {

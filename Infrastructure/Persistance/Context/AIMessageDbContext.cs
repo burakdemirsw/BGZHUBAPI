@@ -111,8 +111,7 @@ namespace Persistance.Context
 
         // Extension Request Logs
         public DbSet<ExtensionRequestLog> ExtensionRequestLogs { get; set; }
-        public DbSet<CargoLog> CargoLogs { get; set; }
-        public DbSet<CargoLogOperation> CargoLogOperations { get; set; }
+        public DbSet<CargoShipment> CargoShipments { get; set; }
 
         // Müşteri doğrulama kodları (SMS)
         public DbSet<VerificationCode> VerificationCodes { get; set; }
@@ -2043,25 +2042,16 @@ namespace Persistance.Context
             // CARGO LOG CONFIGURATION (kargo oluşturma denemeleri)
             // ═══════════════════════════════════════════════════════════════════════════════
 
-            modelBuilder.Entity<CargoLogOperation>(entity =>
+            modelBuilder.Entity<CargoShipment>(entity =>
             {
-                entity.ToTable("CargoLogOperations");
-                entity.HasKey(e => e.Code);
-                entity.Property(e => e.Code).HasMaxLength(20);
-                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-            });
-
-            modelBuilder.Entity<CargoLog>(entity =>
-            {
-                entity.ToTable("CargoLogs");
+                entity.ToTable("CargoShipments");
                 entity.HasKey(e => e.Id);
 
-                entity.Property(e => e.OperationCode).IsRequired().HasMaxLength(20);
                 entity.Property(e => e.OrderNumber).HasMaxLength(100);
-                entity.Property(e => e.ReferenceId).HasMaxLength(100);
+                entity.Property(e => e.ReferenceId).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.TrackingNumber).HasMaxLength(100);
-                entity.Property(e => e.ErrorCode).HasMaxLength(100);
-                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
+                entity.Property(e => e.TrackingUrl).HasMaxLength(500);
+                entity.Property(e => e.CodAmount).HasColumnType("decimal(18,2)");
 
                 entity.HasOne(e => e.Company)
                     .WithMany()
@@ -2073,19 +2063,15 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.ExtensionId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasOne(e => e.Operation)
-                    .WithMany()
-                    .HasForeignKey(e => e.OperationCode)
-                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => new { e.CompanyId, e.ReferenceId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CargoShipments_Company_ReferenceId");
 
                 entity.HasIndex(e => new { e.CompanyId, e.OrderNumber })
-                    .HasDatabaseName("idx_CargoLogs_Company_OrderNumber");
+                    .HasDatabaseName("idx_CargoShipments_Company_OrderNumber");
 
-                entity.HasIndex(e => new { e.CompanyId, e.ReferenceId })
-                    .HasDatabaseName("idx_CargoLogs_Company_ReferenceId");
-
-                entity.HasIndex(e => new { e.ExtensionId, e.IsSuccess, e.CreatedDate })
-                    .HasDatabaseName("idx_CargoLogs_Extension_IsSuccess_CreatedDate");
+                entity.HasIndex(e => new { e.ExtensionId, e.IsCancelled, e.CreatedDate })
+                    .HasDatabaseName("idx_CargoShipments_Extension_IsCancelled_CreatedDate");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

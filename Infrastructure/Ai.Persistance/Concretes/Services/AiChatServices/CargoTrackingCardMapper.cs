@@ -9,7 +9,7 @@ using Extension.Application.DTOs.Marketplace;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
-/// MNG, Hepsijet, Yurtiçi, Aras ve Sürat kargo servislerinin kendine özgü takip cevaplarını
+/// DHL, Hepsijet, Yurtiçi, Aras ve Sürat kargo servislerinin kendine özgü takip cevaplarını
 /// <see cref="CargoTrackingCard"/> ortak modeline dönüştürür. Böylece hangi kargo firmasından
 /// geldiğine bakılmaksızın UI tarafında tek bir kart bileşeniyle gösterilebilir.
 /// </summary>
@@ -28,13 +28,13 @@ public static class CargoTrackingCardMapper
     ];
 
     // ══════════════════════════════════════════════════════════════
-    // MNG
+    // DHL
     // ══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// MNG durum listesini gönderi bazında gruplar; en güncel durum kartın ana durumu, tümü hareket geçmişi olur.
+    /// DHL durum listesini gönderi bazında gruplar; en güncel durum kartın ana durumu, tümü hareket geçmişi olur.
     /// </summary>
-    public static List<CargoTrackingCard> ToTrackingCards(this MngPackageStatusResponse response)
+    public static List<CargoTrackingCard> ToTrackingCards(this DhlPackageStatusResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
 
@@ -50,7 +50,7 @@ public static class CargoTrackingCardMapper
                 var deliveryDate = group.Select(s => ParseDate(s.DeliveryDate)).FirstOrDefault(d => d.HasValue);
 
                 return new CargoTrackingCard(
-                    Provider: "mngcargo",
+                    Provider: "dhlcargo",
                     TrackingNumber: group.Key,
                     Status: latest.StatusName,
                     StatusCode: latest.StatusCode,

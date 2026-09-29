@@ -16,6 +16,7 @@ namespace Wms.Domain.Entities
         public Guid? OrderLineId { get; set; }
         public string? ExternalClaimLineId { get; set; }
         public string? SourceItemCode { get; set; }
+        public string? SourceImageUrl { get; set; }
         public string? ItemCode { get; set; }
         public string? ColorCode { get; set; }
         public string? ItemDim1Code { get; set; }

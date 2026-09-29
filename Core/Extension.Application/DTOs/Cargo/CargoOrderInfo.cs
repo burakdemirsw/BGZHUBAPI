@@ -5,13 +5,13 @@ namespace Extension.Application.DTOs.Cargo;
 /// </summary>
 public sealed record CargoOrderInfo
 {
-    /// <summary>Sipariş / irsaliye numarası (MNG billOfLandingId, Aras TradingWaybillNumber, Yurtiçi waybillNo).</summary>
+    /// <summary>Sipariş / irsaliye numarası (DHL billOfLandingId, Aras TradingWaybillNumber, Yurtiçi waybillNo).</summary>
     public string OrderNumber { get; init; } = string.Empty;
 
-    /// <summary>Firmaya giden tekil entegrasyon kodu (MNG referenceId, Aras IntegrationCode, Yurtiçi cargoKey, Sürat ReferansNo, Hepsijet customerDeliveryNo).</summary>
+    /// <summary>Firmaya giden tekil entegrasyon kodu (DHL referenceId, Aras IntegrationCode, Yurtiçi cargoKey, Sürat ReferansNo, Hepsijet customerDeliveryNo).</summary>
     public string ReferenceId { get; init; } = string.Empty;
 
-    /// <summary>Gönderi barkodu; boşsa ReferenceId kullanılır (MNG).</summary>
+    /// <summary>Gönderi barkodu; boşsa ReferenceId kullanılır (DHL).</summary>
     public string? Barcode { get; init; }
 
     /// <summary>1: Gönderici öder, 2: Alıcı öder. Yurtiçi/Sürat'ta hangi hesabın (GO/AO) kullanılacağını da belirler.</summary>
@@ -28,10 +28,10 @@ public sealed record CargoOrderInfo
     /// <summary>Kapıda ödeme nakit mi? true: nakit, false: kredi kartı, null: firmanın varsayılanı.</summary>
     public bool? IsCashPayment { get; init; }
 
-    /// <summary>MNG: 1 Standart, 7 Gün içi, 8 Akşam teslimat.</summary>
+    /// <summary>DHL: 1 Standart, 7 Gün içi, 8 Akşam teslimat.</summary>
     public int ShipmentServiceType { get; init; } = 1;
 
-    /// <summary>MNG: 1 Adrese teslim, 2 Alıcısı haberli.</summary>
+    /// <summary>DHL: 1 Adrese teslim, 2 Alıcısı haberli.</summary>
     public int DeliveryType { get; init; } = 1;
 
     public string? Content { get; init; }

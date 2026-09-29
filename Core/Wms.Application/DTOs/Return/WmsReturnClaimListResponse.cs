@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Wms.Application.DTOs.Return;
@@ -13,6 +13,6 @@ public sealed record WmsReturnClaimListResponse(
     byte StatusCode,
     string? ReturnReasonCode,
     string? AfterReturnActionCode,
-    string? DeliveryCompanyCode,
+    string? CargoReferenceId,
     string? CargoTrackingNumber,
     List<WmsReturnClaimLineListResponse> Items);

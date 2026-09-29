@@ -1,4 +1,4 @@
-using Api.Common.Models;
+﻿using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Order;
@@ -13,11 +13,11 @@ namespace Api.Controllers.Wms.Views;
 [Route("api/wms/orders")]
 public class WmsOrderViewsController : WmsControllerBase
 {
-    private readonly IWmsOrderQueryService _orderQueryService;
+    private readonly IWmsOrderService _orderService;
 
-    public WmsOrderViewsController(IWmsOrderQueryService orderQueryService)
+    public WmsOrderViewsController(IWmsOrderService orderService)
     {
-        _orderQueryService = orderQueryService;
+        _orderService = orderService;
     }
 
     /// <summary>
@@ -27,7 +27,7 @@ public class WmsOrderViewsController : WmsControllerBase
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<PagedResult<WmsOrderListItem>>>> GetListAsync([FromBody] WmsOrderListRequest request, CancellationToken cancellationToken)
     {
-        var data = await _orderQueryService.GetListAsync(request, cancellationToken);
+        var data = await _orderService.GetListAsync(request, cancellationToken);
         return Ok(ApiResponse<PagedResult<WmsOrderListItem>>.Success(data, data.TotalCount));
     }
 
@@ -38,7 +38,7 @@ public class WmsOrderViewsController : WmsControllerBase
     [HttpGet("{id:guid}/details")]
     public async Task<ActionResult<ApiResponse<WmsOrderDetailResponse>>> GetDetailAsync(Guid id, CancellationToken cancellationToken)
     {
-        var data = await _orderQueryService.GetDetailAsync(id, cancellationToken);
+        var data = await _orderService.GetDetailAsync(id, cancellationToken);
         return Ok(ApiResponse<WmsOrderDetailResponse>.Success(data));
     }
 }

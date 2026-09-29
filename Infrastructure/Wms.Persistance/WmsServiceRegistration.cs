@@ -58,12 +58,14 @@ namespace Wms.Persistance
             services.AddScoped<IWmsSettingService, WmsSettingService>();
 
             // Sipariş / müşteri / ürün ekranlarının liste + detay okuma servisleri (salt okunur, WmsDbContext).
-            services.AddScoped<IWmsOrderQueryService, WmsOrderQueryService>();
-            services.AddScoped<IWmsCustomerQueryService, WmsCustomerQueryService>();
-            services.AddScoped<IWmsItemQueryService, WmsItemQueryService>();
-            services.AddScoped<IWmsReturnCatalogQueryService, WmsReturnCatalogQueryService>();
+            services.AddScoped<IWmsOrderService, WmsOrderService>();
+            services.AddScoped<IWmsCustomerService, WmsCustomerService>();
+            services.AddScoped<IWmsItemService, WmsItemService>();
+            services.AddScoped<IWmsReturnCatalogService, WmsReturnCatalogService>();
             services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();
             services.AddScoped<IWmsReturnClaimService, WmsReturnClaimService>();
+            // İade paketinin kargo gönderisi: firma ICargoSenderService (Extension) ile seçilir.
+            services.AddScoped<IWmsReturnClaimCargoService, WmsReturnClaimCargoService>();
 
             // Sipariş aktarımı: pazaryeri/website → WMS. Adaptörler yalnızca Extension.Application sözleşmelerini kullanır.
             services.Configure<WmsOrderSyncOptions>(configuration.GetSection(WmsOrderSyncOptions.SectionName));

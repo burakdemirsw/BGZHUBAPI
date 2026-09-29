@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
@@ -42,7 +42,7 @@ public class ExtensionController : ControllerBase
     private readonly IIdefixService _idefixService;
     private readonly IArasCargoService _arasCargoService;
     private readonly IYurticiCargoService _yurticiCargoService;
-    private readonly IMngCargoService _mngCargoService;
+    private readonly IDhlCargoService _dhlCargoService;
     private readonly ISuratCargoService _suratCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
     private readonly INebimIntegratorService _nebimIntegratorService;
@@ -63,7 +63,7 @@ public class ExtensionController : ControllerBase
         IIdefixService idefixService,
         IArasCargoService arasCargoService,
         IYurticiCargoService yurticiCargoService,
-        IMngCargoService mngCargoService,
+        IDhlCargoService dhlCargoService,
         ISuratCargoService suratCargoService,
         IHepsijetCargoService hepsijetCargoService,
         INebimIntegratorService nebimIntegratorService,
@@ -83,7 +83,7 @@ public class ExtensionController : ControllerBase
         _idefixService = idefixService;
         _arasCargoService = arasCargoService;
         _yurticiCargoService = yurticiCargoService;
-        _mngCargoService = mngCargoService;
+        _dhlCargoService = dhlCargoService;
         _suratCargoService = suratCargoService;
         _hepsijetCargoService = hepsijetCargoService;
         _nebimIntegratorService = nebimIntegratorService;
@@ -2341,21 +2341,21 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
-    /// MNG gönderi durumunu shipmentId ile getirir.
+    /// DHL gönderi durumunu shipmentId ile getirir.
     /// </summary>
-    [HttpPost("mng/package-status")]
-    public async Task<ActionResult<ApiResponse<MngPackageStatusResponse>>> GetMngPackageStatusAsync(
-        [FromBody] ExtensionRequest<MngPackageStatusQuery> request,
+    [HttpPost("dhl/package-status")]
+    public async Task<ActionResult<ApiResponse<DhlPackageStatusResponse>>> GetDhlPackageStatusAsync(
+        [FromBody] ExtensionRequest<DhlPackageStatusQuery> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<MngPackageStatusResponse>.Fail(error, 400));
+            return BadRequest(ApiResponse<DhlPackageStatusResponse>.Fail(error, 400));
 
         if (string.IsNullOrWhiteSpace(request.Payload.ShipmentId))
-            return BadRequest(ApiResponse<MngPackageStatusResponse>.Fail("ShipmentId zorunludur.", 400));
+            return BadRequest(ApiResponse<DhlPackageStatusResponse>.Fail("ShipmentId zorunludur.", 400));
 
-        var result = await _mngCargoService.GetPackageStatusAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<MngPackageStatusResponse>.Success(result));
+        var result = await _dhlCargoService.GetPackageStatusAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<DhlPackageStatusResponse>.Success(result));
     }
 
     /// <summary>
@@ -2394,21 +2394,37 @@ public class ExtensionController : ControllerBase
         return Ok(ApiResponse<HepsijetTrackingData>.Success(result));
     }
 
-    // ── Kargo oluşturma (tüm firmalar aynı CreateCargoRequest'i alır; denemeler CargoLogs'a yazılır) ──
+    // ── Kargo oluşturma (tüm firmalar aynı CreateCargoRequest'i alır; açılan gönderiler CargoShipments'a yazılır) ──
 
     /// <summary>
-    /// MNG Kargo'da gönderi oluşturur (createOrder).
+    /// DHL Kargo'da gönderi oluşturur (createOrder).
     /// </summary>
-    [HttpPost("mng/create-cargo")]
-    public async Task<ActionResult<ApiResponse<CreateCargoResponse>>> CreateMngCargoAsync(
+    [HttpPost("dhl/create-cargo")]
+    public async Task<ActionResult<ApiResponse<CreateCargoResponse>>> CreateDhlCargoAsync(
         [FromBody] ExtensionRequest<CreateCargoRequest> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
             return BadRequest(ApiResponse<CreateCargoResponse>.Fail(error, 400));
 
-        var result = await _mngCargoService.CreateCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        var result = await _dhlCargoService.CreateCargoAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<CreateCargoResponse>.Success(result));
+    }
+
+    /// <summary>
+    /// DHL Kargo'da iade gönderisi oluşturur (createReturnOrder); yanıtta müşteriye gönderilecek
+    /// iade etiketi adresi döner.
+    /// </summary>
+    [HttpPost("dhl/create-return-cargo")]
+    public async Task<ActionResult<ApiResponse<CreateReturnCargoResponse>>> CreateDhlReturnCargoAsync(
+        [FromBody] ExtensionRequest<CreateReturnCargoRequest> request,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(request) is { } error)
+            return BadRequest(ApiResponse<CreateReturnCargoResponse>.Fail(error, 400));
+
+        var result = await _dhlCargoService.CreateReturnCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        return Ok(ApiResponse<CreateReturnCargoResponse>.Success(result));
     }
 
     /// <summary>
@@ -2471,20 +2487,20 @@ public class ExtensionController : ControllerBase
         return Ok(ApiResponse<CreateCargoResponse>.Success(result));
     }
 
-    // ── Kargo iptal / silme (tüm firmalar aynı CancelCargoRequest'i alır; denemeler CargoLogs'a yazılır) ──
+    // ── Kargo iptal / silme (tüm firmalar aynı CancelCargoRequest'i alır; açılan gönderiler CargoShipments'a yazılır) ──
 
     /// <summary>
-    /// MNG Kargo gönderisini iptal eder (cancelshipment).
+    /// DHL Kargo gönderisini iptal eder (cancelshipment).
     /// </summary>
-    [HttpPost("mng/cancel-cargo")]
-    public async Task<ActionResult<ApiResponse<CancelCargoResponse>>> CancelMngCargoAsync(
+    [HttpPost("dhl/cancel-cargo")]
+    public async Task<ActionResult<ApiResponse<CancelCargoResponse>>> CancelDhlCargoAsync(
         [FromBody] ExtensionRequest<CancelCargoRequest> request,
         CancellationToken cancellationToken)
     {
         if (Validate(request) is { } error)
             return BadRequest(ApiResponse<CancelCargoResponse>.Fail(error, 400));
 
-        var result = await _mngCargoService.CancelCargoAsync(request.CompanyId, request.Payload, cancellationToken);
+        var result = await _dhlCargoService.CancelCargoAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<CancelCargoResponse>.Success(result));
     }
 

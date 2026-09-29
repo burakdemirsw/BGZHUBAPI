@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -12,6 +12,7 @@ using Domain.Exceptions;
 using Extension.Application.DTOs.Cargo;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
+using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Repositories;
 using Microsoft.Extensions.Logging;
@@ -40,9 +41,9 @@ public class HepsijetCargoService : BaseCargoService, IHepsijetCargoService
         IMarketplaceCredentialProvider credentialProvider,
         IExtensionRequestLogRepository extensionRequestLogRepository,
         IExtensionRequestLogContextAccessor contextAccessor,
-        ICargoLogService cargoLogService,
+        ICargoShipmentService cargoShipmentService,
         ILogger<HepsijetCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoLogService, httpClientFactory)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService, httpClientFactory)
     {
         _logger = logger;
     }

@@ -10,7 +10,7 @@ namespace Wms.Application.Services
     /// Müşteri ekranlarının okuma servisi: liste ve tek müşterinin tüm detayı. Kayıt yazmaz;
     /// tablo bazlı CRUD üretilmiş <c>ICustomerService</c>'tedir.
     /// </summary>
-    public interface IWmsCustomerQueryService
+    public interface IWmsCustomerService
     {
         /// <summary>Müşterileri filtreleyip sayfalar; satır başına iletişim, şehir ve sipariş özeti döner.</summary>
         Task<PagedResult<WmsCustomerListItem>> GetListAsync(WmsCustomerListRequest request, CancellationToken cancellationToken = default);

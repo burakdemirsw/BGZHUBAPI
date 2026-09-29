@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Cargo;
@@ -17,13 +17,13 @@ public interface IArasCargoService
     Task<ArasTrackingResponse> GetTrackingAsync(Guid companyId, ArasTrackingQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Ortak kargo isteğinden gönderi oluşturur; deneme (başarılı/hatalı) CargoLogs'a yazılır.
+    /// Ortak kargo isteğinden gönderi oluşturur; açılan gönderi CargoShipments'a yazılır.
     /// Firma reddederse AppErrors.CargoCreateFailed fırlatır.
     /// </summary>
     Task<CreateCargoResponse> CreateCargoAsync(Guid companyId, CreateCargoRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gönderiyi ReferenceId ile iptal eder; deneme (başarılı/hatalı) CargoLogs'a yazılır.
+    /// Gönderiyi ReferenceId ile iptal eder; açılan gönderi CargoShipments'a yazılır.
     /// Firma reddederse AppErrors.CargoCancelFailed fırlatır.
     /// </summary>
     Task<CancelCargoResponse> CancelCargoAsync(Guid companyId, CancelCargoRequest request, CancellationToken cancellationToken = default);

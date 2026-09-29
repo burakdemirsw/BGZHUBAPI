@@ -1,4 +1,4 @@
--- CargoLogs: kargo oluşturma/iptal denemeleri (MNG, Aras, Yurtiçi, Sürat, Hepsijet).
+﻿-- CargoLogs: kargo oluşturma/iptal denemeleri (DHL, Aras, Yurtiçi, Sürat, Hepsijet).
 -- Başarılı ve hatalı her deneme bir satırdır; firma ExtensionDefinitions (Id), işlem türü CargoLogOperations (Code) ile bağlanır.
 -- Ham HTTP çağrıları ayrıca ExtensionRequestLogs'a düşer; bu tablo gönderi bazında iş sonucunu tutar.
 -- Script tekrar çalıştırılabilir; önceki sürümüyle (OperationCode'suz) kurulmuş tabloyu da günceller.
@@ -17,7 +17,8 @@ GO
 MERGE dbo.CargoLogOperations AS target
 USING (VALUES
     (N'CREATE', N'Kargo Oluşturma'),
-    (N'CANCEL', N'Kargo İptal')
+    (N'CANCEL', N'Kargo İptal'),
+    (N'RETURN_CREATE', N'İade Kargosu Oluşturma')
 ) AS source (Code, Name)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Name <> source.Name THEN UPDATE SET Name = source.Name

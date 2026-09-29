@@ -1,9 +1,9 @@
 namespace Wms.Application.DTOs.Return;
 
 /// <summary>
-/// İade talebi ekranında gösterilen iade sebebi seçeneği (dbo.WmsReturnReasons).
+/// İade talebi ekranında gösterilen iade sebebi seçeneği (dbo.WmsReturnClaimReasons).
 /// </summary>
-public sealed record WmsReturnReasonOptionResponse(
+public sealed record WmsReturnClaimReasonOptionResponse(
     string ReturnCode,
     string ReturnReasonDescription,
     int SortOrder);

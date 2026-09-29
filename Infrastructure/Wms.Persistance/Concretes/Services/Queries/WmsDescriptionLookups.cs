@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -55,9 +55,9 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .Select(d => new { d.OrderTypeCode, d.OrderTypeDescription })
                 .ToListAsync(cancellationToken), r => r.OrderTypeCode, r => r.OrderTypeDescription);
 
+        /// <summary>İade durumunun adı ayrı açıklama tablosunda değil kod tablosunun kendisindedir.</summary>
         public static async Task<Dictionary<byte, string>> GetClaimStatusDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
-            ToByteMap(await context.Set<WmsClaimStatusDesc>().AsNoTracking()
-                .Where(d => d.LangCode == Lang)
+            ToByteMap(await context.Set<WmsReturnClaimStatus>().AsNoTracking()
                 .Select(d => new { d.StatusCode, d.StatusDescription })
                 .ToListAsync(cancellationToken), r => r.StatusCode, r => r.StatusDescription);
 

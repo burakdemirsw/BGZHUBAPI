@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ai.Application.DTOs.Ai;
 
 /// <summary>
-/// MNG, Hepsijet, Yurtiçi, Aras ve Sürat gibi farklı kargo entegrasyonlarından dönen takip
+/// DHL, Hepsijet, Yurtiçi, Aras ve Sürat gibi farklı kargo entegrasyonlarından dönen takip
 /// cevaplarının UI'da tek tip bir kart olarak gösterilebilmesi için ortak (normalize edilmiş) gönderi modeli.
 /// </summary>
 public sealed record CargoTrackingCard(

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -8,6 +8,7 @@ using Domain.Exceptions;
 using Extension.Application.DTOs.Cargo;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
+using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Repositories;
 using Microsoft.Extensions.Logging;
@@ -34,9 +35,9 @@ public class SuratCargoService : BaseCargoService, ISuratCargoService
         IMarketplaceCredentialProvider credentialProvider,
         IExtensionRequestLogRepository extensionRequestLogRepository,
         IExtensionRequestLogContextAccessor contextAccessor,
-        ICargoLogService cargoLogService,
+        ICargoShipmentService cargoShipmentService,
         ILogger<SuratCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoLogService)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService)
     {
         _logger = logger;
     }

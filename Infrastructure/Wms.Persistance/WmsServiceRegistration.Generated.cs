@@ -15,14 +15,14 @@ namespace Wms.Persistance
         /// <summary>Üretilmiş repository + service çiftlerini kaydeder.</summary>
         private static void AddWmsGeneratedServices(IServiceCollection services)
         {
-            services.AddScoped<IAfterReturnActionRepository, AfterReturnActionRepository>();
-            services.AddScoped<IAfterReturnActionService, AfterReturnActionService>();
+            services.AddScoped<IAfterReturnClaimActionRepository, AfterReturnClaimActionRepository>();
+            services.AddScoped<IAfterReturnClaimActionService, AfterReturnClaimActionService>();
             services.AddScoped<IBatchRepository, BatchRepository>();
             services.AddScoped<IBatchService, BatchService>();
             services.AddScoped<IBatchDescRepository, BatchDescRepository>();
             services.AddScoped<IBatchDescService, BatchDescService>();
-            services.AddScoped<IBeforeClaimInstructionRepository, BeforeClaimInstructionRepository>();
-            services.AddScoped<IBeforeClaimInstructionService, BeforeClaimInstructionService>();
+            services.AddScoped<IBeforeReturnClaimInstructionRepository, BeforeReturnClaimInstructionRepository>();
+            services.AddScoped<IBeforeReturnClaimInstructionService, BeforeReturnClaimInstructionService>();
             services.AddScoped<ICityRepository, CityRepository>();
             services.AddScoped<ICityService, CityService>();
             services.AddScoped<ICityDescRepository, CityDescRepository>();
@@ -31,10 +31,6 @@ namespace Wms.Persistance
             services.AddScoped<IClaimService, ClaimService>();
             services.AddScoped<IClaimLineRepository, ClaimLineRepository>();
             services.AddScoped<IClaimLineService, ClaimLineService>();
-            services.AddScoped<IClaimStatusRepository, ClaimStatusRepository>();
-            services.AddScoped<IClaimStatusService, ClaimStatusService>();
-            services.AddScoped<IClaimStatusDescRepository, ClaimStatusDescRepository>();
-            services.AddScoped<IClaimStatusDescService, ClaimStatusDescService>();
             services.AddScoped<IClaimStatusMappingRepository, ClaimStatusMappingRepository>();
             services.AddScoped<IClaimStatusMappingService, ClaimStatusMappingService>();
             services.AddScoped<ICodeSequenceRepository, CodeSequenceRepository>();
@@ -209,14 +205,18 @@ namespace Wms.Persistance
             services.AddScoped<IProcessService, ProcessService>();
             services.AddScoped<IProcessDescRepository, ProcessDescRepository>();
             services.AddScoped<IProcessDescService, ProcessDescService>();
-            services.AddScoped<IReturnCargoCompanyRepository, ReturnCargoCompanyRepository>();
-            services.AddScoped<IReturnCargoCompanyService, ReturnCargoCompanyService>();
             services.AddScoped<IReturnClaimRepository, ReturnClaimRepository>();
             services.AddScoped<IReturnClaimService, ReturnClaimService>();
+            services.AddScoped<IReturnClaimCargoRepository, ReturnClaimCargoRepository>();
+            services.AddScoped<IReturnClaimCargoService, ReturnClaimCargoService>();
+            services.AddScoped<IReturnClaimCargoCompanyRepository, ReturnClaimCargoCompanyRepository>();
+            services.AddScoped<IReturnClaimCargoCompanyService, ReturnClaimCargoCompanyService>();
             services.AddScoped<IReturnClaimLineRepository, ReturnClaimLineRepository>();
             services.AddScoped<IReturnClaimLineService, ReturnClaimLineService>();
-            services.AddScoped<IReturnReasonRepository, ReturnReasonRepository>();
-            services.AddScoped<IReturnReasonService, ReturnReasonService>();
+            services.AddScoped<IReturnClaimReasonRepository, ReturnClaimReasonRepository>();
+            services.AddScoped<IReturnClaimReasonService, ReturnClaimReasonService>();
+            services.AddScoped<IReturnClaimStatusRepository, ReturnClaimStatusRepository>();
+            services.AddScoped<IReturnClaimStatusService, ReturnClaimStatusService>();
             services.AddScoped<ISettingCategoryRepository, SettingCategoryRepository>();
             services.AddScoped<ISettingCategoryService, SettingCategoryService>();
             services.AddScoped<ISettingCategoryDescRepository, SettingCategoryDescRepository>();

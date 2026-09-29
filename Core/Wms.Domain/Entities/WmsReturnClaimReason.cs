@@ -7,8 +7,8 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsReturnReasons</summary>
-    public class WmsReturnReason : WmsBaseEntity
+    /// <summary>dbo.WmsReturnClaimReasons</summary>
+    public class WmsReturnClaimReason : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }
         public string ReturnCode { get; set; } = string.Empty;

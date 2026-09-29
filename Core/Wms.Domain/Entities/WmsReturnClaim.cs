@@ -13,9 +13,6 @@ namespace Wms.Domain.Entities
         public Guid CompanyId { get; set; }
         public string ClaimNumber { get; set; } = string.Empty;
         public string OrderNumber { get; set; } = string.Empty;
-        public Guid? OrderHeaderId { get; set; }
-        public byte? CustomerTypeCode { get; set; }
-        public string? CustomerCode { get; set; }
         public string ExtensionCode { get; set; } = string.Empty;
         public Guid? CompanyExtensionId { get; set; }
         public string? ExternalClaimId { get; set; }
@@ -28,12 +25,9 @@ namespace Wms.Domain.Entities
         public DateTime? SourceLastModifiedDate { get; set; }
         public string? PayloadHash { get; set; }
         public Guid? CargoExtensionId { get; set; }
-        public string? DeliveryCompanyCode { get; set; }
+        public string? CargoReferenceId { get; set; }
         public string? CargoTrackingNumber { get; set; }
-        public string? CargoTrackingLink { get; set; }
-        public string? CargoSenderNumber { get; set; }
         public DateTime? ReceivedDate { get; set; }
-        public Guid? ReceivedByUserId { get; set; }
         public string? Note { get; set; }
         public DateTime LastSyncedDate { get; set; }
         public string? CreatedIp { get; set; }

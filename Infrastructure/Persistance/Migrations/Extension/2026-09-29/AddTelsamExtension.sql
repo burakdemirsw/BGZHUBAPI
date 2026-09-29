@@ -1,8 +1,9 @@
-/*
+﻿/*
     Telsam (SMS) extension tanımı ve bağlantı ayar tanımları.
-      - API: POST {base_url}/sms/create-otp  (doğrulama kodu tek numaraya gider, tekil paket döner)
-      - Kimlik doğrulama: Basic auth — base64(user_name:password)
-      - sender: Telsam'da tanımlı gönderici adı (originator)
+      - API: POST {base_url}/sms/create  (SingleSms — tek numaraya gönderim, tekil paket döner)
+      - Kimlik doğrulama: Basic auth — base64(user_name:password); hesap için bu ikisi yeterlidir
+      - sender: opsiyoneldir; boşsa hesabın onaylı başlığı POST {base_url}/sms/list-sender ile çözülür
+      - title: paket tanımlayıcı başlık (5-50 karakter); opsiyoneldir, boşsa 'Dogrulama Kodu' kullanılır
       - encoding: 0 Varsayılan, 1 Türkçe, 2 UTF-8
       - base_url varsayılanı https://sms.telsam.com.tr:9588 (API 9588 portundan yayınlanır)
     Kategori: 'sms' yoksa açılır.
@@ -34,14 +35,24 @@ BEGIN TRY
     FROM (VALUES
         (N'user_name', N'Kullanıcı Adı',     N'text',     1, NULL,                              NULL,                              1),
         (N'password',  N'Şifre',             N'password', 1, NULL,                              NULL,                              2),
-        (N'sender',    N'Gönderici Adı',     N'text',     1, N'Telsam''da tanımlı gönderici',   NULL,                              3),
-        (N'encoding',  N'Kodlama',           N'number',   0, N'0 Varsayılan, 1 Türkçe, 2 UTF-8', N'0',                             4),
-        (N'base_url',  N'API Adresi',        N'text',     0, N'https://sms.telsam.com.tr:9588', N'https://sms.telsam.com.tr:9588', 5)
+        (N'sender',    N'Gönderici Adı',     N'text',     0, N'Boş bırakılırsa hesabın onaylı başlığı kullanılır', NULL,        3),
+        (N'title',     N'Paket Başlığı',     N'text',     0, N'5-50 karakter; boşsa Dogrulama Kodu', N'Dogrulama Kodu',            4),
+        (N'encoding',  N'Kodlama',           N'number',   0, N'0 Varsayılan, 1 Türkçe, 2 UTF-8', N'0',                             5),
+        (N'base_url',  N'API Adresi',        N'text',     0, N'https://sms.telsam.com.tr:9588', N'https://sms.telsam.com.tr:9588', 6)
     ) AS s([Key], DisplayName, InputType, IsRequired, Placeholder, DefaultValue, SortOrder)
     WHERE NOT EXISTS (
         SELECT 1 FROM dbo.ExtensionSettingDefinitions d
         WHERE d.ExtensionId = @ExtensionId AND d.[Key] = s.[Key] COLLATE DATABASE_DEFAULT
     );
+
+    -- Daha önce zorunlu olarak kurulmuş hesaplarda gönderici adı artık opsiyoneldir.
+    UPDATE dbo.ExtensionSettingDefinitions
+    SET IsRequired = 0,
+        Placeholder = N'Boş bırakılırsa hesabın onaylı başlığı kullanılır',
+        UpdatedDate = @Now
+    WHERE ExtensionId = @ExtensionId
+      AND [Key] = N'sender' COLLATE DATABASE_DEFAULT
+      AND IsRequired = 1;
 
     COMMIT TRANSACTION;
 END TRY

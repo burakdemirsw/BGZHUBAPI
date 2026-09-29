@@ -1,8 +1,8 @@
 namespace Wms.Application.DTOs.Return;
 
 /// <summary>
-/// İade talebi açılmadan önce müşteriye gösterilen madde (dbo.WmsBeforeClaimInstructions).
+/// İade talebi açılmadan önce müşteriye gösterilen madde (dbo.WmsBeforeReturnClaimInstructions).
 /// </summary>
-public sealed record WmsBeforeClaimInstructionResponse(
+public sealed record WmsBeforeReturnClaimInstructionResponse(
     int SortOrder,
     string Content);

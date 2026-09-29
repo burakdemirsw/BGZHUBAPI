@@ -65,7 +65,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string ModanisaGetProductsTool = "modanisa_get_products";
     private const string ModanisaUpdatePriceTool = "modanisa_update_price";
     private const string ModanisaUpdateStockTool = "modanisa_update_stock";
-    private const string MngGetPackageStatusTool = "mng_get_package_status";
+    private const string DhlGetPackageStatusTool = "dhl_get_package_status";
     private const string HepsijetGetTrackingTool = "hepsijet_get_tracking";
     private const string YurticiGetTrackingTool = "yurtici_get_tracking";
     private const string ArasGetTrackingTool = "aras_get_tracking";
@@ -98,9 +98,9 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         ["ciceksepeti"] = CicekSepetiService.ProviderCode,
         ["modanisa"] = "modanisa",
         ["idefix"] = IdefixToolNames.ProviderCode,
-        ["mng"] = "mngcargo",
-        ["mngkargo"] = "mngcargo",
-        ["mngcargo"] = "mngcargo",
+        ["dhl"] = "dhlcargo",
+        ["dhlkargo"] = "dhlcargo",
+        ["dhlcargo"] = "dhlcargo",
         ["hepsijet"] = "hepsijetcargo",
         ["hepsijetkargo"] = "hepsijetcargo",
         ["hepsijetcargo"] = "hepsijetcargo",
@@ -130,7 +130,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly ICicekSepetiService _cicekSepetiService;
     private readonly IModanisaService _modanisaService;
     private readonly IIdefixService _idefixService;
-    private readonly IMngCargoService _mngCargoService;
+    private readonly IDhlCargoService _dhlCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
     private readonly IYurticiCargoService _yurticiCargoService;
     private readonly IArasCargoService _arasCargoService;
@@ -151,7 +151,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         ICicekSepetiService cicekSepetiService,
         IModanisaService modanisaService,
         IIdefixService idefixService,
-        IMngCargoService mngCargoService,
+        IDhlCargoService dhlCargoService,
         IHepsijetCargoService hepsijetCargoService,
         IYurticiCargoService yurticiCargoService,
         IArasCargoService arasCargoService,
@@ -171,7 +171,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         _cicekSepetiService = cicekSepetiService;
         _modanisaService = modanisaService;
         _idefixService = idefixService;
-        _mngCargoService = mngCargoService;
+        _dhlCargoService = dhlCargoService;
         _hepsijetCargoService = hepsijetCargoService;
         _yurticiCargoService = yurticiCargoService;
         _arasCargoService = arasCargoService;
@@ -260,7 +260,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                 BuildModanisaUpdateStockTool()
             ],
             IdefixToolNames.ProviderCode => IdefixToolCatalog.GetTools(),
-            "mngcargo" => [BuildMngPackageStatusTool()],
+            "dhlcargo" => [BuildDhlPackageStatusTool()],
             "hepsijetcargo" => [BuildHepsijetTrackingTool()],
             "yurticicargo" => [BuildYurticiTrackingTool()],
             "arascargo" => [BuildArasTrackingTool()],
@@ -349,7 +349,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(HepsiburadaGetCustomerQuestionCountsTool, StringComparison.OrdinalIgnoreCase)
             || IsModanisaTool(toolName)
             || IdefixToolNames.Contains(toolName)
-            || toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
+            || toolName.Equals(DhlGetPackageStatusTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(YurticiGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(ArasGetTrackingTool, StringComparison.OrdinalIgnoreCase)
@@ -462,8 +462,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         if (IdefixToolNames.Contains(toolName))
             return IdefixToolNames.ProviderCode;
 
-        if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
-            return "mngcargo";
+        if (toolName.Equals(DhlGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
+            return "dhlcargo";
 
         if (toolName.Equals(HepsijetGetTrackingTool, StringComparison.OrdinalIgnoreCase))
             return "hepsijetcargo";
@@ -852,17 +852,17 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         if (toolName.Equals(HepsiburadaGetCustomerQuestionCountsTool, StringComparison.OrdinalIgnoreCase))
             return await _hepsiburadaService.GetCustomerQuestionCountsAsync(companyId, cancellationToken);
 
-        if (toolName.Equals(MngGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
+        if (toolName.Equals(DhlGetPackageStatusTool, StringComparison.OrdinalIgnoreCase))
         {
             try
             {
-                var query = DeserializeOrDefault<MngPackageStatusQuery>(payload) ?? new MngPackageStatusQuery();
-                var result = await _mngCargoService.GetPackageStatusAsync(companyId, query, cancellationToken);
-                return MarketplaceToolResult.Ok("mngcargo", MngGetPackageStatusTool, JsonSerializer.Serialize(result), result.Statuses?.Count);
+                var query = DeserializeOrDefault<DhlPackageStatusQuery>(payload) ?? new DhlPackageStatusQuery();
+                var result = await _dhlCargoService.GetPackageStatusAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("dhlcargo", DhlGetPackageStatusTool, JsonSerializer.Serialize(result), result.Statuses?.Count);
             }
             catch (Exception ex)
             {
-                return MarketplaceToolResult.Fail("mngcargo", MngGetPackageStatusTool, ex.Message);
+                return MarketplaceToolResult.Fail("dhlcargo", DhlGetPackageStatusTool, ex.Message);
             }
         }
 
@@ -2041,18 +2041,18 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         };
 
-    private static OpenAiTool BuildMngPackageStatusTool()
+    private static OpenAiTool BuildDhlPackageStatusTool()
         => new()
         {
             Type = "function",
-            Name = MngGetPackageStatusTool,
-            Description = "MNG Kargo gönderi durumunu çeker. Gerekli ayarlar: api_key, api_secret, customer_number, password.",
+            Name = DhlGetPackageStatusTool,
+            Description = "DHL Kargo gönderi durumunu çeker. Gerekli ayarlar: api_key, api_secret, customer_code, password.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["shipmentId"] = new() { Type = "string", Description = "MNG shipmentId değeri (zorunlu)." }
+                    ["shipmentId"] = new() { Type = "string", Description = "DHL shipmentId değeri (zorunlu)." }
                 },
                 Required = ["shipmentId"]
             }

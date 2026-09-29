@@ -1,4 +1,4 @@
--- VerificationCodes: müşteriye SMS ile gönderilen doğrulama kodları.
+﻿-- VerificationCodes: müşteriye SMS ile gönderilen doğrulama kodları.
 -- ReferenceNumber belgeyi taşır (sipariş / fatura numarası), sağlayıcı ExtensionDefinitions (Id) ile bağlanır.
 -- Kod 6 hanedir ve baştaki sıfırlar korunsun diye NCHAR(6) tutulur.
 -- Yaşam döngüsü: oluşturmada IsActive = 0 (henüz gönderilmedi) → SMS iletilince 1 → doğrulanınca tekrar 0.
@@ -94,7 +94,10 @@ MERGE dbo.CompanySettingDefinitions AS target
 USING (VALUES
     (N'verification_code_lifetime_seconds', N'security', N'Doğrulama kodu geçerlilik süresi (sn)',
      N'Müşteriye SMS ile gönderilen doğrulama kodunun kaç saniye geçerli olacağı.',
-     N'int', N'number', N'120', N'30', N'900', 20)
+     N'int', N'number', N'120', N'30', N'900', 20),
+    (N'verification_code_resend_interval_seconds', N'security', N'Doğrulama kodu tekrar isteme aralığı (sn)',
+     N'Aynı belge (sipariş) için iki kod isteği arasında geçmesi gereken en az süre. 0 = sınırsız.',
+     N'int', N'number', N'60', N'0', N'900', 21)
 ) AS source ([Key], CategoryCode, DisplayName, Description, DataType, InputType, DefaultValue, MinValue, MaxValue, SortOrder)
 ON target.[Key] = source.[Key]
 WHEN NOT MATCHED THEN

@@ -8,11 +8,11 @@ using Wms.Domain.Entities;
 
 namespace Wms.Persistance.Context.Configurations
 {
-    public sealed class WmsBeforeClaimInstructionConfiguration : IEntityTypeConfiguration<WmsBeforeClaimInstruction>
+    public sealed class WmsBeforeReturnClaimInstructionConfiguration : IEntityTypeConfiguration<WmsBeforeReturnClaimInstruction>
     {
-        public void Configure(EntityTypeBuilder<WmsBeforeClaimInstruction> builder)
+        public void Configure(EntityTypeBuilder<WmsBeforeReturnClaimInstruction> builder)
         {
-            builder.ToTable("WmsBeforeClaimInstructions", "dbo");
+            builder.ToTable("WmsBeforeReturnClaimInstructions", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.SortOrder).IsRequired();

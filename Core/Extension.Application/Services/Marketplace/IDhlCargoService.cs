@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Cargo;
@@ -7,23 +7,30 @@ using Extension.Application.DTOs.Marketplace;
 namespace Extension.Application.Services.Marketplace;
 
 /// <summary>
-/// MNG Kargo gönderi oluşturma, iptal ve takip operasyonları.
+/// DHL Kargo gönderi oluşturma, iptal ve takip operasyonları.
 /// </summary>
-public interface IMngCargoService
+public interface IDhlCargoService
 {
     /// <summary>
-    /// MNG Kargo gönderi durumunu shipmentId ile çeker.
+    /// DHL Kargo gönderi durumunu shipmentId ile çeker.
     /// </summary>
-    Task<MngPackageStatusResponse> GetPackageStatusAsync(Guid companyId, MngPackageStatusQuery query, CancellationToken cancellationToken = default);
+    Task<DhlPackageStatusResponse> GetPackageStatusAsync(Guid companyId, DhlPackageStatusQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Ortak kargo isteğinden gönderi oluşturur; deneme (başarılı/hatalı) CargoLogs'a yazılır.
+    /// Ortak kargo isteğinden gönderi oluşturur; açılan gönderi CargoShipments'a yazılır.
     /// Firma reddederse AppErrors.CargoCreateFailed fırlatır.
     /// </summary>
     Task<CreateCargoResponse> CreateCargoAsync(Guid companyId, CreateCargoRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gönderiyi ReferenceId ile iptal eder; deneme (başarılı/hatalı) CargoLogs'a yazılır.
+    /// İade gönderisi oluşturur (standardcmdapi/createReturnOrder): paketi müşteri verir, gönderi
+    /// şirketin hesabına açılır ve müşteriye gösterilecek iade etiketi adresi döner.
+    /// Açılan gönderi CargoShipments'a iade (IsReturn) olarak yazılır.
+    /// </summary>
+    Task<CreateReturnCargoResponse> CreateReturnCargoAsync(Guid companyId, CreateReturnCargoRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gönderiyi ReferenceId ile iptal eder; açılan gönderi CargoShipments'a yazılır.
     /// Firma reddederse AppErrors.CargoCancelFailed fırlatır.
     /// </summary>
     Task<CancelCargoResponse> CancelCargoAsync(Guid companyId, CancelCargoRequest request, CancellationToken cancellationToken = default);

@@ -8,11 +8,11 @@ using Wms.Domain.Entities;
 
 namespace Wms.Persistance.Context.Configurations
 {
-    public sealed class WmsReturnReasonConfiguration : IEntityTypeConfiguration<WmsReturnReason>
+    public sealed class WmsReturnClaimReasonConfiguration : IEntityTypeConfiguration<WmsReturnClaimReason>
     {
-        public void Configure(EntityTypeBuilder<WmsReturnReason> builder)
+        public void Configure(EntityTypeBuilder<WmsReturnClaimReason> builder)
         {
-            builder.ToTable("WmsReturnReasons", "dbo");
+            builder.ToTable("WmsReturnClaimReasons", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.ReturnCode).HasMaxLength(10).IsRequired();

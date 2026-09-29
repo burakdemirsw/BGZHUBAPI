@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Repositories;
+using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,10 +38,9 @@ public class MarketplaceCredentialProvider : IMarketplaceCredentialProvider
 
         var extension = await _extensionDefinitionRepository
             .GetWhere(x => x.IsActive && x.Code.ToLower() == normalizedCode.ToLower(), tracking: false)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (extension is null)
-            throw new InvalidOperationException($"'{providerCode}' extension tanımı bulunamadı.");
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? await FindByCargoProviderCodeAsync(normalizedCode, cancellationToken)
+            ?? throw new InvalidOperationException($"'{providerCode}' extension tanımı bulunamadı.");
 
         var hasEnabledCompanyExtension = await _companyExtensionRepository
             .GetWhere(x => x.CompanyId == companyId && x.ExtensionId == extension.Id && x.IsEnabled, tracking: false)
@@ -59,5 +59,25 @@ public class MarketplaceCredentialProvider : IMarketplaceCredentialProvider
             .ToDictionary(g => g.Key, g => g.Last().Value?.Trim() ?? string.Empty, StringComparer.OrdinalIgnoreCase);
 
         return new MarketplaceCredentials(extension.Code, values);
+    }
+
+    /// <summary>
+    /// Kargo firmalarının <c>ExtensionDefinitions.Code</c> değeri serbest yazılır ("dhl kargo",
+    /// "Sürat Kargo"); kod tarafı kanonik kodu (dhlcargo, suratcargo ...) kullanır. Tam eşleşme
+    /// bulunamadığında aktif tanımlar aynı çözümlemeden geçirilip eşleştirilir.
+    /// </summary>
+    private async Task<Extension.Domain.Entities.ExtensionDefinition?> FindByCargoProviderCodeAsync(
+        string providerCode,
+        CancellationToken cancellationToken)
+    {
+        var canonicalCode = CargoProviderCodes.Resolve(providerCode);
+        if (canonicalCode is null)
+            return null;
+
+        var definitions = await _extensionDefinitionRepository
+            .GetWhere(x => x.IsActive, tracking: false)
+            .ToListAsync(cancellationToken);
+
+        return definitions.FirstOrDefault(x => CargoProviderCodes.Resolve(x.Code) == canonicalCode);
     }
 }

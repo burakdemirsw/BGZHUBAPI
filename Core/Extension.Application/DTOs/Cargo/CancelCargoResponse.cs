@@ -1,8 +1,8 @@
-namespace Extension.Application.DTOs.Cargo;
+﻿namespace Extension.Application.DTOs.Cargo;
 
 /// <summary>
 /// Gönderi iptal sonucu (tüm firmalar için ortak).
-/// Firma iptali reddederse bu model dönmez; AppErrors.CargoCancelFailed fırlatılır ve CargoLogs'a yazılır.
+/// Firma iptali reddederse bu model dönmez; AppErrors.CargoCancelFailed fırlatılır ve CargoShipments'taki satır açık kalır.
 /// </summary>
 public sealed record CancelCargoResponse(
     string ProviderCode,

@@ -1,4 +1,4 @@
-namespace Domain.Entities
+﻿namespace Domain.Entities
 {
     /// <summary>
     /// Runtime'ın okuduğu dbo.CompanySettingDefinitions.Key değerleri. Tanımın kendisi (tip, varsayılan, kategori)
@@ -14,6 +14,9 @@ namespace Domain.Entities
 
         /// <summary>Müşteri doğrulama kodunun (SMS) geçerlilik süresi, saniye. Varsayılan 120.</summary>
         public const string VerificationCodeLifetimeSeconds = "verification_code_lifetime_seconds";
+
+        /// <summary>Aynı belge için iki kod isteği arasındaki en az süre, saniye. Varsayılan 60.</summary>
+        public const string VerificationCodeResendIntervalSeconds = "verification_code_resend_interval_seconds";
     }
 
     /// <summary>dbo.CompanySettingDefinitions.DataType değerleri.</summary>

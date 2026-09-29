@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.OrderTracking;
@@ -33,6 +33,19 @@ namespace Extension.Application.Services
             Guid companyId,
             Guid extensionId,
             string orderNumber,
+            string? smsProviderCode = null,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Siparişin teslimat telefonuna serbest metin SMS gönderir (iade onay/ret bilgilendirmesi gibi).
+        /// Telefon yoksa <c>AppErrors.OrderTrackingPhoneNotFound</c>, gönderim başarısızsa
+        /// <c>AppErrors.OrderTrackingSmsFailed</c> fırlatılır; yanıt maskeli telefondur.
+        /// </summary>
+        Task<string> SendOrderSmsAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            string message,
             string? smsProviderCode = null,
             CancellationToken cancellationToken = default);
 

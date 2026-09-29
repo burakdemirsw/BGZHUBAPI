@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -20,9 +20,9 @@ namespace Wms.Persistance.Concretes.Services.Queries
     /// Müşteri liste/detay ekranlarının okuma servisi. Müşteri kartı kod anahtarıyla
     /// (CompanyId, CustomerTypeCode, CustomerCode) açıklama, iletişim, adres, öznitelik ve sipariş tablolarına
     /// bağlandığı için <see cref="WmsDbContext"/> üzerinden salt okunur sorgu yapar; kayıt yazmaz.
-    /// Son siparişler sipariş listesiyle aynı şekilde dönsün diye <see cref="IWmsOrderQueryService"/> kullanılır.
+    /// Son siparişler sipariş listesiyle aynı şekilde dönsün diye <see cref="IWmsOrderService"/> kullanılır.
     /// </summary>
-    public sealed class WmsCustomerQueryService : IWmsCustomerQueryService
+    public sealed class WmsCustomerService : IWmsCustomerService
     {
         private const string Lang = WmsDefaults.LangCode;
         private const byte ShippingAddressType = (byte)WmsAddressType.Shipping;
@@ -31,12 +31,12 @@ namespace Wms.Persistance.Concretes.Services.Queries
         private const int RecentOrderCount = 10;
 
         private readonly WmsDbContext _context;
-        private readonly IWmsOrderQueryService _orderQueryService;
+        private readonly IWmsOrderService _orderService;
 
-        public WmsCustomerQueryService(WmsDbContext context, IWmsOrderQueryService orderQueryService)
+        public WmsCustomerService(WmsDbContext context, IWmsOrderService orderService)
         {
             _context = context;
-            _orderQueryService = orderQueryService;
+            _orderService = orderService;
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -226,7 +226,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
 
             var attributes = await GetAttributesAsync(customer, cancellationToken);
             var orderStats = await GetOrderStatsAsync(customer, cancellationToken);
-            var recentOrders = await _orderQueryService.GetListAsync(
+            var recentOrders = await _orderService.GetListAsync(
                 new WmsOrderListRequest(companyId, PageSize: RecentOrderCount, CustomerTypeCode: typeCode, CustomerCode: code),
                 cancellationToken);
 

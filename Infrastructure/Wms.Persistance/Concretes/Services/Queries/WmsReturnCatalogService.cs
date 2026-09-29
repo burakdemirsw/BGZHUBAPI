@@ -16,52 +16,52 @@ namespace Wms.Persistance.Concretes.Services.Queries
     /// İade talebi ekranının kod tablosu okumaları. Kod ve açıklama ayrı tablolarda durduğu için
     /// <see cref="WmsDbContext"/> üzerinden salt okunur join yapılır; kayıt yazılmaz.
     /// </summary>
-    public sealed class WmsReturnCatalogQueryService : IWmsReturnCatalogQueryService
+    public sealed class WmsReturnCatalogService : IWmsReturnCatalogService
     {
         private const string Lang = WmsDefaults.LangCode;
 
         private readonly WmsDbContext _context;
 
-        public WmsReturnCatalogQueryService(WmsDbContext context)
+        public WmsReturnCatalogService(WmsDbContext context)
         {
             _context = context;
         }
 
         /// <summary>Şirketin aktif iade sebepleri, sıralarına göre.</summary>
-        public async Task<List<WmsReturnReasonOptionResponse>> GetReturnReasonsAsync(
+        public async Task<List<WmsReturnClaimReasonOptionResponse>> GetReturnReasonsAsync(
             Guid companyId,
             CancellationToken cancellationToken = default)
         {
-            return await _context.Set<WmsReturnReason>().AsNoTracking()
+            return await _context.Set<WmsReturnClaimReason>().AsNoTracking()
                 .Where(r => r.CompanyId == companyId && r.IsActive)
                 .OrderBy(r => r.SortOrder).ThenBy(r => r.ReturnCode)
-                .Select(r => new WmsReturnReasonOptionResponse(r.ReturnCode, r.ReturnReasonDescription, r.SortOrder))
+                .Select(r => new WmsReturnClaimReasonOptionResponse(r.ReturnCode, r.ReturnReasonDescription, r.SortOrder))
                 .ToListAsync(cancellationToken);
         }
 
         /// <summary>Şirketin iade sonrası işlem seçenekleri, sıralarına göre.</summary>
-        public async Task<List<WmsAfterReturnActionOptionResponse>> GetAfterReturnActionsAsync(
+        public async Task<List<WmsAfterReturnClaimActionOptionResponse>> GetAfterReturnActionsAsync(
             Guid companyId,
             CancellationToken cancellationToken = default)
         {
-            return await _context.Set<WmsAfterReturnAction>().AsNoTracking()
+            return await _context.Set<WmsAfterReturnClaimAction>().AsNoTracking()
                 .Where(a => a.CompanyId == companyId)
                 .OrderBy(a => a.SortOrder).ThenBy(a => a.ActionCode)
-                .Select(a => new WmsAfterReturnActionOptionResponse(a.ActionCode, a.ActionDescription, a.SortOrder))
+                .Select(a => new WmsAfterReturnClaimActionOptionResponse(a.ActionCode, a.ActionDescription, a.SortOrder))
                 .ToListAsync(cancellationToken);
         }
 
         /// <summary>
         /// Şirketin iade öncesi bilgilendirme maddeleri, sıralarına göre.
         /// </summary>
-        public async Task<List<WmsBeforeClaimInstructionResponse>> GetBeforeClaimInstructionsAsync(
+        public async Task<List<WmsBeforeReturnClaimInstructionResponse>> GetBeforeClaimInstructionsAsync(
             Guid companyId,
             CancellationToken cancellationToken = default)
         {
-            return await _context.Set<WmsBeforeClaimInstruction>().AsNoTracking()
+            return await _context.Set<WmsBeforeReturnClaimInstruction>().AsNoTracking()
                 .Where(i => i.CompanyId == companyId)
                 .OrderBy(i => i.SortOrder)
-                .Select(i => new WmsBeforeClaimInstructionResponse(i.SortOrder, i.Content))
+                .Select(i => new WmsBeforeReturnClaimInstructionResponse(i.SortOrder, i.Content))
                 .ToListAsync(cancellationToken);
         }
     }

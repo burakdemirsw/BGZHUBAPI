@@ -5,7 +5,7 @@ namespace Extension.Application.DTOs.OrderTracking;
 
 /// <summary>
 /// Siparişin tüm bilgileri: sorgulama özetine ek olarak durum kodu, kargo takip bağlantısı,
-/// tutarlar, teslimat adresi ve ürün satırları.
+/// tutarlar, ödeme tipi, teslimat adresi ve ürün satırları.
 /// </summary>
 public sealed record OrderTrackingDetailResponse(
     string OrderNumber,
@@ -20,6 +20,8 @@ public sealed record OrderTrackingDetailResponse(
     double TotalAmount,
     double TotalVat,
     double CargoAmount,
+    int? PaymentTypeCode,
+    string? PaymentTypeName,
     string? OrderNote,
     OrderTrackingAddressResponse? DeliveryAddress,
     List<OrderTrackingItemResponse> Items);

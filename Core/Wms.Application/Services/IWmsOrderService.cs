@@ -10,7 +10,7 @@ namespace Wms.Application.Services
     /// Sipariş ekranlarının okuma servisi: liste ve tek siparişin tüm detayı. Kayıt yazmaz;
     /// tablo bazlı CRUD üretilmiş <c>IOrderService</c>'tedir.
     /// </summary>
-    public interface IWmsOrderQueryService
+    public interface IWmsOrderService
     {
         /// <summary>Siparişleri filtreleyip sayfalar; satır başına müşteri, kargo, ödeme ve tutar özeti döner.</summary>
         Task<PagedResult<WmsOrderListItem>> GetListAsync(WmsOrderListRequest request, CancellationToken cancellationToken = default);

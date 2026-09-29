@@ -1,6 +1,6 @@
 namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
-/// MNG Kargo gönderi durumu sorgu parametreleri.
+/// DHL Kargo gönderi durumu sorgu parametreleri.
 /// </summary>
-public sealed record MngPackageStatusQuery(string? ShipmentId = null);
+public sealed record DhlPackageStatusQuery(string? ShipmentId = null);

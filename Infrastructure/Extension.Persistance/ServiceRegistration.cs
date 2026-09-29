@@ -1,5 +1,6 @@
 ﻿using Extension.Application.Repositories;
 using Extension.Application.Services;
+using Extension.Application.Services.Cargo;
 using Extension.Application.Services.InvoiceIntegrator;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
@@ -78,13 +79,16 @@ namespace Extension.Persistance
             services.AddScoped<IIdefixService, IdefixService>();
 
             // Kargo sağlayıcıları
-            services.AddScoped<ICargoLogRepository, CargoLogRepository>();
-            services.AddScoped<ICargoLogService, CargoLogService>();
-            services.AddScoped<IMngCargoService, MngCargoService>();
+            services.AddScoped<ICargoShipmentRepository, CargoShipmentRepository>();
+            services.AddScoped<ICargoShipmentService, CargoShipmentService>();
+            services.AddScoped<IDhlCargoService, DhlCargoService>();
             services.AddScoped<IHepsijetCargoService, HepsijetCargoService>();
             services.AddScoped<IYurticiCargoService, YurticiCargoService>();
             services.AddScoped<IArasCargoService, ArasCargoService>();
             services.AddScoped<ISuratCargoService, SuratCargoService>();
+            // Gönderiyi firma koduna göre yukarıdaki servislerden birine devreder (iade gönderisi vb.).
+            services.AddScoped<ICargoReferenceNumberService, CargoReferenceNumberService>();
+            services.AddScoped<ICargoSenderService, CargoSenderService>();
 
             // Müşteri doğrulama kodları (SMS): kayıt açılır, gönderim NetGsm tarafındadır.
             services.AddScoped<IVerificationCodeRepository, VerificationCodeRepository>();

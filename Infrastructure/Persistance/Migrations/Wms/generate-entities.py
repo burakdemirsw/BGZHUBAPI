@@ -19,7 +19,7 @@ AUDIT = {'CreatedUserId', 'CreatedDate', 'LastUpdatedUserId', 'UpdatedDate'}
 
 # Musterinin actigi belgeler: oturum kullanicisi yoktur, tabloda audit kullanici kolonu bulunmaz.
 # WmsBaseEntity'den gelen kullanici alanlari bu tablolarda EF tarafindan yok sayilir.
-NO_AUDIT_USER = {'WmsReturnClaim', 'WmsReturnClaimLine'}
+NO_AUDIT_USER = {'WmsReturnClaim', 'WmsReturnClaimLine', 'WmsReturnClaimCargo'}
 
 IRREGULAR = {
     'WmsShelves': 'WmsShelf',
@@ -31,7 +31,7 @@ IRREGULAR = {
     'WmsShelfStock': 'WmsShelfStock',
     # 'Status' tekil adin kendisidir; sondaki 's' atilirsa 'Statu' olur.
     'WmsOrderStatus': 'WmsOrderStatus',
-    'WmsClaimStatus': 'WmsClaimStatus',
+    'WmsReturnClaimStatus': 'WmsReturnClaimStatus',
 }
 
 

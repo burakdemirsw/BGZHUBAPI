@@ -10,16 +10,16 @@ namespace Wms.Application.Services
     /// İade talebi ekranının kod tablosu okumaları: iade sebepleri ve iade sonrası yapılacak işlemler.
     /// Yalnızca aktif satırlar, sıralarına göre döner.
     /// </summary>
-    public interface IWmsReturnCatalogQueryService
+    public interface IWmsReturnCatalogService
     {
-        /// <summary>Şirketin tanımladığı iade sebepleri (dbo.WmsReturnReasons).</summary>
-        Task<List<WmsReturnReasonOptionResponse>> GetReturnReasonsAsync(Guid companyId, CancellationToken cancellationToken = default);
+        /// <summary>Şirketin tanımladığı iade sebepleri (dbo.WmsReturnClaimReasons).</summary>
+        Task<List<WmsReturnClaimReasonOptionResponse>> GetReturnReasonsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
-        /// <summary>Şirketin tanımladığı iade sonrası işlemler (dbo.WmsAfterReturnActions).</summary>
-        Task<List<WmsAfterReturnActionOptionResponse>> GetAfterReturnActionsAsync(Guid companyId, CancellationToken cancellationToken = default);
+        /// <summary>Şirketin tanımladığı iade sonrası işlemler (dbo.WmsAfterReturnClaimActions).</summary>
+        Task<List<WmsAfterReturnClaimActionOptionResponse>> GetAfterReturnActionsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
         /// <summary>İade talebi açılmadan önce okunması gereken maddeler (sıralı).</summary>
-        Task<List<WmsBeforeClaimInstructionResponse>> GetBeforeClaimInstructionsAsync(
+        Task<List<WmsBeforeReturnClaimInstructionResponse>> GetBeforeClaimInstructionsAsync(
             Guid companyId,
             CancellationToken cancellationToken = default);
     }

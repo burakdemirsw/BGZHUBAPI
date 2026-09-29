@@ -20,7 +20,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
     /// (satır, döviz, adres, ödeme, kargo, fatura, iade + kod tabloları) repository başına inject yerine
     /// <see cref="WmsDbContext"/> üzerinden salt okunur (AsNoTracking) sorgu yapar; kayıt yazmaz.
     /// </summary>
-    public sealed class WmsOrderQueryService : IWmsOrderQueryService
+    public sealed class WmsOrderService : IWmsOrderService
     {
         private const string Lang = WmsDefaults.LangCode;
         private const byte ShippingAddressType = (byte)WmsAddressType.Shipping;
@@ -30,7 +30,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
 
         private readonly WmsDbContext _context;
 
-        public WmsOrderQueryService(WmsDbContext context)
+        public WmsOrderService(WmsDbContext context)
         {
             _context = context;
         }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -110,6 +110,31 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         }
 
         /// <summary>
+        /// Siparişin teslimat telefonuna serbest metin SMS gönderir; doğrulama kodu akışıyla aynı
+        /// telefon kaynağını ve sağlayıcı seçimini kullanır.
+        /// </summary>
+        public async Task<string> SendOrderSmsAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            string message,
+            string? smsProviderCode = null,
+            CancellationToken cancellationToken = default)
+        {
+            var (order, _) = await GetProviderOrderAsync(companyId, extensionId, orderNumber, cancellationToken);
+
+            var phone = order.TeslimatAdresi?.AliciTelefon;
+            if (string.IsNullOrWhiteSpace(phone))
+                throw AppErrors.OrderTrackingPhoneNotFound;
+
+            var smsResult = await _smsSenderService.SendSmsAsync(companyId, phone, message, smsProviderCode, cancellationToken);
+            if (!smsResult.IsSuccess)
+                throw AppErrors.OrderTrackingSmsFailed(smsResult.ErrorMessage);
+
+            return MaskPhone(phone);
+        }
+
+        /// <summary>
         /// Müşterinin girdiği kodu doğrular; doğruysa siparişin takip bilgisini döner.
         /// </summary>
         public async Task<OrderTrackingDetailResponse> VerifyAsync(
@@ -173,9 +198,12 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 Trim(order.KargoTakipNo),
                 CanRequestReturn(order.SiparisDurumu, order.KargoTakipNo));
 
-        /// <summary>Detay: özet alanlar + durum kodu, takip bağlantısı, tutarlar, adres ve ürünler.</summary>
-        private static OrderTrackingDetailResponse MapToDetail(WebSiparis order, string orderNumber) =>
-            new(
+        /// <summary>Detay: özet alanlar + durum kodu, takip bağlantısı, tutarlar, ödeme tipi, adres ve ürünler.</summary>
+        private static OrderTrackingDetailResponse MapToDetail(WebSiparis order, string orderNumber)
+        {
+            var payment = GetMainPayment(order);
+
+            return new(
                 string.IsNullOrWhiteSpace(order.SiparisNo) ? orderNumber : order.SiparisNo,
                 MaskCustomerName(order.UyeAdi),
                 ToNullableDate(order.SiparisTarihi),
@@ -188,9 +216,42 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 order.ToplamTutar,
                 order.ToplamKdv,
                 order.KargoTutari,
+                payment?.OdemeTipi,
+                GetPaymentTypeName(payment),
                 Trim(order.SiparisNotu),
                 MapAddress(order.TeslimatAdresi),
                 MapItems(order));
+        }
+
+        /// <summary>
+        /// Siparişin ödemesi: Ticimax birden çok ödeme satırı dönebildiği için tutarı en büyük olan
+        /// satır esas ödeme sayılır (ör. hediye çeki + kredi kartı).
+        /// </summary>
+        private static WebSiparisOdeme? GetMainPayment(WebSiparis order) =>
+            order.Odemeler?
+                .OrderByDescending(payment => payment.Tutar)
+                .FirstOrDefault();
+
+        /// <summary>
+        /// Ödeme tipinin müşteriye gösterilen adı. Ticimax ödeme tipi kodları için ad sözlüğü
+        /// vermediğinden ad, ödeme satırındaki alanlardan çıkarılır; çıkarılamazsa kod dönmekle yetinilir.
+        /// </summary>
+        private static string? GetPaymentTypeName(WebSiparisOdeme? payment)
+        {
+            if (payment is null)
+                return null;
+
+            if (payment.KapidaOdemeTutari > 0)
+                return "Kapıda Ödeme";
+
+            if (payment.HavaleBankaID > 0 || payment.HavaleHesapID > 0)
+                return "Havale/EFT";
+
+            if (payment.KKOdemeBankaID > 0)
+                return "Kredi Kartı";
+
+            return null;
+        }
 
         /// <summary>Teslimat adresi; açık adres metni taşınmaz, yalnızca il/ilçe/semt döner.</summary>
         private static OrderTrackingAddressResponse? MapAddress(TeslimatAdres? address) =>

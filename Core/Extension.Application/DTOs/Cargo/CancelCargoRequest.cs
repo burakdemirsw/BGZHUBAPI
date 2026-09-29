@@ -1,17 +1,17 @@
-namespace Extension.Application.DTOs.Cargo;
+﻿namespace Extension.Application.DTOs.Cargo;
 
 /// <summary>
 /// Tüm kargo firmaları için ortak gönderi iptal (silme) isteği.
 /// </summary>
 public sealed record CancelCargoRequest
 {
-    /// <summary>Oluşturmada gönderilen entegrasyon kodu (MNG referenceId, Aras IntegrationCode, Yurtiçi cargoKey, Sürat özel takip no, Hepsijet customerDeliveryNo).</summary>
+    /// <summary>Oluşturmada gönderilen entegrasyon kodu (DHL referenceId, Aras IntegrationCode, Yurtiçi cargoKey, Sürat özel takip no, Hepsijet customerDeliveryNo).</summary>
     public string ReferenceId { get; init; } = string.Empty;
 
-    /// <summary>MNG gönderi numarası (barkod oluşturulduysa); diğer firmalarda kullanılmaz.</summary>
+    /// <summary>DHL gönderi numarası (barkod oluşturulduysa); diğer firmalarda kullanılmaz.</summary>
     public string? ShipmentId { get; init; }
 
-    /// <summary>Sipariş numarası; yalnızca CargoLogs'ta aramayı kolaylaştırmak için.</summary>
+    /// <summary>Sipariş numarası; yalnızca CargoShipments'ta aramayı kolaylaştırmak için.</summary>
     public string? OrderNumber { get; init; }
 
     /// <summary>Gönderi oluşturulurken kullanılan ödeme tipi (1 gönderici, 2 alıcı); Yurtiçi/Sürat'ta GO/AO hesabını seçer.</summary>

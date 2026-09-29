@@ -1,4 +1,4 @@
-namespace Wms.Domain.Enums
+﻿namespace Wms.Domain.Enums
 {
     /// <summary>
     /// Runtime'ın okuduğu dbo.WmsOrderTrackingSettingDefinitions.SettingKey değerleri. Tanımın kendisi
@@ -17,5 +17,11 @@ namespace Wms.Domain.Enums
 
         /// <summary>İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı.</summary>
         public const string ReturnShippingDayLimit = "return_shipping_day_limit";
+
+        /// <summary>İade talebi onaylandığında müşteriye gidecek SMS metni ({claimNumber}, {orderNumber}, {brandName}, {note}).</summary>
+        public const string ReturnClaimApprovedSmsTemplate = "return_claim_approved_sms";
+
+        /// <summary>İade talebi reddedildiğinde müşteriye gidecek SMS metni ({claimNumber}, {orderNumber}, {brandName}, {note}).</summary>
+        public const string ReturnClaimRejectedSmsTemplate = "return_claim_rejected_sms";
     }
 }

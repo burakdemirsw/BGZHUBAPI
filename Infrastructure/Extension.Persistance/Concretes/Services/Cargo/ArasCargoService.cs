@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using System.Security;
@@ -9,6 +9,7 @@ using Domain.Exceptions;
 using Extension.Application.DTOs.Cargo;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
+using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Repositories;
 using ArasCargoSoap;
@@ -32,9 +33,9 @@ public class ArasCargoService : BaseCargoService, IArasCargoService
         IMarketplaceCredentialProvider credentialProvider,
         IExtensionRequestLogRepository extensionRequestLogRepository,
         IExtensionRequestLogContextAccessor contextAccessor,
-        ICargoLogService cargoLogService,
+        ICargoShipmentService cargoShipmentService,
         ILogger<ArasCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoLogService)
+        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService)
     {
         _logger = logger;
     }

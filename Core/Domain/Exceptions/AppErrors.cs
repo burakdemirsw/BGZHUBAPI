@@ -416,7 +416,7 @@ namespace Domain.Exceptions
         public static AppException N11ApiError(string? detail = null) =>
             new("N11_API", detail ?? "n11 API hatası.", (int)HttpStatusCode.BadGateway);
 
-        // ── Kargo (MNG, Aras, Yurtiçi, Sürat, Hepsijet) ──
+        // ── Kargo (DHL, Aras, Yurtiçi, Sürat, Hepsijet) ──
         /// <summary>
         /// Kargo oluşturma isteğindeki eksik/hatalı alanlar için factory method.
         /// </summary>
@@ -434,6 +434,12 @@ namespace Domain.Exceptions
         /// </summary>
         public static AppException CargoCancelFailed(string providerName, string? detail = null) =>
             new("CARGO_API", $"{providerName} kargo iptal edilemedi: {detail ?? "bilinmeyen hata"}", (int)HttpStatusCode.BadGateway);
+
+        /// <summary>
+        /// Extension kodu için kargo servisi tanımlı değil (ICargoSenderService eşlemesi yok).
+        /// </summary>
+        public static AppException CargoProviderNotSupported(string providerCode) =>
+            new("CARGO_002", $"'{providerCode}' için kargo gönderisi oluşturma desteklenmiyor.", (int)HttpStatusCode.BadRequest);
 
         // ── Sipariş takip (müşteriye açık ekran) ──
         public static AppException OrderTrackingExtensionNotFound => new("ORDERTRACK_001", "Sipariş takibi için extension bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -454,6 +460,7 @@ namespace Domain.Exceptions
         public static AppException VerificationCodeInvalid => new("VERIFICATION_002", "Doğrulama kodu geçersiz veya artık kullanılamaz.", (int)HttpStatusCode.BadRequest);
         public static AppException VerificationCodeReferenceRequired => new("VERIFICATION_003", "Doğrulama kodu için belge numarası (ReferenceNumber) zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException VerificationCodeExpired => new("VERIFICATION_005", "Doğrulama kodunun süresi doldu, yeni kod isteyin.", (int)HttpStatusCode.BadRequest);
+        public static AppException VerificationCodeTooFrequent => new("VERIFICATION_006", "Aynı belge için çok sık kod istendi, lütfen biraz bekleyin.", (int)HttpStatusCode.TooManyRequests);
 
         /// <summary>
         /// Benzersiz 6 haneli kod üretilemediğinde (aynı şirket + sağlayıcıda tüm denemeler çakıştı).

@@ -45,6 +45,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 query = query.Where(x =>
                     (x.ExternalClaimLineId != null && x.ExternalClaimLineId.ToLower().Contains(searchTerm)) ||
                     (x.SourceItemCode != null && x.SourceItemCode.ToLower().Contains(searchTerm)) ||
+                    (x.SourceImageUrl != null && x.SourceImageUrl.ToLower().Contains(searchTerm)) ||
                     (x.ItemCode != null && x.ItemCode.ToLower().Contains(searchTerm)) ||
                     (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
                     (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)) ||
@@ -66,6 +67,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "orderlineid" => request.SortDescending ? query.OrderByDescending(x => x.OrderLineId) : query.OrderBy(x => x.OrderLineId),
                 "externalclaimlineid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalClaimLineId) : query.OrderBy(x => x.ExternalClaimLineId),
                 "sourceitemcode" => request.SortDescending ? query.OrderByDescending(x => x.SourceItemCode) : query.OrderBy(x => x.SourceItemCode),
+                "sourceimageurl" => request.SortDescending ? query.OrderByDescending(x => x.SourceImageUrl) : query.OrderBy(x => x.SourceImageUrl),
                 "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
                 "colorcode" => request.SortDescending ? query.OrderByDescending(x => x.ColorCode) : query.OrderBy(x => x.ColorCode),
                 "itemdim1code" => request.SortDescending ? query.OrderByDescending(x => x.ItemDim1Code) : query.OrderBy(x => x.ItemDim1Code),
@@ -114,6 +116,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 OrderLineId = request.OrderLineId,
                 ExternalClaimLineId = request.ExternalClaimLineId,
                 SourceItemCode = request.SourceItemCode,
+                SourceImageUrl = request.SourceImageUrl,
                 ItemCode = request.ItemCode,
                 ColorCode = request.ColorCode,
                 ItemDim1Code = request.ItemDim1Code,
@@ -150,6 +153,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.OrderLineId = request.OrderLineId;
             entity.ExternalClaimLineId = request.ExternalClaimLineId;
             entity.SourceItemCode = request.SourceItemCode;
+            entity.SourceImageUrl = request.SourceImageUrl;
             entity.ItemCode = request.ItemCode;
             entity.ColorCode = request.ColorCode;
             entity.ItemDim1Code = request.ItemDim1Code;
@@ -189,6 +193,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.OrderLineId,
                 entity.ExternalClaimLineId,
                 entity.SourceItemCode,
+                entity.SourceImageUrl,
                 entity.ItemCode,
                 entity.ColorCode,
                 entity.ItemDim1Code,

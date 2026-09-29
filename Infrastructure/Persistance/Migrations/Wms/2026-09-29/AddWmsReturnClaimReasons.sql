@@ -1,5 +1,5 @@
 /*
-    WmsReturnReasons: iade sebepleri — şirket bazında tek tablo.
+    WmsReturnClaimReasons: iade sebepleri — şirket bazında tek tablo.
 
     Sebep artık koddur ve açıklaması aynı satırdadır; ayrı açıklama/eşleme tablosu yoktur.
     Belgeler (CompanyId, ReturnCode) ikilisiyle bağlanır: WmsClaimLines.ReturnReasonCode,
@@ -22,11 +22,11 @@ BEGIN
 END
 GO
 
-IF OBJECT_ID(N'dbo.WmsReturnReasons', N'U') IS NULL
+IF OBJECT_ID(N'dbo.WmsReturnClaimReasons', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WmsReturnReasons
+    CREATE TABLE dbo.WmsReturnClaimReasons
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnReasons PRIMARY KEY DEFAULT NEWID(),
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnClaimReasons PRIMARY KEY DEFAULT NEWID(),
         CompanyId                   UNIQUEIDENTIFIER NOT NULL,
         ReturnCode                  NVARCHAR(10)     NOT NULL,
         ReturnReasonDescription     NVARCHAR(200)    NOT NULL,
@@ -36,21 +36,21 @@ BEGIN
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WmsReturnReasons_ReturnCode UNIQUE (CompanyId, ReturnCode),
-        CONSTRAINT FK_WmsReturnReasons_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
-        CONSTRAINT FK_WmsReturnReasons_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
-        CONSTRAINT FK_WmsReturnReasons_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+        CONSTRAINT UQ_WmsReturnClaimReasons_ReturnCode UNIQUE (CompanyId, ReturnCode),
+        CONSTRAINT FK_WmsReturnClaimReasons_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsReturnClaimReasons_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsReturnClaimReasons_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
 
 -- Önceki sürümle (şirketsiz kod tablosu + ayrı açıklama/eşleme tabloları) kurulmuş veritabanı temizlenir.
-IF OBJECT_ID(N'dbo.WmsReturnReasonMappings', N'U') IS NOT NULL
-    DROP TABLE dbo.WmsReturnReasonMappings;
+IF OBJECT_ID(N'dbo.WmsReturnClaimReasonMappings', N'U') IS NOT NULL
+    DROP TABLE dbo.WmsReturnClaimReasonMappings;
 GO
 
-IF OBJECT_ID(N'dbo.WmsReturnReasonDesc', N'U') IS NOT NULL
-    DROP TABLE dbo.WmsReturnReasonDesc;
+IF OBJECT_ID(N'dbo.WmsReturnClaimReasonDesc', N'U') IS NOT NULL
+    DROP TABLE dbo.WmsReturnClaimReasonDesc;
 GO
 
 -- İade satırındaki kod alanı (ham sebep WmsClaimLines.ReasonCode'da kalır).
@@ -61,7 +61,7 @@ GO
 -- Sebep kataloğu: her şirkete varsayılan satırlar açılır; şirket sonradan kendi sebeplerini ekler.
 DECLARE @SeedUserId UNIQUEIDENTIFIER = (SELECT TOP 1 Id FROM dbo.Users ORDER BY CreatedDate, Id);
 
-MERGE dbo.WmsReturnReasons AS target
+MERGE dbo.WmsReturnClaimReasons AS target
 USING (
     SELECT c.Id AS CompanyId, r.ReturnCode, r.ReturnReasonDescription, r.SortOrder
     FROM dbo.Companies AS c
@@ -90,25 +90,25 @@ UPDATE cl
    SET cl.ReturnReasonCode = NULL
   FROM dbo.WmsClaimLines AS cl
  WHERE cl.ReturnReasonCode IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM dbo.WmsReturnReasons AS rr
+   AND NOT EXISTS (SELECT 1 FROM dbo.WmsReturnClaimReasons AS rr
                    WHERE rr.CompanyId = cl.CompanyId AND rr.ReturnCode = cl.ReturnReasonCode);
 
 UPDATE il
    SET il.ReturnReasonCode = NULL
   FROM dbo.WmsInvoiceLines AS il
  WHERE il.ReturnReasonCode IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM dbo.WmsReturnReasons AS rr
+   AND NOT EXISTS (SELECT 1 FROM dbo.WmsReturnClaimReasons AS rr
                    WHERE rr.CompanyId = il.CompanyId AND rr.ReturnCode = il.ReturnReasonCode);
 GO
 
 IF OBJECT_ID(N'dbo.FK_WmsClaimLines_ReturnReasons', N'F') IS NULL
     ALTER TABLE dbo.WmsClaimLines ADD CONSTRAINT FK_WmsClaimLines_ReturnReasons
-        FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnReasons (CompanyId, ReturnCode);
+        FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnClaimReasons (CompanyId, ReturnCode);
 GO
 
 IF OBJECT_ID(N'dbo.FK_WmsInvoiceLines_ReturnReasons', N'F') IS NULL
     ALTER TABLE dbo.WmsInvoiceLines ADD CONSTRAINT FK_WmsInvoiceLines_ReturnReasons
-        FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnReasons (CompanyId, ReturnCode);
+        FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnClaimReasons (CompanyId, ReturnCode);
 GO
 
 SET NOEXEC OFF;

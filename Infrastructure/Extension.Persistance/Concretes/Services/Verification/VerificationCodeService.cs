@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
+using Application.DTOs.Company;
 using Application.Services;
 using Domain.Entities;
 using Domain.Exceptions;
@@ -25,6 +26,9 @@ namespace Extension.Persistance.Concretes.Services.Verification
         /// <summary>Şirket ayarı tanımlı değilse kullanılacak geçerlilik süresi (saniye).</summary>
         private const int DefaultLifetimeSeconds = 120;
 
+        /// <summary>Şirket ayarı tanımlı değilse aynı belge için iki kod isteği arasındaki en az süre (saniye).</summary>
+        private const int DefaultResendIntervalSeconds = 60;
+
         /// <summary>Kod aralığı 000000-999999; geçerli kodlarla çakışırsa bu kadar kez yeniden denenir.</summary>
         private const int KeyGenerationAttemptLimit = 10;
 
@@ -44,13 +48,18 @@ namespace Extension.Persistance.Concretes.Services.Verification
 
         /// <summary>
         /// Belge için 6 haneli yeni kod üretir ve <c>IsActive = false</c> ile kaydeder.
-        /// Geçerlilik süresi şirket ayarından (<c>verification_code_lifetime_seconds</c>) okunur.
+        /// Geçerlilik süresi şirket ayarından (<c>verification_code_lifetime_seconds</c>), aynı belge için
+        /// iki istek arasındaki en az süre <c>verification_code_resend_interval_seconds</c>'ten okunur.
         /// </summary>
         public async Task<VerificationCodeResponse> CreateAsync(CreateVerificationCodeRequest request)
         {
             var referenceNumber = NormalizeReference(request.ReferenceNumber);
 
             var now = DateTime.UtcNow;
+            var settings = await _companySettingService.GetValuesAsync(request.CompanyId);
+
+            await EnsureResendIntervalPassedAsync(request, referenceNumber, settings, now);
+
             var entity = new VerificationCode
             {
                 Id = Guid.NewGuid(),
@@ -60,7 +69,7 @@ namespace Extension.Persistance.Concretes.Services.Verification
                 ExtensionCode = await ResolveExtensionCodeAsync(request.ExtensionId),
                 Key = await GenerateUniqueKeyAsync(request.CompanyId, request.ExtensionId, now),
                 IsActive = false,
-                ExpireDate = now.AddSeconds(await ResolveLifetimeSecondsAsync(request.CompanyId)),
+                ExpireDate = now.AddSeconds(ResolveLifetimeSeconds(settings)),
                 CreatedDate = now,
                 UpdatedDate = now
             };
@@ -242,12 +251,42 @@ namespace Extension.Persistance.Concretes.Services.Verification
         /// <summary>
         /// Geçerlilik süresi şirket ayarından okunur; tanım yoksa veya geçersizse 120 saniye kullanılır.
         /// </summary>
-        private async Task<int> ResolveLifetimeSecondsAsync(Guid companyId)
+        private static int ResolveLifetimeSeconds(CompanySettingValues settings)
         {
-            var values = await _companySettingService.GetValuesAsync(companyId);
-            var lifetimeSeconds = values.GetInt(CompanySettingKeys.VerificationCodeLifetimeSeconds, DefaultLifetimeSeconds);
+            var lifetimeSeconds = settings.GetInt(CompanySettingKeys.VerificationCodeLifetimeSeconds, DefaultLifetimeSeconds);
 
             return lifetimeSeconds < 1 ? DefaultLifetimeSeconds : lifetimeSeconds;
+        }
+
+        /// <summary>
+        /// Aynı belge (sipariş) için kısa aralıkla ikinci kod istenmesini engeller: son kod isteğinden
+        /// beri şirket ayarındaki süre (<c>verification_code_resend_interval_seconds</c>, varsayılan 60 sn)
+        /// geçmediyse <c>AppErrors.VerificationCodeTooFrequent</c> fırlatılır. Ayar 0 ise kontrol kapanır.
+        /// </summary>
+        private async Task EnsureResendIntervalPassedAsync(
+            CreateVerificationCodeRequest request,
+            string referenceNumber,
+            CompanySettingValues settings,
+            DateTime now)
+        {
+            var intervalSeconds = settings.GetInt(
+                CompanySettingKeys.VerificationCodeResendIntervalSeconds,
+                DefaultResendIntervalSeconds);
+
+            if (intervalSeconds < 1)
+                return;
+
+            var threshold = now.AddSeconds(-intervalSeconds);
+
+            var hasRecentCode = await _verificationCodeRepository
+                .GetWhere(x => x.CompanyId == request.CompanyId
+                            && x.ExtensionId == request.ExtensionId
+                            && x.ReferenceNumber == referenceNumber
+                            && x.CreatedDate > threshold, tracking: false)
+                .AnyAsync();
+
+            if (hasRecentCode)
+                throw AppErrors.VerificationCodeTooFrequent;
         }
 
         /// <summary>

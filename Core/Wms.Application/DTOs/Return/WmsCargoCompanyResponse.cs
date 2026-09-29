@@ -1,11 +1,14 @@
+﻿using System;
+
 namespace Wms.Application.DTOs.Return;
 
 /// <summary>
-/// İade ekranında seçilebilen kargo şirketi (dbo.WmsReturnCargoCompanies + WmsDeliveryCompanyDesc).
+/// İade ekranında seçilebilen kargo şirketi (dbo.WmsReturnClaimCargoCompanies); kod ve ad kargo firmasının
+/// extension tanımından (dbo.ExtensionDefinitions) okunur.
 /// </summary>
 public sealed record WmsCargoCompanyResponse(
+    Guid CargoExtensionId,
     string Code,
     string Name,
-    string? LogoUrl,
     string? CustomerNo,
     string? AccountTitle);

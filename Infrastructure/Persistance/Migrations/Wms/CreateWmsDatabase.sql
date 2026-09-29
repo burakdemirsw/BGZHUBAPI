@@ -2806,12 +2806,11 @@ BEGIN
     (
         Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnClaims PRIMARY KEY DEFAULT NEWID(),
         CompanyId               UNIQUEIDENTIFIER NOT NULL,
-        ClaimNumber             NVARCHAR(30)     NOT NULL,  -- WmsCodeSequences (SequenceCode = 'ReturnClaim')
+        ClaimNumber             NVARCHAR(30)     NOT NULL,  -- WmsCodeSequences (SequenceCode = 'RC'): 1-RC-{sıra}
 
-        OrderNumber             NVARCHAR(100)    NOT NULL,  -- sağlayıcıdaki sipariş numarası (iade her zaman bir siparişe bağlıdır)
-        OrderHeaderId           UNIQUEIDENTIFIER NULL,      -- sipariş WMS'e aktarıldıysa belgesi
-        CustomerTypeCode        TINYINT          NULL,
-        CustomerCode            NVARCHAR(30)     NULL,
+        -- Sipariş belgesine bağ tutulmaz: iade sağlayıcıdaki sipariş numarasıyla izlenir, müşteri
+        -- kartı da belgede tekrar edilmez (siparişten okunur).
+        OrderNumber             NVARCHAR(100)    NOT NULL,
 
         ExtensionCode           NVARCHAR(50)     NOT NULL,  -- dbo.ExtensionDefinitions (Code): ikas, shopify, ticimax ...
         CompanyExtensionId      UNIQUEIDENTIFIER NULL,
@@ -2819,20 +2818,19 @@ BEGIN
         SyncSource              TINYINT          NOT NULL DEFAULT 3,  -- 1 Servis, 2 Webhook, 3 Manuel
 
         ClaimDate               DATETIME2        NOT NULL,
-        StatusCode              TINYINT          NOT NULL DEFAULT 0,  -- WmsClaimStatus kodu
+        StatusCode              TINYINT          NOT NULL DEFAULT 0,  -- WmsReturnClaimStatus kodu
         ReturnReasonCode        NVARCHAR(10)     NULL,      -- belge geneli sebep; satır bazlı sebep satırdadır
-        AfterReturnActionCode   NVARCHAR(10)     NULL,      -- paket teslim alınınca yapılacak işlem (WmsAfterReturnActions)
+        AfterReturnActionCode   NVARCHAR(10)     NULL,      -- paket teslim alınınca yapılacak işlem (WmsAfterReturnClaimActions)
         CustomerNote            NVARCHAR(2000)   NULL,      -- müşterinin iade talebine eklediği not
         SourceLastModifiedDate  DATETIME2        NULL,
         PayloadHash             CHAR(64)         NULL,      -- sitenin son ham cevabının SHA-256'sı
 
-        CargoExtensionId        UNIQUEIDENTIFIER NULL,     -- iade paketinin gönderileceği kargo firması: dbo.ExtensionDefinitions (Id)
-        DeliveryCompanyCode     NVARCHAR(10)     NULL,      -- ham firma adı WmsDeliveryCompanyMappings ile çevrilir
+        CargoExtensionId        UNIQUEIDENTIFIER NULL,      -- iade paketinin gönderileceği kargo firması: dbo.ExtensionDefinitions (Id)
+        -- Açık gönderinin kargo firmasına giden referans numarası (dbo.WmsReturnClaimCargos.ReferenceNumber);
+        -- gönderi iptal edilince takip numarasıyla birlikte düşer.
+        CargoReferenceId        NVARCHAR(50)     NULL,
         CargoTrackingNumber     NVARCHAR(100)    NULL,
-        CargoTrackingLink       NVARCHAR(1000)   NULL,
-        CargoSenderNumber       NVARCHAR(100)    NULL,
         ReceivedDate            DATETIME2        NULL,
-        ReceivedByUserId        UNIQUEIDENTIFIER NULL,
 
         Note                    NVARCHAR(2000)   NULL,
         LastSyncedDate          DATETIME2        NOT NULL DEFAULT SYSUTCDATETIME(),
@@ -2841,19 +2839,19 @@ BEGIN
         CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT UQ_WmsReturnClaims_Number UNIQUE (CompanyId, ClaimNumber),
-        CONSTRAINT FK_WmsReturnClaims_Orders FOREIGN KEY (OrderHeaderId) REFERENCES dbo.WmsOrders (OrderHeaderId),
-        CONSTRAINT FK_WmsReturnClaims_Customers FOREIGN KEY (CompanyId, CustomerTypeCode, CustomerCode) REFERENCES dbo.WmsCustomers (CompanyId, CustomerTypeCode, CustomerCode),
-        CONSTRAINT FK_WmsReturnClaims_DeliveryCompany FOREIGN KEY (CompanyId, DeliveryCompanyCode) REFERENCES dbo.WmsDeliveryCompany (CompanyId, DeliveryCompanyCode),
-        CONSTRAINT FK_WmsReturnClaims_Status FOREIGN KEY (StatusCode) REFERENCES dbo.WmsClaimStatus (StatusCode),
-        CONSTRAINT FK_WmsReturnClaims_ReturnReasons FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnReasons (CompanyId, ReturnCode),
-        CONSTRAINT FK_WmsReturnClaims_AfterReturnActions FOREIGN KEY (CompanyId, AfterReturnActionCode) REFERENCES dbo.WmsAfterReturnActions (CompanyId, ActionCode),
+        CONSTRAINT FK_WmsReturnClaims_Status FOREIGN KEY (StatusCode) REFERENCES dbo.WmsReturnClaimStatus (StatusCode),
+        CONSTRAINT FK_WmsReturnClaims_ReturnReasons FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnClaimReasons (CompanyId, ReturnCode),
+        CONSTRAINT FK_WmsReturnClaims_AfterReturnActions FOREIGN KEY (CompanyId, AfterReturnActionCode) REFERENCES dbo.WmsAfterReturnClaimActions (CompanyId, ActionCode),
         CONSTRAINT FK_WmsReturnClaims_Extension FOREIGN KEY (ExtensionCode) REFERENCES dbo.ExtensionDefinitions (Code),
         CONSTRAINT FK_WmsReturnClaims_CargoExtension FOREIGN KEY (CargoExtensionId) REFERENCES dbo.ExtensionDefinitions (Id),
-        CONSTRAINT FK_WmsReturnClaims_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
-        CONSTRAINT FK_WmsReturnClaims_ReceivedByUser FOREIGN KEY (ReceivedByUserId) REFERENCES dbo.Users (Id)
+        CONSTRAINT FK_WmsReturnClaims_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id)
     );
     CREATE INDEX IX_WmsReturnClaims_Order ON dbo.WmsReturnClaims (CompanyId, OrderNumber);
     CREATE INDEX IX_WmsReturnClaims_Status ON dbo.WmsReturnClaims (CompanyId, StatusCode, ClaimDate);
+    -- Aynı siparişe iptal edilmemiş (StatusCode <> 9) ikinci talep açılamaz.
+    CREATE UNIQUE INDEX UQ_WmsReturnClaims_OpenOrder
+        ON dbo.WmsReturnClaims (CompanyId, ExtensionCode, OrderNumber)
+        WHERE StatusCode <> 9;
     -- Aynı site iadesi ikinci kez açılmaz; elle açılan iadelerde (ExternalClaimId NULL) kısıt işlemez.
     CREATE UNIQUE INDEX UQ_WmsReturnClaims_Source
         ON dbo.WmsReturnClaims (CompanyId, ExtensionCode, ExternalClaimId)
