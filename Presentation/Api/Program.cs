@@ -26,6 +26,10 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAll", policy =>
     {
         policy.WithOrigins(
+            "https://hub.raftakip.com",
+            "http://hub.raftakip.com",
+            "http://hubapi.raftakip.com",
+             "https://hubapi.raftakip.com",
                 "http://localhost:4200",
                 "https://localhost:4200",
 "http://localhost:8990",
