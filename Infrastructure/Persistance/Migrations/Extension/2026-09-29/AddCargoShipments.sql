@@ -11,7 +11,7 @@
 
     Script tekrar çalıştırılabilir.
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;

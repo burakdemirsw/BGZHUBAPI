@@ -11,8 +11,8 @@ DB='WmsSchemaTest'
 tmp="_tmp_validate.sql"
 trap 'rm -f "$tmp"' EXIT
 
-# Test DB'sinde USE NebimAI yerine test veritabani kullanilir.
-sed "s/^USE NebimAI;$/USE ${DB};/" CreateWmsDatabase.sql > "$tmp"
+# Test DB'sinde USE BgzHub yerine test veritabani kullanilir.
+sed "s/^USE BgzHub;$/USE ${DB};/" CreateWmsDatabase.sql > "$tmp"
 
 echo "--- test veritabani yeniden olusturuluyor ---"
 "$SQLCMD" -S "$SRV" -d master -b -Q "

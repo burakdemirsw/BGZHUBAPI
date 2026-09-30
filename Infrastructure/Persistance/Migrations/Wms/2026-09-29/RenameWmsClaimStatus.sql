@@ -11,7 +11,7 @@
     Önkoşul: MergeWmsClaimStatusDesc.sql çalıştırılmış olmalı (StatusDescription kolonu).
     Script tekrar çalıştırılabilir.
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;

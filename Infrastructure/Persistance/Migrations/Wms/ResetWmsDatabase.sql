@@ -1,11 +1,11 @@
 ﻿/*
-    NebimAI: yalnızca WMS tablolarını (dbo.Wms*) kaldırır; ardından CreateWmsDatabase.sql ile şema temiz kurulur.
+    BgzHub: yalnızca WMS tablolarını (dbo.Wms*) kaldırır; ardından CreateWmsDatabase.sql ile şema temiz kurulur.
 
     Neden: Tablo adlandırması birkaç kez değişti (WMS_/cd/bs önekli → öneksiz → WMS_ → Wms) ve WMS ayrı
     veritabanından ana veritabanına taşındı. CreateWmsDatabase.sql var olan tabloyu yeniden oluşturmadığı için
     eski kuşak tablolar ve FK'ları geride kalıyor.
 
-    ⚠ Bu script artık ANA veritabanında (NebimAI) çalışır. Bu yüzden iki koruma vardır:
+    ⚠ Bu script artık ANA veritabanında (BgzHub) çalışır. Bu yüzden iki koruma vardır:
       1) Yalnızca adı 'Wms' ile başlayan tablolar silinir — ana sistem tabloları (Users, Companies, Orders...)
          hiçbir koşulda silinmez.
       2) Başlangıç verisi dışında satır taşıyan bir WMS tablosu varsa script hiçbir şey silmeden durur.
@@ -14,7 +14,7 @@
 
     Kullanım: 1) ResetWmsDatabase.sql  2) CreateWmsDatabase.sql  3) SeedWmsGeography.sql  4) SeedWmsTaxOffices.sql
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;
@@ -33,7 +33,7 @@ INSERT @SeedBaseNames VALUES
     -- Durum kod tablolari ve eslemeleri.
     (N'OrderStatus'), (N'OrderStatusDesc'), (N'ClaimStatus'), (N'ClaimStatusDesc'), (N'ClaimStatusMappings'),
     (N'ReturnReasons'),
-    (N'AfterReturnActions'),
+    (N'AfterReturnClaimActions'),
     (N'OrderType'), (N'OrderTypeDesc'), (N'Process'), (N'ProcessDesc'),
     -- Kurulumda her sirkete acilan varsayilan ofis/depo ve vergi dairesi katalogu.
     (N'Offices'), (N'Warehouses'), (N'TaxOffice'), (N'TaxOfficeDesc'),

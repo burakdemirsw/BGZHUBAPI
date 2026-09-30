@@ -13,22 +13,15 @@ namespace Wms.Domain.Entities
         public Guid ClaimHeaderId { get; set; }
         public Guid CompanyId { get; set; }
         public int SortOrder { get; set; }
-        public Guid? OrderLineId { get; set; }
         public string? ExternalClaimLineId { get; set; }
-        public string? SourceItemCode { get; set; }
         public string? SourceImageUrl { get; set; }
         public string? ItemCode { get; set; }
         public string? ColorCode { get; set; }
         public string? ItemDim1Code { get; set; }
         public string? BatchCode { get; set; }
-        public string? UsedBarcode { get; set; }
+        public string? Barcode { get; set; }
         public int Quantity { get; set; }
-        public int AcceptedQuantity { get; set; }
-        public int RejectedQuantity { get; set; }
         public string? ReturnReasonCode { get; set; }
-        public string? SourceReason { get; set; }
-        public string? CustomerNote { get; set; }
-        public byte StatusCode { get; set; }
         public string? CreatedIp { get; set; }
     }
 }

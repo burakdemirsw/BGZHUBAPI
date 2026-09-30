@@ -22,10 +22,10 @@ public class AfterReturnClaimActionController : WmsControllerBase
     }
 
     /// <summary>
-    /// Şirketin i̇ade sonrası işlem kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
+    /// İade sonrası işlem kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
     [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AfterReturnClaimActionResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<PagedResult<AfterReturnClaimActionResponse>>>> GetPagedAsync([FromBody] AdminPaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _service.GetPagedAsync(request, cancellationToken);
         return Ok(ApiResponse<PagedResult<AfterReturnClaimActionResponse>>.Success(data, data.TotalCount));

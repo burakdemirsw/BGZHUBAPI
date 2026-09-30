@@ -21,20 +21,14 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.SortOrder).IsRequired();
             builder.Property(e => e.ExternalClaimLineId).HasMaxLength(100);
-            builder.Property(e => e.SourceItemCode).HasMaxLength(100);
             builder.Property(e => e.SourceImageUrl).HasMaxLength(1000);
             builder.Property(e => e.ItemCode).HasMaxLength(100);
             builder.Property(e => e.ColorCode).HasMaxLength(30);
             builder.Property(e => e.ItemDim1Code).HasMaxLength(30);
             builder.Property(e => e.BatchCode).HasMaxLength(20);
-            builder.Property(e => e.UsedBarcode).HasMaxLength(100);
+            builder.Property(e => e.Barcode).HasMaxLength(100);
             builder.Property(e => e.Quantity).IsRequired();
-            builder.Property(e => e.AcceptedQuantity).IsRequired();
-            builder.Property(e => e.RejectedQuantity).IsRequired();
             builder.Property(e => e.ReturnReasonCode).HasMaxLength(10);
-            builder.Property(e => e.SourceReason).HasMaxLength(200);
-            builder.Property(e => e.CustomerNote).HasMaxLength(2000);
-            builder.Property(e => e.StatusCode).IsRequired();
             builder.Property(e => e.CreatedIp).HasMaxLength(45);
             builder.HasIndex(e => new { e.ClaimHeaderId, e.SortOrder }).IsUnique();
         }

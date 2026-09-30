@@ -15,7 +15,7 @@ namespace Wms.Application.Services.Generated
     public interface IAfterReturnClaimActionService
     {
         /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
-        Task<PagedResult<AfterReturnClaimActionResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
+        Task<PagedResult<AfterReturnClaimActionResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
         Task<AfterReturnClaimActionResponse> GetByIdAsync(Guid id);
         Task<AfterReturnClaimActionResponse> CreateAsync(CreateAfterReturnClaimActionRequest request, Guid userId);
         Task UpdateAsync(Guid id, UpdateAfterReturnClaimActionRequest request, Guid userId);

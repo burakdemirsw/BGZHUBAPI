@@ -32,12 +32,12 @@ namespace Wms.Persistance.Concretes.Services.Generated
         /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
         /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
         /// </summary>
-        public async Task<PagedResult<AfterReturnClaimActionResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<AfterReturnClaimActionResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default)
         {
             var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
             var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
 
-            var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);
+            var query = _repository.GetAll(tracking: false);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
@@ -51,7 +51,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
 
             query = request.SortBy?.ToLowerInvariant() switch
             {
-                "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
                 "actioncode" => request.SortDescending ? query.OrderByDescending(x => x.ActionCode) : query.OrderBy(x => x.ActionCode),
                 "actiondescription" => request.SortDescending ? query.OrderByDescending(x => x.ActionDescription) : query.OrderBy(x => x.ActionDescription),
                 "sortorder" => request.SortDescending ? query.OrderByDescending(x => x.SortOrder) : query.OrderBy(x => x.SortOrder),
@@ -84,7 +83,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             var entity = new WmsAfterReturnClaimAction
             {
                 Id = Guid.NewGuid(),
-                CompanyId = request.CompanyId,
                 ActionCode = request.ActionCode,
                 ActionDescription = request.ActionDescription,
                 SortOrder = request.SortOrder,
@@ -129,7 +127,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
         private static AfterReturnClaimActionResponse MapToResponse(WmsAfterReturnClaimAction entity) =>
             new(
                 entity.Id,
-                entity.CompanyId,
                 entity.ActionCode,
                 entity.ActionDescription,
                 entity.SortOrder,

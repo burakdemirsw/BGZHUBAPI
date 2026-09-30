@@ -9,7 +9,6 @@ namespace Wms.Application.DTOs.Generated
     /// <summary>İade sonrası işlem (dbo.WmsAfterReturnClaimActions) yanıt modeli.</summary>
     public record AfterReturnClaimActionResponse(
         Guid Id,
-        Guid CompanyId,
         string ActionCode,
         string ActionDescription,
         int SortOrder,
@@ -19,7 +18,6 @@ namespace Wms.Application.DTOs.Generated
         DateTime UpdatedDate);
 
     public record CreateAfterReturnClaimActionRequest(
-        Guid CompanyId,
         string ActionCode,
         string ActionDescription,
         int SortOrder);

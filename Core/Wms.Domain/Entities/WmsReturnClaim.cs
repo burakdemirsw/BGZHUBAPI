@@ -14,16 +14,16 @@ namespace Wms.Domain.Entities
         public string ClaimNumber { get; set; } = string.Empty;
         public string OrderNumber { get; set; } = string.Empty;
         public string ExtensionCode { get; set; } = string.Empty;
-        public Guid? CompanyExtensionId { get; set; }
-        public string? ExternalClaimId { get; set; }
         public byte SyncSource { get; set; }
         public DateTime ClaimDate { get; set; }
         public byte StatusCode { get; set; }
         public string? ReturnReasonCode { get; set; }
         public string? AfterReturnActionCode { get; set; }
         public string? CustomerNote { get; set; }
+        public string? Iban { get; set; }
+        public string? IbanAccountDescription { get; set; }
+        public string? CustomerDescription { get; set; }
         public DateTime? SourceLastModifiedDate { get; set; }
-        public string? PayloadHash { get; set; }
         public Guid? CargoExtensionId { get; set; }
         public string? CargoReferenceId { get; set; }
         public string? CargoTrackingNumber { get; set; }

@@ -32,13 +32,13 @@ npx -y -p @dbml/cli sql2dbml "$tmp_ddl" --mssql -o "$tmp_dbml" >/dev/null
 #    (Her tablodan Users'a giden iki ok diyagramı okunamaz hale getiriyor; ilişki SQL'de duruyor.)
 {
   cat <<'HEADER'
-// WMS şema diyagramı (ana veritabanı NebimAI, dbo şeması, Wms öneki) – dbdiagram.io editörüne doğrudan yapıştırılır.
+// WMS şema diyagramı (ana veritabanı BgzHub, dbo şeması, Wms öneki) – dbdiagram.io editörüne doğrudan yapıştırılır.
 // OTOMATİK ÜRETİLİR: elle düzenlemeyin; CreateWmsDatabase.sql değişince ./generate-dbml.sh çalıştırın.
 // Okunabilirlik için audit kolonları (CreatedUserId, CreatedDate, LastUpdatedUserId, UpdatedDate) gösterilmez.
 
-Project NebimAI_WMS {
+Project BgzHub_WMS {
   database_type: 'SQL Server'
-  Note: 'WMS tabloları ana veritabanı NebimAI/dbo içinde Wms önekiyle yaşar. Tanım tabloları Id ile değil KOD ile bağlanır: (CompanyId, XxxCode). Belge tabloları başlık-satır ilişkisini Id ile kurar. Companies ve Users ana sistemin tablolarıdır.'
+  Note: 'WMS tabloları ana veritabanı BgzHub/dbo içinde Wms önekiyle yaşar. Tanım tabloları Id ile değil KOD ile bağlanır: (CompanyId, XxxCode). Belge tabloları başlık-satır ilişkisini Id ile kurar. Companies ve Users ana sistemin tablolarıdır.'
 }
 
 HEADER

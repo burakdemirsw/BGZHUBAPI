@@ -59,6 +59,17 @@ namespace Extension.Application.Services
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Siparişteki müşterinin **maskelenmemiş** adı. Müşteriye dönen yanıtlarda ad her zaman maskelidir
+        /// (<c>B***k</c>); bu metot yalnızca belgeye (iade talebi gibi) yazmak için kullanılır, uçlardan
+        /// doğrudan döndürülmez. Sipariş bulunamazsa sipariş okuma hataları fırlatılır.
+        /// </summary>
+        Task<string?> GetOrderCustomerNameAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Müşterinin girdiği kodu doğrular ve doğruysa siparişin tüm bilgilerini döner.
         /// Kod yanlış veya süresi dolmuşsa <c>AppErrors.VerificationCode*</c> fırlatılır.
         /// </summary>

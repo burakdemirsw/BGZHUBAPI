@@ -9,7 +9,7 @@
 
     Tablo listesi dinamiktir: kod tarafında sabit tablo adı yoktur.
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;

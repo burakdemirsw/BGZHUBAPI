@@ -46,12 +46,12 @@ namespace Wms.Application.Services
 
         /// <summary>
         /// İade talebini onaylar (durum 4 Kabul) ve müşteriye bilgilendirme SMS'i gönderir.
-        /// Talep iptal edilmiş veya daha önce sonuçlandırılmışsa <c>WmsErrors.ReturnClaim*</c> fırlatılır.
+        /// Belge numarası şirket içinde benzersiz olduğu için sağlayıcı ve sipariş numarası
+        /// istenmez; ikisi de belgeden okunur. Talep iptal edilmiş veya daha önce sonuçlandırılmışsa
+        /// <c>WmsErrors.ReturnClaim*</c> fırlatılır.
         /// </summary>
         Task<WmsReturnClaimDecisionResponse> ApproveAsync(
             Guid companyId,
-            Guid extensionId,
-            string orderNumber,
             string claimNumber,
             WmsReturnClaimDecisionRequest request,
             CancellationToken cancellationToken = default);
@@ -61,10 +61,22 @@ namespace Wms.Application.Services
         /// </summary>
         Task<WmsReturnClaimDecisionResponse> RejectAsync(
             Guid companyId,
-            Guid extensionId,
-            string orderNumber,
             string claimNumber,
             WmsReturnClaimDecisionRequest request,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Şirketin iade taleplerini tüm detayıyla döner: eski WMS'e aktarım (dış senkron) için kullanılır.
+        /// <paramref name="claimNumber"/> verilirse yalnızca o belge döner ve tarih aranmaz; verilmezse
+        /// <paramref name="startDate"/> - <paramref name="endDate"/> aralığı zorunludur
+        /// (<c>WmsErrors.ReturnClaimDateRangeRequired</c>) — aralık talep tarihine (<c>ClaimDate</c>) uygulanır.
+        /// Liste en yeniden eskiye gelir.
+        /// </summary>
+        Task<List<WmsReturnClaimDetailResponse>> GetDetailByCompanyAsync(
+            Guid companyId,
+            DateTime? startDate,
+            DateTime? endDate,
+            string? claimNumber,
             CancellationToken cancellationToken = default);
 
         /// <summary>İade paketinin gönderilebileceği kargo şirketleri (aktif olanlar, sıralı).</summary>

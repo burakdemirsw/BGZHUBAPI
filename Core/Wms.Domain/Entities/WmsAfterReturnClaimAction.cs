@@ -10,7 +10,6 @@ namespace Wms.Domain.Entities
     /// <summary>dbo.WmsAfterReturnClaimActions</summary>
     public class WmsAfterReturnClaimAction : WmsBaseEntity
     {
-        public Guid CompanyId { get; set; }
         public string ActionCode { get; set; } = string.Empty;
         public string ActionDescription { get; set; } = string.Empty;
         public int SortOrder { get; set; }

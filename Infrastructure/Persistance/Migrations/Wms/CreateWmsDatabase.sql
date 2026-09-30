@@ -2,7 +2,7 @@
     WMS şeması (taslak – düzenlemeye açık)
 
     Tasarım kararları:
-    - Ana veritabanının içinde: NebimAI / dbo, tablo adları Wms öneklidir (WmsOrders, WmsShelfCountLines).
+    - Ana veritabanının içinde: BgzHub / dbo, tablo adları Wms öneklidir (WmsOrders, WmsShelfCountLines).
       Ayrı DB'den vazgeçildi; Users / Companies / Roles tablolarının WMS sorgularında da kullanılması
       gerekiyor, bu ancak aynı veritabanında gerçek FK ve join ile mümkün.
     - Tüm tablolar BaseEntity kolonlarını taşır: Id (UNIQUEIDENTIFIER; satır tablolarında XxxLineId) ve
@@ -42,13 +42,13 @@
     [VARSAYIM] ile işaretli tabloların amacı tahmin edildi, kontrol edilmeli.
 */
 
-USE NebimAI;
+USE BgzHub;
 GO
 
 -- WMS tabloları dbo.Companies / dbo.Users / dbo.ExtensionDefinitions'a FK verir; bunlar yoksa hiçbir tablo oluşturulmaz.
 IF OBJECT_ID(N'dbo.Companies', N'U') IS NULL OR OBJECT_ID(N'dbo.Users', N'U') IS NULL OR OBJECT_ID(N'dbo.ExtensionDefinitions', N'U') IS NULL
 BEGIN
-    RAISERROR(N'Kurulum iptal edildi: dbo.Companies, dbo.Users veya dbo.ExtensionDefinitions bulunamadı. Bu script NebimAI veritabanında çalıştırılmalıdır.', 16, 1);
+    RAISERROR(N'Kurulum iptal edildi: dbo.Companies, dbo.Users veya dbo.ExtensionDefinitions bulunamadı. Bu script BgzHub veritabanında çalıştırılmalıdır.', 16, 1);
     SET NOEXEC ON;
 END
 GO
@@ -2651,14 +2651,13 @@ END
 GO
 
 -- İade paketi teslim alındığında yapılacak işlem (müşterinin iade talebinde seçtiği): para iadesi,
--- hediye çeki / mağaza puanı, ürün değişimi. Şirket kendi seçeneklerini tanımlar;
--- belgeler (CompanyId, ActionCode) ikilisiyle bağlanır.
-IF OBJECT_ID(N'dbo.WmsAfterReturnActions', N'U') IS NULL
+-- hediye çeki / mağaza puanı, ürün değişimi. Seçenekler tüm şirketler için ortaktır;
+-- belgeler yalnızca ActionCode ile bağlanır.
+IF OBJECT_ID(N'dbo.WmsAfterReturnClaimActions', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.WmsAfterReturnActions
+    CREATE TABLE dbo.WmsAfterReturnClaimActions
     (
-        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsAfterReturnActions PRIMARY KEY DEFAULT NEWID(),
-        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsAfterReturnClaimActions PRIMARY KEY DEFAULT NEWID(),
         ActionCode                  NVARCHAR(10)     NOT NULL,
         ActionDescription           NVARCHAR(200)    NOT NULL,            -- müşteriye gösterilen metin
         SortOrder                   INT              NOT NULL DEFAULT 0,
@@ -2666,10 +2665,9 @@ BEGIN
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WmsAfterReturnActions_ActionCode UNIQUE (CompanyId, ActionCode),
-        CONSTRAINT FK_WmsAfterReturnActions_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
-        CONSTRAINT FK_WmsAfterReturnActions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
-        CONSTRAINT FK_WmsAfterReturnActions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+        CONSTRAINT UQ_WmsAfterReturnClaimActions_ActionCode UNIQUE (ActionCode),
+        CONSTRAINT FK_WmsAfterReturnClaimActions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsAfterReturnClaimActions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO
@@ -2771,7 +2769,6 @@ BEGIN
         ReasonDescription       NVARCHAR(500)    NULL,
         ReturnReasonCode        NVARCHAR(10)     NULL,                -- WmsReturnReasons kodu (ham sebebin çevrilmiş hali)
         CustomerNote            NVARCHAR(2000)   NULL,
-        StatusCode              TINYINT          NOT NULL DEFAULT 0,  -- WmsClaimStatus kodu
         InspectionResult        TINYINT          NULL,                -- 1 Satılabilir, 2 Hasarlı, 3 Eksik/Yanlış ürün
         InspectionNote          NVARCHAR(1000)   NULL,
         PutAwayOfficeCode       NVARCHAR(30)     NULL,
@@ -2813,8 +2810,6 @@ BEGIN
         OrderNumber             NVARCHAR(100)    NOT NULL,
 
         ExtensionCode           NVARCHAR(50)     NOT NULL,  -- dbo.ExtensionDefinitions (Code): ikas, shopify, ticimax ...
-        CompanyExtensionId      UNIQUEIDENTIFIER NULL,
-        ExternalClaimId         NVARCHAR(100)    NULL,      -- sitede açılan iade talebinin kimliği (elle açılan iadede boş)
         SyncSource              TINYINT          NOT NULL DEFAULT 3,  -- 1 Servis, 2 Webhook, 3 Manuel
 
         ClaimDate               DATETIME2        NOT NULL,
@@ -2822,8 +2817,12 @@ BEGIN
         ReturnReasonCode        NVARCHAR(10)     NULL,      -- belge geneli sebep; satır bazlı sebep satırdadır
         AfterReturnActionCode   NVARCHAR(10)     NULL,      -- paket teslim alınınca yapılacak işlem (WmsAfterReturnClaimActions)
         CustomerNote            NVARCHAR(2000)   NULL,      -- müşterinin iade talebine eklediği not
+        -- Para iadesi için müşterinin bildirdiği hesap bilgisi ve talepte verdiği ad/ünvan
+        -- (belgede müşteri kartı tutulmaz; bu alanlar müşterinin talep ekranında yazdıklarıdır).
+        Iban                    NVARCHAR(34)     NULL,
+        IbanAccountDescription  NVARCHAR(200)    NULL,
+        CustomerDescription     NVARCHAR(200)    NULL,
         SourceLastModifiedDate  DATETIME2        NULL,
-        PayloadHash             CHAR(64)         NULL,      -- sitenin son ham cevabının SHA-256'sı
 
         CargoExtensionId        UNIQUEIDENTIFIER NULL,      -- iade paketinin gönderileceği kargo firması: dbo.ExtensionDefinitions (Id)
         -- Açık gönderinin kargo firmasına giden referans numarası (dbo.WmsReturnClaimCargos.ReferenceNumber);
@@ -2841,7 +2840,7 @@ BEGIN
         CONSTRAINT UQ_WmsReturnClaims_Number UNIQUE (CompanyId, ClaimNumber),
         CONSTRAINT FK_WmsReturnClaims_Status FOREIGN KEY (StatusCode) REFERENCES dbo.WmsReturnClaimStatus (StatusCode),
         CONSTRAINT FK_WmsReturnClaims_ReturnReasons FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnClaimReasons (CompanyId, ReturnCode),
-        CONSTRAINT FK_WmsReturnClaims_AfterReturnActions FOREIGN KEY (CompanyId, AfterReturnActionCode) REFERENCES dbo.WmsAfterReturnClaimActions (CompanyId, ActionCode),
+        CONSTRAINT FK_WmsReturnClaims_AfterReturnActions FOREIGN KEY (AfterReturnActionCode) REFERENCES dbo.WmsAfterReturnClaimActions (ActionCode),
         CONSTRAINT FK_WmsReturnClaims_Extension FOREIGN KEY (ExtensionCode) REFERENCES dbo.ExtensionDefinitions (Code),
         CONSTRAINT FK_WmsReturnClaims_CargoExtension FOREIGN KEY (CargoExtensionId) REFERENCES dbo.ExtensionDefinitions (Id),
         CONSTRAINT FK_WmsReturnClaims_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id)
@@ -2852,10 +2851,6 @@ BEGIN
     CREATE UNIQUE INDEX UQ_WmsReturnClaims_OpenOrder
         ON dbo.WmsReturnClaims (CompanyId, ExtensionCode, OrderNumber)
         WHERE StatusCode <> 9;
-    -- Aynı site iadesi ikinci kez açılmaz; elle açılan iadelerde (ExternalClaimId NULL) kısıt işlemez.
-    CREATE UNIQUE INDEX UQ_WmsReturnClaims_Source
-        ON dbo.WmsReturnClaims (CompanyId, ExtensionCode, ExternalClaimId)
-        WHERE ExternalClaimId IS NOT NULL;
 END
 GO
 
@@ -2871,24 +2866,20 @@ BEGIN
         CompanyId               UNIQUEIDENTIFIER NOT NULL,
         SortOrder               INT              NOT NULL,
 
-        OrderLineId             UNIQUEIDENTIFIER NULL,     -- iade edilen sipariş satırı
         ExternalClaimLineId     NVARCHAR(100)    NULL,
 
-        -- Ürün (WMS kataloğunda eşleşme varsa kodlar, yoksa sağlayıcıdaki kod)
-        SourceItemCode          NVARCHAR(100)    NULL,      -- sağlayıcının stok kodu (katalog eşleşmesi sonradan yapılır)
+        -- Ürün: kod sitenin birleşik tedarikçi kodundan (NEBIMV3|EH-6023|017|M) ayrıştırılır, barkod
+        -- verilmişse WMS kataloğundan çözülür. Ürün henüz aktarılmamış olabileceği için katalog
+        -- tablolarına FK verilmez; kod sitede ne ise o yazılır.
         ItemCode                NVARCHAR(100)    NULL,
         ColorCode               NVARCHAR(30)     NULL,
         ItemDim1Code            NVARCHAR(30)     NULL,
         BatchCode               NVARCHAR(20)     NULL,
-        UsedBarcode             NVARCHAR(100)    NULL,
+        Barcode                 NVARCHAR(100)    NULL,
 
         Quantity                INT              NOT NULL DEFAULT 1,
-        AcceptedQuantity        INT              NOT NULL DEFAULT 0,
-        RejectedQuantity        INT              NOT NULL DEFAULT 0,
 
         ReturnReasonCode        NVARCHAR(10)     NULL,      -- dbo.WmsReturnReasons (ReturnCode)
-        SourceReason            NVARCHAR(200)    NULL,      -- sitenin ham sebebi (eşleme kaynağı)
-        CustomerNote            NVARCHAR(2000)   NULL,
         StatusCode              TINYINT          NOT NULL DEFAULT 0,  -- WmsClaimStatus kodu
 
         -- Satırı müşteri seçer; kullanıcı yerine isteğin IP'si tutulur.
@@ -2896,12 +2887,7 @@ BEGIN
         CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT UQ_WmsReturnClaimLines_SortOrder UNIQUE (ClaimHeaderId, SortOrder),
-        CONSTRAINT FK_WmsReturnClaimLines_OrderLines FOREIGN KEY (OrderLineId) REFERENCES dbo.WmsOrderLines (OrderLineId),
-        CONSTRAINT FK_WmsReturnClaimLines_Status FOREIGN KEY (StatusCode) REFERENCES dbo.WmsClaimStatus (StatusCode),
         CONSTRAINT FK_WmsReturnClaimLines_ReturnReasons FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnReasons (CompanyId, ReturnCode),
-        CONSTRAINT FK_WmsReturnClaimLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
-        CONSTRAINT FK_WmsReturnClaimLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
-        CONSTRAINT FK_WmsReturnClaimLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
         CONSTRAINT FK_WmsReturnClaimLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
         CONSTRAINT FK_WmsReturnClaimLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id)
     );
@@ -4369,23 +4355,24 @@ WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, StatusCode, LangCode, StatusDescription)
     VALUES (NEWID(), @SystemUserId, @SystemUserId, source.StatusCode, N'TR', source.StatusDescription);
 
--- İade durumları (WmsClaims.StatusCode).
+-- İade durumları (WmsClaims.StatusCode). Ara taşıma durumları (1, 2, 3) pasiftir: iade talebi
+-- yalnızca Kabul (4) veya Red (5) ile sonuçlanır; pazaryeri eşlemeleri bozulmasın diye satırlar durur.
 MERGE dbo.WmsClaimStatus AS target
 USING (VALUES
-    (0, N'created,new,opened,olustu', 0, 10),
-    (1, N'intransit,shipped,onway,yolda', 0, 20),
-    (2, N'received,arrived,delivered,depoyaulasti', 0, 30),
-    (3, N'inanalysis,waitinginaction,analyzing,kontrol', 0, 40),
-    (4, N'accepted,approved,resolved,kabul', 1, 50),
-    (5, N'rejected,declined,unresolved,red', 1, 60),
-    (9, N'cancelled,canceled,iptal', 1, 90)
-) AS source (StatusCode, MatchKeywords, IsClosed, SortOrder)
+    (0, N'created,new,opened,olustu', 0, 1, 10),
+    (1, N'intransit,shipped,onway,yolda', 0, 0, 20),
+    (2, N'received,arrived,delivered,depoyaulasti', 0, 0, 30),
+    (3, N'inanalysis,waitinginaction,analyzing,kontrol', 0, 0, 40),
+    (4, N'accepted,approved,resolved,kabul', 1, 1, 50),
+    (5, N'rejected,declined,unresolved,red', 1, 1, 60),
+    (9, N'cancelled,canceled,iptal', 1, 1, 90)
+) AS source (StatusCode, MatchKeywords, IsClosed, IsActive, SortOrder)
 ON target.StatusCode = source.StatusCode
 WHEN MATCHED AND target.MatchKeywords IS NULL THEN
     UPDATE SET MatchKeywords = source.MatchKeywords
 WHEN NOT MATCHED THEN
-    INSERT (Id, CreatedUserId, LastUpdatedUserId, StatusCode, MatchKeywords, IsClosed, SortOrder)
-    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.StatusCode, source.MatchKeywords, source.IsClosed, source.SortOrder);
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, StatusCode, MatchKeywords, IsClosed, IsActive, SortOrder)
+    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.StatusCode, source.MatchKeywords, source.IsClosed, source.IsActive, source.SortOrder);
 
 MERGE dbo.WmsClaimStatusDesc AS target
 USING (VALUES
@@ -4403,14 +4390,14 @@ USING (VALUES
     (N'brand_name',         N'Marka Adı',            N'Doğrulama ekranında gösterilen ad; boşsa şirketin adı kullanılır.', N'string', N'text',   0, 10),
     (N'logo_url',           N'Logo Adresi',          N'Doğrulama ekranında gösterilen logonun URL''si.',                    N'string', N'url',    0, 20),
     (N'sms_extension_code', N'SMS Sağlayıcı Kodu',   N'Doğrulama SMS''ini gönderecek extension kodu (netgsm, telsam).',     N'string', N'select', 0, 30),
-    (N'return_shipping_day_limit', N'İade Gönderim Süresi (gün)', N'İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı.', N'int', N'number', 0, 40)
-) AS source (SettingKey, DisplayName, Description, DataType, InputType, IsRequired, SortOrder)
+    (N'return_shipping_day_limit', N'İade Gönderim Süresi (gün)', N'İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı.', N'int', N'number', 0, N'7', 40),
+    (N'return_claim_valid_day_limit', N'Talep Geçerlilik Süresi (gün)', N'İade talebinin geçerli kalacağı gün sayısı; müşteriye gösterilen son tarih bundan hesaplanır.', N'int', N'number', 0, N'15', 45)
+) AS source (SettingKey, DisplayName, Description, DataType, InputType, IsRequired, DefaultValue, SortOrder)
 ON target.SettingKey = source.SettingKey
 WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, SettingKey, DisplayName, Description, DataType, InputType, IsRequired, DefaultValue, SortOrder)
     VALUES (NEWID(), @SystemUserId, @SystemUserId, source.SettingKey, source.DisplayName, source.Description,
-            source.DataType, source.InputType, source.IsRequired,
-            CASE WHEN source.SettingKey = N'return_shipping_day_limit' THEN N'7' ELSE NULL END, source.SortOrder);
+            source.DataType, source.InputType, source.IsRequired, source.DefaultValue, source.SortOrder);
 
 -- İade sebepleri: her şirkete varsayılan katalog açılır; şirket sonradan kendi sebeplerini ekler.
 MERGE dbo.WmsReturnReasons AS target
@@ -4436,21 +4423,17 @@ WHEN NOT MATCHED THEN
     VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CompanyId, source.ReturnCode,
             source.ReturnReasonDescription, source.SortOrder);
 
--- İade paketi teslim alınınca yapılacak işlem: her şirkete varsayılan seçenekler açılır.
-MERGE dbo.WmsAfterReturnActions AS target
-USING (
-    SELECT c.Id AS CompanyId, a.ActionCode, a.ActionDescription, a.SortOrder
-    FROM dbo.Companies AS c
-    CROSS JOIN (VALUES
-        (N'REFUND',   N'Kredi kartıma para iadesi yapılmasını istiyorum.',  10),
-        (N'GIFTCARD', N'Hediye çeki / mağaza puanı olarak iade edilsin.',   20),
-        (N'EXCHANGE', N'Ürünü farklı bir beden ile değiştirmek istiyorum.', 30)
-    ) AS a(ActionCode, ActionDescription, SortOrder)
-) AS source
-ON target.CompanyId = source.CompanyId AND target.ActionCode = source.ActionCode
+-- İade paketi teslim alınınca yapılacak işlem: varsayılan seçenekler (tüm şirketler için ortak).
+MERGE dbo.WmsAfterReturnClaimActions AS target
+USING (VALUES
+    (N'REFUND',   N'Kredi kartıma para iadesi yapılmasını istiyorum.',  10),
+    (N'GIFTCARD', N'Hediye çeki / mağaza puanı olarak iade edilsin.',   20),
+    (N'EXCHANGE', N'Ürünü farklı bir beden ile değiştirmek istiyorum.', 30)
+) AS source (ActionCode, ActionDescription, SortOrder)
+ON target.ActionCode = source.ActionCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, CreatedUserId, LastUpdatedUserId, CompanyId, ActionCode, ActionDescription, SortOrder)
-    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CompanyId, source.ActionCode,
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, ActionCode, ActionDescription, SortOrder)
+    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.ActionCode,
             source.ActionDescription, source.SortOrder);
 
 -- Trendyol paket durumları → WMS durumu (diğer sağlayıcılar aynı şekilde eklenir).

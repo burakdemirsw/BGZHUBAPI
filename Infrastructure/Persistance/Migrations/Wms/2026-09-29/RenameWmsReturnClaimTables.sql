@@ -11,7 +11,7 @@
     Kurulu veritabanı için çalıştırılır (yeni kurulumda CreateWmsDatabase.sql zaten yeni adlarla açar).
     Script tekrar çalıştırılabilir.
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;

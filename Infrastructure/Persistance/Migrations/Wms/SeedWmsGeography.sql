@@ -7,7 +7,7 @@
 
     ⚠ Dosya UTF-8 BOM'ludur. sqlcmd ile çalıştırırken -f 65001 verin, yoksa Türkçe karakterler bozulur.
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;

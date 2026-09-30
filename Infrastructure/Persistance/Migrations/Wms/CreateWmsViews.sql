@@ -16,7 +16,7 @@
 
     Kurulum: CreateWmsDatabase.sql sonrası çalıştırılır. Tekrar çalıştırılabilir (CREATE OR ALTER).
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 /* ═══════════════════════════════════════════════════════════════════════

@@ -1,4 +1,4 @@
-﻿# AI Message – Proje Rehberi & Kodlama Kuralları
+# AI Message – Proje Rehberi & Kodlama Kuralları
 
 ---
 
@@ -335,6 +335,32 @@ public class XxxsController : ControllerBase
 | `ApiResponse<T>` ile sar | DTO↔Entity mapping |
 | `CreatedAtAction("GetById", ...)` | Null check / iş mantığı |
 | XML summary her metoda | Repository inject etme |
+| Parametreleri istek modelinden al | Rota/query parametresi tanımlama |
+
+**Parametreler daima istek modelinde** — bu kuralın istisnası yoktur:
+- `companyId`, `extensionId`, sipariş/belge numarası ve benzeri hiçbir değer **rota segmentinden**
+  (`{companyId:guid}`) veya **query string'den** (`[FromQuery] Guid companyId`) alınmaz.
+  Hepsi `record` bir istek modelinde toplanır ve `[FromBody]` ile bağlanır.
+- Bu yüzden **okuma uçları da `POST`**'tur; rotalar yalnızca sabit segmentlerden oluşur
+  (`POST order-tracking/order`, `POST api/wms/orders/paged`).
+- Metot imzasında yalnızca istek modeli ve `CancellationToken` bulunur.
+- Gerekçe: yeni bir filtre eklemek rota/imza değiştirmez, model alanı eklemektir; tüm uçlar tek
+  biçimde çağrılır (istemci tarafında tek `post(url, body)` sarmalayıcısı yeter) ve kimlik
+  bilgileri URL'de/erişim loglarında görünmez.
+
+```csharp
+// ✅ Doğru
+[HttpPost("order/detail")]
+public async Task<ActionResult<ApiResponse<OrderTrackingDetailResponse>>> GetOrderDetailAsync(
+    [FromBody] OrderTrackingOrderRequest request,
+    CancellationToken cancellationToken)
+
+// ❌ Yanlış — rota ve query parametresi
+[HttpGet("{companyId:guid}/{extensionId:guid}/{orderNo}/detail")]
+public async Task<...> GetOrderDetailAsync(Guid companyId, Guid extensionId, string orderNo, ...)
+```
+
+Tek istisna: **hiç parametresi olmayan** uç (ör. şirketten bağımsız kod tablosu listesi) model almaz.
 
 ### 5.5 AI ve Sohbet Katmanları (Ai.Domain / Ai.Application / Ai.Persistance)
 
@@ -590,24 +616,52 @@ Müşteriye açık ekran: sipariş numarası → doğrulama kodu (SMS) → sipar
 |-------|--------|
 | `dbo.VerificationCodes` | SMS doğrulama kodu: `ReferenceNumber` (sipariş no), `CompanyId`, `ExtensionId`, `Key` (NCHAR(6)), `IsActive`, `ExpireDate`. Yaşam döngüsü: oluşturmada `IsActive=0` → SMS iletilince 1 → doğrulanınca tekrar 0. Aynı belgeye birden çok kod istenebilir; eski kod iptal edilmez, süresi dolunca düşer. Süre şirket ayarı `verification_code_lifetime_seconds` (varsayılan 120 sn); aynı belge için iki kod isteği arasında `verification_code_resend_interval_seconds` (varsayılan 60 sn, 0 = sınırsız) geçmeden yeni kod üretilmez (`VERIFICATION_006`, 429) |
 | `dbo.WmsReturnClaimReasons` | İade sebepleri — **şirket bazında tek tablo**: `CompanyId`, `ReturnCode`, `ReturnReasonDescription`, `SortOrder`, `IsActive`. Ayrı açıklama/eşleme tablosu yoktur. Belgeler `(CompanyId, ReturnCode)` ikilisiyle bağlanır: `WmsClaimLines`, `WmsInvoiceLines`, `WmsReturnClaims`, `WmsReturnClaimLines` |
-| `dbo.WmsAfterReturnClaimActions` | İade paketi teslim alınınca yapılacak işlem — **şirket bazında tek tablo**: `CompanyId`, `ActionCode`, `ActionDescription`, `SortOrder`. Varsayılan seed: `REFUND`, `GIFTCARD`, `EXCHANGE`. `WmsReturnClaims.AfterReturnActionCode` → `(CompanyId, ActionCode)` |
-| `dbo.WmsReturnClaims` / `dbo.WmsReturnClaimLines` | Site siparişi iade belgesi. Başlık: `ClaimNumber` (`WmsCodeSequences` → `RC`, biçim `1-RC-{sıra}`), `OrderNumber` (sağlayıcıdaki sipariş numarası; WMS sipariş belgesine bağ tutulmaz; müşteri kartı da tutulmaz, müşteri siparişten okunur), `StatusCode`, `ReturnReasonCode`, `AfterReturnActionCode`, `CustomerNote`, `CargoExtensionId` (iade paketinin gönderileceği firma → `ExtensionDefinitions.Id`; firma kodu/adı belgede tekrar edilmez) + `CargoReferenceId` (açık gönderinin firmaya giden referans numarası = `WmsReturnClaimCargos.ReferenceNumber`; gönderi iptal edilince düşer), `CargoTrackingNumber`, `ReceivedDate`. Satır: **ürün, adet ve sebep** (+ ürün WMS kataloğunda yoksa müşterinin gördüğü sağlayıcı görseli `SourceImageUrl`; aktarılmış üründe görsel `WmsItemImages`ten okunur) — tutar ve depo/yerleştirme alanı taşınmaz (tutar sipariş satırından, depo bilgisi iade kabul edildiğinde açılan depo belgesinden okunur). Belgeyi **müşteri** açtığı için bu iki tabloda **hiçbir kullanıcı kolonu yoktur** (`CreatedUserId`/`LastUpdatedUserId` ve `ReceivedByUserId` dahil); yerine `CreatedIp` tutulur (üreteçte `NO_AUDIT_USER` kümesi, EF konfigürasyonunda `Ignore`) |
+| `dbo.WmsAfterReturnClaimActions` | İade paketi teslim alınınca yapılacak işlem — **şirketten bağımsız ortak kod tablosu** (`CompanyId` yoktur): `ActionCode` (`UQ`), `ActionDescription`, `SortOrder`. Varsayılan seed: `REFUND`, `GIFTCARD`, `EXCHANGE`. `WmsReturnClaims.AfterReturnActionCode` → `(ActionCode)`. CRUD `api/wms/after-return-claim-actions` (`paged` gövdesi şirketsiz `AdminPaginationRequest`). Migration: `Migrations/Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` |
+| `dbo.WmsReturnClaims` / `dbo.WmsReturnClaimLines` | Site siparişi iade belgesi. Başlık: `ClaimNumber` (`WmsCodeSequences` → `RC`, biçim `1-RC-{sıra}`), `OrderNumber` (sağlayıcıdaki sipariş numarası; WMS sipariş belgesine bağ tutulmaz; müşteri kartı da tutulmaz, müşteri siparişten okunur), `StatusCode` (siteden senkron alanları tutulmaz: `CompanyExtensionId`, `ExternalClaimId`, `PayloadHash` yok), `ReturnReasonCode`, `AfterReturnActionCode`, `CustomerNote`, müşterinin talep ekranında bildirdiği `Iban` / `IbanAccountDescription` (hesap sahibi) ve `CustomerDescription` (müşteri adı; istekten değil sağlayıcıdan **maskelenmemiş** okunur — `IOrderTrackingService.GetOrderCustomerNameAsync`, çünkü müşteriye açık uçlar adı `B***k` biçiminde maskeler), `CargoExtensionId` (iade paketinin gönderileceği firma → `ExtensionDefinitions.Id`; firma kodu/adı belgede tekrar edilmez) + `CargoReferenceId` (açık gönderinin firmaya giden referans numarası = `WmsReturnClaimCargos.ReferenceNumber`; gönderi iptal edilince düşer), `CargoTrackingNumber`, `ReceivedDate`. Satır: **ürün, adet ve sebep** — ürün `ItemCode` / `ColorCode` / `ItemDim1Code` / `Barcode` ile taşınır; sitenin birleşik tedarikçi kodu (`NEBIMV3|EH-6023|017|M`) `SupplierItemCodeParser` ile ürün/renk/beden koduna ayrıştırılır, barkod verilmişse WMS kataloğundan (`WmsItemBarcodes`) çözülür. Ürün henüz aktarılmamış olabileceği için bu üç kolon katalog tablolarına **FK vermez** ve satır sipariş satırına bağ tutmaz (`OrderLineId` yok); (+ ürün WMS kataloğunda yoksa müşterinin gördüğü sağlayıcı görseli `SourceImageUrl`; aktarılmış üründe görsel `WmsItemImages`ten okunur) — tutar ve depo/yerleştirme alanı taşınmaz (tutar sipariş satırından, depo bilgisi iade kabul edildiğinde açılan depo belgesinden okunur). Belgeyi **müşteri** açtığı için bu iki tabloda **hiçbir kullanıcı kolonu yoktur** (`CreatedUserId`/`LastUpdatedUserId` ve `ReceivedByUserId` dahil); yerine `CreatedIp` tutulur (üreteçte `NO_AUDIT_USER` kümesi, EF konfigürasyonunda `Ignore`) |
 | `dbo.WmsReturnClaimCargoCompanies` | İade ekranında sunulan kargo şirketleri: `CargoExtensionId` → `ExtensionDefinitions` (kod + ad oradan okunur, tabloda kargo firması kodu tutulmaz; tekillik `UQ(CompanyId, CargoExtensionId)`), `CustomerNo` (anlaşmalı gönderi no), `AccountTitle`, `SortOrder` |
 | `dbo.WmsReturnClaimCargos` | **İade talebi ↔ kargo firması çapraz tablosu**: talebe istinaden kargo servisinde açılan gönderinin bilgileri. `ReturnClaimId` → `WmsReturnClaims` (cascade) + belgede okunabilir kalsın diye `ClaimNumber` ve `OrderNumber`, `CargoExtensionId` → `ExtensionDefinitions` (firma adı tekrar edilmez), `ReferenceNumber` (firmaya giden entegrasyon kodu: `dbo.CargoReferenceNumbers` SEQUENCE'inden alınan sürekli artan 10 haneli sayı, `UQ(CompanyId, ReferenceNumber)`), `TrackingNumber`, `TrackingUrl`, `PaymentType`, `PieceCount`/`Desi`/`Kg`, `IsCancelled` + `CancelledDate`. Gönderinin ayrı durum kod tablosu **yoktur**; tablo yalnızca oluşturulan gönderinin bilgisini taşır. Belgeyi müşteri açtırdığı için kullanıcı kolonu yoktur, `CreatedIp` tutulur. Bir talebin aynı anda tek açık gönderisi olur (`UQ_WmsReturnClaimCargos_OpenClaim`, `WHERE IsCancelled = 0`); iptalden sonra yenisi açılabilir ve yeni bir referans numarası alır. Firmada açılan gönderinin kendi kaydı (ZPL etiket dahil) `dbo.CargoShipments`'ta, ham istek/cevap `dbo.ExtensionRequestLogs`'tadır; burada saklanmaz |
 | `dbo.WmsBeforeReturnClaimInstructions` | İade öncesi müşteriye gösterilen maddeler (`CompanyId` + `SortOrder` ile sıralı, `UQ(CompanyId, SortOrder)`) |
-| `dbo.WmsOrderTrackingSettingDefinitions` / `dbo.WmsOrderTrackingSettings` | Takip ekranı ayarları (ExtensionSettingDefinition deseni): tanım `SettingKey` + tip/giriş biçimi/varsayılan, değer şirket bazında `UQ(CompanyId, SettingKey)`. Çözümleme: şirket değeri → tanımın `DefaultValue`'su (marka adı ikisinde de boşsa `Companies.Name`). Runtime anahtarları `WmsOrderTrackingSettingKeys`: `brand_name`, `logo_url`, `sms_extension_code`, `return_shipping_day_limit`, `return_claim_approved_sms`, `return_claim_rejected_sms` |
+| `dbo.WmsOrderTrackingSettingDefinitions` / `dbo.WmsOrderTrackingSettings` | Takip ekranı ayarları (ExtensionSettingDefinition deseni): tanım `SettingKey` + tip/giriş biçimi/varsayılan, değer şirket bazında `UQ(CompanyId, SettingKey)`. Çözümleme: şirket değeri → tanımın `DefaultValue`'su (marka adı ikisinde de boşsa `Companies.Name`). Runtime anahtarları `WmsOrderTrackingSettingKeys`: `brand_name`, `logo_url`, `sms_extension_code`, `return_claim_valid_day_limit` (talep geçerlilik süresi, varsayılan 15 gün — `ValidUntil` bundan hesaplanır), `return_shipping_day_limit` (panel ayarı), `return_claim_approved_sms`, `return_claim_rejected_sms` |
 
-**HTTP** — `Presentation/Api/Controllers/OrderTracking/OrderTrackingController` (`[AllowAnonymous]`, rota `order-tracking`, `api/` öneki yok):
-`GET brand/{companyId}/{extensionId}`, `GET {companyId}/{extensionId}/{orderNo}` (sorgulama özeti: durum, kargo firması, takip no — ürün satırı ve tutar **dönmez**),
-`GET {companyId}/{extensionId}/{orderNo}/detail` (tutarlar + adres + ürün satırları; `verify` de aynı şekli döner),
-`POST {companyId}/{extensionId}/{orderNo}/verification-code`, `POST .../verify`,
-`GET {companyId}/return-reasons`, `GET {companyId}/after-return-actions`, `GET {companyId}/before-claim-instructions`,
-`POST {companyId}/{extensionId}/{orderNo}/return-claim` (iade talebi aç; kargo gönderisi de denenir, sonucu yanıtta), `GET .../return-claims` (siparişin talepleri), `GET .../return-claims/detail` (tüm detay: kod açıklamaları + kargo + satırlar), `POST .../return-claims/{claimNumber}/approve` ve `POST .../return-claims/{claimNumber}/reject` (talebi sonuçlandırır: durum 4 Kabul / 5 Red; müşteriye şablondan üretilen SMS gider — `return_claim_approved_sms` / `return_claim_rejected_sms` ayarları, {claimNumber}/{orderNumber}/{brandName}/{note} yer tutucuları. SMS gönderilemezse karar korunur, yanıtta `isSmsSent=false` + `smsError`),
-`GET {companyId}/cargo-companies`,
-`POST {companyId}/{extensionId}/{orderNo}/return-claims/{claimNumber}/cargo` (iade kargosunu firmada aç), `POST .../return-claims/{claimNumber}/cargo/cancel` (gönderiyi iptal et), `GET .../return-claims/cargos` (açılmış gönderiler).
+**HTTP** — `Presentation/Api/Controllers/OrderTracking/OrderTrackingController` (rota `order-tracking`, `api/` öneki yok).
+**Rotada parametre taşınmaz**: şirket, sağlayıcı, sipariş ve belge numarası dahil her şey istek modelinde gelir,
+bu yüzden okuma uçları da `POST` + `[FromBody]`'dir ve rotalar sabit segmentlerden oluşur. Modeller:
+`OrderTrackingBrandRequest(CompanyId)`, `OrderTrackingOrderRequest(CompanyId, ExtensionId, OrderNo)`,
+`WmsReturnCatalogRequest(CompanyId)`, `VerifyOrderTrackingRequest(+Key)`, `CreateWmsReturnClaimRequest`,
+`WmsReturnClaimDecisionRequest(CompanyId, ClaimNumber, …)`, `CreateWmsReturnClaimCargoRequest`,
+`CancelWmsReturnClaimCargoRequest`, `WmsCompanyReturnClaimRequest`.
+
+Müşteriye açık uçlar (`[AllowAnonymous]`): `POST brand`, `POST order` (sorgulama özeti: durum, kargo firması,
+takip no — ürün satırı ve tutar **dönmez**),
+`POST order/detail` (tutarlar + adres + ürün satırları; `order/verify` de aynı şekli döner;
+fatura kesilmişse `InvoiceNumber` / `InvoiceDate` / `InvoiceUrl` (`FaturaUrl`, boşsa `EFaturaUrl`) de döner;
+ödeme tipi iki alanla döner: `PaymentTypeCode` iade sınıfı — `OrderTrackingPaymentTypeCodes`: `CCPayment` / `BankPayment` / `GiftCodePayment` —
+ve `ProviderPaymentTypeCode` sağlayıcının kendi kodu; Ticimax kod→ad/sınıf eşlemesi `TicimaxPaymentTypeMap`'tedir),
+`POST order/verification-code`, `POST order/verify`,
+`POST return-reasons`, `POST after-return-actions` (şirketten bağımsız, istek modeli almaz), `POST before-claim-instructions`,
+`POST return-claim` (iade talebi aç; kargo gönderisi de denenir, sonucu yanıtta), `POST return-claims` (siparişin talepleri),
+`POST return-claims/detail` (tüm detay: kod açıklamaları + kargo + satırlar),
+`POST cargo-companies`, `POST return-claims/cargos` (açılmış gönderiler).
+
+Eski WMS'e aktarım ucu (yetki ister): `POST return-claims/by-company` — şirketin taleplerini
+`return-claims/detail` ile aynı tüm-detay şeklinde döner (`IWmsReturnClaimService.GetDetailByCompanyAsync`; belge numarası verilirse
+tek belge, verilmezse tarih aralığı zorunlu — `WMS_RETURNCLAIM_012`, aralık `ClaimDate`'e uygulanır ve bitiş günü sonuna kadar kapsanır).
+
+**Yetki**: controller sınıfı `[Authorize(AuthenticationSchemes = "Admin")]`, müşteriye açık uçlar metot bazında `[AllowAnonymous]`'tur.
+Sınıf düzeyinde `[AllowAnonymous]` kullanılmaz — kullanılırsa metottaki `[Authorize]` etkisiz kalır (endpoint metadata'da
+`IAllowAnonymous` bulunması yetkilendirmeyi atlatır). Personel işlemleri (yetki ister, aynı rota önekinde):
+`POST return-claims/approve` ve `return-claims/reject` — istek yalnızca `CompanyId` + `ClaimNumber` ister
+(belge numarası şirket içinde benzersizdir: `UQ_WmsReturnClaims_Number`; sipariş numarası ve sağlayıcı belgeden okunur).
+(durum 4 Kabul / 5 Red; müşteriye şablondan üretilen SMS gider —
+`return_claim_approved_sms` / `return_claim_rejected_sms` ayarları, {claimNumber}/{orderNumber}/{brandName}/{note} yer tutucuları.
+istekte `IsSendSms=false` verilirse SMS hiç gönderilmez; SMS gönderilemezse de karar korunur, yanıtta `isSmsSent=false` + `smsError`),
+`POST return-claims/cargo` (iade kargosunu firmada aç), `POST return-claims/cargo/cancel` (gönderiyi iptal et).
 İade talebi `IWmsReturnClaimService`'tedir (Wms katmanı; `IOrderTrackingService` ile siparişi doğrular): aynı sipariş için
 iptal edilmemiş talep varsa yenisi açılmaz (`WMS_RETURNCLAIM_002`; eşzamanlı istekler için DB'de `UQ_WmsReturnClaims_OpenOrder` filtreli tekil indeksi), belge numarası `WmsCodeSequences` → `RC` (`1-RC-{sıra}`),
-`ValidUntil` = talep tarihi + `return_shipping_day_limit` ayarı (varsayılan 7 gün).
+`ValidUntil` = talep tarihi + `return_claim_valid_day_limit` ayarı (varsayılan 15 gün); yanıt gün sayısını `ValidDayLimit` ile de döner.
+İade talebi yalnızca **Kabul (4)** veya **Red (5)** ile sonuçlanır: `WmsReturnClaimStatus`'ta ara taşıma durumları
+(1 Yolda, 2 Depoya Ulaştı, 3 Kontrol Edildi) `IsActive = 0`'dır — satırlar silinmez, çünkü `WmsClaimStatusMappings`'teki
+pazaryeri eşlemeleri ve geçmiş belgeler bu kodlara FK verir. Aktif kodlar: 0 Oluştu (yeni talep), 4, 5, 9 İptal.
 Sipariş okuması şu an yalnızca **Ticimax** (`IOrderTrackingService` → `ITicimaxService`); `CanRequestReturn` yalnızca kargo takip numarası düşmüşse **ve** sipariş durumu "Sipariş Alındı" değilse true döner (takip numarası yoksa paket yola çıkmamıştır).
 
 **İade kargosu** — `IWmsReturnClaimCargoService` (Wms katmanı, `Wms.Persistance/Concretes/Services/Return/`): talebe istinaden
@@ -620,7 +674,7 @@ numarası üretmez, paket şubeye bu numarayla verilir; paket ölçüsü/etiket/
 `dbo.CargoShipments`'ta kalır. `WmsReturnClaimService.CreateAsync` talebi yazıp commit ettikten **sonra** bu servisi çağırır ve
 **gönderi hatası talebi kesmez**: firma gönderiyi açamazsa talep açık kalır, hata `dbo.WmsOperationLogs`'a (modül `CLAIM`,
 aşama `Cargo`) yazılır ve yanıtta `IsCargoCreated=false` + `CargoErrorMessage` döner — müşteri paketi firmanın anlaşmalı
-gönderi numarasıyla (`CargoCustomerNo`) şubeye teslim eder. `POST .../return-claims/{claimNumber}/cargo` ucu gönderiyi
+gönderi numarasıyla (`CargoCustomerNo`) şubeye teslim eder. `POST return-claims/cargo` ucu gönderiyi
 sonradan (hata ya da iptal sonrası) açmak içindir. Paket ölçüleri talep isteğinden gelir (`PieceCount`, `Desi`, `Kg`;
 boşsa tek koli / 1 desi / 1 kg). Firmaya giden referans numarası `ICargoReferenceNumberService`
 (`Extension.Application/Services/Cargo/`) ile `dbo.CargoReferenceNumbers` SEQUENCE'inden alınır:
@@ -649,7 +703,7 @@ eşzamanlı istekte firmada açılan gönderi geri alınır), iptal edilecek gö
 **SMS** — `ISmsSenderService` (Extension) şirketin `sms` kategorisindeki aktif extension'ını (ya da `WmsOrderTrackingSettings.SmsExtensionCode`'u) seçip `INetGsmService` / `ITelsamService`'e devreder. Kimlik bilgileri `CompanyExtensionSettings`'tedir: netgsm → `user_name`, `password`, `message_header`; telsam → yalnızca `user_name`, `password` zorunlu (`POST {base_url}/sms/create` SingleSms, Basic auth, `type=1`/`sendingType=0`); `sender` opsiyoneldir, boşsa hesabın onaylı başlığı `POST {base_url}/sms/list-sender` ile çözülüp 30 dk önbelleklenir, `title` paket başlığı (5-50 karakter, varsayılan `Dogrulama Kodu`), `encoding` 0/1/2. Gönderim başarısızsa doğrulama kodu **aktif edilmez**.
 
 **Migration sırası** (kurulu DB):
-`Extension/2026-09-29/AddVerificationCodes.sql` → `Extension/2026-09-29/AddNetGsmExtension.sql` → `Extension/2026-09-29/AddTelsamExtension.sql` → `Wms/2026-09-29/AddWmsReturnClaimReasons.sql` → `Wms/2026-09-29/AddWmsAfterReturnClaimActions.sql` → `Wms/2026-09-29/AddWmsReturnClaims.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoCompanies.sql` → `Wms/2026-09-29/AddWmsBeforeReturnClaimInstructions.sql` → `Wms/2026-09-29/AddWmsOrderTrackingSettings.sql` → `Wms/2026-09-29/MergeWmsClaimStatusDesc.sql` → `Wms/2026-09-29/RenameWmsClaimStatus.sql` → `Wms/2026-09-29/RenameWmsReturnClaimTables.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargos.sql` → `Wms/2026-09-29/DropWmsReturnClaimCargoWarehouse.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoReference.sql`
+`Extension/2026-09-29/AddVerificationCodes.sql` → `Extension/2026-09-29/AddNetGsmExtension.sql` → `Extension/2026-09-29/AddTelsamExtension.sql` → `Wms/2026-09-29/AddWmsReturnClaimReasons.sql` → `Wms/2026-09-29/AddWmsAfterReturnClaimActions.sql` → `Wms/2026-09-29/AddWmsReturnClaims.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoCompanies.sql` → `Wms/2026-09-29/AddWmsBeforeReturnClaimInstructions.sql` → `Wms/2026-09-29/AddWmsOrderTrackingSettings.sql` → `Wms/2026-09-29/MergeWmsClaimStatusDesc.sql` → `Wms/2026-09-29/RenameWmsClaimStatus.sql` → `Wms/2026-09-29/RenameWmsReturnClaimTables.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargos.sql` → `Wms/2026-09-29/DropWmsReturnClaimCargoWarehouse.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoReference.sql` → `Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` → `Wms/2026-09-30/AddWmsReturnClaimIban.sql` → `Wms/2026-09-30/AddWmsReturnClaimValidDayLimitSetting.sql` → `Wms/2026-09-30/DeactivateWmsReturnClaimTransitStatuses.sql` → `Wms/2026-09-30/AlterWmsReturnClaimLineItemCodes.sql` → `Wms/2026-09-30/DropWmsReturnClaimSourceColumns.sql`
 
 ### WMS Sipariş Aktarımı (pazaryeri / website → WmsOrders)
 - **Katmanlar**: sözleşme `Wms.Application/Services/{IWmsOrderImportService, IWmsOrderSyncService, IWmsOrderSourceAdapter}`, normalize model `Wms.Application/DTOs/OrderImport/` (`WmsOrderImportRequest`: müşteri + adresler + satırlar + kargo, tutarlar KDV dahil birim). İmplementasyon `Wms.Persistance/Concretes/Services/OrderImport/` (`WmsOrderImportService` tabloları açar, `WmsOrderSyncService` mağazaları tarar, `WmsOrderSyncJob` periyodik çalışır — `dbo.BackgroundJobs` → `WMS_ORDER_SYNC`), sağlayıcı çevirileri `OrderImport/Adapters/` (trendyol, hepsiburada, ikas, shopify, boyner, beymen, ticimax; ideasoft ham JSON döndüğü için yok). HTTP: `Controllers/Wms/Import/WmsOrderImportController` → `api/wms/order-import/{sync, import-by-number, import, sync-states/paged}`.
@@ -694,7 +748,7 @@ eşzamanlı istekte firmada açılan gönderi geri alınır), iptal edilecek gö
   min/max ve regex doğrulaması veritabanındadır; yeni ayar eklemek satır eklemektir. Okuma sırası: şirket değeri → tanımdaki
   `DefaultValue`. Sözleşme `IWmsSettingService` (`GetPagedAsync`, `GetValueAsync`, `GetValuesAsync`, `UpsertAsync`),
   HTTP `api/wms/settings` (listeleme `POST paged`, kategori bazında sayfalanır). Sipariş aktarımının tipli ve FK'lı ayarları burada değil `WmsOrderImportSettings`'tedir.
-- **Kurulum sırası** (önkoşul: dbo.Users, dbo.Companies ve dbo.ExtensionDefinitions dolu olmalı): `ResetWmsDatabase.sql` → `CreateWmsDatabase.sql` → `SeedWmsGeography.sql` → `SeedWmsTaxOffices.sql` (hepsi NebimAI'de, `sqlcmd -f 65001`). Seed'ler dbo.Users boşsa durur. `validate-schema.sh` scripti şemayı LocalDB'de iki kez kurarak doğrular (idempotency + FK). Raporlama görünümleri ayrıca kurulur: `CreateWmsViews.sql` (`WmsAllOrders` satır bazlı — Nebim `AllOrders` karşılığı, `WmsAllOrderHeaders` sipariş başına tek satır, `WmsAllCustomers`; açıklamalar `TR` dilinden okunur). Kurulu veritabanını güncellemek için `Migrations/Wms/AddWmsSettingsAndOperationLogs.sql` (aktarım ayarları + eşleme otomatik açma kolonları + işlem günlüğü + WMS ayar tabloları) çalıştırılır.
+- **Kurulum sırası** (önkoşul: dbo.Users, dbo.Companies ve dbo.ExtensionDefinitions dolu olmalı): `ResetWmsDatabase.sql` → `CreateWmsDatabase.sql` → `SeedWmsGeography.sql` → `SeedWmsTaxOffices.sql` (hepsi BgzHub'de, `sqlcmd -f 65001`). Seed'ler dbo.Users boşsa durur. `validate-schema.sh` scripti şemayı LocalDB'de iki kez kurarak doğrular (idempotency + FK). Raporlama görünümleri ayrıca kurulur: `CreateWmsViews.sql` (`WmsAllOrders` satır bazlı — Nebim `AllOrders` karşılığı, `WmsAllOrderHeaders` sipariş başına tek satır, `WmsAllCustomers`; açıklamalar `TR` dilinden okunur). Kurulu veritabanını güncellemek için `Migrations/Wms/AddWmsSettingsAndOperationLogs.sql` (aktarım ayarları + eşleme otomatik açma kolonları + işlem günlüğü + WMS ayar tabloları) çalıştırılır.
 - **Üreteç**: Şema değişince `generate-entities.py` → `generate-api.py` sırasıyla çalıştırılır (entity + EF konfigürasyonu, DTO + repository/servis/controller). `export-nebim-taxoffices.py` Nebim `cdTaxOffice`/`cdTaxOfficeDesc`'ten `SeedWmsTaxOffices.sql` üretir. Üretilen CRUD servislerinde kullanıcı zorunludur (`CreateAsync/UpdateAsync(..., Guid userId)`), controller'lar `WmsControllerBase.RequiredUserId` kullanır.
 - **Ekran (liste + detay) uçları**: sipariş, müşteri ve ürün ekranları üretilmiş CRUD'dan ayrı, salt okunur
   sorgu servislerinden beslenir: `IWmsOrderService`, `IWmsCustomerService`, `IWmsItemService`
@@ -736,7 +790,7 @@ sebebini açıklar ve doğru yaklaşımı önerir.
 |---|-----------------|----------|
 | 1 | **Onion Architecture** | Domain'e EF Core/ASP.NET referansı; Application'dan Persistance'a bağımlılık; Persistance'tan Api'ye referans |
 | 2 | **DI Kuralları** | Somut sınıf inject etme (`new XxxService()`); Controller'a repository inject etme; `ServiceRegistration` dışında DI kaydı |
-| 3 | **Controller Sorumluluğu** | Controller içinde entity oluşturma, DTO↔Entity mapping, null check, iş mantığı yazma |
+| 3 | **Controller Sorumluluğu** | Controller içinde entity oluşturma, DTO↔Entity mapping, null check, iş mantığı yazma; parametreyi rota segmentinden (`{companyId:guid}`) veya query'den (`[FromQuery]`) alma — hepsi `[FromBody]` istek modelinde olmalı |
 | 4 | **Service Sorumluluğu** | Entity dışarı sızdırma (DTO yerine entity döndürme); Controller'ın yapması gereken HTTP concern'leri service'e koyma |
 | 5 | **Repository Sorumluluğu** | Repository'de iş mantığı; Service bypass edip controller'dan doğrudan repository çağırma |
 | 6 | **Auth Yapısı** | Public olması gereken endpoint'e `[Authorize]`; CRUD endpoint'ten `[Authorize]` kaldırma; düz metin şifre saklama |

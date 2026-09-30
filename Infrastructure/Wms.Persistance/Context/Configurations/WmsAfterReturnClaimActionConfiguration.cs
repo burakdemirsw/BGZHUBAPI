@@ -14,13 +14,12 @@ namespace Wms.Persistance.Context.Configurations
         {
             builder.ToTable("WmsAfterReturnClaimActions", "dbo");
             builder.HasKey(e => e.Id);
-            builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.ActionCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.ActionDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.SortOrder).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
-            builder.HasIndex(e => new { e.CompanyId, e.ActionCode }).IsUnique();
+            builder.HasIndex(e => e.ActionCode).IsUnique();
         }
     }
 }

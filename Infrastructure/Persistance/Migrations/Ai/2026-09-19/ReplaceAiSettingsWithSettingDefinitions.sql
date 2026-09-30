@@ -9,7 +9,7 @@
     Silme davranışı: tanımlar sahiplerinden (sağlayıcı/model) cascade silinir, değerler tanımdan cascade silinir.
     Değerlerin sahip FK'sı NO ACTION'dır; SQL Server aynı tabloya ikinci cascade yolunu kabul etmez.
 
-    Collation: veritabanı ile tempdb farklı olabilir (NebimAI: DB SQL_Latin1_General_CP1_CI_AS, tempdb Turkish_CI_AS).
+    Collation: veritabanı ile tempdb farklı olabilir (BgzHub: DB SQL_Latin1_General_CP1_CI_AS, tempdb Turkish_CI_AS).
     Geçici tablo/tablo değişkeni metin kolonları COLLATE DATABASE_DEFAULT ile tanımlanır; ad eşleştirmeleri Turkish_CI_AS'de
     "I" → "ı" dönüşümüne takılmamak için Latin1_General_CI_AS ile yapılır.
 

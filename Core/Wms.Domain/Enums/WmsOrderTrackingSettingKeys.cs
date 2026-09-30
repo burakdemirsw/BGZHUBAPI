@@ -15,8 +15,11 @@
         /// <summary>Doğrulama SMS'ini gönderecek extension kodu (netgsm, telsam).</summary>
         public const string SmsExtensionCode = "sms_extension_code";
 
-        /// <summary>İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı.</summary>
+        /// <summary>İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı (panel ayarı).</summary>
         public const string ReturnShippingDayLimit = "return_shipping_day_limit";
+
+        /// <summary>İade talebinin geçerli kalacağı gün sayısı; müşteriye gösterilen son tarih bundan hesaplanır.</summary>
+        public const string ReturnClaimValidDayLimit = "return_claim_valid_day_limit";
 
         /// <summary>İade talebi onaylandığında müşteriye gidecek SMS metni ({claimNumber}, {orderNumber}, {brandName}, {note}).</summary>
         public const string ReturnClaimApprovedSmsTemplate = "return_claim_approved_sms";

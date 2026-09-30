@@ -1,10 +1,12 @@
 ﻿using System.Text;
 using Api.Hubs;
 using Api.Middlewares;
+using Api.OpenApi;
 using Api.Services;
 using Application.Services;
 using Ai.Application.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.IdentityModel.Tokens;
@@ -20,23 +22,16 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-// CORS policy (SignalR için credentials gerekli)
+// CORS policy (SignalR için credentials gerekli) — izinli origin listesi appsettings → Cors:AllowedOrigins
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? [];
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.WithOrigins(
-            "https://hub.raftakip.com",
-            "http://hub.raftakip.com",
-            "http://hubapi.raftakip.com",
-             "https://hubapi.raftakip.com",
-                "http://localhost:4200",
-                "https://localhost:4200",
-"http://localhost:8990",
-                "http://localhost:5000",
-                "http://192.168.1.160:8080",
-                "https://localhost:5001",
-                "https://sellenticai.com")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyMethod()
               .AllowAnyHeader()
               .AllowCredentials();
@@ -48,9 +43,24 @@ builder.Services.AddSignalR();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddControllers();
+builder.Services.Configure<OpenApiServerSettings>(builder.Configuration.GetSection("OpenApi"));
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddDocumentTransformer<PublicServerDocumentTransformer>();
+});
+
+// Reverse proxy arkasinda gercek istemci semasi/host'u okunur; aksi halde
+// UseHttpsRedirection POST isteklerini 307 ile yonlendirip govdeyi dusurur.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
+        | ForwardedHeaders.XForwardedProto
+        | ForwardedHeaders.XForwardedHost;
+
+    // Proxy ayni ic agda oldugu icin varsayilan kisitlar kaldirilir.
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
 });
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -123,6 +133,9 @@ builder.Services
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+// Proxy basliklari her seyden once okunur; sonraki middleware'ler dogru sema/host gorur.
+app.UseForwardedHeaders();
+
 app.UseExceptionHandling();
 app.UseRequestAudit();
 app.UseRequestLogging();

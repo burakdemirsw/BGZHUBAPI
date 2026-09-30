@@ -37,7 +37,7 @@ HEADER = """﻿/*
 
     UYARI: Dosya UTF-8 BOM'ludur. sqlcmd ile calistirirken -f 65001 verin.
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;

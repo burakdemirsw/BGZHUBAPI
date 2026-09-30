@@ -44,16 +44,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
                 query = query.Where(x =>
                     (x.ExternalClaimLineId != null && x.ExternalClaimLineId.ToLower().Contains(searchTerm)) ||
-                    (x.SourceItemCode != null && x.SourceItemCode.ToLower().Contains(searchTerm)) ||
                     (x.SourceImageUrl != null && x.SourceImageUrl.ToLower().Contains(searchTerm)) ||
                     (x.ItemCode != null && x.ItemCode.ToLower().Contains(searchTerm)) ||
                     (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
                     (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)) ||
                     (x.BatchCode != null && x.BatchCode.ToLower().Contains(searchTerm)) ||
-                    (x.UsedBarcode != null && x.UsedBarcode.ToLower().Contains(searchTerm)) ||
+                    (x.Barcode != null && x.Barcode.ToLower().Contains(searchTerm)) ||
                     (x.ReturnReasonCode != null && x.ReturnReasonCode.ToLower().Contains(searchTerm)) ||
-                    (x.SourceReason != null && x.SourceReason.ToLower().Contains(searchTerm)) ||
-                    (x.CustomerNote != null && x.CustomerNote.ToLower().Contains(searchTerm)) ||
                     (x.CreatedIp != null && x.CreatedIp.ToLower().Contains(searchTerm)));
             }
 
@@ -64,22 +61,15 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "claimheaderid" => request.SortDescending ? query.OrderByDescending(x => x.ClaimHeaderId) : query.OrderBy(x => x.ClaimHeaderId),
                 "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
                 "sortorder" => request.SortDescending ? query.OrderByDescending(x => x.SortOrder) : query.OrderBy(x => x.SortOrder),
-                "orderlineid" => request.SortDescending ? query.OrderByDescending(x => x.OrderLineId) : query.OrderBy(x => x.OrderLineId),
                 "externalclaimlineid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalClaimLineId) : query.OrderBy(x => x.ExternalClaimLineId),
-                "sourceitemcode" => request.SortDescending ? query.OrderByDescending(x => x.SourceItemCode) : query.OrderBy(x => x.SourceItemCode),
                 "sourceimageurl" => request.SortDescending ? query.OrderByDescending(x => x.SourceImageUrl) : query.OrderBy(x => x.SourceImageUrl),
                 "itemcode" => request.SortDescending ? query.OrderByDescending(x => x.ItemCode) : query.OrderBy(x => x.ItemCode),
                 "colorcode" => request.SortDescending ? query.OrderByDescending(x => x.ColorCode) : query.OrderBy(x => x.ColorCode),
                 "itemdim1code" => request.SortDescending ? query.OrderByDescending(x => x.ItemDim1Code) : query.OrderBy(x => x.ItemDim1Code),
                 "batchcode" => request.SortDescending ? query.OrderByDescending(x => x.BatchCode) : query.OrderBy(x => x.BatchCode),
-                "usedbarcode" => request.SortDescending ? query.OrderByDescending(x => x.UsedBarcode) : query.OrderBy(x => x.UsedBarcode),
+                "barcode" => request.SortDescending ? query.OrderByDescending(x => x.Barcode) : query.OrderBy(x => x.Barcode),
                 "quantity" => request.SortDescending ? query.OrderByDescending(x => x.Quantity) : query.OrderBy(x => x.Quantity),
-                "acceptedquantity" => request.SortDescending ? query.OrderByDescending(x => x.AcceptedQuantity) : query.OrderBy(x => x.AcceptedQuantity),
-                "rejectedquantity" => request.SortDescending ? query.OrderByDescending(x => x.RejectedQuantity) : query.OrderBy(x => x.RejectedQuantity),
                 "returnreasoncode" => request.SortDescending ? query.OrderByDescending(x => x.ReturnReasonCode) : query.OrderBy(x => x.ReturnReasonCode),
-                "sourcereason" => request.SortDescending ? query.OrderByDescending(x => x.SourceReason) : query.OrderBy(x => x.SourceReason),
-                "customernote" => request.SortDescending ? query.OrderByDescending(x => x.CustomerNote) : query.OrderBy(x => x.CustomerNote),
-                "statuscode" => request.SortDescending ? query.OrderByDescending(x => x.StatusCode) : query.OrderBy(x => x.StatusCode),
                 "createdip" => request.SortDescending ? query.OrderByDescending(x => x.CreatedIp) : query.OrderBy(x => x.CreatedIp),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
                 "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
@@ -113,22 +103,15 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ClaimHeaderId = request.ClaimHeaderId,
                 CompanyId = request.CompanyId,
                 SortOrder = request.SortOrder,
-                OrderLineId = request.OrderLineId,
                 ExternalClaimLineId = request.ExternalClaimLineId,
-                SourceItemCode = request.SourceItemCode,
                 SourceImageUrl = request.SourceImageUrl,
                 ItemCode = request.ItemCode,
                 ColorCode = request.ColorCode,
                 ItemDim1Code = request.ItemDim1Code,
                 BatchCode = request.BatchCode,
-                UsedBarcode = request.UsedBarcode,
+                Barcode = request.Barcode,
                 Quantity = request.Quantity,
-                AcceptedQuantity = request.AcceptedQuantity,
-                RejectedQuantity = request.RejectedQuantity,
                 ReturnReasonCode = request.ReturnReasonCode,
-                SourceReason = request.SourceReason,
-                CustomerNote = request.CustomerNote,
-                StatusCode = request.StatusCode,
                 CreatedIp = request.CreatedIp,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -150,22 +133,15 @@ namespace Wms.Persistance.Concretes.Services.Generated
 
             entity.ClaimHeaderId = request.ClaimHeaderId;
             entity.SortOrder = request.SortOrder;
-            entity.OrderLineId = request.OrderLineId;
             entity.ExternalClaimLineId = request.ExternalClaimLineId;
-            entity.SourceItemCode = request.SourceItemCode;
             entity.SourceImageUrl = request.SourceImageUrl;
             entity.ItemCode = request.ItemCode;
             entity.ColorCode = request.ColorCode;
             entity.ItemDim1Code = request.ItemDim1Code;
             entity.BatchCode = request.BatchCode;
-            entity.UsedBarcode = request.UsedBarcode;
+            entity.Barcode = request.Barcode;
             entity.Quantity = request.Quantity;
-            entity.AcceptedQuantity = request.AcceptedQuantity;
-            entity.RejectedQuantity = request.RejectedQuantity;
             entity.ReturnReasonCode = request.ReturnReasonCode;
-            entity.SourceReason = request.SourceReason;
-            entity.CustomerNote = request.CustomerNote;
-            entity.StatusCode = request.StatusCode;
             entity.CreatedIp = request.CreatedIp;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -190,22 +166,15 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ClaimHeaderId,
                 entity.CompanyId,
                 entity.SortOrder,
-                entity.OrderLineId,
                 entity.ExternalClaimLineId,
-                entity.SourceItemCode,
                 entity.SourceImageUrl,
                 entity.ItemCode,
                 entity.ColorCode,
                 entity.ItemDim1Code,
                 entity.BatchCode,
-                entity.UsedBarcode,
+                entity.Barcode,
                 entity.Quantity,
-                entity.AcceptedQuantity,
-                entity.RejectedQuantity,
                 entity.ReturnReasonCode,
-                entity.SourceReason,
-                entity.CustomerNote,
-                entity.StatusCode,
                 entity.CreatedIp,
                 entity.CreatedUserId,
                 entity.CreatedDate,

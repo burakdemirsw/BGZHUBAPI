@@ -20,14 +20,15 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ClaimNumber).HasMaxLength(30).IsRequired();
             builder.Property(e => e.OrderNumber).HasMaxLength(100).IsRequired();
             builder.Property(e => e.ExtensionCode).HasMaxLength(50).IsRequired();
-            builder.Property(e => e.ExternalClaimId).HasMaxLength(100);
             builder.Property(e => e.SyncSource).IsRequired();
             builder.Property(e => e.ClaimDate).IsRequired();
             builder.Property(e => e.StatusCode).IsRequired();
             builder.Property(e => e.ReturnReasonCode).HasMaxLength(10);
             builder.Property(e => e.AfterReturnActionCode).HasMaxLength(10);
             builder.Property(e => e.CustomerNote).HasMaxLength(2000);
-            builder.Property(e => e.PayloadHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
+            builder.Property(e => e.Iban).HasMaxLength(34);
+            builder.Property(e => e.IbanAccountDescription).HasMaxLength(200);
+            builder.Property(e => e.CustomerDescription).HasMaxLength(200);
             builder.Property(e => e.CargoReferenceId).HasMaxLength(50);
             builder.Property(e => e.CargoTrackingNumber).HasMaxLength(100);
             builder.Property(e => e.Note).HasMaxLength(2000);

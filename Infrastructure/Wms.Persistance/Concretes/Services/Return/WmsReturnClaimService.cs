@@ -53,7 +53,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             "{brandName} - {claimNumber} numarali iade talebiniz reddedildi. Siparis: {orderNumber}";
 
         /// <summary>Ayar tanımlı değilse paketin kargoya verilmesi için tanınan gün sayısı.</summary>
-        private const int DefaultShippingDayLimit = 7;
+        private const int DefaultValidDayLimit = 15;
 
         private readonly WmsDbContext _context;
         private readonly IOrderTrackingService _orderTrackingService;
@@ -114,10 +114,15 @@ namespace Wms.Persistance.Concretes.Services.Return
             if (hasOpenClaim)
                 throw WmsErrors.ReturnClaimAlreadyExists;
 
+            // Belgede müşteri kartı tutulmaz; ad sağlayıcıdan maskelenmemiş olarak okunur
+            // (müşteriye açık uçlar adı "B***k" biçiminde döndüğü için istekten alınamaz).
+            var customerName = await _orderTrackingService.GetOrderCustomerNameAsync(
+                companyId, extensionId, normalizedOrderNumber, cancellationToken);
+
             var cargo = await ResolveCargoCompanyAsync(companyId, request.CargoExtensionId, cancellationToken);
 
             // Ürün WMS'e aktarılmamış olabilir: katalogda bulunmayan kodlar satırda boş kalır,
-            // sağlayıcının kendi kodu her zaman SourceItemCode'da saklanır.
+            // birleşik tedarikçi kodu (NEBIMV3|EH-6023|017|M) ürün/renk/beden koduna ayrıştırılır.
             var catalogLines = await ResolveCatalogCodesAsync(companyId, request.Items, cancellationToken);
 
             // EnableRetryOnFailure açık olduğu için kullanıcı transaction'ı execution strategy içinde açılmalıdır.
@@ -144,6 +149,9 @@ namespace Wms.Persistance.Concretes.Services.Return
                     ReturnReasonCode = request.ReturnReasonCode,
                     AfterReturnActionCode = request.AfterReturnActionCode,
                     CustomerNote = request.CustomerNote,
+                    Iban = request.Iban,
+                    IbanAccountDescription = request.IbanAccountDescription,
+                    CustomerDescription = customerName,
                     // Kargo firması yalnızca extension tanımıyla tutulur; firma adı belgede tekrar edilmez.
                     CargoExtensionId = cargo?.CargoExtensionId,
                     CreatedIp = createdIp,
@@ -177,18 +185,14 @@ namespace Wms.Persistance.Concretes.Services.Return
                         ClaimHeaderId = claim.Id,
                         CompanyId = companyId,
                         SortOrder = ++sortOrder,
-                        OrderLineId = item.OrderLineId,
                         ExternalClaimLineId = item.ExternalClaimLineId,
-                        SourceItemCode = catalog.SourceItemCode,
                         ItemCode = catalog.ItemCode,
                         ColorCode = catalog.ColorCode,
                         ItemDim1Code = catalog.ItemDim1Code,
-                        UsedBarcode = item.UsedBarcode,
+                        Barcode = item.Barcode,
                         SourceImageUrl = item.SourceImageUrl,
                         Quantity = item.Quantity,
                         ReturnReasonCode = item.ReturnReasonCode ?? request.ReturnReasonCode,
-                        CustomerNote = item.CustomerNote,
-                        StatusCode = 0,
                         CreatedIp = createdIp,
                         CreatedDate = now,
                         UpdatedDate = now
@@ -205,7 +209,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             var (cargoResult, cargoError) = await TryCreateCargoAsync(
                 companyId, extensionId, normalizedOrderNumber, claimNumber, request, createdIp, cancellationToken);
 
-            var dayLimit = await ResolveShippingDayLimitAsync(companyId, cancellationToken);
+            var dayLimit = await ResolveValidDayLimitAsync(companyId, cancellationToken);
 
             return new WmsReturnClaimResultResponse(
                 claimNumber,
@@ -213,6 +217,7 @@ namespace Wms.Persistance.Concretes.Services.Return
                 cargo?.CustomerNo,
                 cargo?.AccountTitle,
                 claimDate.AddDays(dayLimit),
+                dayLimit,
                 cargoResult is not null,
                 cargoResult,
                 cargoError);
@@ -241,6 +246,10 @@ namespace Wms.Persistance.Concretes.Services.Return
                     orderNumber,
                     claimNumber,
                     new CreateWmsReturnClaimCargoRequest(
+                        companyId,
+                        extensionId,
+                        orderNumber,
+                        claimNumber,
                         request.CargoExtensionId,
                         request.PieceCount,
                         request.Desi,
@@ -323,8 +332,8 @@ namespace Wms.Persistance.Concretes.Services.Return
                 c.CargoTrackingNumber,
                 lines.Where(l => l.ClaimHeaderId == c.Id)
                     .Select(l => new WmsReturnClaimLineListResponse(
-                        l.SortOrder, l.SourceItemCode, l.ItemCode, l.ColorCode,
-                        l.ItemDim1Code, l.UsedBarcode, l.Quantity, l.ReturnReasonCode))
+                        l.SortOrder, l.ItemCode, l.ColorCode,
+                        l.ItemDim1Code, l.Barcode, l.Quantity, l.ReturnReasonCode))
                     .ToList()))
                 .ToList();
         }
@@ -359,6 +368,60 @@ namespace Wms.Persistance.Concretes.Services.Return
                 .OrderByDescending(c => c.ClaimDate)
                 .ToListAsync(cancellationToken);
 
+            return await BuildDetailsAsync(companyId, claims, cancellationToken);
+        }
+
+        /// <summary>
+        /// Şirketin iade taleplerini tüm detayıyla döner (eski WMS'e aktarım). Belge numarası verilirse
+        /// tek belge döner; verilmezse tarih aralığı zorunludur, böylece tüm tablo dökülmez.
+        /// </summary>
+        public async Task<List<WmsReturnClaimDetailResponse>> GetDetailByCompanyAsync(
+            Guid companyId,
+            DateTime? startDate,
+            DateTime? endDate,
+            string? claimNumber,
+            CancellationToken cancellationToken = default)
+        {
+            var normalizedClaimNumber = string.IsNullOrWhiteSpace(claimNumber) ? null : claimNumber.Trim();
+
+            if (normalizedClaimNumber is null && (startDate is null || endDate is null))
+                throw WmsErrors.ReturnClaimDateRangeRequired;
+
+            var query = _context.Set<WmsReturnClaim>().AsNoTracking()
+                .Where(c => c.CompanyId == companyId);
+
+            if (normalizedClaimNumber is not null)
+            {
+                query = query.Where(c => c.ClaimNumber == normalizedClaimNumber);
+            }
+            else
+            {
+                // Bitiş tarihi gün olarak verilebildiği için gün sonuna kadar kapsanır.
+                var rangeStart = startDate!.Value;
+                var rangeEnd = endDate!.Value.TimeOfDay == TimeSpan.Zero
+                    ? endDate.Value.AddDays(1)
+                    : endDate.Value;
+
+                query = query.Where(c => c.ClaimDate >= rangeStart && c.ClaimDate < rangeEnd);
+            }
+
+            var claims = await query
+                .OrderByDescending(c => c.ClaimDate)
+                .ToListAsync(cancellationToken);
+
+            return await BuildDetailsAsync(companyId, claims, cancellationToken);
+        }
+
+        /// <summary>
+        /// Talep listesini detay yanıtına çevirir: kod açıklamaları (durum, sebep, iade sonrası işlem),
+        /// kargo firması bilgisi ve ürün satırları. Açıklamalar yalnızca belgelerde geçen kodlar için
+        /// toplu okunur; satırlar tek sorguda çekilip bellekte eşlenir.
+        /// </summary>
+        private async Task<List<WmsReturnClaimDetailResponse>> BuildDetailsAsync(
+            Guid companyId,
+            List<WmsReturnClaim> claims,
+            CancellationToken cancellationToken)
+        {
             if (claims.Count == 0)
                 return [];
 
@@ -370,7 +433,6 @@ namespace Wms.Persistance.Concretes.Services.Return
                 .ToListAsync(cancellationToken);
 
             var statusCodes = claims.Select(c => c.StatusCode)
-                .Concat(lines.Select(l => l.StatusCode))
                 .Distinct()
                 .ToList();
 
@@ -400,7 +462,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             var actionNames = actionCodes.Count == 0
                 ? []
                 : await _context.Set<WmsAfterReturnClaimAction>().AsNoTracking()
-                    .Where(a => a.CompanyId == companyId && actionCodes.Contains(a.ActionCode))
+                    .Where(a => actionCodes.Contains(a.ActionCode))
                     .Select(a => new { a.ActionCode, a.ActionDescription })
                     .ToDictionaryAsync(a => a.ActionCode, a => a.ActionDescription, cancellationToken);
 
@@ -460,7 +522,6 @@ namespace Wms.Persistance.Concretes.Services.Return
                     c.ClaimDate,
                     c.OrderNumber,
                     c.ExtensionCode,
-                    c.ExternalClaimId,
                     c.SyncSource,
                     c.StatusCode,
                     statusNames.GetValueOrDefault(c.StatusCode),
@@ -469,6 +530,9 @@ namespace Wms.Persistance.Concretes.Services.Return
                     c.AfterReturnActionCode,
                     c.AfterReturnActionCode is null ? null : actionNames.GetValueOrDefault(c.AfterReturnActionCode),
                     c.CustomerNote,
+                    c.Iban,
+                    c.IbanAccountDescription,
+                    c.CustomerDescription,
                     c.CargoExtensionId,
                     cargoExtension?.Code,
                     cargoExtension?.Name,
@@ -484,25 +548,17 @@ namespace Wms.Persistance.Concretes.Services.Return
                         .Select(l => new WmsReturnClaimDetailLineResponse(
                             l.Id,
                             l.SortOrder,
-                            l.OrderLineId,
                             l.ExternalClaimLineId,
-                            l.SourceItemCode,
                             l.ItemCode,
                             l.ItemCode is null ? null : itemNames.GetValueOrDefault(l.ItemCode),
                             l.ColorCode,
                             l.ColorCode is null ? null : colorNames.GetValueOrDefault(l.ColorCode),
                             l.ItemDim1Code,
-                            l.UsedBarcode,
+                            l.Barcode,
                             l.SourceImageUrl,
                             l.Quantity,
-                            l.AcceptedQuantity,
-                            l.RejectedQuantity,
                             l.ReturnReasonCode,
-                            l.ReturnReasonCode is null ? null : reasonNames.GetValueOrDefault(l.ReturnReasonCode),
-                            l.SourceReason,
-                            l.CustomerNote,
-                            l.StatusCode,
-                            statusNames.GetValueOrDefault(l.StatusCode)))
+                            l.ReturnReasonCode is null ? null : reasonNames.GetValueOrDefault(l.ReturnReasonCode)))
                         .ToList());
             }).ToList();
         }
@@ -512,12 +568,10 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// </summary>
         public Task<WmsReturnClaimDecisionResponse> ApproveAsync(
             Guid companyId,
-            Guid extensionId,
-            string orderNumber,
             string claimNumber,
             WmsReturnClaimDecisionRequest request,
             CancellationToken cancellationToken = default)
-            => DecideAsync(companyId, extensionId, orderNumber, claimNumber, request, AcceptedStatusCode,
+            => DecideAsync(companyId, claimNumber, request, AcceptedStatusCode,
                 WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate, DefaultApprovedSmsTemplate, cancellationToken);
 
         /// <summary>
@@ -525,12 +579,10 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// </summary>
         public Task<WmsReturnClaimDecisionResponse> RejectAsync(
             Guid companyId,
-            Guid extensionId,
-            string orderNumber,
             string claimNumber,
             WmsReturnClaimDecisionRequest request,
             CancellationToken cancellationToken = default)
-            => DecideAsync(companyId, extensionId, orderNumber, claimNumber, request, RejectedStatusCode,
+            => DecideAsync(companyId, claimNumber, request, RejectedStatusCode,
                 WmsOrderTrackingSettingKeys.ReturnClaimRejectedSmsTemplate, DefaultRejectedSmsTemplate, cancellationToken);
 
         /// <summary>
@@ -540,8 +592,6 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// </summary>
         private async Task<WmsReturnClaimDecisionResponse> DecideAsync(
             Guid companyId,
-            Guid extensionId,
-            string orderNumber,
             string claimNumber,
             WmsReturnClaimDecisionRequest request,
             byte statusCode,
@@ -553,20 +603,10 @@ namespace Wms.Persistance.Concretes.Services.Return
             if (string.IsNullOrWhiteSpace(normalizedClaimNumber))
                 throw WmsErrors.ReturnClaimNotFound;
 
-            var normalizedOrderNumber = orderNumber?.Trim();
-            if (string.IsNullOrWhiteSpace(normalizedOrderNumber))
-                throw WmsErrors.ReturnClaimNotFound;
-
-            var extensionCode = await _context.Set<ExtensionRef>().AsNoTracking()
-                .Where(e => e.Id == extensionId)
-                .Select(e => e.Code)
-                .FirstOrDefaultAsync(cancellationToken)
-                ?? throw WmsErrors.ReturnClaimNotFound;
-
+            // Belge numarası şirket içinde benzersizdir (UQ_WmsReturnClaims_Number); sipariş
+            // numarası ve sağlayıcı dışarıdan istenmez, ikisi de belgeden okunur.
             var claim = await _context.Set<WmsReturnClaim>()
                 .FirstOrDefaultAsync(c => c.CompanyId == companyId
-                                       && c.ExtensionCode == extensionCode
-                                       && c.OrderNumber == normalizedOrderNumber
                                        && c.ClaimNumber == normalizedClaimNumber, cancellationToken)
                 ?? throw WmsErrors.ReturnClaimNotFound;
 
@@ -588,21 +628,37 @@ namespace Wms.Persistance.Concretes.Services.Return
                 .Select(s => s.StatusDescription)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var message = await BuildDecisionMessageAsync(companyId, claim, templateKey, defaultTemplate, cancellationToken);
-            var smsProviderCode = await ResolveSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
-
             string? maskedPhone = null;
             string? smsError = null;
+            var isSmsSent = false;
 
-            try
+            // Personel bilgilendirmeyi kapatabilir; kapalıysa şablon da hazırlanmaz, sağlayıcıya gidilmez.
+            if (request?.IsSendSms ?? true)
             {
-                maskedPhone = await _orderTrackingService.SendOrderSmsAsync(
-                    companyId, extensionId, normalizedOrderNumber, message, smsProviderCode, cancellationToken);
-            }
-            catch (AppException ex)
-            {
-                // Karar şirketin kaydıdır; müşteriye ulaşamamak kararı geçersiz kılmaz, sebebi yanıtta döner.
-                smsError = ex.Message;
+                var message = await BuildDecisionMessageAsync(companyId, claim, templateKey, defaultTemplate, cancellationToken);
+                var smsProviderCode = await ResolveSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
+
+                try
+                {
+                    // Müşterinin telefonu siparişten okunur; siparişin sağlayıcısı belgenin kodundan çözülür.
+                    var extensionId = await _context.Set<ExtensionRef>().AsNoTracking()
+                        .Where(e => e.Code == claim.ExtensionCode)
+                        .Select(e => e.Id)
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                    if (extensionId == Guid.Empty)
+                        throw WmsErrors.ReturnClaimNotFound;
+
+                    maskedPhone = await _orderTrackingService.SendOrderSmsAsync(
+                        companyId, extensionId, claim.OrderNumber, message, smsProviderCode, cancellationToken);
+
+                    isSmsSent = true;
+                }
+                catch (AppException ex)
+                {
+                    // Karar şirketin kaydıdır; müşteriye ulaşamamak kararı geçersiz kılmaz, sebebi yanıtta döner.
+                    smsError = ex.Message;
+                }
             }
 
             return new WmsReturnClaimDecisionResponse(
@@ -613,7 +669,7 @@ namespace Wms.Persistance.Concretes.Services.Return
                 statusName,
                 claim.Note,
                 now,
-                smsError is null,
+                isSmsSent,
                 maskedPhone,
                 smsError);
         }
@@ -680,16 +736,17 @@ namespace Wms.Persistance.Concretes.Services.Return
         }
 
         /// <summary>
-        /// Satırların ürün kodlarını WMS kataloğuyla eşler. Kod katalogda yoksa (ürün henüz aktarılmamış)
-        /// alan boş bırakılır — FK'lar yalnızca var olan kodu kabul eder; sağlayıcı kodu SourceItemCode'da kalır.
-        /// Kod verilmemişse barkoddan çözülmeye çalışılır.
+        /// Satırların ürün kodlarını çözer. Kod sitenin birleşik tedarikçi kodu olarak gelebilir
+        /// (<c>NEBIMV3|EH-6023|017|M</c>): ürün, renk ve beden kodu bundan ayrıştırılır. Barkod verilmişse
+        /// WMS kataloğundaki kodlar esas alınır (ürün aktarılmışsa katalog kodu daha güvenilirdir);
+        /// katalogda yoksa sitenin kodu olduğu gibi yazılır.
         /// </summary>
         private async Task<Dictionary<CreateWmsReturnClaimLineRequest, CatalogCodes>> ResolveCatalogCodesAsync(
             Guid companyId,
             List<CreateWmsReturnClaimLineRequest> items,
             CancellationToken cancellationToken)
         {
-            var barcodes = items.Select(i => i.UsedBarcode).Where(b => !string.IsNullOrWhiteSpace(b)).Distinct().ToList();
+            var barcodes = items.Select(i => i.Barcode).Where(b => !string.IsNullOrWhiteSpace(b)).Distinct().ToList();
 
             var barcodeMatches = barcodes.Count == 0
                 ? []
@@ -698,61 +755,28 @@ namespace Wms.Persistance.Concretes.Services.Return
                     .Select(b => new { b.Barcode, b.ItemCode, b.ColorCode, b.ItemDim1Code })
                     .ToListAsync(cancellationToken);
 
-            var itemCodes = items.Select(i => i.ItemCode).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
-
-            var knownItemCodes = itemCodes.Count == 0
-                ? []
-                : await _context.Set<WmsItem>().AsNoTracking()
-                    .Where(i => i.CompanyId == companyId && itemCodes.Contains(i.ItemCode))
-                    .Select(i => i.ItemCode)
-                    .ToListAsync(cancellationToken);
-
-            var colorCodes = items.Select(i => i.ColorCode).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
-
-            var knownColorCodes = colorCodes.Count == 0
-                ? []
-                : await _context.Set<WmsColor>().AsNoTracking()
-                    .Where(c => c.CompanyId == companyId && colorCodes.Contains(c.ColorCode))
-                    .Select(c => c.ColorCode)
-                    .ToListAsync(cancellationToken);
-
-            var dim1Codes = items.Select(i => i.ItemDim1Code).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
-
-            var knownDim1Codes = dim1Codes.Count == 0
-                ? []
-                : await _context.Set<WmsItemDim1>().AsNoTracking()
-                    .Where(d => d.CompanyId == companyId && dim1Codes.Contains(d.ItemDim1Code))
-                    .Select(d => d.ItemDim1Code)
-                    .ToListAsync(cancellationToken);
-
             var resolved = new Dictionary<CreateWmsReturnClaimLineRequest, CatalogCodes>();
 
             foreach (var item in items)
             {
-                var match = string.IsNullOrWhiteSpace(item.UsedBarcode)
+                var match = string.IsNullOrWhiteSpace(item.Barcode)
                     ? null
-                    : barcodeMatches.FirstOrDefault(b => b.Barcode == item.UsedBarcode);
+                    : barcodeMatches.FirstOrDefault(b => b.Barcode == item.Barcode);
 
-                var itemCode = !string.IsNullOrWhiteSpace(item.ItemCode) && knownItemCodes.Contains(item.ItemCode)
-                    ? item.ItemCode
-                    : match?.ItemCode;
+                var (parsedItemCode, parsedColorCode, parsedDim1Code) = SupplierItemCodeParser.Parse(item.ItemCode);
 
-                var colorCode = !string.IsNullOrWhiteSpace(item.ColorCode) && knownColorCodes.Contains(item.ColorCode)
-                    ? item.ColorCode
-                    : match?.ColorCode;
-
-                var dim1Code = !string.IsNullOrWhiteSpace(item.ItemDim1Code) && knownDim1Codes.Contains(item.ItemDim1Code)
-                    ? item.ItemDim1Code
-                    : match?.ItemDim1Code;
-
-                // Sağlayıcının kodu istekte ayrı verilmediyse ürün kodu alanından alınır.
-                var sourceItemCode = string.IsNullOrWhiteSpace(item.SourceItemCode) ? item.ItemCode : item.SourceItemCode;
-
-                resolved[item] = new CatalogCodes(sourceItemCode, itemCode, colorCode, dim1Code);
+                resolved[item] = new CatalogCodes(
+                    match?.ItemCode ?? parsedItemCode,
+                    // İstekte renk/beden açıkça verilmişse kullanıcının seçimi tedarikçi kodunu ezer.
+                    match?.ColorCode ?? Clean(item.ColorCode) ?? parsedColorCode,
+                    match?.ItemDim1Code ?? Clean(item.ItemDim1Code) ?? parsedDim1Code);
             }
 
             return resolved;
         }
+
+        private static string? Clean(string? value) =>
+            string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         /// <summary>
         /// Belge numarası: <c>1-RC-{sıra}</c>. Sıra satırı yoksa açılır; eşzamanlı çağrılarda
@@ -823,10 +847,10 @@ namespace Wms.Persistance.Concretes.Services.Return
                 entity.AccountTitle);
         }
 
-        /// <summary>Kargoya verme süresi şirket ayarından okunur; tanım yoksa 7 gün.</summary>
-        private async Task<int> ResolveShippingDayLimitAsync(Guid companyId, CancellationToken cancellationToken)
+        /// <summary>Talebin geçerlilik süresi şirket ayarından okunur; tanım yoksa 15 gün.</summary>
+        private async Task<int> ResolveValidDayLimitAsync(Guid companyId, CancellationToken cancellationToken)
         {
-            var key = WmsOrderTrackingSettingKeys.ReturnShippingDayLimit;
+            var key = WmsOrderTrackingSettingKeys.ReturnClaimValidDayLimit;
 
             var raw = await _context.Set<WmsOrderTrackingSettingDefinition>().AsNoTracking()
                 .Where(d => d.SettingKey == key && d.IsActive)
@@ -836,7 +860,7 @@ namespace Wms.Persistance.Concretes.Services.Return
                     .FirstOrDefault() ?? d.DefaultValue)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            return int.TryParse(raw, out var days) && days > 0 ? days : DefaultShippingDayLimit;
+            return int.TryParse(raw, out var days) && days > 0 ? days : DefaultValidDayLimit;
         }
 
         /// <summary>
@@ -849,7 +873,6 @@ namespace Wms.Persistance.Concretes.Services.Return
 
         /// <summary>Satırın WMS kataloğuyla eşlenmiş kodları; eşleşmeyen alan boştur.</summary>
         private sealed record CatalogCodes(
-            string? SourceItemCode,
             string? ItemCode,
             string? ColorCode,
             string? ItemDim1Code);

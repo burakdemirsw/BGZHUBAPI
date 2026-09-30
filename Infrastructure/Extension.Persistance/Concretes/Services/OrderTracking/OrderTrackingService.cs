@@ -76,6 +76,20 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         }
 
         /// <summary>
+        /// Belgeye yazılacak müşteri adı: sağlayıcıdaki üye adı, yoksa teslimat adresindeki alıcı adı.
+        /// Müşteriye dönen yanıtlardaki maskeleme burada uygulanmaz.
+        /// </summary>
+        public async Task<string?> GetOrderCustomerNameAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            CancellationToken cancellationToken = default)
+        {
+            var (order, _) = await GetProviderOrderAsync(companyId, extensionId, orderNumber, cancellationToken);
+            return Trim(order.UyeAdi) ?? Trim(order.TeslimatAdresi?.AliciAdi);
+        }
+
+        /// <summary>
         /// Sipariş numarası için doğrulama kodu üretir. Sipariş sağlayıcıda yoksa kod üretilmez,
         /// böylece geçersiz numaralarla kod üretilemez.
         /// </summary>
@@ -212,16 +226,26 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 Trim(order.KargoFirmaTanim),
                 Trim(order.KargoTakipNo),
                 Trim(order.KargoTakipLink),
+                Trim(order.FaturaNo),
+                ToNullableDate(order.FaturaTarihi),
+                GetInvoiceUrl(order),
                 CanRequestReturn(order.SiparisDurumu, order.KargoTakipNo),
                 order.ToplamTutar,
                 order.ToplamKdv,
                 order.KargoTutari,
+                TicimaxPaymentTypeMap.ResolveCode(payment?.OdemeTipi),
                 payment?.OdemeTipi,
                 GetPaymentTypeName(payment),
                 Trim(order.SiparisNotu),
                 MapAddress(order.TeslimatAdresi),
                 MapItems(order));
         }
+
+        /// <summary>
+        /// Faturanın görüntüleme adresi: Ticimax e-arşiv/e-fatura adresini iki alandan birinde döner.
+        /// </summary>
+        private static string? GetInvoiceUrl(WebSiparis order) =>
+            Trim(order.FaturaUrl) ?? Trim(order.EFaturaUrl);
 
         /// <summary>
         /// Siparişin ödemesi: Ticimax birden çok ödeme satırı dönebildiği için tutarı en büyük olan
@@ -233,13 +257,17 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 .FirstOrDefault();
 
         /// <summary>
-        /// Ödeme tipinin müşteriye gösterilen adı. Ticimax ödeme tipi kodları için ad sözlüğü
-        /// vermediğinden ad, ödeme satırındaki alanlardan çıkarılır; çıkarılamazsa kod dönmekle yetinilir.
+        /// Ödeme tipinin müşteriye gösterilen adı: önce ödeme tipi kodunun karşılığı okunur,
+        /// tanımsız kodda ödeme satırındaki alanlardan çıkarılır.
         /// </summary>
         private static string? GetPaymentTypeName(WebSiparisOdeme? payment)
         {
             if (payment is null)
                 return null;
+
+            var name = TicimaxPaymentTypeMap.ResolveName(payment.OdemeTipi);
+            if (name is not null)
+                return name;
 
             if (payment.KapidaOdemeTutari > 0)
                 return "Kapıda Ödeme";

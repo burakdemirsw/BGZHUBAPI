@@ -9,7 +9,7 @@ using Wms.Domain.Entities.ReadOnly;
 namespace Wms.Persistance.Context
 {
     /// <summary>
-    /// WMS veri erişim bağlamı. Ana sistemle <b>aynı veritabanını</b> (NebimAI) kullanır ancak
+    /// WMS veri erişim bağlamı. Ana sistemle <b>aynı veritabanını</b> (BgzHub) kullanır ancak
     /// yalnızca dbo.Wms* tablolarını ve ana sistemin salt okunur Users / Companies görünümlerini map'ler.
     /// AIMessageDbContext'e dokunulmaz; iki bağlam yan yana yaşar.
     /// </summary>

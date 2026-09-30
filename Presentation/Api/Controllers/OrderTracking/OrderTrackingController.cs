@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Common.Models;
@@ -13,10 +13,15 @@ using Wms.Application.Services;
 namespace Api.Controllers.OrderTracking;
 
 /// <summary>
-/// Müşteriye açık sipariş takip ekranı. Müşteri oturum açmadan sipariş numarasıyla
-/// siparişinin durumunu ve kargo bilgisini görür, uygunsa iade talebi açar.
+/// Sipariş takip ekranı. Müşteriye açık uçlar (sipariş sorgulama, doğrulama, iade talebi açma)
+/// <c>[AllowAnonymous]</c> ile tek tek işaretlenir; talebi sonuçlandırma ve iade kargosu açma/iptal
+/// personel işlemidir ve varsayılan yetkiyi (Admin şeması) gerektirir. Sınıf düzeyinde
+/// <c>[AllowAnonymous]</c> kullanılmaz: kullanılırsa metot üzerindeki <c>[Authorize]</c> etkisiz kalır.
+///
+/// Şirket, sağlayıcı, sipariş ve belge numarası rotada taşınmaz; hepsi istek modelinde gelir.
+/// Bu yüzden okuma uçları da <c>POST</c>'tur ve rotalar sabit segmentlerden oluşur.
 /// </summary>
-[AllowAnonymous]
+[Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
 [Route("order-tracking")]
 public class OrderTrackingController : ControllerBase
@@ -44,13 +49,13 @@ public class OrderTrackingController : ControllerBase
     /// <summary>
     /// Doğrulama ekranında gösterilen marka adı ve logosu. Sipariş doğrulanmadan önce çağrılır.
     /// </summary>
-    [HttpGet("brand/{companyId:guid}/{extensionId:guid}")]
+    [AllowAnonymous]
+    [HttpPost("brand")]
     public async Task<ActionResult<ApiResponse<WmsOrderTrackingBrandResponse>>> GetBrandAsync(
-        Guid companyId,
-        Guid extensionId,
+        [FromBody] OrderTrackingBrandRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _settingResolver.ResolveAsync(companyId, cancellationToken);
+        var data = await _settingResolver.ResolveAsync(request.CompanyId, cancellationToken);
         return data is null
             ? NotFound(ApiResponse<WmsOrderTrackingBrandResponse>.NotFound("Şirket bulunamadı."))
             : Ok(ApiResponse<WmsOrderTrackingBrandResponse>.Success(data));
@@ -61,113 +66,130 @@ public class OrderTrackingController : ControllerBase
     /// durum, kargo firması, takip numarası). Ürün satırları ve tutarlar bu uçta dönmez,
     /// doğrulama sonrası detay ucundadır.
     /// </summary>
-    [HttpGet("{companyId:guid}/{extensionId:guid}/{orderNo}")]
+    [AllowAnonymous]
+    [HttpPost("order")]
     public async Task<ActionResult<ApiResponse<OrderTrackingSummaryResponse>>> GetOrderAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
+        [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _orderTrackingService.GetOrderAsync(companyId, extensionId, orderNo, cancellationToken);
+        var data = await _orderTrackingService.GetOrderAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
+
         return Ok(ApiResponse<OrderTrackingSummaryResponse>.Success(data));
     }
 
     /// <summary>
     /// Sipariş detayı: tutarlar, teslimat adresi ve ürün satırları.
     /// </summary>
-    [HttpGet("{companyId:guid}/{extensionId:guid}/{orderNo}/detail")]
+    [AllowAnonymous]
+    [HttpPost("order/detail")]
     public async Task<ActionResult<ApiResponse<OrderTrackingDetailResponse>>> GetOrderDetailAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
+        [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _orderTrackingService.GetOrderDetailAsync(companyId, extensionId, orderNo, cancellationToken);
+        var data = await _orderTrackingService.GetOrderDetailAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
+
         return Ok(ApiResponse<OrderTrackingDetailResponse>.Success(data));
     }
 
     /// <summary>
     /// Sipariş numarası için doğrulama kodu üretir; kod müşteriye SMS ile gider, yanıtta dönmez.
     /// </summary>
-    [HttpPost("{companyId:guid}/{extensionId:guid}/{orderNo}/verification-code")]
+    [AllowAnonymous]
+    [HttpPost("order/verification-code")]
     public async Task<ActionResult<ApiResponse<OrderTrackingVerificationResponse>>> SendVerificationCodeAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
+        [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
         // SMS sağlayıcısı şirketin takip ekranı ayarından gelir; boşsa aktif SMS extension'ı kullanılır.
-        var setting = await _settingResolver.ResolveAsync(companyId, cancellationToken);
+        var setting = await _settingResolver.ResolveAsync(request.CompanyId, cancellationToken);
         var data = await _orderTrackingService.SendVerificationCodeAsync(
-            companyId, extensionId, orderNo, setting?.SmsExtensionCode, cancellationToken);
+            request.CompanyId, request.ExtensionId, request.OrderNo, setting?.SmsExtensionCode, cancellationToken);
+
         return Ok(ApiResponse<OrderTrackingVerificationResponse>.Success(data));
     }
 
     /// <summary>
     /// Müşterinin girdiği kodu doğrular; doğruysa siparişin detayını (tutarlar, adres, ürünler) döner.
     /// </summary>
-    [HttpPost("{companyId:guid}/{extensionId:guid}/{orderNo}/verify")]
+    [AllowAnonymous]
+    [HttpPost("order/verify")]
     public async Task<ActionResult<ApiResponse<OrderTrackingDetailResponse>>> VerifyAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
         [FromBody] VerifyOrderTrackingRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _orderTrackingService.VerifyAsync(companyId, extensionId, orderNo, request.Key, cancellationToken);
+        var data = await _orderTrackingService.VerifyAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, request.Key, cancellationToken);
+
         return Ok(ApiResponse<OrderTrackingDetailResponse>.Success(data));
     }
 
     /// <summary>
     /// Şirketin tanımladığı iade sebepleri (aktif olanlar, sıralı).
     /// </summary>
-    [HttpGet("{companyId:guid}/return-reasons")]
+    [AllowAnonymous]
+    [HttpPost("return-reasons")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimReasonOptionResponse>>>> GetReturnReasonsAsync(
-        Guid companyId,
+        [FromBody] WmsReturnCatalogRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _returnCatalogService.GetReturnReasonsAsync(companyId, cancellationToken);
+        var data = await _returnCatalogService.GetReturnReasonsAsync(request.CompanyId, cancellationToken);
         return Ok(ApiResponse<List<WmsReturnClaimReasonOptionResponse>>.Success(data, data.Count));
     }
 
     /// <summary>
     /// İade paketi teslim alınınca yapılacak işlem seçenekleri (para iadesi, hediye çeki, değişim).
+    /// Şirketten bağımsız ortak kod tablosu olduğu için istek modeli almaz.
     /// </summary>
-    [HttpGet("{companyId:guid}/after-return-actions")]
+    [AllowAnonymous]
+    [HttpPost("after-return-actions")]
     public async Task<ActionResult<ApiResponse<List<WmsAfterReturnClaimActionOptionResponse>>>> GetAfterReturnActionsAsync(
-        Guid companyId,
         CancellationToken cancellationToken)
     {
-        var data = await _returnCatalogService.GetAfterReturnActionsAsync(companyId, cancellationToken);
+        var data = await _returnCatalogService.GetAfterReturnActionsAsync(cancellationToken);
         return Ok(ApiResponse<List<WmsAfterReturnClaimActionOptionResponse>>.Success(data, data.Count));
     }
 
     /// <summary>
     /// İade talebi açılmadan önce müşteriye gösterilecek maddeler (sıralı).
     /// </summary>
-    [HttpGet("{companyId:guid}/before-claim-instructions")]
+    [AllowAnonymous]
+    [HttpPost("before-claim-instructions")]
     public async Task<ActionResult<ApiResponse<List<WmsBeforeReturnClaimInstructionResponse>>>> GetBeforeClaimInstructionsAsync(
-        Guid companyId,
+        [FromBody] WmsReturnCatalogRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _returnCatalogService.GetBeforeClaimInstructionsAsync(companyId, cancellationToken);
+        var data = await _returnCatalogService.GetBeforeClaimInstructionsAsync(request.CompanyId, cancellationToken);
         return Ok(ApiResponse<List<WmsBeforeReturnClaimInstructionResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>
+    /// İade paketinin gönderilebileceği kargo şirketleri (kod, ad, anlaşmalı müşteri no, hesap ünvanı).
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("cargo-companies")]
+    public async Task<ActionResult<ApiResponse<List<WmsCargoCompanyResponse>>>> GetCargoCompaniesAsync(
+        [FromBody] WmsReturnCatalogRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimService.GetCargoCompaniesAsync(request.CompanyId, cancellationToken);
+        return Ok(ApiResponse<List<WmsCargoCompanyResponse>>.Success(data, data.Count));
     }
 
     /// <summary>
     /// Siparişe iade talebi açar. Aynı sipariş için iptal edilmemiş bir talep varsa yenisi açılmaz.
     /// Yanıt: takip kodu ve paketin hangi kargoya, hangi müşteri numarasıyla, hangi tarihe kadar verileceği.
     /// </summary>
-    [HttpPost("{companyId:guid}/{extensionId:guid}/{orderNo}/return-claim")]
+    [AllowAnonymous]
+    [HttpPost("return-claim")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimResultResponse>>> CreateReturnClaimAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
         [FromBody] CreateWmsReturnClaimRequest request,
         CancellationToken cancellationToken)
     {
         var data = await _returnClaimService.CreateAsync(
-            companyId, extensionId, orderNo, request, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+            request.CompanyId, request.ExtensionId, request.OrderNo, request,
+            HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
 
         return Ok(ApiResponse<WmsReturnClaimResultResponse>.Success(data));
     }
@@ -175,46 +197,108 @@ public class OrderTrackingController : ControllerBase
     /// <summary>
     /// Siparişe açılmış iade taleplerini ürün satırlarıyla listeler (en yeni önce).
     /// </summary>
-    [HttpGet("{companyId:guid}/{extensionId:guid}/{orderNo}/return-claims")]
+    [AllowAnonymous]
+    [HttpPost("return-claims")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimListResponse>>>> GetReturnClaimsAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
+        [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _returnClaimService.GetByOrderAsync(companyId, extensionId, orderNo, cancellationToken);
+        var data = await _returnClaimService.GetByOrderAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
+
         return Ok(ApiResponse<List<WmsReturnClaimListResponse>>.Success(data, data.Count));
     }
 
     /// <summary>
     /// Siparişin iade taleplerini tüm detayıyla döner (kod açıklamaları, kargo bilgisi, ürün satırları).
     /// </summary>
-    [HttpGet("{companyId:guid}/{extensionId:guid}/{orderNo}/return-claims/detail")]
+    [AllowAnonymous]
+    [HttpPost("return-claims/detail")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimDetailResponse>>>> GetReturnClaimDetailsAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
+        [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _returnClaimService.GetDetailByOrderAsync(companyId, extensionId, orderNo, cancellationToken);
+        var data = await _returnClaimService.GetDetailByOrderAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
+
         return Ok(ApiResponse<List<WmsReturnClaimDetailResponse>>.Success(data, data.Count));
     }
 
     /// <summary>
-    /// İade talebine kargo gönderisi açar: seçilen kargo firmasında gönderi oluşturulur, sonuç
-    /// iade talebine bağlanır (takip numarası talebe de işlenir). Açık gönderisi olan talebe yenisi açılmaz.
+    /// Siparişin iade taleplerine açılmış kargo gönderileri (en yeniden eskiye).
     /// </summary>
-    [HttpPost("{companyId:guid}/{extensionId:guid}/{orderNo}/return-claims/{claimNumber}/cargo")]
+    [AllowAnonymous]
+    [HttpPost("return-claims/cargos")]
+    public async Task<ActionResult<ApiResponse<List<WmsReturnClaimCargoResponse>>>> GetReturnClaimCargosAsync(
+        [FromBody] OrderTrackingOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimCargoService.GetByOrderAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
+
+        return Ok(ApiResponse<List<WmsReturnClaimCargoResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>
+    /// Şirketin iade taleplerini tüm detayıyla listeler: eski WMS'e aktarım (dış senkron) için kullanılır.
+    /// Belge numarası verilirse yalnızca o belge döner ve tarih aranmaz; verilmezse tarih aralığı
+    /// zorunludur (talep tarihine uygulanır, bitiş tarihi saat verilmezse gün sonuna kadar kapsanır).
+    /// Personel/servis ucu olduğu için yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/by-company")]
+    public async Task<ActionResult<ApiResponse<List<WmsReturnClaimDetailResponse>>>> GetCompanyReturnClaimsAsync(
+        [FromBody] WmsCompanyReturnClaimRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimService.GetDetailByCompanyAsync(
+            request.CompanyId, request.StartDate, request.EndDate, request.ClaimNumber, cancellationToken);
+
+        return Ok(ApiResponse<List<WmsReturnClaimDetailResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>
+    /// İade talebini onaylar (durum: Kabul) ve müşteriye bilgilendirme SMS'i gönderir.
+    /// Belge numarası şirket içinde benzersiz olduğu için sağlayıcı ve sipariş numarası istenmez.
+    /// SMS metni şirket ayarındaki şablondan üretilir; gönderilemezse karar korunur ve yanıtta sebebi döner.
+    /// Personel işlemi olduğu için yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/approve")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimDecisionResponse>>> ApproveReturnClaimAsync(
+        [FromBody] WmsReturnClaimDecisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimService.ApproveAsync(
+            request.CompanyId, request.ClaimNumber, request, cancellationToken);
+
+        return Ok(ApiResponse<WmsReturnClaimDecisionResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// İade talebini reddeder (durum: Red) ve müşteriye bilgilendirme SMS'i gönderir. Yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/reject")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimDecisionResponse>>> RejectReturnClaimAsync(
+        [FromBody] WmsReturnClaimDecisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimService.RejectAsync(
+            request.CompanyId, request.ClaimNumber, request, cancellationToken);
+
+        return Ok(ApiResponse<WmsReturnClaimDecisionResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// İade talebine kargo gönderisi açar: seçilen kargo firmasında gönderi oluşturulur, sonuç
+    /// iade talebine bağlanır (takip numarası talebe de işlenir). Açık gönderisi olan talebe yenisi
+    /// açılmaz. Yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/cargo")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimCargoResultResponse>>> CreateReturnClaimCargoAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
-        string claimNumber,
         [FromBody] CreateWmsReturnClaimCargoRequest request,
         CancellationToken cancellationToken)
     {
         var data = await _returnClaimCargoService.CreateAsync(
-            companyId, extensionId, orderNo, claimNumber, request,
+            request.CompanyId, request.ExtensionId, request.OrderNo, request.ClaimNumber, request,
             HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
 
         return Ok(ApiResponse<WmsReturnClaimCargoResultResponse>.Success(data));
@@ -222,79 +306,16 @@ public class OrderTrackingController : ControllerBase
 
     /// <summary>
     /// İade talebinin açık kargo gönderisini iptal eder. İptal sonrası talebe yeni gönderi açılabilir.
+    /// Yetki ister.
     /// </summary>
-    [HttpPost("{companyId:guid}/{extensionId:guid}/{orderNo}/return-claims/{claimNumber}/cargo/cancel")]
+    [HttpPost("return-claims/cargo/cancel")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimCargoResponse>>> CancelReturnClaimCargoAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
-        string claimNumber,
+        [FromBody] CancelWmsReturnClaimCargoRequest request,
         CancellationToken cancellationToken)
     {
-        var data = await _returnClaimCargoService.CancelAsync(companyId, extensionId, orderNo, claimNumber, cancellationToken);
+        var data = await _returnClaimCargoService.CancelAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, request.ClaimNumber, cancellationToken);
+
         return Ok(ApiResponse<WmsReturnClaimCargoResponse>.Success(data));
-    }
-
-    /// <summary>
-    /// Siparişin iade taleplerine açılmış kargo gönderileri (en yeniden eskiye).
-    /// </summary>
-    [HttpGet("{companyId:guid}/{extensionId:guid}/{orderNo}/return-claims/cargos")]
-    public async Task<ActionResult<ApiResponse<List<WmsReturnClaimCargoResponse>>>> GetReturnClaimCargosAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
-        CancellationToken cancellationToken)
-    {
-        var data = await _returnClaimCargoService.GetByOrderAsync(companyId, extensionId, orderNo, cancellationToken);
-        return Ok(ApiResponse<List<WmsReturnClaimCargoResponse>>.Success(data, data.Count));
-    }
-
-    /// <summary>
-    /// İade talebini onaylar (durum: Kabul) ve müşteriye bilgilendirme SMS'i gönderir.
-    /// SMS metni şirket ayarındaki şablondan üretilir; gönderilemezse karar korunur ve yanıtta sebebi döner.
-    /// </summary>
-    [HttpPost("{companyId:guid}/{extensionId:guid}/{orderNo}/return-claims/{claimNumber}/approve")]
-    public async Task<ActionResult<ApiResponse<WmsReturnClaimDecisionResponse>>> ApproveReturnClaimAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
-        string claimNumber,
-        [FromBody] WmsReturnClaimDecisionRequest? request,
-        CancellationToken cancellationToken)
-    {
-        var data = await _returnClaimService.ApproveAsync(
-            companyId, extensionId, orderNo, claimNumber, request ?? new WmsReturnClaimDecisionRequest(), cancellationToken);
-
-        return Ok(ApiResponse<WmsReturnClaimDecisionResponse>.Success(data));
-    }
-
-    /// <summary>
-    /// İade talebini reddeder (durum: Red) ve müşteriye bilgilendirme SMS'i gönderir.
-    /// </summary>
-    [HttpPost("{companyId:guid}/{extensionId:guid}/{orderNo}/return-claims/{claimNumber}/reject")]
-    public async Task<ActionResult<ApiResponse<WmsReturnClaimDecisionResponse>>> RejectReturnClaimAsync(
-        Guid companyId,
-        Guid extensionId,
-        string orderNo,
-        string claimNumber,
-        [FromBody] WmsReturnClaimDecisionRequest? request,
-        CancellationToken cancellationToken)
-    {
-        var data = await _returnClaimService.RejectAsync(
-            companyId, extensionId, orderNo, claimNumber, request ?? new WmsReturnClaimDecisionRequest(), cancellationToken);
-
-        return Ok(ApiResponse<WmsReturnClaimDecisionResponse>.Success(data));
-    }
-
-    /// <summary>
-    /// İade paketinin gönderilebileceği kargo şirketleri (kod, ad, anlaşmalı müşteri no, hesap ünvanı).
-    /// </summary>
-    [HttpGet("{companyId:guid}/cargo-companies")]
-    public async Task<ActionResult<ApiResponse<List<WmsCargoCompanyResponse>>>> GetCargoCompaniesAsync(
-        Guid companyId,
-        CancellationToken cancellationToken)
-    {
-        var data = await _returnClaimService.GetCargoCompaniesAsync(companyId, cancellationToken);
-        return Ok(ApiResponse<List<WmsCargoCompanyResponse>>.Success(data, data.Count));
     }
 }

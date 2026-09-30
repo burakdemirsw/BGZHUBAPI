@@ -9,7 +9,7 @@
     Önkoşul: AddWmsReturnClaims.sql ve AddWmsReturnClaimCargos.sql çalıştırılmış olmalı.
     Script tekrar çalıştırılabilir.
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;

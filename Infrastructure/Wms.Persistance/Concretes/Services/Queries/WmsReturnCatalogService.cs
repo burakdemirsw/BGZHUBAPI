@@ -39,13 +39,11 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .ToListAsync(cancellationToken);
         }
 
-        /// <summary>Şirketin iade sonrası işlem seçenekleri, sıralarına göre.</summary>
+        /// <summary>İade sonrası işlem seçenekleri (tüm şirketler için ortak), sıralarına göre.</summary>
         public async Task<List<WmsAfterReturnClaimActionOptionResponse>> GetAfterReturnActionsAsync(
-            Guid companyId,
             CancellationToken cancellationToken = default)
         {
             return await _context.Set<WmsAfterReturnClaimAction>().AsNoTracking()
-                .Where(a => a.CompanyId == companyId)
                 .OrderBy(a => a.SortOrder).ThenBy(a => a.ActionCode)
                 .Select(a => new WmsAfterReturnClaimActionOptionResponse(a.ActionCode, a.ActionDescription, a.SortOrder))
                 .ToListAsync(cancellationToken);

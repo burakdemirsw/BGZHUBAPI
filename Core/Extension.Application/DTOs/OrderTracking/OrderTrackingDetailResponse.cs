@@ -6,6 +6,13 @@ namespace Extension.Application.DTOs.OrderTracking;
 /// <summary>
 /// Siparişin tüm bilgileri: sorgulama özetine ek olarak durum kodu, kargo takip bağlantısı,
 /// tutarlar, ödeme tipi, teslimat adresi ve ürün satırları.
+///
+/// Fatura bilgisi sağlayıcı faturayı kesince dolar:
+/// <paramref name="InvoiceUrl"/> sitenin e-arşiv/e-fatura görüntüleme adresidir, kesilmemiş faturada boştur.
+///
+/// <paramref name="PaymentTypeCode"/> iade yönteminin sınıfıdır (<see cref="OrderTrackingPaymentTypeCodes"/>:
+/// CCPayment / BankPayment / GiftCodePayment); sağlayıcının kendi kodu
+/// <paramref name="ProviderPaymentTypeCode"/>'dadır.
 /// </summary>
 public sealed record OrderTrackingDetailResponse(
     string OrderNumber,
@@ -16,11 +23,15 @@ public sealed record OrderTrackingDetailResponse(
     string? CargoCompanyName,
     string? CargoTrackingNumber,
     string? CargoTrackingLink,
+    string? InvoiceNumber,
+    DateTime? InvoiceDate,
+    string? InvoiceUrl,
     bool CanRequestReturn,
     double TotalAmount,
     double TotalVat,
     double CargoAmount,
-    int? PaymentTypeCode,
+    string? PaymentTypeCode,
+    int? ProviderPaymentTypeCode,
     string? PaymentTypeName,
     string? OrderNote,
     OrderTrackingAddressResponse? DeliveryAddress,

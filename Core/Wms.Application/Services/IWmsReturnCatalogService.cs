@@ -15,8 +15,8 @@ namespace Wms.Application.Services
         /// <summary>Şirketin tanımladığı iade sebepleri (dbo.WmsReturnClaimReasons).</summary>
         Task<List<WmsReturnClaimReasonOptionResponse>> GetReturnReasonsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
-        /// <summary>Şirketin tanımladığı iade sonrası işlemler (dbo.WmsAfterReturnClaimActions).</summary>
-        Task<List<WmsAfterReturnClaimActionOptionResponse>> GetAfterReturnActionsAsync(Guid companyId, CancellationToken cancellationToken = default);
+        /// <summary>İade sonrası işlem seçenekleri (dbo.WmsAfterReturnClaimActions; tüm şirketler için ortak).</summary>
+        Task<List<WmsAfterReturnClaimActionOptionResponse>> GetAfterReturnActionsAsync(CancellationToken cancellationToken = default);
 
         /// <summary>İade talebi açılmadan önce okunması gereken maddeler (sıralı).</summary>
         Task<List<WmsBeforeReturnClaimInstructionResponse>> GetBeforeClaimInstructionsAsync(

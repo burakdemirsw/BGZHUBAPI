@@ -46,11 +46,12 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     x.ClaimNumber.ToLower().Contains(searchTerm) ||
                     x.OrderNumber.ToLower().Contains(searchTerm) ||
                     x.ExtensionCode.ToLower().Contains(searchTerm) ||
-                    (x.ExternalClaimId != null && x.ExternalClaimId.ToLower().Contains(searchTerm)) ||
                     (x.ReturnReasonCode != null && x.ReturnReasonCode.ToLower().Contains(searchTerm)) ||
                     (x.AfterReturnActionCode != null && x.AfterReturnActionCode.ToLower().Contains(searchTerm)) ||
                     (x.CustomerNote != null && x.CustomerNote.ToLower().Contains(searchTerm)) ||
-                    (x.PayloadHash != null && x.PayloadHash.ToLower().Contains(searchTerm)) ||
+                    (x.Iban != null && x.Iban.ToLower().Contains(searchTerm)) ||
+                    (x.IbanAccountDescription != null && x.IbanAccountDescription.ToLower().Contains(searchTerm)) ||
+                    (x.CustomerDescription != null && x.CustomerDescription.ToLower().Contains(searchTerm)) ||
                     (x.CargoReferenceId != null && x.CargoReferenceId.ToLower().Contains(searchTerm)) ||
                     (x.CargoTrackingNumber != null && x.CargoTrackingNumber.ToLower().Contains(searchTerm)) ||
                     (x.Note != null && x.Note.ToLower().Contains(searchTerm)) ||
@@ -65,16 +66,16 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "claimnumber" => request.SortDescending ? query.OrderByDescending(x => x.ClaimNumber) : query.OrderBy(x => x.ClaimNumber),
                 "ordernumber" => request.SortDescending ? query.OrderByDescending(x => x.OrderNumber) : query.OrderBy(x => x.OrderNumber),
                 "extensioncode" => request.SortDescending ? query.OrderByDescending(x => x.ExtensionCode) : query.OrderBy(x => x.ExtensionCode),
-                "companyextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyExtensionId) : query.OrderBy(x => x.CompanyExtensionId),
-                "externalclaimid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalClaimId) : query.OrderBy(x => x.ExternalClaimId),
                 "syncsource" => request.SortDescending ? query.OrderByDescending(x => x.SyncSource) : query.OrderBy(x => x.SyncSource),
                 "claimdate" => request.SortDescending ? query.OrderByDescending(x => x.ClaimDate) : query.OrderBy(x => x.ClaimDate),
                 "statuscode" => request.SortDescending ? query.OrderByDescending(x => x.StatusCode) : query.OrderBy(x => x.StatusCode),
                 "returnreasoncode" => request.SortDescending ? query.OrderByDescending(x => x.ReturnReasonCode) : query.OrderBy(x => x.ReturnReasonCode),
                 "afterreturnactioncode" => request.SortDescending ? query.OrderByDescending(x => x.AfterReturnActionCode) : query.OrderBy(x => x.AfterReturnActionCode),
                 "customernote" => request.SortDescending ? query.OrderByDescending(x => x.CustomerNote) : query.OrderBy(x => x.CustomerNote),
+                "iban" => request.SortDescending ? query.OrderByDescending(x => x.Iban) : query.OrderBy(x => x.Iban),
+                "ibanaccountdescription" => request.SortDescending ? query.OrderByDescending(x => x.IbanAccountDescription) : query.OrderBy(x => x.IbanAccountDescription),
+                "customerdescription" => request.SortDescending ? query.OrderByDescending(x => x.CustomerDescription) : query.OrderBy(x => x.CustomerDescription),
                 "sourcelastmodifieddate" => request.SortDescending ? query.OrderByDescending(x => x.SourceLastModifiedDate) : query.OrderBy(x => x.SourceLastModifiedDate),
-                "payloadhash" => request.SortDescending ? query.OrderByDescending(x => x.PayloadHash) : query.OrderBy(x => x.PayloadHash),
                 "cargoextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CargoExtensionId) : query.OrderBy(x => x.CargoExtensionId),
                 "cargoreferenceid" => request.SortDescending ? query.OrderByDescending(x => x.CargoReferenceId) : query.OrderBy(x => x.CargoReferenceId),
                 "cargotrackingnumber" => request.SortDescending ? query.OrderByDescending(x => x.CargoTrackingNumber) : query.OrderBy(x => x.CargoTrackingNumber),
@@ -115,16 +116,16 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ClaimNumber = request.ClaimNumber,
                 OrderNumber = request.OrderNumber,
                 ExtensionCode = request.ExtensionCode,
-                CompanyExtensionId = request.CompanyExtensionId,
-                ExternalClaimId = request.ExternalClaimId,
                 SyncSource = request.SyncSource,
                 ClaimDate = request.ClaimDate,
                 StatusCode = request.StatusCode,
                 ReturnReasonCode = request.ReturnReasonCode,
                 AfterReturnActionCode = request.AfterReturnActionCode,
                 CustomerNote = request.CustomerNote,
+                Iban = request.Iban,
+                IbanAccountDescription = request.IbanAccountDescription,
+                CustomerDescription = request.CustomerDescription,
                 SourceLastModifiedDate = request.SourceLastModifiedDate,
-                PayloadHash = request.PayloadHash,
                 CargoExtensionId = request.CargoExtensionId,
                 CargoReferenceId = request.CargoReferenceId,
                 CargoTrackingNumber = request.CargoTrackingNumber,
@@ -153,16 +154,16 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ClaimNumber = request.ClaimNumber;
             entity.OrderNumber = request.OrderNumber;
             entity.ExtensionCode = request.ExtensionCode;
-            entity.CompanyExtensionId = request.CompanyExtensionId;
-            entity.ExternalClaimId = request.ExternalClaimId;
             entity.SyncSource = request.SyncSource;
             entity.ClaimDate = request.ClaimDate;
             entity.StatusCode = request.StatusCode;
             entity.ReturnReasonCode = request.ReturnReasonCode;
             entity.AfterReturnActionCode = request.AfterReturnActionCode;
             entity.CustomerNote = request.CustomerNote;
+            entity.Iban = request.Iban;
+            entity.IbanAccountDescription = request.IbanAccountDescription;
+            entity.CustomerDescription = request.CustomerDescription;
             entity.SourceLastModifiedDate = request.SourceLastModifiedDate;
-            entity.PayloadHash = request.PayloadHash;
             entity.CargoExtensionId = request.CargoExtensionId;
             entity.CargoReferenceId = request.CargoReferenceId;
             entity.CargoTrackingNumber = request.CargoTrackingNumber;
@@ -194,16 +195,16 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ClaimNumber,
                 entity.OrderNumber,
                 entity.ExtensionCode,
-                entity.CompanyExtensionId,
-                entity.ExternalClaimId,
                 entity.SyncSource,
                 entity.ClaimDate,
                 entity.StatusCode,
                 entity.ReturnReasonCode,
                 entity.AfterReturnActionCode,
                 entity.CustomerNote,
+                entity.Iban,
+                entity.IbanAccountDescription,
+                entity.CustomerDescription,
                 entity.SourceLastModifiedDate,
-                entity.PayloadHash,
                 entity.CargoExtensionId,
                 entity.CargoReferenceId,
                 entity.CargoTrackingNumber,

@@ -12,7 +12,7 @@
 
     Script tekrar çalıştırılabilir; var olan üretecin sırası korunur.
 */
-USE NebimAI;
+USE BgzHub;
 GO
 
 SET NOCOUNT ON;
