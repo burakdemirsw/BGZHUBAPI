@@ -1,0 +1,15 @@
+<Project>
+
+  <PropertyGroup>
+    <!--
+      XML summary'ler OpenAPI dokümanına (Scalar UI) akar: Microsoft.AspNetCore.OpenApi
+      yorumları build sırasında okur, dokümantasyon dosyası üretilmezse summary'ler derlemede düşer.
+      Tüm projelerde açıktır; controller açıklamaları uç bazında, DTO açıklamaları şema bazında görünür.
+    -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- XML yorumu her public üyede yok; eksik yorum uyarısı derleme çıktısını boğmasın. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+</Project>
