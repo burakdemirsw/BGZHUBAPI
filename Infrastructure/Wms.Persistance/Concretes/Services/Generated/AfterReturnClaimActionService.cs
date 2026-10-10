@@ -54,6 +54,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "actioncode" => request.SortDescending ? query.OrderByDescending(x => x.ActionCode) : query.OrderBy(x => x.ActionCode),
                 "actiondescription" => request.SortDescending ? query.OrderByDescending(x => x.ActionDescription) : query.OrderBy(x => x.ActionDescription),
                 "sortorder" => request.SortDescending ? query.OrderByDescending(x => x.SortOrder) : query.OrderBy(x => x.SortOrder),
+                "isblocked" => request.SortDescending ? query.OrderByDescending(x => x.IsBlocked) : query.OrderBy(x => x.IsBlocked),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
                 "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
                 _ => query.OrderByDescending(x => x.CreatedDate)
@@ -86,6 +87,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ActionCode = request.ActionCode,
                 ActionDescription = request.ActionDescription,
                 SortOrder = request.SortOrder,
+                IsBlocked = request.IsBlocked,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -107,6 +109,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ActionCode = request.ActionCode;
             entity.ActionDescription = request.ActionDescription;
             entity.SortOrder = request.SortOrder;
+            entity.IsBlocked = request.IsBlocked;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -130,6 +133,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ActionCode,
                 entity.ActionDescription,
                 entity.SortOrder,
+                entity.IsBlocked,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

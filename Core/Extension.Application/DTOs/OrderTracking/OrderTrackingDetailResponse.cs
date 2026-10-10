@@ -16,6 +16,11 @@ namespace Extension.Application.DTOs.OrderTracking;
 ///
 /// <paramref name="ReturnBlockReasons"/> iade talebinin neden açılamadığını müşteriye gösterilecek
 /// metinlerle açıklar; <paramref name="CanRequestReturn"/> true ise boş listedir.
+///
+/// <paramref name="TotalAmount"/> siparişin ödenecek genel toplamıdır: KDV, kargo ücreti, indirim ve
+/// kapıda ödeme gibi tüm ek kalemler dahildir (sağlayıcının kendi genel toplamı okunur). Bu yüzden
+/// ekranda <paramref name="CargoAmount"/> ile toplanmaz — kargo ücreti yalnızca bilgi amaçlı döner.
+/// KDV hariç ürün toplamı <paramref name="TotalAmountExcludingVat"/>'tadır.
 /// </summary>
 public sealed record OrderTrackingDetailResponse(
     string OrderNumber,
@@ -32,6 +37,7 @@ public sealed record OrderTrackingDetailResponse(
     bool CanRequestReturn,
     List<string> ReturnBlockReasons,
     double TotalAmount,
+    double TotalAmountExcludingVat,
     double TotalVat,
     double CargoAmount,
     string? PaymentTypeCode,

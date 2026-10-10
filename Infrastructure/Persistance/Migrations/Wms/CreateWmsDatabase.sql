@@ -2661,6 +2661,7 @@ BEGIN
         ActionCode                  NVARCHAR(10)     NOT NULL,
         ActionDescription           NVARCHAR(200)    NOT NULL,            -- müşteriye gösterilen metin
         SortOrder                   INT              NOT NULL DEFAULT 0,
+        IsBlocked                   BIT              NOT NULL DEFAULT 0,  -- 1 ise seçenek müşteriye sunulmaz (geçmiş belgeler kodu kullanmaya devam eder)
         CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,

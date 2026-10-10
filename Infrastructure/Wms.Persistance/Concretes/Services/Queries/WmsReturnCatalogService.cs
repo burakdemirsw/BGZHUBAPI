@@ -39,11 +39,15 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .ToListAsync(cancellationToken);
         }
 
-        /// <summary>İade sonrası işlem seçenekleri (tüm şirketler için ortak), sıralarına göre.</summary>
+        /// <summary>
+        /// İade sonrası işlem seçenekleri (tüm şirketler için ortak), sıralarına göre.
+        /// Engellenen seçenekler müşteriye sunulmaz; belge detayında kodun açıklaması okunmaya devam eder.
+        /// </summary>
         public async Task<List<WmsAfterReturnClaimActionOptionResponse>> GetAfterReturnActionsAsync(
             CancellationToken cancellationToken = default)
         {
             return await _context.Set<WmsAfterReturnClaimAction>().AsNoTracking()
+                .Where(a => !a.IsBlocked)
                 .OrderBy(a => a.SortOrder).ThenBy(a => a.ActionCode)
                 .Select(a => new WmsAfterReturnClaimActionOptionResponse(a.ActionCode, a.ActionDescription, a.SortOrder))
                 .ToListAsync(cancellationToken);

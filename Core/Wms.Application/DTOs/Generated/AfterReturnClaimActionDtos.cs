@@ -12,6 +12,7 @@ namespace Wms.Application.DTOs.Generated
         string ActionCode,
         string ActionDescription,
         int SortOrder,
+        bool IsBlocked,
         Guid CreatedUserId,
         DateTime CreatedDate,
         Guid LastUpdatedUserId,
@@ -20,10 +21,12 @@ namespace Wms.Application.DTOs.Generated
     public record CreateAfterReturnClaimActionRequest(
         string ActionCode,
         string ActionDescription,
-        int SortOrder);
+        int SortOrder,
+        bool IsBlocked);
 
     public record UpdateAfterReturnClaimActionRequest(
         string ActionCode,
         string ActionDescription,
-        int SortOrder);
+        int SortOrder,
+        bool IsBlocked);
 }

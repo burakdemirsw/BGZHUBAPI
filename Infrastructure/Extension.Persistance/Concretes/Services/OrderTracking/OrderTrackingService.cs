@@ -41,6 +41,13 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         /// <summary>Şirket ayarı tanımlı değilse sipariş tarihinden itibaren iade talebi süresi (gün).</summary>
         private const int DefaultReturnClaimRequestDayLimit = 15;
 
+        /// <summary>
+        /// Ticimax ödeme satırının onay durumu (<c>WebSiparisOdeme.Onaylandi</c>): 1 "Onaylandı",
+        /// 4 "İptal Edilmiş". Diğer değerler beklemede / hatalı ödemelerdir; tahsil edilmemiş
+        /// ödeme müşteriye gösterilmez ve iade yöntemini belirlemez.
+        /// </summary>
+        private const int ApprovedPaymentStatus = 1;
+
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
         private readonly ITicimaxService _ticimaxService;
@@ -259,6 +266,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 GetInvoiceUrl(order),
                 returnEligibility.CanRequestReturn,
                 returnEligibility.BlockReasons,
+                GetGrandTotal(order),
                 order.ToplamTutar,
                 order.ToplamKdv,
                 order.KargoTutari,
@@ -271,19 +279,43 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         }
 
         /// <summary>
+        /// Siparişin ödenecek genel toplamı: Ticimax'ın kendi genel toplamı (<c>SiparisToplamTutari</c>)
+        /// okunur, çünkü KDV ve kargo yanında kapıda ödeme hizmet bedeli / hediye çeki gibi kalemleri de
+        /// içerir; <c>ToplamTutar</c> yalnızca KDV hariç ürün toplamıdır. Sağlayıcı genel toplamı
+        /// yazmamışsa bilinen kalemlerden (ürün + KDV + kargo) hesaplanır.
+        /// </summary>
+        private static double GetGrandTotal(WebSiparis order) =>
+            order.SiparisToplamTutari > 0
+                ? order.SiparisToplamTutari
+                : Math.Round(order.ToplamTutar + order.ToplamKdv + order.KargoTutari, 2, MidpointRounding.AwayFromZero);
+
+        /// <summary>
         /// Faturanın görüntüleme adresi: Ticimax e-arşiv/e-fatura adresini iki alandan birinde döner.
         /// </summary>
         private static string? GetInvoiceUrl(WebSiparis order) =>
             Trim(order.FaturaUrl) ?? Trim(order.EFaturaUrl);
 
         /// <summary>
-        /// Siparişin ödemesi: Ticimax birden çok ödeme satırı dönebildiği için tutarı en büyük olan
-        /// satır esas ödeme sayılır (ör. hediye çeki + kredi kartı).
+        /// Siparişin esas ödemesi: Ticimax aynı siparişte birden çok ödeme satırı tutar ve bunların
+        /// bir kısmı iptal/hatalı olabilir (ör. iptal edilmiş kapıda ödeme + onaylanmış sanal pos).
+        /// Müşteriye gösterilen ve iade yöntemini belirleyen ödeme tahsil edilendir; bu yüzden önce
+        /// onaylanmış satırlar aranır, birden fazlaysa tutarı en büyük olanı alınır. Onaylanmış satır
+        /// yoksa (ödeme henüz beklemede) tutarı en büyük satır esas alınır.
         /// </summary>
-        private static WebSiparisOdeme? GetMainPayment(WebSiparis order) =>
-            order.Odemeler?
-                .OrderByDescending(payment => payment.Tutar)
-                .FirstOrDefault();
+        private static WebSiparisOdeme? GetMainPayment(WebSiparis order)
+        {
+            var payments = order.Odemeler;
+            if (payments is null || payments.Count == 0)
+                return null;
+
+            return payments
+                       .Where(payment => payment.Onaylandi == ApprovedPaymentStatus)
+                       .OrderByDescending(payment => payment.Tutar)
+                       .FirstOrDefault()
+                   ?? payments
+                       .OrderByDescending(payment => payment.Tutar)
+                       .FirstOrDefault();
+        }
 
         /// <summary>
         /// Ödeme tipinin müşteriye gösterilen adı: önce ödeme tipi kodunun karşılığı okunur,

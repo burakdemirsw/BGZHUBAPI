@@ -13,5 +13,6 @@ namespace Wms.Domain.Entities
         public string ActionCode { get; set; } = string.Empty;
         public string ActionDescription { get; set; } = string.Empty;
         public int SortOrder { get; set; }
+        public bool IsBlocked { get; set; }
     }
 }
