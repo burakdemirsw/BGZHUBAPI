@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Company;
+using Application.Services;
+using Domain.Entities;
 using Domain.Exceptions;
 using Extension.Application.DTOs.OrderTracking;
 using Extension.Application.DTOs.Verification;
@@ -29,24 +32,36 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         /// </summary>
         private static readonly string[] NotReturnableStatusNames = ["siparisalindi", "siparisalindi."];
 
+        /// <summary>
+        /// İptal edilmiş siparişe iade talebi açılamaz. Sağlayıcı iptali farklı metinlerle yazdığı için
+        /// ("İptal", "İptal Edildi", "Kısmi İptal" ...) durum adında anahtar kelime aranır.
+        /// </summary>
+        private static readonly string[] CancelledStatusKeywords = ["iptal"];
+
+        /// <summary>Şirket ayarı tanımlı değilse sipariş tarihinden itibaren iade talebi süresi (gün).</summary>
+        private const int DefaultReturnClaimRequestDayLimit = 15;
+
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
         private readonly ITicimaxService _ticimaxService;
         private readonly IVerificationCodeService _verificationCodeService;
         private readonly ISmsSenderService _smsSenderService;
+        private readonly ICompanySettingService _companySettingService;
 
         public OrderTrackingService(
             IExtensionDefinitionRepository extensionDefinitionRepository,
             ICompanyExtensionRepository companyExtensionRepository,
             ITicimaxService ticimaxService,
             IVerificationCodeService verificationCodeService,
-            ISmsSenderService smsSenderService)
+            ISmsSenderService smsSenderService,
+            ICompanySettingService companySettingService)
         {
             _extensionDefinitionRepository = extensionDefinitionRepository;
             _companyExtensionRepository = companyExtensionRepository;
             _ticimaxService = ticimaxService;
             _verificationCodeService = verificationCodeService;
             _smsSenderService = smsSenderService;
+            _companySettingService = companySettingService;
         }
 
         /// <summary>
@@ -59,7 +74,9 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             CancellationToken cancellationToken = default)
         {
             var (order, normalizedOrderNumber) = await GetProviderOrderAsync(companyId, extensionId, orderNumber, cancellationToken);
-            return MapToSummary(order, normalizedOrderNumber);
+            var returnEligibility = await ResolveReturnEligibilityAsync(companyId, order);
+
+            return MapToSummary(order, normalizedOrderNumber, returnEligibility);
         }
 
         /// <summary>
@@ -72,7 +89,9 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             CancellationToken cancellationToken = default)
         {
             var (order, normalizedOrderNumber) = await GetProviderOrderAsync(companyId, extensionId, orderNumber, cancellationToken);
-            return MapToDetail(order, normalizedOrderNumber);
+            var returnEligibility = await ResolveReturnEligibilityAsync(companyId, order);
+
+            return MapToDetail(order, normalizedOrderNumber, returnEligibility);
         }
 
         /// <summary>
@@ -163,7 +182,9 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             await _verificationCodeService.VerifyAsync(
                 new VerifyVerificationCodeRequest(companyId, extensionId, normalizedOrderNumber, key));
 
-            return MapToDetail(order, normalizedOrderNumber);
+            var returnEligibility = await ResolveReturnEligibilityAsync(companyId, order);
+
+            return MapToDetail(order, normalizedOrderNumber, returnEligibility);
         }
 
         /// <summary>
@@ -202,7 +223,10 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         }
 
         /// <summary>Sorgulama satırı: ekrandaki tabloda görünen alanlar.</summary>
-        private static OrderTrackingSummaryResponse MapToSummary(WebSiparis order, string orderNumber) =>
+        private static OrderTrackingSummaryResponse MapToSummary(
+            WebSiparis order,
+            string orderNumber,
+            ReturnEligibility returnEligibility) =>
             new(
                 string.IsNullOrWhiteSpace(order.SiparisNo) ? orderNumber : order.SiparisNo,
                 MaskCustomerName(order.UyeAdi),
@@ -210,10 +234,14 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 Trim(order.SiparisDurumu),
                 Trim(order.KargoFirmaTanim),
                 Trim(order.KargoTakipNo),
-                CanRequestReturn(order.SiparisDurumu, order.KargoTakipNo));
+                returnEligibility.CanRequestReturn,
+                returnEligibility.BlockReasons);
 
         /// <summary>Detay: özet alanlar + durum kodu, takip bağlantısı, tutarlar, ödeme tipi, adres ve ürünler.</summary>
-        private static OrderTrackingDetailResponse MapToDetail(WebSiparis order, string orderNumber)
+        private static OrderTrackingDetailResponse MapToDetail(
+            WebSiparis order,
+            string orderNumber,
+            ReturnEligibility returnEligibility)
         {
             var payment = GetMainPayment(order);
 
@@ -229,7 +257,8 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 Trim(order.FaturaNo),
                 ToNullableDate(order.FaturaTarihi),
                 GetInvoiceUrl(order),
-                CanRequestReturn(order.SiparisDurumu, order.KargoTakipNo),
+                returnEligibility.CanRequestReturn,
+                returnEligibility.BlockReasons,
                 order.ToplamTutar,
                 order.ToplamKdv,
                 order.KargoTutari,
@@ -304,19 +333,48 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 return [];
 
             return order.Urunler
-                .Select(item => new OrderTrackingItemResponse(
-                    item.ID,
-                    Trim(item.UrunAdi),
-                    Trim(item.StokKodu),
-                    Trim(item.Barkod),
-                    item.Adet,
-                    item.SatisAniIndirimliFiyatKdv,
-                    item.Tutar,
-                    Trim(item.ResimYolu),
-                    item.Durum,
-                    Trim(item.DurumAd),
-                    MapItemOptions(item)))
+                .Select(MapItem)
                 .ToList();
+        }
+
+        /// <summary>
+        /// Satırın müşteriye gösterilen tutarları KDV dahildir: Ticimax satır tutarını (<c>Tutar</c>) ve
+        /// birim fiyatı KDV hariç döndüğü için KDV, satırın oranıyla (<c>KdvOrani</c>) eklenir. Oran
+        /// gelmezse sağlayıcının yazdığı KDV tutarı (<c>KdvTutari</c>) kullanılır.
+        /// </summary>
+        private static OrderTrackingItemResponse MapItem(WebSiparisUrun item)
+        {
+            var vatRate = item.KdvOrani;
+            var totalExcludingVat = item.Tutar;
+
+            var vatAmount = vatRate > 0
+                ? Math.Round(totalExcludingVat * vatRate / 100d, 2, MidpointRounding.AwayFromZero)
+                : item.KdvTutari;
+
+            var total = totalExcludingVat + vatAmount;
+            var unitPrice = item.Adet > 0
+                ? Math.Round(total / item.Adet, 2, MidpointRounding.AwayFromZero)
+                : total;
+            var unitPriceExcludingVat = item.Adet > 0
+                ? Math.Round(totalExcludingVat / item.Adet, 2, MidpointRounding.AwayFromZero)
+                : totalExcludingVat;
+
+            return new OrderTrackingItemResponse(
+                item.ID,
+                Trim(item.UrunAdi),
+                Trim(item.StokKodu),
+                Trim(item.Barkod),
+                item.Adet,
+                unitPrice,
+                total,
+                vatRate,
+                vatAmount,
+                unitPriceExcludingVat,
+                totalExcludingVat,
+                Trim(item.ResimYolu),
+                item.Durum,
+                Trim(item.DurumAd),
+                MapItemOptions(item));
         }
 
         /// <summary>Varyasyon/ek seçenek metinleri (renk, beden ...).</summary>
@@ -330,17 +388,52 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                     .ToList();
 
         /// <summary>
-        /// İade talebi açılabilmesi için sipariş durumu "Sipariş Alındı" olmamalı ve kargo takip numarası
-        /// düşmüş olmalıdır: takip numarası yoksa paket henüz yola çıkmamıştır, iade edilecek bir şey yoktur.
+        /// İade talebi açılabilirliği: sipariş durumu "Sipariş Alındı" ya da iptal olmamalı (sipariş henüz
+        /// hazırlanmaya başlamamışsa veya iptal edilmişse iade edilecek bir şey yoktur) ve sipariş tarihinden
+        /// bu yana şirket ayarındaki gün sayısı (<c>return_claim_request_day_limit</c>, varsayılan 15;
+        /// 0 = sınırsız) geçmemiş olmalıdır. Engel varsa müşteriye gösterilecek gerekçeler de döner.
         /// </summary>
-        private static bool CanRequestReturn(string? statusName, string? cargoTrackingNumber)
+        private async Task<ReturnEligibility> ResolveReturnEligibilityAsync(Guid companyId, WebSiparis order)
         {
-            if (string.IsNullOrWhiteSpace(cargoTrackingNumber))
-                return false;
+            var settings = await _companySettingService.GetValuesAsync(companyId);
+            var dayLimit = ResolveReturnClaimRequestDayLimit(settings);
 
-            var normalized = Normalize(statusName);
-            return normalized.Length > 0 && !NotReturnableStatusNames.Contains(normalized);
+            return EvaluateReturnEligibility(order.SiparisDurumu, ToNullableDate(order.SiparisTarihi), dayLimit);
         }
+
+        /// <summary>Talep süresi şirket ayarından okunur; tanım yoksa veya geçersizse 15 gün, 0 = sınırsız.</summary>
+        private static int ResolveReturnClaimRequestDayLimit(CompanySettingValues settings)
+        {
+            var dayLimit = settings.GetInt(
+                CompanySettingKeys.ReturnClaimRequestDayLimit,
+                DefaultReturnClaimRequestDayLimit);
+
+            return dayLimit < 0 ? DefaultReturnClaimRequestDayLimit : dayLimit;
+        }
+
+        /// <summary>
+        /// Kuralın kendisi: durum ve sipariş tarihi kontrolü. Saf fonksiyondur, gerekçeleri birlikte üretir.
+        /// </summary>
+        private static ReturnEligibility EvaluateReturnEligibility(string? statusName, DateTime? orderDate, int dayLimit)
+        {
+            var reasons = new List<string>();
+
+            var normalizedStatus = Normalize(statusName);
+            if (normalizedStatus.Length == 0 || NotReturnableStatusNames.Contains(normalizedStatus))
+                reasons.Add("Siparişiniz henüz hazırlanma aşamasında olduğu için iade talebi oluşturulamaz.");
+            else if (CancelledStatusKeywords.Any(keyword => normalizedStatus.Contains(keyword, StringComparison.Ordinal)))
+                reasons.Add("Siparişiniz iptal edildiği için iade talebi oluşturulamaz.");
+
+            if (orderDate is null)
+                reasons.Add("Sipariş tarihi okunamadığı için iade talebi oluşturulamaz.");
+            else if (dayLimit > 0 && (DateTime.UtcNow.Date - orderDate.Value.Date).TotalDays > dayLimit)
+                reasons.Add($"İade talebi süresi dolmuş: talep, sipariş tarihinden itibaren {dayLimit} gün içinde oluşturulabilir.");
+
+            return new ReturnEligibility(reasons.Count == 0, reasons);
+        }
+
+        /// <summary>İade talebinin açılabilirliği ve açılamıyorsa müşteriye gösterilecek gerekçeler.</summary>
+        private sealed record ReturnEligibility(bool CanRequestReturn, List<string> BlockReasons);
 
         /// <summary>
         /// Türkçe karakterleri ve boşlukları atarak durum adını karşılaştırılabilir hale getirir.

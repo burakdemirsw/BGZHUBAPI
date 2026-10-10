@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Extension.Application.DTOs.OrderTracking;
@@ -13,6 +13,9 @@ namespace Extension.Application.DTOs.OrderTracking;
 /// <paramref name="PaymentTypeCode"/> iade yönteminin sınıfıdır (<see cref="OrderTrackingPaymentTypeCodes"/>:
 /// CCPayment / BankPayment / GiftCodePayment); sağlayıcının kendi kodu
 /// <paramref name="ProviderPaymentTypeCode"/>'dadır.
+///
+/// <paramref name="ReturnBlockReasons"/> iade talebinin neden açılamadığını müşteriye gösterilecek
+/// metinlerle açıklar; <paramref name="CanRequestReturn"/> true ise boş listedir.
 /// </summary>
 public sealed record OrderTrackingDetailResponse(
     string OrderNumber,
@@ -27,6 +30,7 @@ public sealed record OrderTrackingDetailResponse(
     DateTime? InvoiceDate,
     string? InvoiceUrl,
     bool CanRequestReturn,
+    List<string> ReturnBlockReasons,
     double TotalAmount,
     double TotalVat,
     double CargoAmount,

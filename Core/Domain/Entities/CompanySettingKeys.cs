@@ -17,6 +17,12 @@
 
         /// <summary>Aynı belge için iki kod isteği arasındaki en az süre, saniye. Varsayılan 60.</summary>
         public const string VerificationCodeResendIntervalSeconds = "verification_code_resend_interval_seconds";
+
+        /// <summary>
+        /// Sipariş tarihinden itibaren iade talebinin açılabileceği gün sayısı. Varsayılan 15, 0 = sınırsız.
+        /// Talep açıldıktan sonraki geçerlilik süresi ayrı ayardır (<c>return_claim_valid_day_limit</c>).
+        /// </summary>
+        public const string ReturnClaimRequestDayLimit = "return_claim_request_day_limit";
     }
 
     /// <summary>dbo.CompanySettingDefinitions.DataType değerleri.</summary>
