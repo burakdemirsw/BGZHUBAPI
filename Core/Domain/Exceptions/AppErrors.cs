@@ -21,6 +21,10 @@ namespace Domain.Exceptions
         public static AppException UserMailAlreadyConfirmed => new("USER_002", "Kullanıcı e-postası zaten onaylanmış.", (int)HttpStatusCode.BadRequest);
         public static AppException UserMailConfirmTokenInvalid => new("USER_003", "Geçersiz veya süresi dolmuş e-posta onay tokeni.", (int)HttpStatusCode.BadRequest);
         public static AppException MailConfirmSendFailed => new("USER_004", "E-posta onay maili gönderilemedi.", (int)HttpStatusCode.InternalServerError);
+        public static AppException UserCannotDeleteSelf => new("USER_005", "Kendi kullanıcınızı silemezsiniz.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>Kullanıcıya bağlı geçmiş kayıtlar (mesaj, konuşma, talep, davet ...) silmeyi engelliyor.</summary>
+        public static AppException UserHasRelatedRecords => new("USER_006", "Kullanıcıya bağlı kayıtlar (mesaj, konuşma, talep vb.) olduğu için silinemez. Kullanıcıyı pasife alabilirsiniz.", (int)HttpStatusCode.Conflict);
 
         // ── Role ──
         public static AppException RoleNotFound => new("ROLE_001", "Rol bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -454,6 +458,12 @@ namespace Domain.Exceptions
         /// </summary>
         public static AppException OrderTrackingSmsFailed(string? detail = null) =>
             new("ORDERTRACK_007", $"Doğrulama kodu gönderilemedi: {detail ?? "bilinmeyen hata"}", (int)HttpStatusCode.BadGateway);
+
+        // ── Sipariş bağlantısı (müşteriye SMS doğrulamasız gönderilen link) ──
+        /// <summary>Bağlantı yok, şirkete ait değil ya da personel tarafından kapatılmış.</summary>
+        public static AppException OrderTrackingLinkNotFound => new("ORDERTRACK_008", "Sipariş bağlantısı geçersiz ya da kullanıma kapatılmış.", (int)HttpStatusCode.NotFound);
+        public static AppException OrderTrackingLinkExpired => new("ORDERTRACK_009", "Sipariş bağlantısının süresi dolmuş.", (int)HttpStatusCode.Gone);
+        public static AppException OrderTrackingLinkTokenRequired => new("ORDERTRACK_010", "Sipariş bağlantısı anahtarı zorunludur.", (int)HttpStatusCode.BadRequest);
 
         // ── Müşteri doğrulama kodu (SMS) ──
         public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);

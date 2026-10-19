@@ -24,7 +24,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
     /// </summary>
     public class OrderTrackingService : IOrderTrackingService
     {
-        private const string TicimaxCode = "ticimax";
+        private const string TicimaxCode = OrderTrackingProviderCodes.Ticimax;
 
         /// <summary>
         /// İade talebi açılamayan durumlar: sipariş henüz hazırlanmaya başlamadıysa iade edilecek bir şey yoktur.
@@ -39,7 +39,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         private static readonly string[] CancelledStatusKeywords = ["iptal"];
 
         /// <summary>Şirket ayarı tanımlı değilse sipariş tarihinden itibaren iade talebi süresi (gün).</summary>
-        private const int DefaultReturnClaimRequestDayLimit = 15;
+        private const int DefaultReturnClaimRequestDayLimit = 30;
 
         /// <summary>
         /// Ticimax ödeme satırının onay durumu (<c>WebSiparisOdeme.Onaylandi</c>): 1 "Onaylandı",
@@ -113,6 +113,46 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         {
             var (order, _) = await GetProviderOrderAsync(companyId, extensionId, orderNumber, cancellationToken);
             return Trim(order.UyeAdi) ?? Trim(order.TeslimatAdresi?.AliciAdi);
+        }
+
+        /// <summary>
+        /// İade gönderisinde paketi veren taraf siparişin müşterisidir: ad teslimat adresindeki alıcı,
+        /// yoksa üye adı; adres/il/ilçe/telefon teslimat adresinden, e-posta üyeden okunur. Maskeleme yok.
+        /// </summary>
+        public async Task<OrderTrackingCustomerContactResponse> GetOrderCustomerContactAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            CancellationToken cancellationToken = default)
+        {
+            var (order, _) = await GetProviderOrderAsync(companyId, extensionId, orderNumber, cancellationToken);
+            var address = order.TeslimatAdresi;
+
+            return new OrderTrackingCustomerContactResponse(
+                Trim(address?.AliciAdi) ?? Trim(order.UyeAdi),
+                JoinAddress(address),
+                Trim(address?.Mahalle) ?? Trim(address?.Semt),
+                Trim(address?.Il),
+                Trim(address?.Ilce),
+                Trim(address?.PostaKodu),
+                Trim(address?.AliciTelefon),
+                Trim(order.Mail));
+        }
+
+        /// <summary>
+        /// Kargo firmasına giden açık adres: mahalle/semt + adres + adres tarifi tek metinde; il/ilçe
+        /// ayrı alanlarda gittiği için tekrar edilmez.
+        /// </summary>
+        private static string? JoinAddress(TeslimatAdres? address)
+        {
+            if (address is null)
+                return null;
+
+            var parts = new[] { Trim(address.Mahalle) ?? Trim(address.Semt), Trim(address.Adres), Trim(address.AdresTarifi) }
+                .Where(p => p is not null);
+
+            var joined = string.Join(" ", parts);
+            return joined.Length == 0 ? null : joined;
         }
 
         /// <summary>
@@ -422,7 +462,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         /// <summary>
         /// İade talebi açılabilirliği: sipariş durumu "Sipariş Alındı" ya da iptal olmamalı (sipariş henüz
         /// hazırlanmaya başlamamışsa veya iptal edilmişse iade edilecek bir şey yoktur) ve sipariş tarihinden
-        /// bu yana şirket ayarındaki gün sayısı (<c>return_claim_request_day_limit</c>, varsayılan 15;
+        /// bu yana şirket ayarındaki gün sayısı (<c>return_claim_request_day_limit</c>, varsayılan 30;
         /// 0 = sınırsız) geçmemiş olmalıdır. Engel varsa müşteriye gösterilecek gerekçeler de döner.
         /// </summary>
         private async Task<ReturnEligibility> ResolveReturnEligibilityAsync(Guid companyId, WebSiparis order)
@@ -433,7 +473,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             return EvaluateReturnEligibility(order.SiparisDurumu, ToNullableDate(order.SiparisTarihi), dayLimit);
         }
 
-        /// <summary>Talep süresi şirket ayarından okunur; tanım yoksa veya geçersizse 15 gün, 0 = sınırsız.</summary>
+        /// <summary>Talep süresi şirket ayarından okunur; tanım yoksa veya geçersizse 30 gün, 0 = sınırsız.</summary>
         private static int ResolveReturnClaimRequestDayLimit(CompanySettingValues settings)
         {
             var dayLimit = settings.GetInt(

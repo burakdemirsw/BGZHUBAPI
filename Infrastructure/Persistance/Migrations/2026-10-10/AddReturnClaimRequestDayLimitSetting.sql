@@ -3,7 +3,7 @@
 
     Siparis takip ekraninda iade talebinin acilabilecegi sureyi sirket ayarina tasir:
       return_claim_request_day_limit -> siparis tarihinden itibaren kac gun icinde iade talebi acilabilir
-                                        (varsayilan 15, 0 = sinirsiz).
+                                        (varsayilan 30, 0 = sinirsiz).
 
     Talep acildiktan SONRAKI gecerlilik suresi ayri ayardir (WmsOrderTrackingSettings.return_claim_valid_day_limit).
     Ayar Extension katmanindan (OrderTrackingService) okundugu icin dogrulama kodu ayarlariyla ayni yerde,
@@ -31,7 +31,7 @@ MERGE dbo.CompanySettingDefinitions AS target
 USING (VALUES
     (N'return_claim_request_day_limit', N'order_tracking', N'İade Talebi Süresi (gün)',
      N'Sipariş tarihinden itibaren müşterinin iade talebi oluşturabileceği gün sayısı. 0 = sınırsız.',
-     N'int', N'number', N'15', N'0', N'365', 10)
+     N'int', N'number', N'30', N'0', N'365', 10)
 ) AS source ([Key], CategoryCode, DisplayName, Description, DataType, InputType, DefaultValue, MinValue, MaxValue, SortOrder)
 ON target.[Key] = source.[Key]
 WHEN NOT MATCHED THEN

@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Application.DTOs.Apps;
 using Application.DTOs.RegisterInvitation;
+using Application.DTOs.User;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -131,6 +132,35 @@ namespace Persistance.Concretes.Services
                 await _appService.CreateAppUserAsync(new CreateAppUserRequest(applicationId.Value, user.Id));
 
             return (token, user);
+        }
+
+        /// <summary>
+        /// Şirkete kullanıcı ekleme: <see cref="RegisterAsync"/> her kayıtta yeni şirket açtığı için (dışarıdan üyelik)
+        /// burada şirket isteği yapan personelin kaydından alınır ve kayıt <see cref="RegisterWithCompanyAsync"/> ile açılır.
+        /// </summary>
+        public async Task<User> CreateCompanyUserAsync(CreateUserRequest request, Guid requestedByUserId)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var requester = await _userRepository.GetByIdAsync(requestedByUserId)
+                ?? throw AppErrors.UserNotFound;
+
+            // Şirketsiz kullanıcının isteği RegisterWithCompanyAsync'te yeni şirket açtırırdı; bu uç şirket açmaz.
+            if (requester.CompanyId is not { } companyId || companyId == Guid.Empty)
+                throw AppErrors.CompanyNotFound;
+
+            var user = new User
+            {
+                Name = request.Name.Trim(),
+                LastName = request.LastName.Trim(),
+                Email = request.Email.Trim(),
+                Gender = request.Gender,
+                PhotoUrl = request.PhotoUrl,
+                PhoneNumber = request.PhoneNumber
+            };
+
+            var (_, createdUser) = await RegisterWithCompanyAsync(user, request.Password, companyId);
+            return createdUser;
         }
 
         public async Task<(Token token, User user)> RegisterWithCompanyAsync(User user, string password, Guid? companyId)

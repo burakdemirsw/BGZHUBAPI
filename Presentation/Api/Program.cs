@@ -82,6 +82,8 @@ builder.Services.AddExtensionServices();
 // Client app settings (frontend URL resolution)
 builder.Services.Configure<Application.DTOs.Common.ClientAppSettings>(
     builder.Configuration.GetSection("ClientApp"));
+// Müşteriye giden adresler isteği yapan panelden (CORS listesindeki Origin) üretilir; yoksa ClientApp ayarı.
+builder.Services.AddScoped<IClientAppUrlResolver, ClientAppUrlResolver>();
 
 // Auth services
 builder.Services.AddScoped<ITokenService, TokenService>();

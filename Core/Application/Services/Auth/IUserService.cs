@@ -15,6 +15,13 @@ namespace Application.Services
         Task DeleteAsync(Guid id);
 
         /// <summary>
+        /// Personelin kendi şirketindeki kullanıcıyı üyelik kayıtlarıyla (rol, uygulama, fatura bilgisi) birlikte siler.
+        /// Başka şirketin kullanıcısı <c>AppErrors.UserNotFound</c>, kendini silme <c>AppErrors.UserCannotDeleteSelf</c>;
+        /// kullanıcıya bağlı geçmiş kayıt (mesaj, konuşma, talep ...) varsa <c>AppErrors.UserHasRelatedRecords</c>.
+        /// </summary>
+        Task DeleteCompanyUserAsync(Guid id, Guid requestedByUserId);
+
+        /// <summary>
         /// Kullanıcıya e-posta onay maili gönderir.
         /// </summary>
         Task SendConfirmMailToUserAsync(Guid userId);

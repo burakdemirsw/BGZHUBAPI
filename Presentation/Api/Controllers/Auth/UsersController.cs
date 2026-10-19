@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Application.DTOs.User;
@@ -13,10 +14,12 @@ namespace Api.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly IUserService _userService;
+    private readonly IAuthService _authService;
 
-    public UsersController(IUserService userService)
+    public UsersController(IUserService userService, IAuthService authService)
     {
         _userService = userService;
+        _authService = authService;
     }
 
     /// <summary>
@@ -40,16 +43,21 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserResponse>.Success(data));
     }
 
-    ///// <summary>
-    ///// Yeni kullanıcı oluşturur.
-    ///// </summary>
-    //[HttpPost]
-    //public async Task<ActionResult<ApiResponse<UserResponse>>> CreateAsync([FromBody] CreateUserRequest request)
-    //{
-    //    var data = await _userService.CreateAsync(request);
-    //    var response = ApiResponse<UserResponse>.Created(data);
-    //    return CreatedAtAction("GetById", new { id = data.Id }, response);
-    //}
+    /// <summary>
+    /// İsteği yapan personelin şirketine yeni kullanıcı ekler. Şirket istekte taşınmaz, token'daki kullanıcının
+    /// kaydından okunur. <c>Auth/register</c> her kayıtta yeni şirket açtığı için şirkete kullanıcı eklemede kullanılmaz.
+    /// </summary>
+    [HttpPost]
+    public async Task<ActionResult<ApiResponse<UserResponse>>> CreateAsync([FromBody] CreateUserRequest request)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var currentUserId))
+            return Unauthorized(ApiResponse<UserResponse>.Fail("Oturum bilgisi okunamadı.", 401));
+
+        var user = await _authService.CreateCompanyUserAsync(request, currentUserId);
+        var data = await _userService.GetByIdAsync(user.Id);
+        var response = ApiResponse<UserResponse>.Created(data);
+        return CreatedAtAction("GetById", new { id = data.Id }, response);
+    }
 
     /// <summary>
     /// Mevcut kullanıcıyı günceller.
@@ -62,12 +70,16 @@ public class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Kullanıcıyı siler.
+    /// İsteği yapan personelin şirketindeki kullanıcıyı siler. Başka şirketin kullanıcısı silinmez, kişi kendini silemez;
+    /// kullanıcıya bağlı geçmiş kayıt varsa silinmez (pasife alınması önerilir).
     /// </summary>
     [HttpPost("delete/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
-        await _userService.DeleteAsync(id);
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var currentUserId))
+            return Unauthorized(ApiResponse<object>.Fail("Oturum bilgisi okunamadı.", 401));
+
+        await _userService.DeleteCompanyUserAsync(id, currentUserId);
         return Ok(ApiResponse<object>.NoContent("Kullanıcı başarıyla silindi."));
     }
 

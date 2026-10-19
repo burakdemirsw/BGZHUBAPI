@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Application.DTOs.RegisterInvitation;
+using Application.DTOs.User;
 using Domain.Entities;
 
 namespace Application.Services
@@ -22,6 +23,12 @@ namespace Application.Services
         /// Şirket ID'si ile yeni kullanıcı kaydı yapar.
         /// </summary>
         Task<(Token token, User user)> RegisterWithCompanyAsync(User user, string password, Guid? companyId);
+
+        /// <summary>
+        /// Personelin kendi şirketine kullanıcı ekler. Şirket istekten değil, <paramref name="requestedByUserId"/>
+        /// kullanıcısının kaydından okunur; yeni şirket açılmaz. İsteği yapanın şirketi yoksa <c>AppErrors.CompanyNotFound</c>.
+        /// </summary>
+        Task<User> CreateCompanyUserAsync(CreateUserRequest request, Guid requestedByUserId);
 
         Task<(Token token, User user, Subscription? subscription)> RefreshTokenLoginAsync(string refreshToken);
 

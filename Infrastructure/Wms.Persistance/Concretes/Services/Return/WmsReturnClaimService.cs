@@ -599,16 +599,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             string defaultTemplate,
             CancellationToken cancellationToken)
         {
-            var normalizedClaimNumber = claimNumber?.Trim();
-            if (string.IsNullOrWhiteSpace(normalizedClaimNumber))
-                throw WmsErrors.ReturnClaimNotFound;
-
-            // Belge numarası şirket içinde benzersizdir (UQ_WmsReturnClaims_Number); sipariş
-            // numarası ve sağlayıcı dışarıdan istenmez, ikisi de belgeden okunur.
-            var claim = await _context.Set<WmsReturnClaim>()
-                .FirstOrDefaultAsync(c => c.CompanyId == companyId
-                                       && c.ClaimNumber == normalizedClaimNumber, cancellationToken)
-                ?? throw WmsErrors.ReturnClaimNotFound;
+            var claim = await FindClaimAsync(companyId, claimNumber, cancellationToken);
 
             if (claim.StatusCode == CancelledStatusCode)
                 throw WmsErrors.ReturnClaimCancelled;
@@ -641,13 +632,7 @@ namespace Wms.Persistance.Concretes.Services.Return
                 try
                 {
                     // Müşterinin telefonu siparişten okunur; siparişin sağlayıcısı belgenin kodundan çözülür.
-                    var extensionId = await _context.Set<ExtensionRef>().AsNoTracking()
-                        .Where(e => e.Code == claim.ExtensionCode)
-                        .Select(e => e.Id)
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                    if (extensionId == Guid.Empty)
-                        throw WmsErrors.ReturnClaimNotFound;
+                    var extensionId = await ResolveExtensionIdAsync(claim.ExtensionCode, cancellationToken);
 
                     maskedPhone = await _orderTrackingService.SendOrderSmsAsync(
                         companyId, extensionId, claim.OrderNumber, message, smsProviderCode, cancellationToken);
@@ -672,6 +657,125 @@ namespace Wms.Persistance.Concretes.Services.Return
                 isSmsSent,
                 maskedPhone,
                 smsError);
+        }
+
+        /// <summary>
+        /// İade talebini iptal eder (durum 9). Açık kargo gönderisi önce firmada iptal edilir; firma
+        /// iptali başaramazsa talep yine iptal edilir, gönderi açık kalır ve sebep yanıtta döner.
+        /// </summary>
+        public async Task<WmsReturnClaimCancelResponse> CancelAsync(
+            Guid companyId,
+            string claimNumber,
+            WmsReturnClaimCancelRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var claim = await FindClaimAsync(companyId, claimNumber, cancellationToken);
+            var isAlreadyCancelled = claim.StatusCode == CancelledStatusCode;
+            var hasOpenCargo = await HasOpenCargoAsync(claim.Id, cancellationToken);
+
+            // Zaten iptal edilmiş talepte yapılacak tek iş, önceki iptalde firmada kapanamayan gönderidir.
+            if (isAlreadyCancelled && !hasOpenCargo)
+                throw WmsErrors.ReturnClaimAlreadyCancelled;
+
+            string? cargoError = null;
+            if (hasOpenCargo)
+            {
+                try
+                {
+                    // Gönderi servisi talebin referans ve takip numarasını da düşürür.
+                    var extensionId = await ResolveExtensionIdAsync(claim.ExtensionCode, cancellationToken);
+                    await _returnClaimCargoService.CancelAsync(
+                        companyId, extensionId, claim.OrderNumber, claim.ClaimNumber, cancellationToken);
+
+                    hasOpenCargo = false;
+                }
+                catch (Exception ex)
+                {
+                    // Talebi iptal etmek şirketin kararıdır; firmaya ulaşılamaması kararı engellemez.
+                    cargoError = ex.Message;
+                }
+            }
+
+            var now = DateTime.UtcNow;
+            if (!isAlreadyCancelled)
+            {
+                claim.StatusCode = CancelledStatusCode;
+                claim.Note = string.IsNullOrWhiteSpace(request?.Note) ? claim.Note : request.Note.Trim();
+                claim.UpdatedDate = now;
+
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+
+            var statusName = await _context.Set<WmsReturnClaimStatus>().AsNoTracking()
+                .Where(s => s.StatusCode == CancelledStatusCode)
+                .Select(s => s.StatusDescription)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return new WmsReturnClaimCancelResponse(
+                claim.Id,
+                claim.ClaimNumber,
+                claim.OrderNumber,
+                claim.StatusCode,
+                statusName,
+                claim.Note,
+                isAlreadyCancelled ? claim.UpdatedDate : now,
+                hasOpenCargo,
+                cargoError);
+        }
+
+        /// <summary>
+        /// İade talebini kalıcı olarak siler. Satırlar (<c>FK_WmsReturnClaimLines_Headers</c>) ve gönderi
+        /// kayıtları (<c>FK_WmsReturnClaimCargos_Claims</c>) veritabanında <c>ON DELETE CASCADE</c> ile
+        /// belgeyle birlikte silinir.
+        /// </summary>
+        public async Task DeleteAsync(
+            Guid companyId,
+            string claimNumber,
+            CancellationToken cancellationToken = default)
+        {
+            var claim = await FindClaimAsync(companyId, claimNumber, cancellationToken);
+
+            if (await HasOpenCargoAsync(claim.Id, cancellationToken))
+                throw WmsErrors.ReturnClaimHasOpenCargo;
+
+            _context.Set<WmsReturnClaim>().Remove(claim);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        /// <summary>
+        /// Talebi şirket ve belge numarasıyla bulur. Belge numarası şirket içinde benzersizdir
+        /// (<c>UQ_WmsReturnClaims_Number</c>); sipariş numarası ve sağlayıcı dışarıdan istenmez, ikisi de
+        /// belgeden okunur. Kayıt güncelleneceği için izlemeli okunur.
+        /// </summary>
+        private async Task<WmsReturnClaim> FindClaimAsync(
+            Guid companyId,
+            string claimNumber,
+            CancellationToken cancellationToken)
+        {
+            var normalizedClaimNumber = claimNumber?.Trim();
+            if (string.IsNullOrWhiteSpace(normalizedClaimNumber))
+                throw WmsErrors.ReturnClaimNotFound;
+
+            return await _context.Set<WmsReturnClaim>()
+                .FirstOrDefaultAsync(c => c.CompanyId == companyId
+                                       && c.ClaimNumber == normalizedClaimNumber, cancellationToken)
+                ?? throw WmsErrors.ReturnClaimNotFound;
+        }
+
+        /// <summary>Talebin firmada açık (iptal edilmemiş) bir kargo gönderisi var mı?</summary>
+        private Task<bool> HasOpenCargoAsync(Guid claimId, CancellationToken cancellationToken) =>
+            _context.Set<WmsReturnClaimCargo>().AsNoTracking()
+                .AnyAsync(c => c.ReturnClaimId == claimId && !c.IsCancelled, cancellationToken);
+
+        /// <summary>Belgede kodla tutulan siparişin sağlayıcısını extension Id'sine çevirir.</summary>
+        private async Task<Guid> ResolveExtensionIdAsync(string extensionCode, CancellationToken cancellationToken)
+        {
+            var extensionId = await _context.Set<ExtensionRef>().AsNoTracking()
+                .Where(e => e.Code == extensionCode)
+                .Select(e => e.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return extensionId == Guid.Empty ? throw WmsErrors.ReturnClaimNotFound : extensionId;
         }
 
         /// <summary>

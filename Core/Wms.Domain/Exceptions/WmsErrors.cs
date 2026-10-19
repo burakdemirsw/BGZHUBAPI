@@ -33,6 +33,8 @@ namespace Wms.Domain.Exceptions
         public static AppException ReturnClaimAlreadyDecided => new("WMS_RETURNCLAIM_011", "İade talebi zaten sonuçlandırılmış.", (int)HttpStatusCode.Conflict);
         public static AppException ReturnClaimDateRangeRequired => new("WMS_RETURNCLAIM_012", "Talep numarası verilmediğinde başlangıç ve bitiş tarihi zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimCargoCustomerNoMissing => new("WMS_RETURNCLAIM_010", "İade gönderisi açılamaz: şirketin kargo firmasındaki müşteri numarası (anlaşmalı gönderi no) tanımlı değil.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimAlreadyCancelled => new("WMS_RETURNCLAIM_013", "İade talebi zaten iptal edilmiş.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimHasOpenCargo => new("WMS_RETURNCLAIM_014", "Açık kargo gönderisi olan iade talebi silinemez; önce talebi iptal edin.", (int)HttpStatusCode.Conflict);
 
         // ── Sipariş aktarımı (pazaryeri / website → WMS) ──
         public static AppException OrderImportInvalidRequest(string detail) => new("WMS_ORDERIMPORT_001", $"Sipariş aktarım isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);

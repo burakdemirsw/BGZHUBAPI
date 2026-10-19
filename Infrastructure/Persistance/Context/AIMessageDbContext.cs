@@ -116,6 +116,9 @@ namespace Persistance.Context
         // Müşteri doğrulama kodları (SMS)
         public DbSet<VerificationCode> VerificationCodes { get; set; }
 
+        // Müşteriye gönderilen sipariş bağlantıları (SMS doğrulamasız erişim)
+        public DbSet<OrderTrackingLink> OrderTrackingLinks { get; set; }
+
         // Background Jobs (zamanlanmış işlerin SQL'den yönetimi)
         public DbSet<BackgroundJob> BackgroundJobs { get; set; }
         public DbSet<BackgroundJobSettingDefinition> BackgroundJobSettingDefinitions { get; set; }
@@ -2113,6 +2116,38 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.ExpireDate)
                     .HasDatabaseName("idx_VerificationCodes_ExpireDate");
+            });
+
+            // ══════════════════════════════════════════════════════════════════════════════
+            // ORDER TRACKING LINK CONFIGURATION (müşteriye gönderilen sipariş bağlantıları)
+            // ══════════════════════════════════════════════════════════════════════════════
+
+            modelBuilder.Entity<OrderTrackingLink>(entity =>
+            {
+                entity.ToTable("OrderTrackingLinks");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.OrderNumber).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Token).IsRequired().HasMaxLength(100);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Müşteri uçları bağlantıyı yalnızca anahtarla bulur.
+                entity.HasIndex(e => e.Token)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_OrderTrackingLinks_Token");
+
+                // Personel listesi: şirketin bağlantıları en yeniden eskiye.
+                entity.HasIndex(e => new { e.CompanyId, e.CreatedDate })
+                    .HasDatabaseName("idx_OrderTrackingLinks_Company");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

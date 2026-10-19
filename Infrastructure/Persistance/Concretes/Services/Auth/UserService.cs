@@ -23,19 +23,28 @@ namespace Persistance.Concretes.Services
         private readonly IMailSettingRepository _mailSettingRepository;
         private readonly IEmailTemplateService _emailTemplateService;
         private readonly ClientAppSettings _clientAppSettings;
+        private readonly IRoleUserRepository _roleUserRepository;
+        private readonly IAppUserRepository _appUserRepository;
+        private readonly IUserCompanyRepository _userCompanyRepository;
 
         public UserService(
             IUserRepository userRepository,
             IMailSettingService mailSettingService,
             IMailSettingRepository mailSettingRepository,
             IEmailTemplateService emailTemplateService,
-            IOptions<ClientAppSettings> clientAppSettings)
+            IOptions<ClientAppSettings> clientAppSettings,
+            IRoleUserRepository roleUserRepository,
+            IAppUserRepository appUserRepository,
+            IUserCompanyRepository userCompanyRepository)
         {
             _userRepository = userRepository;
             _mailSettingService = mailSettingService;
             _mailSettingRepository = mailSettingRepository;
             _emailTemplateService = emailTemplateService;
             _clientAppSettings = clientAppSettings.Value;
+            _roleUserRepository = roleUserRepository;
+            _appUserRepository = appUserRepository;
+            _userCompanyRepository = userCompanyRepository;
         }
 
         public async Task<(List<UserResponse> Items, int TotalCount)> GetAllAsync(int page, int pageSize, Guid? companyId = null)
@@ -128,8 +137,54 @@ namespace Persistance.Concretes.Services
             if (user is null)
                 throw AppErrors.UserNotFound;
 
+            await RemoveUserAsync(user);
+        }
+
+        /// <summary>
+        /// Personelin kendi şirketindeki kullanıcıyı siler: başka şirketin kullanıcısı bulunamadı sayılır,
+        /// kişi kendini silemez.
+        /// </summary>
+        public async Task DeleteCompanyUserAsync(Guid id, Guid requestedByUserId)
+        {
+            if (id == requestedByUserId)
+                throw AppErrors.UserCannotDeleteSelf;
+
+            var requester = await _userRepository.GetByIdAsync(requestedByUserId)
+                ?? throw AppErrors.UserNotFound;
+
+            if (requester.CompanyId is not { } companyId || companyId == Guid.Empty)
+                throw AppErrors.CompanyNotFound;
+
+            var user = await _userRepository.GetSingleAsync(u => u.Id == id && u.CompanyId == companyId, tracking: true)
+                ?? throw AppErrors.UserNotFound;
+
+            await RemoveUserAsync(user);
+        }
+
+        /// <summary>
+        /// Kullanıcıyı üyelik kayıtlarıyla (rol, uygulama, fatura bilgisi) birlikte siler. Bu tablolar kullanıcıya
+        /// Restrict FK verdiği için önce onlar silinir; hepsi tek SaveChanges'ta (tek transaction) gider. Mesaj,
+        /// konuşma, talep gibi geçmiş kayıtlar silinmez: varsa DB silmeyi reddeder, işlem geri alınır ve
+        /// <c>AppErrors.UserHasRelatedRecords</c> döner.
+        /// </summary>
+        private async Task RemoveUserAsync(User user)
+        {
+            _roleUserRepository.RemoveRange(
+                await _roleUserRepository.GetWhere(x => x.UserId == user.Id).ToListAsync());
+            _appUserRepository.RemoveRange(
+                await _appUserRepository.GetWhere(x => x.UserId == user.Id).ToListAsync());
+            _userCompanyRepository.RemoveRange(
+                await _userCompanyRepository.GetWhere(x => x.UserId == user.Id).ToListAsync());
             _userRepository.Remove(user);
-            await _userRepository.SaveChangesAsync();
+
+            try
+            {
+                await _userRepository.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                throw AppErrors.UserHasRelatedRecords;
+            }
         }
 
         /// <summary>

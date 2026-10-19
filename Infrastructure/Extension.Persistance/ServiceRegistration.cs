@@ -102,6 +102,10 @@ namespace Extension.Persistance
             // Müşteriye açık sipariş takip ekranı (şu an Ticimax).
             services.AddScoped<IOrderTrackingService, OrderTrackingService>();
 
+            // Müşteriye gönderilen sipariş bağlantıları (SMS doğrulamasız detay + iade talebi).
+            services.AddScoped<IOrderTrackingLinkRepository, OrderTrackingLinkRepository>();
+            services.AddScoped<IOrderTrackingLinkService, OrderTrackingLinkService>();
+
             // E-fatura entegratörü
             services.AddScoped<ITrendyolEFaturamService, TrendyolEFaturamService>();
 

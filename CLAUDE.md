@@ -657,14 +657,20 @@ Sınıf düzeyinde `[AllowAnonymous]` kullanılmaz — kullanılırsa metottaki 
 (durum 4 Kabul / 5 Red; müşteriye şablondan üretilen SMS gider —
 `return_claim_approved_sms` / `return_claim_rejected_sms` ayarları, {claimNumber}/{orderNumber}/{brandName}/{note} yer tutucuları.
 istekte `IsSendSms=false` verilirse SMS hiç gönderilmez; SMS gönderilemezse de karar korunur, yanıtta `isSmsSent=false` + `smsError`),
-`POST return-claims/cargo` (iade kargosunu firmada aç), `POST return-claims/cargo/cancel` (gönderiyi iptal et).
+`POST return-claims/cargo` (iade kargosunu firmada aç), `POST return-claims/cargo/cancel` (gönderiyi iptal et),
+`POST return-claims/cancel` (`WmsReturnClaimCancelRequest(CompanyId, ClaimNumber, Note)` — durum 9 İptal; açık kargo
+gönderisi firmada da iptal edilir, firma iptali başaramazsa talep yine iptal edilir ve yanıtta `HasOpenCargo=true` +
+`CargoError` döner; zaten iptal edilmiş talepte yalnızca açık kalan gönderinin iptali yeniden denenir, gönderi de yoksa
+`WMS_RETURNCLAIM_013`; müşteriye SMS gitmez), `POST return-claims/delete` (`WmsReturnClaimDeleteRequest(CompanyId, ClaimNumber)` —
+kalıcı silme; satırlar ve `WmsReturnClaimCargos` FK'deki `ON DELETE CASCADE` ile silinir; açık gönderisi olan talep
+silinmez, önce iptal edilir: `WMS_RETURNCLAIM_014`).
 İade talebi `IWmsReturnClaimService`'tedir (Wms katmanı; `IOrderTrackingService` ile siparişi doğrular): aynı sipariş için
 iptal edilmemiş talep varsa yenisi açılmaz (`WMS_RETURNCLAIM_002`; eşzamanlı istekler için DB'de `UQ_WmsReturnClaims_OpenOrder` filtreli tekil indeksi), belge numarası `WmsCodeSequences` → `RC` (`1-RC-{sıra}`),
 `ValidUntil` = talep tarihi + `return_claim_valid_day_limit` ayarı (varsayılan 15 gün); yanıt gün sayısını `ValidDayLimit` ile de döner.
 İade talebi yalnızca **Kabul (4)** veya **Red (5)** ile sonuçlanır: `WmsReturnClaimStatus`'ta ara taşıma durumları
 (1 Yolda, 2 Depoya Ulaştı, 3 Kontrol Edildi) `IsActive = 0`'dır — satırlar silinmez, çünkü `WmsClaimStatusMappings`'teki
 pazaryeri eşlemeleri ve geçmiş belgeler bu kodlara FK verir. Aktif kodlar: 0 Oluştu (yeni talep), 4, 5, 9 İptal.
-Sipariş okuması şu an yalnızca **Ticimax** (`IOrderTrackingService` → `ITicimaxService`); `CanRequestReturn` iki koşulla hesaplanır (`OrderTrackingService.EvaluateReturnEligibility`): sipariş durumu "Sipariş Alındı" ya da iptal olmamalı (sipariş henüz hazırlanmaya başlamamışsa veya iptal edilmişse iade edilecek bir şey yoktur; iptal, durum adında `iptal` anahtar kelimesi aranarak bulunur — `CancelledStatusKeywords`) **ve** sipariş tarihinden bu yana şirket ayarındaki gün sayısı geçmemiş olmalıdır (`CompanySettings` → `return_claim_request_day_limit`, varsayılan 15, 0 = sınırsız; talep açıldıktan sonraki geçerlilik süresi ayrı ayardır: `return_claim_valid_day_limit`). Kargo takip numarası koşulu yoktur. Engel varsa gerekçeler müşteriye gösterilmek üzere `ReturnBlockReasons` (metin listesi) ile hem özet hem detay yanıtında döner; `CanRequestReturn` true ise liste boştur.
+Sipariş okuması şu an yalnızca **Ticimax** (`IOrderTrackingService` → `ITicimaxService`); `CanRequestReturn` iki koşulla hesaplanır (`OrderTrackingService.EvaluateReturnEligibility`): sipariş durumu "Sipariş Alındı" ya da iptal olmamalı (sipariş henüz hazırlanmaya başlamamışsa veya iptal edilmişse iade edilecek bir şey yoktur; iptal, durum adında `iptal` anahtar kelimesi aranarak bulunur — `CancelledStatusKeywords`) **ve** sipariş tarihinden bu yana şirket ayarındaki gün sayısı geçmemiş olmalıdır (`CompanySettings` → `return_claim_request_day_limit`, varsayılan 30, 0 = sınırsız; talep açıldıktan sonraki geçerlilik süresi ayrı ayardır: `return_claim_valid_day_limit`). Kargo takip numarası koşulu yoktur. Engel varsa gerekçeler müşteriye gösterilmek üzere `ReturnBlockReasons` (metin listesi) ile hem özet hem detay yanıtında döner; `CanRequestReturn` true ise liste boştur.
 
 **İade kargosu** — `IWmsReturnClaimCargoService` (Wms katmanı, `Wms.Persistance/Concretes/Services/Return/`): talebe istinaden
 kargo firmasında gönderi açar, sonucu `dbo.WmsReturnClaimCargos`'a yazar ve talebin `CargoExtensionId` +
@@ -688,24 +694,48 @@ Migration: `Migrations/Extension/2026-09-29/AddCargoReferenceSequence.sql`. Firm
 (`dhlcargo`, `arascargo`, `yurticicargo`, `suratcargo`, `hepsijetcargo`) ilgili kargo servisine devreder, tanımsız kod
 `CARGO_002` verir; doğrulama, `CargoShipments` kaydı ve hata sarmalama her firmanın kendi servisindedir (`BaseCargoService`).
 Firma yalnızca şirketin `WmsReturnClaimCargoCompanies` tanımında **aktif** ise seçilebilir (`WMS_RETURNCLAIM_005`).
-Yön: paket müşteriden şirkete gelir; paketi teslim alacak taraf firmaya **şirketin müşteri numarasıyla** bildirilir
-(`WmsReturnClaimCargoCompanies.CustomerNo`; tanımlı değilse `WMS_RETURNCLAIM_010`).
-DHL'de bu numara isteğe **hiçbir zaman** konmaz: `createOrder` / `createReturnOrder` gövdesinde taraf bloğunun
-`customerId` alanı her zaman null gider, taraf ad ve adres bilgisiyle bildirilir — numara dolu olduğunda DHL ad
+Yön: paket müşteriden şirkete gelir. **Paketi veren taraf (shipper) siparişin müşterisidir**: ad, teslimat adresi
+(mahalle + adres + adres tarifi), il/ilçe, telefon ve e-posta sağlayıcıdan (Ticimax) **maskelenmemiş** okunur
+(`IOrderTrackingService.GetOrderCustomerContactAsync` → `OrderTrackingCustomerContactResponse`), belgede tekrar edilmez
+ve şirketin DHL ayarlarından (`company_*`) **hiçbir taraf bilgisi okunmaz**. Paketi teslim alacak taraf (`Receiver`)
+şirketin firmadaki hesabıdır (`WmsReturnClaimCargoCompanies.CustomerNo` + `AccountTitle`; numara tanımlı değilse
+`WMS_RETURNCLAIM_010`) ve yalnızca iade ucu olmayan firmalarda normal gönderinin alıcısı olarak gider; DHL
+`createReturnOrder`'da hesap sahibi zaten şirket olduğundan gönderilmez.
+DHL'de taraf bloğunun `customerId` alanı **hiçbir zaman** dolu gitmez (her zaman null): numara dolu olduğunda DHL ad
 alanının boş olmasını ister ve ikisini birlikte kabul etmez (hata 26086). DHL taraf alanlarında null da kabul
-etmediği için değeri olmayan alanlar boş metin olarak gönderilir (hata 26029). Numara gitmediği için taraf adresi
-zorunludur (hata 26074): adres belgede tekrar edilmez, şirketin DHL kimlik bilgilerinden okunur
-(`company_address` ve `company_city` zorunlu; `company_district` boşsa il adı, ayrıca `company_name`, `company_phone`,
-`company_email`, `company_tax_office`, `company_tax_number`, `company_city_code`, `company_district_code` opsiyonel).
-Depo/adres bilgisi ne isteğe konur ne de gönderi belgesinde tutulur. Ödeme tipi 2 "alıcı öder"dir: paketi şirket öder, müşteri şubeye takip numarası /
-anlaşmalı gönderi no ile teslim eder.
+etmediği için değeri olmayan alanlar boş metin olarak gönderilir (hata 26029). Müşterinin adresi ve ili zorunludur
+(hata 26074; `BaseCargoService` doğrulaması `CARGO_001`), ilçe boşsa il adı gönderilir. Müşteri bilgisi eksikse gönderi
+açılmaz ama talep kesilmez (`CargoErrorMessage`). Ödeme tipi 2 "alıcı öder"dir: paketi şirket öder, müşteri şubeye
+takip numarası / anlaşmalı gönderi no ile teslim eder.
 Talep iptal edilmişse gönderi açılmaz (`WMS_RETURNCLAIM_007`), açık gönderisi varsa ikincisi açılmaz (`WMS_RETURNCLAIM_008`;
 eşzamanlı istekte firmada açılan gönderi geri alınır), iptal edilecek gönderi yoksa `WMS_RETURNCLAIM_009`.
+DHL iptali iki uçtan yapılır: barkodu alınmış gönderi (`ShipmentId` dolu) `PUT barcodecmdapi/cancelshipment`, barkodsuz sipariş
+`PUT standardcmdapi/cancelorder/{referenceId}` (gövdesiz). İade gönderisi `createReturnOrder` ile barkod adımı olmadan açıldığı
+için her zaman ikincisiyle iptal edilir; `cancelshipment` `ShipmentId`'yi zorunlu tutar (DHL hata 4002 / 26113).
 
 **SMS** — `ISmsSenderService` (Extension) şirketin `sms` kategorisindeki aktif extension'ını (ya da `WmsOrderTrackingSettings.SmsExtensionCode`'u) seçip `INetGsmService` / `ITelsamService`'e devreder. Kimlik bilgileri `CompanyExtensionSettings`'tedir: netgsm → `user_name`, `password`, `message_header`; telsam → yalnızca `user_name`, `password` zorunlu (`POST {base_url}/sms/create` SingleSms, Basic auth, `type=1`/`sendingType=0`); `sender` opsiyoneldir, boşsa hesabın onaylı başlığı `POST {base_url}/sms/list-sender` ile çözülüp 30 dk önbelleklenir, `title` paket başlığı (5-50 karakter, varsayılan `Dogrulama Kodu`), `encoding` 0/1/2. Gönderim başarısızsa doğrulama kodu **aktif edilmez**.
 
+**Sipariş bağlantısı (SMS doğrulamasız link)** — `dbo.OrderTrackingLinks` (Extension, `AIMessageDbContext`): şirketin müşteriye
+gönderdiği bağlantı; açan müşteri SMS doğrulaması yapmadan sipariş detayını görür ve iade talebi açar. Sipariş `Token` ile
+temsil edilir (32 bayt rastgele, base64url, `UQ_OrderTrackingLinks_Token`); şirket / sağlayıcı / sipariş numarası istekten
+değil kayıttan okunur. Kolonlar: `CompanyId`, `ExtensionId`, `OrderNumber` (sağlayıcının döndüğü biçim), `ExpireDate`
+(şirket ayarı `order_tracking_link_lifetime_days`, varsayılan 30, en fazla 365), `IsActive` (personel kapatır; kapalı ve
+olmayan bağlantı müşteriye aynı hatayı verir), `CreatedUserId`, `AccessCount` + `LastAccessDate` (tek UPDATE ile artar),
+`SmsSentDate`. Servis `IOrderTrackingLinkService` (`Extension.Persistance/Concretes/Services/OrderTracking/`); adres kayıtta
+tutulmaz, `IClientAppUrlResolver.BuildUrl("order-tracking/link/{token}")` ile üretilir: aynı API'yi birden çok frontend
+kullandığı için (hub.raftakip.com, sellenticai.com) adres isteği yapan panelin `Origin` başlığından alınır — yalnızca
+`Cors:AllowedOrigins` içindeyse ve API'nin kendi adresi değilse; aksi halde `ClientApp` ayarı (`Api/Services/ClientAppUrlResolver`). Personel uçları (yetki ister):
+`POST links` (sipariş sağlayıcıda doğrulanır; `IsSendSms` true ise bağlantı `SendOrderSmsAsync` ile teslimat telefonuna gider,
+SMS hatası bağlantıyı geri almaz → `IsSmsSent=false` + `SmsError`), `links/paged` (`PaginationRequest`, arama sipariş no),
+`links/status` (aç/kapa), `links/sms` (yeniden gönder; kapalı/süresi dolmuş bağlantı gönderilmez), `links/providers`
+(şirkette etkin ve `OrderTrackingProviderCodes.Supported` içindeki sağlayıcılar). Müşteri uçları (`[AllowAnonymous]`, gövde
+yalnızca `Token`): `link/order` (bağlam + detay, açılışı sayar), `link/return-claims`, `link/return-claim`
+(`CreateWmsReturnClaimByLinkRequest(Token, Claim)` — `Claim` içindeki kimlik alanları yok sayılır). Hatalar: `ORDERTRACK_008`
+geçersiz/kapalı (404), `ORDERTRACK_009` süresi dolmuş (410), `ORDERTRACK_010` anahtar boş. İstemci: `/order-tracking/link/:token`
+(public sayfanın bağlantı modu) ve `/otp/order-links` (personel listesi).
+
 **Migration sırası** (kurulu DB):
-`Extension/2026-09-29/AddVerificationCodes.sql` → `Extension/2026-09-29/AddNetGsmExtension.sql` → `Extension/2026-09-29/AddTelsamExtension.sql` → `Wms/2026-09-29/AddWmsReturnClaimReasons.sql` → `Wms/2026-09-29/AddWmsAfterReturnClaimActions.sql` → `Wms/2026-09-29/AddWmsReturnClaims.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoCompanies.sql` → `Wms/2026-09-29/AddWmsBeforeReturnClaimInstructions.sql` → `Wms/2026-09-29/AddWmsOrderTrackingSettings.sql` → `Wms/2026-09-29/MergeWmsClaimStatusDesc.sql` → `Wms/2026-09-29/RenameWmsClaimStatus.sql` → `Wms/2026-09-29/RenameWmsReturnClaimTables.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargos.sql` → `Wms/2026-09-29/DropWmsReturnClaimCargoWarehouse.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoReference.sql` → `Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` → `Wms/2026-09-30/AddWmsReturnClaimIban.sql` → `Wms/2026-09-30/AddWmsReturnClaimValidDayLimitSetting.sql` → `Wms/2026-09-30/DeactivateWmsReturnClaimTransitStatuses.sql` → `Wms/2026-09-30/AlterWmsReturnClaimLineItemCodes.sql` → `Wms/2026-09-30/DropWmsReturnClaimSourceColumns.sql` → `2026-10-10/AddReturnClaimRequestDayLimitSetting.sql` (çekirdek şirket ayarı: `order_tracking` kategorisi + `return_claim_request_day_limit`) → `Wms/2026-10-10/AddWmsAfterReturnClaimActionIsBlocked.sql`
+`Extension/2026-09-29/AddVerificationCodes.sql` → `Extension/2026-09-29/AddNetGsmExtension.sql` → `Extension/2026-09-29/AddTelsamExtension.sql` → `Wms/2026-09-29/AddWmsReturnClaimReasons.sql` → `Wms/2026-09-29/AddWmsAfterReturnClaimActions.sql` → `Wms/2026-09-29/AddWmsReturnClaims.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoCompanies.sql` → `Wms/2026-09-29/AddWmsBeforeReturnClaimInstructions.sql` → `Wms/2026-09-29/AddWmsOrderTrackingSettings.sql` → `Wms/2026-09-29/MergeWmsClaimStatusDesc.sql` → `Wms/2026-09-29/RenameWmsClaimStatus.sql` → `Wms/2026-09-29/RenameWmsReturnClaimTables.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargos.sql` → `Wms/2026-09-29/DropWmsReturnClaimCargoWarehouse.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoReference.sql` → `Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` → `Wms/2026-09-30/AddWmsReturnClaimIban.sql` → `Wms/2026-09-30/AddWmsReturnClaimValidDayLimitSetting.sql` → `Wms/2026-09-30/DeactivateWmsReturnClaimTransitStatuses.sql` → `Wms/2026-09-30/AlterWmsReturnClaimLineItemCodes.sql` → `Wms/2026-09-30/DropWmsReturnClaimSourceColumns.sql` → `2026-10-10/AddReturnClaimRequestDayLimitSetting.sql` (çekirdek şirket ayarı: `order_tracking` kategorisi + `return_claim_request_day_limit`) → `Wms/2026-10-10/AddWmsAfterReturnClaimActionIsBlocked.sql` → `2026-10-13/UpdateReturnClaimRequestDayLimitDefault.sql` (`return_claim_request_day_limit` varsayılanı 15 → 30) → `Extension/2026-10-13/AddOrderTrackingLinks.sql` (`dbo.OrderTrackingLinks` + `order_tracking_link_lifetime_days` ayarı; `order_tracking` kategorisini de kendisi ekler, 2026-10-10 çalışmamış veritabanında da hata vermez)
 
 ### WMS Sipariş Aktarımı (pazaryeri / website → WmsOrders)
 - **Katmanlar**: sözleşme `Wms.Application/Services/{IWmsOrderImportService, IWmsOrderSyncService, IWmsOrderSourceAdapter}`, normalize model `Wms.Application/DTOs/OrderImport/` (`WmsOrderImportRequest`: müşteri + adresler + satırlar + kargo, tutarlar KDV dahil birim). İmplementasyon `Wms.Persistance/Concretes/Services/OrderImport/` (`WmsOrderImportService` tabloları açar, `WmsOrderSyncService` mağazaları tarar, `WmsOrderSyncJob` periyodik çalışır — `dbo.BackgroundJobs` → `WMS_ORDER_SYNC`), sağlayıcı çevirileri `OrderImport/Adapters/` (trendyol, hepsiburada, ikas, shopify, boyner, beymen, ticimax; ideasoft ham JSON döndüğü için yok). HTTP: `Controllers/Wms/Import/WmsOrderImportController` → `api/wms/order-import/{sync, import-by-number, import, sync-states/paged}`.
@@ -860,7 +890,7 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 | `modanisa` | `username`, `password` | `integrator_name` (boşsa `SelfIntegration`), `base_url` (varsayılan canlı) |
 | `ciceksepeti` | `api_key` | `seller_id`, `integrator_name` (User-Agent için), `base_url` (varsayılan canlı) |
 | `n11` | `api_key` (appKey), `api_secret` (appSecret) | `base_url` (varsayılan `https://api.n11.com/`), `integrator` (fiyat/stok isteğinde; boşsa `AIMessage`) |
-| `dhlcargo` | `api_key`, `api_secret`, `customer_code`, `password`; iade gönderisi için `company_address`, `company_city` | `company_district` (boşsa `company_city`), `company_name`, `company_phone`, `company_email`, `company_tax_office`, `company_tax_number`, `company_city_code`, `company_district_code` |
+| `dhlcargo` | `api_key`, `api_secret`, `customer_code`, `password` | — (iade gönderisinde taraf bilgisi siparişin müşterisinden gelir; `company_*` anahtarları okunmaz) |
 | `arascargo` | `user_name`, `password` (takip için `customer_code`) | `ws_url` |
 | `yurticicargo` | `api_key_go`/`user_name` + `api_secret_go`/`password` (gönderici ödemeli), `api_key_ao` + `api_secret_ao` (alıcı ödemeli) | `ws_url`, `tax_number`, `tax_office_name`, `tax_office_id` |
 | `suratcargo` | `api_key_go`/`user_name` + `password_go`/`password` (gönderici ödemeli), `api_key_ao` + `password_ao` (alıcı ödemeli); iptal için `customer_code_go`/`customer_code` ve `customer_code_ao` | `ws_url` |

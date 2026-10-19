@@ -32,6 +32,9 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
     private const string CreateOrderUrl = "https://api.mngkargo.com.tr/mngapi/api/standardcmdapi/createOrder";
     private const string CreateReturnOrderUrl = "https://api.mngkargo.com.tr/mngapi/api/standardcmdapi/createReturnOrder";
     private const string CancelShipmentUrl = "https://api.mngkargo.com.tr/mngapi/api/barcodecmdapi/cancelshipment";
+
+    /// <summary>Barkodu alınmamış siparişin iptali; sonuna referenceId eklenir.</summary>
+    private const string CancelOrderUrl = "https://api.mngkargo.com.tr/mngapi/api/standardcmdapi/cancelorder/";
     private readonly ILogger<DhlCargoService> _logger;
 
     public DhlCargoService(
@@ -113,7 +116,7 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
     public Task<CreateCargoResponse> CreateCargoAsync(Guid companyId, CreateCargoRequest request, CancellationToken cancellationToken = default)
         => RunCreateCargoAsync(companyId, ProviderCode, ProviderName, CreateToolName, request, async attempt =>
         {
-            var (headers, authHeader, _) = await AuthorizeAsync(companyId, cancellationToken);
+            var (headers, authHeader) = await AuthorizeAsync(companyId, cancellationToken);
 
             var payload = JsonSerializer.Serialize(BuildCreateOrderBody(request));
             attempt.RequestJson = payload;
@@ -137,9 +140,9 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
     public Task<CreateReturnCargoResponse> CreateReturnCargoAsync(Guid companyId, CreateReturnCargoRequest request, CancellationToken cancellationToken = default)
         => RunCreateReturnCargoAsync(companyId, ProviderCode, ProviderName, CreateReturnToolName, request, async attempt =>
         {
-            var (headers, authHeader, credentials) = await AuthorizeAsync(companyId, cancellationToken);
+            var (headers, authHeader) = await AuthorizeAsync(companyId, cancellationToken);
 
-            var payload = JsonSerializer.Serialize(BuildCreateReturnOrderBody(request, credentials));
+            var payload = JsonSerializer.Serialize(BuildCreateReturnOrderBody(request));
             attempt.RequestJson = payload;
 
             var content = await SendRequestAsync(CreateReturnOrderUrl, HttpMethod.Post, payload, headers, authHeader, cancellationToken);
@@ -149,32 +152,43 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
         });
 
     /// <summary>
-    /// DHL gönderisini iptal eder: barcodecmdapi/cancelshipment (referenceId + barkod alındıysa shipmentId).
+    /// DHL gönderisini iptal eder. Barkod alınmış gönderi (shipmentId var) barcodecmdapi/cancelshipment ile,
+    /// barkodu olmayan sipariş standardcmdapi/cancelorder/{referenceId} ile iptal edilir. İade siparişi
+    /// (createReturnOrder) barkod adımından geçmediği için shipmentId'si hiç olmaz; cancelshipment ise
+    /// shipmentId'yi zorunlu tutar (hata 4002 / 26113).
     /// </summary>
     public Task<CancelCargoResponse> CancelCargoAsync(Guid companyId, CancelCargoRequest request, CancellationToken cancellationToken = default)
         => RunCancelCargoAsync(companyId, ProviderCode, ProviderName, CancelToolName, request, async attempt =>
         {
-            var (headers, authHeader, _) = await AuthorizeAsync(companyId, cancellationToken);
+            var (headers, authHeader) = await AuthorizeAsync(companyId, cancellationToken);
 
-            var payload = JsonSerializer.Serialize(new
+            var referenceId = request.ReferenceId.Trim();
+            var shipmentId = request.ShipmentId?.Trim();
+
+            // DHL iki iptali de PUT ile alır; 2xx dışı cevap SendRequestAsync'te hata olarak fırlar.
+            string content;
+            if (string.IsNullOrEmpty(shipmentId))
             {
-                referenceId = request.ReferenceId.Trim(),
-                shipmentId = request.ShipmentId?.Trim()
-            });
-            attempt.RequestJson = payload;
+                // Gövde yok, referans rotada gider; log'da hangi çağrının yapıldığı görünsün.
+                attempt.RequestJson = JsonSerializer.Serialize(new { referenceId });
+                content = await SendRequestAsync(
+                    CancelOrderUrl + Uri.EscapeDataString(referenceId), HttpMethod.Put, null, headers, authHeader, cancellationToken);
+            }
+            else
+            {
+                var payload = JsonSerializer.Serialize(new { referenceId, shipmentId });
+                attempt.RequestJson = payload;
+                content = await SendRequestAsync(CancelShipmentUrl, HttpMethod.Put, payload, headers, authHeader, cancellationToken);
+            }
 
-            // DHL iptali PUT ile alır; 2xx dışı cevap SendRequestAsync'te hata olarak fırlar.
-            var content = await SendRequestAsync(CancelShipmentUrl, HttpMethod.Put, payload, headers, authHeader, cancellationToken);
             attempt.ResponseJson = content;
-
-            return new CancelCargoResponse(ProviderCode, request.ReferenceId.Trim(), content);
+            return new CancelCargoResponse(ProviderCode, referenceId, content);
         });
 
     /// <summary>
     /// Oluşturma ve iptalde ortak: şirketin DHL anahtarlarıyla token alır, IBM gateway header'larını hazırlar.
-    /// İade gönderisinde şirketin adresi de kimlik bilgilerinden okunduğu için ayarlar dışarı verilir.
     /// </summary>
-    private async Task<(Dictionary<string, string> Headers, AuthenticationHeaderValue AuthHeader, MarketplaceCredentials Credentials)> AuthorizeAsync(Guid companyId, CancellationToken cancellationToken)
+    private async Task<(Dictionary<string, string> Headers, AuthenticationHeaderValue AuthHeader)> AuthorizeAsync(Guid companyId, CancellationToken cancellationToken)
     {
         var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
         var apiKey = credentials.Require("api_key");
@@ -191,28 +205,22 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
             { "X-IBM-Client-Id", apiKey.Trim() },
             { "X-IBM-Client-Secret", apiSecret }
         };
-        return (headers, new AuthenticationHeaderValue("Bearer", token), credentials);
+        return (headers, new AuthenticationHeaderValue("Bearer", token));
     }
 
     /// <summary>
-    /// createReturnOrder gövdesi: order + orderPieceList + shipper. Taraf her zaman ad ve adres
-    /// bilgisiyle bildirilir: DHL müşteri numarası dolu olduğunda ad alanının boş olmasını ister
-    /// (hata 26086), bu yüzden customerId hiçbir zaman gönderilmez.
-    /// İade gönderisinde paketi teslim alacak taraf şirketin kendisidir; adresi belgede tekrar
-    /// edilmez, şirketin DHL ayarlarından (company_*) okunur.
+    /// createReturnOrder gövdesi: order + orderPieceList + shipper. Paketi veren taraf siparişin
+    /// müşterisidir ve istekle gelir (ad, teslimat adresi, il/ilçe, telefon); şirketin DHL ayarlarından
+    /// hiçbir taraf bilgisi okunmaz. DHL müşteri numarası dolu olduğunda ad alanının boş olmasını
+    /// ister (hata 26086), bu yüzden customerId hiçbir zaman gönderilmez; adres ve il zorunludur
+    /// (hata 26074), ilçe boşsa il adı gönderilir.
     /// </summary>
-    private static object BuildCreateReturnOrderBody(CreateReturnCargoRequest request, MarketplaceCredentials credentials)
+    private static object BuildCreateReturnOrderBody(CreateReturnCargoRequest request)
     {
         var order = request.Order;
         var shipper = request.Shipper;
         var referenceId = order.ReferenceId.Trim().ToUpperInvariant();
-
-        // Şirketin adresi belgede taşınmaz; istekte verilmediyse DHL ayarlarından okunur.
-        // Adres ve il zorunludur (DHL 26074), ilçe verilmediyse il adı gönderilir.
-        var address = Pick(shipper.Address, () => credentials.Require("company_address"));
-        var cityName = Pick(shipper.CityName, () => credentials.Require("company_city"));
-        var districtName = Pick(shipper.DistrictName, () => credentials.GetAny("company_district", "company_city"));
-        var phone = Pick(shipper.MobilePhoneNumber, () => credentials.Get("company_phone"));
+        var cityName = Text(shipper.CityName).Trim();
 
         return new
         {
@@ -251,19 +259,19 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
                 // alanlarının boş olmasını ister (hata 26086), taraf ise adıyla bildirilir.
                 customerId = (long?)null,
                 refCustomerId = Text(shipper.RefCustomerId),
-                cityCode = shipper.CityCode > 0 ? shipper.CityCode : ParseCode(credentials.Get("company_city_code")),
-                districtCode = shipper.DistrictCode > 0 ? shipper.DistrictCode : ParseCode(credentials.Get("company_district_code")),
+                cityCode = shipper.CityCode,
+                districtCode = shipper.DistrictCode,
                 cityName,
-                districtName,
-                address,
+                districtName = string.IsNullOrWhiteSpace(shipper.DistrictName) ? cityName : shipper.DistrictName.Trim(),
+                address = Text(shipper.Address).Trim(),
                 // DHL sözleşmesindeki alan adı "bussiness" yazımıyladır.
-                bussinessPhoneNumber = Pick(shipper.BusinessPhoneNumber, () => credentials.Get("company_phone")),
-                email = Pick(shipper.Email, () => credentials.Get("company_email")),
-                taxOffice = Pick(shipper.TaxOffice, () => credentials.Get("company_tax_office")),
-                taxNumber = Pick(shipper.TaxNumber, () => credentials.Get("company_tax_number")),
-                fullName = Pick(shipper.FullName, () => credentials.Get("company_name")),
+                bussinessPhoneNumber = Text(shipper.BusinessPhoneNumber),
+                email = Text(shipper.Email),
+                taxOffice = Text(shipper.TaxOffice),
+                taxNumber = Text(shipper.TaxNumber),
+                fullName = Text(shipper.FullName).Trim(),
                 homePhoneNumber = Text(shipper.HomePhoneNumber),
-                mobilePhoneNumber = phone
+                mobilePhoneNumber = Text(shipper.MobilePhoneNumber).Trim()
             }
         };
     }
@@ -272,19 +280,6 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
     /// DHL taraf alanlarında null kabul etmez; değer yoksa boş metin gönderilir.
     /// </summary>
     private static string Text(string? value) => value ?? string.Empty;
-
-    /// <summary>
-    /// İstekte verilen değer esastır; verilmediyse şirketin DHL ayarındaki değere düşülür.
-    /// Ayar yalnızca gerektiğinde okunur: istek doluysa zorunlu ayar aranmaz.
-    /// </summary>
-    private static string Pick(string? value, Func<string?> fallback)
-        => string.IsNullOrWhiteSpace(value) ? Text(fallback()).Trim() : value.Trim();
-
-    /// <summary>
-    /// DHL il/ilçe kodu sayısaldır; tanımlı değilse 0 gönderilir, firma kodu addan çözer.
-    /// </summary>
-    private static int ParseCode(string? value)
-        => int.TryParse(value?.Trim(), out var parsed) && parsed > 0 ? parsed : 0;
 
     /// <summary>
     /// Cevap tek nesne ya da tek elemanlı dizi olarak gelebilir; iade etiketi adresi

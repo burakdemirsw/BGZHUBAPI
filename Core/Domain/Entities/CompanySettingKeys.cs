@@ -23,6 +23,11 @@
         /// Talep açıldıktan sonraki geçerlilik süresi ayrı ayardır (<c>return_claim_valid_day_limit</c>).
         /// </summary>
         public const string ReturnClaimRequestDayLimit = "return_claim_request_day_limit";
+
+        /// <summary>
+        /// Müşteriye gönderilen sipariş bağlantısının (SMS doğrulamasız erişim) geçerlilik süresi, gün. Varsayılan 30.
+        /// </summary>
+        public const string OrderTrackingLinkLifetimeDays = "order_tracking_link_lifetime_days";
     }
 
     /// <summary>dbo.CompanySettingDefinitions.DataType değerleri.</summary>

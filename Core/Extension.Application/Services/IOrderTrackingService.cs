@@ -70,6 +70,17 @@ namespace Extension.Application.Services
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Siparişteki müşterinin **maskelenmemiş** adı, teslimat adresi, telefonu ve e-postası.
+        /// İade gönderisinde paketi verecek taraf (shipper) kargo firmasına bu bilgiyle bildirilir;
+        /// uçlardan doğrudan döndürülmez. Sipariş bulunamazsa sipariş okuma hataları fırlatılır.
+        /// </summary>
+        Task<OrderTrackingCustomerContactResponse> GetOrderCustomerContactAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Müşterinin girdiği kodu doğrular ve doğruysa siparişin tüm bilgilerini döner.
         /// Kod yanlış veya süresi dolmuşsa <c>AppErrors.VerificationCode*</c> fırlatılır.
         /// </summary>

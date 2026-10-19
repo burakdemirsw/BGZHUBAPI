@@ -98,12 +98,13 @@ public class CargoSenderService : ICargoSenderService
         };
 
     /// <summary>
-    /// İade isteğini normal gönderi isteğine çevirir: iadeyi teslim alacak taraf (shipper) alıcı olur.
+    /// İade isteğini normal gönderi isteğine çevirir: iadeyi teslim alacak taraf (şirket) alıcı olur.
+    /// Alıcı verilmediyse gönderici yazılır; bu durumda firma reddederse hata gönderiyle birlikte döner.
     /// </summary>
     private static CreateCargoRequest ToCreateCargoRequest(CreateReturnCargoRequest request) => new()
     {
         Order = request.Order,
-        Recipient = request.Shipper,
+        Recipient = request.Receiver ?? request.Shipper,
         Pieces = request.Pieces
     };
 }

@@ -5,6 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Cargo;
+using Extension.Application.DTOs.OrderTracking;
+using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -24,9 +26,11 @@ namespace Wms.Persistance.Concretes.Services.Return
     /// üzerinden gider; hangi firmanın servisinin çağrıldığı burada bilinmez.
     ///
     /// Yön: paket müşteriden şirkete gelir ve ödeme tipi "alıcı öder"dir: paketi müşteri değil
-    /// şirket öder. Gönderiyi teslim alacak taraf firmaya şirketin müşteri numarasıyla
-    /// (dbo.WmsReturnClaimCargoCompanies.CustomerNo) bildirilir; depo adresi taşınmaz. Müşteri paketi
-    /// şubeye takip numarası / anlaşmalı gönderi no ile teslim eder.
+    /// şirket öder. Paketi veren taraf (shipper) siparişin müşterisidir; ad, teslimat adresi, telefon
+    /// ve e-posta sağlayıcıdan (Ticimax) maskelenmemiş okunur (<see cref="IOrderTrackingService"/>),
+    /// belgede tekrar edilmez. Gönderiyi teslim alacak taraf yalnızca iade ucu olmayan firmalarda
+    /// şirketin müşteri numarasıyla (dbo.WmsReturnClaimCargoCompanies.CustomerNo) alıcı yazılır.
+    /// Müşteri paketi şubeye takip numarası / anlaşmalı gönderi no ile teslim eder.
     /// </summary>
     public sealed class WmsReturnClaimCargoService : IWmsReturnClaimCargoService
     {
@@ -45,15 +49,18 @@ namespace Wms.Persistance.Concretes.Services.Return
         private readonly WmsDbContext _context;
         private readonly ICargoSenderService _cargoSenderService;
         private readonly ICargoReferenceNumberService _cargoReferenceNumberService;
+        private readonly IOrderTrackingService _orderTrackingService;
 
         public WmsReturnClaimCargoService(
             WmsDbContext context,
             ICargoSenderService cargoSenderService,
-            ICargoReferenceNumberService cargoReferenceNumberService)
+            ICargoReferenceNumberService cargoReferenceNumberService,
+            IOrderTrackingService orderTrackingService)
         {
             _context = context;
             _cargoSenderService = cargoSenderService;
             _cargoReferenceNumberService = cargoReferenceNumberService;
+            _orderTrackingService = orderTrackingService;
         }
 
         /// <summary>
@@ -81,6 +88,10 @@ namespace Wms.Persistance.Concretes.Services.Return
 
             var company = await ResolveCargoCompanyAsync(companyId, request.CargoExtensionId ?? claim.CargoExtensionId, cancellationToken);
 
+            // Paketi veren taraf siparişin müşterisidir; adres belgede tutulmadığı için sağlayıcıdan okunur.
+            var customer = await _orderTrackingService.GetOrderCustomerContactAsync(
+                companyId, extensionId, claim.OrderNumber, cancellationToken);
+
             var pieceCount = Math.Max(1, request.PieceCount ?? 1);
             var desi = Math.Max(0, request.Desi ?? 1);
             var kg = Math.Max(0, request.Kg ?? 1);
@@ -94,7 +105,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             var response = await _cargoSenderService.CreateReturnCargoAsync(
                 companyId,
                 company.Code,
-                BuildCreateRequest(claim, referenceNumber, company, pieceCount, desi, kg),
+                BuildCreateRequest(claim, referenceNumber, customer, company, pieceCount, desi, kg),
                 cancellationToken);
 
             var now = DateTime.UtcNow;
@@ -300,7 +311,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             if (!_cargoSenderService.IsSupported(extension.Code))
                 throw AppErrors.CargoProviderNotSupported(extension.Code);
 
-            // Gönderici tarafı firmaya müşteri numarasıyla bildirilir; adres alanları gönderilmez.
+            // Teslim alacak taraf (iade ucu olmayan firmalarda alıcı) müşteri numarasıyla bildirilir.
             if (string.IsNullOrWhiteSpace(entity.CustomerNo))
                 throw WmsErrors.ReturnClaimCargoCustomerNoMissing;
 
@@ -308,13 +319,14 @@ namespace Wms.Persistance.Concretes.Services.Return
         }
 
         /// <summary>
-        /// Firmaya giden iade gönderisi isteği: paketi teslim alacak taraf (shipper) şirketin kargo
-        /// firmasındaki müşteri numarasıyla verilir, ödeme tipi "alıcı öder", belge numarası iade
-        /// talebinin belge numarasıdır.
+        /// Firmaya giden iade gönderisi isteği: paketi veren taraf (shipper) siparişin müşterisidir
+        /// (sağlayıcıdaki ad + teslimat adresi + telefon), teslim alacak taraf şirketin firmadaki
+        /// hesabıdır, ödeme tipi "alıcı öder", belge numarası siparişin numarasıdır.
         /// </summary>
         private static CreateReturnCargoRequest BuildCreateRequest(
             WmsReturnClaim claim,
             string referenceNumber,
+            OrderTrackingCustomerContactResponse customer,
             CargoCompany company,
             int pieceCount,
             int desi,
@@ -334,9 +346,18 @@ namespace Wms.Persistance.Concretes.Services.Return
                 },
                 Shipper = new CargoPartyInfo
                 {
+                    FullName = customer.FullName ?? string.Empty,
+                    Address = customer.Address ?? string.Empty,
+                    CityName = customer.City ?? string.Empty,
+                    DistrictName = customer.District ?? string.Empty,
+                    MobilePhoneNumber = customer.Phone ?? string.Empty,
+                    Email = customer.Email
+                },
+                Receiver = new CargoPartyInfo
+                {
                     // Taraf adı kargo firmasının değil, şirketin firmadaki hesap ünvanıdır.
                     CustomerId = company.CustomerNo,
-                    FullName = company.AccountTitle
+                    FullName = company.AccountTitle ?? string.Empty
                 },
                 Pieces = BuildPieces(pieceCount, desi, kg)
             };

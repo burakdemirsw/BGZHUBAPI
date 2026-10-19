@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,8 +9,8 @@ namespace Wms.Application.Services
     /// <summary>
     /// İade talebinin kargo gönderisi: talebe istinaden kargo firmasında gönderi açar, sonucu
     /// dbo.WmsReturnClaimCargos çapraz tablosuna yazar ve gerektiğinde iptal eder.
-    /// Gönderi firmaya <c>ICargoSenderService</c> (Extension) üzerinden gider; paketin teslim
-    /// edileceği adres şirketin deposundan okunur.
+    /// Gönderi firmaya <c>ICargoSenderService</c> (Extension) üzerinden gider; paketi veren taraf
+    /// siparişin müşterisidir ve adresi sağlayıcıdan (<c>IOrderTrackingService</c>) okunur.
     /// </summary>
     public interface IWmsReturnClaimCargoService
     {

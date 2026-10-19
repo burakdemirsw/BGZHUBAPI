@@ -66,6 +66,29 @@ namespace Wms.Application.Services
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// İade talebini personel kararıyla iptal eder (durum 9 İptal). İptal edilen talep, aynı siparişe
+        /// yeni talep açılmasını engellemez. Talebin açık kargo gönderisi firmada da iptal edilir; firma
+        /// iptali başaramazsa talep yine iptal edilir ve sebep yanıtta döner. Zaten iptal edilmiş talepte
+        /// yalnızca açık kalan gönderinin iptali yeniden denenir; gönderi de yoksa
+        /// <c>WmsErrors.ReturnClaimAlreadyCancelled</c> fırlatılır.
+        /// </summary>
+        Task<WmsReturnClaimCancelResponse> CancelAsync(
+            Guid companyId,
+            string claimNumber,
+            WmsReturnClaimCancelRequest request,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// İade talebini satırları ve kargo gönderisi kayıtlarıyla birlikte kalıcı olarak siler.
+        /// Açık kargo gönderisi olan talep silinmez (<c>WmsErrors.ReturnClaimHasOpenCargo</c>):
+        /// firmadaki gönderi sahipsiz kalmasın diye önce talep iptal edilmelidir.
+        /// </summary>
+        Task DeleteAsync(
+            Guid companyId,
+            string claimNumber,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Şirketin iade taleplerini tüm detayıyla döner: eski WMS'e aktarım (dış senkron) için kullanılır.
         /// <paramref name="claimNumber"/> verilirse yalnızca o belge döner ve tarih aranmaz; verilmezse
         /// <paramref name="startDate"/> - <paramref name="endDate"/> aralığı zorunludur

@@ -1,7 +1,9 @@
 using System;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Common.Models;
+using Application.DTOs.Common;
 using Extension.Application.DTOs.OrderTracking;
 using Extension.Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -31,20 +33,27 @@ public class OrderTrackingController : ControllerBase
     private readonly IWmsOrderTrackingSettingResolver _settingResolver;
     private readonly IWmsReturnClaimService _returnClaimService;
     private readonly IWmsReturnClaimCargoService _returnClaimCargoService;
+    private readonly IOrderTrackingLinkService _orderTrackingLinkService;
 
     public OrderTrackingController(
         IOrderTrackingService orderTrackingService,
         IWmsReturnCatalogService returnCatalogService,
         IWmsOrderTrackingSettingResolver settingResolver,
         IWmsReturnClaimService returnClaimService,
-        IWmsReturnClaimCargoService returnClaimCargoService)
+        IWmsReturnClaimCargoService returnClaimCargoService,
+        IOrderTrackingLinkService orderTrackingLinkService)
     {
         _orderTrackingService = orderTrackingService;
         _returnCatalogService = returnCatalogService;
         _settingResolver = settingResolver;
         _returnClaimService = returnClaimService;
         _returnClaimCargoService = returnClaimCargoService;
+        _orderTrackingLinkService = orderTrackingLinkService;
     }
+
+    /// <summary>Bağlantıyı açan personel; token'da kullanıcı yoksa boş kalır.</summary>
+    private Guid? CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
     /// <summary>
     /// Doğrulama ekranında gösterilen marka adı ve logosu. Sipariş doğrulanmadan önce çağrılır.
@@ -239,6 +248,116 @@ public class OrderTrackingController : ControllerBase
         return Ok(ApiResponse<List<WmsReturnClaimCargoResponse>>.Success(data, data.Count));
     }
 
+    // ══════════════════════════════════════════════════════════════════════════════
+    // Sipariş bağlantısı: şirketin müşteriye SMS doğrulamasız gönderdiği link
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Siparişe müşteri bağlantısı açar; <c>IsSendSms</c> true ise bağlantı siparişin telefonuna da gider.
+    /// SMS gönderilemese bile bağlantı oluşur, sebebi yanıtta döner. Personel işlemi olduğu için yetki ister.
+    /// </summary>
+    [HttpPost("links")]
+    public async Task<ActionResult<ApiResponse<OrderTrackingLinkResultResponse>>> CreateLinkAsync(
+        [FromBody] CreateOrderTrackingLinkRequest request,
+        CancellationToken cancellationToken)
+    {
+        // SMS'teki marka adı ve sağlayıcı şirketin takip ekranı ayarından gelir.
+        var setting = await _settingResolver.ResolveAsync(request.CompanyId, cancellationToken);
+        var data = await _orderTrackingLinkService.CreateAsync(
+            request, CurrentUserId, setting?.BrandName, setting?.SmsExtensionCode, cancellationToken);
+
+        return Ok(ApiResponse<OrderTrackingLinkResultResponse>.Success(data));
+    }
+
+    /// <summary>Şirketin sipariş bağlantıları (en yeniden eskiye, sipariş numarasında arama). Yetki ister.</summary>
+    [HttpPost("links/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<OrderTrackingLinkResponse>>>> GetLinksPagedAsync(
+        [FromBody] PaginationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _orderTrackingLinkService.GetPagedAsync(request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<OrderTrackingLinkResponse>>.Success(data));
+    }
+
+    /// <summary>Bağlantıyı kullanıma kapatır ya da yeniden açar. Yetki ister.</summary>
+    [HttpPost("links/status")]
+    public async Task<ActionResult<ApiResponse<OrderTrackingLinkResponse>>> SetLinkStatusAsync(
+        [FromBody] OrderTrackingLinkStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _orderTrackingLinkService.SetActiveAsync(request, cancellationToken);
+        return Ok(ApiResponse<OrderTrackingLinkResponse>.Success(data));
+    }
+
+    /// <summary>Var olan bağlantıyı siparişin telefonuna SMS ile yeniden gönderir. Yetki ister.</summary>
+    [HttpPost("links/sms")]
+    public async Task<ActionResult<ApiResponse<OrderTrackingLinkResultResponse>>> SendLinkSmsAsync(
+        [FromBody] OrderTrackingLinkSmsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var setting = await _settingResolver.ResolveAsync(request.CompanyId, cancellationToken);
+        var data = await _orderTrackingLinkService.SendSmsAsync(
+            request, setting?.BrandName, setting?.SmsExtensionCode, cancellationToken);
+
+        return Ok(ApiResponse<OrderTrackingLinkResultResponse>.Success(data));
+    }
+
+    /// <summary>Bağlantı açılabilecek sağlayıcılar: şirkette etkin ve sipariş okuması desteklenenler. Yetki ister.</summary>
+    [HttpPost("links/providers")]
+    public async Task<ActionResult<ApiResponse<List<OrderTrackingLinkProviderResponse>>>> GetLinkProvidersAsync(
+        [FromBody] OrderTrackingLinkProviderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _orderTrackingLinkService.GetProvidersAsync(request.CompanyId, cancellationToken);
+        return Ok(ApiResponse<List<OrderTrackingLinkProviderResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>
+    /// Müşteri bağlantıyı açtığında: siparişin detayı ve şirket bazlı uçlar için şirket/sağlayıcı kimliği.
+    /// SMS doğrulaması istenmez; sipariş yalnızca bağlantının anahtarından çözülür.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("link/order")]
+    public async Task<ActionResult<ApiResponse<OrderTrackingLinkOrderResponse>>> GetLinkOrderAsync(
+        [FromBody] OrderTrackingLinkTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _orderTrackingLinkService.GetOrderAsync(request.Token, cancellationToken);
+        return Ok(ApiResponse<OrderTrackingLinkOrderResponse>.Success(data));
+    }
+
+    /// <summary>Bağlantının siparişine açılmış iade talepleri, tüm detayıyla (en yeni önce).</summary>
+    [AllowAnonymous]
+    [HttpPost("link/return-claims")]
+    public async Task<ActionResult<ApiResponse<List<WmsReturnClaimDetailResponse>>>> GetLinkReturnClaimsAsync(
+        [FromBody] OrderTrackingLinkTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var link = await _orderTrackingLinkService.ResolveAsync(request.Token, cancellationToken);
+        var data = await _returnClaimService.GetDetailByOrderAsync(
+            link.CompanyId, link.ExtensionId, link.OrderNumber, cancellationToken);
+
+        return Ok(ApiResponse<List<WmsReturnClaimDetailResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>
+    /// Bağlantının siparişine iade talebi açar. Şirket, sağlayıcı ve sipariş numarası bağlantıdan alınır;
+    /// talep gövdesindeki kimlik alanları dikkate alınmaz.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("link/return-claim")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimResultResponse>>> CreateLinkReturnClaimAsync(
+        [FromBody] CreateWmsReturnClaimByLinkRequest request,
+        CancellationToken cancellationToken)
+    {
+        var link = await _orderTrackingLinkService.ResolveAsync(request.Token, cancellationToken);
+        var data = await _returnClaimService.CreateAsync(
+            link.CompanyId, link.ExtensionId, link.OrderNumber, request.Claim,
+            HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+
+        return Ok(ApiResponse<WmsReturnClaimResultResponse>.Success(data));
+    }
+
     /// <summary>
     /// Şirketin iade taleplerini tüm detayıyla listeler: eski WMS'e aktarım (dış senkron) için kullanılır.
     /// Belge numarası verilirse yalnızca o belge döner ve tarih aranmaz; verilmezse tarih aralığı
@@ -285,6 +404,35 @@ public class OrderTrackingController : ControllerBase
             request.CompanyId, request.ClaimNumber, request, cancellationToken);
 
         return Ok(ApiResponse<WmsReturnClaimDecisionResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// İade talebini iptal eder (durum: İptal). Açık kargo gönderisi firmada da iptal edilir; firma
+    /// iptali başaramazsa talep yine iptal edilir ve sebebi yanıtta döner. İptal edilen talep aynı
+    /// siparişe yeni talep açılmasını engellemez. Personel işlemi olduğu için yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/cancel")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimCancelResponse>>> CancelReturnClaimAsync(
+        [FromBody] WmsReturnClaimCancelRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimService.CancelAsync(
+            request.CompanyId, request.ClaimNumber, request, cancellationToken);
+
+        return Ok(ApiResponse<WmsReturnClaimCancelResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// İade talebini satırları ve kargo gönderisi kayıtlarıyla birlikte kalıcı olarak siler.
+    /// Açık kargo gönderisi olan talep silinmez; önce iptal edilmelidir. Yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/delete")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteReturnClaimAsync(
+        [FromBody] WmsReturnClaimDeleteRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _returnClaimService.DeleteAsync(request.CompanyId, request.ClaimNumber, cancellationToken);
+        return Ok(ApiResponse<object>.NoContent("İade talebi silindi."));
     }
 
     /// <summary>
