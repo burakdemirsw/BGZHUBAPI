@@ -634,7 +634,9 @@ bu yüzden okuma uçları da `POST` + `[FromBody]`'dir ve rotalar sabit segmentl
 Müşteriye açık uçlar (`[AllowAnonymous]`): `POST brand`, `POST order` (sorgulama özeti: durum, kargo firması,
 takip no — ürün satırı ve tutar **dönmez**),
 `POST order/detail` (tutarlar + adres + ürün satırları — satır tutarları müşteriye **KDV dahil** döner
-(`UnitPrice` / `TotalAmount`); Ticimax satır tutarını KDV hariç verdiği için KDV satırın `KdvOrani`'yla eklenir,
+(`UnitPrice` / `TotalAmount`); Ticimax satırdaki `Tutar` ve `KdvTutari`'nı **birim** bazında ve KDV hariç verir
+(satır toplamı değildir: 2 adetlik 3.400 TL'lik satırda `Tutar` = 1.545,45), bu yüzden satır toplamı adetle çarpılarak
+bulunur ve KDV satırın `KdvOrani`'yla eklenir (yuvarlama en sonda),
 KDV hariç değerler `UnitPriceExcludingVat` / `TotalAmountExcludingVat` alanlarında da döner; `order/verify` de aynı şekli döner;
 fatura kesilmişse `InvoiceNumber` / `InvoiceDate` / `InvoiceUrl` (`FaturaUrl`, boşsa `EFaturaUrl`) de döner;
 ödeme tipi iki alanla döner: `PaymentTypeCode` iade sınıfı — `OrderTrackingPaymentTypeCodes`: `CCPayment` / `BankPayment` / `GiftCodePayment` —

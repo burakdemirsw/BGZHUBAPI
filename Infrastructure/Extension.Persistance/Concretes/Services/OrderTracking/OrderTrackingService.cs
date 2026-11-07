@@ -410,44 +410,44 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         }
 
         /// <summary>
-        /// Satırın müşteriye gösterilen tutarları KDV dahildir: Ticimax satır tutarını (<c>Tutar</c>) ve
-        /// birim fiyatı KDV hariç döndüğü için KDV, satırın oranıyla (<c>KdvOrani</c>) eklenir. Oran
-        /// gelmezse sağlayıcının yazdığı KDV tutarı (<c>KdvTutari</c>) kullanılır.
+        /// Satırın müşteriye gösterilen tutarları KDV dahildir. Ticimax satırdaki fiyatları <b>birim</b> bazında
+        /// ve KDV hariç döner (<c>Tutar</c>: 2 adetlik 3.400 TL'lik satırda 1.545,45); satır toplamı adetle
+        /// çarpılarak bulunur. KDV satırın oranıyla (<c>KdvOrani</c>) eklenir; oran gelmezse sağlayıcının birim
+        /// KDV tutarı (<c>KdvTutari</c>) kullanılır. Yuvarlama en sonda yapılır: yuvarlanmış birim fiyatı adetle
+        /// çarpmak satır toplamını kuruş kaydırır.
         /// </summary>
         private static OrderTrackingItemResponse MapItem(WebSiparisUrun item)
         {
             var vatRate = item.KdvOrani;
-            var totalExcludingVat = item.Tutar;
+            var quantity = item.Adet;
+            var unitPriceExcludingVat = item.Tutar;
 
-            var vatAmount = vatRate > 0
-                ? Math.Round(totalExcludingVat * vatRate / 100d, 2, MidpointRounding.AwayFromZero)
+            var unitVat = vatRate > 0
+                ? unitPriceExcludingVat * vatRate / 100d
                 : item.KdvTutari;
 
-            var total = totalExcludingVat + vatAmount;
-            var unitPrice = item.Adet > 0
-                ? Math.Round(total / item.Adet, 2, MidpointRounding.AwayFromZero)
-                : total;
-            var unitPriceExcludingVat = item.Adet > 0
-                ? Math.Round(totalExcludingVat / item.Adet, 2, MidpointRounding.AwayFromZero)
-                : totalExcludingVat;
+            var unitPrice = unitPriceExcludingVat + unitVat;
 
             return new OrderTrackingItemResponse(
                 item.ID,
                 Trim(item.UrunAdi),
                 Trim(item.StokKodu),
                 Trim(item.Barkod),
-                item.Adet,
-                unitPrice,
-                total,
+                quantity,
+                RoundAmount(unitPrice),
+                RoundAmount(unitPrice * quantity),
                 vatRate,
-                vatAmount,
-                unitPriceExcludingVat,
-                totalExcludingVat,
+                RoundAmount(unitVat * quantity),
+                RoundAmount(unitPriceExcludingVat),
+                RoundAmount(unitPriceExcludingVat * quantity),
                 Trim(item.ResimYolu),
                 item.Durum,
                 Trim(item.DurumAd),
                 MapItemOptions(item));
         }
+
+        private static double RoundAmount(double value) =>
+            Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
         /// <summary>Varyasyon/ek seçenek metinleri (renk, beden ...).</summary>
         private static List<string> MapItemOptions(WebSiparisUrun item) =>
