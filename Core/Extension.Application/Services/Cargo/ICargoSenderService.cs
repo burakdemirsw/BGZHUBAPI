@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Cargo;
@@ -43,6 +44,20 @@ namespace Extension.Application.Services.Cargo
             Guid companyId,
             string providerCode,
             CancelCargoRequest request,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>Firmanın gönderi hareketi sorgusu tanımlı mı (şu an yalnızca DHL).</summary>
+        bool SupportsTracking(string? providerCode);
+
+        /// <summary>
+        /// Gönderinin hareketlerini firmaya giden referans numarasıyla okur (eskiden yeniye).
+        /// Gönderi firmada henüz oluşmadıysa boş liste döner; firmanın hareket sorgusu yoksa
+        /// <c>AppErrors.CargoProviderNotSupported</c> fırlatılır (önce <see cref="SupportsTracking"/>).
+        /// </summary>
+        Task<List<CargoShipmentMovement>> GetShipmentMovementsAsync(
+            Guid companyId,
+            string providerCode,
+            string referenceId,
             CancellationToken cancellationToken = default);
     }
 }

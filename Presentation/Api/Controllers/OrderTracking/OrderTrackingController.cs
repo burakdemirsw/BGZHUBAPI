@@ -103,6 +103,25 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>
+    /// Siparişin iade taleplerine açılmış iade kargolarının hareketleri (en yeni gönderi önce).
+    /// Hareket sorgusu yalnızca DHL (MNG) için vardır; başka firmada hareket listesi boştur
+    /// (<c>IsTrackingSupported</c> false). Firma sorgusu hata verirse uç yine başarılı döner, ilgili
+    /// gönderide <c>IsQueryFailed</c> true olur.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("order/return-cargo-tracking")]
+    public async Task<ActionResult<ApiResponse<List<OrderTrackingCargoTrackResponse>>>> GetReturnCargoTrackingAsync(
+        [FromBody] OrderTrackingOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var references = await _returnClaimCargoService.GetOpenCargoReferencesByOrderAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
+        var data = await TrackReturnCargosAsync(request.CompanyId, references, cancellationToken);
+
+        return Ok(ApiResponse<List<OrderTrackingCargoTrackResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>
     /// Sipariş numarası için doğrulama kodu üretir; kod müşteriye SMS ile gider, yanıtta dönmez.
     /// </summary>
     [AllowAnonymous]
@@ -326,6 +345,21 @@ public class OrderTrackingController : ControllerBase
         return Ok(ApiResponse<OrderTrackingLinkOrderResponse>.Success(data));
     }
 
+    /// <summary>Bağlantının siparişine açılmış iade kargolarının hareketleri (en yeni gönderi önce).</summary>
+    [AllowAnonymous]
+    [HttpPost("link/return-cargo-tracking")]
+    public async Task<ActionResult<ApiResponse<List<OrderTrackingCargoTrackResponse>>>> GetLinkReturnCargoTrackingAsync(
+        [FromBody] OrderTrackingLinkTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var link = await _orderTrackingLinkService.ResolveAsync(request.Token, cancellationToken);
+        var references = await _returnClaimCargoService.GetOpenCargoReferencesByOrderAsync(
+            link.CompanyId, link.ExtensionId, link.OrderNumber, cancellationToken);
+        var data = await TrackReturnCargosAsync(link.CompanyId, references, cancellationToken);
+
+        return Ok(ApiResponse<List<OrderTrackingCargoTrackResponse>>.Success(data, data.Count));
+    }
+
     /// <summary>Bağlantının siparişine açılmış iade talepleri, tüm detayıyla (en yeni önce).</summary>
     [AllowAnonymous]
     [HttpPost("link/return-claims")]
@@ -436,6 +470,22 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>
+    /// Personel ekranı: iade talebine açılmış (iptal edilmemiş) iade kargosunun hareketleri. Talep
+    /// numarası şirket içinde tekil olduğu için sağlayıcı ve sipariş numarası istenmez. Yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/cargo-tracking")]
+    public async Task<ActionResult<ApiResponse<List<OrderTrackingCargoTrackResponse>>>> GetReturnClaimCargoTrackingAsync(
+        [FromBody] WmsReturnClaimCargoTrackingRequest request,
+        CancellationToken cancellationToken)
+    {
+        var references = await _returnClaimCargoService.GetOpenCargoReferencesByClaimAsync(
+            request.CompanyId, request.ClaimNumber, cancellationToken);
+        var data = await TrackReturnCargosAsync(request.CompanyId, references, cancellationToken);
+
+        return Ok(ApiResponse<List<OrderTrackingCargoTrackResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>
     /// İade talebine kargo gönderisi açar: seçilen kargo firmasında gönderi oluşturulur, sonuç
     /// iade talebine bağlanır (takip numarası talebe de işlenir). Açık gönderisi olan talebe yenisi
     /// açılmaz. Yetki ister.
@@ -465,5 +515,29 @@ public class OrderTrackingController : ControllerBase
             request.CompanyId, request.ExtensionId, request.OrderNo, request.ClaimNumber, cancellationToken);
 
         return Ok(ApiResponse<WmsReturnClaimCargoResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// İade gönderilerini (WMS'teki gönderi kayıtlarından gelen firma + referans) firmadan sırayla
+    /// sorgular; bir gönderinin hatası diğerini kesmez.
+    /// </summary>
+    private async Task<List<OrderTrackingCargoTrackResponse>> TrackReturnCargosAsync(
+        Guid companyId,
+        List<WmsReturnClaimCargoReferenceResponse> references,
+        CancellationToken cancellationToken)
+    {
+        var returns = new List<OrderTrackingCargoTrackResponse>(references.Count);
+        foreach (var reference in references)
+        {
+            returns.Add(await _orderTrackingService.GetReturnCargoTrackingAsync(
+                companyId,
+                reference.ClaimNumber,
+                reference.CargoExtensionCode,
+                reference.CargoCompanyName,
+                reference.ReferenceNumber,
+                cancellationToken));
+        }
+
+        return returns;
     }
 }

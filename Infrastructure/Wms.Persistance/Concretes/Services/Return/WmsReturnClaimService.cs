@@ -1,9 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Domain.Exceptions;
+using Extension.Application.DTOs.OrderTracking;
 using Extension.Application.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -20,8 +22,12 @@ namespace Wms.Persistance.Concretes.Services.Return
 {
     /// <summary>
     /// Müşteriye açık iade akışının yazma servisi. Belge ve satırları tek transaction'da açar;
-    /// sipariş sağlayıcıda doğrulanmadan ve aynı sipariş için açık talep varken yeni belge açılmaz.
+    /// sipariş sağlayıcıda doğrulanmadan belge açılmaz.
     /// Sipariş/ürün WMS'e aktarılmamış olabileceği için kodlar boş bırakılabilir, sağlayıcı kodları saklanır.
+    ///
+    /// İade ürün satırı ve adet bazındadır: bir siparişe birden çok talep açılabilir, her talep kendi belge
+    /// numarasını ve kargo gönderisini alır; ancak bir adet yalnızca bir kez iade edilir. İptal edilmemiş her
+    /// talep (açık, kabul ya da red) satırın adedini tüketir, yalnızca iptal (9) adedi serbest bırakır.
     ///
     /// Talep yazıldıktan sonra paket kargo firmasına da bildirilir; bu adım talebi <b>kesmez</b>:
     /// gönderi açılamazsa talep açık kalır, sonuçta durumu bildirilir ve müşteri paketi firmanın
@@ -55,8 +61,15 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// <summary>Ayar tanımlı değilse paketin kargoya verilmesi için tanınan gün sayısı.</summary>
         private const int DefaultValidDayLimit = 15;
 
+        /// <summary>Aynı siparişin talep kilidi için beklenecek en uzun süre.</summary>
+        private const int OrderLockTimeoutMilliseconds = 15000;
+
+        /// <summary>Kilit alınamadığında SQL'in fırlattığı hata numarası (<see cref="AcquireOrderLockAsync"/>).</summary>
+        private const int OrderLockFailedErrorNumber = 50001;
+
         private readonly WmsDbContext _context;
         private readonly IOrderTrackingService _orderTrackingService;
+        private readonly IOrderReturnClaimQuantityService _returnClaimQuantityService;
         private readonly IWmsSystemUserProvider _systemUserProvider;
         private readonly IWmsReturnClaimCargoService _returnClaimCargoService;
         private readonly IWmsOperationLogService _operationLogService;
@@ -64,12 +77,14 @@ namespace Wms.Persistance.Concretes.Services.Return
         public WmsReturnClaimService(
             WmsDbContext context,
             IOrderTrackingService orderTrackingService,
+            IOrderReturnClaimQuantityService returnClaimQuantityService,
             IWmsSystemUserProvider systemUserProvider,
             IWmsReturnClaimCargoService returnClaimCargoService,
             IWmsOperationLogService operationLogService)
         {
             _context = context;
             _orderTrackingService = orderTrackingService;
+            _returnClaimQuantityService = returnClaimQuantityService;
             _systemUserProvider = systemUserProvider;
             _returnClaimCargoService = returnClaimCargoService;
             _operationLogService = operationLogService;
@@ -77,6 +92,8 @@ namespace Wms.Persistance.Concretes.Services.Return
 
         /// <summary>
         /// Siparişe iade talebi açar ve müşteriye gösterilecek takip kodu + kargo bilgisini döner.
+        /// Satırlar sipariş satırına bağlanır; istenen adet satırın kalan iade adedini aşamaz. Kalan adet
+        /// sipariş kilidi altında yeniden okunur, böylece eşzamanlı iki talep aynı adedi alamaz.
         /// </summary>
         public async Task<WmsReturnClaimResultResponse> CreateAsync(
             Guid companyId,
@@ -92,10 +109,10 @@ namespace Wms.Persistance.Concretes.Services.Return
             if (request.Items.Any(i => i.Quantity <= 0))
                 throw WmsErrors.ReturnClaimInvalidQuantity;
 
-            // Sipariş sağlayıcıda var mı ve iadeye uygun mu? Extension kodu da buradan gelir.
-            var order = await _orderTrackingService.GetOrderAsync(companyId, extensionId, orderNumber, cancellationToken);
+            // Sipariş sağlayıcıda var mı ve iadeye uygun mu? Satırlar ve kalan iade adetleri de buradan gelir.
+            var order = await _orderTrackingService.GetOrderDetailAsync(companyId, extensionId, orderNumber, cancellationToken);
             if (!order.CanRequestReturn)
-                throw WmsErrors.ReturnClaimNotAllowed;
+                throw WmsErrors.ReturnClaimBlocked(order.ReturnBlockReasons);
 
             var extensionCode = await _context.Set<ExtensionRef>().AsNoTracking()
                 .Where(e => e.Id == extensionId)
@@ -105,14 +122,11 @@ namespace Wms.Persistance.Concretes.Services.Return
 
             var normalizedOrderNumber = order.OrderNumber;
 
-            var hasOpenClaim = await _context.Set<WmsReturnClaim>().AsNoTracking()
-                .AnyAsync(c => c.CompanyId == companyId
-                            && c.ExtensionCode == extensionCode
-                            && c.OrderNumber == normalizedOrderNumber
-                            && c.StatusCode != CancelledStatusCode, cancellationToken);
+            // Satırlar sipariş satırına bağlanır; kalan adet aşılıyorsa müşteri bilgisi ve kargo okunmadan dönülür.
+            var claimLines = BindOrderLines(request.Items, order.Items);
+            EnsureReturnable(claimLines, order.Items.ToDictionary(i => i.LineId, i => i.ReturnableQuantity));
 
-            if (hasOpenClaim)
-                throw WmsErrors.ReturnClaimAlreadyExists;
+            var lineReferences = order.Items.Select(ToLineReference).ToList();
 
             // Belgede müşteri kartı tutulmaz; ad sağlayıcıdan maskelenmemiş olarak okunur
             // (müşteriye açık uçlar adı "B***k" biçiminde döndüğü için istekten alınamaz).
@@ -123,7 +137,8 @@ namespace Wms.Persistance.Concretes.Services.Return
 
             // Ürün WMS'e aktarılmamış olabilir: katalogda bulunmayan kodlar satırda boş kalır,
             // birleşik tedarikçi kodu (NEBIMV3|EH-6023|017|M) ürün/renk/beden koduna ayrıştırılır.
-            var catalogLines = await ResolveCatalogCodesAsync(companyId, request.Items, cancellationToken);
+            var catalogLines = await ResolveCatalogCodesAsync(
+                companyId, claimLines.Select(l => l.Request).ToList(), cancellationToken);
 
             // EnableRetryOnFailure açık olduğu için kullanıcı transaction'ı execution strategy içinde açılmalıdır.
             var strategy = _context.Database.CreateExecutionStrategy();
@@ -133,6 +148,16 @@ namespace Wms.Persistance.Concretes.Services.Return
                 _context.ChangeTracker.Clear();
 
                 await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+
+                // Kilit altında güncel adet: aynı siparişe az önce commit olmuş bir talep burada görünür.
+                await AcquireOrderLockAsync(companyId, extensionCode, normalizedOrderNumber, ct);
+
+                var claimedQuantities = await _returnClaimQuantityService.GetClaimedQuantitiesAsync(
+                    companyId, extensionId, normalizedOrderNumber, lineReferences, ct);
+
+                EnsureReturnable(claimLines, lineReferences.ToDictionary(
+                    l => l.LineId,
+                    l => Math.Max(0, l.Quantity - claimedQuantities.GetValueOrDefault(l.LineId))));
 
                 var now = DateTime.UtcNow;
 
@@ -164,18 +189,10 @@ namespace Wms.Persistance.Concretes.Services.Return
 
                 // Üretilen konfigürasyonlarda ilişki tanımı yoktur; EF tek SaveChanges içinde başlık/satır
                 // INSERT sırasını çözemez, bu yüzden başlık (ve sıra satırı) ayrı turda yazılır.
-                try
-                {
-                    await _context.SaveChangesAsync(ct);
-                }
-                catch (DbUpdateException ex) when (IsOpenClaimConflict(ex))
-                {
-                    // Eşzamanlı iki istek uygulama kontrolünü birlikte geçebilir; tekil indeks ikincisini durdurur.
-                    throw WmsErrors.ReturnClaimAlreadyExists;
-                }
+                await _context.SaveChangesAsync(ct);
 
                 var sortOrder = 0;
-                foreach (var item in request.Items)
+                foreach (var item in claimLines.Select(l => l.Request))
                 {
                     var catalog = catalogLines[item];
 
@@ -968,12 +985,93 @@ namespace Wms.Persistance.Concretes.Services.Return
         }
 
         /// <summary>
-        /// <c>UQ_WmsReturnClaims_OpenOrder</c> (aynı siparişe iptal edilmemiş ikinci talep) ihlali mi?
-        /// SQL Server tekil kısıt/indeks ihlalini 2601/2627 ile bildirir.
+        /// İstek satırlarını sipariş satırlarına bağlar: <c>ExternalClaimLineId</c> siparişteki satırın
+        /// kimliği olmalıdır. Ürün kodu, barkod ve görsel istekten değil sipariş satırından yazılır; böylece
+        /// istek gövdesi değiştirilerek siparişte olmayan bir ürün iade edilemez.
         /// </summary>
-        private static bool IsOpenClaimConflict(DbUpdateException exception) =>
-            exception.InnerException is SqlException { Number: 2601 or 2627 } sql
-            && sql.Message.Contains("UQ_WmsReturnClaims_OpenOrder", StringComparison.OrdinalIgnoreCase);
+        private static List<ClaimLine> BindOrderLines(
+            List<CreateWmsReturnClaimLineRequest> items,
+            List<OrderTrackingItemResponse> orderItems)
+        {
+            var orderItemsById = orderItems
+                .GroupBy(i => i.LineId)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            return items.Select(item =>
+            {
+                if (!int.TryParse(item.ExternalClaimLineId?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var lineId)
+                    || !orderItemsById.TryGetValue(lineId, out var orderItem))
+                    throw WmsErrors.ReturnClaimLineNotInOrder;
+
+                return new ClaimLine(orderItem, item with
+                {
+                    ExternalClaimLineId = lineId.ToString(CultureInfo.InvariantCulture),
+                    ItemCode = orderItem.StockCode,
+                    Barcode = orderItem.Barcode,
+                    SourceImageUrl = orderItem.ImageUrl
+                });
+            }).ToList();
+        }
+
+        /// <summary>
+        /// İstenen adet satırın kalan iade adedini aşamaz. Aynı satır istekte birden çok kez gelebilir
+        /// (ör. 2 adetlik satırın her adedi farklı sebeple), bu yüzden adet satır bazında toplanır.
+        /// Siparişte kalan adet hiç yoksa tüm ürünler talep edilmiştir.
+        /// </summary>
+        private static void EnsureReturnable(
+            List<ClaimLine> claimLines,
+            IReadOnlyDictionary<int, int> returnableQuantities)
+        {
+            if (returnableQuantities.Values.All(quantity => quantity <= 0))
+                throw WmsErrors.ReturnClaimAllItemsClaimed;
+
+            foreach (var group in claimLines.GroupBy(l => l.OrderItem.LineId))
+            {
+                var returnable = returnableQuantities.GetValueOrDefault(group.Key);
+                if (group.Sum(l => l.Request.Quantity) > returnable)
+                    throw WmsErrors.ReturnClaimQuantityExceeded(group.First().OrderItem.ProductName, returnable);
+            }
+        }
+
+        /// <summary>
+        /// Kalan adet hesabının girdisi. İade adedi tam sayıdır; sipariş takip servisiyle aynı şekilde
+        /// satın alınan adedin tam kısmı alınır.
+        /// </summary>
+        private static OrderReturnLineReference ToLineReference(OrderTrackingItemResponse item) =>
+            new(item.LineId, item.Barcode, Math.Max(0, (int)Math.Floor(item.Quantity)));
+
+        /// <summary>
+        /// Aynı siparişe eşzamanlı açılan talepleri sıraya sokar: kalan adet kilit altında okunup yazılır,
+        /// böylece iki istek aynı adedi birlikte talep edemez. Kilit transaction'a bağlıdır (commit ya da
+        /// geri almayla bırakılır). Süre dolarsa (ya da kilit kilitlenmeye düşerse) müşteriye tekrar
+        /// denemesi söylenir; THROW numarası <see cref="OrderLockFailedErrorNumber"/> ile aynıdır.
+        /// </summary>
+        private async Task AcquireOrderLockAsync(
+            Guid companyId,
+            string extensionCode,
+            string orderNumber,
+            CancellationToken cancellationToken)
+        {
+            var resource = $"WmsReturnClaim:{companyId:N}:{extensionCode}:{orderNumber}";
+
+            try
+            {
+                await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                    DECLARE @result INT;
+                    EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = {OrderLockTimeoutMilliseconds};
+                    IF @result < 0 THROW 50001, N'Iade talebi siparis kilidi alinamadi.', 1;
+                    """, cancellationToken);
+            }
+            catch (SqlException ex) when (ex.Number == OrderLockFailedErrorNumber)
+            {
+                throw WmsErrors.ReturnClaimOrderBusy;
+            }
+        }
+
+        /// <summary>Sipariş satırına bağlanmış talep satırı: siparişteki satır + belgeye yazılacak istek.</summary>
+        private sealed record ClaimLine(
+            OrderTrackingItemResponse OrderItem,
+            CreateWmsReturnClaimLineRequest Request);
 
         /// <summary>Satırın WMS kataloğuyla eşlenmiş kodları; eşleşmeyen alan boştur.</summary>
         private sealed record CatalogCodes(

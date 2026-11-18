@@ -42,6 +42,13 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             [27] = ("Mağazada Öde",            OrderTrackingPaymentTypeCodes.Bank)
         };
 
+        /// <summary>Kapıda ödeme kodları (nakit ve kredi kartı); tahsilat teslimatta yapılır.</summary>
+        private static readonly HashSet<int> CashOnDeliveryTypes = [2, 3];
+
+        /// <summary>Ödeme tipi kapıda ödeme mi; tanımsız kodda false.</summary>
+        internal static bool IsCashOnDelivery(int? paymentType) =>
+            paymentType is int type && CashOnDeliveryTypes.Contains(type);
+
         /// <summary>Ödeme tipinin iade sınıfı; tanımsız kodda null.</summary>
         internal static string? ResolveCode(int? paymentType) =>
             paymentType is int type && Types.TryGetValue(type, out var match) ? match.Code : null;

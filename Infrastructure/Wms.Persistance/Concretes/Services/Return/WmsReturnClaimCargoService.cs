@@ -249,6 +249,94 @@ namespace Wms.Persistance.Concretes.Services.Return
         }
 
         /// <summary>
+        /// Siparişin iade taleplerine açılmış, iptal edilmemiş gönderilerinin firması ve firmaya giden
+        /// referans numarası (dbo.WmsReturnClaimCargos.ReferenceNumber), en yeni gönderi önce.
+        /// </summary>
+        public async Task<List<WmsReturnClaimCargoReferenceResponse>> GetOpenCargoReferencesByOrderAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            CancellationToken cancellationToken = default)
+        {
+            var normalized = orderNumber?.Trim();
+            if (string.IsNullOrWhiteSpace(normalized))
+                return [];
+
+            var extensionCode = await ResolveExtensionCodeAsync(extensionId, cancellationToken);
+            if (extensionCode is null)
+                return [];
+
+            var claimIds = await _context.Set<WmsReturnClaim>().AsNoTracking()
+                .Where(c => c.CompanyId == companyId
+                         && c.ExtensionCode == extensionCode
+                         && c.OrderNumber == normalized)
+                .Select(c => c.Id)
+                .ToListAsync(cancellationToken);
+
+            if (claimIds.Count == 0)
+                return [];
+
+            return await GetOpenCargoReferencesAsync(claimIds, cancellationToken);
+        }
+
+        /// <summary>
+        /// Talebi şirket + talep numarasıyla bulur (talep numarası şirket içinde tekildir) ve açık
+        /// gönderilerini döner.
+        /// </summary>
+        public async Task<List<WmsReturnClaimCargoReferenceResponse>> GetOpenCargoReferencesByClaimAsync(
+            Guid companyId,
+            string claimNumber,
+            CancellationToken cancellationToken = default)
+        {
+            var normalized = claimNumber?.Trim();
+            if (string.IsNullOrWhiteSpace(normalized))
+                throw WmsErrors.ReturnClaimNotFound;
+
+            var claimId = await _context.Set<WmsReturnClaim>().AsNoTracking()
+                .Where(c => c.CompanyId == companyId && c.ClaimNumber == normalized)
+                .Select(c => (Guid?)c.Id)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw WmsErrors.ReturnClaimNotFound;
+
+            return await GetOpenCargoReferencesAsync([claimId], cancellationToken);
+        }
+
+        /// <summary>Taleplerin iptal edilmemiş gönderileri: firma ve firmaya giden referans, en yeni önce.</summary>
+        private async Task<List<WmsReturnClaimCargoReferenceResponse>> GetOpenCargoReferencesAsync(
+            List<Guid> claimIds,
+            CancellationToken cancellationToken)
+        {
+            var cargos = await _context.Set<WmsReturnClaimCargo>().AsNoTracking()
+                .Where(c => claimIds.Contains(c.ReturnClaimId) && !c.IsCancelled)
+                .OrderByDescending(c => c.CreatedDate)
+                .Select(c => new { c.ClaimNumber, c.CargoExtensionId, c.ReferenceNumber })
+                .ToListAsync(cancellationToken);
+
+            if (cargos.Count == 0)
+                return [];
+
+            var extensionIds = cargos.Select(c => c.CargoExtensionId).Distinct().ToList();
+
+            var extensions = await _context.Set<ExtensionRef>().AsNoTracking()
+                .Where(e => extensionIds.Contains(e.Id))
+                .Select(e => new { e.Id, e.Code, e.Name })
+                .ToListAsync(cancellationToken);
+
+            return cargos
+                .Where(cargo => !string.IsNullOrWhiteSpace(cargo.ReferenceNumber))
+                .Select(cargo =>
+                {
+                    var extension = extensions.FirstOrDefault(e => e.Id == cargo.CargoExtensionId);
+                    return new WmsReturnClaimCargoReferenceResponse(
+                        cargo.ClaimNumber,
+                        extension?.Code,
+                        Trim(extension?.Name),
+                        cargo.ReferenceNumber.Trim());
+                })
+                .ToList();
+        }
+
+        /// <summary>
         /// Talebi rotadaki şirket + sağlayıcı + sipariş ile birlikte bulur: başka bir siparişin
         /// talep numarasıyla işlem yapılamaz. Kayıt güncelleneceği için izlemeli okunur.
         /// </summary>

@@ -2798,6 +2798,8 @@ GO
 -- E-ticaret sitesi (website) siparişleri için iade kaydı. WmsClaims pazaryerinden gelen iade talebini
 -- taşır; bu belge ise kendi sitemizdeki bir siparişin iadesidir: sipariş zorunludur, belge numarası
 -- WmsCodeSequences'ten üretilir, iade edilecek ürünler satırlardadır.
+-- İade ürün satırı + adet bazındadır: bir siparişe birden çok belge açılabilir, ancak bir adet yalnızca
+-- bir kez talep edilir (iptal edilmemiş her belge adedi tüketir; kontrol servistedir, sipariş kilidi altında).
 IF OBJECT_ID(N'dbo.WmsReturnClaims', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.WmsReturnClaims
@@ -2848,10 +2850,6 @@ BEGIN
     );
     CREATE INDEX IX_WmsReturnClaims_Order ON dbo.WmsReturnClaims (CompanyId, OrderNumber);
     CREATE INDEX IX_WmsReturnClaims_Status ON dbo.WmsReturnClaims (CompanyId, StatusCode, ClaimDate);
-    -- Aynı siparişe iptal edilmemiş (StatusCode <> 9) ikinci talep açılamaz.
-    CREATE UNIQUE INDEX UQ_WmsReturnClaims_OpenOrder
-        ON dbo.WmsReturnClaims (CompanyId, ExtensionCode, OrderNumber)
-        WHERE StatusCode <> 9;
 END
 GO
 
@@ -2867,6 +2865,8 @@ BEGIN
         CompanyId               UNIQUEIDENTIFIER NOT NULL,
         SortOrder               INT              NOT NULL,
 
+        -- Sağlayıcıdaki sipariş satırının kimliği (Ticimax WebSiparisUrun.ID): satırın kalan iade adedi
+        -- bununla hesaplanır (satın alınan − iptal edilmemiş taleplerdeki adet).
         ExternalClaimLineId     NVARCHAR(100)    NULL,
 
         -- Ürün: kod sitenin birleşik tedarikçi kodundan (NEBIMV3|EH-6023|017|M) ayrıştırılır, barkod

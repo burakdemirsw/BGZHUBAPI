@@ -47,5 +47,24 @@ namespace Wms.Application.Services
             Guid extensionId,
             string orderNumber,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Siparişin iade taleplerine açılmış, iptal edilmemiş kargo gönderilerinin firma ve referans
+        /// numarası (en yeni gönderi önce). Gönderi hareketleri bu referansla firmadan sorgulanır.
+        /// </summary>
+        Task<List<WmsReturnClaimCargoReferenceResponse>> GetOpenCargoReferencesByOrderAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Personel ekranı: talebin açık (iptal edilmemiş) iade gönderilerinin firma ve referans numarası.
+        /// Talep şirket + talep numarasıyla bulunur; yoksa <c>WmsErrors.ReturnClaimNotFound</c> fırlatılır.
+        /// </summary>
+        Task<List<WmsReturnClaimCargoReferenceResponse>> GetOpenCargoReferencesByClaimAsync(
+            Guid companyId,
+            string claimNumber,
+            CancellationToken cancellationToken = default);
     }
 }

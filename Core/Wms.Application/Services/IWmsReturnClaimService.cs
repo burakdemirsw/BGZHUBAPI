@@ -13,8 +13,11 @@ namespace Wms.Application.Services
     public interface IWmsReturnClaimService
     {
         /// <summary>
-        /// Siparişe iade talebi açar. Sipariş sağlayıcıda doğrulanır; aynı sipariş için iptal edilmemiş
-        /// bir talep varsa yenisi açılmaz (<c>WmsErrors.ReturnClaimAlreadyExists</c>).
+        /// Siparişe iade talebi açar. Sipariş sağlayıcıda doğrulanır. İade ürün satırı ve adet bazındadır:
+        /// siparişe birden çok talep açılabilir, ancak bir adet yalnızca bir kez talep edilir — iptal edilmemiş
+        /// (açık, kabul ya da red) talepler adedi tüketir. Satır siparişte yoksa <c>WmsErrors.ReturnClaimLineNotInOrder</c>,
+        /// kalan adet aşılırsa <c>WmsErrors.ReturnClaimQuantityExceeded</c>, hiç kalan yoksa
+        /// <c>WmsErrors.ReturnClaimAllItemsClaimed</c>.
         /// Talep yazıldıktan sonra paket kargo firmasına da bildirilir
         /// (<see cref="IWmsReturnClaimCargoService"/>). Bu adım talebi <b>kesmez</b>: gönderi
         /// açılamazsa talep açık kalır, sonuçta <c>IsCargoCreated=false</c> ve hata mesajı döner.

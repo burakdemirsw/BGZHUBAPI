@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Collections.Generic;
+using System.Net;
 using Domain.Exceptions;
 
 namespace Wms.Domain.Exceptions
@@ -22,8 +23,21 @@ namespace Wms.Domain.Exceptions
 
         // ── İade talebi (müşteriye açık ekran) ──
         public static AppException ReturnClaimItemsRequired => new("WMS_RETURNCLAIM_001", "İade edilecek en az bir ürün seçilmelidir.", (int)HttpStatusCode.BadRequest);
-        public static AppException ReturnClaimAlreadyExists => new("WMS_RETURNCLAIM_002", "Bu sipariş için zaten açık bir iade talebi var.", (int)HttpStatusCode.Conflict);
+        /// <summary>
+        /// İade ürün satırı ve adet bazındadır: siparişin tüm adetleri iptal edilmemiş taleplere girmişse
+        /// (talep açık, kabul ya da red olabilir) iade edilecek ürün kalmamıştır.
+        /// </summary>
+        public static AppException ReturnClaimAllItemsClaimed => new("WMS_RETURNCLAIM_002", "Bu siparişteki tüm ürünler için zaten iade talebi oluşturulmuş.", (int)HttpStatusCode.Conflict);
         public static AppException ReturnClaimNotAllowed => new("WMS_RETURNCLAIM_003", "Siparişin durumu iade talebine uygun değil.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Sipariş iade kuralına takıldı: mesaj, sipariş takip yanıtındaki <c>ReturnBlockReasons</c>
+        /// gerekçeleridir (kapıda ödeme teslim edilmedi, süre doldu ...). Gerekçe yoksa genel mesaj döner.
+        /// </summary>
+        public static AppException ReturnClaimBlocked(IReadOnlyCollection<string> reasons) =>
+            reasons.Count == 0
+                ? ReturnClaimNotAllowed
+                : new("WMS_RETURNCLAIM_003", string.Join(" ", reasons), (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimInvalidQuantity => new("WMS_RETURNCLAIM_004", "İade adedi sıfırdan büyük olmalıdır.", (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimCargoCompanyNotFound => new("WMS_RETURNCLAIM_005", "Seçilen kargo şirketi iade gönderimi için tanımlı değil.", (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimNotFound => new("WMS_RETURNCLAIM_006", "İade talebi bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -35,6 +49,23 @@ namespace Wms.Domain.Exceptions
         public static AppException ReturnClaimCargoCustomerNoMissing => new("WMS_RETURNCLAIM_010", "İade gönderisi açılamaz: şirketin kargo firmasındaki müşteri numarası (anlaşmalı gönderi no) tanımlı değil.", (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimAlreadyCancelled => new("WMS_RETURNCLAIM_013", "İade talebi zaten iptal edilmiş.", (int)HttpStatusCode.Conflict);
         public static AppException ReturnClaimHasOpenCargo => new("WMS_RETURNCLAIM_014", "Açık kargo gönderisi olan iade talebi silinemez; önce talebi iptal edin.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimLineNotInOrder => new("WMS_RETURNCLAIM_015", "İade edilmek istenen ürün bu siparişte bulunamadı.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>
+        /// Satırın kalan iade adedi aşıldı: aynı adet daha önce bir talebe girmiş (talebin sonucu fark etmez).
+        /// Kalan 0 ise ürünün tamamı için talep oluşturulmuştur.
+        /// </summary>
+        public static AppException ReturnClaimQuantityExceeded(string? productName, int returnableQuantity)
+        {
+            var product = string.IsNullOrWhiteSpace(productName) ? "Seçilen ürün" : $"'{productName}'";
+            var message = returnableQuantity > 0
+                ? $"{product} için en fazla {returnableQuantity} adet iade talebi oluşturulabilir."
+                : $"{product} için daha önce iade talebi oluşturulmuş.";
+
+            return new("WMS_RETURNCLAIM_016", message, (int)HttpStatusCode.Conflict);
+        }
+
+        public static AppException ReturnClaimOrderBusy => new("WMS_RETURNCLAIM_017", "Bu sipariş için başka bir iade talebi işleniyor. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.Conflict);
 
         // ── Sipariş aktarımı (pazaryeri / website → WMS) ──
         public static AppException OrderImportInvalidRequest(string detail) => new("WMS_ORDERIMPORT_001", $"Sipariş aktarım isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);

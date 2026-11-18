@@ -8,6 +8,11 @@ namespace Extension.Application.DTOs.OrderTracking;
 /// Tutarlar müşteriye gösterildiği için <paramref name="UnitPrice"/> ve <paramref name="TotalAmount"/>
 /// <b>KDV dahildir</b>; sağlayıcıdan gelen KDV hariç değerler karşılaştırma için
 /// <paramref name="UnitPriceExcludingVat"/> / <paramref name="TotalAmountExcludingVat"/> alanlarındadır.
+///
+/// İade bir kez yapılır, adet bazındadır: <paramref name="ClaimedQuantity"/> satırın iptal edilmemiş
+/// taleplere girmiş adedidir (talebin açık, kabul ya da red olması fark etmez), <paramref name="ReturnableQuantity"/>
+/// yeni talepte seçilebilecek kalan adettir (satın alınan − talep edilen, en az 0). 2 adetlik satırın
+/// 1'i iade edildiyse kalan 1 adet için yeni talep açılabilir.
 /// </summary>
 public sealed record OrderTrackingItemResponse(
     int LineId,
@@ -24,4 +29,6 @@ public sealed record OrderTrackingItemResponse(
     string? ImageUrl,
     int StatusCode,
     string? StatusName,
-    List<string> Options);
+    List<string> Options,
+    int ClaimedQuantity,
+    int ReturnableQuantity);

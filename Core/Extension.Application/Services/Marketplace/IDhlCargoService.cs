@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Cargo;
@@ -15,6 +16,13 @@ public interface IDhlCargoService
     /// DHL Kargo gönderi durumunu shipmentId ile çeker.
     /// </summary>
     Task<DhlPackageStatusResponse> GetPackageStatusAsync(Guid companyId, DhlPackageStatusQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gönderinin hareketlerini (şube, statü, teslim bilgisi) firmaya giden referans numarasıyla
+    /// getirir (standardqueryapi/trackshipment). Hareketler sipariş faturalaştıktan sonra oluşur;
+    /// gönderiye dönüşmemiş ya da DHL'de bulunmayan referansta boş liste döner.
+    /// </summary>
+    Task<List<CargoShipmentMovement>> GetShipmentMovementsAsync(Guid companyId, string referenceId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Ortak kargo isteğinden gönderi oluşturur; açılan gönderi CargoShipments'a yazılır.

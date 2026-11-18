@@ -64,8 +64,12 @@ namespace Wms.Persistance
             services.AddScoped<IWmsReturnCatalogService, WmsReturnCatalogService>();
             services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();
             services.AddScoped<IWmsReturnClaimService, WmsReturnClaimService>();
+            // Sipariş satırlarının talep edilmiş adedi: sözleşme Extension'da, sipariş takip servisi kullanır.
+            services.AddScoped<Extension.Application.Services.IOrderReturnClaimQuantityService, WmsOrderReturnClaimQuantityService>();
             // İade paketinin kargo gönderisi: firma ICargoSenderService (Extension) ile seçilir.
             services.AddScoped<IWmsReturnClaimCargoService, WmsReturnClaimCargoService>();
+            // Siparişin iade talebinden bağımsız kargo gönderisi (dbo.WmsOrderShipments).
+            services.AddScoped<IWmsOrderShipmentService, Concretes.Services.OrderShipment.WmsOrderShipmentService>();
 
             // Sipariş aktarımı: pazaryeri/website → WMS. Adaptörler yalnızca Extension.Application sözleşmelerini kullanır.
             services.Configure<WmsOrderSyncOptions>(configuration.GetSection(WmsOrderSyncOptions.SectionName));

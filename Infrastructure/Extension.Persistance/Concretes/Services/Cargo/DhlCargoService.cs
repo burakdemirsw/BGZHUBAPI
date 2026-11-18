@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -35,6 +37,13 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
 
     /// <summary>Barkodu alınmamış siparişin iptali; sonuna referenceId eklenir.</summary>
     private const string CancelOrderUrl = "https://api.mngkargo.com.tr/mngapi/api/standardcmdapi/cancelorder/";
+
+    /// <summary>Gönderi hareketleri; sonuna referenceId eklenir.</summary>
+    private const string TrackShipmentUrl = "https://api.mngkargo.com.tr/mngapi/api/standardqueryapi/trackshipment/";
+    private const string TrackToolName = "dhl_track_shipment";
+
+    /// <summary>DHL tarihleri metin döner; önce Türkçe, okunamazsa kültürden bağımsız biçim denenir.</summary>
+    private static readonly CultureInfo TurkishCulture = CultureInfo.GetCultureInfo("tr-TR");
     private readonly ILogger<DhlCargoService> _logger;
 
     public DhlCargoService(
@@ -109,6 +118,99 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
             }
         }
     }
+
+    /// <summary>
+    /// Gönderinin hareketlerini referans numarasıyla getirir: standardqueryapi/trackshipment/{referenceId}.
+    /// Hareketler ancak sipariş faturalaştıktan (gönderiye dönüştükten) sonra oluşur; gönderiye
+    /// dönüşmemiş ya da DHL'de bulunmayan referansta DHL 404/400 döner ve boş liste döndürülür.
+    /// Diğer hatalar (kimlik bilgisi, token, ağ) loglanıp fırlatılır. Hareketler DHL'nin sıra
+    /// numarasına göre eskiden yeniye dizilir; sıra numarası okunamayan satır sona gider.
+    /// </summary>
+    public async Task<List<CargoShipmentMovement>> GetShipmentMovementsAsync(Guid companyId, string referenceId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(referenceId))
+            throw new ArgumentException("referenceId zorunludur.", nameof(referenceId));
+
+        var isLocalContext = false;
+        if (ContextAccessor.Current == null)
+        {
+            ContextAccessor.Set(companyId, ProviderCode, TrackToolName);
+            isLocalContext = true;
+        }
+
+        try
+        {
+            var (headers, authHeader) = await AuthorizeAsync(companyId, cancellationToken);
+
+            var content = await SendRequestAsync(
+                TrackShipmentUrl + Uri.EscapeDataString(referenceId.Trim()), HttpMethod.Get, null, headers, authHeader, cancellationToken);
+
+            return ParseMovements(content);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+        {
+            // Referans henüz gönderiye dönüşmemiş ya da DHL'de yok: hareket yoktur, hata değildir.
+            return [];
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "DHL gönderi hareketleri sorgusu başarısız. CompanyId={CompanyId}, ReferenceId={ReferenceId}", companyId, referenceId);
+            throw;
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                ContextAccessor.Clear();
+            }
+        }
+    }
+
+    /// <summary>
+    /// trackshipment cevabı hareket dizisidir; tek nesne dönerse tek hareket sayılır. Alanlar bazen
+    /// sayı bazen metin geldiği için tip bağımsız okunur.
+    /// </summary>
+    private static List<CargoShipmentMovement> ParseMovements(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return [];
+
+        using var document = JsonDocument.Parse(content);
+        var root = document.RootElement;
+
+        List<JsonElement> elements = root.ValueKind switch
+        {
+            JsonValueKind.Array => root.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object).ToList(),
+            JsonValueKind.Object => [root],
+            _ => []
+        };
+
+        return elements
+            .Select(element => new CargoShipmentMovement(
+                int.TryParse(ReadText(element, "eventSequence"), out var sequence) ? sequence : null,
+                Clean(ReadText(element, "eventStatus")),
+                ParseDate(ReadText(element, "eventDateTime")),
+                Clean(ReadText(element, "location")),
+                Clean(ReadText(element, "description")),
+                ParseDate(ReadText(element, "deliveryDateTime")),
+                Clean(ReadText(element, "deliveryTo"))))
+            .OrderBy(movement => movement.Sequence ?? int.MaxValue)
+            .ToList();
+    }
+
+    private static DateTime? ParseDate(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return DateTime.TryParse(value, TurkishCulture, DateTimeStyles.None, out var parsed)
+               || DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed)
+            ? parsed
+            : null;
+    }
+
+    private static string? Clean(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
     /// DHL'de gönderi (sipariş) oluşturur: standardcmdapi/createOrder. Barkod ayrı adımda (createbarcode) alınır.

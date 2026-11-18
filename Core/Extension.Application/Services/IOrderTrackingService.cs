@@ -81,6 +81,20 @@ namespace Extension.Application.Services
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// İade talebine açılmış kargo gönderisinin hareketleri; gönderi firmaya giden referans numarasıyla
+        /// sorgulanır (referans ve firma WMS'teki gönderi kaydından gelir). Firmanın hareket sorgusu yoksa
+        /// <c>IsTrackingSupported</c> false döner; sorgu hata verirse istisna fırlatılmaz, <c>IsQueryFailed</c> true olur.
+        /// Teslim alan kişinin adı maskelidir.
+        /// </summary>
+        Task<OrderTrackingCargoTrackResponse> GetReturnCargoTrackingAsync(
+            Guid companyId,
+            string claimNumber,
+            string? cargoProviderCode,
+            string? cargoCompanyName,
+            string referenceNumber,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Müşterinin girdiği kodu doğrular ve doğruysa siparişin tüm bilgilerini döner.
         /// Kod yanlış veya süresi dolmuşsa <c>AppErrors.VerificationCode*</c> fırlatılır.
         /// </summary>

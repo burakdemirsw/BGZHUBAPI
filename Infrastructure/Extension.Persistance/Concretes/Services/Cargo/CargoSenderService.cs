@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Domain.Exceptions;
@@ -94,6 +95,22 @@ public class CargoSenderService : ICargoSenderService
             CargoProviderCodes.Yurtici => _yurticiCargoService.CancelCargoAsync(companyId, request, cancellationToken),
             CargoProviderCodes.Surat => _suratCargoService.CancelCargoAsync(companyId, request, cancellationToken),
             CargoProviderCodes.Hepsijet => _hepsijetCargoService.CancelCargoAsync(companyId, request, cancellationToken),
+            _ => throw AppErrors.CargoProviderNotSupported(providerCode ?? string.Empty)
+        };
+
+    /// <summary>Gönderi hareketi sorgusu yalnızca DHL'de (MNG trackshipment) tanımlıdır.</summary>
+    public bool SupportsTracking(string? providerCode) =>
+        CargoProviderCodes.Resolve(providerCode) == CargoProviderCodes.Dhl;
+
+    /// <summary>Gönderinin hareketlerini ilgili firmadan okur.</summary>
+    public Task<List<CargoShipmentMovement>> GetShipmentMovementsAsync(
+        Guid companyId,
+        string providerCode,
+        string referenceId,
+        CancellationToken cancellationToken = default)
+        => CargoProviderCodes.Resolve(providerCode) switch
+        {
+            CargoProviderCodes.Dhl => _dhlCargoService.GetShipmentMovementsAsync(companyId, referenceId, cancellationToken),
             _ => throw AppErrors.CargoProviderNotSupported(providerCode ?? string.Empty)
         };
 
