@@ -14,6 +14,9 @@ namespace Wms.Application.DTOs.Return;
 /// <paramref name="IsCargoCreated"/> false döner ve sebebi <paramref name="CargoErrorMessage"/>'dadır.
 /// Bu durumda müşteri paketi firmanın anlaşmalı gönderi numarasıyla
 /// (<paramref name="CargoCustomerNo"/>) şubeye teslim eder.
+///
+/// Talep açıldıktan sonra müşteriye bilgilendirme SMS'i gider (<c>return_claim_created_sms</c> şablonu).
+/// SMS de talebi kesmez: gönderilemezse <paramref name="IsSmsSent"/> false döner, sebebi <paramref name="SmsError"/>'dadır.
 /// </summary>
 public sealed record WmsReturnClaimResultResponse(
     string ReturnCode,
@@ -24,4 +27,7 @@ public sealed record WmsReturnClaimResultResponse(
     int ValidDayLimit,
     bool IsCargoCreated,
     WmsReturnClaimCargoResultResponse? Cargo,
-    string? CargoErrorMessage);
+    string? CargoErrorMessage,
+    bool IsSmsSent,
+    string? MaskedPhone,
+    string? SmsError);

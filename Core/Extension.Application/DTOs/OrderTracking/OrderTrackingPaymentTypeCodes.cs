@@ -7,10 +7,13 @@ namespace Extension.Application.DTOs.OrderTracking;
 /// </summary>
 public static class OrderTrackingPaymentTypeCodes
 {
-    /// <summary>Kart veya kartla çalışan ödeme sağlayıcısı; iade karta yapılır.</summary>
+    /// <summary>Online kart veya kartla çalışan ödeme sağlayıcısı; iade karta yapılır.</summary>
     public const string CreditCard = "CCPayment";
 
-    /// <summary>Havale/EFT, nakit, cari gibi ödemeler; iade müşterinin hesabına yapılır (IBAN istenir).</summary>
+    /// <summary>
+    /// Havale/EFT, kapıda ödeme (nakit ya da kart), cari gibi ödemeler; iade müşterinin hesabına
+    /// yapılır (IBAN istenir).
+    /// </summary>
     public const string Bank = "BankPayment";
 
     /// <summary>Hediye çeki / puan ile ödeme; iade aynı araçla yapılır.</summary>

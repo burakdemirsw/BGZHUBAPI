@@ -66,6 +66,8 @@ namespace Wms.Domain.Exceptions
         }
 
         public static AppException ReturnClaimOrderBusy => new("WMS_RETURNCLAIM_017", "Bu sipariş için başka bir iade talebi işleniyor. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimCardRefundNotAllowed => new("WMS_RETURNCLAIM_018", "Bu siparişin iadesi karta yapılamaz; iade tutarı banka hesabınıza aktarılır. Lütfen IBAN bilgilerinizi girin.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimIbanRequired => new("WMS_RETURNCLAIM_019", "Banka hesabına iade için geçerli bir IBAN ve hesap sahibi girilmelidir.", (int)HttpStatusCode.BadRequest);
 
         // ── Sipariş aktarımı (pazaryeri / website → WMS) ──
         public static AppException OrderImportInvalidRequest(string detail) => new("WMS_ORDERIMPORT_001", $"Sipariş aktarım isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);

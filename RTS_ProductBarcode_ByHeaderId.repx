@@ -1,0 +1,57 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<XtraReportsLayoutSerializer SerializerVersion="25.2.3.0" Ref="1" ControlType="DevExpress.XtraReports.UI.XtraReport, DevExpress.XtraReports.v25.2, Version=25.2.3.0, Culture=neutral, PublicKeyToken=b88d1754d700e49a" Name="RTS_ProductBarcode_ByHeaderId" Dpi="25.4" SnapGridSize="1" ReportUnit="Millimeters" Margins="0, 0, 0, 0" PaperKind="Custom" PageWidthF="50" PageHeightF="40" Version="25.2" DataMember="Query" DataSource="#Ref-0" Font="Arial, 9.75pt">
+  <Bands>
+    <Item1 Ref="2" ControlType="TopMarginBand" Name="TopMargin" Dpi="25.4" HeightF="0" />
+    <Item2 Ref="3" ControlType="BottomMarginBand" Name="BottomMargin" Dpi="25.4" HeightF="0" />
+    <Item3 Ref="4" ControlType="DetailBand" Name="Detail" Dpi="25.4" HeightF="40.46" KeepTogether="true" Font="Arial, 8pt" ForeColor="Black">
+      <HierarchyPrintOptions Ref="5" Indent="5.08" />
+      <Controls>
+        <Item1 Ref="6" ControlType="XRPictureBox" Name="xrPictureBox1" Dpi="25.4" ImageUrl="https://ticaret.gov.tr/data/5ba208da13b87610d0a032ab/buyuk/bfdfcd2e9b8e58d1ba6b63133792297b.jpg" Sizing="ZoomImage" SizeF="10.4775,5.248566" LocationFloat="36.9825,19.74754" />
+        <Item2 Ref="7" ControlType="XRLabel" Name="xrLabel6" Dpi="25.4" CanGrow="false" Text="Renk : " TextAlignment="MiddleCenter" SizeF="44.92001,8.355023" LocationFloat="2.539998,7.818377" Font="Arial, 8pt" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="8" EventName="BeforePrint" PropertyName="Text" Expression="[ItemDescription]" />
+          </ExpressionBindings>
+          <StylePriority Ref="9" UseFont="false" UseTextAlignment="false" />
+        </Item2>
+        <Item3 Ref="10" ControlType="XRBarCode" Name="xrBarCode1" Dpi="25.4" Module="0.5" AutoModule="true" SizeF="49.79086,14.46389" LocationFloat="0.2091388,24.99611" Font="Arial, 8pt" Padding="2.645833,2.645833,0,0,25.4">
+          <Symbology Ref="11" Name="EAN13" />
+          <ExpressionBindings>
+            <Item1 Ref="12" EventName="BeforePrint" PropertyName="Text" Expression="[Barcode]" />
+          </ExpressionBindings>
+          <StylePriority Ref="13" UseFont="false" />
+        </Item3>
+        <Item4 Ref="14" ControlType="XRLabel" Name="xrLabel5" Dpi="25.4" Multiline="true" CanGrow="false" Text="Beden : " TextAlignment="MiddleLeft" SizeF="22.83482,3.574142" LocationFloat="14.14769,19.74754" Font="Arial, 8pt" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="15" EventName="BeforePrint" PropertyName="Text" Expression="[ItemDim1Code]" />
+          </ExpressionBindings>
+          <StylePriority Ref="16" UseFont="false" UseTextAlignment="false" />
+        </Item4>
+        <Item5 Ref="17" ControlType="XRLabel" Name="xrLabel4" Dpi="25.4" Multiline="true" CanGrow="false" Text="Renk : " TextAlignment="MiddleLeft" SizeF="33.31231,3.574142" LocationFloat="14.14768,16.1734" Font="Arial, 8pt" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="18" EventName="BeforePrint" PropertyName="Text" Expression="[ColorDescription]" />
+          </ExpressionBindings>
+          <StylePriority Ref="19" UseFont="false" UseTextAlignment="false" />
+        </Item5>
+        <Item6 Ref="20" ControlType="XRLabel" Name="xrLabel3" Dpi="25.4" CanGrow="false" Text="Beden : " TextAlignment="MiddleLeft" WordWrap="false" SizeF="11.6077,3.574142" LocationFloat="2.539983,19.74754" Font="Arial, 8pt, style=Bold" Padding="0.5291666,0.5291666,0,0,25.4">
+          <StylePriority Ref="21" UseFont="false" UseTextAlignment="false" />
+        </Item6>
+        <Item7 Ref="22" ControlType="XRLabel" Name="xrLabel2" Dpi="25.4" CanGrow="false" Text="Renk : " TextAlignment="MiddleLeft" WordWrap="false" SizeF="11.6077,3.574142" LocationFloat="2.539983,16.1734" Font="Arial, 8pt, style=Bold" Padding="0.5291666,0.5291666,0,0,25.4">
+          <StylePriority Ref="23" UseFont="false" UseTextAlignment="false" />
+        </Item7>
+        <Item8 Ref="24" ControlType="XRLabel" Name="xrLabel1" Dpi="25.4" Multiline="true" Text="VOID" TextAlignment="MiddleCenter" SizeF="44.92001,5.818377" LocationFloat="2.539983,2" Font="Arial, 10pt, style=Bold" Padding="0.5291666,0.5291666,0,0,25.4">
+          <ExpressionBindings>
+            <Item1 Ref="25" EventName="BeforePrint" PropertyName="Text" Expression="[FirmDescription]" />
+          </ExpressionBindings>
+          <StylePriority Ref="26" UseFont="false" UseTextAlignment="false" />
+        </Item8>
+      </Controls>
+      <StylePriority Ref="27" UseFont="false" UseForeColor="false" />
+    </Item3>
+  </Bands>
+  <ComponentStorage>
+    <Item1 Ref="0" ObjectType="DevExpress.DataAccess.Sql.SqlDataSource,DevExpress.DataAccess.v25.2" Name="sqlDataSource1" Base64="PFNxbERhdGFTb3VyY2UgTmFtZT0ic3FsRGF0YVNvdXJjZTEiPjxDb25uZWN0aW9uIE5hbWU9IkFOVFZNUyIgRnJvbUFwcENvbmZpZz0idHJ1ZSIgLz48UXVlcnkgVHlwZT0iU3RvcmVkUHJvY1F1ZXJ5IiBOYW1lPSJRdWVyeSI+PFBhcmFtZXRlciBOYW1lPSJASGVhZGVySWQiIFR5cGU9IlN5c3RlbS5HdWlkIj5jNGU3NDUwNC1mM2ExLTRhMTQtOWNhOS01NWQwODVlZjNiNzQ8L1BhcmFtZXRlcj48UHJvY05hbWU+TVNHX1Byb2R1Y3RCYXJjb2RlX0xhYmVsPC9Qcm9jTmFtZT48L1F1ZXJ5PjxSZXN1bHRTY2hlbWE+PERhdGFTZXQgTmFtZT0ic3FsRGF0YVNvdXJjZTEiPjxWaWV3IE5hbWU9IlF1ZXJ5Ij48RmllbGQgTmFtZT0iRmlybURlc2NyaXB0aW9uIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9IkJhcmNvZGUiIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iSXRlbUNvZGUiIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iQ29sb3JEZXNjcmlwdGlvbiIgVHlwZT0iU3RyaW5nIiAvPjxGaWVsZCBOYW1lPSJJdGVtRGVzY3JpcHRpb24iIFR5cGU9IlN0cmluZyIgLz48RmllbGQgTmFtZT0iSXRlbURpbTFDb2RlIiBUeXBlPSJTdHJpbmciIC8+PEZpZWxkIE5hbWU9IlF1YW50aXR5IiBUeXBlPSJJbnQzMiIgLz48L1ZpZXc+PC9EYXRhU2V0PjwvUmVzdWx0U2NoZW1hPjxDb25uZWN0aW9uT3B0aW9ucyBDbG9zZUNvbm5lY3Rpb249InRydWUiIC8+PC9TcWxEYXRhU291cmNlPg==" />
+  </ComponentStorage>
+  <Watermarks>
+    <Item1 Ref="28" Id="Watermark1" />
+  </Watermarks>
+</XtraReportsLayoutSerializer>

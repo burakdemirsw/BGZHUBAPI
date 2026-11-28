@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Domain.Exceptions;
@@ -50,6 +51,10 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// <summary>dbo.WmsReturnClaimStatus: 5 Red.</summary>
         private const byte RejectedStatusCode = 5;
 
+        /// <summary>Şirket ayarında şablon yoksa kullanılacak talep oluşturma SMS metni.</summary>
+        private const string DefaultCreatedSmsTemplate =
+            "{brandName} - {orderNumber} numarali siparisiniz icin {claimNumber} numarali iade talebiniz alindi.";
+
         /// <summary>Şirket ayarında şablon yoksa kullanılacak onay SMS metni.</summary>
         private const string DefaultApprovedSmsTemplate =
             "{brandName} - {claimNumber} numarali iade talebiniz onaylandi. Siparis: {orderNumber}";
@@ -66,6 +71,15 @@ namespace Wms.Persistance.Concretes.Services.Return
 
         /// <summary>Kilit alınamadığında SQL'in fırlattığı hata numarası (<see cref="AcquireOrderLockAsync"/>).</summary>
         private const int OrderLockFailedErrorNumber = 50001;
+
+        /// <summary>
+        /// dbo.WmsAfterReturnClaimActions: iade tutarı müşterinin banka hesabına (IBAN) aktarılır.
+        /// Karta iadenin kodu tanımda değişebildiği için (canlıda REFUND) kontrol bu koda göre yapılır.
+        /// </summary>
+        private const string BankRefundActionCode = "BANK";
+
+        /// <summary>2 harf ülke kodu + 2 kontrol hanesi + hesap; TR IBAN'ları ayrıca 26 karakter olmalıdır.</summary>
+        private static readonly Regex IbanPattern = new("^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$", RegexOptions.Compiled);
 
         private readonly WmsDbContext _context;
         private readonly IOrderTrackingService _orderTrackingService;
@@ -113,6 +127,9 @@ namespace Wms.Persistance.Concretes.Services.Return
             var order = await _orderTrackingService.GetOrderDetailAsync(companyId, extensionId, orderNumber, cancellationToken);
             if (!order.CanRequestReturn)
                 throw WmsErrors.ReturnClaimBlocked(order.ReturnBlockReasons);
+
+            // İade yöntemi siparişin ödeme tipine uymalı; hesaba iadede IBAN'sız talep açılmaz.
+            var refundAccount = ResolveRefundAccount(order.PaymentTypeCode, request);
 
             var extensionCode = await _context.Set<ExtensionRef>().AsNoTracking()
                 .Where(e => e.Id == extensionId)
@@ -174,8 +191,8 @@ namespace Wms.Persistance.Concretes.Services.Return
                     ReturnReasonCode = request.ReturnReasonCode,
                     AfterReturnActionCode = request.AfterReturnActionCode,
                     CustomerNote = request.CustomerNote,
-                    Iban = request.Iban,
-                    IbanAccountDescription = request.IbanAccountDescription,
+                    Iban = refundAccount.Iban,
+                    IbanAccountDescription = refundAccount.AccountName,
                     CustomerDescription = customerName,
                     // Kargo firması yalnızca extension tanımıyla tutulur; firma adı belgede tekrar edilmez.
                     CargoExtensionId = cargo?.CargoExtensionId,
@@ -228,6 +245,10 @@ namespace Wms.Persistance.Concretes.Services.Return
 
             var dayLimit = await ResolveValidDayLimitAsync(companyId, cancellationToken);
 
+            // Müşteri talebin alındığını SMS ile öğrenir; talep commit edildiği için gönderim hatası talebi kesmez.
+            var sms = await TrySendCreatedSmsAsync(
+                companyId, extensionId, normalizedOrderNumber, claimNumber, request.CustomerNote, cancellationToken);
+
             return new WmsReturnClaimResultResponse(
                 claimNumber,
                 cargo?.Name,
@@ -237,7 +258,40 @@ namespace Wms.Persistance.Concretes.Services.Return
                 dayLimit,
                 cargoResult is not null,
                 cargoResult,
-                cargoError);
+                cargoError,
+                sms.IsSent,
+                sms.MaskedPhone,
+                sms.Error);
+        }
+
+        /// <summary>
+        /// Talep oluşturma SMS'ini gönderir. Talep zaten yazılmış olduğundan hiçbir hata dışarı taşınmaz:
+        /// sağlayıcı hatası da, beklenmeyen hata da sonuçta sebebiyle döner.
+        /// </summary>
+        private async Task<(bool IsSent, string? MaskedPhone, string? Error)> TrySendCreatedSmsAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            string claimNumber,
+            string? note,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var message = await BuildClaimSmsMessageAsync(
+                    companyId, claimNumber, orderNumber, note,
+                    WmsOrderTrackingSettingKeys.ReturnClaimCreatedSmsTemplate, DefaultCreatedSmsTemplate, cancellationToken);
+                var smsProviderCode = await ResolveSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
+
+                var maskedPhone = await _orderTrackingService.SendOrderSmsAsync(
+                    companyId, extensionId, orderNumber, message, smsProviderCode, cancellationToken);
+
+                return (true, maskedPhone, null);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return (false, null, ex.Message);
+            }
         }
 
         /// <summary>
@@ -643,7 +697,8 @@ namespace Wms.Persistance.Concretes.Services.Return
             // Personel bilgilendirmeyi kapatabilir; kapalıysa şablon da hazırlanmaz, sağlayıcıya gidilmez.
             if (request?.IsSendSms ?? true)
             {
-                var message = await BuildDecisionMessageAsync(companyId, claim, templateKey, defaultTemplate, cancellationToken);
+                var message = await BuildClaimSmsMessageAsync(
+                    companyId, claim.ClaimNumber, claim.OrderNumber, claim.Note, templateKey, defaultTemplate, cancellationToken);
                 var smsProviderCode = await ResolveSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
 
                 try
@@ -799,9 +854,11 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// SMS metni şirket ayarındaki şablondan üretilir; şablonda {claimNumber}, {orderNumber},
         /// {brandName} ve {note} yer tutucuları desteklenir. Ayar boşsa koddaki varsayılan kullanılır.
         /// </summary>
-        private async Task<string> BuildDecisionMessageAsync(
+        private async Task<string> BuildClaimSmsMessageAsync(
             Guid companyId,
-            WmsReturnClaim claim,
+            string claimNumber,
+            string orderNumber,
+            string? note,
             string templateKey,
             string defaultTemplate,
             CancellationToken cancellationToken)
@@ -820,10 +877,10 @@ namespace Wms.Persistance.Concretes.Services.Return
             }
 
             return template
-                .Replace("{claimNumber}", claim.ClaimNumber)
-                .Replace("{orderNumber}", claim.OrderNumber)
+                .Replace("{claimNumber}", claimNumber)
+                .Replace("{orderNumber}", orderNumber)
                 .Replace("{brandName}", brandName)
-                .Replace("{note}", claim.Note ?? string.Empty)
+                .Replace("{note}", note ?? string.Empty)
                 .Trim();
         }
 
@@ -983,6 +1040,39 @@ namespace Wms.Persistance.Concretes.Services.Return
 
             return int.TryParse(raw, out var days) && days > 0 ? days : DefaultValidDayLimit;
         }
+
+        /// <summary>
+        /// İade tutarının nereye döneceğini siparişin ödeme tipine göre doğrular ve belgeye yazılacak
+        /// hesap bilgisini döner. Kartla (online) ödenmeyen siparişte (havale, kapıda ödeme nakit / kart,
+        /// ödeme tipi bilinmeyen) yalnızca banka hesabına iade seçilebilir. Hesaba iadede panel tutarı
+        /// bu bilgiyle gönderdiği için geçerli IBAN ve hesap sahibi zorunludur.
+        /// IBAN boşluksuz ve büyük harfle saklanır.
+        /// </summary>
+        private static (string? Iban, string? AccountName) ResolveRefundAccount(
+            string? paymentTypeCode,
+            CreateWmsReturnClaimRequest request)
+        {
+            var isCardPayment = paymentTypeCode == OrderTrackingPaymentTypeCodes.CreditCard;
+            var isBankRefund = string.Equals(
+                request.AfterReturnActionCode?.Trim(), BankRefundActionCode, StringComparison.OrdinalIgnoreCase);
+
+            if (!isCardPayment && !isBankRefund)
+                throw WmsErrors.ReturnClaimCardRefundNotAllowed;
+
+            var iban = string.Concat((request.Iban ?? string.Empty).Where(c => !char.IsWhiteSpace(c)))
+                .ToUpperInvariant();
+            var accountName = request.IbanAccountDescription?.Trim();
+
+            if (isBankRefund && (!IsValidIban(iban) || string.IsNullOrEmpty(accountName)))
+                throw WmsErrors.ReturnClaimIbanRequired;
+
+            return (
+                iban.Length > 0 ? iban : null,
+                string.IsNullOrEmpty(accountName) ? null : accountName);
+        }
+
+        private static bool IsValidIban(string iban) =>
+            IbanPattern.IsMatch(iban) && (!iban.StartsWith("TR", StringComparison.Ordinal) || iban.Length == 26);
 
         /// <summary>
         /// İstek satırlarını sipariş satırlarına bağlar: <c>ExternalClaimLineId</c> siparişteki satırın

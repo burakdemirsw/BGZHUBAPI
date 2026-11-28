@@ -21,6 +21,9 @@
         /// <summary>İade talebinin geçerli kalacağı gün sayısı; müşteriye gösterilen son tarih bundan hesaplanır.</summary>
         public const string ReturnClaimValidDayLimit = "return_claim_valid_day_limit";
 
+        /// <summary>İade talebi oluşturulduğunda müşteriye gidecek SMS metni ({claimNumber}, {orderNumber}, {brandName}, {note}).</summary>
+        public const string ReturnClaimCreatedSmsTemplate = "return_claim_created_sms";
+
         /// <summary>İade talebi onaylandığında müşteriye gidecek SMS metni ({claimNumber}, {orderNumber}, {brandName}, {note}).</summary>
         public const string ReturnClaimApprovedSmsTemplate = "return_claim_approved_sms";
 

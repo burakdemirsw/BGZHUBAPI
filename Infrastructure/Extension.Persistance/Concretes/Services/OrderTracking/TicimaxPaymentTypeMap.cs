@@ -7,6 +7,9 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
     /// Ticimax ödeme tipi kodunun (<c>WebSiparisOdeme.OdemeTipi</c>) adı ve iade sınıfı.
     /// Ticimax ad sözlüğü vermediği için adlar dokümandaki listeden sabittir; yeni bir kod
     /// çıkarsa yalnızca buraya satır eklenir.
+    ///
+    /// Kapıda ödeme kartla yapılsa da (3) iade sınıfı hesaba iadedir: tutar kargo firmasının
+    /// POS'undan çekildiği için mağaza karta iade yapamaz, müşteriden IBAN alınır.
     /// </summary>
     internal static class TicimaxPaymentTypeMap
     {
@@ -15,7 +18,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             [0]  = ("Kredi Kartı",             OrderTrackingPaymentTypeCodes.CreditCard),
             [1]  = ("Havale",                  OrderTrackingPaymentTypeCodes.Bank),
             [2]  = ("Kapıda Ödeme (Nakit)",    OrderTrackingPaymentTypeCodes.Bank),
-            [3]  = ("Kapıda Ödeme (Kredi Kartı)", OrderTrackingPaymentTypeCodes.CreditCard),
+            [3]  = ("Kapıda Ödeme (Kredi Kartı)", OrderTrackingPaymentTypeCodes.Bank),
             [4]  = ("Mobil Ödeme",             OrderTrackingPaymentTypeCodes.CreditCard),
             [5]  = ("BKM Express",             OrderTrackingPaymentTypeCodes.CreditCard),
             [6]  = ("PayPal",                  OrderTrackingPaymentTypeCodes.CreditCard),
