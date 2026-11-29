@@ -496,5 +496,12 @@ namespace Domain.Exceptions
 
         // ── AwsS3Setting ──
         public static AppException AwsS3SettingNotFound => new("AWS_S3_001", "AWS S3 ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Deploy (terminalden client / API yayını) ──
+        public static AppException DeployPackageMissing => new("DEPLOY_001", "Yayın paketi (zip) gönderilmedi.", (int)HttpStatusCode.BadRequest);
+        public static AppException DeployPackageInvalid(string detail) => new("DEPLOY_002", $"Yayın paketi geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException DeployInProgress => new("DEPLOY_003", "Başka bir yayın sürüyor; bitince tekrar deneyin.", (int)HttpStatusCode.Conflict);
+        public static AppException DeployClientFolderNotConfigured => new("DEPLOY_004", "Client klasörü ayarı boş: sunucudaki appsettings.json'a Deploy:ClientFolderPath yazılmalı.", (int)HttpStatusCode.BadRequest);
+        public static AppException DeployClientFolderNotFound(string path) => new("DEPLOY_005", $"Client klasörü sunucuda bulunamadı: {path}", (int)HttpStatusCode.BadRequest);
     }
 }

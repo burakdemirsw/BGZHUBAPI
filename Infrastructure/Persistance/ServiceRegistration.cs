@@ -115,6 +115,10 @@ namespace Persistance
                 services.AddScoped<IFileUploadService, S3FileUploadService>();
             else
                 services.AddScoped<IFileUploadService, FileUploadService>();
+
+            // Terminalden client / API yayını (DeployController); ayar: appsettings "Deploy"
+            services.AddScoped<IClientPublishService, ClientPublishService>();
+            services.AddScoped<IApiPublishService, ApiPublishService>();
         }
     }
 }

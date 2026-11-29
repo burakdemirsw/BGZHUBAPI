@@ -18,8 +18,6 @@
   <ItemGroup>
     <Folder Include="DTOs\IntegrationSocialMediaAccount\" />
     <Folder Include="DTOs\Note\" />
-    <Folder Include="DTOs\TeamUser\" />
-    <Folder Include="DTOs\Team\" />
     <Folder Include="Repositories\E-Commerce\Ideasoft\Customer\" />
     <Folder Include="Repositories\E-Commerce\Ideasoft\Order\" />
     <Folder Include="Repositories\E-Commerce\Ideasoft\Product\" />
@@ -29,7 +27,6 @@
     <Folder Include="Repositories\E-Commerce\Shopify\Customer\" />
     <Folder Include="Repositories\E-Commerce\Shopify\Order\" />
     <Folder Include="Repositories\E-Commerce\Shopify\Product\" />
-    <Folder Include="Repositories\Team\" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.ServiceModel.Federation" Version="4.10.*" />

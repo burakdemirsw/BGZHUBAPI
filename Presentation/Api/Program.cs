@@ -85,6 +85,10 @@ builder.Services.Configure<Application.DTOs.Common.ClientAppSettings>(
 // Müşteriye giden adresler isteği yapan panelden (CORS listesindeki Origin) üretilir; yoksa ClientApp ayarı.
 builder.Services.AddScoped<IClientAppUrlResolver, ClientAppUrlResolver>();
 
+// Terminalden yayın (DeployController): yayın anahtarı ve client klasörü yalnız sunucunun appsettings.json'unda yazılır
+builder.Services.Configure<Application.DTOs.Common.DeploySettings>(
+    builder.Configuration.GetSection(Application.DTOs.Common.DeploySettings.SectionName));
+
 // Auth services
 builder.Services.AddScoped<ITokenService, TokenService>();
 
