@@ -89,13 +89,21 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
     }
 
     /// <inheritdoc />
-    public async Task<List<Guid>> GetExtensionsWithWorkAsync(string modelVersion, CancellationToken cancellationToken = default)
+    public Task<List<Guid>> GetExtensionsAsync(CancellationToken cancellationToken = default)
+        => Images.Select(i => i.CompanyExtensionId).Distinct().ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public Task<int> ResetIndexedAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
     {
-        var pending = await WherePending(ActiveImages, modelVersion)
-            .Select(x => x.Image.CompanyExtensionId).Distinct().ToListAsync(cancellationToken);
-        var obsolete = await WhereObsolete(Images)
-            .Select(i => i.CompanyExtensionId).Distinct().ToListAsync(cancellationToken);
-        return pending.Union(obsolete).ToList();
+        var now = DateTime.UtcNow;
+        return Images
+            .Where(i => i.CompanyExtensionId == companyExtensionId && i.StatusCode == StorefrontCodes.ImageStatuses.Indexed)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(i => i.StatusCode, StorefrontCodes.ImageStatuses.Pending)
+                    .SetProperty(i => i.IndexedDate, (DateTime?)null)
+                    .SetProperty(i => i.UpdatedDate, now),
+                cancellationToken);
     }
 
     /// <inheritdoc />

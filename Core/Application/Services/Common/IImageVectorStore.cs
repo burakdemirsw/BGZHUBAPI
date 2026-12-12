@@ -21,8 +21,11 @@ namespace Application.Services
     {
         bool IsConfigured { get; }
 
-        /// <summary>Koleksiyon yoksa açar.</summary>
-        Task EnsureCollectionAsync(string collection, int dimension, CancellationToken cancellationToken = default);
+        /// <summary>
+        /// Koleksiyon yoksa açar. True dönerse koleksiyon şimdi açılmıştır, içi boştur: daha önce yazılmış sayılan vektörler
+        /// (örn. Qdrant başka sunucuya taşındıysa) yeniden yazılmalıdır.
+        /// </summary>
+        Task<bool> EnsureCollectionAsync(string collection, int dimension, CancellationToken cancellationToken = default);
 
         /// <summary>Vektörleri yazar; aynı kimlikli vektör varsa yenisiyle değişir.</summary>
         Task UpsertAsync(string collection, IReadOnlyList<ImageVectorPoint> points, CancellationToken cancellationToken = default);

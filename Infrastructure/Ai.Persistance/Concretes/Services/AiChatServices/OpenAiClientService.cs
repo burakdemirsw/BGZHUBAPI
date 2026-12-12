@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -37,6 +38,7 @@ public class OpenAiClientService : IOpenAiClientService
 
     private const string DefaultApiUrl = "https://api.openai.com/v1/responses";
     private const string DefaultModel = "gpt-4.1-mini";
+    private const string EncryptedReasoningInclude = "reasoning.encrypted_content";
 
     private static readonly JsonSerializerOptions SnakeCaseWriteOptions = new()
     {
@@ -180,7 +182,8 @@ public class OpenAiClientService : IOpenAiClientService
                 Tools = tools,
                 Temperature = modelInfo?.Temperature,
                 TopP = modelInfo?.TopP,
-                Reasoning = modelInfo?.ReasoningEffort is { } effort ? new OpenAiReasoning { Effort = effort } : null
+                Reasoning = modelInfo?.ReasoningEffort is { } effort ? new OpenAiReasoning { Effort = effort } : null,
+                Include = modelInfo?.ReasoningEffort is null ? null : [EncryptedReasoningInclude]
             };
 
             var json = JsonSerializer.Serialize(requestBody, SnakeCaseWriteOptions);
@@ -189,6 +192,18 @@ public class OpenAiClientService : IOpenAiClientService
                 selectedModel, input.Count, tools is { Count: > 0 });
 
             var http = await SendWithFailureLogAsync(attemptLogContext, apiUrl, json, settings.ApiKey, _processingOptions.LlmTimeoutSeconds, selectedModel, cancellationToken);
+
+            // Düşünme kayıtları onları üreten modele özeldir (yedek modele geçildiyse reddedilir); sohbet düşmesin, onlarsız denenir.
+            if (http.StatusCode == HttpStatusCode.BadRequest && input.Exists(IsReasoningItem))
+            {
+                await LogRequestAsync(attemptLogContext, json, http.Body, (int)http.StatusCode,
+                    isSuccess: false, errorMessage: "OpenAI düşünme kayıtlarını kabul etmedi; onlarsız yeniden denendi.",
+                    model: selectedModel, durationMs: http.DurationMs, apiUrl: apiUrl);
+
+                requestBody.Input = WithoutReasoning(input);
+                json = JsonSerializer.Serialize(requestBody, SnakeCaseWriteOptions);
+                http = await SendWithFailureLogAsync(attemptLogContext, apiUrl, json, settings.ApiKey, _processingOptions.LlmTimeoutSeconds, selectedModel, cancellationToken);
+            }
 
             if (!http.IsSuccess)
             {
@@ -223,17 +238,7 @@ public class OpenAiClientService : IOpenAiClientService
             }
 
             // Tool call'ları output[type=function_call] itemlarından al
-            List<OpenAiToolCall>? toolCalls = null;
-            var functionCallItems = openAiResponse?.Output?.Where(o => o.Type == "function_call").ToList();
-            if (functionCallItems is { Count: > 0 })
-            {
-                toolCalls = functionCallItems.Select(fc => new OpenAiToolCall
-                {
-                    Id = fc.CallId,  // call_id, function_call_output ile eşleşmek için kullanılır
-                    Type = "function_call",
-                    Function = new OpenAiFunctionCall { Name = fc.Name, Arguments = fc.Arguments }
-                }).ToList();
-            }
+            var toolCalls = ReadToolCalls(openAiResponse?.Output);
 
             // Yanıt metnini al — function_call varsa message'ı yoksay
             string? assistantMessage = null;
@@ -270,6 +275,71 @@ public class OpenAiClientService : IOpenAiClientService
 
         return Failure("OpenAI model adayı bulunamadı.");
     }
+
+    /// <summary>
+    /// Yanıttaki tool çağrılarını sırasıyla okur; her çağrı kendisinden önceki düşünme kayıtlarını taşır. Çağrı yoksa null.
+    /// </summary>
+    private static List<OpenAiToolCall>? ReadToolCalls(List<OpenAiOutputItem>? output)
+    {
+        if (output is null)
+            return null;
+
+        var hasReasoning = output.Exists(item => item.Type == OpenAiInputItem.ReasoningType);
+        var toolCalls = new List<OpenAiToolCall>();
+        var pendingReasoning = new List<OpenAiInputItem>();
+
+        foreach (var item in output)
+        {
+            switch (item.Type)
+            {
+                case OpenAiInputItem.ReasoningType:
+                    pendingReasoning.Add(new OpenAiInputItem
+                    {
+                        Type = OpenAiInputItem.ReasoningType,
+                        Id = item.Id,
+                        Summary = item.Summary is { ValueKind: JsonValueKind.Array } summary ? summary : Array.Empty<object>(),
+                        EncryptedContent = item.EncryptedContent
+                    });
+                    break;
+
+                case nameof(AiMessageSource.function_call):
+                    toolCalls.Add(new OpenAiToolCall
+                    {
+                        Id = item.CallId,  // call_id, function_call_output ile eşleşmek için kullanılır
+                        Type = item.Type,
+                        Function = new OpenAiFunctionCall { Name = item.Name, Arguments = item.Arguments },
+                        ItemId = hasReasoning ? item.Id : null,
+                        Reasoning = pendingReasoning.Count > 0 ? pendingReasoning : null
+                    });
+                    pendingReasoning = [];
+                    break;
+            }
+        }
+
+        return toolCalls.Count > 0 ? toolCalls : null;
+    }
+
+    private static bool IsReasoningItem(OpenAiInputItem item) => item.Type == OpenAiInputItem.ReasoningType;
+
+    /// <summary>
+    /// Input'un düşünme kayıtları ve onlara bağlı kayıt kimlikleri çıkarılmış kopyası; verilen liste değişmez.
+    /// </summary>
+    private static List<OpenAiInputItem> WithoutReasoning(List<OpenAiInputItem> input)
+        => input
+            .Where(item => !IsReasoningItem(item))
+            .Select(item => item.Id is null
+                ? item
+                : new OpenAiInputItem
+                {
+                    Role = item.Role,
+                    Content = item.Content,
+                    Type = item.Type,
+                    CallId = item.CallId,
+                    Name = item.Name,
+                    Arguments = item.Arguments,
+                    Output = item.Output
+                })
+            .ToList();
 
     private async Task<OpenAiCallResult> SendOllamaChatCompletionAsync(
         string? instructions,
@@ -1035,6 +1105,7 @@ public class OpenAiClientService : IOpenAiClientService
         public decimal? Temperature { get; set; }
         public decimal? TopP { get; set; }
         public OpenAiReasoning? Reasoning { get; set; }
+        public List<string>? Include { get; set; }
     }
 
     /// <summary>Responses API "reasoning" alanı; yalnız düşünme modellerinde (model ayarı reasoning_effort doluysa) gönderilir.</summary>
@@ -1053,13 +1124,15 @@ public class OpenAiClientService : IOpenAiClientService
 
     private class OpenAiOutputItem
     {
-        public string? Type { get; set; }   // "message" | "function_call"
+        public string? Type { get; set; }   // "message" | "function_call" | "reasoning"
         public string? Id { get; set; }
         public string? CallId { get; set; }
         public string? Name { get; set; }
         public string? Arguments { get; set; }
         public string? Role { get; set; }
         public List<OpenAiOutputContent>? Content { get; set; }
+        public JsonElement? Summary { get; set; }
+        public string? EncryptedContent { get; set; }
     }
 
     private class OpenAiOutputContent

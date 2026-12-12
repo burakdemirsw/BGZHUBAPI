@@ -4,10 +4,17 @@ namespace Ai.Application.Services;
 
 /// <summary>
 /// OpenAI Responses API input item.
-/// Regular mesaj (role + content), function_call ve function_call_output için kullanılır.
+/// Regular mesaj (role + content), function_call, function_call_output ve reasoning için kullanılır.
 /// </summary>
 public class OpenAiInputItem
 {
+    /// <summary>Modelin düşünme kaydı; tool döngüsünde sonraki çağrıya aynen geri verilir.</summary>
+    public const string ReasoningType = "reasoning";
+
+    /// <summary>Sağlayıcının verdiği kayıt kimliği; yalnız düşünme kaydıyla birlikte geri verilen kayıtlarda dolu.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Id { get; set; }
+
     /// <summary>Mesaj rolü: "user", "assistant", "system", "developer"</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Role { get; set; }
@@ -16,7 +23,7 @@ public class OpenAiInputItem
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public object? Content { get; set; }
 
-    /// <summary>Item tipi: "function_call" veya "function_call_output"</summary>
+    /// <summary>Item tipi: "function_call", "function_call_output" veya "reasoning"</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Type { get; set; }
 
@@ -35,4 +42,12 @@ public class OpenAiInputItem
     /// <summary>Fonksiyon çıktısı JSON string (function_call_output için)</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Output { get; set; }
+
+    /// <summary>Düşünme özeti (reasoning için; sağlayıcıdan geldiği gibi, yoksa boş dizi)</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Summary { get; set; }
+
+    /// <summary>Düşünmenin şifreli hâli (reasoning için); içeriği okunmaz, yalnız geri verilir</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? EncryptedContent { get; set; }
 }

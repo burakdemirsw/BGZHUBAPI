@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Extension.Application.DTOs.Nebim;
+using Extension.Application.Services.Nebim;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
@@ -11,13 +12,19 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// </summary>
 internal static class AiToolResultPreviewBuilder
 {
-    private const int MaxPreviewRows = 10;
     private const int MaxPreviewProperties = 20;
     private const int MaxNestedArrayItems = 5;
     private const int MaxPreviewDepth = 4;
-    private const int MaxPreviewStringLength = 300;
+
+    private static readonly PreviewLimits DefaultLimits = new(MaxRows: 10, MaxStringLength: 300);
+
+    // Özel sorguda model sonucun tamamına bakar: 24 saatin, 31 günün ya da tablo kolonlarının ilk 10'u yanlış sonuca götürür.
+    private static readonly PreviewLimits CustomQueryLimits = new(MaxRows: 100, MaxStringLength: 2000);
 
     private const string ExcelDownloadHint = "Cevabının altında Excel indir düğmesi çıkar; dosyada listenin tamamı bulunur.";
+
+    /// <summary>Önizlemenin satır ve metin sınırı.</summary>
+    private sealed record PreviewLimits(int MaxRows, int MaxStringLength);
 
     /// <summary>
     /// Modele gönderilen tool sonucu zarfı. Alan adları model yönergeleriyle (rowCount, previewRowCount...) eşleşir.
@@ -44,11 +51,13 @@ internal static class AiToolResultPreviewBuilder
         if (string.IsNullOrWhiteSpace(execution.ResponseJson))
             return JsonSerializer.Serialize(new ToolResultEnvelope(true, execution.ToolName, execution.RowCount, "none", null, null, false));
 
+        var limits = NebimCustomQueryTools.IsCustomQueryTool(execution.ToolName) ? CustomQueryLimits : DefaultLimits;
+
         try
         {
             using var document = JsonDocument.Parse(execution.ResponseJson);
             var isTruncated = false;
-            var preview = BuildPreviewValue(document.RootElement, depth: 0, ref isTruncated);
+            var preview = BuildPreviewValue(document.RootElement, depth: 0, limits, ref isTruncated);
             var previewItemCount = preview is List<object?> list ? list.Count : (int?)null;
 
             // Yalnız sayı sorulduysa ve toplam biliniyorsa sayfanın adedi verilmez; model onu toplam sanmasın.
@@ -72,9 +81,9 @@ internal static class AiToolResultPreviewBuilder
         }
         catch (JsonException)
         {
-            var isTextTruncated = execution.ResponseJson.Length > MaxPreviewStringLength;
+            var isTextTruncated = execution.ResponseJson.Length > limits.MaxStringLength;
             var fallbackText = isTextTruncated
-                ? execution.ResponseJson[..MaxPreviewStringLength] + "..."
+                ? execution.ResponseJson[..limits.MaxStringLength] + "..."
                 : execution.ResponseJson;
 
             return JsonSerializer.Serialize(new ToolResultEnvelope(
@@ -103,7 +112,7 @@ internal static class AiToolResultPreviewBuilder
         };
     }
 
-    private static object? BuildPreviewValue(JsonElement element, int depth, ref bool isTruncated)
+    private static object? BuildPreviewValue(JsonElement element, int depth, PreviewLimits limits, ref bool isTruncated)
     {
         if (depth >= MaxPreviewDepth)
         {
@@ -112,7 +121,7 @@ internal static class AiToolResultPreviewBuilder
             {
                 JsonValueKind.Array => $"Array({element.GetArrayLength()} items)",
                 JsonValueKind.Object => "Object(truncated)",
-                _ => ReadScalarPreview(element, ref isTruncated)
+                _ => ReadScalarPreview(element, limits, ref isTruncated)
             };
         }
 
@@ -129,7 +138,7 @@ internal static class AiToolResultPreviewBuilder
                         break;
                     }
 
-                    dictionary[property.Name] = BuildPreviewValue(property.Value, depth + 1, ref isTruncated);
+                    dictionary[property.Name] = BuildPreviewValue(property.Value, depth + 1, limits, ref isTruncated);
                 }
 
                 return dictionary;
@@ -138,7 +147,7 @@ internal static class AiToolResultPreviewBuilder
             case JsonValueKind.Array:
             {
                 var list = new List<object?>();
-                var itemLimit = depth == 0 ? MaxPreviewRows : MaxNestedArrayItems;
+                var itemLimit = depth == 0 ? limits.MaxRows : MaxNestedArrayItems;
                 foreach (var item in element.EnumerateArray())
                 {
                     if (list.Count >= itemLimit)
@@ -147,22 +156,22 @@ internal static class AiToolResultPreviewBuilder
                         break;
                     }
 
-                    list.Add(BuildPreviewValue(item, depth + 1, ref isTruncated));
+                    list.Add(BuildPreviewValue(item, depth + 1, limits, ref isTruncated));
                 }
 
                 return list;
             }
 
             default:
-                return ReadScalarPreview(element, ref isTruncated);
+                return ReadScalarPreview(element, limits, ref isTruncated);
         }
     }
 
-    private static object? ReadScalarPreview(JsonElement element, ref bool isTruncated)
+    private static object? ReadScalarPreview(JsonElement element, PreviewLimits limits, ref bool isTruncated)
     {
         return element.ValueKind switch
         {
-            JsonValueKind.String => TruncateString(element.GetString(), ref isTruncated),
+            JsonValueKind.String => TruncateString(element.GetString(), limits.MaxStringLength, ref isTruncated),
             JsonValueKind.Number when element.TryGetInt64(out var intValue) => intValue,
             JsonValueKind.Number when element.TryGetDecimal(out var decimalValue) => decimalValue,
             JsonValueKind.Number when element.TryGetDouble(out var doubleValue) => doubleValue,
@@ -173,12 +182,12 @@ internal static class AiToolResultPreviewBuilder
         };
     }
 
-    private static string? TruncateString(string? value, ref bool isTruncated)
+    private static string? TruncateString(string? value, int maxLength, ref bool isTruncated)
     {
-        if (string.IsNullOrEmpty(value) || value.Length <= MaxPreviewStringLength)
+        if (string.IsNullOrEmpty(value) || value.Length <= maxLength)
             return value;
 
         isTruncated = true;
-        return value[..MaxPreviewStringLength] + "...";
+        return value[..maxLength] + "...";
     }
 }

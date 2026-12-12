@@ -19,8 +19,11 @@ public interface IStorefrontCatalogImageRepository
     /// </summary>
     Task SyncAsync(Guid companyId, Guid companyExtensionId, IReadOnlyList<StorefrontProductImages> products, CancellationToken cancellationToken = default);
 
-    /// <summary>Taranacak görseli ya da silinecek vektörü olan eklentiler.</summary>
-    Task<List<Guid>> GetExtensionsWithWorkAsync(string modelVersion, CancellationToken cancellationToken = default);
+    /// <summary>Sırada ya da taranmış görseli olan eklentiler.</summary>
+    Task<List<Guid>> GetExtensionsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Eklentinin taranmış görsellerini yeniden sıraya alır (vektörleri kaybolduysa); görsel sayısını döner.</summary>
+    Task<int> ResetIndexedAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
 
     /// <summary>Sıradaki görseller: yalnız satıştaki ürünler; stoktaki ürün ve ana görsel önce.</summary>
     Task<List<StorefrontCatalogImage>> GetPendingAsync(Guid companyExtensionId, string modelVersion, int limit, CancellationToken cancellationToken = default);

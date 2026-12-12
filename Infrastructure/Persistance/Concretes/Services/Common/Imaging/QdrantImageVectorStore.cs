@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -30,28 +29,22 @@ namespace Persistance.Concretes.Services
             string.IsNullOrWhiteSpace(options.Value.ApiKey) ? null : options.Value.ApiKey,
             TimeSpan.FromSeconds(Math.Max(options.Value.TimeoutSeconds, 1))));
 
-        private readonly ConcurrentDictionary<string, bool> _ensuredCollections = new(StringComparer.Ordinal);
-
         /// <inheritdoc />
         public bool IsConfigured => !string.IsNullOrWhiteSpace(_options.Host);
 
         /// <inheritdoc />
-        public async Task EnsureCollectionAsync(string collection, int dimension, CancellationToken cancellationToken = default)
+        public async Task<bool> EnsureCollectionAsync(string collection, int dimension, CancellationToken cancellationToken = default)
         {
-            if (_ensuredCollections.ContainsKey(collection))
-                return;
+            if (await _client.Value.CollectionExistsAsync(collection, cancellationToken))
+                return false;
 
-            if (!await _client.Value.CollectionExistsAsync(collection, cancellationToken))
-            {
-                await _client.Value.CreateCollectionAsync(
-                    collection,
-                    new VectorParams { Size = (ulong)dimension, Distance = Distance.Cosine },
-                    cancellationToken: cancellationToken);
-                // Arama sonucu kayıt bazında gruplanır; gruplama alanı indekslenir.
-                await _client.Value.CreatePayloadIndexAsync(collection, ItemIdField, PayloadSchemaType.Keyword, cancellationToken: cancellationToken);
-            }
-
-            _ensuredCollections.TryAdd(collection, true);
+            await _client.Value.CreateCollectionAsync(
+                collection,
+                new VectorParams { Size = (ulong)dimension, Distance = Distance.Cosine },
+                cancellationToken: cancellationToken);
+            // Arama sonucu kayıt bazında gruplanır; gruplama alanı indekslenir.
+            await _client.Value.CreatePayloadIndexAsync(collection, ItemIdField, PayloadSchemaType.Keyword, cancellationToken: cancellationToken);
+            return true;
         }
 
         /// <inheritdoc />

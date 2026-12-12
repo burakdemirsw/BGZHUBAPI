@@ -1,0 +1,5 @@
+Sürüm 1.0.0.34 - 12.12.2026 23:36
+
+AI Sohbet
+- Nebim'de hazır raporu olmayan sorular da cevaplanıyor (örn. "En çok hangi saatte sipariş geldi?", "Bu ay en çok iade edilen
+  beden hangisi?"). Yapay zekâ gereken hesabı kendisi hazırlıyor, sonucu denetliyor ve benzer sorularda yeniden kullanıyor.

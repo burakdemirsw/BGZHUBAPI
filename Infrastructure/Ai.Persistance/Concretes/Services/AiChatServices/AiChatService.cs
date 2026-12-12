@@ -35,7 +35,8 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 public class AiChatService : IAiChatService
 {
     private const int MaxChatHistory = 20;
-    private const int MaxToolExecutionRounds = 10;
+    // AI özel sorgu yazarken tabloyu inceler, sorguyu kaydeder, hatayı düzeltir ve çalıştırır; bir soru birkaç araç turu sürebilir.
+    private const int MaxToolExecutionRounds = 20;
     internal const string NebimExtensionCode = "nebim";
 
     private static readonly NebimToolSelectionResponse EmptyToolSelection = new([], [], [], false, false);
@@ -330,8 +331,13 @@ public class AiChatService : IAiChatService
                     request.ConversationId, nameof(AiMessageSource.function_call),
                     toolName: toolName, toolArgs: toolArguments, responseId: outcome.ResponseId));
 
+                // Düşünme kaydı geri verilmezse model her turda soruyu baştan çözmeye çalışır.
+                if (toolCall.Reasoning is { Count: > 0 } reasoning)
+                    input.AddRange(reasoning);
+
                 input.Add(new OpenAiInputItem
                 {
+                    Id = toolCall.ItemId,
                     Type = nameof(AiMessageSource.function_call),
                     CallId = toolCall.Id,
                     Name = toolName,
@@ -413,10 +419,12 @@ public class AiChatService : IAiChatService
         }
 
         var erpResult = await _nebimToolRouter.ExecuteToolAsync(request.CompanyId, functionName, resolvedArguments, cancellationToken);
+        var isPreparation = NebimCustomQueryTools.IsPreparation(functionName);
         return erpResult with
         {
             ArgumentsJson = resolvedArguments,
-            IsExportable = ExtensionToolTypes.FromDescription(offeredTool.Description) == ExtensionToolTypes.Read
+            IsShownOnScreen = !isPreparation,
+            IsExportable = !isPreparation && ExtensionToolTypes.FromDescription(offeredTool.Description) == ExtensionToolTypes.Read
         };
     }
 

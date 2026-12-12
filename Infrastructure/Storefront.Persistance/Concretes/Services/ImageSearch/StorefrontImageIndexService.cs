@@ -70,10 +70,16 @@ public class StorefrontImageIndexService(
         var remaining = Math.Max(settings.MaxImagesPerRun, 1);
         var indexed = 0;
 
-        foreach (var extensionId in await imageRepository.GetExtensionsWithWorkAsync(embeddingService.ModelVersion, cancellationToken))
+        foreach (var extensionId in await imageRepository.GetExtensionsAsync(cancellationToken))
         {
             var collection = StorefrontImageRules.CollectionName(extensionId, embeddingService.ModelVersion);
-            await vectorStore.EnsureCollectionAsync(collection, embeddingService.EmbeddingDimension, cancellationToken);
+            if (await vectorStore.EnsureCollectionAsync(collection, embeddingService.EmbeddingDimension, cancellationToken))
+            {
+                // Vektörler Qdrant'ta, durumları veritabanındadır: Qdrant taşındıysa ya da verisi silindiyse hepsi yeniden taranır.
+                var resetCount = await imageRepository.ResetIndexedAsync(extensionId, cancellationToken);
+                if (resetCount > 0)
+                    logger.LogWarning("Qdrant koleksiyonu boş bulundu, {Count} görsel yeniden sıraya alındı. Extension={ExtensionId}", resetCount, extensionId);
+            }
             await RemoveObsoleteAsync(extensionId, collection, cancellationToken);
 
             while (remaining > 0)
