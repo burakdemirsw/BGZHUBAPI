@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Ai.Domain.Entities;
-using Application.Helpers;
 
 namespace Ai.Persistance.Concretes.Services.Reports;
 
@@ -15,7 +14,7 @@ internal static class AiSavedReportMatcher
     /// </summary>
     internal static List<AiReport> SelectNamed(IEnumerable<AiReport> reports, Guid userId)
         => [.. reports
-            .GroupBy(report => Normalize(report.Name))
+            .GroupBy(report => AiReportText.NormalizeWords(report.Name))
             .Select(group => group
                 .OrderByDescending(report => report.CreatedUserId == userId)
                 .ThenByDescending(report => report.UpdatedDate)
@@ -27,26 +26,16 @@ internal static class AiSavedReportMatcher
     /// </summary>
     internal static List<AiReport> Find(IReadOnlyList<AiReport> namedReports, string name)
     {
-        var searched = Normalize(name);
+        var searched = AiReportText.NormalizeWords(name);
         if (searched.Length == 0)
             return [];
 
-        var named = namedReports.Select(report => (Name: Normalize(report.Name), Report: report)).ToList();
+        var named = namedReports.Select(report => (Name: AiReportText.NormalizeWords(report.Name), Report: report)).ToList();
         var exact = named.Where(item => item.Name == searched).ToList();
         var matches = exact.Count > 0
             ? exact
-            : named.Where(item => ContainsWords(item.Name, searched) || ContainsWords(searched, item.Name)).ToList();
+            : named.Where(item => AiReportText.ContainsWords(item.Name, searched) || AiReportText.ContainsWords(searched, item.Name)).ToList();
 
         return matches.ConvertAll(item => item.Report);
-    }
-
-    private static bool ContainsWords(string text, string words)
-        => words.Length > 0 && $" {text} ".Contains($" {words} ", StringComparison.Ordinal);
-
-    private static string Normalize(string text)
-    {
-        var folded = TurkishTextHelper.Normalize(text);
-        return string.Join(' ', string.Concat(folded.Select(character => char.IsLetterOrDigit(character) ? character : ' '))
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 }

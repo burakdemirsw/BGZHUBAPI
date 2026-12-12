@@ -6,7 +6,7 @@ public record SubscriptionPaymentResponse(
     Guid Id,
     Guid CompanyId,
     string? CompanyName,
-    Guid SubscriptionId,
+    Guid? SubscriptionId,
     decimal Amount,
     string Currency,
     string? PaymentMethod,
@@ -14,7 +14,11 @@ public record SubscriptionPaymentResponse(
     bool IsSuccess,
     string? ErrorMessage,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    string Status,
+    string? Description,
+    decimal? NetAmount,
+    decimal? VatRate);
 
 public record CreateSubscriptionPaymentRequest(
     Guid CompanyId,

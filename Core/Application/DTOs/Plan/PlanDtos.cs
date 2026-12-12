@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Application.DTOs.Plan;
 
@@ -16,8 +17,13 @@ public record PlanResponse(
     int SortOrder,
     bool IsActive,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    List<string> AppCodes,
+    bool IsTrial,
+    int TrialDays,
+    bool IsCustomPrice);
 
+/// <summary>Limitlerde 0 = sınırsız. AppCodes pakete dahil uygulamaların kodlarıdır.</summary>
 public record CreatePlanRequest(
     string Name,
     string Description,
@@ -28,8 +34,13 @@ public record CreatePlanRequest(
     int MaxConnectedWebsites,
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,
-    int SortOrder);
+    int SortOrder,
+    List<string>? AppCodes = null,
+    bool IsTrial = false,
+    int TrialDays = 0,
+    bool IsCustomPrice = false);
 
+/// <summary>Limitlerde 0 = sınırsız. AppCodes boş (null) gelirse paketin uygulamaları değişmez.</summary>
 public record UpdatePlanRequest(
     string Name,
     string Description,
@@ -41,4 +52,8 @@ public record UpdatePlanRequest(
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,
     int SortOrder,
-    bool IsActive);
+    bool IsActive,
+    List<string>? AppCodes = null,
+    bool IsTrial = false,
+    int TrialDays = 0,
+    bool IsCustomPrice = false);

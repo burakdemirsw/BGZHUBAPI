@@ -23,7 +23,10 @@ public record StorefrontWidgetResponse(
     DateTime CreatedDate,
     DateTime UpdatedDate,
     bool IsPhoneRequiredBeforeChat,
-    string? LauncherText);
+    string? LauncherText,
+    StorefrontWorkingHoursSettings WorkingHours,
+    decimal? MaxAiCostPerChat,
+    string VisibilityMode);
 
 /// <summary>Widget'ın bağlanabileceği e-ticaret eklentisi.</summary>
 public record StorefrontSourceOptionResponse(
@@ -46,6 +49,10 @@ public record StorefrontWidgetPageResponse(
 /// AllowedDomains: "www.ornek.com", "https://ornek.com/" gibi yazımlar alan adına çevrilir.
 /// IsPhoneRequiredBeforeChat verilmezse kayıtlı değer korunur (yeni widget'ta açık). LauncherText: sohbet düğmesinin
 /// yanında çıkan balonun yazısı (en fazla 80 karakter; boşsa balon çıkmaz).
+/// WorkingHours (müşteri temsilcisi mesai saatleri) verilmezse kayıtlı değer korunur.
+/// MaxAiCostPerChat: bir sohbette yapay zekâya harcanabilecek en fazla tutar (TL); boşsa sınır yoktur.
+/// VisibilityMode: sohbet sitede her zaman (always), yalnız mesai saatlerinde (within) ya da yalnız mesai dışında (outside)
+/// görünür; saatler WorkingHours günleridir. Verilmezse kayıtlı değer korunur.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -59,4 +66,7 @@ public record SaveStorefrontWidgetRequest(
     int? ShippingCompanyExternalId,
     bool IsActive,
     bool? IsPhoneRequiredBeforeChat = null,
-    string? LauncherText = null);
+    string? LauncherText = null,
+    StorefrontWorkingHoursSettings? WorkingHours = null,
+    decimal? MaxAiCostPerChat = null,
+    string? VisibilityMode = null);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,7 @@ namespace Api.Controllers.Storefront;
 /// Şirket istekte gelmez, oturumdaki kullanıcıdan okunur; widget kurulmadıysa STOREFRONT_002 döner.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
 [Route("api/[controller]")]
 public class StorefrontPaymentMethodsController(IStorefrontPaymentSettingsService paymentSettingsService) : ControllerBase

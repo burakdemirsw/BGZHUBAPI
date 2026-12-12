@@ -21,13 +21,19 @@ public interface IAiReportService
 
     Task<AiReportResponse> SaveAsync(Guid userId, SaveAiReportRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sohbette hazırlanan raporu kullanıcının kendi raporu olarak kaydeder. Tarif istemciden alınmaz; sohbetin araçları
+    /// sunucuda kurdukları tarifi verir.
+    /// </summary>
+    Task<AiReportResponse> SaveFromChatAsync(Guid userId, Guid conversationId, string name, AiReportDefinition definition, CancellationToken cancellationToken = default);
+
     Task<List<AiReportResponse>> GetReportsAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task<AiReportResponse> GetReportAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default);
 
     Task<AiReportResponse> UpdateAsync(Guid userId, Guid reportId, UpdateAiReportRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Raporu zamanlamasıyla birlikte siler.</summary>
+    /// <summary>Raporu zamanlamalarıyla birlikte siler.</summary>
     Task DeleteAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default);
 
     /// <summary>Kaynak listeleri okuyup raporu hesaplar.</summary>

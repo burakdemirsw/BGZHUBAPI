@@ -19,7 +19,9 @@ public record SubscriptionResponse(
     int UsedMessageCount,
     int RemainMessageCount,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    string BillingPeriod,
+    int ExtraAnswerCount);
 
 public record CreateSubscriptionRequest(
     Guid CompanyId,

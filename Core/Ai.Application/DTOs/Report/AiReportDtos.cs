@@ -25,6 +25,7 @@ public sealed record UpdateAiReportRequest(string Name, string? Description, str
 /// <summary>Liste ve detay satırı.</summary>
 /// <param name="IsOwner">Raporu yazan kullanıcı; yalnız o değiştirir, siler ve zamanlar.</param>
 /// <param name="PeriodLabel">Dönemin adı; sabit tarihliyse aralık, tarihsizse null.</param>
+/// <param name="Schedules">Mail zamanlamaları, sıradaki önce; yalnız raporu yazan görür.</param>
 public sealed record AiReportResponse(
     Guid Id,
     string Name,
@@ -39,7 +40,7 @@ public sealed record AiReportResponse(
     DateTime? LastRunDate,
     int? LastRowCount,
     DateTime CreatedDate,
-    AiReportScheduleResponse? Schedule);
+    List<AiReportScheduleResponse> Schedules);
 
 /// <param name="Period">Kayıtlı dönemin yerine geçer; boşsa raporun kendi dönemi.</param>
 /// <param name="Refresh">Az önce hesaplanan sonuç yerine kaynaklar yeniden okunur.</param>
@@ -90,6 +91,8 @@ public sealed record AiReportDeliveryResponse(
 /// <param name="Frequency"><see cref="AiReportFrequencies"/> değeri.</param>
 /// <param name="DayOfWeek">1 pazartesi … 7 pazar.</param>
 /// <param name="SendTime">Türkiye saati, HH:mm.</param>
+/// <param name="RunDate">Tek seferlik gönderimin günü.</param>
+/// <param name="ScheduleId">Değiştirilecek zamanlama; boşsa yenisi eklenir.</param>
 public sealed record SaveAiReportScheduleRequest(
     string Frequency,
     int? DayOfWeek,
@@ -99,10 +102,14 @@ public sealed record SaveAiReportScheduleRequest(
     string? Note,
     bool SkipIfEmpty,
     bool IsActive,
-    bool AllowExternal);
+    bool AllowExternal,
+    DateOnly? RunDate = null,
+    Guid? ScheduleId = null);
 
 public sealed record AiReportScheduleResponse(
+    Guid Id,
     string Frequency,
+    DateOnly? RunDate,
     int? DayOfWeek,
     int? DayOfMonth,
     string SendTime,
@@ -114,6 +121,9 @@ public sealed record AiReportScheduleResponse(
 
 public static class AiReportFrequencies
 {
+    /// <summary>Seçilen gün bir kez; gönderilince zamanlama silinir.</summary>
+    public const string Once = "once";
+
     public const string Daily = "daily";
     public const string Weekly = "weekly";
     public const string Monthly = "monthly";

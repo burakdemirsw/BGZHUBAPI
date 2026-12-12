@@ -13,8 +13,12 @@ internal static class AiReportScheduleCalculator
     private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
 
     /// <summary><paramref name="utcNow"/> anından sonraki ilk gönderim (UTC).</summary>
+    /// <remarks>Tek seferlik gönderimde seçilen andır; geçmişte kalabilir.</remarks>
     internal static DateTime Next(AiReportSchedule schedule, DateTime utcNow)
     {
+        if (schedule is { Frequency: AiReportFrequencies.Once, RunDate: { } runDate })
+            return ToUtc(At(runDate, schedule.SendMinute));
+
         var now = utcNow + TurkeyOffset;
         var today = DateOnly.FromDateTime(now);
         var first = FirstDay(schedule, today);
@@ -23,8 +27,10 @@ internal static class AiReportScheduleCalculator
         if (sendAt <= now)
             sendAt = At(FollowingDay(schedule, first), schedule.SendMinute);
 
-        return DateTime.SpecifyKind(sendAt - TurkeyOffset, DateTimeKind.Utc);
+        return ToUtc(sendAt);
     }
+
+    private static DateTime ToUtc(DateTime turkeyTime) => DateTime.SpecifyKind(turkeyTime - TurkeyOffset, DateTimeKind.Utc);
 
     /// <summary>Bugün ya da sonrasındaki ilk gönderim günü; aylıkta bu ayın günüdür, geçmişte kalabilir.</summary>
     private static DateOnly FirstDay(AiReportSchedule schedule, DateOnly today) => schedule.Frequency switch

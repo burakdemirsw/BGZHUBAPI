@@ -2,8 +2,9 @@
     Kenar menü: "Nebim" kendi başlığı olur ve Nebim ekranları onun altında toplanır.
       - "AI Asistan" altındaki Nebim grubu başlığa çevrilir; alt menüleri (Nebim Sorguları, gizli duran Nebim Şema ve
         sonradan eklenenler) kayıt ve rolleriyle birlikte gelir.
-      - Özel Sorgular (/ai-chat/custom-queries) ve varsa Özel Raporlar (/ai-chat/saved-reports) AI Sohbet başlığından
-        buraya taşınır. Özel Raporlar'ın kaydını AddAiReportsMenu.sql ekler; o da doğrudan bu başlığın altına yazar.
+      - Özel Sorgular (/ai-chat/custom-queries) AI Sohbet başlığından buraya taşınır. Özel Raporlar
+        (/ai-chat/saved-reports) taşınmaz: raporlar pazaryeri ve sitelerden de hazırlanır, AI Sohbet'te durur
+        (AddAiReportsMenu.sql).
     Adresler ve sayfaların rolleri değişmez. Başlık, altında görünür menüsü olan rollere atanır.
     Başlık sırası: uygulamaların altında, Eklentiler'in (25) üstünde; diğer başlıkların sırasına dokunulmaz.
 
@@ -34,16 +35,15 @@ WHERE Id = @nebimId AND (ParentId IS NOT NULL OR IsTitle = 0);
 
 -- AI Sohbet'ten taşınan ekranlar ve sıra (yalnız taşınırken)
 IF EXISTS (SELECT 1 FROM dbo.Menus
-           WHERE Url IN (N'/ai-chat/saved-reports', N'/ai-chat/custom-queries')
+           WHERE Url = N'/ai-chat/custom-queries'
              AND (ParentId IS NULL OR ParentId <> @nebimId))
 BEGIN
     UPDATE m
     SET ParentId = @nebimId, OrderIndex = d.OrderIndex, UpdatedDate = @now
     FROM dbo.Menus m
-    JOIN (VALUES (N'/ai-chat/saved-reports',  1),
-                 (N'/ai-chat/custom-queries', 2),
-                 (N'/admin/nebim-queries',    3),
-                 (N'/admin/nebim-schema',     4)) d (Url, OrderIndex) ON d.Url = m.Url;
+    JOIN (VALUES (N'/ai-chat/custom-queries', 1),
+                 (N'/admin/nebim-queries',    2),
+                 (N'/admin/nebim-schema',     3)) d (Url, OrderIndex) ON d.Url = m.Url;
 END
 
 -- Üçüncü düzeydeki nokta simgesi yerine başlık altındaki diğer menüler gibi kendi simgesi

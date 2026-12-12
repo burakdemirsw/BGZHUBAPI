@@ -3,8 +3,9 @@
 
     dbo.AiReports            kaydedilen rapor. Sonuç değil tarif saklanır (DefinitionJson); rapor her açıldığında kaynak
                              listeler yeniden okunur. Yalnız yazan görür, IsShared ise şirketi de görür.
-    dbo.AiReportSchedules    raporun zamanlanmış maili; rapor başına tek satır, rapor silinince silinir. NextRunDate
-                             UTC'dir, SendMinute Türkiye saatidir.
+    dbo.AiReportSchedules    raporun zamanlanmış mailleri; bir raporun birden çok zamanlaması olabilir, rapor silinince
+                             silinir. NextRunDate UTC'dir, SendMinute ve RunDate (tek seferlik gönderimin günü) Türkiye
+                             saatidir. Tek seferlik zamanlama gönderilince silinir.
     dbo.AiReportDeliveries   gönderim kaydı (alıcılar, sonuç). Rapora FK yoktur: rapor silinse de kalır, şirketin günlük
                              mail sınırı buradan sayılır.
 
@@ -49,6 +50,7 @@ BEGIN TRY
             Id             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_AiReportSchedules PRIMARY KEY DEFAULT NEWID(),
             ReportId       UNIQUEIDENTIFIER NOT NULL,
             Frequency      NVARCHAR(20)     NOT NULL,
+            RunDate        DATE             NULL,
             DayOfWeek      INT              NULL,
             DayOfMonth     INT              NULL,
             SendMinute     INT              NOT NULL,
@@ -60,11 +62,20 @@ BEGIN TRY
             FailedAttempts INT              NOT NULL CONSTRAINT DF_AiReportSchedules_FailedAttempts DEFAULT 0,
             CreatedDate    DATETIME2        NOT NULL CONSTRAINT DF_AiReportSchedules_CreatedDate DEFAULT SYSUTCDATETIME(),
             UpdatedDate    DATETIME2        NOT NULL CONSTRAINT DF_AiReportSchedules_UpdatedDate DEFAULT SYSUTCDATETIME(),
-            CONSTRAINT UQ_AiReportSchedules_Report UNIQUE (ReportId),
             CONSTRAINT FK_AiReportSchedules_AiReports FOREIGN KEY (ReportId) REFERENCES dbo.AiReports (Id) ON DELETE CASCADE
         );
         CREATE INDEX IX_AiReportSchedules_Due ON dbo.AiReportSchedules (IsActive, NextRunDate);
     END;
+
+    -- Tablonun ilk hâli rapor başına tek zamanlama tutuyordu, tek seferlik gönderim yoktu.
+    IF COL_LENGTH(N'dbo.AiReportSchedules', N'RunDate') IS NULL
+        ALTER TABLE dbo.AiReportSchedules ADD RunDate DATE NULL;
+
+    IF OBJECT_ID(N'dbo.UQ_AiReportSchedules_Report', N'UQ') IS NOT NULL
+        ALTER TABLE dbo.AiReportSchedules DROP CONSTRAINT UQ_AiReportSchedules_Report;
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AiReportSchedules') AND name = N'IX_AiReportSchedules_Report')
+        CREATE INDEX IX_AiReportSchedules_Report ON dbo.AiReportSchedules (ReportId);
 
     IF OBJECT_ID(N'dbo.AiReportDeliveries', N'U') IS NULL
     BEGIN

@@ -20,7 +20,8 @@ public interface IAiReportMailService
     /// <summary>Raporun son gönderimleri, yeniden eskiye.</summary>
     Task<List<AiReportDeliveryResponse>> GetDeliveriesAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default);
 
+    /// <summary>Rapora mail zamanlaması ekler; <c>ScheduleId</c> verilirse o zamanlamayı değiştirir.</summary>
     Task<AiReportScheduleResponse> SaveScheduleAsync(Guid userId, Guid reportId, SaveAiReportScheduleRequest request, CancellationToken cancellationToken = default);
 
-    Task DeleteScheduleAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default);
+    Task DeleteScheduleAsync(Guid userId, Guid reportId, Guid scheduleId, CancellationToken cancellationToken = default);
 }

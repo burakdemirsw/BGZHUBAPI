@@ -28,7 +28,8 @@ public static class StorefrontErrors
     public static AppException MessageTooLong(int maxLength) => new("STOREFRONT_104", $"Mesaj en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException SessionMessageLimitReached => new("STOREFRONT_105", "Bu sohbette mesaj sınırına ulaşıldı; yeni bir sohbet başlatın.", (int)HttpStatusCode.TooManyRequests);
     /// <summary>Widget'ta "sohbetten önce telefon" açık, oturumda telefon yok; widget bu kodla telefon formunu gösterir.</summary>
-    public static AppException PhoneRequiredBeforeChat => new("STOREFRONT_129", "Sohbete başlamak için cep telefonunuzu girin.", (int)HttpStatusCode.BadRequest);
+    public static AppException PhoneRequiredBeforeChat => new("STOREFRONT_129", "Sohbete başlamak için ad soyad ve cep telefonunuzu girin.", (int)HttpStatusCode.BadRequest);
+    public static AppException VisitorNameInvalid => new("STOREFRONT_139", "Adınızı ve soyadınızı birlikte yazın.", (int)HttpStatusCode.BadRequest);
 
     // ── Fotoğraf (sohbet içi) ──
     public static AppException PhotoUnavailable => new("STOREFRONT_134", "Fotoğraf gönderimi şu anda kullanılamıyor.", (int)HttpStatusCode.BadRequest);
@@ -50,9 +51,24 @@ public static class StorefrontErrors
     public static AppException ConversationNotFound => new("STOREFRONT_019", "Sohbet bulunamadı.", (int)HttpStatusCode.NotFound);
     public static AppException ConversationExpired => new("STOREFRONT_020", "Bu sohbetin süresi doldu; ziyaretçi yeni mesajı göremez.", (int)HttpStatusCode.BadRequest);
     public static AppException OperatorMessageTooLong(int maxLength) => new("STOREFRONT_021", $"Mesaj en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ConversationMessageNotFound => new("STOREFRONT_025", "Mesaj bulunamadı; daha önce silinmiş olabilir.", (int)HttpStatusCode.NotFound);
 
     // ── Müşteriler (panel) ──
     public static AppException CustomerNotFound => new("STOREFRONT_022", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
+
+    // ── Siparişler ve taslak siparişler (panel) ──
+    public static AppException OrderNotFound => new("STOREFRONT_023", "Sipariş bulunamadı.", (int)HttpStatusCode.NotFound);
+    public static AppException DraftOrderNotFound => new("STOREFRONT_024", "Taslak sipariş bulunamadı; siparişe dönüşmüş ya da sepeti boşaltılmış olabilir.", (int)HttpStatusCode.NotFound);
+
+    // ── Mesai saatleri (panel) ──
+    public static AppException WorkingHoursRequired => new("STOREFRONT_026", "Mesai saatlerini bildirmek için en az bir açık gün seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException WorkingHoursInvalid => new("STOREFRONT_027", "Mesai saatleri geçersiz: her gün bir kez girilmeli, saatler SS:dd biçiminde ve bitiş başlangıçtan sonra olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException OutOfHoursMessageTooLong(int maxLength) => new("STOREFRONT_028", $"Mesai dışı mesajı en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException VisibilityHoursRequired => new("STOREFRONT_029", "Sohbetin görüneceği saatler için en az bir gün ve saatini girin.", (int)HttpStatusCode.BadRequest);
+    public static AppException VisibilityModeInvalid => new("STOREFRONT_031", "Sohbetin görüneceği zaman yalnız 'always', 'within' ya da 'outside' olabilir.", (int)HttpStatusCode.BadRequest);
+
+    // ── Sohbet başına harcama sınırı (panel) ──
+    public static AppException MaxAiCostPerChatInvalid(decimal max) => new("STOREFRONT_030", $"Sohbet başına en fazla harcama 0,01 ile {max:0} TL arasında olmalıdır; sınır istemiyorsanız boş bırakın.", (int)HttpStatusCode.BadRequest);
 
     // ── Sepet (sohbet içi) ──
     public static AppException ActionInvalid(string action) => new("STOREFRONT_106", $"Bilinmeyen işlem: {action}", (int)HttpStatusCode.BadRequest);
@@ -78,6 +94,7 @@ public static class StorefrontErrors
     public static AppException VerificationSendLimitReached => new("STOREFRONT_124", "Bu sohbette en fazla 3 kod gönderilebilir.", (int)HttpStatusCode.TooManyRequests);
     public static AppException VerificationSendFailed => new("STOREFRONT_125", "Doğrulama kodu gönderilemedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
     public static AppException CheckoutAddressRequired => new("STOREFRONT_126", "Önce teslimat adresinizi girin.", (int)HttpStatusCode.BadRequest);
+    public static AppException SavedAddressUnavailable => new("STOREFRONT_138", "Kayıtlı adresiniz şu anda okunamıyor; yeni adres girerek devam edebilirsiniz.", (int)HttpStatusCode.BadRequest);
     public static AppException CheckoutPaymentRequired => new("STOREFRONT_127", "Önce ödeme yöntemini seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException StockCheckFailed => new("STOREFRONT_133", "Stok şu anda kontrol edilemiyor, bu yüzden sipariş verilmedi. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
     public static AppException OrderGatewayNotSupported(string code) => new("STOREFRONT_128", $"Bu e-ticaret eklentisine sipariş gönderilemiyor: {code}", (int)HttpStatusCode.BadRequest);

@@ -1,0 +1,303 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Application.DTOs.Billing;
+using Application.DTOs.RoleUser;
+using Application.DTOs.SubscriptionPayment;
+using Application.Services;
+using Domain.Entities;
+using Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Persistance.Context;
+
+namespace Persistance.Concretes.Services.Billing
+{
+    /// <summary>
+    /// Kartla ödeme. Tutarı her zaman sunucu hesaplar; abonelik müşterinin dönüş sayfasında değil, yalnız PayTR'nin imzalı
+    /// bildirimi gelince başlar.
+    /// </summary>
+    public sealed class SubscriptionCheckoutService(
+        AIMessageDbContext context,
+        ISubscriptionLifecycleService lifecycle,
+        IExchangeRateService exchangeRates,
+        IRoleUserService roleUserService,
+        IPayTrClient payTrClient,
+        IOptions<BillingOptions> billingOptions,
+        IOptions<PayTrOptions> payTrOptions,
+        ILogger<SubscriptionCheckoutService> logger) : ISubscriptionCheckoutService
+    {
+        private const string LocalCurrency = "TRY";
+        private const string PaymentMethod = "Kredi Kartı (PayTR)";
+        private const int MinPhoneDigits = 10;
+        private const int MinAddressLength = 10;
+        private const int MaxErrorLength = 500;
+        private const int MyPaymentsLimit = 50;
+
+        private sealed record CheckoutItem(
+            string Description, decimal Price, string Currency, Guid? PlanId, string? BillingPeriod, Guid? PackId, int ExtraAnswers);
+
+        /// <inheritdoc />
+        public async Task<CheckoutQuoteResponse> GetQuoteAsync(CheckoutItemRequest request, CancellationToken cancellationToken = default) =>
+            await BuildQuoteAsync(await ResolveItemAsync(request, cancellationToken), cancellationToken);
+
+        /// <inheritdoc />
+        public async Task<StartCheckoutResponse> StartAsync(Guid userId, StartCheckoutRequest request, string userIp, CancellationToken cancellationToken = default)
+        {
+            if (!payTrClient.IsConfigured)
+                throw AppErrors.CardPaymentNotConfigured;
+
+            var phone = (request.Phone ?? string.Empty).Trim();
+            var address = (request.Address ?? string.Empty).Trim();
+            if (phone.Count(char.IsDigit) < MinPhoneDigits || address.Length < MinAddressLength)
+                throw AppErrors.BillingContactRequired;
+
+            var user = await context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+                ?? throw AppErrors.UserNotFound;
+            if (user.CompanyId is not { } companyId || companyId == Guid.Empty)
+                throw AppErrors.CompanyNotFound;
+            if (!await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken)
+                && !await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken))
+                throw AppErrors.SubscriptionPurchaseDenied;
+
+            var item = await ResolveItemAsync(new CheckoutItemRequest(request.PlanId, request.BillingPeriod, request.AiQuotaPackId), cancellationToken);
+            var now = DateTime.Now;
+            if (item.PackId is not null && !await context.Subscriptions.AnyAsync(
+                    s => s.CompanyId == companyId && s.IsActive && !s.IsCancelled && s.EndDate > now, cancellationToken))
+                throw AppErrors.NoActiveSubscription;
+
+            var quote = await BuildQuoteAsync(item, cancellationToken);
+            await FillCompanyContactAsync(companyId, phone, address, cancellationToken);
+
+            var payment = new SubscriptionPayment
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                UserId = userId,
+                PlanId = item.PlanId,
+                BillingPeriod = item.BillingPeriod,
+                AiQuotaPackId = item.PackId,
+                ExtraAnswerCount = item.ExtraAnswers,
+                Description = item.Description,
+                ListPrice = quote.ListPrice,
+                ListCurrency = quote.ListCurrency,
+                ExchangeRate = quote.ExchangeRate,
+                VatRate = quote.VatRate,
+                NetAmount = quote.NetAmount,
+                Amount = quote.TotalAmount,
+                Currency = LocalCurrency,
+                PaymentMethod = PaymentMethod,
+                PaymentDate = now,
+                Status = SubscriptionPaymentStatuses.Pending,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+            context.SubscriptionPayments.Add(payment);
+            await context.SaveChangesAsync(cancellationToken);
+
+            try
+            {
+                var iframeUrl = await payTrClient.CreateIframeUrlAsync(new PayTrFormRequest(
+                    payment.Id.ToString("N"),
+                    userIp,
+                    user.Email,
+                    $"{user.Name} {user.LastName}".Trim(),
+                    phone,
+                    address,
+                    item.Description,
+                    quote.TotalAmount,
+                    $"{payTrOptions.Value.ReturnBaseUrl.TrimEnd('/')}/subscription?payment={payment.Id}"), cancellationToken);
+                return new StartCheckoutResponse(payment.Id, iframeUrl, quote);
+            }
+            catch (AppException ex)
+            {
+                payment.Status = SubscriptionPaymentStatuses.Failed;
+                payment.ErrorMessage = ex.Message;
+                payment.UpdatedDate = DateTime.Now;
+                await context.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<CheckoutStatusResponse> GetStatusAsync(Guid userId, Guid paymentId, CancellationToken cancellationToken = default)
+        {
+            var companyId = await CompanyIdOfAsync(userId, cancellationToken);
+            var payment = await context.SubscriptionPayments.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == paymentId && p.CompanyId == companyId, cancellationToken)
+                ?? throw AppErrors.SubscriptionPaymentNotFound;
+            return new CheckoutStatusResponse(SubscriptionPaymentMapper.StatusOf(payment), payment.Description, payment.ErrorMessage);
+        }
+
+        /// <inheritdoc />
+        public async Task<List<SubscriptionPaymentResponse>> GetMyPaymentsAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            var companyId = await CompanyIdOfAsync(userId, cancellationToken);
+            // Formu açıp vazgeçilen denemeler müşteriye gösterilmez
+            var payments = await context.SubscriptionPayments.AsNoTracking()
+                .Include(p => p.Company)
+                .Where(p => p.CompanyId == companyId && p.Status != SubscriptionPaymentStatuses.Pending)
+                .OrderByDescending(p => p.PaymentDate)
+                .Take(MyPaymentsLimit)
+                .ToListAsync(cancellationToken);
+            return payments.Select(SubscriptionPaymentMapper.ToResponse).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> HandleCallbackAsync(PayTrCallback callback, CancellationToken cancellationToken = default)
+        {
+            if (!payTrClient.IsCallbackValid(callback))
+            {
+                logger.LogWarning("PayTR bildirimi reddedildi: imza doğrulanamadı");
+                return false;
+            }
+
+            var payment = Guid.TryParseExact(callback.MerchantOid, "N", out var paymentId)
+                ? await context.SubscriptionPayments.AsNoTracking().FirstOrDefaultAsync(p => p.Id == paymentId, cancellationToken)
+                : null;
+            if (payment is null)
+            {
+                // İmza doğru ama kayıt bizde yok: yeniden denenmesi sonucu değiştirmez
+                logger.LogError("PayTR bildirimi bilinmeyen ödeme için geldi: {MerchantOid}", callback.MerchantOid);
+                return true;
+            }
+
+            var rejection = RejectionOf(callback, payment);
+            if (rejection is null)
+                await CompleteAsync(payment, cancellationToken);
+            else
+                await RejectAsync(payment.Id, rejection, cancellationToken);
+            return true;
+        }
+
+        private async Task CompleteAsync(SubscriptionPayment payment, CancellationToken cancellationToken) =>
+            await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                context.ChangeTracker.Clear();
+                await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+                // Aynı bildirim birden çok kez gelebilir: satırı PAID yapan ilk istek aboneliği başlatır, diğerleri bir şey yapmaz
+                var now = DateTime.Now;
+                var claimed = await context.SubscriptionPayments
+                    .Where(p => p.Id == payment.Id && p.Status != SubscriptionPaymentStatuses.Paid)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(p => p.Status, SubscriptionPaymentStatuses.Paid)
+                        .SetProperty(p => p.IsSuccess, true)
+                        .SetProperty(p => p.ErrorMessage, (string?)null)
+                        .SetProperty(p => p.PaymentDate, now)
+                        .SetProperty(p => p.UpdatedDate, now), cancellationToken);
+                if (claimed == 0)
+                    return;
+
+                var subscriptionId = payment.PlanId is { } planId
+                    ? await lifecycle.ApplyPlanAsync(
+                        payment.CompanyId, planId, payment.BillingPeriod ?? SubscriptionBillingPeriods.Monthly, cancellationToken: cancellationToken)
+                    : await lifecycle.AddExtraAnswersAsync(payment.CompanyId, payment.ExtraAnswerCount, cancellationToken);
+                await context.SubscriptionPayments
+                    .Where(p => p.Id == payment.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.SubscriptionId, subscriptionId), cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+            });
+
+        private async Task RejectAsync(Guid paymentId, string reason, CancellationToken cancellationToken) =>
+            await context.SubscriptionPayments
+                .Where(p => p.Id == paymentId && p.Status == SubscriptionPaymentStatuses.Pending)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(p => p.Status, SubscriptionPaymentStatuses.Failed)
+                    .SetProperty(p => p.ErrorMessage, reason)
+                    .SetProperty(p => p.UpdatedDate, DateTime.Now), cancellationToken);
+
+        /// <summary>Ödeme kabul edilmeyecekse nedeni, kabul edilecekse null.</summary>
+        private string? RejectionOf(PayTrCallback callback, SubscriptionPayment payment)
+        {
+            if (callback.Status != "success")
+            {
+                var reason = string.IsNullOrWhiteSpace(callback.FailedReasonMessage) ? "Ödeme tamamlanmadı." : callback.FailedReasonMessage.Trim();
+                return reason.Length > MaxErrorLength ? reason[..MaxErrorLength] : reason;
+            }
+
+            if (callback.TestMode == "1" && !payTrOptions.Value.TestMode)
+            {
+                logger.LogWarning("Canlı kipte deneme ödemesi bildirimi geldi, abonelik başlatılmadı: {PaymentId}", payment.Id);
+                return "Deneme ödemesi.";
+            }
+
+            // Tahsil edilen tutar eksikse imza doğru olsa da abonelik başlamaz
+            if (!long.TryParse(callback.TotalAmount, NumberStyles.None, CultureInfo.InvariantCulture, out var total)
+                || total < PayTrClient.ToKurus(payment.Amount))
+            {
+                logger.LogError("PayTR tutarı beklenenden düşük: {PaymentId}, gelen {Total}, beklenen {Amount}",
+                    payment.Id, callback.TotalAmount, payment.Amount);
+                return "Tahsil edilen tutar eksik.";
+            }
+
+            return null;
+        }
+
+        private async Task<CheckoutItem> ResolveItemAsync(CheckoutItemRequest request, CancellationToken cancellationToken)
+        {
+            if (request.AiQuotaPackId is { } packId)
+            {
+                var pack = await context.AiQuotaPacks.AsNoTracking().FirstOrDefaultAsync(p => p.Id == packId && p.IsActive, cancellationToken)
+                    ?? throw AppErrors.AiQuotaPackNotFound;
+                return new CheckoutItem(pack.Name, pack.Price, pack.CurrencyCode, null, null, pack.Id, pack.AnswerCount);
+            }
+
+            if (!SubscriptionBillingPeriods.IsPayable(request.BillingPeriod))
+                throw AppErrors.BillingPeriodInvalid;
+
+            var plan = await context.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.PlanId && p.IsActive, cancellationToken)
+                ?? throw AppErrors.PlanNotFound;
+            var price = request.BillingPeriod == SubscriptionBillingPeriods.Yearly ? plan.PriceYearly : plan.PriceMonthly;
+            if (plan.IsTrial || plan.IsCustomPrice || price <= 0)
+                throw AppErrors.PlanNotPurchasable;
+            return new CheckoutItem(
+                BillingText.PlanDescription(plan.Name, request.BillingPeriod!), price, plan.CurrencyCode, plan.Id, request.BillingPeriod, null, 0);
+        }
+
+        private async Task<CheckoutQuoteResponse> BuildQuoteAsync(CheckoutItem item, CancellationToken cancellationToken)
+        {
+            var currency = item.Currency.Trim().ToUpperInvariant();
+            var rate = 1m;
+            if (currency != LocalCurrency)
+            {
+                var latest = await exchangeRates.GetLatestAsync(currency, cancellationToken);
+                rate = latest is { ForexSelling: > 0 } ? latest.ForexSelling : throw AppErrors.ExchangeRateUnavailable;
+            }
+
+            var vatRate = billingOptions.Value.VatRate;
+            var net = Math.Round(item.Price * rate, 2, MidpointRounding.AwayFromZero);
+            var vat = Math.Round(net * vatRate / 100, 2, MidpointRounding.AwayFromZero);
+            return new CheckoutQuoteResponse(item.Description, item.Price, currency, rate, net, vatRate, vat, net + vat);
+        }
+
+        /// <summary>Şirket kaydında boş olan telefon / adres doldurulur; dolu olan değiştirilmez (ödeme kaydıyla birlikte yazılır).</summary>
+        private async Task FillCompanyContactAsync(Guid companyId, string phone, string address, CancellationToken cancellationToken)
+        {
+            var company = await context.Companies.FirstOrDefaultAsync(c => c.Id == companyId, cancellationToken) ?? throw AppErrors.CompanyNotFound;
+            if (string.IsNullOrWhiteSpace(company.Phone)) company.Phone = phone;
+            if (string.IsNullOrWhiteSpace(company.Address)) company.Address = address;
+        }
+
+        private Task<Guid?> CompanyIdOfAsync(Guid userId, CancellationToken cancellationToken) =>
+            context.Users.Where(u => u.Id == userId).Select(u => u.CompanyId).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Ödeme kaydının yanıtı; Status'u olmayan eski kayıtta IsSuccess'e bakılır.</summary>
+    internal static class SubscriptionPaymentMapper
+    {
+        public static string StatusOf(SubscriptionPayment p) =>
+            p.Status ?? (p.IsSuccess ? SubscriptionPaymentStatuses.Paid : SubscriptionPaymentStatuses.Failed);
+
+        public static SubscriptionPaymentResponse ToResponse(SubscriptionPayment p) => new(
+            p.Id, p.CompanyId, p.Company?.Name, p.SubscriptionId, p.Amount, p.Currency, p.PaymentMethod, p.PaymentDate, p.IsSuccess,
+            p.ErrorMessage, p.CreatedDate, p.UpdatedDate, StatusOf(p), p.Description, p.NetAmount, p.VatRate);
+    }
+}

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Ai.Application.DTOs.Chat;
 using Ai.Application.DTOs.Report;
 using Ai.Application.Services;
+using Api.Common;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,7 @@ namespace Api.Controllers;
 /// istekten alınmaz; şirket token'daki kullanıcıdan, tarif sohbet yanıtının kaydından okunur (yetki serviste).
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[AppAccessRequired("AI_CHAT")]
 [ApiController]
 [Route("api/[controller]")]
 public class AiReportsController(IAiReportService reportService, IAiReportMailService mailService) : ControllerBase
@@ -51,7 +53,7 @@ public class AiReportsController(IAiReportService reportService, IAiReportMailSe
     public async Task<ActionResult<ApiResponse<AiReportResponse>>> UpdateAsync(Guid id, [FromBody] UpdateAiReportRequest request, CancellationToken cancellationToken)
         => Ok(ApiResponse<AiReportResponse>.Success(await reportService.UpdateAsync(CurrentUserId, id, request, cancellationToken)));
 
-    /// <summary>Raporu zamanlamasıyla birlikte siler; yalnız raporu yazan.</summary>
+    /// <summary>Raporu zamanlamalarıyla birlikte siler; yalnız raporu yazan.</summary>
     [HttpPost("delete/{id:guid}")]
     public async Task<ActionResult<ApiResponse<bool>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -82,15 +84,15 @@ public class AiReportsController(IAiReportService reportService, IAiReportMailSe
     public async Task<ActionResult<ApiResponse<List<AiReportDeliveryResponse>>>> GetDeliveriesAsync(Guid id, CancellationToken cancellationToken)
         => Ok(ApiResponse<List<AiReportDeliveryResponse>>.Success(await mailService.GetDeliveriesAsync(CurrentUserId, id, cancellationToken)));
 
-    /// <summary>Raporun mail zamanlamasını kurar ya da değiştirir; yalnız raporu yazan.</summary>
+    /// <summary>Rapora mail zamanlaması ekler ya da var olanı (<c>ScheduleId</c>) değiştirir; yalnız raporu yazan.</summary>
     [HttpPost("schedule/{id:guid}")]
     public async Task<ActionResult<ApiResponse<AiReportScheduleResponse>>> SaveScheduleAsync(Guid id, [FromBody] SaveAiReportScheduleRequest request, CancellationToken cancellationToken)
         => Ok(ApiResponse<AiReportScheduleResponse>.Success(await mailService.SaveScheduleAsync(CurrentUserId, id, request, cancellationToken)));
 
-    [HttpPost("schedule/delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<bool>>> DeleteScheduleAsync(Guid id, CancellationToken cancellationToken)
+    [HttpPost("schedule/delete/{id:guid}/{scheduleId:guid}")]
+    public async Task<ActionResult<ApiResponse<bool>>> DeleteScheduleAsync(Guid id, Guid scheduleId, CancellationToken cancellationToken)
     {
-        await mailService.DeleteScheduleAsync(CurrentUserId, id, cancellationToken);
+        await mailService.DeleteScheduleAsync(CurrentUserId, id, scheduleId, cancellationToken);
         return Ok(ApiResponse<bool>.Success(true));
     }
 }

@@ -620,7 +620,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
 | `AiProviderSettingsController` | `AiProviderSettingService` | AiProviderSettingDefinition, AiProviderSetting | Birleşik servis; tanımlar `definitions/*`, değerler kök rota |
 | `AiModelSettingsController` | `AiModelSettingService` | AiModelSettingDefinition, AiModelSetting | Birleşik servis; tanımlar `definitions/*`, değerler kök rota |
 | `AiAppModelsController` (`api/AiAppModels`) | `AiAppModelService` | AiAppModelSetting | AI uygulamalarının modeli: her uygulamanın (AI Sohbet, Soru & Cevap Merkezi, E-Ticaret AI Asistanı; `KnowledgeBaseApps`) AI Ayarları'nda aynı bölüm. `dbo.AiAppModelSettings` uygulama + şirket başına tek satır (`AppCode`, `CompanyId` boş = genel varsayılan, `AiProviderId`, `AiModelId` boş = sağlayıcının öncelik sırası; sağlayıcı / model için FK yok). Çözüm (`ResolveAsync`): şirketin satırı → genel satır → modeli olan ilk aktif sağlayıcı (oluşturulma sırası); pasif sağlayıcı / model atlanır, seçilen model başa alınır, sağlayıcının diğer aktif modelleri yedektir; hiç yoksa null (AI Sohbet `AI_027` atar, E-Ticaret AI Asistanı "cevap veremiyorum", Soru & Cevap `MPQUESTION_010`). Uçlar: `POST get` `{appCode}` (genel + kullanıcının şirketinin seçimi, `Effective` kullanılan model ve kaynağı company / general / default, `IsSystemAdmin`; seçenekler yalnız Sistem Yöneticisi'ne), `[SystemAdminRequired]` `POST save` `{appCode, isGeneral, aiProviderId, aiModelId}` (sağlayıcı boşsa satır silinir; aktif olmayan seçim `AI_026`, geçersiz uygulama `AI_028`). Seçenekler ve satırlar `ConfigCacheSeconds` önbelleklenir, kaydetme bu sunucunun önbelleğini temizler. **Asistan kaydı yoktur** (entity ve uçları kaldırıldı): sohbet isteğinde `AssistantId` yok, `AiMessages.AssistantId` / tool gap / istek logunda asistan boş yazılır (eski kayıtlarda dolu kalır). Soru & Cevap'ta pazaryerine eşleştirilen model (`MarketplaceQuestionAiModelMappings`) istisna olarak uygulamanın modelinin yerine geçer. Tablo + `AiMessages.AssistantId` boş olabilir + asistan / `AiChatSettings` / widget modelinden bir kerelik taşıma (`MigratedFromAssistants` özelliği): `Migrations/Ai/2026-12-12/AddAiAppModelSettings.sql` (gömülü `AiAppModelSettings.Tables.sql`, `AiCostSchemaInstaller` kurar). `StorefrontWidgets.AiProviderId` / `AiModelId` yedek, okunmaz. Eski `dbo.AiAssistants` `Migrations/2026-12-12/DropReplacedTables.sql`, `dbo.AiChatSettings` `Migrations/2026-12-12/DropUserCompaniesAndAiChatSettings.sql` ile silindi. Eski asistan menüleri (AI Asistanlar, AI Bilgi Bankası, AI Bilgi Tipleri) `Migrations/2026-12-12/RemoveAiAssistantMenus.sql` ile kaldırıldı. Menü: `/ai-chat/settings` (`Migrations/2026-12-12/AddAiChatSettingsMenu.sql`), `/storefront/ai-settings` (`Migrations/2026-12-12/AddStorefrontAiSettingsMenu.sql`), Soru & Cevap'ta `/marketplace-questions/ai-settings` içinde. Client: ortak bileşen `components/ai-model-setting`, ortak sayfa `views/ai-settings` (route `data.appCode`). |
-| `AiReportsController` (`api/AiReports`) | `AiReportService`, `AiReportMailService` | AiReport, AiReportSchedule, AiReportDelivery | AI Sohbet'ten kaydedilen özel raporlar: `message/draft`, `message/excel`, `save`, `list`, `get/{id}`, `update/{id}`, `delete/{id}`, `run/{id}`, `excel/{id}`; mail: `recipients`, `send/{id}`, `deliveries/{id}`, `schedule/{id}`, `schedule/delete/{id}`. Tablolar `Migrations/Ai/2026-12-12/AddAiReports.sql` (API açılırken kurulur), menü `Migrations/2026-12-12/AddAiReportsMenu.sql`. Bkz. §12 "AI Sohbet'te özel rapor" |
+| `AiReportsController` (`api/AiReports`) | `AiReportService`, `AiReportMailService` | AiReport, AiReportSchedule, AiReportDelivery | AI Sohbet'ten kaydedilen özel raporlar: `message/draft`, `message/excel`, `save`, `list`, `get/{id}`, `update/{id}`, `delete/{id}`, `run/{id}`, `excel/{id}`; mail: `recipients`, `send/{id}`, `deliveries/{id}`, `schedule/{id}`, `schedule/delete/{id}/{scheduleId}`. Tablolar `Migrations/Ai/2026-12-12/AddAiReports.sql` (API açılırken kurulur), menü `Migrations/2026-12-12/AddAiReportsMenu.sql`. Bkz. §12 "AI Sohbet'te özel rapor" |
 | `ExtensionChatFeaturesController` (`api/ExtensionChatFeatures`) | `ExtensionChatFeatureService` | ExtensionChatFeature, ExtensionDefinition (`ChatSummary`, `ChatNote`) | AI Sohbet'in "Neler yapabilirim?" listesi: eklentiyle sohbette yapılabilen işler (`dbo.ExtensionChatFeatures`: `Title`, `ExamplePrompt`, `IsAction` = kaydı değiştiren iş, `SortOrder`, `IsActive`; eklenti + ad tekil) ve eklentinin kısa özeti / notu (`ExtensionDefinitions.ChatSummary` / `ChatNote`). Bütün şirketlerde ortaktır; AI'a verilmez, yalnız sohbet ekranında gösterilir (AI'ın araçları kodda: `MarketplaceToolRouter.GetTools`, Nebim için `NebimQueries`). Eklentiye araç eklenir / kaldırılırsa liste de güncellenir. `GET` bütün tanımlar ve özellikleri (pasifler dahil, `SortOrder` sırasıyla; herkese açık, sohbet okur); `[SystemAdminRequired]` `POST create` (`SortOrder` boşsa 10'ar arayla sona), `update`, `delete` `{id}`, `summary` `{extensionId, chatSummary, chatNote}` (boş değer temizler); hatalar `EXTENSION_024-026`. Tablo + ilk kayıtlar: `Migrations/Extension/2026-12-12/AddExtensionChatFeatures.sql` (API'den önce; ilk kayıt yalnız hiç özelliği olmayan eklentiye eklenir, kod / etiket `@Providers` adlarıyla eşlenir); menü: `Migrations/2026-12-12/AddAiChatFeaturesMenu.sql` (yalnız Sistem Yöneticisi). Client: `/ai-chat/features` (Eklenti Özellikleri), sohbet ekranındaki "Neler yapabilirim?" paneli. |
 | `ExtensionToolPermissionsController` (`api/ExtensionToolPermissions`) | `ExtensionToolPermissionService` | ExtensionFunctionTool (`ToolType`, `IsAllowedByDefault`, `DisplayName`), CompanyExtensionToolPermission | AI Sohbet Araç İzinleri: eklentilerin AI tool'ları (okuma / yazma) ve sohbette kullanılabilenler. `GET` kullanıcının şirketi için liste (Sistem Yöneticisi bütün eklentileri, diğerleri şirketinde açık olanları görür; tool adı yalnız Sistem Yöneticisi'ne döner), `set` şirketin izni (şirket token'daki kullanıcıdan; genel kapalı tool açılamaz, `EXTENSION_036`), `global` tool'u bütün şirketler için aç / kapa + varsayılan (`[SystemAdminRequired]`). |
 | `NebimCustomQueriesController` (`api/NebimCustomQueries`) | `NebimCustomQueryService` | NebimCustomQuery (`dbo.NebimCustomQueries`) | AI Sohbet Özel Sorgular: AI'ın Nebim soruları için yazdığı, kullanıcının sohbette kaydettirdiği sorgular; liste, sorgu metni, sohbette aç / kapat, sil (`{id}/delete`; özel raporun kullandığı sorgu silinmez, `NEBIM_004`). Şirket token'daki kullanıcıdan alınır |
@@ -982,7 +982,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `StorefrontWidgets` (şirket başına tek; `PublicKey` script'e yazılır, `AllowedDomains` virgüllü alan adı listesi, `Position`
   right/left, `IsPhoneVerificationEnabled` varsayılan 0, `BankTransferInfo`, `ShippingCompanyExternalId` = Ticimax KargoFirmaId,
   `CompanyExtensionId` = bağlı e-ticaret eklentisi, `IsPhoneRequiredBeforeChat` varsayılan 1), `StorefrontChatSessions` (token'ın
-  yalnız SHA-256 özeti `TokenHash`; kayan süre `SessionLifetimeDays`; `VisitorPhone` sohbet başındaki telefon), `StorefrontChatMessages` (`RoleCode` 1 ziyaretçi / 2 asistan / 3 temsilci + `SenderUserId`, kartlar `CardsJson`).
+  yalnız SHA-256 özeti `TokenHash`; kayan süre `SessionLifetimeDays`; `VisitorPhone` / `VisitorName` sohbet başındaki telefon ve ad soyad), `StorefrontChatMessages` (`RoleCode` 1 ziyaretçi / 2 asistan / 3 temsilci + `SenderUserId`, kartlar `CardsJson`).
   Katmanlı müşteri: `StorefrontCustomers` → `StorefrontCustomerCommunications` (1 cep / 2 e-posta; `NormalizedAddress` şirket
   içinde tekil, müşteri bununla bulunur), `StorefrontCustomerAddresses` (1 teslimat / 2 fatura, `AddressHash`),
   `StorefrontCustomerDefaults`, kaynak bazında karşılıklar `StorefrontCustomerSources` (ticimax → UyeID) ve
@@ -1006,10 +1006,46 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   gösterir. Telefon müşteri formuna (`customer_form`) dolu gelir; Sohbetler'de müşteri yokken telefon olarak gösterilir
   ve aranır (`"0" + VisitorPhone`, müşteri iletişimindeki biçim). Widget'taki telefon alanı yazarken `0532 123 45 67`
   biçimine ayrılır (`+90` / `905…` başı atılır).
+  - **Ad soyad aynı formda tek kutudur** (`2026-12-13/AddStorefrontVisitorName.sql`): `phone` isteğinde `Name` →
+    `StorefrontChatSessions.VisitorName`. Tek kelimeyse `STOREFRONT_139`; hiç gelmezse kabul edilir (sitede önbellekte
+    kalmış eski widget.js), adı eksik oturum durdurulmaz. `SplitName` son kelimeyi soyad sayar; müşteri formu ve alıcı
+    adı bununla dolu gelir. Ziyaretçi kendisi yazdığı için maskelenmez. Panelde müşteri yokken ad olarak gösterilir ve
+    aranır; üye yalnız telefonla tanındıysa Sohbetler'de üyenin adı yerine yazılan ad görünür (`DisplayName`).
+- **Sitedeki üyeyi tanıma** (`Migrations/Storefront/2026-12-13/AddStorefrontMemberRecognition.sql`; `IStorefrontMemberService`):
+  telefon girilince (`phone`; o an bulunamadıysa `start_checkout`'ta yeniden) numara sitedeki üyelerde aranır
+  (`IStorefrontOrderGateway.FindMemberByPhoneAsync`, 8 sn sınır; hata sohbeti durdurmaz). Bulunan üye müşteri olarak
+  kaydedilip oturuma bağlanır (`IsCustomerRecognized = 1`), `phone` cevabında yalnız `IsRecognized` döner. Siparişte müşteri
+  formu atlanır; adres adımında sitedeki adresler sorulur (`saved_addresses` kartı: `use_saved_address` + `savedAddressId` /
+  `new_address`; okunamazsa `STOREFRONT_138`). Seçilen adresin sitedeki kaydı kullanılır, üyeye ikinci kez eklenmez.
+  Formla girilen müşteride de telefon aynıysa adresler sorulur; e-postayla eşleşen üyenin adresi önerilmez.
+  **Telefon doğrulanmadığı için siteden gelen bilgi ziyaretçiye açık yazılmaz**: ad, e-posta ve adres
+  `StorefrontMaskRules` ile maskelenir, düzenleme formları boş açılır; SMS ile doğrulanan oturumda açıktır. İşaretler:
+  `StorefrontChatSessions.IsCustomerRecognized` (ad / e-posta) ve `StorefrontCarts.IsSavedAddress` (adres). Yeni kart ya da
+  alan bu kişisel bilgileri taşıyacaksa aynı kurala uyar.
 - **Dikkat çekme / balon** (`Migrations/Storefront/2026-12-12/AddStorefrontLauncherText.sql`): `StorefrontWidgets.LauncherText`
   (en fazla 80; `config` cevabında `LauncherText`). Sohbet o sekmede açılmadıysa düğme hareketlenir (`sf-attn`: simge
   sallanır, halka dalgalanır; sınırlı tekrar); yazı varsa 2,5 sn sonra düğmeden balon çıkar (`sf-teaser`), tıklayınca
   sohbet açılır. × ya da sohbetin açılması `sessionStorage` `teaser = off` yazar: o sekmede bir daha çıkmaz.
+- **Mesai saatleri** (`Migrations/Storefront/2026-12-13/AddStorefrontWorkingHours.sql`): müşteri temsilcisi mesaisi, widget ayarı
+  (`StorefrontWidgets.IsWorkingHoursEnabled` varsayılan 0, `WorkingHoursJson` açık günler `{day 1-7, openTime, closeTime}`
+  Türkiye saati, `OutOfHoursMessage`; `save` isteğinde `WorkingHours` verilmezse kayıtlı değer korunur, hatalar
+  `STOREFRONT_026`–`028`). Bütün kural ve metinler `StorefrontWorkingHours`'ta. Üç yerde kullanılır: `session` cevabı
+  `WorkingHours` (widget başlığın altındaki şeritte gösterir), AI talimatı (saatler + şu an açık mı + sonraki mesai) ve
+  temsilcinin devraldığı (`IsAiPaused`) sohbete mesai dışında yazan ziyaretçiye giden otomatik mesaj. Bu mesaj temsilci
+  mesajıdır ama `SenderUserId` boştur, bir kapalı sürede bir kez gider (`StorefrontChatSessions.OutOfHoursNoticeDate`) ve
+  `ApplyMessage` çağrılmaz: sohbet "Cevap Bekleyen"de kalmalıdır.
+- **Görünme saatleri** (`Migrations/Storefront/2026-12-13/AddStorefrontVisibility.sql`): `StorefrontWidgets.VisibilityMode`
+  `always` (varsayılan) / `within` (yalnız mesai saatlerinde) / `outside` (yalnız mesai dışında; kapalı günde bütün gün).
+  Ayrı saat tablosu yoktur, `WorkingHoursJson` kullanılır ve `IsWorkingHoursEnabled` kapalıyken de geçerlidir
+  (`StorefrontWorkingHours.GetVisibility`; `For`'dan bağımsız). Gün yoksa `STOREFRONT_029`, bilinmeyen değer `031`; `save`
+  isteğinde verilmezse kayıtlı değer korunur. `config` cevabı `IsVisible` + `VisibilityChangesInSeconds` döner, widget
+  düğmeyi sayfa yenilenmeden gösterir / gizler. Yalnız görünümdür: uçlar saat dışında da çalışır, sohbeti o sekmede açmış
+  ziyaretçide ve panelin önizlemesinde düğme gizlenmez.
+- **Sohbet başına harcama sınırı** (`Migrations/Storefront/2026-12-13/AddStorefrontMaxAiCostPerChat.sql`): widget ayarı
+  `StorefrontWidgets.MaxAiCostPerChat` (TL; boş = sınırsız, 0,01–10.000, yoksa `STOREFRONT_030`). Her AI cevabından önce
+  oturumun harcaması `AiRequestLogs`'tan okunur (`IAiRequestLogService.GetRecordLocalCostAsync`); sınır dolduysa AI
+  çağrılmaz, hazır metin gider, sepet / sipariş kartları çalışmayı sürdürür. Başlamış cevap kesilmez (son cevap sınırı biraz
+  aşabilir). Fiyatı tanımlı olmayan modelin isteği harcama sayılmaz, sınır o modelde işlemez.
 - **Ürün dizini** (`Migrations/Storefront/2026-12-12/AddStorefrontCatalogAndKnowledge.sql`): Ticimax ürün servisinde ada göre
   arama yoktur; ürünler `StorefrontCatalogProducts`'a yazılır, sohbet `SearchText` (küçük harf, Türkçe karaktersiz:
   `StorefrontSearchText`) üzerinden arar. Fiyat / stok dizinden gösterilmez, kart açılırken canlı okunur. Senkron:
@@ -1070,12 +1106,13 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   dizin durumu, `POST api/StorefrontWidgets/catalog-sync` (sıraya alır). Mağaza bilgileri ortak Bilgi Bankası'ndadır (`api/KnowledgeBase`).
 - **Sipariş tamamlama** (`Migrations/Storefront/2026-12-12/AddStorefrontCheckout.sql`; `StorefrontCheckoutService`): sepet
   kartındaki "Siparişi tamamla" (`start_checkout`) eksik ilk adımın kartını döner: `customer_form` (`save_customer`) →
-  widget ayarı açıksa `phone_verification` (`verify_phone` / `resend_code`) → `address_form` (`save_address`) →
+  widget ayarı açıksa `phone_verification` (`verify_phone` / `resend_code`) → `address_form` (`save_address`; sitede kayıtlı adres varsa önce `saved_addresses`) →
   `payment_options` (`select_payment`) → `order_summary` (`confirm_order` + `confirmationKey`; `edit_customer` /
   `edit_address` / `edit_payment`) → `order_result` (sent / pending / failed). Adres ve ödeme sepette
   (`StorefrontCarts.ShippingAddressId` / `BillingAddressId` = teslimat, `PaymentMethodCode`), doğrulama oturumda tutulur.
   - Müşteri cep telefonuyla tanınır (`StorefrontCustomerService`): kayıtlı numarada aynı müşteri kullanılır, ad / e-posta son
-    girilen olur; e-posta başka müşterideyse bu müşteriye taşınır. Formlar yalnız bu oturumda girilenle doldurulur.
+    girilen olur; e-posta başka müşterideyse bu müşteriye taşınır. Formlar yalnız bu oturumda girilenle doldurulur
+    (sitedeki üyeden tanınan müşteri için "Sitedeki üyeyi tanıma").
   - Ticimax: müşteri kaydedilince (doğrulama açıksa koddan sonra) üye, adres kaydedilince adres sitede açılır
     (`IStorefrontOrderGateway` → `TicimaxStorefrontOrderGateway`; önce `SelectUyeIdByMailOrTel`, yoksa `SaveUye`); hata olursa
     onayda yeniden denenir. Karşılıklar `StorefrontCustomerSources` / `AddressSources`. Log `ExtensionRequestLogs`'a kişisel
@@ -1114,6 +1151,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   ortada 880px, ürünler üçlü ızgara). Görünüm firma rengiyle (`accentColor`) gradyanlı başlık, asistan simgesi, mesaj saati
   ve gün ayırıcısı (sunucu tarihi UTC; eki yoksa `Z` eklenir), boş sohbette tanıtım; tasarım panelin kurumsal kurallarına
   bağlı değildir. Kart / işlem eklenirse widget'taki `CARD_RENDERERS` de güncellenir.
+  **Düğmenin yeri** (`placeLauncher`): düğmenin duracağı alan `elementsFromPoint` ile ölçülür (saniyede bir, kaydırma ve
+  boyut değişiminde); sitenin `fixed` / alta yapışan `sticky` öğesi varsa düğme ve balon onun üstüne kayar (`--sf-lift`),
+  engel kalkınca iner. Ekranın %60'ından uzun öğe (perde) engel sayılmaz; yer bulunamazsa asıl yerinde kalır. Kaymışken
+  sohbet penceresi köşeye oturur, düğme gizlenir (`sf-lifted`). Asıl yer / boyut `.sf-spot`'tan okunur: `.sf-launcher`'ın
+  konumu değişirse `.sf-spot` da değişir.
   **Ürün detayı**: karttaki görsel / ad / "Ürünü İncele" sohbetin üstüne alttan açılır (`openDetails`; yazma alanı açıkta
   kalır): galeri (`imageUrls`, en fazla 10: `MaxCardImages`), varyant, `category` / marka, "Sepete ekle", "Sitede aç"
   (`productUrl`). Kart ile detay aynı seçimi paylaşır (`productChoice`). `category` / `imageUrls` 2026-12-12'den önceki
@@ -1128,6 +1170,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   temsilci mesajına liste açılınca `history` (after) ile bakılır (en yeni 8 sohbet, en sık 60 sn). Telefon
   doğrulanmadığı için sunucudan telefona göre sohbet listesi verilmez. Listeden silme yalnız tarayıcıdandır.
   Pencere, sekmede ilk açılışta önceki sohbet varsa listeyle, yoksa doğrudan sohbetle açılır (`sessionStorage` `view`).
+  Panelden silinen mesaj yoklama cevabındaki `recent` ile bulunur (`Ids` = duran son `HistoryLimit` mesaj, `Since`): ekranda
+  olup listede olmayan mesaj kaldırılır (`removeDeleted`).
   Temsilci mesajı için `history`'yi `after` (son mesaj tarihi) ile yoklar: pencere açıkken 5 sn, kapalıyken 20 sn (sekme
   gizliyken ya da istek sürerken yoklamaz; mesaj `id` ile tekilleşir). `operator` mesajı "Müşteri Temsilcisi" etiketiyle
   basılır (`sf-msg-operator`, asistan sayılmaz; son asistan kartı kullanılabilir kalır), pencere kapalıyken simgede
@@ -1148,7 +1192,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `Tab` all / online / waiting / unread / ordered + sekme sayıları, `Search` müşteri adı / iletişim adresi (≥ 4 rakam
   telefon) / dış sipariş no / mesaj içeriği, `StartDate` / `EndDate` Türkiye günü, son mesaj tarihine göre), `detail`
   (son 500 mesaj, müşteri, açık sepet, siparişler), `read` (okunmamışı sıfırlar), `send` (temsilci mesajı: en fazla 2000
-  karakter (021), süresi dolan oturuma yazılmaz (020), AI açıksa durdurur), `ai` (`IsAiPaused`). Oturumda özet kolonları
+  karakter (021), süresi dolan oturuma yazılmaz (020), AI açıksa durdurur), `delete-message` (`Id` + `MessageId`: kim yazdıysa yazsın mesajı
+  kalıcı siler, özet kolonlarını kalan son mesaja göre yeniden yazar, `state` bildirimi gönderir; mesaj yoksa 025; fotoğrafın
+  dosyası silinmez), `ai` (`IsAiPaused`). Oturumda özet kolonları
   (`Migrations/Storefront/2026-12-12/AddStorefrontConversations.sql`): `IsAiPaused` / `AiPausedByUserId` / `AiPausedDate`,
   `LastMessageDate` / `LastMessagePreview` (200) / `LastMessageRoleCode`, `UnreadCount` (ziyaretçi mesajında artar),
   `LastSeenDate` (widget isteklerinde en fazla 30 sn'de bir yazılır; çevrimiçi = son 90 sn). Kurallar tek yerde:
@@ -1156,7 +1202,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   çağırır). AI durdurulmuş oturumda `StorefrontChatService` ziyaretçi mesajını kaydeder, AI'yı çağırmaz. "Cevap bekleyen"
   = AI durdurulmuş + son mesaj ziyaretçinin. Canlı: `StorefrontChatHub` (`/hubs/storefront-chat`, `Admin` politikası,
   bağlanan kullanıcı `storefront_{companyId}` grubuna) üzerinden `StorefrontChatActivity` olayı (`SessionId`, `Kind`
-  message / state, `Message`); gönderen `IStorefrontChatNotifier` (`StorefrontChatNotifier`, hata loglanır, akışı bozmaz).
+  message / state / seen, `Message`, `VisitorReadDate`); gönderen `IStorefrontChatNotifier` (`StorefrontChatNotifier`, hata loglanır, akışı bozmaz).
+  **Görüldü bilgisi** (`Migrations/Storefront/2026-12-13/AddStorefrontVisitorRead.sql`): `StorefrontChatSessions.VisitorReadDate`
+  ziyaretçinin gördüğü son cevabın tarihidir; mesaj başına kayıt yoktur, `CreatedDate` <= bu tarih olan AI / temsilci mesajı
+  görülmüştür. Widget sohbet ekranda açıkken `history` isteğinde `readUntil` ile bildirir (`AdvanceVisitorRead`: geri
+  alınmaz, şimdiden ileri olmaz), ilerleyince panele `seen` olayı gider. Eski oturumda null = bilinmiyor; panel bir şey yazmaz.
   Menü: `Migrations/Storefront/2026-12-12/AddStorefrontConversationsMenu.sql` (tablo scriptinden sonra; "Sohbetler",
   başlığın en üstünde, roller `/storefront/settings`'ten kopyalanır).
 - **Müşteriler ve Ürünler** (panel, salt okunur; client `/storefront/customers`, `/storefront/products`):
@@ -1166,10 +1216,36 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `StorefrontProductsController` (`POST list`; `IStorefrontProductPanelService`) ürün dizinini yalnız asistanın bağlı olduğu
   eklenti için döner (stok süzgeci `in_stock` / `out_of_stock` / `passive`, kategori, marka, özet, tarama durumu); fiyat ve
   stok son taramadaki değerdir. Adlar `…PanelService`: sohbetin kendi müşteri / ürün servisleri ayrıdır.
+- **Siparişler ve Taslak Siparişler** (panel, salt okunur; client `/storefront/orders`, `/storefront/draft-orders`):
+  `StorefrontOrdersController` (`POST list`, `detail`; `IStorefrontOrderPanelService`) sohbetten onaylanan siparişleri
+  durumlarıyla döner (`sent` / `sending` / `failed`; başka şirketinki `STOREFRONT_023`). `StorefrontDraftOrdersController`
+  (`POST list`, `detail`; `IStorefrontDraftOrderPanelService`) siparişe dönüşmemiş dolu sepetleri döner; ayrı tablo yoktur,
+  kaynak `StorefrontCarts`'tır. Adım (`StorefrontDraftOrderStages`): `cart` yalnız sepet, `info` müşteri bilgisi girildi,
+  `confirm` adres ve ödeme de seçili. Sipariş kaydı açılan sepet (`failed` olsa da) taslakta değil Siparişler'dedir.
+  Sekme sayıları arama ve tarihe göre hesaplanır. Ortak okumalar `StorefrontOrderPanelReader`, arama / Türkiye günü
+  kuralı `StorefrontPanelFilter`. Menü: `Migrations/Storefront/2026-12-13/AddStorefrontOrderMenus.sql`.
+- **Sipariş kaynağı "BGZHUB"dur** (`TicimaxStorefrontOrderGateway.OrderSource` → Ticimax `SiparisKaynagi`; kullanıcı
+  kararı). API Nebim'e sipariş yazmaz: sipariş Nebim'e Ticimax üzerinden gider. 2026-12-13'ten önceki siparişler "Web"dir.
+  E-Ticaret SMS tanımadığı kaynağa SMS göndermediği için kaynak değişirse `OrderSmsProviderChannels`'a da eklenir
+  (`Migrations/OrderSms/2026-12-13/AddBgzhubOrderSmsChannel.sql`; API yayınından önce çalıştırılır).
 - **Durum**: Faz 1 (tablolar + uçlar), Faz 2 (AI cevabı, ürün dizini, ürün / sepet kartları, mağaza bilgileri), Faz 3
   (sohbette sipariş tamamlama, Ticimax üye / adres / sipariş yazma), Faz 4 (widget script'i) ve Faz 5 (panel ekranları,
-  ödeme eşlemesi uçları, menü) tamam. Sonraki faz: Raf Takip'te uçtan uca test. Panelde henüz yok: ayrı sipariş listesi (siparişler müşteri kartında ve Sohbetler'de). Kural: fiyat ve stok her zaman Ticimax'ten okunur, modelden alınmaz;
+  ödeme eşlemesi uçları, menü) tamam. Sonraki faz: Raf Takip'te uçtan uca test. Kural: fiyat ve stok her zaman Ticimax'ten okunur, modelden alınmaz;
   sipariş yalnız özet kartındaki onay düğmesiyle verilir.
+
+### Abonelik ve Faturalama (2026-12-13)
+
+- Satış modeli paket + aylık AI cevap hakkı + ek hak paketi (`Plans`, `PlanApps`, `AiQuotaPacks`, `Subscriptions`,
+  `SubscriptionPayments`); limitlerde **0 = sınırsız**. Servisler `Persistance/Concretes/Services/Billing`, ayarlar
+  `appsettings` → `Billing` (KDV, uyarı günü, `EnforceAccess`, `GraceDays`) ve `PayTr`.
+- **AI cevabını `AiAnswerCounter` sayar** (AI isteği değil, müşterinin gördüğü cevap). Yeni AI uygulaması eklenince oraya da
+  yazılır; AI çalışmadan üretilen mesaj (düğme yanıtı, otomatik mesaj) sayılmaz.
+- **`Billing:EnforceAccess` kapalıyken kimse engellenmez**, yalnız uyarı gösterilir. Açılınca
+  `[AppAccessRequired("APP_CODE")]` olan uçlar paketi olmayan şirkete kapanır; yeni uygulamanın panel controller'ı bu
+  niteliği alır ve kodu paketlere eklenir. Arka plan işleri, webhook'lar ve sitedeki sohbet bu kontrolün dışındadır.
+- Ödeme PayTR iFrame ile (`SubscriptionCheckout`): abonelik yalnız imzası ve tutarı doğrulanan bildirimle (`paytr-callback`)
+  başlar, tarayıcının dönüş adresine güvenilmez; aynı bildirim iki kez gelirse ikinci abonelik açılmaz. Fiyat döviz ise
+  TCMB satış kuruyla TL'ye çevrilir. Kartla otomatik yenileme yoktur.
 
 ### E-Ticaret SMS — OrderSms uygulaması (2026-12-12)
 E-ticaret sitesinde (ilk kaynak yalnız Ticimax) durumu değişen siparişlere şirketin SMS terminalinden (Telsam / NetGSM)
@@ -1330,13 +1406,17 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     aktarılamaz. Yalnız okuma tool'u yazılır. Kolonlar türe göre `AiChatServices/Export/ExportLayout`'tadır (sipariş
     satırı başına bir satır); durum adları `MarketplaceStatusLabels`'tan gelir. Türü belli olmayan liste ve ERP sorguları
     `GenericSheetBuilder` ile kendi alanlarından yazılır, ERP sorgusu `Page` / `PageSize` ile sayfa sayfa okunur.
+  - Geciken siparişler: sipariş kolonlarından "Kargoya Son Teslim" ve "Gecikme (Gün)" (`OrderShippingDeadline`) siparişin
+    `agreedDeliveryDate` alanından ve henüz kargolanmamış durumlardan hesaplanır. Kargoya son teslim tarihi veren yeni
+    sağlayıcının listesi bu alanı bu adla döndürür; vermeyen sağlayıcıda iki kolon boştur.
 - **AI Sohbet'te özel rapor** (`create_report`, `Ai.Persistance/Concretes/Services/Reports/`): model raporun yalnız tarifini
   yazar (`AiReportDefinition`: kaynak listeler, dönem, süzgeç, gruplama, hesap); hesabı sunucu yapar (`AiReportRunner` →
   `ReportTableBuilder`), model toplamı kendisi hesaplamaz. Araç eklentinin değil sohbetindir, Araç İzinleri'nde yer almaz;
   okuduğu her kaynağın izni `IAiChatListReader`'da denetlenir (Excel ile ortak). Kaynaklar `MarketplaceListCatalog`'daki
   listeler ve ERP'nin okuma sorgularıdır; birkaç eklenti tek raporda birleşir, kolonlar Excel'deki başlıklarıyla anılır.
   - Yanıtta tarif `AiChatRenderPayload.Report`'ta saklanır, blok tipi `report`'tur. Kaydederken tarif istemciden alınmaz,
-    mesajdan okunur; liste yanıtı (`Export`) da bütün kolonlarıyla rapor olarak kaydedilir.
+    mesajdan okunur; liste yanıtı (`Export`) da bütün kolonlarıyla rapor olarak kaydedilir. Şu an kaydı olmayan rapor da
+    çizilir (boş tablo), kaydedilir ve zamanlanır: "gecikenleri her sabah gönder" isteği geciken yokken de kurulabilir.
   - Kayıtlı rapor (`dbo.AiReports`) sonucu değil tarifi tutar, her açılışta kaynaklar yeniden okunur (5 dk önbellek). Dönem
     görelidir (`AiReportPeriods`); tarih argümanına `ReportDateArguments` yazar ve sağlayıcının tek çağrıdaki en uzun
     aralığını aracın açıklamasından okuyup ("en fazla 7 gün") dönemi böler. Yeni listeleme tool'unun açıklamasına sınır bu
@@ -1348,13 +1428,26 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     `AiReportChatResponse`'ta kurulur.
   - Yetki: kullanıcı kendi raporunu ve şirketinde paylaşılanı görür, yalnız yazan değiştirir / siler / zamanlar; diğerleri
     "bulunamadı"dır (`AiReportAccess`).
+  - Sohbetten gönderme (`send_report_mail`, `AiReportMailChatTool`): "bu raporu yarın 9'da Ayşe'ye gönder". Adı söylenen kayıtlı
+    rapor, yoksa sohbetteki son rapor / liste gider (kaydedilmemişse kaydedilir, `SaveFromChatAsync`; aynı tarif daha önce
+    kaydedildiyse o kullanılır). Rapor aynı yanıtta hazırlanmış olabilir ("Trendyol'da gecikenleri bana mail at"). Yalnız
+    kullanıcının kendisine ve hemen giden mail onay istemez; boş rapor hemen gönderilmez. Diğerlerinde **onayı sunucu denetler**
+    (`AiReportMailApproval`): model `confirmed` dese de iş, aynı özet önceki bir yanıtta gösterilmediyse yapılmaz; rapor,
+    alıcı, zaman ya da not değişirse özet yeniden gösterilir, onay tek kullanımlıktır. Alıcı adı şirket kullanıcılarından
+    bulunur; dış adres yalnız kullanıcı bu sohbette kendisi yazdıysa kabul edilir (listede / dosyada geçen adrese gitmez).
+    Zamanlama sohbetten yalnız kurulur; değiştirme ve kaldırma Özel Raporlar ekranındadır.
   - Mail (`AiReportMailer`): varsayılan mail hesabından (`IMailSettingService.SendFromDefaultAsync`) alıcı başına ayrı mail,
     yanıt adresi gönderen kullanıcı, ekte Excel. Şirket kullanıcısı olmayan adres `AllowExternal` onayı ister; bir raporda
     en çok 10 alıcı, şirket başına 24 saatte 200 mail. Her gönderim `dbo.AiReportDeliveries`'e yazılır.
   - Zamanlama (`AI_REPORT_MAIL` işi, `AiReportScheduleSender`): oturum yoktur; rapor, yazan kullanıcı adına ve **şirketin**
     tool izinleriyle okunur. Yazan engellenir ya da şirketten ayrılırsa zamanlama kapanır; engellenen alıcıya mail gitmez.
     Rapor hazırlanamazsa 15 dk arayla 3 kez denenir, sonra sahibine haber verilir. Mail gitmeye başlayınca yeniden denenmez
-    (aynı rapor iki kez gitmesin).
+    (aynı rapor iki kez gitmesin). Bir raporun en çok 10 zamanlaması olur: düzenli (`daily`, `weekly`, `monthly`) ya da tek
+    seferlik (`once` + `RunDate`, en fazla bir yıl sonrası). Tek seferlik zamanlama mail gitmeden hemen önce silinir; sonucu
+    `AiReportDeliveries`'te kalır. Sabit tarihli rapor düzenli gönderilmez, bir kez gönderilebilir.
+  - Rapor bildirimleri (`AiReportPushNotifier`): `AC_REPORT_RECEIVED` raporu alan şirket kullanıcısına, `AC_REPORT_SENT` ve
+    `AC_REPORT_FAILED` zamanlamayı kurana gider (elle gönderen sonucu ekranda görür). Alıcının rolünde `/ai-chat/saved-reports`
+    menüsü olmalıdır. Bildirimde rakam yazmaz; bildirim hatası gönderimi başarısız saymaz.
 - **Araç izinleri**: sohbet bir tool'u ancak kodda varsa, `dbo.ExtensionFunctionTools`'ta genel kaydı (`CompanyId = null`)
   `IsActive = 1` ise ve şirket izin verdiyse sunar (`AiChatService` → `IExtensionToolPermissionService.GetToolAccessAsync`,
   60 sn önbellek; izin değişince bu sunucuda hemen düşer). Şirketin izni `dbo.CompanyExtensionToolPermissions.IsAllowed`,

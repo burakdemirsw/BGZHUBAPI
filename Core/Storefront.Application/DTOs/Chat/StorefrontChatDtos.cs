@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using Storefront.Application.DTOs.Widget;
 
 namespace Storefront.Application.DTOs.Chat;
 
@@ -13,6 +14,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// <summary>
 /// Widget'ın görünümü (müşteriye açık; iç ayar dönmez). LauncherText: sohbet düğmesinden çıkan balonun yazısı.
 /// CanSendPhoto: ziyaretçi fotoğraf gönderebilir (sunucuda resimle arama açık); değilse widget fotoğraf düğmesini göstermez.
+/// IsVisible: sohbet düğmesi şu an gösterilir (görünme saatleri). VisibilityChangesInSeconds: bunun kaç saniye sonra
+/// değişeceği (hep aynı kalacaksa null); ziyaretçinin saati yanlış olabileceğinden tarih yerine süre döner.
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -20,7 +23,9 @@ public record StorefrontChatConfigResponse(
     string Position,
     string? AccentColor,
     string? LauncherText,
-    bool CanSendPhoto = false);
+    bool CanSendPhoto = false,
+    bool IsVisible = true,
+    int? VisibilityChangesInSeconds = null);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -28,19 +33,27 @@ public record StartStorefrontChatSessionRequest(string PublicKey, string? Sessio
 /// <summary>
 /// Oturum: token yalnız bu cevapta açık döner, sunucuda özeti tutulur. IsPhoneRequired: ziyaretçi sohbete yazmadan
 /// önce cep telefonunu girmeli (widget ayarı açık ve oturumda telefon yok); widget bunu storefront-chat/phone ile gönderir.
+/// WorkingHours: müşteri temsilcisi mesai bilgisi (ayar kapalıysa null).
 /// </summary>
 public record StorefrontChatSessionResponse(
     string SessionToken,
     DateTime ExpireDate,
     bool IsNew,
     IReadOnlyList<StorefrontChatMessageResponse> Messages,
-    bool IsPhoneRequired);
+    bool IsPhoneRequired,
+    StorefrontWorkingHoursInfo? WorkingHours = null);
 
-/// <summary>Ziyaretçinin sohbet başında girdiği cep telefonu (05XX XXX XX XX, +90 ile ya da boşluksuz da yazılabilir).</summary>
-public record SetStorefrontChatPhoneRequest(string PublicKey, string SessionToken, string? Phone);
+/// <summary>
+/// Ziyaretçinin sohbet başında girdiği cep telefonu (05XX XXX XX XX, +90 ile ya da boşluksuz da yazılabilir) ve tek kutudaki
+/// ad soyadı. Name sitede önbellekte kalmış eski widget'tan gelmez; gelirse ad ve soyadı birlikte taşımalıdır.
+/// </summary>
+public record SetStorefrontChatPhoneRequest(string PublicKey, string SessionToken, string? Phone, string? Name = null);
 
-/// <summary>Kaydedilen telefon, okunur biçimde ("0532 123 45 67").</summary>
-public record StorefrontChatPhoneResponse(string Phone);
+/// <summary>
+/// Kaydedilen telefon, okunur biçimde ("0532 123 45 67"). IsRecognized: numara sitede kayıtlı bir üyenin; siparişte ad ve
+/// e-posta istenmez, kayıtlı adresi sorulur. Üyenin bilgisi bu cevapta dönmez (telefon doğrulanmamıştır).
+/// </summary>
+public record StorefrontChatPhoneResponse(string Phone, bool IsRecognized = false);
 
 /// <summary>
 /// Ziyaretçinin yazdığı mesaj. ProductId: yazarken detayı açık olan ürün (yoksa boş); dizinde bulunmazsa yok sayılır.
@@ -50,9 +63,10 @@ public record SendStorefrontChatMessageRequest(string PublicKey, string SessionT
 
 /// <summary>
 /// Oturumun mesaj geçmişini ister. After verilirse yalnız o tarihten sonra yazılan mesajlar döner (widget sohbet
-/// açıkken temsilci mesajlarını bununla yoklar).
+/// açıkken temsilci mesajlarını bununla yoklar). ReadUntil: ziyaretçinin ekranında görünen son cevabın tarihi; panelde
+/// o tarihe kadarki cevaplar "Görüldü" olur (sohbet ekranda değilse boş).
 /// </summary>
-public record StorefrontChatHistoryRequest(string PublicKey, string SessionToken, DateTime? After = null);
+public record StorefrontChatHistoryRequest(string PublicKey, string SessionToken, DateTime? After = null, DateTime? ReadUntil = null);
 
 /// <summary>
 /// Sohbet mesajı. Role: visitor / assistant / operator (panelden yazan müşteri temsilcisi). Cards: asistanın
@@ -65,15 +79,27 @@ public record StorefrontChatMessageResponse(
     JsonElement? Cards,
     DateTime CreatedDate);
 
-/// <summary>Mesaj gönderiminin sonucu: kaydedilen ziyaretçi mesajı ve (varsa) asistanın cevapları, sırasıyla.</summary>
-public record SendStorefrontChatMessageResponse(IReadOnlyList<StorefrontChatMessageResponse> Messages);
+/// <summary>
+/// Mesaj gönderiminin sonucu: kaydedilen ziyaretçi mesajı ve (varsa) asistanın cevapları, sırasıyla. Sohbeti temsilci
+/// devraldıysa ve mesai dışındaysa cevap yerine mesai dışı bilgisi (role: operator) gelir. Recent yalnız yoklamada
+/// (After verilen geçmiş isteği) dolar.
+/// </summary>
+public record SendStorefrontChatMessageResponse(
+    IReadOnlyList<StorefrontChatMessageResponse> Messages,
+    StorefrontRecentMessages? Recent = null);
+
+/// <summary>
+/// Sohbette duran son mesajlar. Panelden silinen mesaj Ids'te olmaz; widget, ekranında olup burada olmayanı kaldırır. Since:
+/// listedeki en eski mesajın tarihi; bundan öncekiler bilinmez (null: liste sohbetin tamamıdır).
+/// </summary>
+public record StorefrontRecentMessages(IReadOnlyList<Guid> Ids, DateTime? Since);
 
 /// <summary>
 /// Kart düğmesinin işlemi. Fiyat istekte gelmez; dış sistemden canlı okunur.
 /// Sepet: add_to_cart (ProductId, VariantId, Quantity; adet verilmezse 1), view_cart,
 /// update_cart_quantity (LineId, Quantity; 0 satırı çıkarır), remove_from_cart (LineId).
 /// Sipariş: start_checkout, save_customer (Customer), verify_phone (Code), resend_code, save_address (Address),
-/// select_payment (PaymentMethodCode), confirm_order (ConfirmationKey, Note), edit_customer, edit_address, edit_payment.
+/// use_saved_address (SavedAddressId), new_address, select_payment (PaymentMethodCode), confirm_order (ConfirmationKey, Note), edit_customer, edit_address, edit_payment.
 /// </summary>
 public record StorefrontChatActionRequest(
     string PublicKey,
@@ -88,7 +114,8 @@ public record StorefrontChatActionRequest(
     string? PaymentMethodCode = null,
     string? Code = null,
     string? ConfirmationKey = null,
-    string? Note = null);
+    string? Note = null,
+    string? SavedAddressId = null);
 
 /// <summary>Müşteri bilgisi formu. Telefon cep telefonudur (05XX XXX XX XX); e-posta zorunludur.</summary>
 public record StorefrontCheckoutCustomerInput(

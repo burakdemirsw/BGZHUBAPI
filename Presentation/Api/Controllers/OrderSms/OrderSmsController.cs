@@ -2,6 +2,7 @@ using System;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Authorization;
@@ -17,6 +18,7 @@ namespace Api.Controllers.OrderSms;
 /// şirketin kaydı bulunamadı döner.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[AppAccessRequired("ORDER_SMS")]
 [ApiController]
 [Route("api/[controller]")]
 public class OrderSmsController(

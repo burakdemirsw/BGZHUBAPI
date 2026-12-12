@@ -21,6 +21,7 @@ namespace Storefront.Persistance.Concretes.Services.Checkout;
 public class StorefrontCheckoutService(
     IStorefrontRepository<StorefrontCart> cartRepository,
     IStorefrontCustomerService customerService,
+    IStorefrontMemberService memberService,
     IStorefrontPhoneVerificationService phoneVerification,
     IStorefrontPaymentMethodService paymentMethodService,
     IStorefrontOrderPlacementService orderPlacement,
@@ -33,6 +34,8 @@ public class StorefrontCheckoutService(
         StorefrontCodes.ChatActions.VerifyPhone,
         StorefrontCodes.ChatActions.ResendCode,
         StorefrontCodes.ChatActions.SaveAddress,
+        StorefrontCodes.ChatActions.UseSavedAddress,
+        StorefrontCodes.ChatActions.NewAddress,
         StorefrontCodes.ChatActions.SelectPayment,
         StorefrontCodes.ChatActions.ConfirmOrder,
         StorefrontCodes.ChatActions.EditCustomer,
@@ -62,11 +65,13 @@ public class StorefrontCheckoutService(
 
         return action switch
         {
-            StorefrontCodes.ChatActions.StartCheckout => await StartCheckoutAsync(widget, session, cart, cancellationToken),
+            StorefrontCodes.ChatActions.StartCheckout => await StartCheckoutAsync(widget, session, cart, client, cancellationToken),
             StorefrontCodes.ChatActions.SaveCustomer => await SaveCustomerAsync(widget, session, cart, request, client, cancellationToken),
             StorefrontCodes.ChatActions.VerifyPhone => await VerifyPhoneAsync(widget, session, cart, request, cancellationToken),
             StorefrontCodes.ChatActions.ResendCode => await ResendCodeAsync(widget, session, cart, cancellationToken),
             StorefrontCodes.ChatActions.SaveAddress => await SaveAddressAsync(widget, session, cart, request, cancellationToken),
+            StorefrontCodes.ChatActions.UseSavedAddress => await UseSavedAddressAsync(widget, session, cart, request, cancellationToken),
+            StorefrontCodes.ChatActions.NewAddress => await NewAddressAsync(widget, session, cancellationToken),
             StorefrontCodes.ChatActions.SelectPayment => await SelectPaymentAsync(widget, session, cart, request, cancellationToken),
             StorefrontCodes.ChatActions.EditCustomer => await EditCustomerAsync(session, cancellationToken),
             StorefrontCodes.ChatActions.EditAddress => await EditAddressAsync(widget, session, cart, cancellationToken),
@@ -80,7 +85,7 @@ public class StorefrontCheckoutService(
     /// ilerlenmez; ziyaretçi güncel sepeti nedeniyle görüp düğmeye yeniden basar.
     /// </summary>
     private async Task<StorefrontActionResult> StartCheckoutAsync(
-        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontClientContext client, CancellationToken cancellationToken)
     {
         var stock = await orderPlacement.CheckStockAsync(widget, cart, cancellationToken);
         if (cart.Lines.Count == 0)
@@ -92,6 +97,8 @@ public class StorefrontCheckoutService(
                 StorefrontCartService.ToCard(cart) with { Changes = stock.Notes });
         }
 
+        // Sohbet başında üye aranamadıysa (site cevap vermedi, sohbet daha önce başladı) form istemeden önce bir kez daha bakılır.
+        await memberService.RecognizeAsync(widget, session, client.Ip, cancellationToken);
         return await NextStepAsync(widget, session, cart, null, "Stok kontrol edildi, ürünleriniz stokta.", cancellationToken, stock);
     }
 
@@ -100,6 +107,8 @@ public class StorefrontCheckoutService(
     {
         var customer = await customerService.SaveCheckoutCustomerAsync(widget.CompanyId, request.Customer, client.Ip, cancellationToken);
         session.CustomerId = customer.Id;
+        // Bilgileri ziyaretçi kendisi yazdı; artık açık gösterilebilir (kayıtlı adres sepetteki işaretiyle maskeli kalır).
+        session.IsCustomerRecognized = false;
         AssignCustomer(cart, customer);
         await cartRepository.SaveChangesAsync();
 
@@ -149,16 +158,51 @@ public class StorefrontCheckoutService(
         var customer = await RequireCustomerAsync(session, cancellationToken);
         RequireVerified(widget, session, customer);
 
+        // Boş alıcı adı müşterininkiyle doldurulur; ad siteden geldiyse özette açığa çıkmasın diye alıcı yazılmalıdır.
+        if (IsCustomerHidden(session, customer)
+            && (string.IsNullOrWhiteSpace(request.Address?.RecipientFirstName) || string.IsNullOrWhiteSpace(request.Address.RecipientLastName)))
+            throw StorefrontErrors.FieldRequired("Alıcı adı ve soyadı");
+
         var address = await customerService.SaveShippingAddressAsync(customer, request.Address, cancellationToken);
         AssignCustomer(cart, customer);
         cart.ShippingAddressId = address.Id;
         cart.BillingAddressId = address.Id;
+        cart.IsSavedAddress = false;
         cart.UpdatedDate = DateTime.UtcNow;
         await cartRepository.SaveChangesAsync();
 
         // Adres de siparişten önce üyeye eklenir; olmazsa onayda tekrar denenir.
         await TryEnsureAddressAsync(widget, customer, address, cancellationToken);
         return await NextStepAsync(widget, session, cart, customer, "Adresiniz kaydedildi.", cancellationToken);
+    }
+
+    /// <summary>Ziyaretçi kayıtlı adresini seçti; adres siteden yeniden okunur, istekte yalnız seçimi gelir.</summary>
+    private async Task<StorefrontActionResult> UseSavedAddressAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontChatActionRequest request, CancellationToken cancellationToken)
+    {
+        var customer = await RequireCustomerAsync(session, cancellationToken);
+        RequireVerified(widget, session, customer);
+
+        var saved = (await memberService.GetSavedAddressesAsync(widget, customer, cancellationToken))
+            .FirstOrDefault(a => a.ExternalId == request.SavedAddressId)
+            ?? throw StorefrontErrors.SavedAddressUnavailable;
+
+        var address = await customerService.SaveSavedAddressAsync(widget, customer, saved, cancellationToken);
+        AssignCustomer(cart, customer);
+        cart.ShippingAddressId = address.Id;
+        cart.BillingAddressId = address.Id;
+        cart.IsSavedAddress = true;
+        cart.UpdatedDate = DateTime.UtcNow;
+        await cartRepository.SaveChangesAsync();
+
+        return await NextStepAsync(widget, session, cart, customer, "Siparişiniz kayıtlı adresinize gönderilecek.", cancellationToken);
+    }
+
+    private async Task<StorefrontActionResult> NewAddressAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken)
+    {
+        var customer = await RequireCustomerAsync(session, cancellationToken);
+        RequireVerified(widget, session, customer);
+        return new StorefrontActionResult("Teslimat adresinizi girin.", AddressForm(session, customer, null));
     }
 
     private async Task<StorefrontActionResult> SelectPaymentAsync(
@@ -184,8 +228,8 @@ public class StorefrontCheckoutService(
     {
         var customer = session.CustomerId is { } id ? await customerService.GetAsync(id, cancellationToken) : null;
         var mobile = customer is null ? null : customerService.GetMobile(customer);
-        var card = customer is null
-            ? new StorefrontCustomerFormCard(null, null, VisitorPhone(session), null)
+        var card = customer is null || IsCustomerHidden(session, customer)
+            ? VisitorForm(session)
             : new StorefrontCustomerFormCard(
                 customer.FirstName,
                 customer.LastName,
@@ -201,10 +245,19 @@ public class StorefrontCheckoutService(
         if (customer is null)
             return await NextStepAsync(widget, session, cart, null, null, cancellationToken);
 
+        RequireVerified(widget, session, customer);
         var address = cart.ShippingAddressId is { } addressId && cart.CustomerId == customer.Id
             ? await customerService.GetAddressAsync(customer.Id, addressId, cancellationToken)
             : null;
-        return new StorefrontActionResult("Teslimat adresinizi güncelleyin.", AddressForm(customer, address));
+
+        // Kayıtlı adres sohbette düzenlenmez: başka bir kayıtlı adres seçilir ya da yeni adres girilir.
+        if (!cart.IsSavedAddress)
+            return new StorefrontActionResult("Teslimat adresinizi güncelleyin.", AddressForm(session, customer, address));
+
+        var selectedId = address?.Sources.FirstOrDefault(s => s.CompanyExtensionId == widget.CompanyExtensionId)?.ExternalAddressId;
+        return await BuildSavedAddressesAsync(widget, session, customer, selectedId, cancellationToken) is { } saved
+            ? new StorefrontActionResult("Siparişinizi hangi adrese gönderelim?", saved)
+            : new StorefrontActionResult("Teslimat adresinizi girin.", AddressForm(session, customer, null));
     }
 
     private async Task<StorefrontActionResult> EditPaymentAsync(StorefrontWidget widget, StorefrontCart cart, CancellationToken cancellationToken)
@@ -216,8 +269,8 @@ public class StorefrontCheckoutService(
     }
 
     /// <summary>
-    /// Eksik ilk adımın kartı: müşteri bilgisi → (ayar açıksa) telefon doğrulama → teslimat adresi → ödeme yöntemi →
-    /// sipariş özeti. <paramref name="stock"/> bu istekte yapılmış stok kontrolüdür; verilirse özet siteyi yeniden okumaz.
+    /// Eksik ilk adımın kartı: müşteri bilgisi (sitedeki üyeden tanındıysa istenmez) → (ayar açıksa) telefon doğrulama →
+    /// teslimat adresi (sitede kayıtlıysa önce o sorulur) → ödeme yöntemi → sipariş özeti. <paramref name="stock"/> bu istekte yapılmış stok kontrolüdür; verilirse özet siteyi yeniden okumaz.
     /// </summary>
     private async Task<StorefrontActionResult> NextStepAsync(
         StorefrontWidget widget,
@@ -232,8 +285,7 @@ public class StorefrontCheckoutService(
         var mobile = customer is null ? null : customerService.GetMobile(customer);
         if (customer is null || mobile is null)
         {
-            return Result(lead, "Siparişinizi tamamlamak için ad, soyad, cep telefonu ve e-posta bilgilerinizi girin.",
-                new StorefrontCustomerFormCard(null, null, VisitorPhone(session), null));
+            return Result(lead, "Siparişinizi tamamlamak için ad, soyad, cep telefonu ve e-posta bilgilerinizi girin.", VisitorForm(session));
         }
 
         if (widget.IsPhoneVerificationEnabled && !phoneVerification.IsVerified(session, mobile))
@@ -252,7 +304,13 @@ public class StorefrontCheckoutService(
             ? await customerService.GetAddressAsync(customer.Id, addressId, cancellationToken)
             : await ReusePreviousCheckoutAsync(session, cart, customer, cancellationToken);
         if (address is null)
-            return Result(lead, "Teslimat adresinizi girin.", AddressForm(customer, null));
+        {
+            return await BuildSavedAddressesAsync(widget, session, customer, null, cancellationToken) is { } saved
+                ? Result(lead, saved.Options.Count == 1
+                    ? "Sitemizde kayıtlı bir adresiniz var. Siparişinizi bu adrese gönderelim mi?"
+                    : "Sitemizde kayıtlı adresleriniz var. Siparişinizi hangisine gönderelim?", saved)
+                : Result(lead, "Teslimat adresinizi girin.", AddressForm(session, customer, null));
+        }
 
         var options = await paymentMethodService.GetAvailableAsync(widget, cancellationToken);
         if (options.Count == 0)
@@ -260,7 +318,7 @@ public class StorefrontCheckoutService(
         if (cart.PaymentMethodCode is null || options.All(o => o.Code != cart.PaymentMethodCode))
             return Result(lead, "Ödeme yöntemini seçin.", PaymentCard(widget, options, null));
 
-        var summary = await orderPlacement.BuildSummaryAsync(widget, cart, customer, stock, cancellationToken);
+        var summary = await orderPlacement.BuildSummaryAsync(widget, session, cart, customer, stock, cancellationToken);
         return Result(lead, summary.Text, summary.Card);
     }
 
@@ -274,7 +332,7 @@ public class StorefrontCheckoutService(
         var previous = await cartRepository
             .GetWhere(c => c.SessionId == session.Id && c.Id != cart.Id && c.CustomerId == customer.Id && c.ShippingAddressId != null, tracking: false)
             .OrderByDescending(c => c.UpdatedDate)
-            .Select(c => new { c.ShippingAddressId, c.PaymentMethodCode })
+            .Select(c => new { c.ShippingAddressId, c.IsSavedAddress, c.PaymentMethodCode })
             .FirstOrDefaultAsync(cancellationToken);
         if (previous?.ShippingAddressId is not { } addressId)
             return null;
@@ -285,6 +343,7 @@ public class StorefrontCheckoutService(
 
         cart.ShippingAddressId = address.Id;
         cart.BillingAddressId = address.Id;
+        cart.IsSavedAddress = previous.IsSavedAddress;
         cart.PaymentMethodCode ??= previous.PaymentMethodCode;
         cart.UpdatedDate = DateTime.UtcNow;
         await cartRepository.SaveChangesAsync();
@@ -300,6 +359,7 @@ public class StorefrontCheckoutService(
         cart.CustomerId = customer.Id;
         cart.ShippingAddressId = null;
         cart.BillingAddressId = null;
+        cart.IsSavedAddress = false;
         cart.UpdatedDate = DateTime.UtcNow;
         return true;
     }
@@ -313,6 +373,39 @@ public class StorefrontCheckoutService(
         var mobile = customerService.GetMobile(customer) ?? throw StorefrontErrors.CheckoutCustomerRequired;
         if (widget.IsPhoneVerificationEnabled && !phoneVerification.IsVerified(session, mobile))
             throw StorefrontErrors.PhoneVerificationRequired;
+    }
+
+    /// <summary>
+    /// Müşterinin adı ve e-postası siteden geldi, telefonun ziyaretçiye ait olduğu ise doğrulanmadı: bu bilgiler forma
+    /// açık yazılmaz.
+    /// </summary>
+    private bool IsCustomerHidden(StorefrontChatSession session, StorefrontCustomer customer)
+        => session.IsCustomerRecognized && !IsPhoneVerified(session, customer);
+
+    private bool IsPhoneVerified(StorefrontChatSession session, StorefrontCustomer customer)
+        => customerService.GetMobile(customer) is { } mobile && phoneVerification.IsVerified(session, mobile);
+
+    /// <summary>Sitedeki kayıtlı adreslerin seçim kartı; kayıtlı adres yoksa (ya da okunamadıysa) null.</summary>
+    private async Task<StorefrontSavedAddressesCard?> BuildSavedAddressesAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCustomer customer, string? selectedId, CancellationToken cancellationToken)
+    {
+        var addresses = await memberService.GetSavedAddressesAsync(widget, customer, cancellationToken);
+        if (addresses.Count == 0)
+            return null;
+
+        var isVerified = IsPhoneVerified(session, customer);
+        return new StorefrontSavedAddressesCard(
+            addresses.Select(a =>
+            {
+                var location = $"{a.District.Trim()} / {a.City.Trim()}";
+                return isVerified
+                    ? new StorefrontSavedAddressOption(
+                        a.ExternalId,
+                        string.IsNullOrWhiteSpace(a.Title) ? location : $"{a.Title.Trim()} — {location}",
+                        string.IsNullOrWhiteSpace(a.RecipientName) ? a.AddressLine.Trim() : $"{a.RecipientName.Trim()}, {a.AddressLine.Trim()}")
+                    : new StorefrontSavedAddressOption(a.ExternalId, location, StorefrontMaskRules.AddressLine(a.AddressLine));
+            }).ToList(),
+            addresses.Any(a => a.ExternalId == selectedId) ? selectedId : null);
     }
 
     /// <summary>Müşteriyi e-ticaret sitesinde açmayı dener; olmazsa sipariş onayında tekrar denenir.</summary>
@@ -340,8 +433,11 @@ public class StorefrontCheckoutService(
         }
     }
 
-    /// <summary>Adres formu: kayıtlı adres yoksa alıcı adı ve telefonu müşteri bilgisinden doldurulur.</summary>
-    private StorefrontAddressFormCard AddressForm(StorefrontCustomer customer, StorefrontCustomerAddress? address)
+    /// <summary>
+    /// Adres formu: kayıtlı adres yoksa alıcı adı ve telefonu müşteri bilgisinden doldurulur. Ad siteden geldiyse ve telefon
+    /// doğrulanmadıysa ziyaretçinin sohbet başında yazdığı ad kullanılır (yoksa boş kalır).
+    /// </summary>
+    private StorefrontAddressFormCard AddressForm(StorefrontChatSession session, StorefrontCustomer customer, StorefrontCustomerAddress? address)
     {
         if (address is not null)
         {
@@ -357,9 +453,11 @@ public class StorefrontCheckoutService(
         }
 
         var mobile = customerService.GetMobile(customer);
+        var visitor = VisitorName(session);
+        var hidden = IsCustomerHidden(session, customer);
         return new StorefrontAddressFormCard(
-            customer.FirstName,
-            customer.LastName,
+            hidden ? visitor?.FirstName : customer.FirstName,
+            hidden ? visitor?.LastName : customer.LastName,
             mobile is null ? null : StorefrontContactRules.FormatMobile(mobile),
             null,
             null,
@@ -381,7 +479,17 @@ public class StorefrontCheckoutService(
     private static StorefrontActionResult Result(string? lead, string text, StorefrontChatCard card)
         => new(lead is null ? text : $"{lead} {text}", card);
 
-    /// <summary>Sohbet başında girilen telefon ("0532 123 45 67"); müşteri formu bununla dolu gelir.</summary>
+    /// <summary>Müşteri formu, sohbet başında yazılan ad soyad ve telefonla dolu gelir.</summary>
+    private static StorefrontCustomerFormCard VisitorForm(StorefrontChatSession session)
+    {
+        var name = VisitorName(session);
+        return new StorefrontCustomerFormCard(name?.FirstName, name?.LastName, VisitorPhone(session), null);
+    }
+
+    private static (string FirstName, string LastName)? VisitorName(StorefrontChatSession session)
+        => StorefrontContactRules.SplitName(session.VisitorName, StorefrontContactRules.MaxNamePartLength);
+
+    /// <summary>Sohbet başında girilen telefon ("0532 123 45 67").</summary>
     private static string? VisitorPhone(StorefrontChatSession session)
         => string.IsNullOrEmpty(session.VisitorPhone) ? null : StorefrontContactRules.FormatMobile(session.VisitorPhone);
 }

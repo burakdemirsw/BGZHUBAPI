@@ -26,6 +26,13 @@ namespace Ai.Application.Services
         /// </summary>
         Task<int> FillMissingLocalCostsAsync(int maxRows, int maxFetches, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Kaynağın kaydına (SourceRecordId, ör. site sohbeti) bugüne kadar yapılan AI harcaması, yerel para
+        /// (LocalCurrencyCode, "TRY") ile. Kuru henüz işlenmemiş istekler en son kurla çevrilir; fiyatı tanımlı olmayan
+        /// modelin istekleri toplama girmez.
+        /// </summary>
+        Task<decimal> GetRecordLocalCostAsync(Guid companyId, Guid sourceRecordId, CancellationToken cancellationToken = default);
+
         // Raporlar
         Task<AiUsageReportResponse> GetUsageReportAsync(AiReportFilterRequest filter);
         Task<AiErrorReportResponse> GetErrorReportAsync(AiReportFilterRequest filter);

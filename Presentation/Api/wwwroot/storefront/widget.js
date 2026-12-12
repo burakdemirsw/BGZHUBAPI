@@ -10,10 +10,15 @@
  * - Sunucudan gelen metin her zaman metin olarak basılır (innerHTML yalnız sabit SVG simgeleri ve stil için kullanılır).
  * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history. Fiyat istekte gönderilmez; sunucu canlı okur.
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
- *   cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
- *   durumda telefon kartını yeniden gösterir.
+ *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
+ *   durumda telefon kartını yeniden gösterir. Numara sitede kayıtlı bir üyeninse (phone cevabında isRecognized) siparişte
+ *   ad / e-posta istenmez ve kayıtlı adres sorulur (saved_addresses). Telefon doğrulanmadığı için üyenin bilgileri
+ *   sunucudan maskeli gelir.
  * - Müşteri temsilcisi panelden yazabilir: oturum açıldıktan sonra yeni mesajlar history (after) ile yoklanır (sohbet
  *   açıkken 5, kapalıyken 20 sn'de bir; sekme arka plandayken yoklanmaz). Kapalıyken gelen mesaj düğmede sayı gösterir.
+ * - Görüldü bilgisi: sohbet ekranda açıkken görünen son cevabın tarihi yoklamayla birlikte gider (history readUntil); panelde
+ *   o tarihe kadarki cevaplar "Görüldü" olur. Pencere kapalıyken, "Mesajlar" ekranındayken ya da ürün detayı sohbeti
+ *   örterken bildirilmez.
  * - Oturum token'ı tarayıcıda (localStorage) anahtar başına saklanır; görünüm ayarı 10 dakika önbellekte tutulur.
  * - "Mesajlar" ekranı: ziyaretçinin bu tarayıcıdaki sohbetleri (localStorage chats: token, başlık, son mesaj, okunmamış).
  *   Liste yalnız tarayıcıdadır; sunucudan telefona göre sohbet istenmez (telefon doğrulanmamıştır). Listeden silinen
@@ -25,8 +30,16 @@
  *   kontrolün saati (stockCheckedDate), sepet ve özet kartında kontrolde değişenler (changes) yazar. Stoğa widget karar vermez.
  * - Sohbet o ziyarette (sekmede) açılmadıysa açma düğmesi hareketlenir; ayarda balon yazısı (launcherText) varsa birkaç
  *   saniye sonra düğmeden balon çıkar. Balon × ile kapatılınca ya da sohbet açılınca o sekmede bir daha çıkmaz.
+ * - Açma düğmesi sitenin kendi sabit düğmelerinin (WhatsApp, yukarı çık, çerez çubuğu, alt menü) üstüne binmez: duracağı
+ *   alan düzenli ölçülür, doluysa düğme engelin üstüne kayar, engel kalkınca yerine iner (placeLauncher).
  * - Masaüstünde başlıktaki düğmeyle tam ekrana geçilir (sekmede hatırlanır, sohbet kapanınca normale döner);
  *   telefonda sohbet zaten tam ekrandır.
+ * - Mesai saatleri: ayarda açıksa session cevabındaki workingHours (isOpen, summary, nextOpening) başlığın altındaki şeritte
+ *   yazar; açık / kapalı bilgisini sunucu verir. Sohbeti temsilci devraldıysa mesai dışında yazılan mesaja sunucu mesai
+ *   bilgisiyle cevap verir (role: operator).
+ * - Görünme saatleri: config.isVisible false ise düğme hiç çizilmez; visibilityChangesInSeconds dolunca ayar yeniden okunur
+ *   ve düğme sayfa yenilenmeden görünür / kaybolur (applyVisibility). Sohbeti o sekmede açmış ziyaretçide ve panelin
+ *   önizlemesinde saatler uygulanmaz: başlamış konuşma ya da sipariş yarıda kesilmesin.
  * - Fotoğraf: config.canSendPhoto açıksa (mağazada resimle arama çalışıyorsa) yazma alanında fotoğraf düğmesi çıkar.
  *   Seçilen görsel tarayıcıda küçültülüp JPEG'e çevrilir (dosyadaki konum vb. bilgiler gitmez) ve mesajla birlikte
  *   gönderilir (message photo: base64); yazı zorunlu değildir. Sunucu fotoğrafa benzeyen ürünleri arar; fotoğraf
@@ -40,12 +53,16 @@
   let host = null;
   let pollTimer = null;
   let teaserTimer = null;
+  let visibilityTimer = null;
+  let stopPlacement = null;
   // Panelin önizlemesi sayfadan çıkarken widget'ı kaldırır; sitede çağrılmaz.
   window.__bgzStorefrontChat = {
     destroy() {
       destroyed = true;
       clearTimeout(pollTimer);
       clearTimeout(teaserTimer);
+      clearTimeout(visibilityTimer);
+      if (stopPlacement) stopPlacement();
       if (host) host.remove();
       delete window.__bgzStorefrontChat;
     },
@@ -65,6 +82,9 @@
   const DEFAULT_WELCOME = 'Merhaba! Ürünlerimizle ilgili size nasıl yardımcı olabilirim?';
   const GENERIC_ERROR = 'Bir sorun oluştu; lütfen biraz sonra tekrar deneyin.';
   const CONFIG_TTL_MS = 10 * 60 * 1000;
+  /** Görünme saati değişince ayar, açık sayfalar aynı anda istek atmasın diye bu süre içinde rastgele bir anda okunur. */
+  const VISIBILITY_SPREAD_MS = 15000;
+  const VISIBILITY_RETRY_MS = 60000;
   const MAX_MESSAGE_LENGTH = 1000;
   const MAX_QUANTITY = 99;
   const MOBILE_QUERY = '(max-width: 480px)';
@@ -72,6 +92,8 @@
   /** Temsilci mesajlarının yoklama aralığı: sohbet açıkken / kapalıyken. */
   const POLL_OPEN_MS = 5000;
   const POLL_CLOSED_MS = 20000;
+  /** Ekranda yeni görülen cevap varsa yoklama öne alınır (panelde "Görüldü" gecikmesin). */
+  const POLL_SEEN_MS = 1000;
   const WIDGET_UNAVAILABLE = 'STOREFRONT_101';
   /** Ayar açık ve oturumda telefon yok: önce cep telefonu girilmeli. */
   const PHONE_REQUIRED = 'STOREFRONT_129';
@@ -103,7 +125,7 @@
   const QUARTER_NOT_LISTED = '-';
 
   /** Durumu sunucudaki sepete / sipariş adımına bağlı kartlar: yalnız son asistan mesajındaki kullanılabilir. */
-  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'payment_options', 'order_summary', 'order_result'];
+  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'order_summary', 'order_result'];
 
   const CITIES = ['Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 'Ankara', 'Antalya', 'Ardahan', 'Artvin',
     'Aydın', 'Balıkesir', 'Bartın', 'Batman', 'Bayburt', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale',
@@ -162,12 +184,14 @@ button:disabled { cursor: default; }
 .sf-icon svg { width: 20px; height: 20px; }
 .sf-launcher:focus-visible, .sf-btn:focus-visible, .sf-icon-btn:focus-visible, .sf-send:focus-visible { outline: 3px solid var(--sf-accent-ring); outline-offset: 2px; }
 
-/* Açma düğmesi */
+/* Açma düğmesi. --sf-lift: sitenin o köşedeki sabit düğmesine binmemek için yukarı kayma; .sf-spot: kaymamış yerin ölçüsü */
+.sf-spot { position: fixed; bottom: 24px; right: 24px; width: 60px; height: 60px; visibility: hidden; pointer-events: none; }
+.sf-left .sf-spot { right: auto; left: 24px; }
 .sf-launcher {
-  position: fixed; bottom: 24px; right: 24px; z-index: 2147483000; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%;
+  position: fixed; bottom: calc(24px + var(--sf-lift, 0px)); right: 24px; z-index: 2147483000; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%;
   background: var(--sf-gradient); color: var(--sf-accent-text);
   box-shadow: 0 12px 28px -8px var(--sf-accent-shadow), 0 4px 10px rgba(0, 0, 0, .12);
-  display: flex; align-items: center; justify-content: center; transition: transform .2s ease, box-shadow .2s ease;
+  display: flex; align-items: center; justify-content: center; transition: transform .2s ease, box-shadow .2s ease, bottom .25s ease;
 }
 .sf-launcher:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 16px 32px -8px var(--sf-accent-shadow), 0 6px 14px rgba(0, 0, 0, .14); }
 .sf-launcher .sf-icon { animation: sf-turn .25s ease-out; }
@@ -181,7 +205,7 @@ button:disabled { cursor: default; }
 
 /* Düğmeden çıkan balon: düğmenin ortasından büyüyerek açılır */
 .sf-teaser {
-  position: fixed; bottom: 30px; right: 96px; z-index: 2147483000; display: flex; align-items: center; isolation: isolate;
+  position: fixed; bottom: calc(30px + var(--sf-lift, 0px)); transition: bottom .25s ease; right: 96px; z-index: 2147483000; display: flex; align-items: center; isolation: isolate;
   max-width: min(300px, calc(100vw - 120px)); background: var(--sf-bg); color: var(--sf-text); border-radius: 18px 18px 6px 18px;
   box-shadow: 0 18px 40px -12px rgba(16, 24, 40, .35), 0 0 0 1px rgba(16, 24, 40, .06);
   transform-origin: calc(100% + 42px) calc(100% - 24px); animation: sf-teaser-in .55s cubic-bezier(.18, 1.25, .4, 1) both;
@@ -223,6 +247,9 @@ button:disabled { cursor: default; }
   display: flex; flex-direction: column; overflow: hidden; transform-origin: bottom right; animation: sf-pop .28s cubic-bezier(.16, 1, .3, 1);
 }
 .sf-left .sf-panel { right: auto; left: 24px; transform-origin: bottom left; }
+/* Düğme yukarı kaymışsa pencere köşeye oturur (kısalmasın); düğme gizlenir, başlıktaki × kapatır */
+.sf-lifted .sf-panel { bottom: 24px; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); }
+.sf-lifted.sf-open .sf-launcher { display: none; }
 /* Panelin iki görünümü: sohbet ve "Mesajlar" listesi. Sahne, ürün detayının örttüğü alandır (yazma alanı açıkta kalır). */
 .sf-view, .sf-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sf-stage { position: relative; overflow: hidden; }
@@ -247,6 +274,16 @@ button:disabled { cursor: default; }
 .sf-icon-btn .sf-icon svg { width: 18px; height: 18px; }
 .sf-chat-header { gap: 8px; padding-left: 8px; }
 .sf-back .sf-icon svg { width: 22px; height: 22px; }
+
+/* Müşteri temsilcisi mesai saatleri */
+.sf-hours {
+  flex: none; display: flex; align-items: flex-start; justify-content: center; gap: 6px; padding: 7px 14px; background: var(--sf-bg);
+  border-bottom: 1px solid var(--sf-border); color: var(--sf-muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.sf-hours[hidden] { display: none; }
+.sf-hours .sf-icon { flex: none; margin-top: 1px; }
+.sf-hours .sf-icon svg { width: 14px; height: 14px; }
+.sf-hours strong { color: var(--sf-text); font-weight: 600; }
 
 .sf-avatar {
   position: relative; width: 30px; height: 30px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
@@ -580,7 +617,7 @@ textarea.sf-input { resize: vertical; }
 .sf-result-failed .sf-result-icon { background: var(--sf-danger-soft); color: var(--sf-danger); }
 
 /* Tam ekran (masaüstü) */
-.sf-full .sf-panel, .sf-full.sf-left .sf-panel {
+.sf-full .sf-panel, .sf-full.sf-left .sf-panel, .sf-full.sf-lifted .sf-panel {
   top: 0; right: 0; bottom: 0; left: 0; width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; animation: sf-fade .2s ease-out;
 }
 .sf-open.sf-full .sf-launcher { display: none; }
@@ -605,11 +642,13 @@ textarea.sf-input { resize: vertical; }
 
 /* Telefon: sohbet her zaman tam ekran */
 @media (max-width: 480px) {
-  .sf-launcher { bottom: 16px; right: 16px; width: 56px; height: 56px; }
-  .sf-left .sf-launcher { left: 16px; }
-  .sf-teaser { bottom: 20px; right: 84px; max-width: calc(100vw - 100px); transform-origin: calc(100% + 40px) calc(100% - 24px); }
+  .sf-launcher, .sf-spot { right: 16px; width: 56px; height: 56px; }
+  .sf-launcher { bottom: calc(16px + var(--sf-lift, 0px)); }
+  .sf-spot { bottom: 16px; }
+  .sf-left .sf-launcher, .sf-left .sf-spot { right: auto; left: 16px; }
+  .sf-teaser { bottom: calc(20px + var(--sf-lift, 0px)); right: 84px; max-width: calc(100vw - 100px); transform-origin: calc(100% + 40px) calc(100% - 24px); }
   .sf-left .sf-teaser { right: auto; left: 84px; transform-origin: -40px calc(100% - 24px); }
-  .sf-panel, .sf-left .sf-panel {
+  .sf-panel, .sf-left .sf-panel, .sf-lifted .sf-panel {
     top: 0; right: 0; bottom: 0; left: 0; width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; animation: sf-fade .2s ease-out;
   }
   .sf-open .sf-launcher { display: none; }
@@ -701,6 +740,7 @@ textarea.sf-input { resize: vertical; }
     const data = await post('session', { publicKey, sessionToken: reuse ? previous : null });
     if (previous && previous !== data.sessionToken) forgetChat(previous);
     setToken(data.sessionToken);
+    showWorkingHours(data.workingHours);
     return data;
   }
 
@@ -759,6 +799,9 @@ textarea.sf-input { resize: vertical; }
     return line.length > 90 ? `${line.slice(0, 89)}…` : line;
   }
 
+  /** Mesajın listedeki metni; yazısı yoksa "Fotoğraf" ya da verilen ad. */
+  const messageLabel = (message, fallback) => snippet(message.text) || (hasPhoto(message) ? 'Fotoğraf' : fallback);
+
   /**
    * Sohbetin yeni mesajlarını listeye işler: başlık ziyaretçinin ilk mesajı, önizleme son mesajdır. Mesajı olmayan
    * sohbet listeye girmez. read: mesajlar ekranda görüldü; görülmediyse asistan / temsilci mesajları okunmamış sayılır.
@@ -773,25 +816,32 @@ textarea.sf-input { resize: vertical; }
 
     if (!chat) {
       const first = fresh.find((message) => message.role === 'visitor') || fresh[0];
-      chat = { token, title: snippet(first.text) || (hasPhoto(first) ? 'Fotoğraf' : 'Sohbet'), preview: '', at: null, unread: 0 };
+      chat = { token, title: messageLabel(first, 'Sohbet'), preview: '', at: null, unread: 0 };
       chats.push(chat);
     }
     if (fresh.length) {
       const last = fresh[fresh.length - 1];
-      chat.preview = snippet(last.text) || (hasPhoto(last) ? 'Fotoğraf' : 'Ürün önerisi');
+      chat.preview = messageLabel(last, 'Ürün önerisi');
       chat.at = last.createdDate;
     }
     chat.unread = read ? 0 : (Number(chat.unread) || 0) + fresh.filter((message) => message.role !== 'visitor').length;
     writeChats(chats);
   }
 
+  /** Ayarın görünme durumunun değişeceği an (tarayıcı saatiyle); hep aynıysa null. */
+  function visibilityChangeAt(entry) {
+    const seconds = Number(entry.data && entry.data.visibilityChangesInSeconds);
+    return seconds > 0 ? entry.at + seconds * 1000 : null;
+  }
+
+  /** Görünüm ayarı ve okunduğu an ({ at, data }); önbellek görünme durumu değişince de geçersiz olur. */
   async function loadConfig() {
     const cached = isPreview ? null : parseJson(local.get('config'));
-    if (cached && cached.data && Date.now() - cached.at < CONFIG_TTL_MS) return cached.data;
+    if (cached && cached.data && Date.now() < Math.min(cached.at + CONFIG_TTL_MS, visibilityChangeAt(cached) || Infinity)) return cached;
 
-    const data = await post('config', { publicKey });
-    local.set('config', JSON.stringify({ at: Date.now(), data }));
-    return data;
+    const entry = { at: Date.now(), data: await post('config', { publicKey }) };
+    local.set('config', JSON.stringify(entry));
+    return entry;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -979,7 +1029,12 @@ textarea.sf-input { resize: vertical; }
   let ui = null;
   /** Ekrandaki mesajlar (yoklamada aynı mesaj iki kez çizilmesin) ve en yenisinin tarihi (sunucunun verdiği biçimde). */
   const seenIds = new Set();
+  /** Ekrandaki kayıtlı mesajlar (kimlik → { message, node }): panelden silineni kaldırmak için. */
+  const shown = new Map();
   let lastCreated = null;
+  /** Ekrandaki son cevabın (asistan / temsilci) tarihi ve sunucuya "görüldü" diye bildirilen son tarih. */
+  let lastAnswer = null;
+  let reportedAnswer = null;
   let polling = false;
 
   /** Asistanın simgesi; başlıktaki çevrimiçi noktasıyla. */
@@ -1034,7 +1089,8 @@ textarea.sf-input { resize: vertical; }
         el('div', { class: 'sf-title', title }, title),
         el('div', { class: 'sf-subtitle' }, 'Çevrimiçi · Hemen yanıt verir')),
       headActions());
-    const stage = el('div', { class: 'sf-stage' }, header, messages);
+    const hours = el('div', { class: 'sf-hours', hidden: true });
+    const stage = el('div', { class: 'sf-stage' }, header, hours, messages);
     const chatView = el('div', { class: 'sf-view' }, stage, composer);
 
     const chatCount = el('div', { class: 'sf-subtitle' });
@@ -1050,7 +1106,8 @@ textarea.sf-input { resize: vertical; }
 
     const panel = el('section', { class: 'sf-panel', role: 'dialog', 'aria-label': title, hidden: true }, chatView, listView);
 
-    root.append(panel, launcher);
+    const spot = el('div', { class: 'sf-spot', 'aria-hidden': 'true' });
+    root.append(spot, panel, launcher);
     shadow.append(style, root);
     document.body.append(host);
 
@@ -1075,7 +1132,7 @@ textarea.sf-input { resize: vertical; }
     ['keydown', 'keyup', 'keypress'].forEach((type) => root.addEventListener(type, (e) => e.stopPropagation()));
 
     ui = {
-      root, panel, launcher, chatView, stage, header, messages, thread, textarea, send, expands,
+      root, spot, panel, launcher, chatView, stage, header, hours, messages, thread, textarea, send, expands,
       listView, chats, chatCount, newChat, composerBox, attach, fileInput, photoDraft,
       // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
       typing: null, phoneGate: null, teaser: null, sheet: null, lastDay: null, photo: null, title, config: config || {},
@@ -1089,6 +1146,111 @@ textarea.sf-input { resize: vertical; }
       startAttention();
       renderBadge();
     }
+    startPlacement();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Düğmenin yeri: sitenin sabit düğmeleriyle üst üste gelmesin
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** Engelle düğme arasında bırakılan boşluk ve bundan yakın olanın engel sayıldığı mesafe (px; boşluktan küçük olmalı). */
+  const PLACE_GAP = 12;
+  const PLACE_REACH = 8;
+  /** Alan her yönde bu kadar noktadan yoklanır (~25 px arayla). */
+  const PLACE_SAMPLES = 4;
+  /** Ekran yüksekliğinin bu oranından uzun öğe (perde, açılır menü) engel sayılmaz; düğme de bundan fazla yükselmez. */
+  const PLACE_MAX_RATIO = 0.6;
+  const PLACE_MAX_STEPS = 10;
+  /** Sonradan yüklenen / kapanan düğmeler için ölçüm aralığı; kaydırma ve boyut değişiminde hemen ölçülür. */
+  const PLACE_INTERVAL_MS = 1000;
+  const PLACE_THROTTLE_MS = 150;
+
+  let lift = 0;
+
+  function startPlacement() {
+    if (!document.elementsFromPoint) return;
+    let pending = null;
+    const soon = () => {
+      if (!pending) pending = setTimeout(() => { pending = null; placeLauncher(); }, PLACE_THROTTLE_MS);
+    };
+    const timer = setInterval(placeLauncher, PLACE_INTERVAL_MS);
+    window.addEventListener('scroll', soon, { passive: true });
+    window.addEventListener('resize', soon);
+    stopPlacement = () => {
+      clearInterval(timer);
+      clearTimeout(pending);
+      window.removeEventListener('scroll', soon);
+      window.removeEventListener('resize', soon);
+    };
+    placeLauncher();
+  }
+
+  function placeLauncher() {
+    if (destroyed || document.visibilityState === 'hidden') return;
+    // Tam ekranda düğme görünmez.
+    if (state.open && (state.full || isMobile())) return;
+    const next = measureLift();
+    // Sohbet açıkken pencere yerinden oynamasın: yalnız ilk kez engel görülünce köşeye oturur.
+    if (next === lift || (state.open && lift > 0)) return;
+    lift = next;
+    ui.root.style.setProperty('--sf-lift', `${lift}px`);
+    ui.root.classList.toggle('sf-lifted', lift > 0);
+  }
+
+  /** Düğmenin asıl yerinden kaç px yukarıda boş yer bulduğu; yer yoksa 0 (asıl yerinde kalır). */
+  function measureLift() {
+    const spot = ui.spot.getBoundingClientRect();
+    const maxSize = window.innerHeight * PLACE_MAX_RATIO;
+    let found = 0;
+    for (let step = 0; step < PLACE_MAX_STEPS; step++) {
+      const top = obstacleTop(spot, found, maxSize);
+      if (top === null) return found;
+      found = Math.ceil(spot.bottom - top + PLACE_GAP);
+      if (found > maxSize || spot.top - found < PLACE_GAP) return 0;
+    }
+    return 0;
+  }
+
+  /** Düğme `offset` kadar yukarıdayken değdiği sabit öğelerin en üst noktası; alan boşsa null. */
+  function obstacleTop(spot, offset, maxSize) {
+    const left = spot.left - PLACE_REACH;
+    const top = spot.top - offset - PLACE_REACH;
+    const stepX = (spot.width + 2 * PLACE_REACH) / (PLACE_SAMPLES - 1);
+    const stepY = (spot.height + 2 * PLACE_REACH) / (PLACE_SAMPLES - 1);
+    const hits = new Set();
+    for (let x = 0; x < PLACE_SAMPLES; x++) {
+      for (let y = 0; y < PLACE_SAMPLES; y++) collectAt(document, left + x * stepX, top + y * stepY, hits);
+    }
+
+    let highest = null;
+    hits.forEach((node) => {
+      const box = node.getBoundingClientRect();
+      if (box.height > maxSize || (highest !== null && box.top >= highest) || !isPinned(node)) return;
+      highest = box.top;
+    });
+    return highest;
+  }
+
+  /** Noktadaki öğeler; başka eklentilerin shadow DOM'undaki düğmeler de görülür. */
+  function collectAt(scope, x, y, hits) {
+    scope.elementsFromPoint(x, y).forEach((node) => {
+      if (node === host || hits.has(node)) return;
+      hits.add(node);
+      if (node.shadowRoot) collectAt(node.shadowRoot, x, y, hits);
+    });
+  }
+
+  /** Ekrana sabitlenmiş (sayfayla kaymayan) ve görünen öğe mi? Sayfanın kendi içeriği engel değildir. */
+  function isPinned(node) {
+    for (let current = node; current && current !== document.body && current !== document.documentElement;
+      current = current.parentElement || current.getRootNode().host) {
+      const style = getComputedStyle(current);
+      if (Number(style.opacity) < 0.1) return false;
+      // Sabit bir kutunun içinde kayan içerik (ör. sepet listesi) yer tutmaz.
+      if (current !== node && /auto|scroll/.test(style.overflowY) && current.scrollHeight > current.clientHeight) return false;
+      if (style.position === 'fixed' || (style.position === 'sticky' && style.bottom !== 'auto')) return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -1181,6 +1343,7 @@ textarea.sf-input { resize: vertical; }
       scrollToBottom();
     }
     ensureLoaded();
+    schedulePoll();
     if (!isMobile()) setTimeout(focusInput, 50);
   }
 
@@ -1274,7 +1437,10 @@ textarea.sf-input { resize: vertical; }
     ui.phoneGate = null;
     ui.lastDay = null;
     seenIds.clear();
+    shown.clear();
     lastCreated = null;
+    lastAnswer = null;
+    reportedAnswer = null;
   }
 
   let refreshedAt = 0;
@@ -1317,9 +1483,23 @@ textarea.sf-input { resize: vertical; }
   }
 
   /** Yazma alanına, telefon bekleniyorsa telefon alanına odaklanır. */
+  /** Başlığın altındaki mesai şeridi; ayar kapalıysa (bilgi yoksa) görünmez. */
+  function showWorkingHours(info) {
+    const strip = ui.hours;
+    strip.textContent = '';
+    strip.hidden = !(info && info.summary);
+    if (strip.hidden) return;
+    strip.append(icon('clock'), el('span', null,
+      'Müşteri temsilcisi: ', el('strong', null, info.summary),
+      info.isOpen ? '' : ` · Şu an mesai dışı${info.nextOpening ? `, sonraki mesai ${info.nextOpening}` : ''}`));
+  }
+
   function focusInput() {
-    const phone = state.phoneRequired && ui.phoneGate && ui.phoneGate.isConnected ? ui.phoneGate.elements.phone : null;
-    (phone || ui.textarea).focus();
+    const gate = state.phoneRequired && ui.phoneGate && ui.phoneGate.isConnected ? ui.phoneGate : null;
+    if (!gate) return ui.textarea.focus();
+    // Ad yazılıysa sıra telefondadır. ("name" formun kendi özelliği de olduğundan alan namedItem ile alınır.)
+    const name = gate.elements.namedItem('name');
+    (name.value.trim() ? gate.elements.namedItem('phone') : name).focus();
   }
 
   async function ensureLoaded() {
@@ -1341,6 +1521,7 @@ textarea.sf-input { resize: vertical; }
       } else {
         history.forEach((message) => addMessage(message, false));
         trackChat(sessionToken, history, isChatVisible());
+        syncPreview();
       }
       state.loaded = true;
       markStale();
@@ -1428,6 +1609,9 @@ textarea.sf-input { resize: vertical; }
     local.remove('config');
   }
 
+  /** Numarası sitede kayıtlı ziyaretçiye açılış mesajından sonra gösterilir; kayıtlı bilgi içermez. */
+  const RECOGNIZED_TEXT = 'Tekrar hoş geldiniz! Sitemizde kayıtlısınız; sipariş verirken bilgilerinizi yeniden yazmanıza gerek yok, isterseniz kayıtlı adresinizi kullanırız.';
+
   function addWelcome() {
     addMessage({ role: 'assistant', text: ui.config.welcomeMessage || DEFAULT_WELCOME }, true);
   }
@@ -1441,7 +1625,7 @@ textarea.sf-input { resize: vertical; }
     state.phoneRequired = required;
     ui.root.classList.toggle('sf-locked', required);
     ui.textarea.disabled = required;
-    ui.textarea.placeholder = required ? 'Önce cep telefonunuzu girin' : DEFAULT_PLACEHOLDER;
+    ui.textarea.placeholder = required ? 'Önce yukarıdaki formu doldurun' : DEFAULT_PLACEHOLDER;
     updateSend();
   }
 
@@ -1484,26 +1668,29 @@ textarea.sf-input { resize: vertical; }
     });
   }
 
-  /** Bu sayfada girilen telefon: yeni sohbette alana hazır gelir (tarayıcıda saklanmaz). */
+  /** Bu sayfada girilen ad soyad ve telefon: yeni sohbette alanlara hazır gelir (tarayıcıda saklanmaz). */
+  let lastName = '';
   let lastPhone = '';
 
-  /** Telefon kartı: sohbetin sonunda durur, telefon kaydedilince kalkar. Zaten ekrandaysa yalnız ona odaklanır. */
+  /** Başlangıç kartı (ad soyad tek kutuda, telefon): sohbetin sonunda durur, telefon kaydedilince kalkar. Zaten ekrandaysa yalnız ona odaklanır. */
   function showPhoneGate() {
     closeDetails(true);
     setPhoneRequired(true);
     if (!ui.phoneGate || !ui.phoneGate.isConnected) {
       const error = errorBox();
+      const name = input('name', lastName, { autocomplete: 'name', autocapitalize: 'words', placeholder: 'Örn. Ayşe Yılmaz', maxlength: 200 });
       const phone = input('phone', lastPhone, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '05XX XXX XX XX', maxlength: 20 });
       bindPhoneFormat(phone);
       const form = el('form', { class: 'sf-card sf-form sf-gate', novalidate: true },
         el('div', { class: 'sf-card-title' }, icon('user'), 'Sohbete başlayalım'),
-        el('div', { class: 'sf-muted' }, 'Size daha iyi yardımcı olabilmemiz ve gerektiğinde ulaşabilmemiz için cep telefonunuzu girin.'),
+        el('div', { class: 'sf-muted' }, 'Size daha iyi yardımcı olabilmemiz ve gerektiğinde ulaşabilmemiz için bilgilerinizi girin.'),
+        field('Ad Soyad', name),
         field('Cep telefonu', phone),
         error,
         el('div', { class: 'sf-actions' }, el('button', { type: 'submit', class: 'sf-btn sf-btn-primary' }, 'Sohbete başla')));
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        savePhone(phone, error);
+        startChat(name, phone, error);
       });
       ui.phoneGate = form;
       appendNode(form);
@@ -1512,25 +1699,30 @@ textarea.sf-input { resize: vertical; }
     if (state.open && !isMobile()) setTimeout(focusInput, 50);
   }
 
-  async function savePhone(phoneInput, error) {
+  async function startChat(nameInput, phoneInput, error) {
     if (state.busy) return;
-    const phone = String(phoneInput.value || '').trim();
-    if (!phone) {
-      error.textContent = 'Cep telefonunuzu girin.';
+    const fail = (control, text) => {
+      error.textContent = text;
       error.hidden = false;
-      phoneInput.focus();
-      return;
-    }
+      control.focus();
+    };
+    const name = String(nameInput.value || '').trim().replace(/\s+/g, ' ');
+    if (!name) return fail(nameInput, 'Adınızı ve soyadınızı girin.');
+    if (!name.includes(' ')) return fail(nameInput, 'Soyadınızı da yazın.');
+    const phone = String(phoneInput.value || '').trim();
+    if (!phone) return fail(phoneInput, 'Cep telefonunuzu girin.');
     error.hidden = true;
     setBusy(true);
     try {
-      await call('phone', { phone });
+      const saved = await call('phone', { name, phone });
+      lastName = name;
       lastPhone = phone;
       ui.phoneGate.remove();
       ui.phoneGate = null;
       setPhoneRequired(false);
       // Yeni sohbette açılış mesajı şimdi gelir; geçmişi olan sohbete eklenmez.
       if (!ui.thread.querySelector('.sf-msg')) addWelcome();
+      if (saved && saved.isRecognized) addMessage({ role: 'assistant', text: RECOGNIZED_TEXT }, true);
     } catch (e) {
       error.textContent = e.message;
       error.hidden = false;
@@ -1555,6 +1747,9 @@ textarea.sf-input { resize: vertical; }
     if (message.createdDate && (!lastCreated || messageDate(message.createdDate) > messageDate(lastCreated))) {
       lastCreated = message.createdDate;
     }
+    if (message.role !== 'visitor' && message.createdDate && (!lastAnswer || messageDate(message.createdDate) > messageDate(lastAnswer))) {
+      lastAnswer = message.createdDate;
+    }
     const date = messageDate(message.createdDate);
     const day = date.toDateString();
     if (day !== ui.lastDay) {
@@ -1563,7 +1758,55 @@ textarea.sf-input { resize: vertical; }
     }
     const node = renderMessage(message, fresh, date);
     appendNode(node);
+    if (message.id) shown.set(message.id, { message, node });
     return node;
+  }
+
+  /**
+   * Panelden silinen mesajları ekrandan kaldırır. recent: sunucuda duran son mesajlar { ids, since }; since'ten eski
+   * mesajın durumu bilinmez. knownIds: istek gönderilirken ekranda olanlar (sonradan eklenen mesaj listede olmayabilir).
+   */
+  function removeDeleted(recent, knownIds) {
+    if (!recent || !Array.isArray(recent.ids)) return;
+    const alive = new Set(recent.ids);
+    const gone = knownIds.filter((id) => {
+      const item = shown.get(id);
+      return item && !alive.has(id) && (!recent.since || messageDate(item.message.createdDate) >= messageDate(recent.since));
+    });
+    if (!gone.length) return;
+
+    const removed = gone.map((id) => {
+      const { message, node } = shown.get(id);
+      const before = node.previousElementSibling;
+      node.remove();
+      shown.delete(id);
+      // Mesajı kalmayan günün ayırıcısı da kalkar.
+      if (before && before.classList.contains('sf-day')) {
+        const next = before.nextElementSibling;
+        if (!next || next.classList.contains('sf-day') || next === ui.typing) {
+          before.remove();
+          if (!next || next === ui.typing) ui.lastDay = null;
+        }
+      }
+      return message;
+    });
+    syncPreview(removed);
+    if (state.open && state.view === 'list') renderChats();
+  }
+
+  /** "Mesajlar" listesindeki satır silinen mesajın metnini göstermesin: önizleme ekranda duran son mesajdan yazılır. */
+  function syncPreview(removed) {
+    const chats = readChats();
+    const chat = chats.find((item) => item.token === sessionToken);
+    if (!chat) return;
+    const messages = Array.from(shown.values(), (item) => item.message);
+    const last = messages[messages.length - 1];
+    chat.preview = last ? messageLabel(last, 'Ürün önerisi') : '';
+    if (list(removed).some((message) => message.role === 'visitor' && chat.title === messageLabel(message, 'Sohbet'))) {
+      const first = messages.find((message) => message.role === 'visitor');
+      chat.title = first ? messageLabel(first, 'Sohbet') : 'Sohbet';
+    }
+    writeChats(chats);
   }
 
   function appendMessages(messages) {
@@ -1659,15 +1902,24 @@ textarea.sf-input { resize: vertical; }
   // Temsilci mesajları (yoklama)
   // ---------------------------------------------------------------------------------------------------------------
 
-  /** Sonraki yoklamayı kurar: oturum açıldıysa, sohbet açıkken sık, kapalıyken seyrek. */
-  function schedulePoll() {
-    clearTimeout(pollTimer);
-    if (destroyed || !state.loaded) return;
-    pollTimer = setTimeout(poll, state.open ? POLL_OPEN_MS : POLL_CLOSED_MS);
+  /** Ziyaretçinin şu an ekranında gördüğü, henüz bildirilmemiş son cevabın tarihi; yoksa null. */
+  function unreportedAnswer() {
+    const isSeen = isChatVisible() && !ui.sheet && document.visibilityState === 'visible';
+    return isSeen && lastAnswer !== reportedAnswer ? lastAnswer : null;
   }
 
   /**
-   * Son mesajdan sonra yazılanları getirir (temsilci mesajı). Gönderim sürerken sonuç atılır: o mesajlar gönderimin
+   * Sonraki yoklamayı kurar: oturum açıldıysa, sohbet açıkken sık, kapalıyken seyrek; bildirilecek "görüldü" varsa hemen.
+   * failed: son istek başarısız oldu; art arda istek gitmesin diye öne alınmaz.
+   */
+  function schedulePoll(failed) {
+    clearTimeout(pollTimer);
+    if (destroyed || !state.loaded) return;
+    pollTimer = setTimeout(poll, !failed && unreportedAnswer() ? POLL_SEEN_MS : state.open ? POLL_OPEN_MS : POLL_CLOSED_MS);
+  }
+
+  /**
+   * Son mesajdan sonra yazılanları getirir (temsilci mesajı), panelden silinen mesajı ekrandan kaldırır. Gönderim sürerken sonuç atılır: o mesajlar gönderimin
    * cevabıyla zaten gelir. Oturum düşerse burada yeni oturum açılmaz, yoklama durur; ziyaretçi yazınca oturum yenilenir
    * ve yoklama yeniden başlar.
    */
@@ -1679,17 +1931,25 @@ textarea.sf-input { resize: vertical; }
     }
     polling = true;
     const token = sessionToken;
+    const knownIds = Array.from(shown.keys());
+    const readUntil = unreportedAnswer();
     let stopped = false;
+    let failed = false;
     try {
-      const data = await post('history', { publicKey, sessionToken: token, after: lastCreated });
+      const data = await post('history', { publicKey, sessionToken: token, after: lastCreated, readUntil });
+      if (readUntil && token === sessionToken) reportedAnswer = readUntil;
       const incoming = list(data && data.messages).filter((m) => !m.id || !seenIds.has(m.id));
       // Bu sırada başka sohbete geçildiyse sonuç atılır.
-      if (incoming.length && !state.busy && token === sessionToken) appendMessages(incoming);
+      if (!state.busy && token === sessionToken) {
+        removeDeleted(data && data.recent, knownIds);
+        if (incoming.length) appendMessages(incoming);
+      }
     } catch (e) {
+      failed = true;
       stopped = token === sessionToken && (e.code === SESSION_EXPIRED || e.code === WIDGET_UNAVAILABLE);
     } finally {
       polling = false;
-      if (!stopped) schedulePoll();
+      if (!stopped) schedulePoll(failed);
     }
   }
 
@@ -2349,30 +2609,52 @@ textarea.sf-input { resize: vertical; }
     });
   }
 
+  /** Tek seçimli liste (ödeme yöntemi, kayıtlı adres). items: value, name, description, checked. */
+  function optionGroup(label, name, items) {
+    const group = el('div', { class: 'sf-options', role: 'radiogroup', 'aria-label': label });
+    items.forEach((item) => {
+      const radio = el('input', { type: 'radio', name, value: item.value, checked: item.checked });
+      const option = el('label', { class: `sf-option${item.checked ? ' sf-option-selected' : ''}` },
+        radio,
+        el('div', null,
+          el('div', { class: 'sf-option-name' }, item.name),
+          item.description
+            ? el('div', { class: item.description.indexOf('\n') >= 0 ? 'sf-muted sf-pre' : 'sf-muted' }, item.description)
+            : null));
+      radio.addEventListener('change', () => {
+        group.querySelectorAll('.sf-option').forEach((other) => other.classList.toggle('sf-option-selected', other === option));
+      });
+      group.append(option);
+    });
+    return group;
+  }
+
+  /** Sitede kayıtlı ziyaretçiye: kayıtlı adresi kullanılsın mı, yeni adres mi girilsin. Tek adres seçili gelir. */
+  function savedAddressesCard(card) {
+    const options = list(card.options);
+    const selectedId = card.selectedId || (options.length === 1 ? options[0].id : null);
+    return formCard({
+      title: options.length === 1 ? 'Kayıtlı adresiniz' : 'Kayıtlı adresleriniz',
+      icon: 'pin',
+      body: () => optionGroup('Kayıtlı adresler', 'savedAddressId', options.map((option) => ({
+        value: option.id, name: option.title, description: option.description, checked: option.id === selectedId,
+      }))),
+      required: [{ name: 'savedAddressId', message: 'Lütfen bir adres seçin ya da yeni adres girin.' }],
+      submitLabel: 'Bu adrese gönder',
+      action: 'use_saved_address',
+      payload: (v) => ({ savedAddressId: v.savedAddressId }),
+      secondary: (error) => el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('new_address', {}, error) }, 'Yeni adres gir'),
+    });
+  }
+
   function paymentOptionsCard(card) {
     const options = list(card.options);
     return formCard({
       title: 'Ödeme yöntemi',
       icon: 'wallet',
-      body: () => {
-        const group = el('div', { class: 'sf-options', role: 'radiogroup', 'aria-label': 'Ödeme yöntemi' });
-        options.forEach((option) => {
-          const checked = option.code === card.selectedCode;
-          const radio = el('input', { type: 'radio', name: 'paymentMethodCode', value: option.code, checked });
-          const label = el('label', { class: `sf-option${checked ? ' sf-option-selected' : ''}` },
-            radio,
-            el('div', null,
-              el('div', { class: 'sf-option-name' }, option.name),
-              option.description
-                ? el('div', { class: option.description.indexOf('\n') >= 0 ? 'sf-muted sf-pre' : 'sf-muted' }, option.description)
-                : null));
-          radio.addEventListener('change', () => {
-            group.querySelectorAll('.sf-option').forEach((item) => item.classList.toggle('sf-option-selected', item === label));
-          });
-          group.append(label);
-        });
-        return group;
-      },
+      body: () => optionGroup('Ödeme yöntemi', 'paymentMethodCode', options.map((option) => ({
+        value: option.code, name: option.name, description: option.description, checked: option.code === card.selectedCode,
+      }))),
       required: [{ name: 'paymentMethodCode', message: 'Lütfen bir ödeme yöntemi seçin.' }],
       submitLabel: 'Devam',
       action: 'select_payment',
@@ -2476,6 +2758,7 @@ textarea.sf-input { resize: vertical; }
     customer_form: customerFormCard,
     phone_verification: phoneVerificationCard,
     address_form: addressFormCard,
+    saved_addresses: savedAddressesCard,
     payment_options: paymentOptionsCard,
     order_summary: orderSummaryCard,
     order_result: orderResultCard,
@@ -2485,8 +2768,27 @@ textarea.sf-input { resize: vertical; }
   // Başlatma
   // ---------------------------------------------------------------------------------------------------------------
 
+  /** Düğmeyi görünme saatlerine göre çizer / gizler ve durumun değişeceği ana yeniden okuma kurar. */
+  function applyVisibility(entry) {
+    if (destroyed) return;
+    const hasChatted = !!(state.view || tab.get('view'));
+    const isVisible = isPreview || hasChatted || !entry.data || entry.data.isVisible !== false;
+    if (isVisible) render(entry.data);
+    if (host) host.style.display = isVisible ? '' : 'none';
+
+    const changeAt = isPreview ? null : visibilityChangeAt(entry);
+    if (changeAt) scheduleVisibility(Math.max(changeAt - Date.now(), 0) + Math.random() * VISIBILITY_SPREAD_MS);
+  }
+
+  function scheduleVisibility(delay) {
+    clearTimeout(visibilityTimer);
+    visibilityTimer = setTimeout(() => {
+      loadConfig().then(applyVisibility, () => { if (!destroyed) scheduleVisibility(VISIBILITY_RETRY_MS); });
+    }, delay);
+  }
+
   function init() {
-    loadConfig().then(render, (e) => {
+    loadConfig().then(applyVisibility, (e) => {
       console.warn(`[Sohbet] Widget yüklenemedi: ${e.message} (anahtar doğru ve bu alan adı widget ayarlarında izinli mi?)`);
     });
   }

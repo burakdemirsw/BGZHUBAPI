@@ -107,6 +107,8 @@ namespace Persistance.Context
 
         // Subscription Management
         public DbSet<Plan> Plans { get; set; }
+        public DbSet<PlanApp> PlanApps { get; set; }
+        public DbSet<AiQuotaPack> AiQuotaPacks { get; set; }
         public DbSet<Subscription> Subscriptions { get; set; }
         public DbSet<SubscriptionPayment> SubscriptionPayments { get; set; }
         public DbSet<SubscriptionUsage> SubscriptionUsages { get; set; }
@@ -1442,11 +1444,11 @@ namespace Persistance.Context
                 entity.Property(e => e.Note).HasMaxLength(500);
 
                 entity.HasOne(e => e.Report)
-                    .WithOne(r => r.Schedule)
-                    .HasForeignKey<AiReportSchedule>(e => e.ReportId)
+                    .WithMany(r => r.Schedules)
+                    .HasForeignKey(e => e.ReportId)
                     .OnDelete(DeleteBehavior.Cascade);
 
-                entity.HasIndex(e => e.ReportId).IsUnique().HasDatabaseName("UQ_AiReportSchedules_Report");
+                entity.HasIndex(e => e.ReportId).HasDatabaseName("IX_AiReportSchedules_Report");
                 entity.HasIndex(e => new { e.IsActive, e.NextRunDate }).HasDatabaseName("IX_AiReportSchedules_Due");
             });
 
@@ -1962,6 +1964,9 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.ConversationId)
                     .HasDatabaseName("idx_AiRequestLogs_ConversationId");
+
+                entity.HasIndex(e => e.SourceRecordId)
+                    .HasDatabaseName("idx_AiRequestLogs_SourceRecordId");
 
                 entity.HasIndex(e => e.AssistantId)
                     .HasDatabaseName("idx_AiRequestLogs_AssistantId");
@@ -2506,6 +2511,27 @@ namespace Persistance.Context
                 entity.Property(e => e.UpdatedDate).IsRequired();
             });
 
+            modelBuilder.Entity<PlanApp>(entity =>
+            {
+                entity.ToTable("PlanApps");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.AppCode).IsRequired().HasMaxLength(50);
+                entity.HasIndex(e => new { e.PlanId, e.AppCode }).IsUnique();
+                entity.HasOne(e => e.Plan)
+                    .WithMany(p => p.PlanApps)
+                    .HasForeignKey(e => e.PlanId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<AiQuotaPack>(entity =>
+            {
+                entity.ToTable("AiQuotaPacks");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Price).IsRequired().HasPrecision(18, 2);
+                entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10);
+            });
+
             modelBuilder.Entity<Subscription>(entity =>
             {
                 entity.ToTable("Subscriptions");
@@ -2517,6 +2543,7 @@ namespace Persistance.Context
                 entity.Property(e => e.EndDate).IsRequired();
                 entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.IsCancelled).IsRequired().HasDefaultValue(false);
+                entity.Property(e => e.BillingPeriod).IsRequired().HasMaxLength(10);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
@@ -2547,8 +2574,15 @@ namespace Persistance.Context
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.SubscriptionId).IsRequired();
                 entity.Property(e => e.Amount).IsRequired().HasPrecision(18, 2);
+                entity.Property(e => e.Status).HasMaxLength(10);
+                entity.Property(e => e.BillingPeriod).HasMaxLength(10);
+                entity.Property(e => e.Description).HasMaxLength(200);
+                entity.Property(e => e.ListPrice).HasPrecision(18, 2);
+                entity.Property(e => e.ListCurrency).HasMaxLength(10);
+                entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
+                entity.Property(e => e.VatRate).HasPrecision(5, 2);
+                entity.Property(e => e.NetAmount).HasPrecision(18, 2);
                 entity.Property(e => e.Currency).IsRequired().HasMaxLength(10).HasDefaultValue("USD");
                 entity.Property(e => e.PaymentMethod).HasMaxLength(50);
                 entity.Property(e => e.PaymentDate).IsRequired();

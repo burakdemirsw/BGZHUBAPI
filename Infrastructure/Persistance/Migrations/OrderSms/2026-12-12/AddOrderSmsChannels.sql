@@ -75,7 +75,7 @@ FROM (VALUES
     (N'ticimax', N'nativeios',     N'iPhone Uygulaması',             0, 1, 3),
     (N'ticimax', N'nativeandroid', N'Android Uygulaması',            0, 1, 4),
     (N'ticimax', N'ticimaxpanel',  N'Ticimax Paneli (elle sipariş)', 0, 1, 5),
-    /* E-Ticaret AI Asistanı'nın açtığı siparişler (TicimaxStorefrontOrderGateway.OrderSource) */
+    /* E-Ticaret AI Asistanı'nın eski kaynağı; yenisi "BGZHUB" (2026-12-13/AddBgzhubOrderSmsChannel.sql) */
     (N'ticimax', N'web',           N'E-Ticaret AI Asistanı',         0, 1, 6),
     (N'ticimax', N'unspecified',   N'Kaynağı Belirtilmemiş',         0, 0, 7),
     /* Pazaryerleri */

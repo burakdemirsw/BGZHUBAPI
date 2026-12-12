@@ -15,6 +15,7 @@ namespace Api.Controllers.MarketplaceQuestions;
 /// cevabın pazaryerine gönderilmesi. Sağlayıcıya canlı giden diğer soru uçları <c>ExtensionController</c>'dadır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[AppAccessRequired("MARKETPLACE_QUESTIONS")]
 [ApiController]
 [Route("api/marketplace-questions")]
 public class MarketplaceQuestionController : ControllerBase

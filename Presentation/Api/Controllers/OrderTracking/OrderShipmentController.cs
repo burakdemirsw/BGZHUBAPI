@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Api.Controllers.Wms;
 using Application.DTOs.Common;
@@ -18,6 +19,7 @@ namespace Api.Controllers.OrderTracking;
 /// Sipariş takip ekranının kuralı izlenir: şirket, sağlayıcı ve sipariş numarası rotada değil istek
 /// modelinde taşınır; okuma uçları da <c>POST</c>'tur.
 /// </summary>
+[AppAccessRequired("ORDER_TRACKING")]
 [Route("order-tracking/order-shipments")]
 public class OrderShipmentController : WmsControllerBase
 {

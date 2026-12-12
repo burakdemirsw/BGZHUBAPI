@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.DTOs.Common;
 using Application.DTOs.SubscriptionPayment;
 using Application.Repositories;
@@ -8,6 +9,7 @@ using Application.Services;
 using Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Persistance.Concretes.Services.Billing;
 
 namespace Persistance.Concretes.Services.Subscription
 {
@@ -31,6 +33,12 @@ namespace Persistance.Concretes.Services.Subscription
                 query = query.Where(p => p.CompanyId == request.CompanyId);
             }
 
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.Trim();
+                query = query.Where(p => p.Company.Name.Contains(searchTerm) || p.Description!.Contains(searchTerm));
+            }
+
             var totalCount = await query.CountAsync();
 
             query = request.SortBy?.ToLowerInvariant() switch
@@ -46,7 +54,7 @@ namespace Persistance.Concretes.Services.Subscription
                 .ToListAsync();
 
             return PagedResult<SubscriptionPaymentResponse>.Create(
-                items.Select(MapToResponse).ToList(),
+                items.Select(SubscriptionPaymentMapper.ToResponse).ToList(),
                 request.PageNumber,
                 request.PageSize,
                 totalCount);
@@ -62,7 +70,7 @@ namespace Persistance.Concretes.Services.Subscription
             if (entity is null)
                 throw AppErrors.SubscriptionPaymentNotFound;
 
-            return MapToResponse(entity);
+            return SubscriptionPaymentMapper.ToResponse(entity);
         }
 
         public async Task<SubscriptionPaymentResponse> CreateAsync(CreateSubscriptionPaymentRequest request)
@@ -77,6 +85,7 @@ namespace Persistance.Concretes.Services.Subscription
                 PaymentMethod = request.PaymentMethod,
                 PaymentDate = request.PaymentDate,
                 IsSuccess = request.IsSuccess,
+                Status = request.IsSuccess ? SubscriptionPaymentStatuses.Paid : SubscriptionPaymentStatuses.Failed,
                 ErrorMessage = request.ErrorMessage,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -85,7 +94,7 @@ namespace Persistance.Concretes.Services.Subscription
             await _repository.AddAsync(entity);
             await _repository.SaveChangesAsync();
 
-            return MapToResponse(entity);
+            return SubscriptionPaymentMapper.ToResponse(entity);
         }
 
         public async Task DeleteAsync(Guid id)
@@ -97,19 +106,5 @@ namespace Persistance.Concretes.Services.Subscription
             _repository.Remove(entity);
             await _repository.SaveChangesAsync();
         }
-
-        private static SubscriptionPaymentResponse MapToResponse(SubscriptionPayment entity) => new(
-            entity.Id,
-            entity.CompanyId,
-            entity.Company?.Name,
-            entity.SubscriptionId,
-            entity.Amount,
-            entity.Currency,
-            entity.PaymentMethod,
-            entity.PaymentDate,
-            entity.IsSuccess,
-            entity.ErrorMessage,
-            entity.CreatedDate,
-            entity.UpdatedDate);
     }
 }

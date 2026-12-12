@@ -1,0 +1,42 @@
+using System;
+using System.Linq;
+
+namespace Storefront.Persistance.Concretes.Services.Common;
+
+/// <summary>
+/// Panel listelerinin araması. Digits: aramadaki rakamlar ("0532 123 45 67" yazılınca kayıtlı numarayla eşleşsin);
+/// yeterli rakam yoksa null.
+/// </summary>
+internal sealed record StorefrontPanelSearch(string Term, string? Digits)
+{
+    private const int MaxLength = 100;
+    /// <summary>Telefonla aramada en az bu kadar rakam girilmişse rakamlar ayrıca aranır.</summary>
+    private const int MinPhoneDigits = 4;
+
+    /// <summary>Arama boşsa null.</summary>
+    public static StorefrontPanelSearch? Parse(string? search)
+    {
+        var term = search?.Trim();
+        if (string.IsNullOrEmpty(term))
+            return null;
+        if (term.Length > MaxLength)
+            term = term[..MaxLength];
+
+        var digits = new string(term.Where(char.IsDigit).ToArray()).TrimStart('0');
+        return new StorefrontPanelSearch(term, digits.Length >= MinPhoneDigits ? digits : null);
+    }
+}
+
+/// <summary>Seçilen Türkiye günlerinin UTC aralığı: From dahil, To hariç (bitiş günü aralığın içindedir).</summary>
+internal sealed record StorefrontPanelPeriod(DateTime? From, DateTime? To)
+{
+    private const string TurkeyTimeZoneId = "Europe/Istanbul";
+
+    public static StorefrontPanelPeriod Create(DateTime? startDate, DateTime? endDate)
+        => new(
+            startDate is { } start ? DayStartUtc(start) : null,
+            endDate is { } end ? DayStartUtc(end).AddDays(1) : null);
+
+    private static DateTime DayStartUtc(DateTime day)
+        => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));
+}

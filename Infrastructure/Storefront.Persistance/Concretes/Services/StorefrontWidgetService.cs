@@ -26,6 +26,8 @@ public partial class StorefrontWidgetService(
     private const int MaxLauncherTextLength = 80;
     private const int MaxBankTransferInfoLength = 1000;
     private const int MaxAllowedDomainsLength = 1000;
+    private const decimal MinAiCostLimit = 0.01m;
+    private const decimal MaxAiCostLimit = 10000m;
 
     /// <summary>Widget'ın bağlanabileceği sağlayıcılar; yeni platform eklendikçe genişler.</summary>
     private static readonly string[] SupportedProviderCodes = [StorefrontCodes.SourceProviders.Ticimax];
@@ -58,6 +60,8 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.WidgetPositionInvalid;
         if (accentColor is not null && !HexColorRegex().IsMatch(accentColor))
             throw StorefrontErrors.WidgetColorInvalid;
+        if (request.MaxAiCostPerChat is < MinAiCostLimit or > MaxAiCostLimit)
+            throw StorefrontErrors.MaxAiCostPerChatInvalid(MaxAiCostLimit);
 
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, SupportedProviderCodes, cancellationToken);
         if (!sources.Any(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled))
@@ -92,6 +96,10 @@ public partial class StorefrontWidgetService(
         widget.IsPhoneRequiredBeforeChat = request.IsPhoneRequiredBeforeChat ?? widget.IsPhoneRequiredBeforeChat;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
         widget.ShippingCompanyExternalId = request.ShippingCompanyExternalId is > 0 ? request.ShippingCompanyExternalId : null;
+        if (request.WorkingHours is { } workingHours)
+            StorefrontWorkingHours.Apply(widget, workingHours);
+        StorefrontWorkingHours.ApplyVisibility(widget, request.VisibilityMode);
+        widget.MaxAiCostPerChat = request.MaxAiCostPerChat is { } maxCost ? Math.Round(maxCost, 2) : null;
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
         widget.UpdatedDate = now;
@@ -163,7 +171,10 @@ public partial class StorefrontWidgetService(
         w.CreatedDate,
         w.UpdatedDate,
         w.IsPhoneRequiredBeforeChat,
-        w.LauncherText);
+        w.LauncherText,
+        StorefrontWorkingHours.ToSettings(w),
+        w.MaxAiCostPerChat,
+        w.VisibilityMode);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

@@ -176,6 +176,27 @@ namespace Ai.Persistance.Concretes.Services
         private static decimal? ToLocal(decimal? costUsd, decimal? exchangeRate) =>
             costUsd.HasValue && exchangeRate.HasValue ? Math.Round(costUsd.Value * exchangeRate.Value, 8) : null;
 
+        /// <inheritdoc />
+        public async Task<decimal> GetRecordLocalCostAsync(Guid companyId, Guid sourceRecordId, CancellationToken cancellationToken = default)
+        {
+            var total = await _repository
+                .GetWhere(x => x.SourceRecordId == sourceRecordId && x.CompanyId == companyId && x.CostUsd != null, tracking: false)
+                .GroupBy(x => 1)
+                .Select(g => new
+                {
+                    Local = g.Sum(x => x.LocalCost ?? 0m),
+                    UnconvertedUsd = g.Sum(x => x.LocalCost == null ? x.CostUsd ?? 0m : 0m)
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (total is null)
+                return 0m;
+            if (total.UnconvertedUsd == 0m)
+                return total.Local;
+
+            return total.Local + (ToLocal(total.UnconvertedUsd, await TryGetLatestUsdRateAsync()) ?? 0m);
+        }
+
         public async Task<int> FillMissingLocalCostsAsync(int maxRows, int maxFetches, CancellationToken cancellationToken = default)
         {
             var logs = await _repository

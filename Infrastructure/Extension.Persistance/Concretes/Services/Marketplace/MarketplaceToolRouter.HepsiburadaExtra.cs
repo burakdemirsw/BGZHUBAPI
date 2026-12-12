@@ -175,7 +175,7 @@ public partial class MarketplaceToolRouter
                             currency = item.TotalPrice?.Currency,
                             customerName = item.CustomerName,
                             cargoCompany = item.CargoCompanyModel?.Name ?? item.CargoCompany,
-                            dueDate = item.DueDate,
+                            agreedDeliveryDate = item.DueDate,
                             isCancellable = item.IsCancellable
                         }).ToList()
                     };

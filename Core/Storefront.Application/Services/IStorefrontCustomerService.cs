@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Chat;
+using Storefront.Application.DTOs.Order;
 using Storefront.Domain.Entities;
 
 namespace Storefront.Application.Services;
@@ -16,6 +17,12 @@ public interface IStorefrontCustomerService
     /// <summary>Formdaki bilgileri doğrular ve müşteriyi açar / günceller (kaydetmez; çağıran SaveChanges yapar).</summary>
     Task<StorefrontCustomer> SaveCheckoutCustomerAsync(Guid companyId, StorefrontCheckoutCustomerInput? input, string? createdIp, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sitede telefonla bulunan üyeyi müşteri olarak kaydeder ve karşılığını yazar. Üyenin sitede adı ya da soyadı yoksa
+    /// null döner (bilgiler formla alınır).
+    /// </summary>
+    Task<StorefrontCustomer?> SaveMemberAsync(StorefrontWidget widget, string providerCode, string phone, StorefrontGatewayMember member, string? createdIp, CancellationToken cancellationToken = default);
+
     /// <summary>Müşteri, iletişim bilgileri, varsayılanlar ve kaynak karşılıklarıyla; yoksa null.</summary>
     Task<StorefrontCustomer?> GetAsync(Guid customerId, CancellationToken cancellationToken = default);
 
@@ -27,6 +34,12 @@ public interface IStorefrontCustomerService
     /// müşterininki alınır. Kaydetmez.
     /// </summary>
     Task<StorefrontCustomerAddress> SaveShippingAddressAsync(StorefrontCustomer customer, StorefrontCheckoutAddressInput? input, CancellationToken cancellationToken = default);
+
+    /// <summary>Sitedeki kayıtlı adresi müşterinin teslimat adresi yapar; aynı adres kayıtlıysa o kullanılır. Kaydetmez.</summary>
+    Task<StorefrontCustomerAddress> SaveSavedAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontGatewaySavedAddress saved, CancellationToken cancellationToken = default);
+
+    /// <summary>Sitedeki adres eksiksiz ve saklanabilir uzunlukta mı (değilse ziyaretçiye önerilmez)?</summary>
+    bool CanStoreAddress(StorefrontGatewaySavedAddress saved);
 
     /// <summary>Müşterinin cep telefonu (5XXXXXXXXX); yoksa null.</summary>
     string? GetMobile(StorefrontCustomer customer);

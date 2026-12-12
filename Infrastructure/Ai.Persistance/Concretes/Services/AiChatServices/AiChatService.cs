@@ -60,6 +60,7 @@ public class AiChatService : IAiChatService
     private readonly IExtensionToolPermissionService _toolPermissionService;
     private readonly IAiReportChatTool _reportChatTool;
     private readonly IAiSavedReportChatTool _savedReportChatTool;
+    private readonly IAiReportMailChatTool _reportMailChatTool;
     private readonly IKnowledgeBaseChatTool _knowledgeBaseChatTool;
     private readonly INebimCustomQueryChatTool _customQueryChatTool;
     private readonly IAiToolGapService _aiToolGapService;
@@ -85,6 +86,7 @@ public class AiChatService : IAiChatService
         IExtensionToolPermissionService toolPermissionService,
         IAiReportChatTool reportChatTool,
         IAiSavedReportChatTool savedReportChatTool,
+        IAiReportMailChatTool reportMailChatTool,
         IKnowledgeBaseChatTool knowledgeBaseChatTool,
         INebimCustomQueryChatTool customQueryChatTool,
         IAiToolGapService aiToolGapService,
@@ -109,6 +111,7 @@ public class AiChatService : IAiChatService
         _toolPermissionService = toolPermissionService;
         _reportChatTool = reportChatTool;
         _savedReportChatTool = savedReportChatTool;
+        _reportMailChatTool = reportMailChatTool;
         _knowledgeBaseChatTool = knowledgeBaseChatTool;
         _customQueryChatTool = customQueryChatTool;
         _aiToolGapService = aiToolGapService;
@@ -257,6 +260,8 @@ public class AiChatService : IAiChatService
             toolDefinitions.Add(reportTool);
         if (await _savedReportChatTool.GetToolAsync(request.CompanyId, request.UserId, cancellationToken) is { } savedReportTool)
             toolDefinitions.Add(savedReportTool);
+        if (_reportMailChatTool.GetTool(request.UserId) is { } reportMailTool)
+            toolDefinitions.Add(reportMailTool);
         toolDefinitions.Add(_knowledgeBaseChatTool.GetTool());
         toolDefinitions.AddRange(_customQueryChatTool.GetTools(toolSelection));
 
@@ -458,6 +463,10 @@ public class AiChatService : IAiChatService
 
         if (_savedReportChatTool.IsSavedReportTool(functionName))
             return await _savedReportChatTool.ExecuteAsync(request.CompanyId, request.UserId, resolvedArguments, cancellationToken);
+
+        if (_reportMailChatTool.IsReportMailTool(functionName))
+            return await _reportMailChatTool.ExecuteAsync(
+                new AiReportMailChatContext(request.CompanyId, request.UserId, request.ConversationId, previousExecutions), resolvedArguments, cancellationToken);
 
         if (_knowledgeBaseChatTool.IsRememberTool(functionName))
             return await _knowledgeBaseChatTool.ExecuteAsync(request.UserId, activeExtensionId, resolvedArguments, cancellationToken);

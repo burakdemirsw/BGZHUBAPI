@@ -23,6 +23,12 @@ public interface IStorefrontConversationService
     /// <summary>Temsilci mesajını kaydeder; ziyaretçi widget'ta görür. Sohbette AI açıksa durdurulur.</summary>
     Task<SendStorefrontConversationMessageResponse> SendMessageAsync(Guid userId, SendStorefrontConversationMessageRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Mesajı (kimin yazdığına bakmadan) kalıcı siler: panelde, ziyaretçinin sohbet penceresinde ve AI'nın okuduğu geçmişte
+    /// görünmez. Sepet ve sipariş etkilenmez. Sohbette olmayan mesaj bulunamadı (STOREFRONT_025) sayılır.
+    /// </summary>
+    Task<StorefrontConversationStateResponse> DeleteMessageAsync(Guid userId, DeleteStorefrontConversationMessageRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Sohbette AI'yı durdurur ya da yeniden açar.</summary>
     Task<StorefrontConversationStateResponse> SetAiPausedAsync(Guid userId, SetStorefrontConversationAiRequest request, CancellationToken cancellationToken = default);
 

@@ -16,6 +16,9 @@ internal static partial class StorefrontConversationRules
 {
     public const int PreviewMaxLength = 200;
 
+    /// <summary>Fotoğraf kartının CardsJson'daki izi (kartlar camelCase ve boşluksuz yazılır).</summary>
+    public const string PhotoCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Photo + "\"";
+
     /// <summary>
     /// Widget'ın son isteğinden bu kadar saniye geçmediyse ziyaretçi "çevrimiçi" sayılır. Widget açıkken 5, kapalıyken
     /// 20 sn'de bir yoklar; son görülme en sık 30 sn'de bir yazılır.
@@ -41,26 +44,55 @@ internal static partial class StorefrontConversationRules
     /// <summary>Yeni mesajı oturumun özetine işler: son mesaj ve (ziyaretçi yazdıysa) okunmamış sayısı.</summary>
     public static void ApplyMessage(StorefrontChatSession session, StorefrontChatMessage message)
     {
-        session.LastMessageDate = message.CreatedDate;
-        session.LastMessagePreview = Preview(message.Content, !string.IsNullOrWhiteSpace(message.CardsJson));
-        session.LastMessageRoleCode = message.RoleCode;
+        SetLastMessage(session, message);
         if (message.RoleCode == StorefrontCodes.MessageRoles.Visitor)
             session.UnreadCount++;
+    }
+
+    /// <summary>Oturumun son mesaj özetini yazar; mesaj kalmadıysa (hepsi silindi) boşalır ve sohbet listelenmez.</summary>
+    public static void SetLastMessage(StorefrontChatSession session, StorefrontChatMessage? message)
+    {
+        session.LastMessageDate = message?.CreatedDate;
+        session.LastMessagePreview = message is null ? null : Preview(message.Content, message.CardsJson);
+        session.LastMessageRoleCode = message?.RoleCode;
     }
 
     /// <summary>Son görülme her yoklamada değil, aralıkla yazılır (veritabanına gereksiz yazma olmasın).</summary>
     public static bool ShouldWriteLastSeen(DateTime? lastSeenDate, DateTime now)
         => lastSeenDate is not { } seen || now - seen >= LastSeenWriteInterval;
 
+    /// <summary>
+    /// Ziyaretçinin gördüğü son cevabın tarihini ileri alır; ilerlediyse true. Tarih tarayıcıdan gelir: geri alınmaz ve
+    /// şimdiden ileri olamaz (henüz yazılmamış mesaj görülmüş sayılmasın).
+    /// </summary>
+    public static bool AdvanceVisitorRead(StorefrontChatSession session, DateTime? readUntil, DateTime now)
+    {
+        if (readUntil is not { } value)
+            return false;
+
+        var read = value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value;
+        if (read > now)
+            read = now;
+        if (session.VisitorReadDate is { } current && read <= current)
+            return false;
+
+        session.VisitorReadDate = read;
+        return true;
+    }
+
     public static bool IsOnline(DateTime? lastSeenDate, DateTime now)
         => lastSeenDate is { } seen && now - seen <= TimeSpan.FromSeconds(OnlineWindowSeconds);
 
     /// <summary>Listede görünen tek satırlık metin; metni olmayan kart mesajı için kısa açıklama.</summary>
-    public static string Preview(string? content, bool hasCards)
+    public static string Preview(string? content, string? cardsJson)
     {
         var text = Whitespace().Replace(content ?? string.Empty, " ").Trim();
         if (text.Length == 0)
-            return hasCards ? "Kart gönderildi" : string.Empty;
+        {
+            if (string.IsNullOrWhiteSpace(cardsJson))
+                return string.Empty;
+            return cardsJson.Contains(PhotoCardMarker, StringComparison.Ordinal) ? "Fotoğraf" : "Kart gönderildi";
+        }
         return text.Length <= PreviewMaxLength ? text : text[..(PreviewMaxLength - 1)] + "…";
     }
 

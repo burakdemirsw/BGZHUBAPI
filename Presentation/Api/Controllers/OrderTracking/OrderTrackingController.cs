@@ -2,6 +2,7 @@ using System;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Extension.Application.DTOs.OrderTracking;
@@ -27,6 +28,7 @@ namespace Api.Controllers.OrderTracking;
 /// (<see cref="IOrderTrackingSiteSelectionService"/>); <c>link/*</c> uçları denetlemez, gönderilmiş bağlantı çalışır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[AppAccessRequired("ORDER_TRACKING")]
 [ApiController]
 [Route("order-tracking")]
 public class OrderTrackingController : ControllerBase

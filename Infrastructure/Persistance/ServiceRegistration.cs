@@ -4,6 +4,7 @@ using Application.Repositories;
 using Application.Services;
 using Application.Services.Settings;
 using Application.Services.BackgroundJobs;
+using Application.DTOs.Billing;
 using Application.DTOs.Common;
 using Application.DTOs.ExchangeRate;
 using Domain.Entities;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Persistance.Concretes.Repositories;
 using Persistance.Concretes.Services;
 using Persistance.Concretes.Services.BackgroundJobs;
+using Persistance.Concretes.Services.Billing;
 using Persistance.Concretes.Services.Common;
 using Persistance.Concretes.Services.Settings;
 using Persistance.Context;
@@ -114,10 +116,24 @@ namespace Persistance
             services.AddSingleton<IPresenceTracker, PresenceTracker>();
 
             services.AddScoped<IPlanRepository, PlanRepository>();
+            services.AddScoped<IPlanService, Persistance.Concretes.Services.Subscription.PlanService>();
             services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
             services.AddScoped<ISubscriptionService, Persistance.Concretes.Services.Subscription.SubscriptionService>();
             services.AddScoped<ISubscriptionPaymentRepository, SubscriptionPaymentRepository>();
+            services.AddScoped<ISubscriptionPaymentService, Persistance.Concretes.Services.Subscription.SubscriptionPaymentService>();
             services.AddScoped<ISubscriptionUsageRepository, SubscriptionUsageRepository>();
+            services.AddScoped<ISubscriptionUsageService, Persistance.Concretes.Services.Subscription.SubscriptionUsageService>();
+
+            // Abonelik ve ödeme: paket, AI cevap hakkı, PayTR
+            services.AddOptions<BillingOptions>().BindConfiguration(BillingOptions.SectionName);
+            services.AddOptions<PayTrOptions>().BindConfiguration(PayTrOptions.SectionName);
+            services.AddHttpClient(PayTrClient.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
+            services.AddSingleton<IPayTrClient, PayTrClient>();
+            services.AddScoped<IAiAnswerCounter, AiAnswerCounter>();
+            services.AddScoped<ISubscriptionLifecycleService, SubscriptionLifecycleService>();
+            services.AddScoped<ISubscriptionOverviewService, SubscriptionOverviewService>();
+            services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();
+            services.AddScoped<IAiQuotaPackService, AiQuotaPackService>();
 
             // Zamanlanmış işler: tek zamanlayıcı, uygulamaların IScheduledJob kayıtlarını dbo.BackgroundJobs'a göre çalıştırır.
             services.AddScoped<IBackgroundJobRepository, BackgroundJobRepository>();

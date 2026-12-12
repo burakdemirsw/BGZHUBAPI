@@ -2,6 +2,7 @@ using System;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,7 @@ namespace Api.Controllers.Storefront;
 /// başka şirketin sohbeti bulunamadı sayılır. Canlı güncelleme /hubs/storefront-chat (StorefrontChatHub) üzerindendir.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
 [Route("api/[controller]")]
 public class StorefrontConversationsController(IStorefrontConversationService conversationService) : ControllerBase
@@ -62,6 +64,16 @@ public class StorefrontConversationsController(IStorefrontConversationService co
     {
         var data = await conversationService.SendMessageAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<SendStorefrontConversationMessageResponse>.Success(data));
+    }
+
+    /// <summary>Mesajı siler: panelden ve ziyaretçinin sohbet penceresinden kalkar, geri alınamaz.</summary>
+    [HttpPost("delete-message")]
+    public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> DeleteMessageAsync(
+        [FromBody] DeleteStorefrontConversationMessageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.DeleteMessageAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
     }
 
     /// <summary>Sohbette AI'yı durdurur (isAiPaused: true) ya da yeniden açar ("AI'ya devret").</summary>

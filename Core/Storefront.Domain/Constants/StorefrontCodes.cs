@@ -48,6 +48,8 @@ public static class StorefrontCodes
         public const string Message = "message";
         /// <summary>Sohbetin durumu değişti (AI durduruldu / açıldı, okundu).</summary>
         public const string State = "state";
+        /// <summary>Ziyaretçi sohbetteki cevapları gördü.</summary>
+        public const string Seen = "seen";
     }
 
     /// <summary>dbo.StorefrontCarts.StatusCode</summary>
@@ -81,6 +83,16 @@ public static class StorefrontCodes
         public const string Left = "left";
     }
 
+    /// <summary>dbo.StorefrontWidgets.VisibilityMode: sohbetin sitede göründüğü zaman (mesai saatlerine göre).</summary>
+    public static class VisibilityModes
+    {
+        public const string Always = "always";
+        /// <summary>Yalnız mesai saatlerinde.</summary>
+        public const string Within = "within";
+        /// <summary>Yalnız mesai saatleri dışında; mesai olmayan günlerde bütün gün.</summary>
+        public const string Outside = "outside";
+    }
+
     /// <summary>Müşteri / adres kaynağı (dbo.StorefrontCustomerSources.SourceProvider).</summary>
     public static class SourceProviders
     {
@@ -103,6 +115,8 @@ public static class StorefrontCodes
         public const string CustomerForm = "customer_form";
         public const string PhoneVerification = "phone_verification";
         public const string AddressForm = "address_form";
+        /// <summary>Sitedeki kayıtlı teslimat adresleri: biri kullanılsın mı, yeni adres mi girilsin.</summary>
+        public const string SavedAddresses = "saved_addresses";
         public const string PaymentOptions = "payment_options";
         public const string OrderSummary = "order_summary";
         public const string OrderResult = "order_result";
@@ -126,6 +140,10 @@ public static class StorefrontCodes
         public const string VerifyPhone = "verify_phone";
         public const string ResendCode = "resend_code";
         public const string SaveAddress = "save_address";
+        /// <summary>Sitedeki kayıtlı adreslerden biri seçildi (savedAddressId).</summary>
+        public const string UseSavedAddress = "use_saved_address";
+        /// <summary>Kayıtlı adres yerine yeni adres girilecek.</summary>
+        public const string NewAddress = "new_address";
         public const string SelectPayment = "select_payment";
         public const string ConfirmOrder = "confirm_order";
         public const string EditCustomer = "edit_customer";

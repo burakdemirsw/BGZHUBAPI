@@ -21,6 +21,12 @@ namespace Domain.Entities
         public int UsedMessageCount { get; set; }
         public int RemainMessageCount { get; set; }
 
+        /// <summary>SubscriptionBillingPeriods: MONTHLY | YEARLY | TRIAL</summary>
+        public string BillingPeriod { get; set; } = "MONTHLY";
+
+        /// <summary>Alınan ek AI cevabı. Yalnız paketin aylık hakkı aşılınca harcanır, ay sonunda silinmez.</summary>
+        public int ExtraAnswerCount { get; set; }
+
         // Navigation
         public virtual Company? Company { get; set; }
         public virtual Plan? Plan { get; set; }

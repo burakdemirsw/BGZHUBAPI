@@ -22,10 +22,11 @@ public interface IStorefrontOrderPlacementService
 
     /// <summary>
     /// Stok kontrolünden sonra sepetin güncel özet kartı (onay anahtarıyla); ürün kalmadıysa boş sepet kartı. Aynı istekte
-    /// yapılmış kontrol <paramref name="stock"/> ile verilirse site yeniden okunmaz.
+    /// yapılmış kontrol <paramref name="stock"/> ile verilirse site yeniden okunmaz. Siteden gelen kişisel bilgiler telefon
+    /// doğrulanmadıysa maskelidir.
     /// </summary>
     Task<StorefrontActionResult> BuildSummaryAsync(
-        StorefrontWidget widget, StorefrontCart cart, StorefrontCustomer customer, StorefrontStockCheck? stock = null, CancellationToken cancellationToken = default);
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontCustomer customer, StorefrontStockCheck? stock = null, CancellationToken cancellationToken = default);
 
     Task<StorefrontActionResult> ConfirmAsync(
         StorefrontWidget widget,

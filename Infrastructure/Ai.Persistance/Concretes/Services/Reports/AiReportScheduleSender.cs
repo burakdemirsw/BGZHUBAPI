@@ -101,8 +101,8 @@ internal sealed class AiReportScheduleSender(
         await mailer.EnsureWithinDailyLimitAsync(report.CompanyId, recipients.Count, cancellationToken);
         var run = await reportRunner.RunSavedAsync(report, new AiReportRunOptions(Refresh: true), cancellationToken);
 
-        // Mail gitmeye başlamadan sıra asıl zamanına alınır: yarıda kalan gönderim aynı raporu ikinci kez yollamaz.
-        if (!await MoveNextAsync(schedule, AiReportScheduleCalculator.Next(schedule, DateTime.UtcNow), failedAttempts: 0, cancellationToken))
+        // Mail gitmeye başlamadan zamanlama tamamlanır: yarıda kalan gönderim aynı raporu ikinci kez yollamaz.
+        if (!await CompleteAsync(schedule, cancellationToken))
             return;
 
         if (run.Table.Sheet.Rows.Count == 0 && schedule.SkipIfEmpty)
@@ -119,7 +119,7 @@ internal sealed class AiReportScheduleSender(
         await mailer.SendAsync(new AiReportMailRequest(report, owner, recipients, schedule.Note, run, IsScheduled: true), cancellationToken);
     }
 
-    /// <summary>Üç denemeden sonra sıradaki zamana geçilir; kayıt yazılır ve raporun sahibine haber verilir.</summary>
+    /// <summary>Üç denemeden sonra bu gönderimden vazgeçilir; kayıt yazılır ve raporun sahibine haber verilir.</summary>
     private async Task HandleFailureAsync(AiReportSchedule schedule, User owner, string reason, CancellationToken cancellationToken)
     {
         // Sıra asıl zamanına alınmışsa (deneme sayısı sıfırlanmışsa) yeniden denenmez.
@@ -127,19 +127,30 @@ internal sealed class AiReportScheduleSender(
         if (isWaitingRetry && schedule.FailedAttempts < MaxAttempts)
             return;
 
-        if (isWaitingRetry && !await MoveNextAsync(schedule, AiReportScheduleCalculator.Next(schedule, DateTime.UtcNow), failedAttempts: 0, cancellationToken))
+        if (isWaitingRetry && !await CompleteAsync(schedule, cancellationToken))
             return;
 
         await RecordFailureAsync(schedule, reason);
-        await mailer.NotifyOwnerAsync(schedule.Report, owner, reason, cancellationToken);
+        await mailer.NotifyOwnerAsync(schedule.Report, owner, reason, AiReportScheduleTiming.IsRepeating(schedule.Frequency), cancellationToken);
+    }
+
+    /// <summary>
+    /// Bu gönderimin sırasını kapatır: düzenli gönderim sıradaki zamanına alınır, tek seferlik zamanlama silinir. Zamanlama
+    /// bu arada değiştiyse false.
+    /// </summary>
+    private async Task<bool> CompleteAsync(AiReportSchedule schedule, CancellationToken cancellationToken)
+    {
+        if (AiReportScheduleTiming.IsRepeating(schedule.Frequency))
+            return await MoveNextAsync(schedule, AiReportScheduleCalculator.Next(schedule, DateTime.UtcNow), failedAttempts: 0, cancellationToken);
+
+        schedule.FailedAttempts = 0;
+        return await Unchanged(schedule).ExecuteDeleteAsync(cancellationToken) > 0;
     }
 
     /// <summary>Zamanlama okunduğundan beri değişmediyse sırasını yazar.</summary>
     private async Task<bool> MoveNextAsync(AiReportSchedule schedule, DateTime nextRunDate, int failedAttempts, CancellationToken cancellationToken)
     {
-        var expected = schedule.NextRunDate;
-        var updated = await scheduleRepository
-            .GetWhere(item => item.Id == schedule.Id && item.IsActive && item.NextRunDate == expected)
+        var updated = await Unchanged(schedule)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(item => item.NextRunDate, nextRunDate)
                 .SetProperty(item => item.FailedAttempts, failedAttempts), cancellationToken);
@@ -150,6 +161,12 @@ internal sealed class AiReportScheduleSender(
         schedule.NextRunDate = nextRunDate;
         schedule.FailedAttempts = failedAttempts;
         return true;
+    }
+
+    private IQueryable<AiReportSchedule> Unchanged(AiReportSchedule schedule)
+    {
+        var (id, expected) = (schedule.Id, schedule.NextRunDate);
+        return scheduleRepository.GetWhere(item => item.Id == id && item.IsActive && item.NextRunDate == expected);
     }
 
     private async Task DeactivateAsync(AiReportSchedule schedule, CancellationToken cancellationToken)

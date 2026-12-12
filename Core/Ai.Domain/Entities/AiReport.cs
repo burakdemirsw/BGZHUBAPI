@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Domain.Entities;
 using Domain.Entities.Common;
 
@@ -36,6 +37,6 @@ namespace Ai.Domain.Entities
 
         public virtual Company? Company { get; set; }
         public virtual User? CreatedUser { get; set; }
-        public virtual AiReportSchedule? Schedule { get; set; }
+        public virtual ICollection<AiReportSchedule> Schedules { get; set; } = [];
     }
 }

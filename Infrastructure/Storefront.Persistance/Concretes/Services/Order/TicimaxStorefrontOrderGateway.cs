@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.Order;
 using Storefront.Application.Services;
 using Storefront.Domain.Constants;
+using Storefront.Persistance.Concretes.Services.Common;
 using TicimaxOrderService;
 using CustomerApi = TicimaxCustomerService;
 
@@ -30,10 +31,19 @@ public class TicimaxStorefrontOrderGateway(
     IExtensionRequestLogRepository requestLogRepository,
     ILogger<TicimaxStorefrontOrderGateway> logger) : IStorefrontOrderGateway
 {
-    private const string OrderSource = "Web";
+    /// <summary>
+    /// Siparişin Ticimax'teki kaynağı; siparişi Ticimax'ten alan sistemler (Nebim) kaynağı buradan okur. E-Ticaret SMS bu
+    /// kaynağı <c>dbo.OrderSmsProviderChannels</c>'ta "bgzhub" anahtarıyla tanır: değişirse orada da tanımlanmalıdır,
+    /// yoksa asistanın siparişlerine SMS gitmez.
+    /// </summary>
+    private const string OrderSource = "BGZHUB";
     private const string CountryName = "Türkiye";
     private const int MaxResponseLogLength = 4000;
     private const int MaxErrorLogLength = 1000;
+    /// <summary>Telefonla arananlar arasında en fazla bu kadar üyeye bakılır.</summary>
+    private const int MaxMemberMatches = 20;
+    /// <summary>Ziyaretçi beklerken yapılan okumalar: site yavaşsa sohbet bekletilmez, üye bulunamamış gibi devam edilir.</summary>
+    private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(8);
 
     /// <summary>
     /// Ticimax'in ödeme tipi kodları (WebSiparisOdeme.OdemeTipi; bkz. Extension TicimaxPaymentTypeMap):
@@ -65,12 +75,20 @@ public class TicimaxStorefrontOrderGateway(
         using var client = new CustomerApi.UyeServisClient(CreateBinding(siteUrl), new EndpointAddress(BuildEndpoint(siteUrl, "UyeServis.svc")));
         var phone = ToTicimaxPhone(customer.MobilePhone);
 
+        // E-postası olmayan müşteri (sitedeki üyeden tanınan) yalnız telefonuyla aranır: boş e-postayla arama e-postası
+        // olmayan başka üyeleri de getirebilir.
+        if (string.IsNullOrWhiteSpace(customer.Email)
+            && await FindMemberByPhoneAsync(companyId, customer.MobilePhone, cancellationToken) is { } known)
+            return known.ExternalId;
+
         // Aynı telefon / e-postayla açılmış üye varsa o kullanılır (çift üye açılmaz).
-        var existing = await CallAsync(companyId, "storefront_find_member", new { hasEmail = customer.Email is not null }, async () =>
-        {
-            var ids = await client.SelectUyeIdByMailOrTelAsync(code, customer.Email ?? string.Empty, phone, null) ?? [];
-            return ids.Where(id => id > 0).OrderBy(id => id).ToList();
-        }, ids => new { ids });
+        List<int> existing = string.IsNullOrWhiteSpace(customer.Email)
+            ? []
+            : await CallAsync(companyId, "storefront_find_member", new { hasEmail = true }, async () =>
+            {
+                var ids = await client.SelectUyeIdByMailOrTelAsync(code, customer.Email, phone, null) ?? [];
+                return ids.Where(id => id > 0).OrderBy(id => id).ToList();
+            }, ids => new { ids });
         if (existing.Count > 0)
             return existing[0].ToString(CultureInfo.InvariantCulture);
 
@@ -112,6 +130,98 @@ public class TicimaxStorefrontOrderGateway(
 
         return memberId.ToString(CultureInfo.InvariantCulture);
     }
+
+    /// <inheritdoc />
+    public async Task<StorefrontGatewayMember?> FindMemberByPhoneAsync(Guid companyId, string mobilePhone, CancellationToken cancellationToken = default)
+    {
+        var (siteUrl, code) = await GetCredentialsAsync(companyId, cancellationToken);
+        using var client = new CustomerApi.UyeServisClient(CreateBinding(siteUrl, LookupTimeout), new EndpointAddress(BuildEndpoint(siteUrl, "UyeServis.svc")));
+
+        // Sitede numara 5XX…, 05XX… ya da +90… yazılmış olabilir: önce 10 hane, bulunamazsa başında 0 ile aranır.
+        foreach (var phone in new[] { mobilePhone, ToTicimaxPhone(mobilePhone) })
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var members = await CallAsync(companyId, "storefront_find_member_by_phone", new { },
+                async () => await client.SelectUyelerAsync(code, BuildPhoneFilter(phone), MemberPaging) ?? [],
+                found => new { found.Length });
+
+            // Servisin araması geniş olabilir; yalnız numarası birebir aynı olan üye kabul edilir. Aynı numarayla birden
+            // çok üye varsa en son giriş yapılan kullanılır.
+            var match = members
+                .Where(m => m is { ID: > 0, Aktif: true } && (IsSamePhone(m.CepTelefonu, mobilePhone) || IsSamePhone(m.Telefon, mobilePhone)))
+                .OrderByDescending(m => m.SonGirisTarihi)
+                .ThenByDescending(m => m.ID)
+                .FirstOrDefault();
+            if (match is not null)
+                return new StorefrontGatewayMember(match.ID.ToString(CultureInfo.InvariantCulture), match.Isim, match.Soyisim, match.Mail);
+        }
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StorefrontGatewaySavedAddress>> GetMemberAddressesAsync(Guid companyId, string externalCustomerId, CancellationToken cancellationToken = default)
+    {
+        var memberId = ParseId(externalCustomerId, "üye");
+        var (siteUrl, code) = await GetCredentialsAsync(companyId, cancellationToken);
+        using var client = new CustomerApi.UyeServisClient(CreateBinding(siteUrl, LookupTimeout), new EndpointAddress(BuildEndpoint(siteUrl, "UyeServis.svc")));
+
+        var addresses = await CallAsync(companyId, "storefront_get_member_addresses", new { memberId },
+            async () => await client.SelectUyeAdresAsync(code, -1, memberId) ?? [],
+            found => new { found.Length });
+
+        return addresses
+            .Where(a => a is { ID: > 0, Aktif: true } && (a.UyeId == 0 || a.UyeId == memberId) && IsDomestic(a.Ulke)
+                && !string.IsNullOrWhiteSpace(a.Adres) && !string.IsNullOrWhiteSpace(a.Sehir) && !string.IsNullOrWhiteSpace(a.Ilce))
+            .OrderByDescending(a => a.ID)
+            .Select(a => new StorefrontGatewaySavedAddress(
+                a.ID.ToString(CultureInfo.InvariantCulture),
+                a.Tanim,
+                a.AliciAdi,
+                a.AliciTelefon,
+                a.Sehir,
+                a.Ilce,
+                a.Adres,
+                a.PostaKodu))
+            .ToList();
+    }
+
+    /// <summary>Ticimax int filtrelerinde -1 "tümü" demektir.</summary>
+    private static CustomerApi.UyeFiltre BuildPhoneFilter(string phone) => new()
+    {
+        Aktif = -1,
+        AlisverisYapti = -1,
+        Cinsiyet = -1,
+        IlID = -1,
+        IlceID = -1,
+        MailIzin = -1,
+        SmsIzin = -1,
+        UyeID = -1,
+        Mail = string.Empty,
+        MusteriKodu = string.Empty,
+        Telefon = phone,
+    };
+
+    /// <summary>UyeSayfalama 0 tabanlı SayfaNo kullanır.</summary>
+    private static CustomerApi.UyeSayfalama MemberPaging => new()
+    {
+        SayfaNo = 0,
+        KayitSayisi = MaxMemberMatches,
+        SiralamaDegeri = "ID",
+        SiralamaYonu = "DESC",
+    };
+
+    /// <summary>Sitedeki numara (boşluklu, 0'lı ya da +90'lı olabilir) aranan 5XXXXXXXXX ile aynı mı?</summary>
+    private static bool IsSamePhone(string? value, string mobilePhone)
+    {
+        var digits = new string((value ?? string.Empty).Where(char.IsDigit).ToArray());
+        return digits.Length is >= 10 and <= 14 && digits.EndsWith(mobilePhone, StringComparison.Ordinal)
+            && digits[..^mobilePhone.Length] is "" or "0" or "90" or "090" or "0090";
+    }
+
+    /// <summary>Sohbetten yalnız yurt içine sipariş verilir; ülkesi yazılmamış adres yurt içi sayılır.</summary>
+    private static bool IsDomestic(string? country)
+        => StorefrontSearchText.Normalize(country ?? string.Empty).Trim() is "" or "turkiye" or "turkey" or "tr" or "tur" or "turkiye cumhuriyeti";
 
     /// <inheritdoc />
     public async Task<string> AddAddressAsync(Guid companyId, string externalCustomerId, StorefrontGatewayAddress address, CancellationToken cancellationToken = default)
@@ -356,7 +466,7 @@ public class TicimaxStorefrontOrderGateway(
         return $"{normalized.TrimEnd('/')}/Servis/{servicePath}";
     }
 
-    private static BasicHttpBinding CreateBinding(string siteUrl)
+    private static BasicHttpBinding CreateBinding(string siteUrl, TimeSpan? timeout = null)
     {
         var binding = new BasicHttpBinding
         {
@@ -369,6 +479,13 @@ public class TicimaxStorefrontOrderGateway(
         // Adres şemasız yazılmışsa https kabul edilir (BuildEndpoint ile aynı kural).
         if (!siteUrl.Trim().StartsWith("http://", StringComparison.OrdinalIgnoreCase))
             binding.Security.Mode = BasicHttpSecurityMode.Transport;
+
+        if (timeout is { } limit)
+        {
+            binding.OpenTimeout = limit;
+            binding.SendTimeout = limit;
+            binding.ReceiveTimeout = limit;
+        }
 
         return binding;
     }

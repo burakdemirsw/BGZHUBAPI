@@ -58,6 +58,10 @@ public static class StorefrontServiceRegistration
         // Panel: sohbetten kaydolan müşteriler ve ürün dizini (salt okunur listeler).
         services.AddScoped<IStorefrontCustomerPanelService, StorefrontCustomerPanelService>();
         services.AddScoped<IStorefrontProductPanelService, StorefrontProductPanelService>();
+        // Panel: sohbetten verilen siparişler ve siparişe dönüşmemiş sepetler (salt okunur listeler).
+        services.AddScoped<StorefrontOrderPanelReader>();
+        services.AddScoped<IStorefrontOrderPanelService, StorefrontOrderPanelService>();
+        services.AddScoped<IStorefrontDraftOrderPanelService, StorefrontDraftOrderPanelService>();
 
         // Ürün okuma: platform başına bir uyarlayıcı; eklentinin koduyla seçilir.
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();
@@ -71,6 +75,7 @@ public static class StorefrontServiceRegistration
         services.AddScoped<StorefrontOrderGatewayResolver>();
         services.AddScoped<IStorefrontGeographyService, StorefrontGeographyService>();
         services.AddScoped<IStorefrontCustomerService, StorefrontCustomerService>();
+        services.AddScoped<IStorefrontMemberService, StorefrontMemberService>();
         services.AddScoped<IStorefrontPhoneVerificationService, StorefrontPhoneVerificationService>();
         services.AddScoped<IStorefrontPaymentMethodService, StorefrontPaymentMethodService>();
         services.AddScoped<IStorefrontOrderPlacementService, StorefrontOrderPlacementService>();

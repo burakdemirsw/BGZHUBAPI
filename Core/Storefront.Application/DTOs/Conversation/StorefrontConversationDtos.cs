@@ -29,7 +29,10 @@ public record StorefrontConversationListRequest(
     DateTime? StartDate = null,
     DateTime? EndDate = null);
 
-/// <summary>Listedeki sohbet satırı. Role: son mesajı yazan (visitor / assistant / operator).</summary>
+/// <summary>
+/// Listedeki sohbet satırı. Role: son mesajı yazan (visitor / assistant / operator). VisitorReadDate: ziyaretçi bu tarihe
+/// kadarki cevapları gördü (null: bilinmiyor).
+/// </summary>
 public record StorefrontConversationListItemResponse(
     Guid Id,
     string? CustomerName,
@@ -45,7 +48,8 @@ public record StorefrontConversationListItemResponse(
     bool HasOpenCart,
     string? OrderStatus,
     string? OrderNumber,
-    string? Origin);
+    string? Origin,
+    DateTime? VisitorReadDate);
 
 /// <summary>Sekmelerin sayıları (arama ve tarihten bağımsız, şirketin bütün sohbetleri).</summary>
 public record StorefrontConversationCountsResponse(
@@ -119,11 +123,15 @@ public record StorefrontConversationOrderResponse(
     string? ErrorMessage,
     DateTime CreatedDate);
 
-/// <summary>Sohbet detayı. IsExpired: oturumun süresi doldu, ziyaretçi yeni mesajı göremez (cevap yazılamaz).</summary>
+/// <summary>
+/// Sohbet detayı. IsExpired: oturumun süresi doldu, ziyaretçi yeni mesajı göremez (cevap yazılamaz). VisitorReadDate:
+/// ziyaretçi bu tarihe kadarki cevapları gördü (null: bilinmiyor).
+/// </summary>
 public record StorefrontConversationDetailResponse(
     Guid Id,
     DateTime CreatedDate,
     DateTime? LastSeenDate,
+    DateTime? VisitorReadDate,
     bool IsOnline,
     bool IsExpired,
     string? Origin,
@@ -140,14 +148,19 @@ public record SendStorefrontConversationMessageResponse(
     StorefrontConversationMessageResponse Message,
     StorefrontConversationStateResponse State);
 
+/// <summary>Sohbetten tek mesajı siler (Id sohbet, MessageId mesaj). Geri alınamaz.</summary>
+public record DeleteStorefrontConversationMessageRequest(Guid Id, Guid MessageId);
+
 /// <summary>AI'yı sohbette durdurur (IsAiPaused true) ya da yeniden açar ("AI'ya devret").</summary>
 public record SetStorefrontConversationAiRequest(Guid Id, bool IsAiPaused);
 
 /// <summary>
-/// Panelin canlı bildirimi (StorefrontChatHub, olay "StorefrontChatActivity"). Kind: message (Message dolu) / state.
+/// Panelin canlı bildirimi (StorefrontChatHub, olay "StorefrontChatActivity"). Kind: message (Message dolu) / state /
+/// seen (ziyaretçi cevapları gördü, VisitorReadDate dolu).
 /// Yalnız sohbetin şirketindeki panel kullanıcılarına gider.
 /// </summary>
 public record StorefrontChatActivityNotification(
     Guid SessionId,
     string Kind,
-    StorefrontConversationMessageResponse? Message);
+    StorefrontConversationMessageResponse? Message,
+    DateTime? VisitorReadDate = null);

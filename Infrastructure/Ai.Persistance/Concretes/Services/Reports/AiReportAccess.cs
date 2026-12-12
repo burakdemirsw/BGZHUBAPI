@@ -31,7 +31,7 @@ internal sealed class AiReportAccess(IUserRepository userRepository, IAiReportRe
         return reportRepository
             .GetWhere(report => report.CompanyId == companyId && (report.CreatedUserId == userId || report.IsShared), tracking: false)
             .Include(report => report.CreatedUser)
-            .Include(report => report.Schedule);
+            .Include(report => report.Schedules);
     }
 
     internal async Task<AiReport> FindVisibleAsync(Guid userId, Guid reportId, CancellationToken cancellationToken)
@@ -45,7 +45,7 @@ internal sealed class AiReportAccess(IUserRepository userRepository, IAiReportRe
         return await reportRepository
             .GetWhere(report => report.Id == reportId && report.CompanyId == companyId && report.CreatedUserId == userId)
             .Include(report => report.CreatedUser)
-            .Include(report => report.Schedule)
+            .Include(report => report.Schedules)
             .FirstOrDefaultAsync(cancellationToken) ?? throw AppErrors.AiReportNotFound;
     }
 

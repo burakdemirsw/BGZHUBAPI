@@ -14,6 +14,7 @@ using Domain.Exceptions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services
 {
@@ -31,6 +32,8 @@ namespace Persistance.Concretes.Services
         private readonly ITokenService _tokenService;
         private readonly IAppService _appService;
         private readonly IPushNotificationService _pushNotificationService;
+        private readonly ISubscriptionLifecycleService _subscriptionLifecycle;
+        private readonly ILogger<AuthService> _logger;
         private readonly IConfiguration _configuration;
         private readonly IPasswordHasher<User> _passwordHasher;
 
@@ -44,6 +47,8 @@ namespace Persistance.Concretes.Services
             ITokenService tokenService,
             IAppService appService,
             IPushNotificationService pushNotificationService,
+            ISubscriptionLifecycleService subscriptionLifecycle,
+            ILogger<AuthService> logger,
             IConfiguration configuration)
         {
             _userRepository = userRepository;
@@ -55,6 +60,8 @@ namespace Persistance.Concretes.Services
             _tokenService = tokenService;
             _appService = appService;
             _pushNotificationService = pushNotificationService;
+            _subscriptionLifecycle = subscriptionLifecycle;
+            _logger = logger;
             _configuration = configuration;
             _passwordHasher = new PasswordHasher<User>();
         }
@@ -437,8 +444,22 @@ namespace Persistance.Concretes.Services
 
             await _companyRepository.AddAsync(company);
             await _companyRepository.SaveChangesAsync();
+            await StartTrialAsync(company.Id);
 
             return company;
+        }
+
+        /// <summary>Yeni şirkete deneme paketi başlatır (tanımlıysa); başlatılamaması kaydı durdurmaz.</summary>
+        private async Task StartTrialAsync(Guid companyId)
+        {
+            try
+            {
+                await _subscriptionLifecycle.StartTrialIfConfiguredAsync(companyId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Yeni şirkete deneme paketi başlatılamadı: {CompanyId}", companyId);
+            }
         }
 
         /// <summary>

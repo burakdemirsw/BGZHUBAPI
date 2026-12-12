@@ -27,6 +27,19 @@ public class StorefrontChatSession : BaseEntity
     /// </summary>
     public string? VisitorPhone { get; set; }
 
+    /// <summary>
+    /// Ziyaretçinin sohbet başında tek kutuya yazdığı ad soyad ("Ayşe Yılmaz"). Sitedeki üyenin adı değil, ziyaretçinin
+    /// kendi yazdığıdır; bu yüzden maskelenmeden gösterilebilir ve formlar bununla dolu gelir.
+    /// </summary>
+    public string? VisitorName { get; set; }
+
+    /// <summary>
+    /// Müşteri (<see cref="CustomerId"/>) girilen telefonla e-ticaret sitesindeki üyeden bulundu, bilgileri bu oturumda
+    /// yazılmadı. Telefon SMS ile doğrulanmadıkça ad ve e-posta ziyaretçiye maskeli gösterilir; ziyaretçi müşteri formunu
+    /// kendisi doldurunca kapanır.
+    /// </summary>
+    public bool IsCustomerRecognized { get; set; }
+
     /// <summary>Bu oturumda SMS koduyla doğrulanan cep telefonu (5XXXXXXXXX).</summary>
     public string? VerifiedPhone { get; set; }
     /// <summary>Bekleyen doğrulama kodunun SHA-256 özeti; kodun kendisi saklanmaz.</summary>
@@ -51,6 +64,13 @@ public class StorefrontChatSession : BaseEntity
     public int UnreadCount { get; set; }
     /// <summary>Widget'ın son isteği (sohbet penceresi sayfada açık); panelde "çevrimiçi" bununla gösterilir.</summary>
     public DateTime? LastSeenDate { get; set; }
+    /// <summary>
+    /// Ziyaretçinin gördüğü son cevabın (AI / temsilci) tarihi: bu tarihe kadar yazılanlar görülmüştür. Widget, sohbet
+    /// ekranda açıkken bildirir. Bu bilgi tutulmadan önce açılan oturumda ilk bildirime kadar null'dır (bilinmiyor).
+    /// </summary>
+    public DateTime? VisitorReadDate { get; set; }
+    /// <summary>Mesai dışı bilgisinin son gönderildiği zaman; aynı kapalı sürede ikinci kez gönderilmez.</summary>
+    public DateTime? OutOfHoursNoticeDate { get; set; }
 
     public virtual StorefrontWidget? Widget { get; set; }
     public virtual ICollection<StorefrontChatMessage> Messages { get; set; } = [];

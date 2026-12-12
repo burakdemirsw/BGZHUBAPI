@@ -18,17 +18,12 @@ namespace Ai.Persistance.Concretes.Services.Reports;
 internal sealed class AiReportService(
     AiReportAccess access,
     IAiReportRepository reportRepository,
-    IMessageRepository messageRepository,
+    AiReportMessageReader messageReader,
     IConversationService conversationService,
     IAiReportRunner reportRunner) : IAiReportService
 {
     private const int NameMaxLength = 150;
     private const int DescriptionMaxLength = 500;
-    private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
-
-    /// <param name="Name">Raporun başlığı; düz listede null.</param>
-    /// <param name="FixedRange">Tarifte yazılı tarih aralığı.</param>
-    private sealed record MessageReport(string? Name, AiReportDefinition Definition, bool SupportsPeriod, AiReportDateRange? FixedRange);
 
     /// <inheritdoc />
     public async Task<AiReportDraftResponse> GetDraftAsync(Guid userId, AiReportMessageRequest request, CancellationToken cancellationToken = default)
@@ -36,7 +31,7 @@ internal sealed class AiReportService(
         ArgumentNullException.ThrowIfNull(request);
 
         var companyId = await conversationService.GetAccessibleConversationCompanyIdAsync(userId, request.ConversationId);
-        var report = await FindMessageReportAsync(companyId, request.ConversationId, request.MessageId, cancellationToken);
+        var report = await messageReader.FindAsync(companyId, request.ConversationId, request.MessageId, cancellationToken);
         return new AiReportDraftResponse(report.Name ?? string.Empty, report.Definition.Period, report.SupportsPeriod, report.FixedRange?.ToString());
     }
 
@@ -46,7 +41,7 @@ internal sealed class AiReportService(
         ArgumentNullException.ThrowIfNull(request);
 
         var companyId = await conversationService.GetAccessibleConversationCompanyIdAsync(userId, request.ConversationId);
-        var report = await FindMessageReportAsync(companyId, request.ConversationId, request.MessageId, cancellationToken);
+        var report = await messageReader.FindAsync(companyId, request.ConversationId, request.MessageId, cancellationToken);
         var run = await reportRunner.RunForUserAsync(companyId, report.Definition, new AiReportRunOptions(), cancellationToken);
         return ToFile(run, report.Name ?? run.SourceTitles[0]);
     }
@@ -58,13 +53,11 @@ internal sealed class AiReportService(
 
         var (name, description) = ValidateText(request.Name, request.Description);
         var companyId = await conversationService.GetAccessibleConversationCompanyIdAsync(userId, request.ConversationId);
-        var source = await FindMessageReportAsync(companyId, request.ConversationId, request.MessageId, cancellationToken);
+        var source = await messageReader.FindAsync(companyId, request.ConversationId, request.MessageId, cancellationToken);
         var definition = source.Definition with { Period = ValidatePeriod(request.Period, source.SupportsPeriod, source.FixedRange is not null) };
 
-        var now = DateTime.UtcNow;
-        var report = new AiReport
+        return await AddAsync(new AiReport
         {
-            Id = Guid.NewGuid(),
             CompanyId = companyId,
             CreatedUserId = userId,
             Name = name,
@@ -73,14 +66,29 @@ internal sealed class AiReportService(
             DefinitionJson = JsonSerializer.Serialize(definition),
             SupportsPeriod = source.SupportsPeriod,
             FixedRange = source.FixedRange?.ToString(),
-            ConversationId = request.ConversationId,
-            CreatedDate = now,
-            UpdatedDate = now
-        };
+            ConversationId = request.ConversationId
+        }, cancellationToken);
+    }
 
-        await reportRepository.AddAsync(report);
-        await reportRepository.SaveChangesAsync();
-        return await GetReportAsync(userId, report.Id, cancellationToken);
+    /// <inheritdoc />
+    public async Task<AiReportResponse> SaveFromChatAsync(Guid userId, Guid conversationId, string name, AiReportDefinition definition, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+
+        var companyId = await conversationService.GetAccessibleConversationCompanyIdAsync(userId, conversationId);
+        var supportsPeriod = await reportRunner.SupportsPeriodAsync(companyId, definition, cancellationToken);
+        var fixedRange = await reportRunner.GetFixedRangeAsync(companyId, definition, cancellationToken);
+
+        return await AddAsync(new AiReport
+        {
+            CompanyId = companyId,
+            CreatedUserId = userId,
+            Name = ValidateText(name, description: null).Name,
+            DefinitionJson = JsonSerializer.Serialize(definition with { Period = ValidatePeriod(definition.Period, supportsPeriod, fixedRange is not null) }),
+            SupportsPeriod = supportsPeriod,
+            FixedRange = fixedRange?.ToString(),
+            ConversationId = conversationId
+        }, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -105,8 +113,8 @@ internal sealed class AiReportService(
         var (name, description) = ValidateText(request.Name, request.Description);
         var report = await access.FindOwnAsync(userId, reportId, cancellationToken);
         var period = ValidatePeriod(request.Period, report.SupportsPeriod, report.FixedRange is not null);
-        if (period is null && report is { SupportsPeriod: true, Schedule.IsActive: true })
-            throw AppErrors.AiReportInvalidRequest("Rapor zamanlanmış: sabit tarih seçmeden önce zamanlamayı kapatın.");
+        if (period is null && report.SupportsPeriod && report.Schedules.Any(schedule => schedule.IsActive && AiReportScheduleTiming.IsRepeating(schedule.Frequency)))
+            throw AppErrors.AiReportInvalidRequest("Rapor düzenli gönderiliyor: sabit tarih seçmeden önce zamanlamayı kapatın.");
 
         report.Name = name;
         report.Description = description;
@@ -141,6 +149,16 @@ internal sealed class AiReportService(
         return ToFile(run, report.Name);
     }
 
+    private async Task<AiReportResponse> AddAsync(AiReport report, CancellationToken cancellationToken)
+    {
+        report.Id = Guid.NewGuid();
+        report.CreatedDate = report.UpdatedDate = DateTime.UtcNow;
+
+        await reportRepository.AddAsync(report);
+        await reportRepository.SaveChangesAsync();
+        return await GetReportAsync(report.CreatedUserId, report.Id, cancellationToken);
+    }
+
     private async Task<(AiReport Report, AiReportDefinition Definition, AiReportRun Run)> RunSavedAsync(Guid userId, Guid reportId, RunAiReportRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -153,37 +171,6 @@ internal sealed class AiReportService(
 
     private static AiChatExportFile ToFile(AiReportRun run, string title)
         => run.Table.Sheet.Rows.Count == 0 ? throw AppErrors.AiReportEmpty : AiReportMapper.ToFile(run, title);
-
-    /// <summary>Yanıttaki özel rapor; yoksa yanıttaki liste, bütün kolonlarıyla rapor sayılır.</summary>
-    private async Task<MessageReport> FindMessageReportAsync(Guid companyId, Guid conversationId, Guid messageId, CancellationToken cancellationToken)
-    {
-        var message = await messageRepository
-            .GetWhere(item => item.Id == messageId && item.ConversationId == conversationId, tracking: false)
-            .Select(item => new { item.RenderPayloadJson, item.CreatedDate })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var payload = string.IsNullOrWhiteSpace(message?.RenderPayloadJson)
-            ? null
-            : JsonSerializer.Deserialize<AiChatRenderPayload>(message.RenderPayloadJson);
-
-        if (payload?.Report is { } report)
-        {
-            return new MessageReport(
-                report.Title,
-                report.Definition,
-                await reportRunner.SupportsPeriodAsync(companyId, report.Definition, cancellationToken),
-                await reportRunner.GetFixedRangeAsync(companyId, report.Definition, cancellationToken));
-        }
-
-        if (payload?.Export is not { } export)
-            throw AppErrors.AiReportSourceNotFound;
-
-        var definition = new AiReportDefinition { Sources = [new AiReportSource(export.ToolName, export.Arguments)] };
-        var range = await reportRunner.GetFixedRangeAsync(companyId, definition, cancellationToken);
-        // Dönem, yanıtın yazıldığı güne göre anlaşılır: dün sorulan "bugünkü siparişler" raporu her gün o günü okur.
-        var period = range is null ? null : AiReportPeriods.Infer(range, DateOnly.FromDateTime(message!.CreatedDate.ToUniversalTime() + TurkeyOffset));
-        return new MessageReport(null, definition with { Period = period }, await reportRunner.SupportsPeriodAsync(companyId, definition, cancellationToken), range);
-    }
 
     private static (string Name, string? Description) ValidateText(string? name, string? description)
     {

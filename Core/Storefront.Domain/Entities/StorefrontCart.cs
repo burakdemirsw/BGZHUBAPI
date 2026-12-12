@@ -16,6 +16,11 @@ public class StorefrontCart : BaseEntity
     public Guid? ShippingAddressId { get; set; }
     /// <summary>Fatura adresi (şimdilik teslimat adresiyle aynı).</summary>
     public Guid? BillingAddressId { get; set; }
+    /// <summary>
+    /// Teslimat adresi sitedeki üyenin kayıtlı adreslerinden seçildi (sohbette yazılmadı). Telefon SMS ile
+    /// doğrulanmadıkça ziyaretçiye maskeli gösterilir.
+    /// </summary>
+    public bool IsSavedAddress { get; set; }
     /// <summary>Seçilen ödeme yöntemi (StorefrontCodes.PaymentMethods).</summary>
     public string? PaymentMethodCode { get; set; }
 

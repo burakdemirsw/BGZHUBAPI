@@ -1,6 +1,7 @@
 using Application.DTOs.Customer;
 using Ai.Application.DTOs.Chat;
 using Application.DTOs.Common;
+using Api.Common;
 using Api.Common.Models;
 using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,7 @@ using System.Text.RegularExpressions;
 namespace Api.Controllers;
 
 [Authorize(AuthenticationSchemes = "Admin")]
+[AppAccessRequired("AI_CHAT")]
 [ApiController]
 [Route("api/[controller]")]
 public class ConversationsController : ControllerBase

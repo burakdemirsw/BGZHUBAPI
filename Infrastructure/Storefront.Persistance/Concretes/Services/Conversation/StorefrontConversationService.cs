@@ -82,6 +82,7 @@ public class StorefrontConversationService(
                 s.UnreadCount,
                 s.IsAiPaused,
                 s.LastSeenDate,
+                s.VisitorReadDate,
                 s.Origin,
                 CustomerName = customers.Where(c => c.Id == s.CustomerId).Select(c => c.FirstName + " " + c.LastName).FirstOrDefault(),
                 CustomerPhone = communications
@@ -89,6 +90,8 @@ public class StorefrontConversationService(
                     .Select(c => c.CommAddress)
                     .FirstOrDefault(),
                 s.VisitorPhone,
+                s.VisitorName,
+                s.IsCustomerRecognized,
                 HasOpenCart = carts.Any(c => c.SessionId == s.Id && c.StatusCode == StorefrontCodes.CartStatuses.Open && c.Lines.Any()),
                 Order = orders
                     .Where(o => o.SessionId == s.Id)
@@ -100,7 +103,7 @@ public class StorefrontConversationService(
 
         var items = rows.Select(r => new StorefrontConversationListItemResponse(
                 r.Id,
-                NullIfBlank(r.CustomerName),
+                DisplayName(r.CustomerName, r.VisitorName, r.IsCustomerRecognized),
                 r.CustomerPhone ?? VisitorPhone(r.VisitorPhone),
                 r.LastMessagePreview,
                 r.LastMessageRoleCode is { } role ? StorefrontConversationRules.RoleName(role) : null,
@@ -113,7 +116,8 @@ public class StorefrontConversationService(
                 r.HasOpenCart,
                 r.Order is null ? null : StorefrontConversationRules.OrderStatusName(r.Order.StatusCode),
                 r.Order?.ExternalOrderNumber,
-                r.Origin))
+                r.Origin,
+                r.VisitorReadDate))
             .ToList();
 
         return new StorefrontConversationListResponse(items, totalCount, counts);
@@ -174,6 +178,7 @@ public class StorefrontConversationService(
             || communications.Any(c => c.CustomerId == s.CustomerId
                 && (c.CommAddress.Contains(term) || (hasDigits && c.NormalizedAddress.Contains(digits))))
             || (hasDigits && s.VisitorPhone != null && s.VisitorPhone.Contains(digits))
+            || (s.VisitorName != null && s.VisitorName.Contains(term))
             || orders.Any(o => o.SessionId == s.Id && o.ExternalOrderNumber != null && o.ExternalOrderNumber.Contains(term))
             || messages.Any(m => m.SessionId == s.Id && m.Content.Contains(term)));
     }
@@ -205,6 +210,7 @@ public class StorefrontConversationService(
             session.Id,
             session.CreatedDate,
             session.LastSeenDate,
+            session.VisitorReadDate,
             StorefrontConversationRules.IsOnline(session.LastSeenDate, now),
             session.ExpireDate <= now,
             session.Origin,
@@ -216,12 +222,12 @@ public class StorefrontConversationService(
     }
 
     /// <summary>
-    /// Sohbetin müşterisi; sipariş bilgisi girilmediyse yalnız sohbet başında girilen telefonla döner (yoksa null).
+    /// Sohbetin müşterisi; sipariş bilgisi girilmediyse yalnız sohbet başında girilen ad soyad ve telefonla döner (yoksa null).
     /// </summary>
     private async Task<StorefrontConversationCustomerResponse?> GetCustomerAsync(StorefrontChatSession session, CancellationToken cancellationToken)
     {
         var visitorPhone = VisitorPhone(session.VisitorPhone);
-        var visitorOnly = visitorPhone is null ? null : new StorefrontConversationCustomerResponse(null, visitorPhone, null, false);
+        var visitorOnly = visitorPhone is null ? null : new StorefrontConversationCustomerResponse(session.VisitorName, visitorPhone, null, false);
         if (session.CustomerId is not { } customerId)
             return visitorOnly;
 
@@ -238,7 +244,7 @@ public class StorefrontConversationService(
             .ToListAsync(cancellationToken);
 
         return new StorefrontConversationCustomerResponse(
-            NullIfBlank($"{customer.FirstName} {customer.LastName}"),
+            DisplayName($"{customer.FirstName} {customer.LastName}", session.VisitorName, session.IsCustomerRecognized),
             contacts.FirstOrDefault(c => c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Mobile)?.CommAddress,
             contacts.FirstOrDefault(c => c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Email)?.CommAddress,
             !string.IsNullOrEmpty(session.VerifiedPhone));
@@ -364,6 +370,50 @@ public class StorefrontConversationService(
     }
 
     /// <inheritdoc />
+    public async Task<StorefrontConversationStateResponse> DeleteMessageAsync(Guid userId, DeleteStorefrontConversationMessageRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var session = await FindSessionAsync(companyId, request.Id, tracking: true, cancellationToken);
+        var message = await messageRepository
+            .GetWhere(m => m.Id == request.MessageId && m.SessionId == session.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw StorefrontErrors.ConversationMessageNotFound;
+
+        if (await IsUnreadAsync(session, message, cancellationToken))
+            session.UnreadCount--;
+
+        // Listedeki özet silinen mesajı göstermesin; "cevap bekleyen" sekmesi de son mesajı yazana bakar. Göndereni olmayan
+        // temsilci mesajı (mesai dışı bilgisi) özete sayılmaz.
+        var lastMessage = await messageRepository
+            .GetWhere(m => m.SessionId == session.Id && m.Id != message.Id
+                && (m.RoleCode != StorefrontCodes.MessageRoles.Operator || m.SenderUserId != null), tracking: false)
+            .OrderByDescending(m => m.CreatedDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        StorefrontConversationRules.SetLastMessage(session, lastMessage);
+        session.UpdatedDate = DateTime.UtcNow;
+
+        messageRepository.Remove(message);
+        await messageRepository.SaveChangesAsync();
+        // Açık diğer paneller sohbeti yeniden okur; ziyaretçinin penceresi silineni yoklarken öğrenir (StorefrontRecentMessages).
+        await NotifyStateAsync(session);
+
+        return ToState(session, await GetPausedByNameAsync(session, cancellationToken));
+    }
+
+    /// <summary>Okunmamış sayısı son ziyaretçi mesajlarını sayar; mesaj onlardan biri mi?</summary>
+    private async Task<bool> IsUnreadAsync(StorefrontChatSession session, StorefrontChatMessage message, CancellationToken cancellationToken)
+    {
+        if (session.UnreadCount == 0 || message.RoleCode != StorefrontCodes.MessageRoles.Visitor)
+            return false;
+
+        var newerCount = await messageRepository
+            .GetWhere(m => m.SessionId == session.Id && m.RoleCode == StorefrontCodes.MessageRoles.Visitor
+                && m.CreatedDate > message.CreatedDate, tracking: false)
+            .CountAsync(cancellationToken);
+        return newerCount < session.UnreadCount;
+    }
+
+    /// <inheritdoc />
     public async Task<StorefrontConversationStateResponse> SetAiPausedAsync(Guid userId, SetStorefrontConversationAiRequest request, CancellationToken cancellationToken = default)
     {
         var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
@@ -419,6 +469,15 @@ public class StorefrontConversationService(
             session.UnreadCount);
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Panelde görünen ad. Müşteri yalnız telefonuyla tanındıysa ziyaretçinin yazdığı ad önceliklidir: telefon doğrulanmadığı
+    /// için temsilci yazana sitedeki üyenin adıyla seslenmez.
+    /// </summary>
+    private static string? DisplayName(string? customerName, string? visitorName, bool isRecognized)
+        => isRecognized
+            ? NullIfBlank(visitorName) ?? NullIfBlank(customerName)
+            : NullIfBlank(customerName) ?? NullIfBlank(visitorName);
 
     /// <summary>Sohbet başında girilen telefon (5XXXXXXXXX), müşteri kaydındaki gibi başında 0 ile.</summary>
     private static string? VisitorPhone(string? normalized) => string.IsNullOrEmpty(normalized) ? null : "0" + normalized;

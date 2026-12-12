@@ -32,6 +32,7 @@ public class StorefrontCustomerService(
     private const int MaxQuarterLength = 150;
     private const int MaxAddressLength = 500;
     private const int MaxZipLength = 10;
+    private const int MaxTitleLength = 50;
     private const string CountryName = "Türkiye";
     private const string AddressTitle = "Teslimat Adresi";
 
@@ -44,6 +45,30 @@ public class StorefrontCustomerService(
             throw StorefrontErrors.FieldRequired("Cep telefonu");
         var phone = StorefrontContactRules.NormalizeMobile(input.Phone);
         var email = StorefrontContactRules.NormalizeEmail(input.Email);
+
+        return await UpsertAsync(companyId, firstName, lastName, phone, email, createdIp, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontCustomer?> SaveMemberAsync(StorefrontWidget widget, string providerCode, string phone, StorefrontGatewayMember member, string? createdIp, CancellationToken cancellationToken = default)
+    {
+        // Sipariş adsız verilemez: sitede adı eksik üye tanınmış sayılmaz, ziyaretçiye her zamanki form gösterilir.
+        if (StorefrontContactRules.Clean(member.FirstName, MaxNameLength) is not { } firstName
+            || StorefrontContactRules.Clean(member.LastName, MaxNameLength) is not { } lastName)
+            return null;
+
+        var email = StorefrontContactRules.TryNormalizeEmail(member.Email);
+        var customer = await UpsertAsync(widget.CompanyId, firstName, lastName, phone, email, createdIp, cancellationToken);
+        await customerRepository.SaveChangesAsync();
+
+        if (customer.Sources.All(s => s.CompanyExtensionId != widget.CompanyExtensionId))
+            await LinkSourceAsync(widget, customer, providerCode, member.ExternalId, cancellationToken);
+        return customer;
+    }
+
+    /// <summary>Müşteriyi cep telefonuyla bulur ya da açar; ad son gelen değer olur, e-posta verilmediyse değişmez. Kaydetmez.</summary>
+    private async Task<StorefrontCustomer> UpsertAsync(Guid companyId, string firstName, string lastName, string phone, string? email, string? createdIp, CancellationToken cancellationToken)
+    {
         var now = DateTime.UtcNow;
 
         // Müşteri cep telefonuyla tanınır: numara kayıtlıysa aynı müşteri kullanılır, ad son girilen değer olur.
@@ -84,7 +109,8 @@ public class StorefrontCustomerService(
 
         var defaults = await GetOrAddDefaultAsync(customer, now);
         defaults.MobileCommunicationId = mobile.Id;
-        await SetEmailAsync(customer, defaults, email, now, cancellationToken);
+        if (email is not null)
+            await SetEmailAsync(customer, defaults, email, now, cancellationToken);
         return customer;
     }
 
@@ -223,20 +249,28 @@ public class StorefrontCustomerService(
             return externalId;
         }
 
+        await LinkSourceAsync(widget, customer, gateway.ProviderCode, externalId, cancellationToken);
+        return externalId;
+    }
+
+    /// <summary>Müşterinin dış sistemdeki karşılığını kaydeder.</summary>
+    private async Task LinkSourceAsync(StorefrontWidget widget, StorefrontCustomer customer, string providerCode, string externalId, CancellationToken cancellationToken)
+    {
         // Dış kayıt başka bir müşteriyle eşleşmişse (aynı e-posta, farklı telefon) karşılık yazılmaz; her seferinde
         // dış sistemde yeniden aranır.
         var linkedElsewhere = await sourceRepository
             .GetWhere(s => s.CompanyExtensionId == widget.CompanyExtensionId && s.ExternalCustomerId == externalId, tracking: false)
             .AnyAsync(cancellationToken);
         if (linkedElsewhere)
-            return externalId;
+            return;
 
-        source = new StorefrontCustomerSource
+        var now = DateTime.UtcNow;
+        var source = new StorefrontCustomerSource
         {
             Id = Guid.NewGuid(),
             CompanyId = customer.CompanyId,
             CustomerId = customer.Id,
-            SourceProvider = gateway.ProviderCode,
+            SourceProvider = providerCode,
             CompanyExtensionId = widget.CompanyExtensionId,
             ExternalCustomerId = externalId,
             LastSyncedDate = now,
@@ -246,8 +280,85 @@ public class StorefrontCustomerService(
         await sourceRepository.AddAsync(source);
         customer.Sources.Add(source);
         await SaveSourceAsync(source, () => { customer.Sources.Remove(source); sourceRepository.Remove(source); });
-        return externalId;
     }
+
+    /// <inheritdoc />
+    public async Task<StorefrontCustomerAddress> SaveSavedAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontGatewaySavedAddress saved, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var city = StorefrontContactRules.Collapse(saved.City);
+        var district = StorefrontContactRules.Collapse(saved.District);
+        var line = StorefrontContactRules.Collapse(saved.AddressLine);
+
+        // Adres daha önce sohbetten eklenmiş ya da seçilmiş olabilir; sitede sonradan değiştirildiyse yeni kayıt açılır
+        // (eski siparişlerin adresi değişmesin).
+        var candidates = await addressRepository
+            .GetWhere(a => a.CustomerId == customer.Id
+                && a.Sources.Any(s => s.CompanyExtensionId == widget.CompanyExtensionId && s.ExternalAddressId == saved.ExternalId))
+            .Include(a => a.Sources)
+            .ToListAsync(cancellationToken);
+        var address = candidates.FirstOrDefault(a =>
+            a.CityName == city && a.DistrictName == district && StorefrontAddressText.FullLine(a) == line);
+
+        if (address is null)
+        {
+            var (firstName, lastName) = StorefrontContactRules.SplitName(saved.RecipientName, MaxNameLength) ?? (customer.FirstName, customer.LastName);
+            var zip = StorefrontContactRules.Collapse(saved.ZipCode);
+            address = new StorefrontCustomerAddress
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = customer.CompanyId,
+                CustomerId = customer.Id,
+                AddressTypeCode = StorefrontCodes.AddressTypes.Shipping,
+                Title = StorefrontContactRules.Clean(saved.Title, MaxTitleLength) ?? AddressTitle,
+                RecipientFirstName = firstName,
+                RecipientLastName = lastName,
+                RecipientPhone = StorefrontContactRules.TryNormalizeMobile(saved.RecipientPhone),
+                CountryCode = "TR",
+                CityName = city,
+                DistrictName = district,
+                Address = line,
+                ZipCode = zip.Length is > 0 and <= MaxZipLength ? zip : null,
+                AddressHash = StorefrontContactRules.Hash(string.Join('|', widget.CompanyExtensionId, saved.ExternalId, city, district, line)),
+                IsActive = true,
+                CreatedDate = now,
+                UpdatedDate = now,
+            };
+            await addressRepository.AddAsync(address);
+
+            // Adres sitede zaten var: karşılığı yazılır ki sipariş gönderilirken üyeye ikinci kez eklenmesin.
+            var source = new StorefrontCustomerAddressSource
+            {
+                Id = Guid.NewGuid(),
+                AddressId = address.Id,
+                CompanyExtensionId = widget.CompanyExtensionId,
+                ExternalAddressId = saved.ExternalId,
+                LastSyncedDate = now,
+                CreatedDate = now,
+                UpdatedDate = now,
+            };
+            await addressSourceRepository.AddAsync(source);
+            if (!address.Sources.Contains(source))
+                address.Sources.Add(source);
+        }
+        else
+        {
+            address.IsActive = true;
+            address.UpdatedDate = now;
+        }
+
+        var defaults = await GetOrAddDefaultAsync(customer, now);
+        defaults.ShippingAddressId = address.Id;
+        defaults.BillingAddressId = address.Id;
+        defaults.UpdatedDate = now;
+        return address;
+    }
+
+    /// <inheritdoc />
+    public bool CanStoreAddress(StorefrontGatewaySavedAddress saved)
+        => StorefrontContactRules.Collapse(saved.City).Length is > 0 and <= MaxCityLength
+            && StorefrontContactRules.Collapse(saved.District).Length is > 0 and <= MaxCityLength
+            && StorefrontContactRules.Collapse(saved.AddressLine).Length is > 0 and <= MaxAddressLength;
 
     /// <inheritdoc />
     public async Task<string> EnsureSourceAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontCustomerAddress address, CancellationToken cancellationToken = default)

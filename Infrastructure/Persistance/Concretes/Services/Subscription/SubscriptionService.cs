@@ -18,8 +18,6 @@ namespace Persistance.Concretes.Services.Subscription
         private readonly IMailSettingService _mailSettingService;
         private readonly IUserRepository _userRepository;
 
-        // Starter (deneme) planı — yalnızca 1 kez abone olunabilir
-        private static readonly Guid StarterPlanId = Guid.Parse("9C64F00A-B219-40E3-A69E-C79C9E56B863");
         public SubscriptionService(
             ISubscriptionRepository repository,
             IPlanRepository planRepository,
@@ -36,17 +34,20 @@ namespace Persistance.Concretes.Services.Subscription
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            if (request.CompanyId == Guid.Empty)
-            {
-                throw AppErrors.CompanyNotFound;
-            }
-
             var query = _repository.GetAll(tracking: false)
                 .Include(s => s.Company)
                 .Include(s => s.Plan)
                 .AsQueryable();
 
-            query = query.Where(s => s.CompanyId == request.CompanyId);
+            // Şirket verilmezse bütün şirketler listelenir (uç yalnız Sistem Yöneticisi'ne açıktır)
+            if (request.CompanyId != Guid.Empty)
+                query = query.Where(s => s.CompanyId == request.CompanyId);
+
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            {
+                var searchTerm = request.SearchTerm.Trim();
+                query = query.Where(s => s.Company!.Name.Contains(searchTerm) || s.Plan!.Name.Contains(searchTerm));
+            }
 
             var totalCount = await query.CountAsync();
 
@@ -111,16 +112,7 @@ namespace Persistance.Concretes.Services.Subscription
             if (request.TotalMessageLimit <= 0)
                 throw AppErrors.SubscriptionTotalLimitInvalid;
 
-            // Starter plan sadece 1 kez abone olunabilir
-            if (request.PlanId == StarterPlanId)
-            {
-                var alreadyUsed = await _repository
-                    .GetWhere(s => s.CompanyId == request.CompanyId && s.PlanId == StarterPlanId, tracking: false)
-                    .AnyAsync();
-
-                if (alreadyUsed)
-                    throw AppErrors.SubscriptionStarterPlanOnlyOnce;
-            }
+            await EnsureTrialNotUsedAsync(request.CompanyId, request.PlanId);
 
             var entity = new Domain.Entities.Subscription
             {
@@ -142,6 +134,17 @@ namespace Persistance.Concretes.Services.Subscription
             await _repository.SaveChangesAsync();
 
             return MapToResponse(entity);
+        }
+
+        /// <summary>Deneme paketini bir şirket yalnız bir kez kullanabilir (biten / iptal edilen abonelikler dahil).</summary>
+        private async Task EnsureTrialNotUsedAsync(Guid companyId, Guid planId)
+        {
+            var alreadyUsed = await _repository
+                .GetWhere(s => s.CompanyId == companyId && s.PlanId == planId && s.Plan!.IsTrial, tracking: false)
+                .AnyAsync();
+
+            if (alreadyUsed)
+                throw AppErrors.SubscriptionStarterPlanOnlyOnce;
         }
 
         public async Task UpdateAsync(Guid id, UpdateSubscriptionRequest request)
@@ -248,16 +251,7 @@ namespace Persistance.Concretes.Services.Subscription
             if (currentSubscription.PlanId == request.NewPlanId)
                 throw AppErrors.SubscriptionSamePlanNotAllowed;
 
-            // Starter plan sadece 1 kez abone olunabilir (geçmiş dahil)
-            if (request.NewPlanId == StarterPlanId)
-            {
-                var alreadyUsed = await _repository
-                    .GetWhere(s => s.CompanyId == request.CompanyId && s.PlanId == StarterPlanId, tracking: false)
-                    .AnyAsync();
-
-                if (alreadyUsed)
-                    throw AppErrors.SubscriptionStarterPlanOnlyOnce;
-            }
+            await EnsureTrialNotUsedAsync(request.CompanyId, request.NewPlanId);
 
             // 3. Kalan mesaj hakkını hesapla
             var remainingMessages = Math.Max(0, currentSubscription.RemainMessageCount);
@@ -417,7 +411,9 @@ namespace Persistance.Concretes.Services.Subscription
             entity.UsedMessageCount,
             entity.RemainMessageCount,
             entity.CreatedDate,
-            entity.UpdatedDate);
+            entity.UpdatedDate,
+            entity.BillingPeriod,
+            entity.ExtraAnswerCount);
 
         public async Task<CompanySubscriptionDetailResponse> GetCompanySubscriptionDetailAsync(Guid companyId)
         {

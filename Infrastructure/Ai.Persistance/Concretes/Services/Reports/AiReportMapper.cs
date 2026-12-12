@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Ai.Application.DTOs.Chat;
 using Ai.Application.DTOs.Report;
@@ -32,15 +33,20 @@ internal static class AiReportMapper
             report.LastRowCount,
             report.CreatedDate,
             // Alıcılar başkasının adresleridir; yalnız raporu yazan görür.
-            report.CreatedUserId == userId && report.Schedule is { } schedule ? ToResponse(schedule) : null);
+            report.CreatedUserId == userId ? ToResponses(report.Schedules) : []);
     }
+
+    private static List<AiReportScheduleResponse> ToResponses(IEnumerable<AiReportSchedule> schedules)
+        => [.. schedules.OrderByDescending(schedule => schedule.IsActive).ThenBy(schedule => schedule.NextRunDate).Select(ToResponse)];
 
     internal static AiReportScheduleResponse ToResponse(AiReportSchedule schedule)
         => new(
+            schedule.Id,
             schedule.Frequency,
+            schedule.RunDate,
             schedule.DayOfWeek,
             schedule.DayOfMonth,
-            TimeOnly.MinValue.AddMinutes(schedule.SendMinute).ToString("HH:mm"),
+            AiReportScheduleTiming.FormatTime(schedule),
             AiReportRecipients.Split(schedule.Recipients),
             schedule.Note,
             schedule.SkipIfEmpty,

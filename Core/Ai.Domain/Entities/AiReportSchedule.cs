@@ -3,13 +3,19 @@ using Domain.Entities.Common;
 
 namespace Ai.Domain.Entities
 {
-    /// <summary>Raporun zamanlanmış maili; rapor başına tek satır. Saatler Türkiye saatidir, tarihler UTC saklanır.</summary>
+    /// <summary>
+    /// Raporun zamanlanmış maili; bir raporun birden çok zamanlaması olabilir. Saatler Türkiye saatidir, tarihler UTC
+    /// saklanır. Tek seferlik zamanlama gönderilince silinir.
+    /// </summary>
     public class AiReportSchedule : BaseEntity
     {
         public Guid ReportId { get; set; }
 
-        /// <summary><c>daily</c>, <c>weekly</c> ya da <c>monthly</c>.</summary>
+        /// <summary><c>once</c>, <c>daily</c>, <c>weekly</c> ya da <c>monthly</c>.</summary>
         public string Frequency { get; set; } = string.Empty;
+
+        /// <summary>Tek seferlik gönderimin günü (Türkiye).</summary>
+        public DateOnly? RunDate { get; set; }
 
         /// <summary>Haftalık gönderimin günü: 1 pazartesi … 7 pazar.</summary>
         public int? DayOfWeek { get; set; }

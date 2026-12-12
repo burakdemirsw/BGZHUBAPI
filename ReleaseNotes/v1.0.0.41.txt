@@ -1,0 +1,43 @@
+Sürüm 1.0.0.41 - 13.12.2026 02:21
+
+AI Sohbet
+- Raporu göndermeyi sohbetten isteyebilirsiniz: "Bu raporu 20 Aralık 09:00'da Ayşe'ye gönder" ya da "Her pazartesi 08:30'da
+  muhasebeye yolla" yazmanız yeterli. Yapay zekâ raporu, alıcıyı ve zamanı gösterir, onaylarsanız gönderimi kurar.
+- Raporu hazırlatıp göndermeyi tek cümlede isteyebilirsiniz: "Trendyol'da gecikenleri bana mail at". Bağlı bütün pazaryerleri, siteniz
+  ve ERP'niz için çalışır; yalnız size ve hemen gidecek mailde onay sorulmaz.
+- Kargoya geciken siparişler raporlanabiliyor: sipariş raporlarına ve Excel'ine Kargoya Son Teslim ve Gecikme (Gün) kolonları eklendi
+  (bu tarihi bildiren pazaryerlerinde: Trendyol, Hepsiburada, n11, Boyner).
+- O an kaydı olmayan rapor da kaydedilip zamanlanabiliyor; isterseniz yalnız kayıt olduğunda mail gider.
+- Rapor belirli bir tarihte bir kez gönderilebiliyor. Aynı raporun birden çok gönderimi olabiliyor (örn. her hafta ekibe, ay sonunda
+  bir kez yöneticiye).
+- Rapor gönderimlerinin telefon bildirimi var: size rapor gönderildiğinde, zamanladığınız rapor gönderildiğinde ve gönderilemediğinde
+  haber verilir. İstemediğinizi Bildirim Ayarları'ndan kapatabilirsiniz.
+
+E-Ticaret AI Asistanı
+- Sitenizdeki sohbet düğmesi artık WhatsApp, yukarı çık, çerez çubuğu ya da alt menü gibi başka düğmelerin üstüne binmiyor: yerini
+  ölçüp boş alana yerleşiyor, o düğme kaybolunca eski yerine iniyor. Sitenizdeki kurulum kodunu değiştirmeniz gerekmez.
+- Müşteri temsilcilerinizin mesai saatleri müşteriye bildirilebiliyor: sitedeki sohbette görünür, asistan sorulunca söyler. Sohbeti
+  temsilci devraldıysa mesai dışında yazan müşteriye ne zaman dönüleceği otomatik yazılır.
+- Sohbetin sitede göründüğü saatler seçilebiliyor: her zaman, yalnız mesai saatlerinde ya da yalnız mesai saatleri dışında. Saat
+  gelince sohbet düğmesi sayfa yenilenmeden görünür ya da kaybolur; sohbete başlamış müşteride açık kalır.
+- Sohbet başına en fazla yapay zekâ harcaması (TL) belirlenebiliyor; tutar dolunca asistan o sohbette yeni soruları yanıtlamaz, sepet
+  ve sipariş adımları çalışmaya devam eder.
+- Sohbetten verilen siparişler sitenize artık "BGZHUB" sipariş kaynağıyla iletiliyor.
+- Sohbetler ekranından silinen mesaj, müşterinin sitedeki sohbet penceresinden de birkaç saniye içinde kalkar.
+- Ziyaretçinin asistan ve temsilci cevaplarını görüp görmediği tutuluyor; Sohbetler ekranında "Görüldü" / "Görülmedi" olarak görünür.
+
+E-Ticaret AI Asistanı
+- Sohbet başlarken telefonla birlikte ad soyad da tek kutuda isteniyor. Yazılan ad, sipariş formuna hazır gelir; Sohbetler ve Taslak
+  Siparişler ekranlarında da görünür ve aranabilir.
+- Sohbetin başında girilen telefon sitenizde kayıtlı bir üyeninse asistan sohbete o üyeyle devam eder: siparişte ad ve e-posta yeniden
+  sorulmaz, "Kayıtlı adresinize gönderelim mi?" diye sorulur. Müşteri isterse yeni adres girer.
+- Telefon SMS ile doğrulanmadıysa kayıtlı ad ve adres sohbette gizlenerek gösterilir (örn. A*** Y***); başkasının numarasını yazan
+  biri o kişinin bilgilerini göremez.
+
+Abonelik
+- Şirketler paketini kartla satın alabiliyor, süresini uzatabiliyor, üst pakete geçebiliyor; eski paketin kalan günleri yeni pakete
+  fiyat oranında eklenir.
+- Aylık yapay zekâ cevap hakkı tutuluyor: AI Sohbet, müşteri soruları ve sitedeki asistanın cevapları sayılır. Sitedeki sohbette
+  düğmelerle yapılan işlemler (sepete ekleme, adres, ödeme) sayılmaz.
+- Ek yapay zekâ cevap paketleri alınabiliyor.
+- Paket, abonelik ve ödeme kayıtlarını yalnız Sistem Yöneticisi değiştirebilir; şirket yalnız kendi aboneliğini görür.

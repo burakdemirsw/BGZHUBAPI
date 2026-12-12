@@ -30,6 +30,7 @@ internal sealed class AiReportMailer(
     IUserRepository userRepository,
     IAiReportDeliveryRepository deliveryRepository,
     IClientAppUrlResolver clientAppUrlResolver,
+    AiReportPushNotifier pushNotifier,
     ILogger<AiReportMailer> logger)
 {
     private const string SenderName = "BGZHUB Raporlar";
@@ -63,7 +64,7 @@ internal sealed class AiReportMailer(
                 failed.Add(recipient);
         }
 
-        return await RecordAsync(request.Report, request.Sender.Id, request.IsScheduled, new AiReportDelivery
+        var delivery = await RecordAsync(request.Report, request.Sender.Id, request.IsScheduled, new AiReportDelivery
         {
             Status = ResolveStatus(request.Recipients.Count, failed.Count),
             Recipients = AiReportRecipients.Join(request.Recipients),
@@ -71,6 +72,9 @@ internal sealed class AiReportMailer(
             RowCount = request.Run.Table.Sheet.Rows.Count,
             ErrorMessage = failed.Count == 0 ? null : $"Ulaşmayan adresler: {string.Join(", ", failed)}"
         });
+
+        await pushNotifier.NotifyDeliveryAsync(request.Report, request.Sender, request.Recipients.FindAll(recipient => !failed.Contains(recipient)), failed, request.IsScheduled, cancellationToken);
+        return delivery;
     }
 
     /// <summary>Gönderimin sonucunu yazar; rapor, kullanıcı ve tarih alanları burada doldurulur.</summary>
@@ -92,14 +96,17 @@ internal sealed class AiReportMailer(
         return delivery;
     }
 
-    /// <summary>Gönderilemeyen zamanlanmış raporun sahibine haber verir; o da gönderilemezse yalnız loglanır.</summary>
-    internal async Task NotifyOwnerAsync(AiReport report, User owner, string reason, CancellationToken cancellationToken)
+    /// <summary>Gönderilemeyen zamanlanmış raporun sahibine bildirim ve mail ile haber verir; gönderilemezse yalnız loglanır.</summary>
+    /// <param name="willRetry">Düzenli gönderim: sıradaki zamanında yeniden denenir.</param>
+    internal async Task NotifyOwnerAsync(AiReport report, User owner, string reason, bool willRetry, CancellationToken cancellationToken)
     {
+        await pushNotifier.NotifyFailureAsync(report, owner.Id, reason, cancellationToken);
         if (!AiReportRecipients.IsValid(owner.Email))
             return;
 
+        var next = willRetry ? "Sıradaki gönderim zamanında yeniden denenecek." : "Göndermek için raporu yeniden zamanlayın.";
         var body = $"<p>Zamanlanmış \"{WebUtility.HtmlEncode(report.Name)}\" raporunuz gönderilemedi.</p>"
-            + $"<p>{WebUtility.HtmlEncode(reason)}</p><p>Sıradaki gönderim zamanında yeniden denenecek.</p>";
+            + $"<p>{WebUtility.HtmlEncode(reason)}</p><p>{next}</p>";
         await TryDeliverAsync(new OutgoingMail(owner.Email, $"Rapor gönderilemedi: {report.Name}", body, SenderName), cancellationToken);
     }
 

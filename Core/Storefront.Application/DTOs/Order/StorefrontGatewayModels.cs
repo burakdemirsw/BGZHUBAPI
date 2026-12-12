@@ -9,6 +9,24 @@ public sealed record StorefrontGatewayCustomer(
     string MobilePhone,
     string? Email);
 
+/// <summary>Sitede telefonla bulunan üye; ad ve e-posta sitede boş olabilir.</summary>
+public sealed record StorefrontGatewayMember(
+    string ExternalId,
+    string? FirstName,
+    string? LastName,
+    string? Email);
+
+/// <summary>Üyenin sitede kayıtlı teslimat adresi (sitedeki yazımıyla).</summary>
+public sealed record StorefrontGatewaySavedAddress(
+    string ExternalId,
+    string? Title,
+    string? RecipientName,
+    string? RecipientPhone,
+    string City,
+    string District,
+    string AddressLine,
+    string? ZipCode);
+
 /// <summary>Üyenin adresi (il / ilçe metin olarak).</summary>
 public sealed record StorefrontGatewayAddress(
     string Title,

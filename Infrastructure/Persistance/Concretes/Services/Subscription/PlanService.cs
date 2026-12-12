@@ -1,34 +1,33 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.DTOs.Plan;
-using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Persistance.Concretes.Services.Billing;
+using Persistance.Context;
 
 namespace Persistance.Concretes.Services.Subscription
 {
-    public class PlanService : IPlanService
+    public class PlanService(AIMessageDbContext context) : IPlanService
     {
-        private readonly IPlanRepository _repository;
-
-        public PlanService(IPlanRepository repository)
-        {
-            _repository = repository;
-        }
+        private const int MaxNameLength = 100;
+        private const int MaxAppCodeLength = 50;
 
         public async Task<PagedResult<PlanResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _repository.GetAll(tracking: false).AsQueryable();
+            var query = context.Plans.AsNoTracking().Include(p => p.PlanApps).AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
-                var searchTerm = request.SearchTerm.ToLowerInvariant();
-                query = query.Where(p => p.Name.ToLower().Contains(searchTerm));
+                var searchTerm = request.SearchTerm.Trim();
+                query = query.Where(p => p.Name.Contains(searchTerm));
             }
 
             var totalCount = await query.CountAsync();
@@ -46,92 +45,101 @@ namespace Persistance.Concretes.Services.Subscription
                 .Take(request.PageSize)
                 .ToListAsync();
 
-            return PagedResult<PlanResponse>.Create(
-                items.Select(MapToResponse).ToList(),
-                request.PageNumber,
-                request.PageSize,
-                totalCount);
+            return PagedResult<PlanResponse>.Create(items.Select(MapToResponse).ToList(), request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<List<PlanResponse>> GetActivePlansAsync()
         {
-            var plans = await _repository
-                .GetWhere(p => p.IsActive, tracking: false)
+            var plans = await context.Plans.AsNoTracking()
+                .Include(p => p.PlanApps)
+                .Where(p => p.IsActive)
                 .OrderBy(p => p.SortOrder)
                 .ToListAsync();
 
             return plans.Select(MapToResponse).ToList();
         }
 
-        public async Task<PlanResponse> GetByIdAsync(Guid id)
-        {
-            var entity = await _repository
-                .GetWhere(p => p.Id == id, tracking: false)
-                .FirstOrDefaultAsync();
-
-            if (entity is null)
-                throw AppErrors.PlanNotFound;
-
-            return MapToResponse(entity);
-        }
+        public async Task<PlanResponse> GetByIdAsync(Guid id) =>
+            MapToResponse(await context.Plans.AsNoTracking().Include(p => p.PlanApps).FirstOrDefaultAsync(p => p.Id == id)
+                ?? throw AppErrors.PlanNotFound);
 
         public async Task<PlanResponse> CreateAsync(CreatePlanRequest request)
         {
-            var entity = new Plan
-            {
-                Id = Guid.NewGuid(),
-                Name = request.Name,
-                Description = request.Description,
-                PriceMonthly = request.PriceMonthly,
-                PriceYearly = request.PriceYearly,
-                CurrencyCode = request.CurrencyCode,
-                MaxMessageCount = request.MaxMessageCount,
-                MaxConnectedWebsites = request.MaxConnectedWebsites,
-                MaxUserCount = request.MaxUserCount,
-                MaxConnectedSocialMediaAccountCount = request.MaxConnectedSocialMediaAccountCount,
-                SortOrder = request.SortOrder,
-                IsActive = true,
-                CreatedDate = DateTime.Now,
-                UpdatedDate = DateTime.Now
-            };
+            var now = DateTime.Now;
+            var entity = new Plan { Id = Guid.NewGuid(), IsActive = true, CreatedDate = now };
+            Apply(entity, request);
+            SyncApps(entity, request.AppCodes);
 
-            await _repository.AddAsync(entity);
-            await _repository.SaveChangesAsync();
+            context.Plans.Add(entity);
+            await context.SaveChangesAsync();
 
             return MapToResponse(entity);
         }
 
         public async Task UpdateAsync(Guid id, UpdatePlanRequest request)
         {
-            var entity = await _repository.GetByIdAsync(id);
-            if (entity is null)
-                throw AppErrors.PlanNotFound;
+            var entity = await context.Plans.Include(p => p.PlanApps).FirstOrDefaultAsync(p => p.Id == id)
+                ?? throw AppErrors.PlanNotFound;
 
-            entity.Name = request.Name;
-            entity.Description = request.Description;
+            Apply(entity, new CreatePlanRequest(
+                request.Name, request.Description, request.PriceMonthly, request.PriceYearly, request.CurrencyCode, request.MaxMessageCount,
+                request.MaxConnectedWebsites, request.MaxUserCount, request.MaxConnectedSocialMediaAccountCount, request.SortOrder,
+                request.AppCodes, request.IsTrial, request.TrialDays, request.IsCustomPrice));
+            SyncApps(entity, request.AppCodes);
+            entity.IsActive = request.IsActive;
+
+            await context.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(Guid id)
+        {
+            var entity = await context.Plans.FirstOrDefaultAsync(p => p.Id == id) ?? throw AppErrors.PlanNotFound;
+            if (await context.Subscriptions.AnyAsync(s => s.PlanId == id) || await context.SubscriptionPayments.AnyAsync(p => p.PlanId == id))
+                throw AppErrors.PlanInUse;
+
+            context.Plans.Remove(entity);
+            await context.SaveChangesAsync();
+        }
+
+        private static void Apply(Plan entity, CreatePlanRequest request)
+        {
+            var name = (request.Name ?? string.Empty).Trim();
+            if (name.Length is 0 or > MaxNameLength || request.PriceMonthly < 0 || request.PriceYearly < 0 || request.MaxMessageCount < 0
+                || request.MaxConnectedWebsites < 0 || request.MaxUserCount < 0 || request.MaxConnectedSocialMediaAccountCount < 0
+                || request.TrialDays < 0)
+                throw AppErrors.PlanInvalid;
+
+            entity.Name = name;
+            entity.Description = request.Description?.Trim() ?? string.Empty;
             entity.PriceMonthly = request.PriceMonthly;
             entity.PriceYearly = request.PriceYearly;
-            entity.CurrencyCode = request.CurrencyCode;
+            entity.CurrencyCode = BillingCurrencies.Normalize(request.CurrencyCode);
             entity.MaxMessageCount = request.MaxMessageCount;
             entity.MaxConnectedWebsites = request.MaxConnectedWebsites;
             entity.MaxUserCount = request.MaxUserCount;
             entity.MaxConnectedSocialMediaAccountCount = request.MaxConnectedSocialMediaAccountCount;
             entity.SortOrder = request.SortOrder;
-            entity.IsActive = request.IsActive;
+            entity.IsTrial = request.IsTrial;
+            entity.TrialDays = request.IsTrial ? request.TrialDays : 0;
+            entity.IsCustomPrice = request.IsCustomPrice;
             entity.UpdatedDate = DateTime.Now;
-
-            _repository.Update(entity);
-            await _repository.SaveChangesAsync();
         }
 
-        public async Task DeleteAsync(Guid id)
+        /// <summary>Paketin uygulamalarını gelen listeye eşitler; liste null ise dokunmaz.</summary>
+        private void SyncApps(Plan entity, List<string>? appCodes)
         {
-            var entity = await _repository.GetByIdAsync(id);
-            if (entity is null)
-                throw AppErrors.PlanNotFound;
+            if (appCodes is null)
+                return;
 
-            _repository.Remove(entity);
-            await _repository.SaveChangesAsync();
+            var codes = appCodes
+                .Select(c => (c ?? string.Empty).Trim().ToUpperInvariant())
+                .Where(c => c.Length is > 0 and <= MaxAppCodeLength)
+                .ToHashSet();
+
+            context.PlanApps.RemoveRange(entity.PlanApps.Where(a => !codes.Contains(a.AppCode)).ToList());
+            var now = DateTime.Now;
+            foreach (var code in codes.Except(entity.PlanApps.Select(a => a.AppCode)).ToList())
+                context.PlanApps.Add(new PlanApp { Id = Guid.NewGuid(), PlanId = entity.Id, AppCode = code, CreatedDate = now, UpdatedDate = now });
         }
 
         private static PlanResponse MapToResponse(Plan entity) => new(
@@ -148,6 +156,10 @@ namespace Persistance.Concretes.Services.Subscription
             entity.SortOrder,
             entity.IsActive,
             entity.CreatedDate,
-            entity.UpdatedDate);
+            entity.UpdatedDate,
+            entity.PlanApps.Select(a => a.AppCode).Order().ToList(),
+            entity.IsTrial,
+            entity.TrialDays,
+            entity.IsCustomPrice);
     }
 }

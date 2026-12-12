@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Application.DTOs.SubscriptionUsage;
@@ -12,6 +13,7 @@ namespace Api.Controllers.Subscription
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [SystemAdminRequired]
     public class SubscriptionUsagesController : ControllerBase
     {
         private readonly ISubscriptionUsageService _service;

@@ -85,6 +85,8 @@ internal sealed record ExportLayout(
             ExportColumn.Status("Kargo Durumu", "orderPackageStatus", "fulfillmentStatus", "packagingStatus"),
             ExportColumn.Status<OrderPaymentStatusEnum>("Ödeme Durumu", "orderPaymentStatus", "financialStatus", "paymentStatus"),
             ExportColumn.Date("İptal Tarihi", "cancelledAt", "canceledDateTime"),
+            new(OrderShippingDeadline.DateHeader, ExportValueKind.Date, OrderShippingDeadline.ReadDate),
+            new(OrderShippingDeadline.DelayHeader, ExportValueKind.Number, OrderShippingDeadline.ReadDelay),
             ExportColumn.Text(CustomerHeader, CustomerPaths),
             ExportColumn.Text(ProductHeader, "line:productName", "line:variant.name", "line:product.name", "line:name", "line:title"),
             ExportColumn.Text(StockCodeHeader,

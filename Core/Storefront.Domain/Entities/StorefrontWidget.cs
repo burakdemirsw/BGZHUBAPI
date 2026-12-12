@@ -27,6 +27,19 @@ public class StorefrontWidget : BaseEntity
     public string? BankTransferInfo { get; set; }
     /// <summary>Siparişin gönderileceği Ticimax kargo firması (KargoFirmaId).</summary>
     public int? ShippingCompanyExternalId { get; set; }
+    /// <summary>Müşteri temsilcisi mesai saatleri ziyaretçiye bildirilsin.</summary>
+    public bool IsWorkingHoursEnabled { get; set; }
+    /// <summary>Açık günler ve saatleri (JSON; gün 1 Pazartesi ... 7 Pazar, Türkiye saati); listede olmayan gün kapalıdır.</summary>
+    public string? WorkingHoursJson { get; set; }
+    /// <summary>Mesai dışında temsilciye yazan ziyaretçiye giden metin; boşsa hazır metin kullanılır.</summary>
+    public string? OutOfHoursMessage { get; set; }
+    /// <summary>
+    /// Sohbetin sitede göründüğü zaman (StorefrontCodes.VisibilityModes): her zaman, yalnız mesai saatlerinde ya da yalnız
+    /// mesai dışında. Saatler <see cref="WorkingHoursJson"/>'dan okunur; mesai bildirimi kapalı olsa da geçerlidir.
+    /// </summary>
+    public string VisibilityMode { get; set; } = "always";
+    /// <summary>Bir sohbette yapay zekâya harcanabilecek en fazla tutar (TL); boşsa sınır yoktur.</summary>
+    public decimal? MaxAiCostPerChat { get; set; }
     public bool IsActive { get; set; } = true;
     public Guid? CreatedUserId { get; set; }
     public Guid? LastUpdatedUserId { get; set; }

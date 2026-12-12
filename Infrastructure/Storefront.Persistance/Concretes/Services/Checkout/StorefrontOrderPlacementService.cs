@@ -52,7 +52,7 @@ public class StorefrontOrderPlacementService(
     }
 
     /// <inheritdoc />
-    public async Task<StorefrontActionResult> BuildSummaryAsync(StorefrontWidget widget, StorefrontCart cart, StorefrontCustomer customer, StorefrontStockCheck? stock = null, CancellationToken cancellationToken = default)
+    public async Task<StorefrontActionResult> BuildSummaryAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontCustomer customer, StorefrontStockCheck? stock = null, CancellationToken cancellationToken = default)
     {
         var (address, payment) = await ResolveCheckoutAsync(widget, cart, customer, cancellationToken);
 
@@ -65,7 +65,7 @@ public class StorefrontOrderPlacementService(
             stock.Changed
                 ? "Stok kontrolünde sepetiniz güncellendi. Siparişinizi kontrol edip onaylayın."
                 : "Siparişinizi kontrol edip onaylayın.",
-            BuildCard(cart, customer, address, payment, stock));
+            BuildCard(session, cart, customer, address, payment, stock));
     }
 
     /// <inheritdoc />
@@ -118,10 +118,10 @@ public class StorefrontOrderPlacementService(
                 return SoldOutResult(cart, stock);
             return new StorefrontActionResult(
                 "Stok kontrolünde sepetinizde değişiklik çıktı; siparişiniz henüz verilmedi. Güncel özeti kontrol edip tekrar onaylayın.",
-                BuildCard(cart, customer, address, payment, stock));
+                BuildCard(session, cart, customer, address, payment, stock));
         }
 
-        var summary = BuildCard(cart, customer, address, payment, stock);
+        var summary = BuildCard(session, cart, customer, address, payment, stock);
         if (!string.Equals(summary.ConfirmationKey, key, StringComparison.Ordinal))
             return new StorefrontActionResult("Sipariş özetiniz güncellendi. Kontrol edip tekrar onaylayın.", summary);
 
@@ -503,6 +503,7 @@ public class StorefrontOrderPlacementService(
             StorefrontCartService.ToCard(cart));
 
     private StorefrontOrderSummaryCard BuildCard(
+        StorefrontChatSession session,
         StorefrontCart cart,
         StorefrontCustomer customer,
         StorefrontCustomerAddress address,
@@ -512,6 +513,12 @@ public class StorefrontOrderPlacementService(
         var cartCard = StorefrontCartService.ToCard(cart);
         var mobile = customerService.GetMobile(customer) ?? string.Empty;
         var email = customerService.GetEmail(customer);
+        var name = $"{customer.FirstName} {customer.LastName}";
+
+        // Telefonu doğrulanmamış ziyaretçiye siteden gelen bilgi açık yazılmaz; sohbette kendi yazdığı bilgi açıktır.
+        var isVerified = phoneVerification.IsVerified(session, mobile);
+        var hideCustomer = session.IsCustomerRecognized && !isVerified;
+        var hideAddress = cart.IsSavedAddress && !isVerified;
 
         var notice = payment.IsCashOnDelivery
             ? "Ödemeyi siparişinizi teslim alırken yapacaksınız."
@@ -523,10 +530,10 @@ public class StorefrontOrderPlacementService(
             cartCard.Total,
             cartCard.Total + ShippingTotal,
             cart.CurrencyCode,
-            $"{customer.FirstName} {customer.LastName}",
+            hideCustomer ? StorefrontMaskRules.Name(name) : name,
             StorefrontContactRules.FormatMobile(mobile),
-            email,
-            FormatAddress(address),
+            hideCustomer && email is not null ? StorefrontMaskRules.Email(email) : email,
+            hideAddress ? StorefrontMaskRules.Address(address) : FormatAddress(address),
             payment.Code,
             payment.Name,
             notice,

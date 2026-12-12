@@ -33,7 +33,6 @@ internal sealed class AiSavedReportChatTool(
         + "Kullanıcı aşağıdaki raporlardan birini isterse (adı birebir yazmasa da) yeni sorgu ya da rapor hazırlamadan bu aracı kullan. "
         + "Hangi raporların kayıtlı olduğunu sorarsa bu listeden söyle, aracı çağırma. Listede olmayan bir raporu başka bir raporla karşılama. ";
 
-    private const string EmptyHint = "Bu dönemde raporda kayıt yok. Kullanıcıya söyle, farklı dönem öner.";
 
     private static readonly JsonSerializerOptions ArgumentJsonOptions = new() { PropertyNameCaseInsensitive = true };
 
@@ -103,9 +102,6 @@ internal sealed class AiSavedReportChatTool(
         var period = AiReportPeriodGuard.ValidateOverride(requestedPeriod, report.SupportsPeriod);
         var run = await reportRunner.RunSavedAsync(report, new AiReportRunOptions(period), cancellationToken);
         await reportRepository.RecordRunAsync(report.Id, run.Table.Sheet.Rows.Count, cancellationToken);
-
-        if (run.Table.Sheet.Rows.Count == 0)
-            return AiReportChatResponse.Empty(ToolName, run, EmptyHint);
 
         // Excel ve yeniden kaydetme ekrandaki dönemi kullanır.
         var definition = AiReportAccess.ReadDefinition(report) with { Period = run.Period };

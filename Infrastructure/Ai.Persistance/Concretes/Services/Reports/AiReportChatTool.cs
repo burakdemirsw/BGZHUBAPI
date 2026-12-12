@@ -24,7 +24,8 @@ internal sealed class AiReportChatTool(
 {
     internal const string ToolName = "create_report";
 
-    private const string EmptyHint = "Süzgece ve döneme uyan kayıt yok; rapor oluşmadı. Kullanıcıya söyle, farklı dönem ya da süzgeç öner.";
+    private const string LateOrderHint = "Geciken sipariş (kargoya verilmemiş, süresi geçmiş) için \"" + OrderShippingDeadline.DelayHeader + "\" gt 0 ile süz, dönemi last_30_days seç ve "
+        + "listenin status süzgeci varsa kargoya verilmemiş her durum için ayrı kaynak yaz (ör. Created, Picking, Invoiced); gecikme Trendyol, Hepsiburada, n11 ve Boyner'de vardır. ";
 
     private const string ErpHint = "ERP verisinde toplamı ve sıralamayı sorgu yapabiliyorsa önce sorguyu kullan (sonucu ekranda kaydedilebilir); bu aracı hazır sorgunun "
         + "sonucunu gruplamak ya da ERP ile pazaryerini birleştirmek için kullan. ERP sorgularının kolonları sorguya göre değişir; bilmiyorsan kolonsuz dene, hata mesajı kolonları yazar. ";
@@ -58,9 +59,7 @@ internal sealed class AiReportChatTool(
             var definition = await ResolvePeriodAsync(companyId, requested, cancellationToken);
             var run = await reportRunner.RunAsync(companyId, definition, new AiReportRunOptions(IsStrict: true), cancellationToken);
 
-            return run.Table.Sheet.Rows.Count == 0
-                ? AiReportChatResponse.Empty(ToolName, run, EmptyHint)
-                : AiReportChatResponse.Success(ToolName, new AiChatReport(title, definition), run);
+            return AiReportChatResponse.Success(ToolName, new AiChatReport(title, definition), run);
         }
         catch (Exception ex) when (ex is ReportDefinitionException or AppException)
         {
@@ -108,6 +107,8 @@ internal sealed class AiReportChatTool(
             + "Birden çok kaynak tek tabloda birleşir, \"Kaynak\" kolonu listenin adını taşır. "
             + $"Sipariş listesi kolonları: {Headers(MarketplaceListKind.Orders)} (her ürün ayrı satırdır; sipariş sayısı için count_distinct Sipariş No). "
             + $"İade: {Headers(MarketplaceListKind.Claims)}. Ürün / stok: {Headers(MarketplaceListKind.Products)}. "
+            + $"Müşteri sorusu: {Headers(MarketplaceListKind.Questions)}. "
+            + LateOrderHint
             + (isErp ? ErpHint : string.Empty)
             + "Satış raporunda iptal ve iadeleri yalnız kullanıcı isterse süz; sonuçtaki durum dağılımını söyle.";
 

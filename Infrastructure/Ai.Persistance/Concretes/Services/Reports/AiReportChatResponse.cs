@@ -18,7 +18,11 @@ internal static class AiReportChatResponse
     private const string NewReportButtons = "Cevabının altında Raporu kaydet ve Excel indir düğmeleri çıkar; dosyada raporun tamamı bulunur.";
     private const string SavedReportButtons = "Cevabının altında Raporu aç ve Excel indir düğmeleri çıkar; dosyada raporun tamamı bulunur.";
     private const string ScreenHint = "Tablo ekranda gösterilir. Satırları metinde yeniden yazma; "
-        + "dönemi, toplamları ve iptallerin dahil olup olmadığını bir iki cümleyle söyle. Mail ile gönderme ve zamanlama, kaydedilen raporun sayfasındadır.";
+        + "dönemi, toplamları ve iptallerin dahil olup olmadığını bir iki cümleyle söyle. Kullanıcı raporun birine gönderilmesini isterse " + AiReportMailChatTool.ToolName + " aracını kullan.";
+
+    // Boş rapor da çizilir: "geciken siparişler" gibi bir rapor bugün boşken kaydedilebilsin ve zamanlanabilsin.
+    private const string EmptyHint = "Süzgece ve döneme uyan kayıt yok; ekranda boş rapor görünür. Kullanıcıya kayıt olmadığını söyle. Rapor bu hâliyle de "
+        + "kaydedilebilir, gönderilebilir ve zamanlanabilir (" + AiReportMailChatTool.ToolName + "); kullanıcı sonuç bekliyorsa farklı dönem ya da süzgeç öner.";
 
     private static readonly JsonSerializerOptions ModelJsonOptions = new()
     {
@@ -47,8 +51,8 @@ internal static class AiReportChatResponse
             sourceRowsByStatus = run.StatusCounts.Count > 0 ? run.StatusCounts.OrderByDescending(status => status.Value).Take(MaxStatuses).ToDictionary() : null,
             warning = run.IsTruncated ? "Liste çok uzun: okunabilen kısım hesaplandı, sonuç eksiktir. Kullanıcıya söyle ve daha kısa dönem öner." : null,
             note,
-            excelDownload = report.SavedReportId is null ? NewReportButtons : SavedReportButtons,
-            hint = ScreenHint
+            excelDownload = rows.Count == 0 ? null : report.SavedReportId is null ? NewReportButtons : SavedReportButtons,
+            hint = rows.Count == 0 ? EmptyHint : ScreenHint
         }, ModelJsonOptions);
 
         return new NebimToolExecutionResponse(true, toolName, toolName, RouteType, JsonSerializer.Serialize(table), rows.Count, null, null)
@@ -58,16 +62,6 @@ internal static class AiReportChatResponse
             ModelResultJson = modelResult
         };
     }
-
-    internal static NebimToolExecutionResponse Empty(string toolName, AiReportRun run, string hint)
-        => HiddenResult(toolName, new
-        {
-            success = true,
-            period = run.PeriodText,
-            rowCount = 0,
-            sourceRecordCount = run.Table.Sheet.RecordCount,
-            hint
-        });
 
     /// <summary>Çizilecek tablosu olmayan sonuç; yalnız modele döner.</summary>
     internal static NebimToolExecutionResponse HiddenResult(string toolName, object result)

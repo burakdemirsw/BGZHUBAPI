@@ -1,0 +1,56 @@
+using System.Security.Claims;
+using Api.Common;
+using Api.Common.Models;
+using Application.DTOs.Billing;
+using Application.Services;
+using Domain.Exceptions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers.Subscription;
+
+/// <summary>Paket / ek AI paketi için kartla ödeme (PayTR iFrame).</summary>
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(AuthenticationSchemes = "Admin")]
+public class SubscriptionCheckoutController(ISubscriptionCheckoutService service) : ControllerBase
+{
+    private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    /// <summary>Ödenecek tutar: kur, KDV ve toplam.</summary>
+    [HttpPost("quote")]
+    public async Task<ActionResult<ApiResponse<CheckoutQuoteResponse>>> GetQuote([FromBody] CheckoutItemRequest request, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<CheckoutQuoteResponse>.Success(await service.GetQuoteAsync(request, cancellationToken)));
+
+    /// <summary>Ödeme kaydı açar ve PayTR formunun adresini döner.</summary>
+    [HttpPost("start")]
+    public async Task<ActionResult<ApiResponse<StartCheckoutResponse>>> Start([FromBody] StartCheckoutRequest request, CancellationToken cancellationToken)
+    {
+        var userIp = ClientIp.Get(HttpContext)?.ToString() ?? throw AppErrors.PaymentFormUnavailable;
+        return Ok(ApiResponse<StartCheckoutResponse>.Success(await service.StartAsync(CurrentUserId, request, userIp, cancellationToken)));
+    }
+
+    /// <summary>Ödemenin sonucu; müşteri PayTR'den dönünce ekran bunu sorar.</summary>
+    [HttpGet("status/{paymentId:guid}")]
+    public async Task<ActionResult<ApiResponse<CheckoutStatusResponse>>> GetStatus(Guid paymentId, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<CheckoutStatusResponse>.Success(await service.GetStatusAsync(CurrentUserId, paymentId, cancellationToken)));
+
+    /// <summary>
+    /// PayTR Bildirim URL'si (Mağaza Paneli &gt; Destek &amp; Kurulum &gt; Ayarlar). Giriş istemez, imzayla doğrulanır. PayTR
+    /// düz "OK" yanıtı bekler; başka yanıtta bildirimi yeniden gönderir.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("paytr-callback")]
+    [Consumes("application/x-www-form-urlencoded")]
+    public async Task<IActionResult> PayTrCallback([FromForm] IFormCollection form, CancellationToken cancellationToken)
+    {
+        var accepted = await service.HandleCallbackAsync(new PayTrCallback(
+            form["merchant_oid"].ToString(),
+            form["status"].ToString(),
+            form["total_amount"].ToString(),
+            form["hash"].ToString(),
+            form["test_mode"].ToString(),
+            form["failed_reason_msg"].ToString()), cancellationToken);
+        return accepted ? Content("OK", "text/plain") : BadRequest();
+    }
+}

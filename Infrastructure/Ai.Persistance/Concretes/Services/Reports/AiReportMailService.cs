@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,9 +22,9 @@ internal sealed class AiReportMailService(
     IAiReportDeliveryRepository deliveryRepository,
     IUserRepository userRepository) : IAiReportMailService
 {
-    private const string SendTimeFormat = "HH:mm";
     private const int NoteMaxLength = 500;
     private const int MaxDeliveries = 20;
+    private const int MaxSchedules = 10;
 
     /// <inheritdoc />
     public async Task<List<AiReportRecipientResponse>> GetRecipientsAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -89,37 +88,42 @@ internal sealed class AiReportMailService(
         ArgumentNullException.ThrowIfNull(request);
 
         var report = await access.FindOwnAsync(userId, reportId, cancellationToken);
-        if (report.SupportsPeriod && AiReportAccess.ReadDefinition(report).Period is null)
-            throw AppErrors.AiReportInvalidRequest("Sabit tarihli rapor zamanlanamaz; önce raporun dönemini seçin (ör. Dün, Geçen hafta).");
+        AiReportScheduleTiming.EnsureSchedulable(request.Frequency, report.SupportsPeriod, AiReportAccess.ReadDefinition(report).Period);
 
         var recipients = await ValidateRecipientsAsync(report.CompanyId, request.Recipients, request.AllowExternal, cancellationToken);
         var now = DateTime.UtcNow;
-        var schedule = report.Schedule ?? new AiReportSchedule { Id = Guid.NewGuid(), ReportId = report.Id, CreatedDate = now };
+        var schedule = request.ScheduleId is { } scheduleId
+            ? report.Schedules.FirstOrDefault(item => item.Id == scheduleId) ?? throw AppErrors.AiReportInvalidRequest("Zamanlama bulunamadı; gönderilmiş ya da kaldırılmış olabilir.")
+            : new AiReportSchedule { Id = Guid.NewGuid(), ReportId = report.Id, CreatedDate = now };
 
-        ApplyTiming(schedule, request);
+        AiReportScheduleTiming.Apply(schedule, request, now);
         schedule.Recipients = AiReportRecipients.Join(recipients);
         schedule.Note = ValidateNote(request.Note);
         schedule.SkipIfEmpty = request.SkipIfEmpty;
         schedule.IsActive = request.IsActive;
         schedule.FailedAttempts = 0;
-        schedule.NextRunDate = AiReportScheduleCalculator.Next(schedule, now);
         schedule.UpdatedDate = now;
 
-        if (report.Schedule is null)
+        if (request.ScheduleId is null)
+        {
+            if (report.Schedules.Count >= MaxSchedules)
+                throw AppErrors.AiReportInvalidRequest($"Bir raporun en fazla {MaxSchedules} zamanlaması olabilir; önce kullanmadığınızı kaldırın.");
+
             await scheduleRepository.AddAsync(schedule);
+        }
 
         await scheduleRepository.SaveChangesAsync();
         return AiReportMapper.ToResponse(schedule);
     }
 
     /// <inheritdoc />
-    public async Task DeleteScheduleAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default)
+    public async Task DeleteScheduleAsync(Guid userId, Guid reportId, Guid scheduleId, CancellationToken cancellationToken = default)
     {
         var report = await access.FindOwnAsync(userId, reportId, cancellationToken);
-        if (report.Schedule is null)
+        if (report.Schedules.FirstOrDefault(schedule => schedule.Id == scheduleId) is not { } removed)
             return;
 
-        scheduleRepository.Remove(report.Schedule);
+        scheduleRepository.Remove(removed);
         await scheduleRepository.SaveChangesAsync();
     }
 
@@ -144,28 +148,6 @@ internal sealed class AiReportMailService(
 
         return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
-
-    private static void ApplyTiming(AiReportSchedule schedule, SaveAiReportScheduleRequest request)
-    {
-        if (!TimeOnly.TryParseExact(request.SendTime, SendTimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var sendTime))
-            throw AppErrors.AiReportInvalidRequest("Gönderim saatini seçin (ör. 08:30).");
-
-        var (dayOfWeek, dayOfMonth) = request.Frequency switch
-        {
-            AiReportFrequencies.Daily => ((int?)null, (int?)null),
-            AiReportFrequencies.Weekly => (EnsureInRange(request.DayOfWeek, 7, "Haftanın gününü seçin."), null),
-            AiReportFrequencies.Monthly => (null, EnsureInRange(request.DayOfMonth, 31, "Ayın gününü seçin.")),
-            _ => throw AppErrors.AiReportInvalidRequest("Gönderim sıklığını seçin.")
-        };
-
-        schedule.Frequency = request.Frequency;
-        schedule.DayOfWeek = dayOfWeek;
-        schedule.DayOfMonth = dayOfMonth;
-        schedule.SendMinute = sendTime.Hour * 60 + sendTime.Minute;
-    }
-
-    private static int? EnsureInRange(int? day, int max, string message)
-        => day >= 1 && day <= max ? day : throw AppErrors.AiReportInvalidRequest(message);
 
     private static AiReportDeliveryResponse ToResponse(AiReportDelivery delivery, string userName)
         => new(

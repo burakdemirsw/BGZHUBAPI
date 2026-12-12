@@ -77,10 +77,16 @@ namespace Ai.Persistance
             services.AddScoped<IAiReportChatTool, AiReportChatTool>();
             services.AddScoped<IAiSavedReportChatTool, AiSavedReportChatTool>();
             services.AddScoped<AiReportAccess>();
+            services.AddScoped<AiReportMessageReader>();
+            services.AddScoped<AiReportPushNotifier>();
             services.AddScoped<AiReportMailer>();
             services.AddScoped<AiReportScheduleSender>();
             services.AddScoped<IAiReportService, AiReportService>();
             services.AddScoped<IAiReportMailService, AiReportMailService>();
+            services.AddScoped<AiReportMailTargetResolver>();
+            services.AddScoped<AiReportMailRecipientResolver>();
+            services.AddScoped<AiReportMailApproval>();
+            services.AddScoped<IAiReportMailChatTool, AiReportMailChatTool>();
             services.AddScoped<IScheduledJob, AiReportMailJob>();
 
             services.AddScoped<IAiAppModelSettingRepository, AiAppModelSettingRepository>();
