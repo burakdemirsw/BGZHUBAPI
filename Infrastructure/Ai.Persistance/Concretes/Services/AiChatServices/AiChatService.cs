@@ -16,6 +16,7 @@ using Ai.Application.Services;
 using Extension.Application.Services;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
+using Extension.Domain.Entities;
 using Domain.Entities;
 using Ai.Domain.Entities;
 using Domain.Enums;
@@ -35,7 +36,7 @@ public class AiChatService : IAiChatService
 {
     private const int MaxChatHistory = 20;
     private const int MaxToolExecutionRounds = 10;
-    private const string NebimExtensionCode = "nebim";
+    internal const string NebimExtensionCode = "nebim";
 
     private static readonly NebimToolSelectionResponse EmptyToolSelection = new([], [], [], false, false);
 
@@ -46,6 +47,7 @@ public class AiChatService : IAiChatService
     private readonly IConversationRepository _conversationRepository;
     private readonly INebimToolRouter _nebimToolRouter;
     private readonly IMarketplaceToolRouter _marketplaceToolRouter;
+    private readonly IMarketplaceListReader _marketplaceListReader;
     private readonly IExtensionToolPermissionService _toolPermissionService;
     private readonly IAiToolGapService _aiToolGapService;
     private readonly IAiChatContextService _contextService;
@@ -63,6 +65,7 @@ public class AiChatService : IAiChatService
         IConversationRepository conversationRepository,
         INebimToolRouter nebimToolRouter,
         IMarketplaceToolRouter marketplaceToolRouter,
+        IMarketplaceListReader marketplaceListReader,
         IExtensionToolPermissionService toolPermissionService,
         IAiToolGapService aiToolGapService,
         IAiChatContextService contextService,
@@ -79,6 +82,7 @@ public class AiChatService : IAiChatService
         _conversationRepository = conversationRepository;
         _nebimToolRouter = nebimToolRouter;
         _marketplaceToolRouter = marketplaceToolRouter;
+        _marketplaceListReader = marketplaceListReader;
         _toolPermissionService = toolPermissionService;
         _aiToolGapService = aiToolGapService;
         _contextService = contextService;
@@ -293,9 +297,9 @@ public class AiChatService : IAiChatService
         CancellationToken cancellationToken)
     {
         var outcome = new ToolLoopOutcome();
-        var offeredToolNames = (toolDefinitions ?? [])
-            .Select(tool => tool.Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var offeredTools = (toolDefinitions ?? [])
+            .DistinctBy(tool => tool.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(tool => tool.Name, StringComparer.OrdinalIgnoreCase);
         var currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, aiProviderId, cancellationToken);
         outcome.FirstModel = currentResult.Model;
 
@@ -334,7 +338,7 @@ public class AiChatService : IAiChatService
                     Arguments = toolArguments
                 });
 
-                var toolExecution = await HandleToolCallAsync(toolCall, request, outcome.ToolExecutions, extensionCode, offeredToolNames, cancellationToken);
+                var toolExecution = await HandleToolCallAsync(toolCall, request, outcome.ToolExecutions, extensionCode, offeredTools, cancellationToken);
                 outcome.ToolExecutions.Add(toolExecution);
 
                 if (AiToolGapDetector.DetectExecutionGap(toolExecution) is { } executionGap)
@@ -368,7 +372,7 @@ public class AiChatService : IAiChatService
         AiChatRequest request,
         IReadOnlyList<NebimToolExecutionResponse> previousExecutions,
         string activeExtensionCode,
-        IReadOnlySet<string> offeredToolNames,
+        IReadOnlyDictionary<string, OpenAiTool> offeredTools,
         CancellationToken cancellationToken)
     {
         var functionName = toolCall.Function?.Name;
@@ -377,7 +381,7 @@ public class AiChatService : IAiChatService
 
         // Yalnızca bu turda modele sunulan tool'lar çalıştırılır. Eski prompt'lardan kalma ya da uydurulmuş bir ad
         // turu düşürmez; modele hata olarak döner, model kullanıcıya düzgün yanıt verir ve durum AiToolGaps'e kaydedilir.
-        if (!offeredToolNames.Contains(functionName))
+        if (!offeredTools.TryGetValue(functionName, out var offeredTool))
         {
             _logger.LogWarning("Model bu turda sunulmayan bir tool çağırdı. Tool={ToolName}, ConversationId={ConversationId}", functionName, request.ConversationId);
             return new NebimToolExecutionResponse(false, functionName, functionName, string.Empty, "{}", null, null,
@@ -402,11 +406,18 @@ public class AiChatService : IAiChatService
                 marketplaceResult.ErrorMessage)
             {
                 TotalCount = marketplaceResult.TotalCount,
-                IsShownOnScreen = marketplaceResult.IsShownOnScreen
+                IsShownOnScreen = marketplaceResult.IsShownOnScreen,
+                ArgumentsJson = resolvedArguments,
+                IsExportable = _marketplaceListReader.CanRead(functionName)
             };
         }
 
-        return await _nebimToolRouter.ExecuteToolAsync(request.CompanyId, functionName, resolvedArguments, cancellationToken);
+        var erpResult = await _nebimToolRouter.ExecuteToolAsync(request.CompanyId, functionName, resolvedArguments, cancellationToken);
+        return erpResult with
+        {
+            ArgumentsJson = resolvedArguments,
+            IsExportable = ExtensionToolTypes.FromDescription(offeredTool.Description) == ExtensionToolTypes.Read
+        };
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
@@ -528,17 +539,11 @@ public class AiChatService : IAiChatService
     /// </summary>
     private IReadOnlyList<OpenAiTool> ResolveMarketplaceTools(AiChatExtensionInfo extension)
     {
-        var candidates = new[] { extension.Code }.Concat(ExtensionMentionAliases.Parse(extension.Mention));
+        var tools = MarketplaceExtensionTools.Resolve(_marketplaceToolRouter, extension);
+        if (tools.Count == 0)
+            _logger.LogWarning("Extension için marketplace tool bulunamadı. ExtensionCode={ExtensionCode}", extension.Code);
 
-        foreach (var candidate in candidates)
-        {
-            var tools = _marketplaceToolRouter.GetTools(candidate);
-            if (tools.Count > 0)
-                return tools;
-        }
-
-        _logger.LogWarning("Extension için marketplace tool bulunamadı. ExtensionCode={ExtensionCode}", extension.Code);
-        return [];
+        return tools;
     }
 
     /// <summary>

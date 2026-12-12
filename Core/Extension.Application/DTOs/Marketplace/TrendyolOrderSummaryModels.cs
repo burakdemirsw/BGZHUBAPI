@@ -15,6 +15,7 @@ public sealed record TrendyolOrderSummaryQuery(DateTime? StartDate = null, DateT
 /// <param name="EndDate">Aralığın bitişi (Türkiye saati, dahil).</param>
 /// <param name="OrderCount">Tekil sipariş adedi (iptaller dahil).</param>
 /// <param name="CancelledOrderCount">Bütün paketleri iptal edilen / tedarik edilemeyen sipariş adedi.</param>
+/// <param name="PartiallyCancelledOrderCount">Yalnız bir kısmı iptal edilen sipariş adedi; <paramref name="ActiveOrderCount"/> içindedir.</param>
 /// <param name="ActiveOrderCount">İptaller çıkınca kalan sipariş adedi.</param>
 /// <param name="PackageCount">Bu siparişlerin paket adedi; bir sipariş birden çok pakete bölünebilir.</param>
 /// <param name="PackagesByStatus">Durum adı → paket adedi, çoktan aza.</param>
@@ -25,6 +26,7 @@ public sealed record TrendyolOrderSummary(
     DateTime EndDate,
     int OrderCount,
     int CancelledOrderCount,
+    int PartiallyCancelledOrderCount,
     int ActiveOrderCount,
     int PackageCount,
     Dictionary<string, int> PackagesByStatus,

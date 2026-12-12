@@ -58,7 +58,8 @@ public partial class MarketplaceToolRouter
                 BuildExtraCustomerProperties(supportsIdAndEmail: true, defaultDays: 14)),
             BuildTool(TrendyolGetOrderSummaryTool,
                 "Trendyol'da verilen tarihlerde verilen siparişleri sayar: tekil sipariş adedi (orderCount), iptal edilen (cancelledOrderCount), "
-                + "iptaller hariç kalan (activeOrderCount), paket adedi ve duruma göre paket dağılımı. \"Bugün kaç siparişim var\", \"dün kaç "
+                + "iptaller hariç kalan (activeOrderCount; yalnız bir kısmı iptal edilenler partiallyCancelledOrderCount olarak bunun "
+                + "içindedir), paket adedi ve duruma göre paket dağılımı. \"Bugün kaç siparişim var\", \"dün kaç "
                 + "sipariş geldi\", \"bu hafta kaç sipariş iptal oldu\" gibi sayı sorularında sipariş listeleme araçlarını değil bunu kullan. "
                 + "Sipariş adedi olarak orderCount'u söyle, iptal varsa ayrıca belirt. isTruncated=true ise sayılar eksiktir; bunu söyle ve "
                 + "aralığı daraltmasını öner.",

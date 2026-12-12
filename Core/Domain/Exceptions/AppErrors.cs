@@ -158,6 +158,12 @@ namespace Domain.Exceptions
         public static AppException AiAppModelNotFound => new("AI_027", "Bu uygulama için kullanılabilir bir AI modeli yok. Uygulama yöneticisine başvurun.", (int)HttpStatusCode.BadRequest);
         public static AppException AiAppModelInvalidRequest(string message) => new("AI_028", message, (int)HttpStatusCode.BadRequest);
 
+        // ── AI Sohbet listesinin Excel'e aktarılması ──
+        public static AppException AiChatExportNotFound => new("AI_029", "Bu yanıtta Excel'e aktarılacak bir liste yok.", (int)HttpStatusCode.NotFound);
+        public static AppException AiChatExportToolUnavailable => new("AI_030", "Bu listeye artık erişilemiyor: eklenti kapatılmış ya da izni kaldırılmış.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiChatExportFailed => new("AI_031", "Liste şu an alınamadı. Birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+        public static AppException AiChatExportEmpty => new("AI_032", "Listede artık kayıt yok; Excel hazırlanmadı.", (int)HttpStatusCode.BadRequest);
+
         // ── AiRequestLog ──
         public static AppException AiRequestLogNotFound => new("AI_011", "AI istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
 

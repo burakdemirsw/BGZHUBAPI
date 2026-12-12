@@ -1,0 +1,8 @@
+Sürüm 1.0.0.33 - 12.12.2026 23:16
+
+AI Sohbet
+- Sohbette gelen listeler bütün kayıtlarıyla Excel dosyası olarak hazırlanabiliyor. Dosya yalnız istendiğinde
+  hazırlanır, sunucuda saklanmaz ve yalnız o sohbeti görebilen kullanıcıya verilir.
+- Trendyol sipariş listesi artık siparişin verildiği tarihe göre gelir; listedeki sayı ile "kaç sipariş var", "kaç iptal
+  var" sorularının cevabı aynıdır.
+- Trendyol sipariş kartlarında saatin 3 saat ileri görünmesi düzeltildi.

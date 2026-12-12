@@ -97,7 +97,8 @@ public static class MarketplaceOrderCardMapper
             Provider: "trendyol",
             OrderNumber: order.OrderNumber ?? string.Empty,
             OrderId: order.ShipmentPackageId?.ToString(CultureInfo.InvariantCulture),
-            OrderDate: FromUnixMilliseconds(order.OrderDate),
+            // Trendyol sipariş tarihini Türkiye saatinin milisaniye karşılığı olarak verir; UTC sayılırsa ekranda 3 saat ileri görünür.
+            OrderDate: FromUnixMilliseconds(order.OrderDate) is { } orderDate ? DateTime.SpecifyKind(orderDate, DateTimeKind.Unspecified) : null,
             Status: order.ShipmentPackageStatus ?? order.Status,
             TotalPrice: order.PackageTotalPrice ?? order.PackageGrossAmount,
             Currency: order.CurrencyCode,

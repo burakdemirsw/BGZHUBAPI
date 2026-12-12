@@ -22,6 +22,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
 {
     private const string TrendyolGetOrdersTool = "trendyol_get_orders";
     private const string TrendyolGetOrdersByDateTool = "trendyol_get_orders_by_date";
+    private const int TrendyolOrderMaxPageSize = 200;
     private const string TrendyolGetOrderByOrderNumberTool = "trendyol_get_order_by_order_number";
     private const string TrendyolGetOrderByPackageNumberTool = "trendyol_get_order_by_package_number";
     private const string TrendyolGetProductsInventoryTool = "trendyol_get_products_inventory";
@@ -541,7 +542,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             var query = DeserializeOrDefault<TrendyolOrderQuery>(payload) ?? new TrendyolOrderQuery();
             return await ExecuteTypedAsync("trendyol", TrendyolGetOrdersTool,
-                () => _trendyolService.GetOrdersAsync(companyId, query, cancellationToken), r => r?.Content.Count);
+                () => ListTrendyolOrdersAsync(companyId, query, cancellationToken), r => r?.Content.Count);
         }
 
         if (toolName.Equals(TrendyolGetOrdersByDateTool, StringComparison.OrdinalIgnoreCase))
@@ -551,8 +552,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                 return MarketplaceToolResult.Fail("trendyol", TrendyolGetOrdersByDateTool, "startDate ve endDate zorunludur.");
 
             return await ExecuteTypedAsync("trendyol", TrendyolGetOrdersByDateTool,
-                () => _trendyolService.GetOrdersByDateRangeAsync(companyId, query.StartDate.Value, query.EndDate.Value, query.Page, query.Size, query.Status, cancellationToken),
-                r => r?.Content.Count);
+                () => ListTrendyolOrdersAsync(companyId, query, cancellationToken), r => r?.Content.Count);
         }
 
         if (toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase))
@@ -1307,9 +1307,10 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                 {
                     ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
                     ["packageNumber"] = new() { Type = "string", Description = "Paket numarası (opsiyonel). Doluysa paket bazlı sorgu yapılır." },
-                    ["status"] = new() { Type = "string", Description = "Sipariş durumu (opsiyonel)." },
-                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
-                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
+                    ["status"] = BuildTrendyolOrderStatusProperty(),
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Sipariş tarihi başlangıcı (opsiyonel, Türkiye saati)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Sipariş tarihi bitişi (opsiyonel); yalnız gün verilirse o gün dahil." },
+                    ["dateType"] = BuildTrendyolOrderDateTypeProperty(),
                     ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
                     ["size"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
                 }
@@ -1700,27 +1701,61 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         };
 
+    /// <summary>
+    /// Tarihli listede tarih sipariş tarihidir: Trendyol'un filtresi paketin son hareketine baktığından liste, sipariş
+    /// özetiyle aynı sayıyı verecek biçimde süzülür. Son harekete göre liste yalnız açıkça istenirse alınır.
+    /// </summary>
+    private async Task<TrendyolOrderResponse?> ListTrendyolOrdersAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken)
+    {
+        var isSingleOrder = !string.IsNullOrWhiteSpace(query.OrderNumber) || !string.IsNullOrWhiteSpace(query.PackageNumber);
+        var hasDate = query.StartDate.HasValue || query.EndDate.HasValue;
+        var isByMovement = TrendyolOrderQuery.LastMovementDateType.Equals(query.DateType?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        if (hasDate && !isSingleOrder && !isByMovement)
+            return await _trendyolService.GetOrdersByOrderDateAsync(companyId, query, cancellationToken);
+
+        return await _trendyolService.GetOrdersAsync(companyId, query with { Size = ExtraClampPageSize(query.Size, 50, TrendyolOrderMaxPageSize) }, cancellationToken);
+    }
+
     private static OpenAiTool BuildTrendyolOrdersByDateTool()
         => new()
         {
             Type = "function",
             Name = TrendyolGetOrdersByDateTool,
-            Description = "Trendyol siparişlerini tarih aralığına göre listeler. Tarih, paketin son hareket tarihidir: aralıkta kargoya verilen ya da "
-                + "teslim edilen eski siparişler de gelir, totalElements sipariş değil paket sayısıdır. Kaç sipariş olduğu soruluyorsa "
+            Description = "Trendyol siparişlerini verildikleri tarihe göre listeler (en yeni önce); totalElements paket sayısıdır. "
+                + "isTruncated=true ise liste eksiktir, aralığı daraltmasını öner. Kaç sipariş olduğu soruluyorsa "
                 + "trendyol_get_order_summary kullan. Gerekli ayarlar: api_key, api_secret, seller_id.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (zorunlu)." },
-                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (zorunlu)." },
-                    ["status"] = new() { Type = "string", Description = "Sipariş durumu (opsiyonel)." },
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Sipariş tarihi başlangıcı (zorunlu, Türkiye saati)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Sipariş tarihi bitişi (zorunlu); yalnız gün verilirse o gün dahil." },
+                    ["status"] = BuildTrendyolOrderStatusProperty(),
+                    ["dateType"] = BuildTrendyolOrderDateTypeProperty(),
                     ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 0." },
                     ["size"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
                 },
                 Required = ["startDate", "endDate"]
             }
+        };
+
+    private static OpenAiPropertyDefinition BuildTrendyolOrderStatusProperty()
+        => new()
+        {
+            Type = "string",
+            Enum = ["Awaiting", "Created", "Picking", "Invoiced", "Shipped", "AtCollectionPoint", "Delivered", "UnDelivered", "Returned", "Cancelled", "UnSupplied", "UnPacked"],
+            Description = "Sipariş durumu (opsiyonel); boşsa tümü. Cancelled, tedarik edilemeyenleri (UnSupplied) de kapsar."
+        };
+
+    private static OpenAiPropertyDefinition BuildTrendyolOrderDateTypeProperty()
+        => new()
+        {
+            Type = "string",
+            Enum = [TrendyolOrderQuery.OrderDateType, TrendyolOrderQuery.LastMovementDateType],
+            Description = "Tarihler neye uygulansın: orderDate siparişin verildiği tarih (varsayılan); lastMovement paketin son hareketi, "
+                + "yalnız \"bugün kargoya verilenler\", \"dün teslim edilenler\" gibi sorularda, status ile birlikte."
         };
 
     private static OpenAiTool BuildTrendyolOrderByOrderNumberTool()

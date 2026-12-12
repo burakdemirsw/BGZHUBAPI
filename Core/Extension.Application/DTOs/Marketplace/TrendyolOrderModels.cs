@@ -23,6 +23,10 @@ public sealed class TrendyolOrderResponse
 
     [JsonPropertyName("content")]
     public List<TrendyolOrder> Content { get; set; } = [];
+
+    /// <summary>Trendyol'dan gelmez: sipariş tarihine göre listede okuma sınırına varıldı, liste eksiktir.</summary>
+    [JsonPropertyName("isTruncated"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsTruncated { get; set; }
 }
 
 /// <summary>

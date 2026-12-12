@@ -140,6 +140,7 @@ namespace Extension.Persistance
             services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();
             services.AddScoped<IExtensionRequestLogService, ExtensionRequestLogService>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
+            services.AddScoped<IMarketplaceListReader, MarketplaceListReader>();
 
             // Bağlantı testi: ERP / web sitesi / pazaryeri eklentisi testi geçmeden kullanıma hazır sayılmaz. Yeni sağlayıcı
             // için kodu ExtensionConnectionTestCodes'a yazılır ve IExtensionConnectionTester kaydı eklenir.

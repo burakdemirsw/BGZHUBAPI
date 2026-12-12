@@ -17,6 +17,8 @@ internal static class AiToolResultPreviewBuilder
     private const int MaxPreviewDepth = 4;
     private const int MaxPreviewStringLength = 300;
 
+    private const string ExcelDownloadHint = "Cevabının altında Excel indir düğmesi çıkar; dosyada listenin tamamı bulunur.";
+
     /// <summary>
     /// Modele gönderilen tool sonucu zarfı. Alan adları model yönergeleriyle (rowCount, previewRowCount...) eşleşir.
     /// </summary>
@@ -30,6 +32,7 @@ internal static class AiToolResultPreviewBuilder
         [property: JsonPropertyName("isPreviewTruncated")] bool IsPreviewTruncated,
         [property: JsonPropertyName("totalCount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null,
         [property: JsonPropertyName("isShownOnScreen"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsShownOnScreen = null,
+        [property: JsonPropertyName("excelDownload"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExcelDownload = null,
         [property: JsonPropertyName("preview"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? Preview = null,
         [property: JsonPropertyName("previewText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviewText = null);
 
@@ -64,6 +67,7 @@ internal static class AiToolResultPreviewBuilder
                 isTruncated,
                 execution.TotalCount,
                 execution.IsShownOnScreen ? null : false,
+                execution is { IsExportable: true, IsShownOnScreen: true, RowCount: > 0 } ? ExcelDownloadHint : null,
                 Preview: preview));
         }
         catch (JsonException)

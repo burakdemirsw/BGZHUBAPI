@@ -5,6 +5,10 @@ namespace Extension.Application.DTOs.Marketplace;
 /// <summary>
 /// Trendyol sipariş select sorgu parametreleri.
 /// </summary>
+/// <param name="DateType">
+/// Sohbet aracında tarihlerin neye uygulanacağı: <see cref="LastMovementDateType"/> ise paketin son hareketi, boş ya da
+/// başka değerde sipariş tarihi.
+/// </param>
 public sealed record TrendyolOrderQuery(
     string? OrderNumber = null,
     string? PackageNumber = null,
@@ -12,7 +16,12 @@ public sealed record TrendyolOrderQuery(
     DateTime? StartDate = null,
     DateTime? EndDate = null,
     int Page = 0,
-    int Size = 50);
+    int Size = 50,
+    string? DateType = null)
+{
+    public const string OrderDateType = "orderDate";
+    public const string LastMovementDateType = "lastMovement";
+}
 
 /// <summary>
 /// Trendyol tekil sipariş sorgusu (sipariş numarası bazlı).

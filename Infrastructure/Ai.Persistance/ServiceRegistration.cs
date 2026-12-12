@@ -6,6 +6,7 @@ using Ai.Application.Services;
 using Ai.Persistance.Concretes.Repositories;
 using Ai.Persistance.Concretes.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices;
+using Ai.Persistance.Concretes.Services.AiChatServices.Export;
 using Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 using Ai.Persistance.Concretes.Services.Communication;
 using Microsoft.Extensions.Configuration;
@@ -58,6 +59,7 @@ namespace Ai.Persistance
             services.AddScoped<IAiToolGapRepository, AiToolGapRepository>();
             services.AddScoped<IAiToolGapService, AiToolGapService>();
             services.AddScoped<IAiChatService, AiChatService>();
+            services.AddScoped<IAiChatExportService, AiChatExportService>();
             services.AddScoped<IAiAppModelSettingRepository, AiAppModelSettingRepository>();
             services.AddScoped<IAiAppModelService, AiAppModelService>();
 

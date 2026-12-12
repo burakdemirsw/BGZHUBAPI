@@ -6,6 +6,7 @@ using Ai.Application.DTOs.Ai;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.DTOs.Nebim;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices.Export;
 using TicimaxOrderService;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
@@ -62,22 +63,26 @@ internal static class AiChatRenderPayloadBuilder
             .SelectMany(block => block.Images!)
             .FirstOrDefault();
 
+        var hasList = blocks.Exists(block => block.Orders is { Count: > 0 } || block.Table is not null);
+        var export = hasList ? AiChatExportSourceBuilder.Build(renderExecutions.LastOrDefault(), toolExecutions) : null;
+
         var payload = new AiChatRenderPayload(
             ResolveResponseType(blocks),
             blocks,
             BuildToolPayloads(renderExecutions),
             primaryImage is not null,
             primaryImage?.Url,
-            HasExcel: false,
-            ExcelUrl: null);
+            HasExcel: export is not null,
+            ExcelUrl: null,
+            export);
 
         return new RenderResult(payload, JsonSerializer.Serialize(payload));
     }
 
     /// <summary>
-    /// JSON kökünden tablo verisi çıkarır; Excel export tarafından da kullanılır.
+    /// JSON kökünden tablo verisi çıkarır.
     /// </summary>
-    internal static AiChatTableData? TryBuildTableData(JsonElement rootElement, int? rowCount, int maxRows)
+    private static AiChatTableData? TryBuildTableData(JsonElement rootElement, int? rowCount, int maxRows)
     {
         return TryResolveTableSource(rootElement, out var arrayElement)
             ? BuildTableFromArray(arrayElement, rowCount, maxRows)

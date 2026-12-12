@@ -150,8 +150,16 @@ namespace Ai.Application.Services
         string? Error);
 
     /// <summary>
+    /// Yanıttaki listenin Excel'e aktarılırken yeniden okunması için gereken çağrı bilgisi.
+    /// </summary>
+    /// <param name="Arguments">Aracın çağrı argümanları (JSON); liste günlere bölünerek okunduysa birden çok.</param>
+    public record AiChatExportSource(string ToolName, string RouteType, List<string> Arguments);
+
+    /// <summary>
     /// Kalıcı olarak saklanan AI render verisi.
     /// </summary>
+    /// <param name="HasExcel">Yanıttaki liste Excel'e aktarılabilir (<paramref name="Export"/> dolu).</param>
+    /// <param name="Export">Dışa aktarma isteğinde sunucunun okuduğu çağrı bilgisi.</param>
     public record AiChatRenderPayload(
         string ResponseType,
         List<AiChatContentBlock>? Blocks,
@@ -159,7 +167,8 @@ namespace Ai.Application.Services
         bool HasImage,
         string? ImageUrl,
         bool HasExcel,
-        string? ExcelUrl);
+        string? ExcelUrl,
+        AiChatExportSource? Export = null);
 
     /// <summary>
     /// Ürün arama isteği (AI function tool).

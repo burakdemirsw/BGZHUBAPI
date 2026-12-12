@@ -14,8 +14,8 @@ namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// </summary>
 public partial class MarketplaceToolRouter
 {
-    private const string ResultViewArgument = "resultView";
-    private const string ResultViewList = "list";
+    internal const string ResultViewArgument = "resultView";
+    internal const string ResultViewList = "list";
     private const string ResultViewCount = "count";
 
     private static readonly HashSet<string> OrderListTools = new(StringComparer.OrdinalIgnoreCase)

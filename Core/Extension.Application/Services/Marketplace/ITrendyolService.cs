@@ -22,6 +22,13 @@ public interface ITrendyolService
     Task<TrendyolOrderResponse?> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int page = 0, int size = 50, string? status = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sipariş tarihi verilen aralıkta olan paketleri listeler (en yeni sipariş önce). Trendyol'un tarih filtresi paketin
+    /// son hareketine baktığından paketler taranıp süzülür ve sayfalama burada yapılır; adetler sipariş özetiyle aynıdır.
+    /// "Cancelled" durumu tedarik edilemeyenleri de kapsar.
+    /// </summary>
+    Task<TrendyolOrderResponse> GetOrdersByOrderDateAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Sipariş tarihi verilen aralıkta olan siparişleri sayar: tekil sipariş, iptal, paket adedi ve durum dağılımı.
     /// Listenin tarih filtresi paketin son hareketine baktığından adet oradan okunmaz, paketler taranıp süzülür.
     /// </summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
@@ -85,13 +86,17 @@ public partial class MarketplaceToolRouter
         nameof(WebSiparisDurumlari.TeslimEdilemedi)
     ];
 
+    /// <summary>Siparişlerin ürün satırlarını da ister; yanıtı büyüttüğünden modele sunulmaz, dışa aktarmada kullanılır.</summary>
+    internal const string TicimaxIncludeItemsArgument = "includeItems";
+
     private sealed record TicimaxOrderListArgs(
         DateTime? StartDate = null,
         DateTime? EndDate = null,
         string? Status = null,
         int? CustomerId = null,
         int Page = 1,
-        int PageSize = 25);
+        int PageSize = 25,
+        bool IncludeItems = false);
 
     private sealed record TicimaxDateRangeArgs(DateTime? StartDate = null, DateTime? EndDate = null);
 
@@ -368,7 +373,7 @@ public partial class MarketplaceToolRouter
             ToTicimaxInclusiveEnd(args.EndDate),
             status,
             args.CustomerId,
-            IncludeItems: false,
+            IncludeItems: args.IncludeItems,
             Page: page,
             PageSize: pageSize), cancellationToken);
 
@@ -385,7 +390,8 @@ public partial class MarketplaceToolRouter
             NullIfBlank(order.SiparisKaynagi),
             NullIfBlank(order.PaketlemeDurumu),
             NullIfBlank(order.KargoFirmaTanim),
-            NullIfBlank(order.KargoTakipNo))).ToList();
+            NullIfBlank(order.KargoTakipNo),
+            args.IncludeItems ? (order.Urunler ?? []).Select(MapTicimaxOrderLine).ToList() : null)).ToList();
 
         return new TicimaxOrderListResult(page, pageSize, items.Count, items.Count == pageSize, items);
     }
@@ -628,6 +634,14 @@ public partial class MarketplaceToolRouter
             ? order.SiparisToplamTutari
             : Math.Round(order.ToplamTutar + order.ToplamKdv + order.KargoTutari, 2, MidpointRounding.AwayFromZero);
 
+    // Birim fiyat KDV dahildir; satış özetindeki satır tutarıyla aynı hesap.
+    private static TicimaxOrderListLine MapTicimaxOrderLine(WebSiparisUrun line) => new(
+        NullIfBlank(line.UrunAdi),
+        NullIfBlank(line.StokKodu),
+        NullIfBlank(line.Barkod),
+        line.Adet,
+        Round2(line.Tutar * (1 + line.KdvOrani / 100d)));
+
     private static string? TicimaxStatusName(int status) =>
         Enum.IsDefined(typeof(WebSiparisDurumlari), status) ? ((WebSiparisDurumlari)status).ToString() : null;
 
@@ -674,7 +688,10 @@ public partial class MarketplaceToolRouter
         string? Source,
         string? PackagingStatus,
         string? CargoCompany,
-        string? TrackingNumber);
+        string? TrackingNumber,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<TicimaxOrderListLine>? Items = null);
+
+    private sealed record TicimaxOrderListLine(string? ProductName, string? StockCode, string? Barcode, double Quantity, double UnitPrice);
 
     private sealed record TicimaxSalesSummary(
         DateTime StartDate,
