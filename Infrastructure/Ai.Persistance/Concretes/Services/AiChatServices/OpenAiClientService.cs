@@ -809,6 +809,10 @@ public class OpenAiClientService : IOpenAiClientService
             // function_call_output → Responses API function_call_output item
             if (item.ItemType == ChatHistoryItemType.FunctionCallOutput)
             {
+                // Çağrısı olmayan sonuç isteğin tamamını geçersiz yapar (400)
+                if (lastFunctionCallId is null)
+                    continue;
+
                 input.Add(new OpenAiInputItem
                 {
                     Type = nameof(AiMessageSource.function_call_output),

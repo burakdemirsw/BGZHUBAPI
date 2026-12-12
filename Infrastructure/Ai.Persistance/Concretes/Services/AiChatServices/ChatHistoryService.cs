@@ -96,7 +96,7 @@ public class ChatHistoryService : IChatHistoryService
             .TakeLast(maxHistory)
             .ToList();
 
-        return history;
+        return AiToolCallPairer.Pair(history);
     }
 
     /// <summary>

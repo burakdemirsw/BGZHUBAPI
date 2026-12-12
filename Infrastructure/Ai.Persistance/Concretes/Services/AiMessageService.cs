@@ -18,6 +18,9 @@ namespace Ai.Persistance.Concretes.Services
     /// </summary>
     public class AiMessageService : IAiMessageService
     {
+        // AiMessages.CreatedDate datetime'dır ve ~3 ms'ye yuvarlanır; 1 ms'lik adım kayıtları aynı zamana düşürür.
+        private const int TimestampStepMs = 10;
+
         private readonly IAiMessageRepository _aiMessageRepository;
 
         public AiMessageService(IAiMessageRepository aiMessageRepository)
@@ -86,10 +89,10 @@ namespace Ai.Persistance.Concretes.Services
             if (requests.Count == 0)
                 return [];
 
-            // Kronolojik sıra korunsun diye her kayda artan zaman damgası verilir (aynı ms'de eklenen kayıtlar için).
+            // Kronolojik sıra korunsun diye her kayda artan zaman damgası verilir.
             var baseTime = DateTime.Now;
             var entities = requests
-                .Select((request, index) => MapToEntity(request, baseTime.AddMilliseconds(index)))
+                .Select((request, index) => MapToEntity(request, baseTime.AddMilliseconds(index * TimestampStepMs)))
                 .ToList();
 
             await _aiMessageRepository.AddRangeAsync(entities);

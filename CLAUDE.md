@@ -1270,6 +1270,9 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     `SummaryTools`'a yazılır.
   - Sohbette en fazla 10 sipariş kartı çizilir (`AiChatRenderPayloadBuilder.MaxRenderPayloadOrderCards`), toplam
     blokta `TotalCount` olarak gider. Sağlayıcının ham yanıtı mesaja (`RenderPayloadJson`) yazılmaz.
+  - Geçmişteki araç çağrısı ve sonucu modele hep çift gider (`AiToolCallPairer`); eşsiz sonuç OpenAI'ın isteği
+    reddetmesine (400) ve sohbetin kilitlenmesine yol açar. `AiMessages.CreatedDate` `datetime`'dır (~3 ms'ye yuvarlanır):
+    sıra zaman damgasına dayanıyorsa kayıtlar arası en az 10 ms bırakılır.
   - ⚠️ Trendyol `GET /orders`'ın `startDate` / `endDate` filtresi siparişin değil **paketin son hareketinin** tarihine
     bakar ve `totalElements` paket sayısıdır; "bugün kaç sipariş" bununla cevaplanmaz. Sayı
     `ITrendyolService.GetOrderSummaryAsync`'ten (`trendyol_get_order_summary`) alınır: paketler gezilir, sipariş

@@ -1,0 +1,6 @@
+Sürüm 1.0.0.31 - 12.12.2026 21:30
+
+AI Sohbet
+- Araç kullanılan bir cevaptan sonra aynı sohbette yeni soru sorulunca çıkan "Mesaj gönderilemedi" hatası düzeltildi;
+  hata alan eski sohbetlere de kaldığı yerden devam edilebiliyor.
+- Cevaplarda artık olmayan Excel dosyasına yönlendirme yapılmıyor.
