@@ -1,4 +1,7 @@
+using System.Security.Claims;
 using Application.DTOs.Menu;
+using Application.DTOs.RoleUser;
+using Api.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -12,10 +15,12 @@ namespace Api.Controllers;
 public class MenusController : ControllerBase
 {
     private readonly IMenuService _menuService;
+    private readonly IRoleUserService _roleUserService;
 
-    public MenusController(IMenuService menuService)
+    public MenusController(IMenuService menuService, IRoleUserService roleUserService)
     {
         _menuService = menuService;
+        _roleUserService = roleUserService;
     }
 
     /// <summary>
@@ -67,5 +72,27 @@ public class MenusController : ControllerBase
     {
         await _menuService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("Menü başarıyla silindi."));
+    }
+
+    /// <summary>
+    /// Oturumdaki kullanıcının yan menüyü düzenleyip düzenleyemeyeceğini döner; yan menü düzenle düğmesini buna göre gösterir.
+    /// </summary>
+    [HttpPost("access")]
+    public async Task<ActionResult<ApiResponse<MenuAccessResponse>>> GetAccessAsync(CancellationToken cancellationToken)
+    {
+        bool canManage = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+            && await _roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
+        return Ok(ApiResponse<MenuAccessResponse>.Success(new MenuAccessResponse(canManage)));
+    }
+
+    /// <summary>
+    /// Yan menünün düzenleme modundaki ad, sıra ve başlık değişikliklerini tek seferde kaydeder (yalnız Sistem Yöneticisi).
+    /// </summary>
+    [HttpPost("arrange")]
+    [SystemAdminRequired]
+    public async Task<ActionResult<ApiResponse<object>>> ArrangeAsync([FromBody] ArrangeMenusRequest request)
+    {
+        await _menuService.ArrangeAsync(request);
+        return Ok(ApiResponse<object>.NoContent("Menü düzeni kaydedildi."));
     }
 }

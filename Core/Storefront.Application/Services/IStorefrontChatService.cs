@@ -1,0 +1,27 @@
+using System.Threading;
+using System.Threading.Tasks;
+using Storefront.Application.DTOs.Chat;
+
+namespace Storefront.Application.Services;
+
+/// <summary>
+/// Müşteriye açık sohbet uçları. Her istek widget anahtarı + izinli domain ile doğrulanır;
+/// oturum gerektirenlerde token da doğrulanır.
+/// </summary>
+public interface IStorefrontChatService
+{
+    /// <summary>Widget'ın görünüm ayarları.</summary>
+    Task<StorefrontChatConfigResponse> GetConfigAsync(StorefrontChatConfigRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>Oturumu açar ya da geçerli token'la sürdürür; geçmiş mesajlarla döner.</summary>
+    Task<StorefrontChatSessionResponse> StartSessionAsync(StartStorefrontChatSessionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>Ziyaretçi mesajını kaydeder ve sohbetin cevabını döner.</summary>
+    Task<SendStorefrontChatMessageResponse> SendMessageAsync(SendStorefrontChatMessageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>Oturumun son mesajları (eskiden yeniye).</summary>
+    Task<SendStorefrontChatMessageResponse> GetHistoryAsync(StorefrontChatHistoryRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>Kart düğmesinin işlemini (sepete ekle, sepeti göster, adet değiştir, çıkar) çalıştırır; sonucu asistan mesajı olarak döner.</summary>
+    Task<SendStorefrontChatMessageResponse> ExecuteActionAsync(StorefrontChatActionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+}

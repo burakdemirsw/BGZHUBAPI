@@ -14,6 +14,13 @@ namespace Ai.Domain.Entities
         public Guid? UserId { get; set; }
         public Guid? ConversationId { get; set; }
         public Guid? AssistantId { get; set; }
+
+        /// <summary>İsteği başlatan ekran / iş (AiRequestSources): AI Sohbet, S&amp;C taslağı, otomatik cevap…</summary>
+        public string? Source { get; set; }
+
+        /// <summary>Kaynağın kaydı (ör. pazaryeri sorusu); AI Sohbet'te ConversationId yeterlidir, boş kalır.</summary>
+        public Guid? SourceRecordId { get; set; }
+
         public string? Endpoint { get; set; }
         public string? Model { get; set; }
         public string? RequestBody { get; set; }
@@ -25,6 +32,17 @@ namespace Ai.Domain.Entities
         public int? OutputTokens { get; set; }
         public int? TotalTokens { get; set; }
         public decimal? CostUsd { get; set; }
+
+        /// <summary>CostUsd'nin çevrildiği yerel para birimi ("TRY"); kur henüz doldurulmadıysa boş.</summary>
+        public string? LocalCurrencyCode { get; set; }
+
+        /// <summary>1 USD'nin LocalCurrencyCode karşılığı (TCMB döviz satış). Log yazılırken en son bülten; kur yoksa
+        /// EXCHANGE_RATE_SYNC işi logun gününe ait bültenle doldurur.</summary>
+        public decimal? ExchangeRate { get; set; }
+
+        /// <summary>CostUsd * ExchangeRate (LocalCurrencyCode cinsinden).</summary>
+        public decimal? LocalCost { get; set; }
+
         public long? DurationMs { get; set; }
 
         // Navigation properties

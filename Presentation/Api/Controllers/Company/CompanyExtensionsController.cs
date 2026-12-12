@@ -1,9 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Security.Claims;
+using System.Threading;
 using System.Threading.Tasks;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Application.DTOs.Company;
+using Application.Services;
 using Extension.Application.DTOs.Company;
 using Extension.Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -18,14 +21,26 @@ namespace Api.Controllers.Company
     {
         private readonly ICompanyExtensionService _service;
         private readonly IExtensionFunctionToolService _functionToolService;
+        private readonly ICompanyAccessService _companyAccess;
 
         public CompanyExtensionsController(
             ICompanyExtensionService service,
-            IExtensionFunctionToolService functionToolService)
+            IExtensionFunctionToolService functionToolService,
+            ICompanyAccessService companyAccess)
         {
             _service = service;
             _functionToolService = functionToolService;
+            _companyAccess = companyAccess;
         }
+
+        private Guid CurrentUserId =>
+            Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                ? id
+                : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
+
+        // Şirket kayıtlarında pazaryeri API anahtarları var: yalnız o şirketin kullanıcısı ya da Sistem Yöneticisi erişir
+        private Task EnsureCompanyAccessAsync(Guid companyId, CancellationToken cancellationToken) =>
+            _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
 
         /// <summary>Extension kategorilerini (pazaryeri, website, kargo ...) listeler.</summary>
         [HttpGet("categories")]
@@ -125,6 +140,7 @@ namespace Api.Controllers.Company
         [HttpGet("by-company/{companyId:guid}")]
         public async Task<ActionResult<ApiResponse<List<CompanyExtensionResponse>>>> GetByCompanyId(Guid companyId, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(companyId, cancellationToken);
             var data = await _service.GetCompanyExtensionsAsync(companyId);
             return Ok(ApiResponse<List<CompanyExtensionResponse>>.Success(data));
         }
@@ -132,6 +148,7 @@ namespace Api.Controllers.Company
         [HttpPost]
         public async Task<ActionResult<ApiResponse<CompanyExtensionResponse>>> Create([FromBody] CreateCompanyExtensionRequest request, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(request.CompanyId, cancellationToken);
             var data = await _service.CreateCompanyExtensionAsync(request);
             var response = ApiResponse<CompanyExtensionResponse>.Created(data);
             return CreatedAtAction(nameof(GetByCompanyId), new { companyId = data.CompanyId }, response);
@@ -140,6 +157,7 @@ namespace Api.Controllers.Company
         [HttpPost("update/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> Update(Guid id, [FromBody] UpdateCompanyExtensionRequest request, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(await _service.GetCompanyIdOfCompanyExtensionAsync(id), cancellationToken);
             await _service.UpdateCompanyExtensionAsync(id, request);
             return Ok(ApiResponse<object>.NoContent("Şirket extension kaydı başarıyla güncellendi."));
         }
@@ -147,6 +165,7 @@ namespace Api.Controllers.Company
         [HttpPost("delete/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(await _service.GetCompanyIdOfCompanyExtensionAsync(id), cancellationToken);
             await _service.DeleteCompanyExtensionAsync(id);
             return Ok(ApiResponse<object>.NoContent("Şirket extension kaydı başarıyla silindi."));
         }
@@ -154,6 +173,7 @@ namespace Api.Controllers.Company
         [HttpGet("settings/{companyId:guid}/{extensionId:guid}")]
         public async Task<ActionResult<ApiResponse<List<CompanyExtensionSettingResponse>>>> GetSettings(Guid companyId, Guid extensionId, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(companyId, cancellationToken);
             var data = await _service.GetSettingsAsync(companyId, extensionId);
             return Ok(ApiResponse<List<CompanyExtensionSettingResponse>>.Success(data));
         }
@@ -161,6 +181,7 @@ namespace Api.Controllers.Company
         [HttpPost("settings")]
         public async Task<ActionResult<ApiResponse<CompanyExtensionSettingResponse>>> CreateSetting([FromBody] CreateCompanyExtensionSettingRequest request, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(request.CompanyId, cancellationToken);
             var data = await _service.CreateSettingAsync(request);
             var response = ApiResponse<CompanyExtensionSettingResponse>.Created(data);
             return CreatedAtAction(nameof(GetSettings), new { companyId = data.CompanyId, extensionId = data.ExtensionId }, response);
@@ -169,6 +190,7 @@ namespace Api.Controllers.Company
         [HttpPost("settings/update/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> UpdateSetting(Guid id, [FromBody] UpdateCompanyExtensionSettingRequest request, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(await _service.GetCompanyIdOfSettingAsync(id), cancellationToken);
             await _service.UpdateSettingAsync(id, request);
             return Ok(ApiResponse<object>.NoContent("Şirket extension ayarı başarıyla güncellendi."));
         }
@@ -176,6 +198,7 @@ namespace Api.Controllers.Company
         [HttpPost("settings/delete/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> DeleteSetting(Guid id, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(await _service.GetCompanyIdOfSettingAsync(id), cancellationToken);
             await _service.DeleteSettingAsync(id);
             return Ok(ApiResponse<object>.NoContent("Şirket extension ayarı başarıyla silindi."));
         }
@@ -252,6 +275,7 @@ namespace Api.Controllers.Company
         [HttpGet("definitions/function-tools/by-company/{companyId:guid}")]
         public async Task<ActionResult<ApiResponse<List<ExtensionFunctionToolResponse>>>> GetFunctionToolsByCompanyId(Guid companyId, CancellationToken cancellationToken)
         {
+            await EnsureCompanyAccessAsync(companyId, cancellationToken);
             var data = await _functionToolService.GetByCompanyIdAsync(companyId);
             return Ok(ApiResponse<List<ExtensionFunctionToolResponse>>.Success(data));
         }

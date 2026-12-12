@@ -432,6 +432,11 @@ namespace Persistance.Concretes.Services
             if (user.PasswordHashed == password || user.Password == password)
                 return true;
 
+            // Identity doğrulamasından önce: "pbkdf2$..." biçimi base64 değildir, Identity onu çözemez.
+            var pbkdf2Result = VerifyPbkdf2(user.PasswordHashed, password, hashedPassword);
+            if (pbkdf2Result.HasValue)
+                return pbkdf2Result.Value;
+
             if (!string.IsNullOrWhiteSpace(user.PasswordHashed))
             {
                 var verifyResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHashed, password);
@@ -440,6 +445,43 @@ namespace Persistance.Concretes.Services
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Destek Alanı'ndan (BgzSupport) aktarılan kullanıcıların şifre biçimi:
+        /// "pbkdf2$tur$salt$hash" şifrenin kendisinden, "pbkdf2-legacy$tur$salt$hash" ise eski HMAC
+        /// hash'inden (<see cref="HashPassword"/>, aynı Token:SecurityKey) türetilir. Biçim bu değilse null döner.
+        /// </summary>
+        private static bool? VerifyPbkdf2(string storedHash, string password, string legacyHash)
+        {
+            if (string.IsNullOrEmpty(storedHash))
+                return null;
+
+            var parts = storedHash.Split('$');
+            if (parts.Length != 4 || (parts[0] != "pbkdf2" && parts[0] != "pbkdf2-legacy"))
+                return null;
+
+            if (!int.TryParse(parts[1], out var iterations) || iterations < 1)
+                return false;
+
+            byte[] salt, expected;
+            try
+            {
+                salt = Convert.FromBase64String(parts[2]);
+                expected = Convert.FromBase64String(parts[3]);
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+
+            if (salt.Length == 0 || expected.Length == 0)
+                return false;
+
+            var input = parts[0] == "pbkdf2-legacy" ? legacyHash : password;
+            var actual = Rfc2898DeriveBytes.Pbkdf2(
+                Encoding.UTF8.GetBytes(input), salt, iterations, HashAlgorithmName.SHA256, expected.Length);
+            return CryptographicOperations.FixedTimeEquals(actual, expected);
         }
 
         private string HashPassword(string password)

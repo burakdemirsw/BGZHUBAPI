@@ -15,5 +15,10 @@ namespace Application.Services
         Task<MenuResponse> CreateAsync(CreateMenuRequest request);
         Task UpdateAsync(Guid id, UpdateMenuRequest request);
         Task DeleteAsync(Guid id);
+
+        /// <summary>
+        /// Yan menünün düzenleme modundaki ad, sıra ve başlık değişikliklerini tek seferde kaydeder.
+        /// </summary>
+        Task ArrangeAsync(ArrangeMenusRequest request);
     }
 }

@@ -21,6 +21,15 @@ namespace Extension.Domain.Entities
         public string? RejectReason { get; set; }
         public Guid? AnsweredByUserId { get; set; }
 
+        /// <summary>
+        /// Cevabın kaynağı (<c>MarketplaceQuestionAnswerSources</c>): manual, ai_assisted, ai_auto, marketplace. Gönderildiği
+        /// anda yazılır; senkron eşlediği cevapta değiştirmez. Sağlayıcıdan gelen yeni cevap marketplace'tir.
+        /// </summary>
+        public string Source { get; set; } = "marketplace";
+
+        /// <summary>ai_assisted cevapta AI taslağı değiştirilmeden gönderildi (boşluk farkı sayılmaz).</summary>
+        public bool IsAiDraftUnchanged { get; set; }
+
         public virtual MarketplaceQuestion Question { get; set; } = null!;
         public virtual User? AnsweredByUser { get; set; }
     }

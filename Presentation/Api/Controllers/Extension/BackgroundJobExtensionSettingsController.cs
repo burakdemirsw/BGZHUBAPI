@@ -1,5 +1,6 @@
 using Extension.Application.DTOs.BackgroundJobExtensionSettings;
 using Extension.Application.Services;
+using Api.Common;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -36,6 +37,7 @@ public class BackgroundJobExtensionSettingsController : ControllerBase
     /// <summary>
     /// İş parametresini bir extension ayar tanımına bağlar; bir extension'da parametrenin tek karşılığı olur.
     /// </summary>
+    [SystemAdminRequired]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<BackgroundJobExtensionSettingResponse>>> AddLinkAsync(string code, string settingKey, [FromBody] CreateBackgroundJobExtensionSettingRequest request, CancellationToken cancellationToken)
     {
@@ -46,6 +48,7 @@ public class BackgroundJobExtensionSettingsController : ControllerBase
     /// <summary>
     /// Bağı kaldırır; o extension'da parametre iş seviyesindeki değere döner.
     /// </summary>
+    [SystemAdminRequired]
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> RemoveLinkAsync(string code, string settingKey, Guid id, CancellationToken cancellationToken)
     {

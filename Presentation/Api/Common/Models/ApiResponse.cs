@@ -13,6 +13,10 @@ public class ApiResponse<T>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DataCount { get; set; }
 
+    /// <summary>Hata yanıtında kullanıcıya gösterilecek mesaj (AppException mesajı); başarılı yanıtta boş.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Message { get; set; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TraceId { get; set; }
 
@@ -56,6 +60,7 @@ public class ApiResponse<T>
         {
             StatusCode = statusCode,
             Data = default,
+            Message = message,
             TraceId = traceId,
             ErrorCode = errorCode,
             InnerError = innerError

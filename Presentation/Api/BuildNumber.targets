@@ -1,0 +1,47 @@
+<Project>
+  <!--
+    API sürümü version.json'dan okunur: Major.Minor.Patch.Build (örn. 1.0.0.12).
+    Release build'lerinde (Visual Studio "Yayımla" ve dotnet publish dahil) Build bir artırılır ve BuildDate
+    build'in yerel tarih / saatiyle yazılır; Debug build'ler dosyaya dokunmaz. Yeni numara derlemeden önce
+    assembly sürümüne verilir, dosyaya ise build başarılı olursa yazılır; başarısız build numara tüketmez.
+    Yayın aracı (client reposunda tools/publish/api.js) sürümü ve sürüm notu başlığını bu dosyadan okur.
+    Ana sürüm atlatılacaksa yalnız Major / Minor / Patch elle düzenlenir.
+  -->
+  <PropertyGroup>
+    <AppVersionFile>$(MSBuildThisFileDirectory)version.json</AppVersionFile>
+    <AppVersionJson Condition="Exists('$(AppVersionFile)')">$([System.IO.File]::ReadAllText('$(AppVersionFile)'))</AppVersionJson>
+    <AppVersionMajor>$([System.Text.RegularExpressions.Regex]::Match('$(AppVersionJson)', '(?&lt;="Major"\s*:\s*)\d+'))</AppVersionMajor>
+    <AppVersionMinor>$([System.Text.RegularExpressions.Regex]::Match('$(AppVersionJson)', '(?&lt;="Minor"\s*:\s*)\d+'))</AppVersionMinor>
+    <AppVersionPatch>$([System.Text.RegularExpressions.Regex]::Match('$(AppVersionJson)', '(?&lt;="Patch"\s*:\s*)\d+'))</AppVersionPatch>
+    <AppBuildNumber>$([System.Text.RegularExpressions.Regex]::Match('$(AppVersionJson)', '(?&lt;="Build"\s*:\s*)\d+'))</AppBuildNumber>
+    <AppVersionValid Condition="'$(AppVersionMajor)' != '' And '$(AppVersionMinor)' != '' And '$(AppVersionPatch)' != '' And '$(AppBuildNumber)' != ''">true</AppVersionValid>
+    <Version Condition="'$(AppVersionValid)' == 'true'">$(AppVersionMajor).$(AppVersionMinor).$(AppVersionPatch).$(AppBuildNumber)</Version>
+  </PropertyGroup>
+
+  <!-- Debug (F5) build'leri numarayı şişirmesin diye yalnız Release'te artar -->
+  <Target Name="AppBumpBuildNumber" BeforeTargets="BeforeBuild"
+          Condition="'$(AppVersionValid)' == 'true' And '$(Configuration)' == 'Release' And '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <AppBuildNumber>$([MSBuild]::Add($(AppBuildNumber), 1))</AppBuildNumber>
+      <AppBuildDate>$([System.DateTime]::Now.ToString('dd.MM.yyyy HH:mm'))</AppBuildDate>
+      <!-- AssemblyVersion / FileVersion / InformationalVersion bundan sonra SDK'nın GetAssemblyVersion hedefinde türetilir -->
+      <Version>$(AppVersionMajor).$(AppVersionMinor).$(AppVersionPatch).$(AppBuildNumber)</Version>
+      <AppBuildNumberBumped>true</AppBuildNumberBumped>
+    </PropertyGroup>
+    <Message Importance="high" Text="Sürüm: $(Version) ($(AppBuildDate))" />
+  </Target>
+
+  <Target Name="AppSaveBuildNumber" AfterTargets="Build" Condition="'$(AppBuildNumberBumped)' == 'true'">
+    <ItemGroup>
+      <!-- %20 = boşluk; item adlarının baştaki boşluğu kırpıldığı için girinti böyle yazılır -->
+      <AppVersionLine Include="{" />
+      <AppVersionLine Include="%20%20&quot;Major&quot;: $(AppVersionMajor)," />
+      <AppVersionLine Include="%20%20&quot;Minor&quot;: $(AppVersionMinor)," />
+      <AppVersionLine Include="%20%20&quot;Patch&quot;: $(AppVersionPatch)," />
+      <AppVersionLine Include="%20%20&quot;Build&quot;: $(AppBuildNumber)," />
+      <AppVersionLine Include="%20%20&quot;BuildDate&quot;: &quot;$(AppBuildDate)&quot;" />
+      <AppVersionLine Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(AppVersionFile)" Lines="@(AppVersionLine)" Overwrite="true" />
+  </Target>
+</Project>

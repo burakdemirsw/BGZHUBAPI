@@ -19,7 +19,8 @@ public sealed class MarketplaceQuestionService(
     IMarketplaceQuestionRepository questionRepository,
     IMarketplaceQuestionStatusRepository statusRepository,
     IMarketplaceQuestionSyncStateRepository syncStateRepository,
-    ICompanyExtensionRepository companyExtensionRepository) : IMarketplaceQuestionService
+    ICompanyExtensionRepository companyExtensionRepository,
+    IMarketplaceQuestionAiDraftRepository aiDraftRepository) : IMarketplaceQuestionService
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 200;
@@ -58,7 +59,13 @@ public sealed class MarketplaceQuestionService(
             })
             .ToList();
 
-        return new MarketplaceQuestionPlatformSummaryResponse(items.Sum(p => p.OpenCount), items.Sum(p => p.TotalCount), items);
+        var now = DateTime.UtcNow;
+        var urgentCount = await companyQuestions.WhereUrgent(now).CountAsync(cancellationToken);
+        var testDraftCount = await companyQuestions
+            .WhereTestDraftPending(aiDraftRepository.GetAll(tracking: false), now)
+            .CountAsync(cancellationToken);
+
+        return new MarketplaceQuestionPlatformSummaryResponse(items.Sum(p => p.OpenCount), items.Sum(p => p.TotalCount), items, urgentCount, testDraftCount);
     }
 
     /// <inheritdoc />
@@ -73,6 +80,7 @@ public sealed class MarketplaceQuestionService(
         var pageSize = request.PageSize <= 0 ? DefaultPageSize : Math.Min(request.PageSize, MaxPageSize);
 
         var query = questionRepository.GetWhere(q => q.CompanyId == request.CompanyId, tracking: false);
+        var drafts = aiDraftRepository.GetAll(tracking: false);
 
         if (!string.IsNullOrWhiteSpace(request.ProviderCode))
         {
@@ -89,8 +97,32 @@ public sealed class MarketplaceQuestionService(
         // Durumu eşlenemeyen soru açık sayılmaz; açık listesi yalnızca cevap bekleyenleri gösterir.
         if (request.IsOpen is { } isOpen)
             query = isOpen
-                ? query.Where(q => q.Status != null && q.Status.IsOpen)
+                ? query.WhereOpen()
                 : query.Where(q => q.Status == null || !q.Status.IsOpen);
+
+        if (request.IsUrgent == true)
+            query = query.WhereUrgent(DateTime.UtcNow);
+
+        if (request.HasTestDraft == true)
+            query = query.WhereTestDraftPending(drafts, DateTime.UtcNow);
+
+        if (!string.IsNullOrWhiteSpace(request.ProductCode))
+        {
+            var productCode = request.ProductCode.Trim();
+            query = query.Where(q => q.ProductCode == productCode);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ExternalCustomerId))
+        {
+            var customerId = request.ExternalCustomerId.Trim();
+            query = query.Where(q => q.ExternalCustomerId == customerId);
+        }
+
+        if (request.ExcludeQuestionId is { } excludeId)
+            query = query.Where(q => q.Id != excludeId);
+
+        if (MarketplaceQuestionAnswerSources.ResolveFilter(request.AnswerSource) is { } sources)
+            query = query.Where(q => q.Answers.Any(a => !a.IsRejected && sources.Contains(a.Source)));
 
         if (request.StartDate.HasValue)
             query = query.Where(q => q.QuestionDate >= request.StartDate.Value);
@@ -108,8 +140,10 @@ public sealed class MarketplaceQuestionService(
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(q => q.QuestionDate)
+        var ordered = string.Equals(request.SortBy?.Trim(), MarketplaceQuestionUrgency.SortByDeadline, StringComparison.OrdinalIgnoreCase)
+            ? query.OrderByDeadline()
+            : query.OrderByDescending(q => q.QuestionDate);
+        var items = await ordered
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .Select(q => new MarketplaceQuestionListItemResponse(
@@ -130,7 +164,20 @@ public sealed class MarketplaceQuestionService(
                 q.ImageUrl,
                 q.QuestionDate,
                 q.ExpireDate,
-                q.Answers.Count))
+                q.Answers.Count,
+                q.Answers
+                    .Where(a => !a.IsRejected)
+                    .OrderByDescending(a => a.AnswerDate ?? a.CreatedDate)
+                    .Select(a => a.Source)
+                    .FirstOrDefault(),
+                q.Answers
+                    .Where(a => !a.IsRejected)
+                    .OrderByDescending(a => a.AnswerDate ?? a.CreatedDate)
+                    .Select(a => a.AnsweredByUser != null ? a.AnsweredByUser.Name + " " + a.AnsweredByUser.LastName : null)
+                    .FirstOrDefault(),
+                drafts.Any(d => d.QuestionId == q.Id
+                    && d.IsTestMode
+                    && d.Status == MarketplaceQuestionAiDraftStatuses.PendingReview)))
             .ToListAsync(cancellationToken);
 
         return PagedResult<MarketplaceQuestionListItemResponse>.Create(items, pageNumber, pageSize, totalCount);
@@ -143,9 +190,16 @@ public sealed class MarketplaceQuestionService(
             .GetWhere(q => q.Id == id, tracking: false)
             .Include(q => q.Status)
             .Include(q => q.CompanyExtension).ThenInclude(ce => ce.Extension)
-            .Include(q => q.Answers)
+            .Include(q => q.Answers).ThenInclude(a => a.AnsweredByUser)
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw AppErrors.MarketplaceQuestionNotFound;
+
+        var aiDraft = await aiDraftRepository
+            .GetWhere(d => d.QuestionId == id, tracking: false)
+            .Select(d => new MarketplaceQuestionAiDraftInfo(
+                d.Status, d.AnswerText, d.Category, d.NeedsReview, d.ReviewReason, d.HasProductInfo,
+                d.Model, d.IsAutoSent, d.SentDate, d.ErrorMessage, d.CreatedDate, d.IsTestMode))
+            .FirstOrDefaultAsync(cancellationToken);
 
         return new MarketplaceQuestionDetailResponse(
             question.Id,
@@ -177,8 +231,11 @@ public sealed class MarketplaceQuestionService(
             question.Answers
                 .OrderBy(a => a.AnswerDate ?? a.CreatedDate)
                 .Select(a => new MarketplaceQuestionAnswerResponse(
-                    a.Id, a.ExternalAnswerId, a.AnswerText, a.AnswerDate, a.IsRejected, a.RejectReason, a.AnsweredByUserId))
-                .ToList());
+                    a.Id, a.ExternalAnswerId, a.AnswerText, a.AnswerDate, a.IsRejected, a.RejectReason, a.AnsweredByUserId,
+                    a.Source, a.IsAiDraftUnchanged,
+                    a.AnsweredByUser is null ? null : $"{a.AnsweredByUser.Name} {a.AnsweredByUser.LastName}".Trim()))
+                .ToList(),
+            aiDraft);
     }
 
     /// <inheritdoc />

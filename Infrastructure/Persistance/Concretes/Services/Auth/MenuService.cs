@@ -92,6 +92,37 @@ namespace Persistance.Concretes.Services
             await _menuRepository.SaveChangesAsync();
         }
 
+        public async Task ArrangeAsync(ArrangeMenusRequest request)
+        {
+            if (request?.Items is null || request.Items.Count == 0)
+                throw AppErrors.MenuArrangeEmpty;
+
+            foreach (var item in request.Items)
+            {
+                var name = item.Name?.Trim();
+                if (string.IsNullOrEmpty(name) || name.Length > 100)
+                    throw AppErrors.MenuNameInvalid;
+            }
+
+            var ids = request.Items.Select(i => i.Id).Distinct().ToList();
+            var menus = await _menuRepository.GetWhere(m => ids.Contains(m.Id)).ToListAsync();
+            if (menus.Count != ids.Count)
+                throw AppErrors.MenuNotFound;
+
+            // Tek SaveChanges: sıralama yarıda kalıp kardeşler karışık sırada kalmasın
+            var menuById = menus.ToDictionary(m => m.Id);
+            foreach (var item in request.Items)
+            {
+                var menu = menuById[item.Id];
+                menu.Name = item.Name.Trim();
+                menu.OrderIndex = item.OrderIndex;
+                menu.IsTitle = item.IsTitle;
+                menu.UpdatedDate = DateTime.Now;
+            }
+
+            await _menuRepository.SaveChangesAsync();
+        }
+
         private static MenuResponse MapToResponse(Menu m)
         {
             return new MenuResponse(

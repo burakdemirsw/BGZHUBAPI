@@ -91,8 +91,8 @@ public record AiChatProviderInfo(
     string Name);
 
 /// <summary>
-/// AI model özeti. OutputTokenLimit, fiyatlar (1M token başına USD) ve Temperature/TopP modelin AiModelSettings
-/// değerleridir (output_token_limit, input_price, output_price, temperature, top_p).
+/// AI model özeti. OutputTokenLimit, fiyatlar (1M token başına USD), Temperature/TopP ve ReasoningEffort modelin
+/// AiModelSettings değerleridir (output_token_limit, input_price, output_price, temperature, top_p, reasoning_effort).
 /// </summary>
 public record AiChatModelInfo(
     Guid Id,
@@ -101,7 +101,8 @@ public record AiChatModelInfo(
     decimal? InputPrice,
     decimal? OutputPrice,
     decimal? Temperature = null,
-    decimal? TopP = null);
+    decimal? TopP = null,
+    string? ReasoningEffort = null);
 
 /// <summary>
 /// Tool yetersizlik türü özeti; Code, Domain.Enums.AiToolGapReasonCode değeridir.

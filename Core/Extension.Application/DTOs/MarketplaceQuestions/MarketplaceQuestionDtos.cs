@@ -113,7 +113,15 @@ public sealed record UpdateMarketplaceQuestionSyncStateRequest(
 // Listeleme / detay
 // ══════════════════════════════════════════════════════════════
 
-/// <summary>Şirketin sorularını sayfalı listeleme isteği; en yeni soru başa gelir.</summary>
+/// <summary>Şirketin sorularını sayfalı listeleme isteği; en yeni soru başa gelir (<see cref="SortBy"/> "deadline" ise son tarihi en yakın).</summary>
+/// <param name="IsUrgent">Yalnız acil sorular (<see cref="MarketplaceQuestionUrgency"/>).</param>
+/// <param name="ProductCode">Ürün kodu, tam eşleşme (ürün bazlı görünüm).</param>
+/// <param name="ExternalCustomerId">Pazaryerindeki müşteri kimliği; müşterinin diğer soruları için <see cref="ProviderCode"/> ile birlikte verilir.</param>
+/// <param name="ExcludeQuestionId">Listeden çıkarılacak soru (müşteri geçmişinde ekranda açık olan soru).</param>
+/// <param name="SortBy">newest (varsayılan) ya da deadline: son tarihi olmayan soru, soru tarihinden 24 saat sonrasına göre sıralanır.</param>
+/// <param name="AnswerSource">Reddedilmemiş cevabı bu kaynaktan olan sorular: app (uygulamadan, elle + AI destekli), manual,
+/// ai_assisted, ai_auto, marketplace (<see cref="MarketplaceQuestionAnswerSources"/>); tanınmayan değer yok sayılır.</param>
+/// <param name="HasTestDraft">Yalnız test modunda hazırlanıp gönderilmeyi bekleyen AI cevabı olan açık sorular.</param>
 public sealed record MarketplaceQuestionListRequest(
     Guid CompanyId,
     int PageNumber = 1,
@@ -123,7 +131,26 @@ public sealed record MarketplaceQuestionListRequest(
     string? StatusCode = null,
     bool? IsOpen = null,
     DateTime? StartDate = null,
-    DateTime? EndDate = null);
+    DateTime? EndDate = null,
+    bool? IsUrgent = null,
+    string? ProductCode = null,
+    string? ExternalCustomerId = null,
+    Guid? ExcludeQuestionId = null,
+    string? SortBy = null,
+    string? AnswerSource = null,
+    bool? HasTestDraft = null);
+
+/// <summary>
+/// Acil soru: açık ve son tarihi 24 saat içinde dolacak; son tarihi tutulmayan pazaryerinde (Trendyol) 24 saatten uzun
+/// süredir cevap bekleyen. Trendyol yayımlanmış bir cevaplama süresi vermediği için soruya tahmini son tarih yazılmaz
+/// (son tarihi geçen soru cevaplanamaz sayılır); 24 saat, satıcı puanındaki cevap süresi hedefidir.
+/// </summary>
+public static class MarketplaceQuestionUrgency
+{
+    public static readonly TimeSpan Window = TimeSpan.FromHours(24);
+
+    public const string SortByDeadline = "deadline";
+}
 
 /// <summary>Şirketin soru aktarılan pazaryeri; açık = durumu IsOpen olan (cevap bekleyen) sorular.</summary>
 public sealed record MarketplaceQuestionPlatformResponse(
@@ -137,11 +164,18 @@ public sealed record MarketplaceQuestionPlatformResponse(
     int TotalCount);
 
 /// <summary>Soru ekranının platform paneli: tüm platformların toplamı + platform bazında sayılar.</summary>
+/// <param name="UrgentCount">Tüm platformlardaki acil soru sayısı (<see cref="MarketplaceQuestionUrgency"/>).</param>
+/// <param name="TestDraftCount">Test modunda hazırlanıp gönderilmeyi bekleyen AI cevabı olan açık soru sayısı.</param>
 public sealed record MarketplaceQuestionPlatformSummaryResponse(
     int OpenCount,
     int TotalCount,
-    List<MarketplaceQuestionPlatformResponse> Platforms);
+    List<MarketplaceQuestionPlatformResponse> Platforms,
+    int UrgentCount = 0,
+    int TestDraftCount = 0);
 
+/// <param name="AnswerSource">Son reddedilmemiş cevabın kaynağı (<see cref="MarketplaceQuestionAnswerSources"/>); cevap yoksa boş.</param>
+/// <param name="AnsweredByName">O cevabı uygulamadan veren kullanıcının adı.</param>
+/// <param name="HasTestDraft">Test modunda hazırlanıp gönderilmeyi bekleyen AI cevabı var.</param>
 public sealed record MarketplaceQuestionListItemResponse(
     Guid Id,
     Guid CompanyExtensionId,
@@ -160,7 +194,10 @@ public sealed record MarketplaceQuestionListItemResponse(
     string? ImageUrl,
     DateTime QuestionDate,
     DateTime? ExpireDate,
-    int AnswerCount);
+    int AnswerCount,
+    string? AnswerSource = null,
+    string? AnsweredByName = null,
+    bool HasTestDraft = false);
 
 public sealed record MarketplaceQuestionDetailResponse(
     Guid Id,
@@ -189,8 +226,12 @@ public sealed record MarketplaceQuestionDetailResponse(
     DateTime? ExpireDate,
     DateTime? SourceLastModifiedDate,
     DateTime LastSyncedDate,
-    List<MarketplaceQuestionAnswerResponse> Answers);
+    List<MarketplaceQuestionAnswerResponse> Answers,
+    MarketplaceQuestionAiDraftInfo? AiDraft = null);
 
+/// <param name="Source">Cevabın kaynağı (<see cref="MarketplaceQuestionAnswerSources"/>).</param>
+/// <param name="IsAiDraftUnchanged">ai_assisted cevapta AI taslağı değiştirilmeden gönderildi.</param>
+/// <param name="AnsweredByName">Uygulamadan cevaplayan kullanıcının adı.</param>
 public sealed record MarketplaceQuestionAnswerResponse(
     Guid Id,
     string? ExternalAnswerId,
@@ -198,7 +239,10 @@ public sealed record MarketplaceQuestionAnswerResponse(
     DateTime? AnswerDate,
     bool IsRejected,
     string? RejectReason,
-    Guid? AnsweredByUserId);
+    Guid? AnsweredByUserId,
+    string Source = MarketplaceQuestionAnswerSources.Marketplace,
+    bool IsAiDraftUnchanged = false,
+    string? AnsweredByName = null);
 
 public sealed record MarketplaceQuestionStatusResponse(
     string Code,

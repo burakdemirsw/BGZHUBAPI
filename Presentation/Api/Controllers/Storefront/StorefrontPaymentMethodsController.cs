@@ -1,0 +1,45 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
+using Api.Common.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Storefront.Application.DTOs.Payment;
+using Storefront.Application.Services;
+
+namespace Api.Controllers.Storefront;
+
+/// <summary>
+/// Panel: site chatbotunun sunduğu ödeme yöntemleri (Havale/EFT, Kapıda Ödeme) ve e-ticaret sitesindeki kodları.
+/// Şirket istekte gelmez, oturumdaki kullanıcıdan okunur; widget kurulmadıysa STOREFRONT_002 döner.
+/// </summary>
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class StorefrontPaymentMethodsController(IStorefrontPaymentSettingsService paymentSettingsService) : ControllerBase
+{
+    private Guid CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id
+            : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
+
+    /// <summary>Ödeme yöntemleri ve şirketin eşlemeleri.</summary>
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<StorefrontPaymentMappingResponse>>>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        var data = await paymentSettingsService.GetAllAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<StorefrontPaymentMappingResponse>>.Success(data));
+    }
+
+    /// <summary>Eşlemeleri kaydeder ve güncel listeyi döner.</summary>
+    [HttpPost("save")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<StorefrontPaymentMappingResponse>>>> SaveAsync(
+        [FromBody] SaveStorefrontPaymentMappingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await paymentSettingsService.SaveAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<StorefrontPaymentMappingResponse>>.Success(data));
+    }
+}

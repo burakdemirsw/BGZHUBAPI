@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    Git hook'larını repodaki tools/git-hooks klasöründen çalıştırır (core.hooksPath); commit-msg hook'u commit mesajının
+    başına API sürümünü yazar (commit-version.js). Api.csproj içe aktarır: her build'de değer kontrol edilir, doğruysa
+    dokunulmaz. Git yoksa ya da klasör git reposu değilse (ör. zip'ten açılmış kopya, sunucu) build bozulmadan geçer.
+  -->
+  <PropertyGroup>
+    <AppRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))</AppRepoRoot>
+    <AppGitHooksPath>tools/git-hooks</AppGitHooksPath>
+  </PropertyGroup>
+
+  <Target Name="AppInstallGitHooks" BeforeTargets="BeforeBuild"
+          Condition="'$(DesignTimeBuild)' != 'true' And Exists('$(AppRepoRoot)\.git')">
+    <Exec Command="git config --get core.hooksPath" WorkingDirectory="$(AppRepoRoot)" ConsoleToMSBuild="true"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" ContinueOnError="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="AppCurrentGitHooksPath" />
+    </Exec>
+    <Exec Condition="'$(AppCurrentGitHooksPath)' != '$(AppGitHooksPath)'"
+          Command="git config core.hooksPath $(AppGitHooksPath)" WorkingDirectory="$(AppRepoRoot)"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" ContinueOnError="true"
+          StandardOutputImportance="low" StandardErrorImportance="low" />
+  </Target>
+</Project>

@@ -40,17 +40,31 @@ public record CompanyExtensionResponse(
     bool IsEnabled,
     int Priority,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    bool IsChatEnabled = true);
 
+/// <param name="IsChatEnabled">AI Sohbet'te kullanılsın mı; boşsa evet.</param>
 public record CreateCompanyExtensionRequest(
     Guid CompanyId,
     Guid ExtensionId,
     bool IsEnabled,
-    int Priority);
+    int Priority,
+    bool? IsChatEnabled = null);
 
+/// <param name="IsChatEnabled">AI Sohbet'te kullanılsın mı; boşsa kayıtlı değer korunur.</param>
 public record UpdateCompanyExtensionRequest(
     bool IsEnabled,
-    int Priority);
+    int Priority,
+    bool? IsChatEnabled = null);
+
+/// <summary>
+/// Şifre tipindeki (InputType = password) ayar değerleri ekrana bu metinle döner; güncellemede bu metin gelirse kayıtlı
+/// değer korunur (ekran değeri değiştirmeden kaydederse anahtar silinmesin).
+/// </summary>
+public static class CompanyExtensionSettingValues
+{
+    public const string Masked = "********";
+}
 
 public record CompanyExtensionSettingResponse(
     Guid Id,

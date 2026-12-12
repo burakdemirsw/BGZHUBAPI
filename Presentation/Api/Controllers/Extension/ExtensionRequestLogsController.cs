@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Application.DTOs.Common;
+using Application.Services;
 using Extension.Application.DTOs.ExtensionRequestLog;
 using Extension.Application.Services;
 using Api.Common.Models;
@@ -16,11 +18,18 @@ namespace Api.Controllers.Extension;
 public class ExtensionRequestLogsController : ControllerBase
 {
     private readonly IExtensionRequestLogService _extensionRequestLogService;
+    private readonly ICompanyAccessService _companyAccess;
 
-    public ExtensionRequestLogsController(IExtensionRequestLogService extensionRequestLogService)
+    public ExtensionRequestLogsController(IExtensionRequestLogService extensionRequestLogService, ICompanyAccessService companyAccess)
     {
         _extensionRequestLogService = extensionRequestLogService;
+        _companyAccess = companyAccess;
     }
+
+    private Guid CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id
+            : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     // ══════════════════════════════════════
     //  LOGS
@@ -84,12 +93,14 @@ public class ExtensionRequestLogsController : ControllerBase
     /// Extension kullanım raporu: çağrı sayısı, hata oranı ve ortalama süre; sağlayıcı, tool ve gün kırılımında.
     /// </summary>
     /// <remarks>
-    /// Filtreler: companyId, startDate, endDate, providerCode (örn: trendyol).
+    /// Filtreler: companyId (yalnız Sistem Yöneticisi; diğerleri her zaman kendi şirketini görür), startDate, endDate,
+    /// providerCode (örn: trendyol).
     /// </remarks>
     [HttpGet("reports/usage")]
     public async Task<ActionResult<ApiResponse<ExtensionUsageReportResponse>>> GetUsageReportAsync([FromQuery] ExtensionReportFilterRequest filter, CancellationToken cancellationToken)
     {
-        var data = await _extensionRequestLogService.GetUsageReportAsync(filter);
+        var companyId = await _companyAccess.ResolveCompanyScopeAsync(CurrentUserId, filter.CompanyId, cancellationToken);
+        var data = await _extensionRequestLogService.GetUsageReportAsync(filter with { CompanyId = companyId });
         return Ok(ApiResponse<ExtensionUsageReportResponse>.Success(data));
     }
 }

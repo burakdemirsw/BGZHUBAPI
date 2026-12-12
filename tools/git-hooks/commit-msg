@@ -1,0 +1,9 @@
+#!/bin/sh
+# Commit mesajinin basina API surumunu ve build tarihini ekler (bkz. commit-version.js).
+# Node bulunamazsa ya da betik hata verirse commit engellenmez.
+if ! command -v node >/dev/null 2>&1; then
+  echo "[commit-msg] node bulunamadi, surum commit mesajina eklenmedi." >&2
+  exit 0
+fi
+node "$(dirname "$0")/commit-version.js" "$1"
+exit 0

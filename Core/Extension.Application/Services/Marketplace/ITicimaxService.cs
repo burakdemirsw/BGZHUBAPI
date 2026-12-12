@@ -28,6 +28,12 @@ public interface ITicimaxService
     Task<List<WebSiparis>> GetOrdersAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Durumu verilen aralıkta değişen siparişleri (ürün / ödeme detayı olmadan) sayfalı listeler. <see cref="GetOrdersAsync"/>'ten
+    /// farklı olarak servis hatası yutulmaz (<c>TICIMAX_API</c> fırlatılır): "sipariş yok" ile "servis hatası" ayırt edilebilmeli.
+    /// </summary>
+    Task<List<WebSiparis>> GetOrdersByStatusDateAsync(Guid companyId, TicimaxOrderStatusDateQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ürün kartlarını varyasyonları (stok, fiyat) ile birlikte getirir.
     /// </summary>
     Task<List<TicimaxProductResponse>> GetProductsAsync(Guid companyId, TicimaxProductQuery query, CancellationToken cancellationToken = default);

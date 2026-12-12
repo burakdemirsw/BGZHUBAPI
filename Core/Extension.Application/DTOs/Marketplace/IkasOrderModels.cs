@@ -313,6 +313,10 @@ public sealed class IkasOrderLineItem
     public int Quantity { get; set; }
     public decimal? Price { get; set; }
     public decimal? FinalPrice { get; set; }
+
+    /// <summary>Satırın KDV oranı (yüzde, örn. 20).</summary>
+    public double? TaxValue { get; set; }
+
     public OrderLineItemStatusEnum? Status { get; set; }
     public IkasOrderVariant? Variant { get; set; }
 }
@@ -323,6 +327,18 @@ public sealed class IkasOrderVariant
     public string Name { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public List<string> BarcodeList { get; set; } = [];
+
+    /// <summary>Varyantın KDV oranı (yüzde); satırda oran yoksa bu okunur.</summary>
+    public double? TaxValue { get; set; }
+
+    /// <summary>Varyant değerleri (Renk: Siyah, Beden: M ...).</summary>
+    public List<IkasOrderVariantValue>? VariantValues { get; set; }
+}
+
+public sealed class IkasOrderVariantValue
+{
+    public string? VariantTypeName { get; set; }
+    public string? VariantValueName { get; set; }
 }
 
 public sealed class IkasProductResponse

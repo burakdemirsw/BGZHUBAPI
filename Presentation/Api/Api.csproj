@@ -6,6 +6,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- Sürüm version.json'dan gelir; Release build'lerinde build numarası ve tarihi güncellenir -->
+  <Import Project="BuildNumber.targets" />
+  <!-- commit-msg hook'u (commit mesajına sürüm) build'de git'e tanıtılır -->
+  <Import Project="..\..\tools\git-hooks\GitHooks.targets" Condition="Exists('..\..\tools\git-hooks\GitHooks.targets')" />
+  <ItemGroup>
+    <!-- Sürüm dosyası yalnız derlemede okunur; publish'e girmez (her build'de değiştiği için yayında da fark çıkarırdı) -->
+    <Content Update="version.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="DevExpress.Xpo" Version="25.2.3" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.5" />
@@ -24,6 +33,8 @@
     <ProjectReference Include="..\..\Infrastructure\Wms.Persistance\Wms.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Extension.Persistance\Extension.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Ai.Persistance\Ai.Persistance.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\Storefront.Persistance\Storefront.Persistance.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\OrderSms.Persistance\OrderSms.Persistance.csproj" />
   </ItemGroup>
 
   <ItemGroup>

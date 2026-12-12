@@ -1,0 +1,62 @@
+using System.Collections.Generic;
+
+namespace Storefront.Application.DTOs.Order;
+
+/// <summary>E-ticaret sitesinde açılacak / bulunacak üye.</summary>
+public sealed record StorefrontGatewayCustomer(
+    string FirstName,
+    string LastName,
+    string MobilePhone,
+    string? Email);
+
+/// <summary>Üyenin adresi (il / ilçe metin olarak).</summary>
+public sealed record StorefrontGatewayAddress(
+    string Title,
+    string RecipientName,
+    string RecipientPhone,
+    string CountryName,
+    string City,
+    string District,
+    string AddressLine,
+    string? ZipCode);
+
+/// <summary>Siparişin ödeme bilgisi; dış sistem kodları (Ticimax: OdemeTipi, OdemeSecenekID, HavaleHesapID).</summary>
+public sealed record StorefrontGatewayPayment(
+    string MethodCode,
+    int ExternalPaymentType,
+    int? ExternalPaymentOptionId,
+    int? ExternalBankAccountId,
+    bool IsCashOnDelivery);
+
+/// <summary>Sipariş satırı; birim fiyat KDV dahildir.</summary>
+public sealed record StorefrontGatewayOrderLine(
+    string ExternalProductId,
+    string ExternalVariantId,
+    int Quantity,
+    decimal UnitPrice,
+    decimal VatRate);
+
+/// <summary>Dış sisteme gönderilecek sipariş.</summary>
+public sealed record StorefrontGatewayOrder(
+    string ExternalCustomerId,
+    StorefrontGatewayCustomer Customer,
+    string ShippingAddressExternalId,
+    string BillingAddressExternalId,
+    StorefrontGatewayAddress ShippingAddress,
+    StorefrontGatewayPayment Payment,
+    int? ShippingCompanyExternalId,
+    string CurrencyCode,
+    IReadOnlyList<StorefrontGatewayOrderLine> Lines,
+    decimal ProductTotal,
+    decimal GrandTotal,
+    string? Note);
+
+/// <summary>
+/// Sipariş gönderiminin sonucu. Succeeded false ise dış sistem siparişi açıkça reddetmiştir (tekrar denenebilir).
+/// Bağlantı hatası gibi sonucu belirsiz durumlarda istisna fırlatılır; çağıran siparişi tekrar göndermez.
+/// </summary>
+public sealed record StorefrontGatewayOrderResult(
+    bool Succeeded,
+    string? ExternalOrderId,
+    string? ExternalOrderNumber,
+    string? ErrorMessage);

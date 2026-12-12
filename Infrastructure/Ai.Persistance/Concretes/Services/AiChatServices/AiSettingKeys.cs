@@ -23,6 +23,9 @@ public static class AiSettingKeys
     public const string InputPrice = "input_price";
     public const string OutputPrice = "output_price";
 
+    /// <summary>Düşünme (reasoning) modellerinde düşünme seviyesi: none, low, medium, high… Yalnız OpenAI Responses isteğine gider; boşsa gönderilmez (model varsayılanı).</summary>
+    public const string ReasoningEffort = "reasoning_effort";
+
     /// <summary>
     /// Key → değer sözlüğünden sağlayıcı bağlantı ayarlarını oluşturur.
     /// </summary>

@@ -13,9 +13,12 @@ namespace Extension.Application.DTOs.OrderTracking;
 /// taleplere girmiş adedidir (talebin açık, kabul ya da red olması fark etmez), <paramref name="ReturnableQuantity"/>
 /// yeni talepte seçilebilecek kalan adettir (satın alınan − talep edilen, en az 0). 2 adetlik satırın
 /// 1'i iade edildiyse kalan 1 adet için yeni talep açılabilir.
+///
+/// <paramref name="LineId"/> sağlayıcıdaki satır kimliğidir (Ticimax'ta sayı, ikas'ta metin); iade talebinde
+/// <c>ExternalClaimLineId</c> olarak geri gönderilir.
 /// </summary>
 public sealed record OrderTrackingItemResponse(
-    int LineId,
+    string LineId,
     string? ProductName,
     string? StockCode,
     string? Barcode,

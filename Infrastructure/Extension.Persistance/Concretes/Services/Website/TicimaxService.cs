@@ -26,6 +26,7 @@ public class TicimaxService(
 {
     private const string ProviderCode = "ticimax";
     private const string OrdersToolName = "ticimax_get_orders";
+    private const string OrdersByStatusDateToolName = "ticimax_get_orders_by_status_date";
     private const string ProductsToolName = "ticimax_get_products";
     private const string StocksToolName = "ticimax_get_stocks";
     private const int DefaultProductPageSize = 20;
@@ -73,6 +74,61 @@ public class TicimaxService(
             throw AppErrors.TicimaxInvalidDateRange;
 
         return ExecuteSelectSiparisAsync(companyId, query, cancellationToken);
+    }
+
+    /// <summary>
+    /// Durumu verilen aralıkta değişen siparişleri sayfalı listeler; servis hatası fırlatılır.
+    /// </summary>
+    public async Task<List<WebSiparis>> GetOrdersByStatusDateAsync(Guid companyId, TicimaxOrderStatusDateQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate > query.EndDate)
+            throw AppErrors.TicimaxInvalidDateRange;
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        List<WebSiparis>? result = null;
+        string? errorMessage = null;
+
+        try
+        {
+            var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+            var siteUrl = credentials.Require("siteurl");
+            var webServiceCode = credentials.Require("web_service_code");
+
+            using var client = CreateClient(siteUrl);
+            var filtre = BuildSelectOrderFilter(new TicimaxOrderQuery(), includeDetails: false);
+            filtre.DurumTarihiBas = query.StartDate;
+            filtre.DurumTarihiSon = query.EndDate;
+            var sayfalama = BuildSelectOrderPaging(new TicimaxOrderQuery(Page: query.Page, PageSize: query.PageSize));
+
+            result = await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama) ?? [];
+            return result;
+        }
+        catch (Exception ex) when (ex is AppException or InvalidOperationException or OperationCanceledException)
+        {
+            errorMessage = ex.Message;
+            throw;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+            logger.LogError(ex, "Ticimax durum tarihli sipariş select başarısız. CompanyId={CompanyId}", companyId);
+            throw AppErrors.TicimaxApiError(ex.Message);
+        }
+        finally
+        {
+            stopwatch.Stop();
+            await WriteRequestLogAsync(
+                companyId,
+                OrdersByStatusDateToolName,
+                JsonSerializer.Serialize(query),
+                result is null ? null : JsonSerializer.Serialize(result),
+                errorMessage,
+                result?.Count ?? 0,
+                result is not null,
+                stopwatch.ElapsedMilliseconds);
+        }
     }
 
     /// <summary>

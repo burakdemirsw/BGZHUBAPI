@@ -40,6 +40,16 @@
   <ItemGroup>
     <EmbeddedResource Include="EmailTemplates\*.txt" />
   </ItemGroup>
+  <!-- Yayın tabloları (izinli IP, bildirim alıcısı, engellenen IP, sürüm notları): yoksa API açılırken DeploySchema kurar -->
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\2026-12-11\AddDeploySecurity.sql" LogicalName="DeploySecurity.Tables.sql" />
+    <EmbeddedResource Include="Migrations\2026-12-11\AddReleaseNotes.sql" LogicalName="ReleaseNotes.Tables.sql" />
+  </ItemGroup>
+  <!-- AI loglarının kaynağı ve yerel para (TRY) maliyeti, kur tablosu: yoksa API açılırken AiCostSchemaInstaller kurar -->
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\Ai\2026-12-11\AddAiRequestLogSource.sql" LogicalName="AiRequestLogSource.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Ai\2026-12-11\AddAiLocalCost.sql" LogicalName="AiLocalCost.Tables.sql" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Remove="Concretes\Services\E-Commerce\**" />
     <EmbeddedResource Remove="Concretes\Services\E-Commerce\**" />

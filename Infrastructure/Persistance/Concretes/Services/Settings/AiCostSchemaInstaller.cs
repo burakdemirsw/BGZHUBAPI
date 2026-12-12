@@ -1,0 +1,59 @@
+#nullable enable
+
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Persistance.Context;
+
+namespace Persistance.Concretes.Services
+{
+    /// <summary>
+    /// API açılırken AI loglarının yeni kolonlarını ve kur tablosunu yoksa kurar: AiRequestLogs.Source / SourceRecordId
+    /// (Migrations/Ai/2026-12-11/AddAiRequestLogSource.sql), dbo.ExchangeRates ve AiRequestLogs.LocalCurrencyCode /
+    /// ExchangeRate / LocalCost (AddAiLocalCost.sql). Script'ler projeye gömülüdür ve idempotenttir; elle çalıştırmak da
+    /// güvenlidir.
+    /// </summary>
+    /// <remarks>
+    /// Kolonlar olmadan AiRequestLogs'a yazılamaz ve log yazma hatası yutulduğu için AI kullanımı sessizce kaybolur:
+    /// script'in yayından önce çalıştırılması unutulursa diye kurulum, istek kabul edilmeden önce yapılır. Kurulum
+    /// başarısız olursa API yine açılır, hata loglanır.
+    /// </remarks>
+    public sealed class AiCostSchemaInstaller(IServiceScopeFactory scopeFactory, ILogger<AiCostSchemaInstaller> logger) : IHostedService
+    {
+        private static readonly string[] ScriptResources = { "AiRequestLogSource.Tables.sql", "AiLocalCost.Tables.sql" };
+        private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+
+        public async Task StartAsync(CancellationToken cancellationToken)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(Timeout);
+
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<AIMessageDbContext>();
+
+                foreach (var resource in ScriptResources)
+                {
+                    await using var stream = typeof(AiCostSchemaInstaller).Assembly.GetManifestResourceStream(resource)
+                        ?? throw new InvalidOperationException($"Gömülü script bulunamadı: {resource}");
+                    using var reader = new StreamReader(stream);
+                    var script = await reader.ReadToEndAsync(timeout.Token);
+
+                    await context.Database.ExecuteSqlRawAsync(script, timeout.Token);
+                }
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogError(ex, "AI maliyet tabloları / kolonları kurulamadı (AiRequestLogs, ExchangeRates). Script'ler elle çalıştırılmalı.");
+            }
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}

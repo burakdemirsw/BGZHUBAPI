@@ -22,6 +22,26 @@ public sealed class DeployKeyRequiredAttribute : TypeFilterAttribute
     {
     }
 
+    /// <summary>
+    /// Ayarlı anahtar geçerli (yazılmış, yeterince uzun) mu.
+    /// </summary>
+    public static bool IsKeyConfigured(string? expectedKey) =>
+        !string.IsNullOrEmpty(expectedKey) && expectedKey.Trim().Length >= DeploySettings.MinimumKeyLength;
+
+    /// <summary>
+    /// Gönderilen anahtar ayarlı anahtarla aynı mı; ayarlı anahtar geçersizse false.
+    /// </summary>
+    // Özetler karşılaştırılır: FixedTimeEquals farklı uzunlukta hemen döner, anahtarın uzunluğu sızmasın
+    public static bool IsCorrectKey(string? expectedKey, string actualKey)
+    {
+        if (!IsKeyConfigured(expectedKey))
+            return false;
+
+        byte[] expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(expectedKey!.Trim()));
+        byte[] actualHash = SHA256.HashData(Encoding.UTF8.GetBytes(actualKey));
+        return CryptographicOperations.FixedTimeEquals(expectedHash, actualHash);
+    }
+
     private sealed class DeployKeyFilter : IAuthorizationFilter, IExceptionFilter
     {
         // appsettings.json sunucuda değişince API yeniden başlatılmadan yeni anahtar okunur
@@ -36,8 +56,8 @@ public sealed class DeployKeyRequiredAttribute : TypeFilterAttribute
 
         public void OnAuthorization(AuthorizationFilterContext context)
         {
-            string? expectedKey = _deploySettings.CurrentValue.Key?.Trim();
-            if (string.IsNullOrEmpty(expectedKey) || expectedKey.Length < DeploySettings.MinimumKeyLength)
+            string? expectedKey = _deploySettings.CurrentValue.Key;
+            if (!IsKeyConfigured(expectedKey))
             {
                 context.Result = Fail(
                     StatusCodes.Status403Forbidden,
@@ -45,11 +65,8 @@ public sealed class DeployKeyRequiredAttribute : TypeFilterAttribute
                 return;
             }
 
-            // Özetler karşılaştırılır: FixedTimeEquals farklı uzunlukta hemen döner, anahtarın uzunluğu sızmasın
             string actualKey = context.HttpContext.Request.Headers[HeaderName].ToString();
-            byte[] expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(expectedKey));
-            byte[] actualHash = SHA256.HashData(Encoding.UTF8.GetBytes(actualKey));
-            if (!CryptographicOperations.FixedTimeEquals(expectedHash, actualHash))
+            if (!IsCorrectKey(expectedKey, actualKey))
             {
                 context.Result = Fail(StatusCodes.Status401Unauthorized, "Yayın anahtarı (X-Deploy-Key) geçersiz.");
             }

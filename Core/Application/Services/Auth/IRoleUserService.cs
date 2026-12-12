@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.RoleUser;
 
@@ -18,5 +19,10 @@ namespace Application.Services
         Task<BulkRoleUserResponse> CreateBulkAsync(CreateBulkRoleUserRequest request);
         Task UpdateAsync(Guid id, UpdateRoleUserRequest request);
         Task DeleteAsync(Guid id);
+
+        /// <summary>
+        /// Kullanıcının adı verilen role (<c>RoleDescription</c>, ör. <see cref="Application.DTOs.RoleUser.RoleNames.SystemAdmin"/>) atanıp atanmadığını döner.
+        /// </summary>
+        Task<bool> IsInRoleAsync(Guid userId, string roleDescription, CancellationToken cancellationToken = default);
     }
 }

@@ -1,0 +1,15 @@
+using System;
+using Domain.Entities.Common;
+
+namespace Storefront.Domain.Entities;
+
+/// <summary>dbo.StorefrontChatMessages — sohbet mesajı; asistan mesajında gösterilen kartlar <see cref="CardsJson"/>'dadır.</summary>
+public class StorefrontChatMessage : BaseEntity
+{
+    public Guid SessionId { get; set; }
+    public byte RoleCode { get; set; }
+    public string Content { get; set; } = string.Empty;
+    public string? CardsJson { get; set; }
+
+    public virtual StorefrontChatSession? Session { get; set; }
+}

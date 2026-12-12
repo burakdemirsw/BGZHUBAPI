@@ -1,0 +1,65 @@
+using System;
+using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
+using Api.Common.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.DTOs.Widget;
+using Storefront.Application.Services;
+
+namespace Api.Controllers.Storefront;
+
+/// <summary>
+/// Panel: şirketin site chatbotu (widget) ayarı ve ürün dizini. Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
+/// </summary>
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("api/[controller]")]
+public class StorefrontWidgetsController(
+    IStorefrontWidgetService widgetService,
+    IStorefrontCatalogService catalogService) : ControllerBase
+{
+    private Guid CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id
+            : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
+
+    /// <summary>Kayıtlı widget (yoksa null) ve bağlanabilecek e-ticaret eklentileri.</summary>
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<StorefrontWidgetPageResponse>>> GetAsync(CancellationToken cancellationToken)
+    {
+        var data = await widgetService.GetAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<StorefrontWidgetPageResponse>.Success(data));
+    }
+
+    /// <summary>Widget'ı açar ya da günceller; ilk kayıtta genel anahtar üretilir.</summary>
+    [HttpPost("save")]
+    public async Task<ActionResult<ApiResponse<StorefrontWidgetResponse>>> SaveAsync(
+        [FromBody] SaveStorefrontWidgetRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await widgetService.SaveAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontWidgetResponse>.Success(data));
+    }
+
+    /// <summary>Yeni genel anahtar üretir; sitedeki eski script çalışmaz, yeni kod siteye eklenmelidir.</summary>
+    [HttpPost("regenerate-key")]
+    public async Task<ActionResult<ApiResponse<StorefrontWidgetResponse>>> RegenerateKeyAsync(CancellationToken cancellationToken)
+    {
+        var data = await widgetService.RegenerateKeyAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<StorefrontWidgetResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Ürün dizinini senkron sırasına alır; arka plan görevi (STOREFRONT_CATALOG_SYNC) birkaç dakika içinde çalıştırır.
+    /// Durum GET cevabındaki Catalog alanından izlenir.
+    /// </summary>
+    [HttpPost("catalog-sync")]
+    public async Task<ActionResult<ApiResponse<StorefrontCatalogStatusResponse>>> RequestCatalogSyncAsync(CancellationToken cancellationToken)
+    {
+        var data = await catalogService.RequestSyncAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<StorefrontCatalogStatusResponse>.Success(data));
+    }
+}

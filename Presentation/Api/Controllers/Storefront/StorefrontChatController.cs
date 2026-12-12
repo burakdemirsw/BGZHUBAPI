@@ -1,0 +1,93 @@
+using System.Threading;
+using System.Threading.Tasks;
+using Api.Common;
+using Api.Common.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Storefront.Application.DTOs.Chat;
+using Storefront.Application.Services;
+
+namespace Api.Controllers.Storefront;
+
+/// <summary>
+/// Müşteriye açık site chatbotu uçları: e-ticaret sitesine gömülen widget bunları çağırır.
+/// Uçlar <c>[AllowAnonymous]</c> ile tek tek işaretlenir (sınıf düzeyinde kullanılmaz, bkz. OrderTrackingController).
+/// Siteler farklı alan adlarından çağırdığı için ayrı CORS kuralı (<see cref="CorsPolicyName"/>) ve IP başına istek
+/// sınırı (<see cref="RateLimitPolicyName"/>) uygulanır; asıl site kontrolü servis katmanında widget'ın izinli
+/// alan adlarıyla yapılır.
+/// </summary>
+[Authorize(AuthenticationSchemes = "Admin")]
+[ApiController]
+[Route("storefront-chat")]
+[EnableCors(CorsPolicyName)]
+[EnableRateLimiting(RateLimitPolicyName)]
+public class StorefrontChatController(IStorefrontChatService chatService) : ControllerBase
+{
+    public const string CorsPolicyName = "StorefrontWidget";
+    public const string RateLimitPolicyName = "storefront-chat";
+
+    /// <summary>Widget'ın görünüm ayarları (başlık, açılış mesajı, konum, renk).</summary>
+    [AllowAnonymous]
+    [HttpPost("config")]
+    public async Task<ActionResult<ApiResponse<StorefrontChatConfigResponse>>> GetConfigAsync(
+        [FromBody] StorefrontChatConfigRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetConfigAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontChatConfigResponse>.Success(data));
+    }
+
+    /// <summary>Sohbet oturumu açar ya da tarayıcıdaki token'la sürdürür; geçmiş mesajlarla döner.</summary>
+    [AllowAnonymous]
+    [HttpPost("session")]
+    public async Task<ActionResult<ApiResponse<StorefrontChatSessionResponse>>> StartSessionAsync(
+        [FromBody] StartStorefrontChatSessionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.StartSessionAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontChatSessionResponse>.Success(data));
+    }
+
+    /// <summary>Ziyaretçi mesajını kaydeder ve sohbetin cevabını döner.</summary>
+    [AllowAnonymous]
+    [HttpPost("message")]
+    public async Task<ActionResult<ApiResponse<SendStorefrontChatMessageResponse>>> SendMessageAsync(
+        [FromBody] SendStorefrontChatMessageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.SendMessageAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<SendStorefrontChatMessageResponse>.Success(data));
+    }
+
+    /// <summary>Oturumun son mesajları.</summary>
+    [AllowAnonymous]
+    [HttpPost("history")]
+    public async Task<ActionResult<ApiResponse<SendStorefrontChatMessageResponse>>> GetHistoryAsync(
+        [FromBody] StorefrontChatHistoryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetHistoryAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<SendStorefrontChatMessageResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Kart düğmesinin işlemi: add_to_cart, view_cart, update_cart_quantity, remove_from_cart. Sonuç asistan mesajı
+    /// (kartıyla) olarak döner ve geçmişe yazılır. Fiyat istekten alınmaz.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("action")]
+    public async Task<ActionResult<ApiResponse<SendStorefrontChatMessageResponse>>> ExecuteActionAsync(
+        [FromBody] StorefrontChatActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.ExecuteActionAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<SendStorefrontChatMessageResponse>.Success(data));
+    }
+
+    private StorefrontClientContext GetClientContext() => new(
+        Request.Headers.Origin.ToString(),
+        ClientIp.Get(HttpContext)?.ToString(),
+        Request.Headers.UserAgent.ToString());
+}

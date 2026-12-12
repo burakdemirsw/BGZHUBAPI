@@ -1,0 +1,46 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Storefront.Domain.Entities;
+
+namespace Storefront.Persistance.Context.Configurations;
+
+internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<StorefrontWidget>
+{
+    public void Configure(EntityTypeBuilder<StorefrontWidget> entity)
+    {
+        entity.ToTable("StorefrontWidgets", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.PublicKey).HasMaxLength(64).IsRequired();
+        entity.Property(e => e.AllowedDomains).HasMaxLength(1000).IsRequired();
+        entity.Property(e => e.Position).HasMaxLength(10).IsRequired();
+        entity.Property(e => e.Title).HasMaxLength(100).IsRequired();
+        entity.Property(e => e.WelcomeMessage).HasMaxLength(500);
+        entity.Property(e => e.AccentColor).HasMaxLength(7);
+        entity.Property(e => e.BankTransferInfo).HasMaxLength(1000);
+        entity.HasIndex(e => e.PublicKey).IsUnique();
+        entity.HasIndex(e => e.CompanyId).IsUnique();
+    }
+}
+
+internal sealed class StorefrontPaymentMethodConfiguration : IEntityTypeConfiguration<StorefrontPaymentMethod>
+{
+    public void Configure(EntityTypeBuilder<StorefrontPaymentMethod> entity)
+    {
+        entity.ToTable("StorefrontPaymentMethods", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.Code).HasMaxLength(30).IsRequired();
+        entity.Property(e => e.Description).HasMaxLength(100).IsRequired();
+        entity.HasIndex(e => e.Code).IsUnique();
+    }
+}
+
+internal sealed class StorefrontPaymentMethodMappingConfiguration : IEntityTypeConfiguration<StorefrontPaymentMethodMapping>
+{
+    public void Configure(EntityTypeBuilder<StorefrontPaymentMethodMapping> entity)
+    {
+        entity.ToTable("StorefrontPaymentMethodMappings", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.PaymentMethodCode).HasMaxLength(30).IsRequired();
+        entity.HasIndex(e => new { e.CompanyExtensionId, e.PaymentMethodCode }).IsUnique();
+    }
+}

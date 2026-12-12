@@ -128,10 +128,9 @@ public record CreateConversationRequest(
     Guid ConversationTypeId);
 
 /// <summary>
-/// Test sohbeti oluşturmak için istek modeli.
+/// Test sohbeti oluşturmak için istek modeli. Şirket istekten alınmaz, token'daki kullanıcının şirketidir.
 /// </summary>
 public record CreateTestConversationRequest(
-    Guid CompanyId,
     string FirstName,
     string LastName);
 

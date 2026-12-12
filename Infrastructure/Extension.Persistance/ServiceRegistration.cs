@@ -12,6 +12,7 @@ using Extension.Persistance.Concretes.Repositories;
 using Extension.Persistance.Concretes.Services;
 using Extension.Persistance.Concretes.Services.Cargo;
 using Extension.Persistance.Concretes.Services.OrderTracking;
+using Extension.Persistance.Concretes.Services.OrderTracking.Providers;
 using Extension.Persistance.Concretes.Services.Sms;
 using Extension.Persistance.Concretes.Services.Verification;
 using Extension.Persistance.Concretes.Services.Erp.Nebim;
@@ -99,7 +100,11 @@ namespace Extension.Persistance
             services.AddScoped<ITelsamService, TelsamService>();
             services.AddScoped<ISmsSenderService, SmsSenderService>();
 
-            // Müşteriye açık sipariş takip ekranı (şu an Ticimax).
+            // Müşteriye açık sipariş takip ekranı. Sipariş extension'ın sağlayıcısından okunur; yeni sağlayıcı
+            // için IOrderTrackingOrderProvider eklenir ve kodu OrderTrackingProviderCodes.Supported'a yazılır.
+            services.AddScoped<IOrderTrackingOrderProvider, TicimaxOrderTrackingProvider>();
+            services.AddScoped<IOrderTrackingOrderProvider, IkasOrderTrackingProvider>();
+            services.AddScoped<IOrderTrackingOrderReader, OrderTrackingOrderReader>();
             services.AddScoped<IOrderTrackingService, OrderTrackingService>();
             // Siparişi kargoya bildirmek için sağlayıcıdan okunan durum / kapıda ödeme / alıcı bilgisi.
             services.AddScoped<IOrderShipmentSourceService, OrderShipmentSourceService>();
@@ -127,6 +132,35 @@ namespace Extension.Persistance
             services.AddScoped<IMarketplaceQuestionSyncService, MarketplaceQuestionSyncService>();
             services.AddScoped<IMarketplaceQuestionService, MarketplaceQuestionService>();
             services.AddScoped<IScheduledJob, MarketplaceQuestionSyncJob>();
+
+            // Soru cevaplama: AI taslağı + pazaryerine gönderme (sağlayıcı başına adaptör).
+            services.AddScoped<IMarketplaceQuestionAnswerSender, TrendyolQuestionAnswerSender>();
+            services.AddScoped<IMarketplaceQuestionAnswerSender, HepsiburadaQuestionAnswerSender>();
+            services.AddScoped<IMarketplaceQuestionProductContextProvider, TrendyolQuestionProductContextProvider>();
+            services.AddScoped<IMarketplaceQuestionAnswerService, MarketplaceQuestionAnswerService>();
+
+            // Soru & Cevap AI ayarı (ton, uzunluk, pazaryerine göre otomatik cevaplama) + otomatik cevaplama işi (varsayılan 5 dk).
+            services.AddOptions<MarketplaceQuestionAutoAnswerOptions>().BindConfiguration(MarketplaceQuestionAutoAnswerOptions.SectionName);
+            services.AddScoped<IMarketplaceQuestionAiSettingRepository, MarketplaceQuestionAiSettingRepository>();
+            services.AddScoped<IMarketplaceQuestionAiChannelSettingRepository, MarketplaceQuestionAiChannelSettingRepository>();
+            services.AddScoped<IMarketplaceQuestionAiDraftRepository, MarketplaceQuestionAiDraftRepository>();
+            services.AddScoped<IMarketplaceQuestionAiAttemptRepository, MarketplaceQuestionAiAttemptRepository>();
+            services.AddScoped<IMarketplaceQuestionAiSettingService, MarketplaceQuestionAiSettingService>();
+            services.AddScoped<IScheduledJob, MarketplaceQuestionAutoAnswerJob>();
+            services.AddScoped<IMarketplaceQuestionAiModelResolver, MarketplaceQuestionAiModelResolver>();
+            services.AddScoped<IMarketplaceQuestionKnowledgeSourceRepository, MarketplaceQuestionKnowledgeSourceRepository>();
+            services.AddScoped<IMarketplaceQuestionKnowledgeSourceService, MarketplaceQuestionKnowledgeSourceService>();
+            // Hazır cevaplar (şirketin ortak listesi; cevap alanında "/" ile)
+            services.AddScoped<IMarketplaceQuestionCannedAnswerRepository, MarketplaceQuestionCannedAnswerRepository>();
+            services.AddScoped<IMarketplaceQuestionCannedAnswerService, MarketplaceQuestionCannedAnswerService>();
+            // Soru & Cevap raporu (cevap süresi, cevap kaynağı, konular, en çok soru alan ürünler)
+            services.AddScoped<IMarketplaceQuestionReportService, MarketplaceQuestionReportService>();
+
+            // Ortak listeler (yalnız Sistem Yöneticisi yönetir): bilgi kaynağı tipleri ve pazaryeri başına AI modeli.
+            services.AddScoped<IMarketplaceQuestionKnowledgeTypeRepository, MarketplaceQuestionKnowledgeTypeRepository>();
+            services.AddScoped<IMarketplaceQuestionKnowledgeTypeService, MarketplaceQuestionKnowledgeTypeService>();
+            services.AddScoped<IMarketplaceQuestionAiModelMappingRepository, MarketplaceQuestionAiModelMappingRepository>();
+            services.AddScoped<IMarketplaceQuestionAiModelMappingService, MarketplaceQuestionAiModelMappingService>();
         }
     }
 }

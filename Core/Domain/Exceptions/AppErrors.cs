@@ -15,6 +15,8 @@ namespace Domain.Exceptions
         public static AppException InvalidRefreshToken => new("AUTH_004", "Geçersiz veya süresi dolmuş refresh token.", (int)HttpStatusCode.Unauthorized);
         public static AppException InvalidApplication => new("AUTH_005", "Uygulama bulunamadı veya pasif.", (int)HttpStatusCode.BadRequest);
         public static AppException ApplicationAccessDenied => new("AUTH_006", "Kullanıcının bu uygulamaya erişim yetkisi yok.", (int)HttpStatusCode.Forbidden);
+        public static AppException SystemAdminRequired => new("AUTH_007", "Bu işlemi yalnız Sistem Yöneticisi yapabilir.", (int)HttpStatusCode.Forbidden);
+        public static AppException IpBlocked => new("AUTH_008", "Erişim engellendi.", (int)HttpStatusCode.Forbidden);
 
         // ── User ──
         public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -31,6 +33,8 @@ namespace Domain.Exceptions
 
         // ── Menu ──
         public static AppException MenuNotFound => new("MENU_001", "Menü bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException MenuArrangeEmpty => new("MENU_002", "Kaydedilecek menü değişikliği yok.", (int)HttpStatusCode.BadRequest);
+        public static AppException MenuNameInvalid => new("MENU_003", "Menü adı boş olamaz ve en fazla 100 karakter olabilir.", (int)HttpStatusCode.BadRequest);
 
         // ── RoleMenu ──
         public static AppException RoleMenuNotFound => new("ROLEMENU_001", "Rol-Menü ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -40,6 +44,7 @@ namespace Domain.Exceptions
 
         // ── UserCompany ──
         public static AppException CompanyNotFound => new("COMPANY_001", "Şirket bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException CompanyAccessDenied => new("COMPANY_002", "Bu şirketin kayıtlarına erişim yetkiniz yok.", (int)HttpStatusCode.Forbidden);
 
         // ── Item ──
         public static AppException ItemNotFound => new("ITEM_001", "Ürün bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -78,6 +83,13 @@ namespace Domain.Exceptions
         // ── MailSetting ──
         public static AppException MailSettingNotFound => new("MAIL_001", "Mail ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException MailSettingBlocked => new("MAIL_002", "Mail ayarı engellenmiştir.", (int)HttpStatusCode.Forbidden);
+
+        // ── ReleaseNote ──
+        public static AppException ReleaseNoteNotFound => new("RELNOTE_001", "Sürüm notu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ReleaseNoteAlreadyExists => new("RELNOTE_002", "Bu sürümün notu zaten var; listeden düzenleyin.", (int)HttpStatusCode.Conflict);
+        public static AppException ReleaseNoteInvalidTarget => new("RELNOTE_003", "Uygulama \"Client\" ya da \"Api\" olmalı.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReleaseNoteInvalidVersion => new("RELNOTE_004", "Sürüm numarası 1.0.0.12 biçiminde olmalı.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReleaseNoteContentRequired => new("RELNOTE_005", "Not metni boş olamaz.", (int)HttpStatusCode.BadRequest);
 
         // ── NetGsmSetting ──
         public static AppException NetGsmSettingNotFound => new("NETGSM_001", "NetGSM ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -358,6 +370,17 @@ namespace Domain.Exceptions
         public static AppException MarketplaceQuestionProviderNotSupported(string provider) => new("MPQUESTION_003", $"'{provider}' için soru senkronu desteklenmiyor.", (int)HttpStatusCode.BadRequest);
         public static AppException MarketplaceQuestionExtensionNotEnabled(string provider) => new("MPQUESTION_004", $"'{provider}' extension'ı şirket için aktif değil veya tanımlı değil.", (int)HttpStatusCode.BadRequest);
         public static AppException MarketplaceQuestionInvalidRequest(string detail) => new("MPQUESTION_005", $"Pazaryeri soru isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException MarketplaceQuestionAccessDenied => new("MPQUESTION_006", "Bu soruya erişim yetkiniz bulunmamaktadır.", (int)HttpStatusCode.Forbidden);
+        public static AppException MarketplaceQuestionNotAnswerable(string detail) => new("MPQUESTION_007", $"Soru cevaplanamaz: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException MarketplaceQuestionAnswerFailed(string detail) => new("MPQUESTION_008", $"Cevap pazaryerine gönderilemedi: {detail}", (int)HttpStatusCode.BadGateway);
+        public static AppException MarketplaceQuestionAiDraftFailed(string detail) => new("MPQUESTION_009", $"AI cevap taslağı oluşturulamadı: {detail}", (int)HttpStatusCode.BadGateway);
+        public static AppException MarketplaceQuestionAiModelNotFound(string detail) => new("MPQUESTION_010", $"Soru-cevap için AI modeli bulunamadı: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException MarketplaceQuestionKnowledgeNotFound => new("MPQUESTION_011", "Bilgi kaynağı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException MarketplaceQuestionAlreadyAnswered => new("MPQUESTION_013", "Bu soru pazaryerinde daha önce cevaplanmış; cevabınız gönderilmedi. Soru pazaryerinden yeniden okundu.", (int)HttpStatusCode.Conflict);
+        public static AppException MarketplaceQuestionKnowledgeGenerateFailed(string detail) => new("MPQUESTION_012", $"Bilgi kaynağı önerileri oluşturulamadı: {detail}", (int)HttpStatusCode.BadGateway);
+        public static AppException MarketplaceQuestionCannedAnswerNotFound => new("MPQUESTION_014", "Hazır cevap bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException MarketplaceQuestionCannedAnswerShortCodeExists(string shortCode) => new("MPQUESTION_015", $"'/{shortCode}' kısayolu başka bir hazır cevapta kullanılıyor.", (int)HttpStatusCode.Conflict);
+        public static AppException MarketplaceQuestionCannedAnswerInvalid(string detail) => new("MPQUESTION_016", detail, (int)HttpStatusCode.BadRequest);
 
         // ── Ham GraphQL (İkas, Shopify) ──
         public static AppException ExtensionGraphQlQueryRequired => new("GRAPHQL_001", "GraphQL sorgusu (query) zorunludur.", (int)HttpStatusCode.BadRequest);
@@ -503,5 +526,9 @@ namespace Domain.Exceptions
         public static AppException DeployInProgress => new("DEPLOY_003", "Başka bir yayın sürüyor; bitince tekrar deneyin.", (int)HttpStatusCode.Conflict);
         public static AppException DeployClientFolderNotConfigured => new("DEPLOY_004", "Client klasörü ayarı boş: sunucudaki appsettings.json'a Deploy:ClientFolderPath yazılmalı.", (int)HttpStatusCode.BadRequest);
         public static AppException DeployClientFolderNotFound(string path) => new("DEPLOY_005", $"Client klasörü sunucuda bulunamadı: {path}", (int)HttpStatusCode.BadRequest);
+
+        // ── ExchangeRate (Döviz Kurları) ──
+        public static AppException ExchangeRateInvalidDateRange => new("EXCHANGE_RATE_001", "Başlangıç tarihi bitiş tarihinden sonra olamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException ExchangeRateDateRangeTooLong(int maxDays) => new("EXCHANGE_RATE_002", $"Tarih aralığı en fazla {maxDays} gün olabilir.", (int)HttpStatusCode.BadRequest);
     }
 }

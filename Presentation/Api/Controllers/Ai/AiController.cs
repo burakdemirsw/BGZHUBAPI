@@ -1,6 +1,8 @@
+using System.Security.Claims;
 using Ai.Application.DTOs.Ai;
 using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
+using Api.Common;
 using Api.Common.Models;
 using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -16,16 +18,24 @@ public class AiController : ControllerBase
     private readonly IAiService _aiService;
     private readonly IAiChatService _aiChatService;
     private readonly IAiRequestLogFineTuneService _aiRequestLogFineTuneService;
+    private readonly IConversationService _conversationService;
 
     public AiController(
         IAiService aiService,
         IAiChatService aiChatService,
-        IAiRequestLogFineTuneService aiRequestLogFineTuneService)
+        IAiRequestLogFineTuneService aiRequestLogFineTuneService,
+        IConversationService conversationService)
     {
         _aiService = aiService;
         _aiChatService = aiChatService;
         _aiRequestLogFineTuneService = aiRequestLogFineTuneService;
+        _conversationService = conversationService;
     }
+
+    private Guid CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id
+            : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     // ══════════════════════════════════════
     //  AI KNOWLEDGE TYPE
@@ -160,24 +170,30 @@ public class AiController : ControllerBase
         return CreatedAtAction("GetMessageById", new { id = data.Id }, response);
     }
 
+    /// <summary>
+    /// Konuşmaya AI yanıtı üretir. İstekteki CompanyId / UserId kullanılmaz: kullanıcı token'dan, şirket kullanıcının
+    /// şirketinden gelir ve konuşma bu şirkete ait olmalıdır (AI, log ve kota başka şirket adına çalışmaz).
+    /// </summary>
     [HttpPost("chat/completions")]
     public async Task<ActionResult<ApiResponse<AiChatResponse>>> ChatCompletionsAsync([FromBody] AiChatRequest request, CancellationToken cancellationToken)
     {
-        if (request.CompanyId == Guid.Empty)
-            return BadRequest(ApiResponse<AiChatResponse>.Fail("CompanyId zorunludur.", 400));
-
         if (request.ConversationId == Guid.Empty)
             return BadRequest(ApiResponse<AiChatResponse>.Fail("ConversationId zorunludur.", 400));
 
         if (string.IsNullOrWhiteSpace(request.Message))
             return BadRequest(ApiResponse<AiChatResponse>.Fail("Message zorunludur.", 400));
 
-        var response = await _aiChatService.SendMessageAsync(request, cancellationToken);
+        var userId = CurrentUserId;
+        var companyId = await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, request.ConversationId);
+        var response = await _aiChatService.SendMessageAsync(request with { CompanyId = companyId, UserId = userId }, cancellationToken);
         return Ok(ApiResponse<AiChatResponse>.Success(response));
     }
 
-
+    /// <summary>
+    /// Şirketin AI loglarından Qwen ince ayar veri seti hazırlar (yalnız Sistem Yöneticisi: loglarda müşteri verisi var).
+    /// </summary>
     [HttpPost("chat/fine-tune/qwen/prepare")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<AiRequestLogFineTunePrepareResponse>>> PrepareQwenFineTuneDatasetAsync([FromBody] AiRequestLogFineTunePrepareRequest request, CancellationToken cancellationToken)
     {
         if (request is null)

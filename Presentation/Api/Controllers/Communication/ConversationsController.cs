@@ -33,7 +33,8 @@ public class ConversationsController : ControllerBase
     public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> CreateConversationAsync([FromBody] CreateTestConversationRequest request, CancellationToken cancellationToken)
     {
         var userId = GetUserIdFromClaims();
-        var conversationId = await _conversationService.CreateConversationAsync(request.CompanyId, userId, request.FirstName, request.LastName);
+        var companyId = await _conversationService.GetUserCompanyIdAsync(userId);
+        var conversationId = await _conversationService.CreateConversationAsync(companyId, userId, request.FirstName, request.LastName);
         var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
         return Ok(ApiResponse<ConversationMessagesResponse>.Created(data));
     }
@@ -90,7 +91,8 @@ public class ConversationsController : ControllerBase
             return BadRequest(ApiResponse<ConversationReplyResponse>.Fail(validationError, 400));
 
         var userId = GetUserIdFromClaims();
-        var aiResponse = await _aiChatService.SendMessageAsync(BuildAiChatRequest(conversationId, request, userId), cancellationToken);
+        var companyId = await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, conversationId);
+        var aiResponse = await _aiChatService.SendMessageAsync(BuildAiChatRequest(conversationId, companyId, request, userId), cancellationToken);
 
         if (!aiResponse.Success)
         {
@@ -123,7 +125,8 @@ public class ConversationsController : ControllerBase
             return BadRequest(ApiResponse<AiChatEnqueueResponse>.Fail(validationError, 400));
 
         var userId = GetUserIdFromClaims();
-        var data = await _aiChatService.EnqueueMessageAsync(BuildAiChatRequest(conversationId, request, userId), cancellationToken);
+        var companyId = await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, conversationId);
+        var data = await _aiChatService.EnqueueMessageAsync(BuildAiChatRequest(conversationId, companyId, request, userId), cancellationToken);
 
         return Accepted(ApiResponse<AiChatEnqueueResponse>.Success(data));
     }
@@ -398,9 +401,6 @@ public class ConversationsController : ControllerBase
 
     private static string? ValidateReplyRequest(ConversationReplyRequest request)
     {
-        if (request.CompanyId == Guid.Empty)
-            return "CompanyId zorunludur.";
-
         if (string.IsNullOrWhiteSpace(request.Message))
             return "Message zorunludur.";
 
@@ -413,11 +413,12 @@ public class ConversationsController : ControllerBase
         return null;
     }
 
-    private static AiChatRequest BuildAiChatRequest(Guid conversationId, ConversationReplyRequest request, Guid userId)
+    // Şirket istekten alınmaz: token'daki kullanıcının şirketi ve konuşma bu şirkete ait (GetAccessibleConversationCompanyIdAsync)
+    private static AiChatRequest BuildAiChatRequest(Guid conversationId, Guid companyId, ConversationReplyRequest request, Guid userId)
     {
         return new AiChatRequest(
             ConversationId: conversationId,
-            CompanyId: request.CompanyId,
+            CompanyId: companyId,
             Message: request.Message,
             UserId: userId,
             AssistantId: request.AssistantId,
@@ -427,7 +428,6 @@ public class ConversationsController : ControllerBase
 }
 
 public record ConversationReplyRequest(
-    Guid CompanyId,
     string Message,
     Guid? AssistantId = null,
     string? File = null,

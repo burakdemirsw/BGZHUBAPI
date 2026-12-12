@@ -248,12 +248,18 @@ query {
         quantity
         price
         finalPrice
+        taxValue
         status
         variant {
           id
           name
           sku
           barcodeList
+          taxValue
+          variantValues {
+            variantTypeName
+            variantValueName
+          }
         }
       }
       invoices {

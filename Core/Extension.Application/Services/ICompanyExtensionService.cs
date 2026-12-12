@@ -23,8 +23,17 @@ namespace Extension.Application.Services
         Task UpdateCompanyExtensionAsync(Guid id, UpdateCompanyExtensionRequest request);
         Task DeleteCompanyExtensionAsync(Guid id);
 
+        /// <summary>Şirket extension kaydının şirketi (yetki kontrolü için); kayıt yoksa CompanyExtensionNotFound.</summary>
+        Task<Guid> GetCompanyIdOfCompanyExtensionAsync(Guid id);
+
+        /// <summary>Şirket extension ayarının şirketi (yetki kontrolü için); kayıt yoksa CompanyExtensionSettingNotFound.</summary>
+        Task<Guid> GetCompanyIdOfSettingAsync(Guid id);
+
+        /// <summary>Ekran için ayarlar: şifre tipindeki değerler <see cref="CompanyExtensionSettingValues.Masked"/> olarak döner.</summary>
         Task<List<CompanyExtensionSettingResponse>> GetSettingsAsync(Guid companyId, Guid extensionId);
         Task<CompanyExtensionSettingResponse> CreateSettingAsync(CreateCompanyExtensionSettingRequest request);
+
+        /// <summary>Değer <see cref="CompanyExtensionSettingValues.Masked"/> gelirse kayıtlı değer korunur.</summary>
         Task UpdateSettingAsync(Guid id, UpdateCompanyExtensionSettingRequest request);
         Task DeleteSettingAsync(Guid id);
 

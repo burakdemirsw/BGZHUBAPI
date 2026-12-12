@@ -1,0 +1,80 @@
+# Sıradaki API sürümünün notları. API yayınlanınca (client reposunda tools/publish/api.js) buradaki maddeler
+# v<sürüm>.txt dosyasına taşınır (sürüm Presentation/Api/version.json'dan), bu dosyada yalnız '#' ile başlayan satırlar
+# kalır; notlar veritabanına (dbo.ReleaseNotes, Api) yazılır ve Sürüm Notları sayfasının API sekmesinde görünür.
+# Müşterinin anlayacağı dille yazılır: ekran / özellik adı başlık, altında "- " ile ne değiştiği. Kod, tablo, dosya adı
+# yazılmaz. Bir maddenin devamı girintili satıra yazılır.
+
+Yan Menü
+- Yan menünün sırası, menü adları ve bölüm başlıkları menü düzenleme modundan tek seferde kaydediliyor; bunu yalnız
+  Sistem Yöneticisi yapabiliyor.
+
+Soru & Cevap Merkezi
+- Hazır cevaplar artık firmanıza özel kaydediliyor: firmadaki herkes aynı listeyi kullanıyor, ekleyip düzenleyebiliyor.
+  Her hazır cevabın cevap alanında "/" ile aranan bir kısayolu var (ör. /kargo).
+- Soru & Cevap için rapor hazırlanıyor: ortalama cevap süresi, 24 saatte cevaplanan sorular, cevapların
+  otomatik / AI destekli / elle / pazaryeri panelinden verilme oranı, soru konuları ve en çok soru alan ürünler.
+- Acil sorular ayrı listelenebiliyor: son tarihi 24 saat içinde dolan ya da 24 saatten uzun süredir cevap bekleyen
+  sorular, son tarihi en yakın olan başta.
+- Sorular ürüne ve müşteriye göre süzülebiliyor (ürünün tüm soruları, müşterinin önceki soruları).
+- Her cevabın nereden verildiği (uygulamadan elle, AI taslağıyla, otomatik ya da pazaryeri panelinden) ve AI taslağının
+  değiştirilip değiştirilmediği cevap gönderilirken kaydediliyor; sorular cevap kaynağına göre süzülebiliyor.
+- Her sorunun AI denemeleri saklanıyor: AI'ın hangi bilgileri gördüğü, cevabı, kısa gerekçesi ve otomatik cevaplamanın
+  cevabı gönderip göndermediği, göndermediyse nedeni.
+- Rapora cevap kaynağına göre günlük seyir ve cevap süresi, kullanıcı bazında cevaplar ve otomatik cevaplamanın
+  bekletme nedenleri eklendi.
+- Pazaryerinin reddettiği cevap artık uygulamadan gönderilen asıl cevabın üzerine işleniyor; aynı cevap iki kez
+  görünmüyor.
+
+Eklenti Ayarları
+- Pazaryeri ve entegrasyon bağlantı bilgileri (API anahtarları dahil) artık yalnız kendi firmanızın kullanıcılarına ve
+  Sistem Yöneticisi'ne açık; başka bir firmanın bilgileri görüntülenemiyor ve değiştirilemiyor.
+- Şifre ve API anahtarı gibi gizli alanlar ekranda gizli (yıldızlı) gösteriliyor. Alanı değiştirmeden kaydederseniz
+  kayıtlı değer korunuyor.
+
+AI Sohbet
+- Sohbetteki yapay zekâ istekleri her zaman giriş yapan kullanıcının firması adına yapılıyor ve kaydediliyor; başka
+  bir firmanın sohbetine ya da verilerine istek atılamıyor.
+- Eklenti kullanım raporu (eklentilerden kaç kez bilgi alındığı, başarı oranı, süre) yalnız kendi firmanızın
+  kayıtlarını gösteriyor; başka firmanın raporunu yalnız Sistem Yöneticisi görebiliyor.
+- Her eklenti için sohbette kullanılıp kullanılmayacağı ayrıca seçilebiliyor. Sohbetten çıkarılan eklentiden, etiketi
+  yazılsa bile yapay zekâ bilgi almıyor; eklenti sipariş, ürün gibi diğer ekranlarda açık kalıyor. Değişiklik sohbete en
+  geç bir dakika içinde yansıyor.
+
+AI İstek Logları
+- Yapay zekâ maliyeti dolarla birlikte Türk lirası olarak da kaydediliyor; her kayıtta para birimi (TRY) ve
+  kullanılan dolar kuru da saklanıyor. Merkez Bankası kuru saatte bir çekiliyor; kur gelmeden yapılan istekler ve eski
+  kayıtlar o günün kuruyla sonradan dolduruluyor.
+
+Döviz Kurları
+- Merkez Bankası'ndan dolar, euro ve sterlin kurları saatte bir çekilip saklanıyor ve Döviz Kurları ekranında
+  listeleniyor (yalnız Sistem Yöneticisi). Hangi dövizlerin çekileceği Arka Plan Servisleri'nde kur servisinin
+  ayarından değiştirilebiliyor; dolar her zaman çekiliyor.
+- Her isteğin hangi ekrandan yapıldığı (AI Sohbet, Soru & Cevap) kaydediliyor.
+- Kayıtlar ve raporlar yalnız kendi firmanıza ait; kayıt silmek yalnız Sistem Yöneticisi'ne açık.
+- Zaman aşımı ve bağlantı hatası gibi yanıt alınamayan istekler de hatalı olarak kaydediliyor.
+
+E-Ticaret SMS
+- Yeni modül: e-ticaret sitenizde (Ticimax) siparişin durumu değişince müşterinize SMS terminalinizden (Telsam ya da
+  NetGSM) kendiliğinden SMS gidiyor. Ticimax'in bütün sipariş durumları ayrı ayrı listeleniyor; hangi durumda SMS
+  gideceğini ve metnini firmanız seçiyor. Siparişler birkaç dakikada bir kontrol ediliyor.
+- Modül açıldığı andan sonraki siparişlere SMS gidiyor; önceki siparişlere toplu SMS gönderilmiyor. Aynı sipariş için
+  aynı durumun SMS'i bir kez gidiyor; gönderilemeyen SMS birkaç kez yeniden deneniyor. Onay Bekliyor, Onaylandı ve
+  Ödeme Bekliyor SMS'leri bir günden eski siparişlere gönderilmiyor.
+- Metninde takip numarası olan SMS, siparişe takip numarası girildiğinde gönderiliyor.
+- Siparişlerde görülen kargo firmaları kargo eşleme listesine kendiliğinden ekleniyor.
+- Kurulum sihirbazı için: seçilen e-ticaret sitesi ya da SMS terminali firmada ekli değilse eklenebiliyor; bütün
+  durumların metinleri tek seferde kaydediliyor.
+- Deneme SMS'i seçilen sipariş durumunun metniyle, örnek bilgilerle doldurularak gönderilebiliyor.
+- Rapor: seçilen dönemde (en fazla 366 gün) gönderilen, gönderilemeyen ve bekleyen SMS sayıları; Türkiye saatine göre
+  günlük seyir, sipariş durumuna, gönderilememe nedenine ve SMS terminaline göre dağılım. Yalnız kendi firmanızın
+  kayıtları.
+
+E-Ticaret AI Asistanı
+- Yeni modül: e-ticaret sitenize (Ticimax) tek satırlık kodla eklenen sohbet asistanı. Asistan ürünleri sitenizden
+  düzenli olarak tarar; fiyat ve stoku her seferinde siteden güncel okur, yapay zekânın söylediği fiyata güvenmez.
+- Müşteri sohbette ürünü sepete ekleyip ad, telefon, adres ve ödeme yöntemini girerek sipariş veriyor; sipariş sitenizde
+  üye ve adresiyle birlikte açılıyor. Sipariş yalnız müşteri özet kartındaki onay düğmesine basınca veriliyor; onay
+  anında fiyat ya da stok değiştiyse sipariş verilmeyip güncel özet gösteriliyor, aynı sepet iki kez siparişe dönmüyor.
+- Ödeme yalnız Havale / EFT ve Kapıda Ödeme (Nakit ya da Kredi Kartı) ile; sohbette kart bilgisi alınmıyor. İsterseniz
+  siparişten önce müşterinin telefonu SMS koduyla doğrulanıyor.
+- Asistan yalnız ayarlarda izin verdiğiniz alan adlarında çalışıyor; kod başka bir sitede kullanılırsa sohbet açılmıyor.

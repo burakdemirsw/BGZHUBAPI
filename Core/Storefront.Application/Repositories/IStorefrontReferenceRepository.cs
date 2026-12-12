@@ -1,0 +1,30 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.DTOs.Widget;
+
+namespace Storefront.Application.Repositories;
+
+/// <summary>
+/// Ana sistem tablolarından (Users, CompanyExtensions, ExtensionDefinitions) salt okunur bilgiler.
+/// Yazma ana sistemin işidir.
+/// </summary>
+public interface IStorefrontReferenceRepository
+{
+    /// <summary>Kullanıcının bağlı olduğu şirket; kullanıcı yoksa ya da şirketsizse null.</summary>
+    Task<Guid?> GetUserCompanyIdAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Şirketin, widget'ın bağlanabileceği e-ticaret eklentileri (desteklenen sağlayıcı kodlarıyla sınırlı).</summary>
+    Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(Guid companyId, IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default);
+
+    /// <summary>Eklentinin sağlayıcı kodu (örn. "ticimax"); eklenti yoksa null.</summary>
+    Task<string?> GetExtensionCodeAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün dizini senkronlanacak eklentiler: aktif widget'ı olan şirketlerin, açık ve desteklenen eklentileri.
+    /// companyId verilirse yalnız o şirket.
+    /// </summary>
+    Task<List<StorefrontCatalogTarget>> GetCatalogTargetsAsync(IReadOnlyCollection<string> providerCodes, Guid? companyId = null, CancellationToken cancellationToken = default);
+}

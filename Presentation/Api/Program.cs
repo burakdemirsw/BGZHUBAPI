@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Api.Common;
 using Api.Hubs;
 using Api.Middlewares;
 using Api.OpenApi;
@@ -17,6 +18,12 @@ using Scalar.AspNetCore;
 using Ai.Persistance;
 using Extension.Persistance;
 using Wms.Persistance;
+using Storefront.Persistance;
+using OrderSms.Persistance;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using Api.Common.Models;
+using Api.Controllers.Storefront;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +43,36 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowCredentials();
     });
+
+    // Site chatbotu: widget müşterilerin kendi alan adlarından çağrılır; her Origin'e izin verilir, çerez taşınmaz.
+    // Hangi sitenin gerçekten izinli olduğu servis katmanında widget'ın alan adı listesiyle kontrol edilir.
+    options.AddPolicy(StorefrontChatController.CorsPolicyName, policy =>
+    {
+        policy.SetIsOriginAllowed(_ => true)
+              .WithMethods("POST")
+              .WithHeaders("Content-Type");
+    });
+});
+
+// Müşteriye açık site chatbotu uçları: IP başına dakikada en fazla 60 istek.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            ApiResponse<object>.Fail("Çok fazla istek gönderildi; biraz sonra tekrar deneyin.", StatusCodes.Status429TooManyRequests),
+            cancellationToken);
+    };
+    options.AddPolicy(StorefrontChatController.RateLimitPolicyName, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ClientIp.Get(httpContext)?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
 });
 
 // SignalR
@@ -76,6 +113,12 @@ builder.Services.AddAiServices(builder.Configuration);
 
 // Extension: ayni DbContext, ayri Domain/Application/Persistance projeleri.
 builder.Services.AddExtensionServices();
+
+// Site chatbotu (Storefront): ayni veritabani, ayri DbContext ve ayri kayit merkezi.
+builder.Services.AddStorefrontServices(connectionString, builder.Configuration);
+
+// E-Ticaret SMS: e-ticaret sitesinden sipariş durumu okur, SMS terminaliyle bildirir; ayrı DbContext ve kayıt merkezi.
+builder.Services.AddOrderSmsServices(connectionString, builder.Configuration);
 
 
 
@@ -138,11 +181,23 @@ builder.Services
 
 var app = builder.Build();
 
+// Yayın koruma tabloları (DeployAllowedIps, DeployNotifyEmails, BlockedIps) yoksa kurulur; açılışı bekletmesin diye
+// arka planda, hata fırlatmaz
+_ = Task.Run(async () =>
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<IDeployAccessService>().EnsureTablesAsync();
+});
+
 // Configure the HTTP request pipeline.
+// Bağlantının asıl adresi X-Forwarded-For okunmadan saklanır: başlığa yalnız iç ağdaki proxy'den gelindiyse güvenilir (ClientIp)
+app.CaptureConnectionIp();
 // Proxy basliklari her seyden once okunur; sonraki middleware'ler dogru sema/host gorur.
 app.UseForwardedHeaders();
 
 app.UseExceptionHandling();
+// Engellenen IP'ler (yayın uçlarına izinsiz istek atanlar, dbo.BlockedIps) loglanmadan kesilir
+app.UseBlockedIpFilter();
 app.UseRequestAudit();
 app.UseRequestLogging();
 
@@ -162,10 +217,31 @@ app.MapScalarApiReference(options =>
 
 app.UseHttpsRedirection();
 
+var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+
+// Site chatbotu script'i (wwwroot/storefront/widget.js): müşterilerin sitelerine gömülür. Genel static files'tan önce
+// gelir ki başlıkları uygulansın: UTF-8 (Türkçe metin site kodlamasından bağımsız okunsun) ve güncellemeler en geç
+// bir saatte yayılsın diye kısa önbellek.
+var storefrontRoot = Path.Combine(webRoot, "storefront");
+if (Directory.Exists(storefrontRoot))
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(storefrontRoot),
+        RequestPath = "/storefront",
+        ServeUnknownFileTypes = false,
+        OnPrepareResponse = ctx =>
+        {
+            if (ctx.File.Name.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
+                ctx.Context.Response.ContentType = "text/javascript; charset=utf-8";
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=3600";
+        }
+    });
+}
+
 // Static files (uploads için)
 app.UseStaticFiles();
 
-var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
 var publicRoot = Path.Combine(webRoot, "public");
 
 if (!Directory.Exists(publicRoot))
@@ -212,6 +288,8 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseCors("AllowAll");
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

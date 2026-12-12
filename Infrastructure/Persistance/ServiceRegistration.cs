@@ -5,6 +5,7 @@ using Application.Services;
 using Application.Services.Settings;
 using Application.Services.BackgroundJobs;
 using Application.DTOs.Common;
+using Application.DTOs.ExchangeRate;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -106,7 +107,16 @@ namespace Persistance
             services.AddScoped<IBackgroundJobSettingDefinitionRepository, BackgroundJobSettingDefinitionRepository>();
             services.AddScoped<IBackgroundJobSettingRepository, BackgroundJobSettingRepository>();
             services.AddScoped<IBackgroundJobService, BackgroundJobService>();
+
+            // AI loglarının yeni kolonları ve kur tablosu: istek kabul edilmeden önce yoksa kurulur
+            services.AddHostedService<AiCostSchemaInstaller>();
             services.AddHostedService<ScheduledJobHostedService>();
+
+            // Döviz kurları (dbo.ExchangeRates): saatlik TCMB çekme işi (EXCHANGE_RATE_SYNC); AI maliyetinin TL karşılığı
+            services.AddOptions<ExchangeRateOptions>().BindConfiguration(ExchangeRateOptions.SectionName);
+            services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
+            services.AddScoped<IExchangeRateService, ExchangeRateService>();
+            services.AddScoped<IScheduledJob, ExchangeRateSyncJob>();
 
             var fileStorageProvider = configuration.GetValue<int>("FileStorage:Provider");
             if (fileStorageProvider == 3)
@@ -119,6 +129,23 @@ namespace Persistance
             // Terminalden client / API yayını (DeployController); ayar: appsettings "Deploy"
             services.AddScoped<IClientPublishService, ClientPublishService>();
             services.AddScoped<IApiPublishService, ApiPublishService>();
+            services.AddScoped<IDeployNotificationService, DeployNotificationService>();
+
+            // Yayının veritabanındaki ayarları: izinli IP'ler (dbo.DeployAllowedIps), bildirim alıcıları (dbo.DeployNotifyEmails)
+            services.AddScoped<IDeployAllowedIpRepository, DeployAllowedIpRepository>();
+            services.AddScoped<IDeployNotifyEmailRepository, DeployNotifyEmailRepository>();
+            services.AddScoped<IDeployAccessService, DeployAccessService>();
+
+            // Sürüm notları (dbo.ReleaseNotes): yayın aracı yazar, Sürüm Notları sayfası okur, Sistem Yöneticisi düzeltir
+            services.AddScoped<IReleaseNoteRepository, ReleaseNoteRepository>();
+            services.AddScoped<IReleaseNoteService, ReleaseNoteService>();
+
+            // Yayın uçlarına izinsiz istek atan IP'ler (dbo.BlockedIps); her istekte BlockedIpMiddleware bakar
+            services.AddScoped<IBlockedIpRepository, BlockedIpRepository>();
+            services.AddScoped<IBlockedIpService, BlockedIpService>();
+
+            // Şirket verisine erişim: kendi şirketi ya da Sistem Yöneticisi
+            services.AddScoped<ICompanyAccessService, CompanyAccessService>();
         }
     }
 }

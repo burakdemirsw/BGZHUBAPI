@@ -74,7 +74,11 @@ namespace Persistance.Concretes.Services
                 }
             }
 
-            return new ApiDiffResponse(changedFiles, ProcessStartedAt, GetMainAssemblyDate());
+            return new ApiDiffResponse(
+                changedFiles,
+                ProcessStartedAt,
+                GetMainAssemblyDate(),
+                Assembly.GetEntryAssembly()?.GetName().Version?.ToString());
         }
 
         /// <inheritdoc />

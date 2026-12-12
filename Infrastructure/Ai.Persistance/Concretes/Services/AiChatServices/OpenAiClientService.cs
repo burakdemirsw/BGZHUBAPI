@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
@@ -177,7 +178,8 @@ public class OpenAiClientService : IOpenAiClientService
                 Input = input,
                 Tools = tools,
                 Temperature = modelInfo?.Temperature,
-                TopP = modelInfo?.TopP
+                TopP = modelInfo?.TopP,
+                Reasoning = modelInfo?.ReasoningEffort is { } effort ? new OpenAiReasoning { Effort = effort } : null
             };
 
             var json = JsonSerializer.Serialize(requestBody, SnakeCaseWriteOptions);
@@ -185,7 +187,7 @@ public class OpenAiClientService : IOpenAiClientService
             _logger.LogInformation("OpenAI Responses API isteği gönderiliyor: Model={Model}, {InputCount} item, Tools={HasTools}",
                 selectedModel, input.Count, tools is { Count: > 0 });
 
-            var http = await _llmHttpTransport.SendAsync(HttpMethod.Post, apiUrl, json, settings.ApiKey, _processingOptions.LlmTimeoutSeconds, cancellationToken);
+            var http = await SendWithFailureLogAsync(attemptLogContext, apiUrl, json, settings.ApiKey, _processingOptions.LlmTimeoutSeconds, selectedModel, cancellationToken);
 
             if (!http.IsSuccess)
             {
@@ -204,7 +206,20 @@ public class OpenAiClientService : IOpenAiClientService
                 return Failure($"OpenAI API hatası: {http.StatusCode}");
             }
 
-            var openAiResponse = JsonSerializer.Deserialize<OpenAiResponseBody>(http.Body, SnakeCaseReadOptions);
+            // Yanıt geldiyse token harcanmıştır: çözümlenemese de loglanır
+            OpenAiResponseBody? openAiResponse;
+            try
+            {
+                openAiResponse = JsonSerializer.Deserialize<OpenAiResponseBody>(http.Body, SnakeCaseReadOptions);
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "OpenAI yanıtı çözümlenemedi. Model={Model}", selectedModel);
+                await LogRequestAsync(attemptLogContext, json, http.Body, (int)http.StatusCode,
+                    isSuccess: false, errorMessage: UnparsableResponseError,
+                    model: selectedModel, durationMs: http.DurationMs, apiUrl: apiUrl);
+                return Failure(UnparsableResponseError, selectedModel);
+            }
 
             // Tool call'ları output[type=function_call] itemlarından al
             List<OpenAiToolCall>? toolCalls = null;
@@ -300,8 +315,8 @@ public class OpenAiClientService : IOpenAiClientService
         _logger.LogInformation("Ollama chat isteği gönderiliyor. Model={Model}, MessageCount={MessageCount}, Tools={HasTools}",
             model, requestBody.Messages.Count, requestBody.Tools is { Count: > 0 });
 
-        var http = await _llmHttpTransport.SendAsync(HttpMethod.Post, endpoint, json, apiKey: null, timeoutSeconds, cancellationToken);
         var ollamaLogContext = logContext is null ? null : logContext with { Provider = AiProviderKind.Ollama };
+        var http = await SendWithFailureLogAsync(ollamaLogContext, endpoint, json, apiKey: null, timeoutSeconds, model, cancellationToken);
 
         if (!http.IsSuccess)
         {
@@ -312,7 +327,19 @@ public class OpenAiClientService : IOpenAiClientService
             return Failure($"Ollama API hatası: {http.StatusCode}", model);
         }
 
-        var ollamaResponse = JsonSerializer.Deserialize<OllamaChatResponse>(http.Body, CaseInsensitiveReadOptions);
+        OllamaChatResponse? ollamaResponse;
+        try
+        {
+            ollamaResponse = JsonSerializer.Deserialize<OllamaChatResponse>(http.Body, CaseInsensitiveReadOptions);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Ollama yanıtı çözümlenemedi. Model={Model}", model);
+            await LogRequestAsync(ollamaLogContext, json, http.Body, (int)http.StatusCode,
+                isSuccess: false, errorMessage: UnparsableResponseError,
+                model: model, durationMs: http.DurationMs, apiUrl: endpoint);
+            return Failure(UnparsableResponseError, model);
+        }
 
         List<OpenAiToolCall>? toolCalls = null;
         if (ollamaResponse?.Message?.ToolCalls is { Count: > 0 })
@@ -387,7 +414,20 @@ public class OpenAiClientService : IOpenAiClientService
                 Tools: nvidiaTools,
                 ToolChoice: nvidiaTools is null ? null : "auto");
 
-            var result = await _nvidiaService.SendChatCompletionAsync(request, providerId, cancellationToken);
+            NvidiaChatCompletionResult result;
+            var stopwatch = Stopwatch.StartNew();
+            try
+            {
+                result = await _nvidiaService.SendChatCompletionAsync(request, providerId, cancellationToken);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+            {
+                // İstek gövdesi ve adres NvidiaService içinde kurulur; yanıt gelmediği için yalnız hata yazılır
+                await LogRequestAsync(attemptLogContext, requestBody: null, responseBody: null, statusCode: null,
+                    isSuccess: false, errorMessage: DescribeTransportFailure(ex, cancellationToken),
+                    model: selectedModel, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: "nvidia");
+                throw;
+            }
 
             // StatusCode yoksa HTTP isteği hiç atılmadı (ör. sağlayıcı/anahtar eksik); diğer modelleri denemek anlamsız.
             if (result.StatusCode is null)
@@ -446,6 +486,48 @@ public class OpenAiClientService : IOpenAiClientService
 
     private static OpenAiCallResult Failure(string error, string? model = null)
         => new(false, null, error, model, null, null, null, null, null, null);
+
+    private const string UnparsableResponseError = "AI yanıtı çözümlenemedi.";
+
+    /// <summary>
+    /// LLM isteğini gönderir. Taşıma katmanı tekrar denemeler bitince bağlantı hatası / zaman aşımı / iptali fırlatır;
+    /// bu durumda da başarısız log satırı yazılır (yanıt yoktur) ve hata çağırana aynen fırlatılır.
+    /// </summary>
+    private async Task<LlmHttpResult> SendWithFailureLogAsync(
+        AiRequestLogContext? logContext,
+        string apiUrl,
+        string json,
+        string? apiKey,
+        int timeoutSeconds,
+        string model,
+        CancellationToken cancellationToken)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            return await _llmHttpTransport.SendAsync(HttpMethod.Post, apiUrl, json, apiKey, timeoutSeconds, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            await LogRequestAsync(logContext, json, responseBody: null, statusCode: null,
+                isSuccess: false, errorMessage: DescribeTransportFailure(ex, cancellationToken),
+                model: model, durationMs: stopwatch.ElapsedMilliseconds, apiUrl: apiUrl);
+            throw;
+        }
+    }
+
+    private static string DescribeTransportFailure(Exception ex, CancellationToken cancellationToken)
+    {
+        var message = ex switch
+        {
+            OperationCanceledException when cancellationToken.IsCancellationRequested => "AI isteği iptal edildi.",
+            OperationCanceledException => "AI isteği zaman aşımına uğradı.",
+            _ => $"AI sağlayıcısına bağlanılamadı: {ex.Message}"
+        };
+
+        // AiRequestLogs.ErrorMessage en fazla 500 karakter
+        return message.Length <= 500 ? message : message[..500];
+    }
 
     /// <summary>
     /// Asistan sağlayıcısındaki model kodlarını öncelik sırasıyla tekilleştirir; hiç model yoksa config modeli kullanılır.
@@ -666,7 +748,9 @@ public class OpenAiClientService : IOpenAiClientService
                 OutputTokens: outputTokens,
                 TotalTokens: totalTokens,
                 CostUsd: costUsd,
-                DurationMs: durationMs));
+                DurationMs: durationMs,
+                Source: logContext.Source,
+                SourceRecordId: logContext.SourceRecordId));
         }
         catch (Exception ex)
         {
@@ -943,6 +1027,13 @@ public class OpenAiClientService : IOpenAiClientService
         public List<OpenAiTool>? Tools { get; set; }
         public decimal? Temperature { get; set; }
         public decimal? TopP { get; set; }
+        public OpenAiReasoning? Reasoning { get; set; }
+    }
+
+    /// <summary>Responses API "reasoning" alanı; yalnız düşünme modellerinde (model ayarı reasoning_effort doluysa) gönderilir.</summary>
+    private sealed class OpenAiReasoning
+    {
+        public string? Effort { get; set; }
     }
 
     private class OpenAiResponseBody

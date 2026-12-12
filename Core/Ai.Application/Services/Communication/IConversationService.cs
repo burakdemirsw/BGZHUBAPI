@@ -17,6 +17,17 @@ namespace Ai.Application.Services
         Task<List<ConversationResponse>> GetByCompanyIdAsync(Guid companyId);
         Task<ConversationResponse> CreateAsync(CreateConversationRequest request);
         Task<Guid> CreateConversationAsync(Guid companyId, Guid userId, string firstName, string lastName);
+
+        /// <summary>
+        /// Token'daki kullanıcının şirketini döner; şirketi yoksa <c>AppErrors.CompanyAccessDenied</c> (403).
+        /// AI Sohbet'te şirket istekten alınmaz: AI ve log / kota bu şirket üzerinden çalışır.
+        /// </summary>
+        Task<Guid> GetUserCompanyIdAsync(Guid userId);
+
+        /// <summary>
+        /// Konuşma kullanıcının şirketine aitse şirketi döner; değilse <c>AppErrors.ConversationNotFound</c> (404).
+        /// </summary>
+        Task<Guid> GetAccessibleConversationCompanyIdAsync(Guid userId, Guid conversationId);
         Task UpdateAsync(Guid id, UpdateConversationRequest request);
         Task DeleteAsync(Guid id);
         Task ArchiveAsync(Guid id);

@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Application.DTOs.Company;
@@ -22,11 +23,9 @@ namespace Api.Controllers.Company
         }
 
         [HttpPost("paged")]
+        [SystemAdminRequired]
         public async Task<ActionResult<ApiResponse<PagedResult<CompanyResponse>>>> GetPaged([FromBody] PaginationRequest request, CancellationToken cancellationToken)
         {
-            if (request.CompanyId == Guid.Empty)
-                return BadRequest(ApiResponse<object>.Fail("CompanyId zorunludur.", 400));
-
             var data = await _service.GetPagedAsync(request);
             return Ok(ApiResponse<PagedResult<CompanyResponse>>.Success(data));
         }

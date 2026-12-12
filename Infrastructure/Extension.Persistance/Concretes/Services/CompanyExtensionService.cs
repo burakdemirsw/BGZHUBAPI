@@ -246,6 +246,7 @@ namespace Extension.Persistance.Concretes.Services
                 CompanyId = request.CompanyId,
                 ExtensionId = request.ExtensionId,
                 IsEnabled = request.IsEnabled,
+                IsChatEnabled = request.IsChatEnabled ?? true,
                 Priority = request.Priority,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -269,6 +270,8 @@ namespace Extension.Persistance.Concretes.Services
                 throw AppErrors.CompanyExtensionNotFound;
 
             entity.IsEnabled = request.IsEnabled;
+            if (request.IsChatEnabled.HasValue)
+                entity.IsChatEnabled = request.IsChatEnabled.Value;
             entity.Priority = request.Priority;
             entity.UpdatedDate = DateTime.Now;
 
@@ -286,6 +289,28 @@ namespace Extension.Persistance.Concretes.Services
             await _companyExtensionRepository.SaveChangesAsync();
         }
 
+        public async Task<Guid> GetCompanyIdOfCompanyExtensionAsync(Guid id)
+        {
+            var companyIds = await _companyExtensionRepository
+                .GetWhere(x => x.Id == id, tracking: false)
+                .Select(x => x.CompanyId)
+                .Take(1)
+                .ToListAsync();
+
+            return companyIds.Count > 0 ? companyIds[0] : throw AppErrors.CompanyExtensionNotFound;
+        }
+
+        public async Task<Guid> GetCompanyIdOfSettingAsync(Guid id)
+        {
+            var companyIds = await _companyExtensionSettingRepository
+                .GetWhere(x => x.Id == id, tracking: false)
+                .Select(x => x.CompanyId)
+                .Take(1)
+                .ToListAsync();
+
+            return companyIds.Count > 0 ? companyIds[0] : throw AppErrors.CompanyExtensionSettingNotFound;
+        }
+
         public async Task<List<CompanyExtensionSettingResponse>> GetSettingsAsync(Guid companyId, Guid extensionId)
         {
             var items = await _companyExtensionSettingRepository
@@ -293,7 +318,18 @@ namespace Extension.Persistance.Concretes.Services
                 .OrderBy(x => x.Key)
                 .ToListAsync();
 
-            return items.Select(MapToSettingResponse).ToList();
+            // API anahtarı / şifre ekrana (ve tarayıcı önbelleğine) düz metin gitmesin
+            var secretKeys = await _extensionSettingDefinitionRepository
+                .GetWhere(x => x.ExtensionId == extensionId && x.InputType.ToLower() == "password", tracking: false)
+                .Select(x => x.Key)
+                .ToListAsync();
+
+            return items
+                .Select(MapToSettingResponse)
+                .Select(s => secretKeys.Contains(s.Key) && !string.IsNullOrEmpty(s.Value)
+                    ? s with { Value = CompanyExtensionSettingValues.Masked }
+                    : s)
+                .ToList();
         }
 
         public async Task<CompanyExtensionSettingResponse> CreateSettingAsync(CreateCompanyExtensionSettingRequest request)
@@ -335,6 +371,10 @@ namespace Extension.Persistance.Concretes.Services
             var entity = await _companyExtensionSettingRepository.GetByIdAsync(id);
             if (entity is null)
                 throw AppErrors.CompanyExtensionSettingNotFound;
+
+            // Ekran maskeli değeri değiştirmeden geri gönderdi: kayıtlı anahtar korunur
+            if (request.Value == CompanyExtensionSettingValues.Masked)
+                return;
 
             entity.Value = request.Value;
             entity.UpdatedDate = DateTime.Now;
@@ -613,7 +653,8 @@ namespace Extension.Persistance.Concretes.Services
                 entity.IsEnabled,
                 entity.Priority,
                 entity.CreatedDate,
-                entity.UpdatedDate);
+                entity.UpdatedDate,
+                entity.IsChatEnabled);
         }
 
         private static CompanyExtensionSettingResponse MapToSettingResponse(CompanyExtensionSetting entity)

@@ -1,32 +1,48 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
+using Application.DTOs.ExchangeRate;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
 using Ai.Domain.Entities;
 using Domain.Exceptions;
+using IExchangeRateService = Application.Services.IExchangeRateService;
 
 namespace Ai.Persistance.Concretes.Services
 {
     /// <summary>
     /// AI istek logları servisi - OpenAI ve diğer AI servislerine yapılan HTTP isteklerini yönetir.
+    /// Maliyet USD olarak gelir; yerel para (LocalCurrencyCode = "TRY") karşılığı (LocalCost) log yazılırken en son TCMB
+    /// USD kuruyla hesaplanır.
     /// </summary>
     public class AiRequestLogService : IAiRequestLogService
     {
         private readonly IAiRequestLogRepository _repository;
+        private readonly IExchangeRateService _exchangeRateService;
+        private readonly ILogger<AiRequestLogService> _logger;
 
-        public AiRequestLogService(IAiRequestLogRepository repository)
+        public AiRequestLogService(
+            IAiRequestLogRepository repository,
+            IExchangeRateService exchangeRateService,
+            ILogger<AiRequestLogService> logger)
         {
             _repository = repository;
+            _exchangeRateService = exchangeRateService;
+            _logger = logger;
         }
 
-        public async Task<PagedResult<AiRequestLogSummaryResponse>> GetPagedAsync(PaginationRequest request)
+        public async Task<PagedResult<AiRequestLogSummaryResponse>> GetPagedAsync(PaginationRequest request, Guid? companyId = null)
         {
             var query = _repository.GetAll(tracking: false);
+
+            if (companyId.HasValue)
+                query = query.Where(x => x.CompanyId == companyId.Value);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
@@ -53,10 +69,11 @@ namespace Ai.Persistance.Concretes.Services
             return PagedResult<AiRequestLogSummaryResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
         }
 
-        public async Task<AiRequestLogResponse> GetByIdAsync(Guid id)
+        public async Task<AiRequestLogResponse> GetByIdAsync(Guid id, Guid? companyId = null)
         {
+            // Başka şirketin logu "bulunamadı" döner: kaydın varlığı da sızdırılmaz
             var entity = await _repository
-                .GetWhere(x => x.Id == id, tracking: false)
+                .GetWhere(x => x.Id == id && (!companyId.HasValue || x.CompanyId == companyId.Value), tracking: false)
                 .FirstOrDefaultAsync();
 
             if (entity is null)
@@ -77,10 +94,10 @@ namespace Ai.Persistance.Concretes.Services
             return items;
         }
 
-        public async Task<List<AiRequestLogSummaryResponse>> GetByConversationIdAsync(Guid conversationId)
+        public async Task<List<AiRequestLogSummaryResponse>> GetByConversationIdAsync(Guid conversationId, Guid? companyId = null)
         {
             var items = await _repository
-                .GetWhere(x => x.ConversationId == conversationId, tracking: false)
+                .GetWhere(x => x.ConversationId == conversationId && (!companyId.HasValue || x.CompanyId == companyId.Value), tracking: false)
                 .OrderByDescending(x => x.CreatedDate)
                 .Select(x => MapToSummaryResponse(x))
                 .ToListAsync();
@@ -102,6 +119,8 @@ namespace Ai.Persistance.Concretes.Services
 
         public async Task<AiRequestLogResponse> CreateAsync(CreateAiRequestLogRequest request)
         {
+            var exchangeRate = request.CostUsd.HasValue ? await TryGetLatestUsdRateAsync() : null;
+
             var entity = new AiRequestLog
             {
                 Id = Guid.NewGuid(),
@@ -109,6 +128,8 @@ namespace Ai.Persistance.Concretes.Services
                 UserId = request.UserId,
                 ConversationId = request.ConversationId,
                 AssistantId = request.AssistantId,
+                Source = request.Source,
+                SourceRecordId = request.SourceRecordId,
                 Endpoint = request.Endpoint,
                 Model = request.Model,
                 RequestBody = request.RequestBody,
@@ -120,6 +141,9 @@ namespace Ai.Persistance.Concretes.Services
                 OutputTokens = request.OutputTokens,
                 TotalTokens = request.TotalTokens,
                 CostUsd = request.CostUsd,
+                LocalCurrencyCode = exchangeRate.HasValue ? CurrencyCodes.LocalCurrencyCode : null,
+                ExchangeRate = exchangeRate,
+                LocalCost = ToLocal(request.CostUsd, exchangeRate),
                 DurationMs = request.DurationMs,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -129,6 +153,60 @@ namespace Ai.Persistance.Concretes.Services
             await _repository.SaveChangesAsync();
 
             return MapToResponse(entity);
+        }
+
+        /// <summary>
+        /// En son USD kuru, yerel para (LocalCurrencyCode) karşılığı (önbellekten). Kur okunamazsa log yine yazılır:
+        /// yerel para karşılığını EXCHANGE_RATE_SYNC işi sonradan doldurur.
+        /// </summary>
+        private async Task<decimal?> TryGetLatestUsdRateAsync()
+        {
+            try
+            {
+                var rate = await _exchangeRateService.GetLatestAsync(CurrencyCodes.Usd);
+                return rate?.ForexSelling;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AI logu için USD kuru okunamadı; yerel para maliyeti sonradan doldurulacak.");
+                return null;
+            }
+        }
+
+        private static decimal? ToLocal(decimal? costUsd, decimal? exchangeRate) =>
+            costUsd.HasValue && exchangeRate.HasValue ? Math.Round(costUsd.Value * exchangeRate.Value, 8) : null;
+
+        public async Task<int> FillMissingLocalCostsAsync(int maxRows, int maxFetches, CancellationToken cancellationToken = default)
+        {
+            var logs = await _repository
+                .GetWhere(x => x.CostUsd != null && x.LocalCost == null)
+                .OrderByDescending(x => x.CreatedDate)
+                .Take(Math.Max(1, maxRows))
+                .ToListAsync(cancellationToken);
+
+            if (logs.Count == 0)
+                return 0;
+
+            var dates = logs.Select(x => DateOnly.FromDateTime(x.CreatedDate)).Distinct().ToList();
+            var rates = await _exchangeRateService.GetSellingRatesForDatesAsync(
+                CurrencyCodes.Usd, dates, fetchMissing: true, maxFetches, cancellationToken);
+
+            var filled = 0;
+            foreach (var log in logs)
+            {
+                if (!rates.TryGetValue(DateOnly.FromDateTime(log.CreatedDate), out var rate))
+                    continue;
+
+                log.LocalCurrencyCode = CurrencyCodes.LocalCurrencyCode;
+                log.ExchangeRate = rate;
+                log.LocalCost = ToLocal(log.CostUsd, rate);
+                filled++;
+            }
+
+            if (filled > 0)
+                await _repository.SaveChangesAsync();
+
+            return filled;
         }
 
         public async Task DeleteAsync(Guid id)
@@ -161,7 +239,12 @@ namespace Ai.Persistance.Concretes.Services
                 entity.CostUsd,
                 entity.DurationMs,
                 entity.CreatedDate,
-                entity.UpdatedDate);
+                entity.UpdatedDate,
+                entity.Source,
+                entity.SourceRecordId,
+                entity.LocalCurrencyCode,
+                entity.ExchangeRate,
+                entity.LocalCost);
 
         private static AiRequestLogSummaryResponse MapToSummaryResponse(AiRequestLog entity) =>
             new(
@@ -177,7 +260,11 @@ namespace Ai.Persistance.Concretes.Services
                 entity.TotalTokens,
                 entity.CostUsd,
                 entity.DurationMs,
-                entity.CreatedDate);
+                entity.CreatedDate,
+                entity.Source,
+                entity.SourceRecordId,
+                entity.LocalCurrencyCode,
+                entity.LocalCost);
 
         // ══════════════════════════════════════════════════════════════════════════════
         // RAPOR METODLARI
@@ -207,7 +294,8 @@ namespace Ai.Persistance.Concretes.Services
                     g.Key,
                     g.Count(),
                     g.Sum(x => x.TotalTokens ?? 0),
-                    g.Sum(x => x.CostUsd ?? 0)))
+                    g.Sum(x => x.CostUsd ?? 0),
+                    g.Sum(x => x.LocalCost ?? 0)))
                 .OrderByDescending(x => x.RequestCount)
                 .ToList();
 
@@ -217,7 +305,8 @@ namespace Ai.Persistance.Concretes.Services
                     g.Key,
                     g.Count(),
                     g.Sum(x => x.TotalTokens ?? 0),
-                    g.Sum(x => x.CostUsd ?? 0)))
+                    g.Sum(x => x.CostUsd ?? 0),
+                    g.Sum(x => x.LocalCost ?? 0)))
                 .OrderBy(x => x.Date)
                 .ToList();
 
@@ -232,7 +321,9 @@ namespace Ai.Persistance.Concretes.Services
                 totalCostUsd,
                 averageDurationMs,
                 usageByModel,
-                usageByDay);
+                usageByDay,
+                CurrencyCodes.LocalCurrencyCode,
+                logs.Sum(x => x.LocalCost ?? 0));
         }
 
         public async Task<AiErrorReportResponse> GetErrorReportAsync(AiReportFilterRequest filter)
@@ -292,7 +383,8 @@ namespace Ai.Persistance.Concretes.Services
                         g.Count(),
                         modelTokens,
                         modelCost,
-                        modelTokens > 0 ? Math.Round(modelCost / modelTokens * 1000, 6) : 0);
+                        modelTokens > 0 ? Math.Round(modelCost / modelTokens * 1000, 6) : 0,
+                        g.Sum(x => x.LocalCost ?? 0));
                 })
                 .OrderByDescending(x => x.TotalCostUsd)
                 .ToList();
@@ -303,7 +395,8 @@ namespace Ai.Persistance.Concretes.Services
                     g.Key,
                     g.Count(),
                     g.Sum(x => x.TotalTokens ?? 0),
-                    g.Sum(x => x.CostUsd ?? 0)))
+                    g.Sum(x => x.CostUsd ?? 0),
+                    g.Sum(x => x.LocalCost ?? 0)))
                 .OrderBy(x => x.Date)
                 .ToList();
 
@@ -312,7 +405,9 @@ namespace Ai.Persistance.Concretes.Services
                 averageCostPerRequest,
                 averageCostPerThousandTokens,
                 costByModel,
-                costByDay);
+                costByDay,
+                CurrencyCodes.LocalCurrencyCode,
+                logs.Sum(x => x.LocalCost ?? 0));
         }
 
         private IQueryable<AiRequestLog> BuildFilteredQuery(AiReportFilterRequest filter)
@@ -330,6 +425,9 @@ namespace Ai.Persistance.Concretes.Services
 
             if (!string.IsNullOrWhiteSpace(filter.Model))
                 query = query.Where(x => x.Model == filter.Model);
+
+            if (!string.IsNullOrWhiteSpace(filter.Source))
+                query = query.Where(x => x.Source == filter.Source);
 
             return query;
         }

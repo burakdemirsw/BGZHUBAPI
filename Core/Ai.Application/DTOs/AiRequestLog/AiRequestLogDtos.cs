@@ -25,7 +25,12 @@ public record AiRequestLogResponse(
     decimal? CostUsd,
     long? DurationMs,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    string? Source,
+    Guid? SourceRecordId,
+    string? LocalCurrencyCode,
+    decimal? ExchangeRate,
+    decimal? LocalCost);
 
 /// <summary>
 /// AI istek logu oluşturma isteği.
@@ -46,7 +51,14 @@ public record CreateAiRequestLogRequest(
     int? OutputTokens,
     int? TotalTokens,
     decimal? CostUsd,
-    long? DurationMs);
+    long? DurationMs,
+    string? Source = null,
+    Guid? SourceRecordId = null);
+
+/// <summary>
+/// GET AiRequestLogs/access — oturumdaki kullanıcı bütün şirketlerin loglarını görüp log silebilir mi (Sistem Yöneticisi).
+/// </summary>
+public record AiRequestLogAccessResponse(bool CanManage);
 
 /// <summary>
 /// AI istek logu liste yanıtı (özet bilgiler).
@@ -64,7 +76,11 @@ public record AiRequestLogSummaryResponse(
     int? TotalTokens,
     decimal? CostUsd,
     long? DurationMs,
-    DateTime CreatedDate);
+    DateTime CreatedDate,
+    string? Source,
+    Guid? SourceRecordId,
+    string? LocalCurrencyCode,
+    decimal? LocalCost);
 
 // ══════════════════════════════════════════════════════════════════════════════
 // RAPOR DTO'LARI
@@ -84,7 +100,9 @@ public record AiUsageReportResponse(
     decimal TotalCostUsd,
     decimal AverageDurationMs,
     List<AiUsageByModelResponse> UsageByModel,
-    List<AiUsageByDayResponse> UsageByDay);
+    List<AiUsageByDayResponse> UsageByDay,
+    string LocalCurrencyCode,
+    decimal TotalLocalCost);
 
 /// <summary>
 /// Model bazlı kullanım detayı.
@@ -93,7 +111,8 @@ public record AiUsageByModelResponse(
     string Model,
     int RequestCount,
     long TotalTokens,
-    decimal TotalCostUsd);
+    decimal TotalCostUsd,
+    decimal TotalLocalCost);
 
 /// <summary>
 /// Günlük kullanım detayı.
@@ -102,7 +121,8 @@ public record AiUsageByDayResponse(
     DateOnly Date,
     int RequestCount,
     long TotalTokens,
-    decimal TotalCostUsd);
+    decimal TotalCostUsd,
+    decimal TotalLocalCost);
 
 /// <summary>
 /// AI hata raporu.
@@ -139,7 +159,9 @@ public record AiCostReportResponse(
     decimal AverageCostPerRequest,
     decimal AverageCostPerThousandTokens,
     List<AiCostByModelResponse> CostByModel,
-    List<AiCostByDayResponse> CostByDay);
+    List<AiCostByDayResponse> CostByDay,
+    string LocalCurrencyCode,
+    decimal TotalLocalCost);
 
 /// <summary>
 /// Model bazlı maliyet detayı.
@@ -149,7 +171,8 @@ public record AiCostByModelResponse(
     int RequestCount,
     long TotalTokens,
     decimal TotalCostUsd,
-    decimal CostPerThousandTokens);
+    decimal CostPerThousandTokens,
+    decimal TotalLocalCost);
 
 /// <summary>
 /// Günlük maliyet detayı.
@@ -158,13 +181,18 @@ public record AiCostByDayResponse(
     DateOnly Date,
     int RequestCount,
     long TotalTokens,
-    decimal TotalCostUsd);
+    decimal TotalCostUsd,
+    decimal TotalLocalCost);
+
+// Yerel para toplamları (TotalLocalCost) logda kayıtlı LocalCost'un toplamıdır, para birimi raporun LocalCurrencyCode'u
+// ("TRY"): kuru henüz doldurulmamış log (EXCHANGE_RATE_SYNC saatte bir doldurur) bu toplama girmez.
 
 /// <summary>
-/// Rapor filtre parametreleri.
+/// Rapor filtre parametreleri. Source: AiRequestSources değerlerinden biri (boşsa hepsi).
 /// </summary>
 public record AiReportFilterRequest(
     Guid? CompanyId,
     DateTime? StartDate,
     DateTime? EndDate,
-    string? Model);
+    string? Model,
+    string? Source = null);

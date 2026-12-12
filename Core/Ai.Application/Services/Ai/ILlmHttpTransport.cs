@@ -13,7 +13,8 @@ public interface ILlmHttpTransport
 {
     /// <summary>
     /// İsteği gönderir; json null ise gövdesiz (GET) istek atılır. apiKey verilirse Bearer olarak eklenir.
-    /// Hata durumunda exception fırlatmaz, durum kodu ve gövdeyi döner.
+    /// HTTP hata durumunda exception fırlatmaz, durum kodu ve gövdeyi döner. Bağlantı hatası (HttpRequestException) ve
+    /// zaman aşımı / iptal (OperationCanceledException) tekrar denemeler bitince fırlatılır.
     /// </summary>
     Task<LlmHttpResult> SendAsync(
         HttpMethod method,

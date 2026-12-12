@@ -1,0 +1,94 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using OrderSms.Domain.Entities.ReadOnly;
+
+namespace OrderSms.Persistance.Context;
+
+/// <summary>
+/// E-Ticaret SMS modülünün veri erişim bağlamı. Ana sistemle <b>aynı veritabanını</b> kullanır ancak yalnız dbo.OrderSms*
+/// tablolarını ve ana sistemin salt okunur Users / Companies / CompanyExtensions / ExtensionDefinitions tablolarını
+/// map'ler. AIMessageDbContext, WmsDbContext ve StorefrontDbContext'e dokunulmaz.
+/// </summary>
+public class OrderSmsDbContext : DbContext
+{
+    public OrderSmsDbContext(DbContextOptions<OrderSmsDbContext> options) : base(options)
+    {
+    }
+
+    /// <summary>Ana sistem kullanıcıları — yalnız okuma.</summary>
+    public DbSet<OrderSmsUserRef> Users => Set<OrderSmsUserRef>();
+
+    /// <summary>Şirketler — yalnız okuma.</summary>
+    public DbSet<OrderSmsCompanyRef> Companies => Set<OrderSmsCompanyRef>();
+
+    /// <summary>Şirketlerin eklentileri — yalnız okuma.</summary>
+    public DbSet<OrderSmsCompanyExtensionRef> CompanyExtensions => Set<OrderSmsCompanyExtensionRef>();
+
+    /// <summary>Eklenti tanımları — yalnız okuma.</summary>
+    public DbSet<OrderSmsExtensionRef> ExtensionDefinitions => Set<OrderSmsExtensionRef>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // E-Ticaret SMS tablolarının eşlemeleri Configurations klasöründedir.
+        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+        modelBuilder.Entity<OrderSmsUserRef>(entity =>
+        {
+            entity.ToTable("Users", "dbo");
+            entity.HasKey(e => e.Id);
+        });
+
+        modelBuilder.Entity<OrderSmsCompanyRef>(entity =>
+        {
+            entity.ToTable("Companies", "dbo");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<OrderSmsCompanyExtensionRef>(entity =>
+        {
+            entity.ToTable("CompanyExtensions", "dbo");
+            entity.HasKey(e => e.Id);
+        });
+
+        modelBuilder.Entity<OrderSmsExtensionRef>(entity =>
+        {
+            entity.ToTable("ExtensionDefinitions", "dbo");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).HasMaxLength(50);
+            entity.Property(e => e.Name).HasMaxLength(150);
+            entity.Property(e => e.CategoryCode).HasMaxLength(50);
+        });
+    }
+
+    /// <summary>Ana sistem tablolarının bu bağlamdan değiştirilmesini engeller.</summary>
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfReadOnlyEntityChanged();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        ThrowIfReadOnlyEntityChanged();
+        return base.SaveChanges();
+    }
+
+    private void ThrowIfReadOnlyEntityChanged()
+    {
+        var changed = ChangeTracker.Entries()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(e => e.Entity)
+            .FirstOrDefault(e => e is OrderSmsUserRef or OrderSmsCompanyRef or OrderSmsCompanyExtensionRef or OrderSmsExtensionRef);
+
+        if (changed is not null)
+            throw new InvalidOperationException(
+                $"{changed.GetType().Name} E-Ticaret SMS modülü tarafından değiştirilemez: ana sistemin tablosudur, yalnız okuma için map'lenmiştir.");
+    }
+}

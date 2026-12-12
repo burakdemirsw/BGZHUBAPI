@@ -523,16 +523,19 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
 
     /// <summary>
     /// Sağlayıcıdaki cevaplar kimliğiyle (yoksa metniyle) eşlenir. Sağlayıcıda görünmeyen cevap silinmez:
-    /// sistem üzerinden verilen cevaplar bu listede olmayabilir.
+    /// sistem üzerinden verilen cevaplar bu listede olmayabilir. Panelden gönderilip sağlayıcı kimliği alınamamış cevap,
+    /// sağlayıcıda aynı metinle görününce o kimliği alır; böylece ikinci kez eklenmez, cevaplayan kullanıcı ve cevabın kaynağı
+    /// korunur. Metin boşluk farkı yok sayılarak karşılaştırılır (pazaryeri satır sonu / boşluk değiştirebilir).
     /// </summary>
     private static void ApplyAnswers(MarketplaceQuestion question, List<MarketplaceQuestionAnswerImport> answers, DateTime now)
     {
         foreach (var source in answers)
         {
             var externalId = Truncate(source.ExternalAnswerId, 100);
-            var answer = externalId is not null
-                ? question.Answers.FirstOrDefault(a => a.ExternalAnswerId == externalId)
-                : question.Answers.FirstOrDefault(a => a.ExternalAnswerId == null && a.IsRejected == source.IsRejected && a.AnswerText == source.AnswerText);
+            var answer = (externalId is not null
+                    ? question.Answers.FirstOrDefault(a => a.ExternalAnswerId == externalId)
+                    : null)
+                ?? FindUnlinkedAnswer(question, source);
 
             if (answer is null)
             {
@@ -551,12 +554,27 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
                 continue;
             }
 
+            answer.ExternalAnswerId ??= externalId;
             answer.AnswerText = source.AnswerText;
             answer.AnswerDate = source.AnswerDate ?? answer.AnswerDate;
             answer.IsRejected = source.IsRejected;
             answer.RejectReason = Truncate(source.RejectReason, 1000);
             answer.UpdatedDate = now;
         }
+    }
+
+    /// <summary>
+    /// Sağlayıcı kimliği henüz alınmamış, metni aynı cevap. Önce ret durumu aynı olan alınır; yoksa bizim gönderdiğimiz
+    /// (reddedilmemiş) cevap sağlayıcıda reddedilmiş görünüyordur, o da eşlenir ki ret kopya cevaba değil asıl cevaba yazılsın.
+    /// </summary>
+    private static MarketplaceQuestionAnswer? FindUnlinkedAnswer(MarketplaceQuestion question, MarketplaceQuestionAnswerImport source)
+    {
+        var text = MarketplaceQuestionAnswerSources.NormalizeText(source.AnswerText);
+        var candidates = question.Answers
+            .Where(a => a.ExternalAnswerId == null && MarketplaceQuestionAnswerSources.NormalizeText(a.AnswerText) == text)
+            .ToList();
+        return candidates.FirstOrDefault(a => a.IsRejected == source.IsRejected)
+            ?? (source.IsRejected ? candidates.FirstOrDefault(a => !a.IsRejected) : null);
     }
 
     /// <summary>Ham durum eşleme tablosunda yoksa soru durumsuz yazılır; her eksik durum taramada bir kez loglanır.</summary>

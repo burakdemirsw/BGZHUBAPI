@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,7 +31,7 @@ namespace Wms.Persistance.Concretes.Services.Return
         }
 
         /// <inheritdoc />
-        public async Task<Dictionary<int, int>> GetClaimedQuantitiesAsync(
+        public async Task<Dictionary<string, int>> GetClaimedQuantitiesAsync(
             Guid companyId,
             Guid extensionId,
             string orderNumber,
@@ -41,8 +40,8 @@ namespace Wms.Persistance.Concretes.Services.Return
         {
             var claimed = lines
                 .Select(line => line.LineId)
-                .Distinct()
-                .ToDictionary(lineId => lineId, _ => 0);
+                .Distinct(StringComparer.Ordinal)
+                .ToDictionary(lineId => lineId, _ => 0, StringComparer.Ordinal);
 
             var normalizedOrderNumber = orderNumber?.Trim();
             if (claimed.Count == 0 || string.IsNullOrWhiteSpace(normalizedOrderNumber))
@@ -77,7 +76,7 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// ilk satıra yazılır, böylece aynı ürünün ikinci satırı boşuna kapanmaz.
         /// </summary>
         private static void Allocate(
-            Dictionary<int, int> claimed,
+            Dictionary<string, int> claimed,
             IReadOnlyCollection<OrderReturnLineReference> lines,
             List<ClaimedLine> claimLines)
         {
@@ -85,8 +84,8 @@ namespace Wms.Persistance.Concretes.Services.Return
 
             foreach (var claimLine in claimLines)
             {
-                if (int.TryParse(claimLine.OrderLineId?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var lineId)
-                    && claimed.ContainsKey(lineId))
+                var lineId = claimLine.OrderLineId?.Trim();
+                if (!string.IsNullOrEmpty(lineId) && claimed.ContainsKey(lineId))
                 {
                     claimed[lineId] += claimLine.Quantity;
                 }

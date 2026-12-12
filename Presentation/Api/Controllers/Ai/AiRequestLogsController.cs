@@ -1,5 +1,9 @@
+using System.Security.Claims;
 using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
+using Application.DTOs.RoleUser;
+using Application.Services;
+using Api.Common;
 using Api.Common.Models;
 using Ai.Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +13,8 @@ namespace Api.Controllers;
 
 /// <summary>
 /// AI istek logları ve raporlama endpoint'leri.
+/// Loglarda müşteri soruları ve ERP verisi bulunur: kullanıcı yalnız kendi şirketinin loglarını görür; başka şirkete
+/// bakmak ve log silmek (kullanım kotası loglardan sayılır) yalnız Sistem Yöneticisi'ne açıktır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
@@ -16,10 +22,40 @@ namespace Api.Controllers;
 public class AiRequestLogsController : ControllerBase
 {
     private readonly IAiRequestLogService _aiRequestLogService;
+    private readonly ICompanyAccessService _companyAccess;
+    private readonly IRoleUserService _roleUserService;
 
-    public AiRequestLogsController(IAiRequestLogService aiRequestLogService)
+    public AiRequestLogsController(
+        IAiRequestLogService aiRequestLogService,
+        ICompanyAccessService companyAccess,
+        IRoleUserService roleUserService)
     {
         _aiRequestLogService = aiRequestLogService;
+        _companyAccess = companyAccess;
+        _roleUserService = roleUserService;
+    }
+
+    private Guid CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id
+            : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
+
+    // Sistem Yöneticisi için istenen şirket (boşsa hepsi), diğerleri için kendi şirketi
+    private Task<Guid?> ResolveCompanyScopeAsync(Guid? requestedCompanyId, CancellationToken cancellationToken) =>
+        _companyAccess.ResolveCompanyScopeAsync(CurrentUserId, requestedCompanyId, cancellationToken);
+
+    private async Task<AiReportFilterRequest> ScopeFilterAsync(AiReportFilterRequest filter, CancellationToken cancellationToken) =>
+        filter with { CompanyId = await ResolveCompanyScopeAsync(filter.CompanyId, cancellationToken) };
+
+    /// <summary>
+    /// Oturumdaki kullanıcının logları yönetip yönetemeyeceğini (bütün şirketler, silme) döner; ekran Sil düğmesini buna
+    /// göre gösterir (API de bunu zorlar).
+    /// </summary>
+    [HttpGet("access")]
+    public async Task<ActionResult<ApiResponse<AiRequestLogAccessResponse>>> GetAccessAsync(CancellationToken cancellationToken)
+    {
+        var canManage = await _roleUserService.IsInRoleAsync(CurrentUserId, RoleNames.SystemAdmin, cancellationToken);
+        return Ok(ApiResponse<AiRequestLogAccessResponse>.Success(new AiRequestLogAccessResponse(canManage)));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
@@ -27,22 +63,24 @@ public class AiRequestLogsController : ControllerBase
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// AI istek loglarını sayfalanmış olarak getirir.
+    /// AI istek loglarını sayfalanmış olarak getirir (Sistem Yöneticisi dışındakilere yalnız kendi şirketininkiler).
     /// </summary>
     [HttpPost("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<AiRequestLogSummaryResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
-        var data = await _aiRequestLogService.GetPagedAsync(request);
+        var companyId = await ResolveCompanyScopeAsync(null, cancellationToken);
+        var data = await _aiRequestLogService.GetPagedAsync(request, companyId);
         return Ok(ApiResponse<PagedResult<AiRequestLogSummaryResponse>>.Success(data));
     }
 
     /// <summary>
-    /// Id'ye göre AI istek logu getirir (detaylı - request/response body dahil).
+    /// Id'ye göre AI istek logu getirir (detaylı - request/response body dahil). Başka şirketin logu bulunamadı döner.
     /// </summary>
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<AiRequestLogResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var data = await _aiRequestLogService.GetByIdAsync(id);
+        var companyId = await ResolveCompanyScopeAsync(null, cancellationToken);
+        var data = await _aiRequestLogService.GetByIdAsync(id, companyId);
         return Ok(ApiResponse<AiRequestLogResponse>.Success(data));
     }
 
@@ -52,17 +90,19 @@ public class AiRequestLogsController : ControllerBase
     [HttpGet("by-company/{companyId:guid}")]
     public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetByCompanyIdAsync(Guid companyId, [FromQuery] int limit = 100, CancellationToken cancellationToken = default)
     {
+        await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
         var data = await _aiRequestLogService.GetByCompanyIdAsync(companyId, limit);
         return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
     }
 
     /// <summary>
-    /// Conversation'a ait AI istek loglarını getirir.
+    /// Conversation'a ait AI istek loglarını getirir (başka şirketin konuşmasıysa boş liste).
     /// </summary>
     [HttpGet("by-conversation/{conversationId:guid}")]
     public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetByConversationIdAsync(Guid conversationId, CancellationToken cancellationToken)
     {
-        var data = await _aiRequestLogService.GetByConversationIdAsync(conversationId);
+        var companyId = await ResolveCompanyScopeAsync(null, cancellationToken);
+        var data = await _aiRequestLogService.GetByConversationIdAsync(conversationId, companyId);
         return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
     }
 
@@ -72,14 +112,16 @@ public class AiRequestLogsController : ControllerBase
     [HttpGet("failed/{companyId:guid}")]
     public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetFailedLogsAsync(Guid companyId, [FromQuery] int limit = 100, CancellationToken cancellationToken = default)
     {
+        await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
         var data = await _aiRequestLogService.GetFailedLogsAsync(companyId, limit);
         return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
     }
 
     /// <summary>
-    /// AI istek logunu siler.
+    /// AI istek logunu siler (yalnız Sistem Yöneticisi: kullanım kotası bu loglardan sayılır).
     /// </summary>
     [HttpPost("delete/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await _aiRequestLogService.DeleteAsync(id);
@@ -95,15 +137,16 @@ public class AiRequestLogsController : ControllerBase
     /// </summary>
     /// <remarks>
     /// Filtreler:
-    /// - companyId: Firma bazlı filtreleme
+    /// - companyId: Firma bazlı filtreleme (yalnız Sistem Yöneticisi; diğerleri her zaman kendi şirketini görür)
     /// - startDate: Başlangıç tarihi (örn: 2024-01-01)
     /// - endDate: Bitiş tarihi (örn: 2024-12-31)
     /// - model: Model bazlı filtreleme (örn: gpt-4o)
+    /// - source: Kaynak (ai-chat, mq-draft, mq-auto-answer, mq-test, mq-knowledge)
     /// </remarks>
     [HttpGet("reports/usage")]
     public async Task<ActionResult<ApiResponse<AiUsageReportResponse>>> GetUsageReportAsync([FromQuery] AiReportFilterRequest filter, CancellationToken cancellationToken)
     {
-        var data = await _aiRequestLogService.GetUsageReportAsync(filter);
+        var data = await _aiRequestLogService.GetUsageReportAsync(await ScopeFilterAsync(filter, cancellationToken));
         return Ok(ApiResponse<AiUsageReportResponse>.Success(data));
     }
 
@@ -112,15 +155,16 @@ public class AiRequestLogsController : ControllerBase
     /// </summary>
     /// <remarks>
     /// Filtreler:
-    /// - companyId: Firma bazlı filtreleme
+    /// - companyId: Firma bazlı filtreleme (yalnız Sistem Yöneticisi; diğerleri her zaman kendi şirketini görür)
     /// - startDate: Başlangıç tarihi
     /// - endDate: Bitiş tarihi
     /// - model: Model bazlı filtreleme
+    /// - source: Kaynak (ai-chat, mq-draft, mq-auto-answer, mq-test, mq-knowledge)
     /// </remarks>
     [HttpGet("reports/errors")]
     public async Task<ActionResult<ApiResponse<AiErrorReportResponse>>> GetErrorReportAsync([FromQuery] AiReportFilterRequest filter, CancellationToken cancellationToken)
     {
-        var data = await _aiRequestLogService.GetErrorReportAsync(filter);
+        var data = await _aiRequestLogService.GetErrorReportAsync(await ScopeFilterAsync(filter, cancellationToken));
         return Ok(ApiResponse<AiErrorReportResponse>.Success(data));
     }
 
@@ -129,15 +173,16 @@ public class AiRequestLogsController : ControllerBase
     /// </summary>
     /// <remarks>
     /// Filtreler:
-    /// - companyId: Firma bazlı filtreleme
+    /// - companyId: Firma bazlı filtreleme (yalnız Sistem Yöneticisi; diğerleri her zaman kendi şirketini görür)
     /// - startDate: Başlangıç tarihi
     /// - endDate: Bitiş tarihi
     /// - model: Model bazlı filtreleme
+    /// - source: Kaynak (ai-chat, mq-draft, mq-auto-answer, mq-test, mq-knowledge)
     /// </remarks>
     [HttpGet("reports/costs")]
     public async Task<ActionResult<ApiResponse<AiCostReportResponse>>> GetCostReportAsync([FromQuery] AiReportFilterRequest filter, CancellationToken cancellationToken)
     {
-        var data = await _aiRequestLogService.GetCostReportAsync(filter);
+        var data = await _aiRequestLogService.GetCostReportAsync(await ScopeFilterAsync(filter, cancellationToken));
         return Ok(ApiResponse<AiCostReportResponse>.Success(data));
     }
 }

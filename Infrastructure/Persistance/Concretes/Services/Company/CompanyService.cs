@@ -23,8 +23,8 @@ namespace Persistance.Concretes.Services
 
         public async Task<PagedResult<CompanyResponse>> GetPagedAsync(PaginationRequest request)
         {
-            var query = _repository.GetWhere(c => c.Id == request.CompanyId, tracking: false)
-                .AsQueryable();
+            // Şirketler listesi yalnız Sistem Yöneticisi'ne açıktır (controller'da [SystemAdminRequired]); bütün şirketler döner.
+            var query = _repository.GetAll(tracking: false);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {

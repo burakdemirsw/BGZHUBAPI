@@ -16,6 +16,12 @@ public sealed class DeploySettings
     public const int MinimumKeyLength = 32;
 
     /// <summary>
+    /// İzinli IP tablosunda (dbo.DeployAllowedIps) aktif kayıt yoksa ya da tablo okunamazsa yayın uçlarına izin verilen
+    /// IP. Tablo kurulurken de bu IP eklenir.
+    /// </summary>
+    public const string DefaultAllowedIps = "46.1.55.247";
+
+    /// <summary>
     /// Yayın isteğinin X-Deploy-Key başlığıyla gönderdiği anahtar. Boşsa yayın uçları bu sunucuda kapalıdır.
     /// </summary>
     public string? Key { get; set; }

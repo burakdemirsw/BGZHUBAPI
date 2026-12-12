@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+using Storefront.Domain.Constants;
+
+namespace Storefront.Application.DTOs.Chat;
+
+/// <summary>
+/// Asistan mesajında gösterilen düğmeli kart. JSON'da "type" alanı kartın türünü verir (product, cart_added, cart,
+/// customer_form, phone_verification, address_form, payment_options, order_summary, order_result); widget kartı bu
+/// değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
+/// Fiyatlar KDV dahildir ve dış sistemden canlı okunmuştur; AI fiyat üretmez.
+/// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(StorefrontProductCard), StorefrontCodes.CardTypes.Product)]
+[JsonDerivedType(typeof(StorefrontCartAddedCard), StorefrontCodes.CardTypes.CartAdded)]
+[JsonDerivedType(typeof(StorefrontCartCard), StorefrontCodes.CardTypes.Cart)]
+[JsonDerivedType(typeof(StorefrontCustomerFormCard), StorefrontCodes.CardTypes.CustomerForm)]
+[JsonDerivedType(typeof(StorefrontPhoneVerificationCard), StorefrontCodes.CardTypes.PhoneVerification)]
+[JsonDerivedType(typeof(StorefrontAddressFormCard), StorefrontCodes.CardTypes.AddressForm)]
+[JsonDerivedType(typeof(StorefrontPaymentOptionsCard), StorefrontCodes.CardTypes.PaymentOptions)]
+[JsonDerivedType(typeof(StorefrontOrderSummaryCard), StorefrontCodes.CardTypes.OrderSummary)]
+[JsonDerivedType(typeof(StorefrontOrderResultCard), StorefrontCodes.CardTypes.OrderResult)]
+public abstract record StorefrontChatCard;
+
+/// <summary>
+/// Ürün kartı: "Sepete ekle" (action: add_to_cart, productId + variantId) ve "Ürünü İncele" (productUrl).
+/// Birden çok varyant varsa widget seçim kutusu gösterir; stokta olmayan varyant seçilemez.
+/// </summary>
+public sealed record StorefrontProductCard(
+    string ProductId,
+    string Name,
+    string? Brand,
+    string? ImageUrl,
+    string? ProductUrl,
+    decimal Price,
+    decimal? ListPrice,
+    string CurrencyCode,
+    bool IsInStock,
+    IReadOnlyList<StorefrontProductCardVariant> Variants) : StorefrontChatCard;
+
+/// <summary>Ürün kartındaki seçilebilir varyant (örn. "Siyah / M").</summary>
+public sealed record StorefrontProductCardVariant(
+    string VariantId,
+    string Label,
+    decimal Price,
+    decimal? ListPrice,
+    bool IsInStock);
+
+/// <summary>"Sepetinize eklendi" kartı: "Sepete git" (action: view_cart) ve "Alışverişe devam" (widget'ta kapanır).</summary>
+public sealed record StorefrontCartAddedCard(
+    Guid LineId,
+    string ProductName,
+    string? VariantLabel,
+    string? ImageUrl,
+    int Quantity,
+    decimal UnitPrice,
+    string CurrencyCode,
+    int CartItemCount,
+    decimal CartTotal) : StorefrontChatCard;
+
+/// <summary>
+/// Sepet kartı: satırda adet artır / azalt (update_cart_quantity), çıkar (remove_from_cart) ve sepet boş değilse
+/// "Siparişi tamamla" (start_checkout).
+/// </summary>
+public sealed record StorefrontCartCard(
+    IReadOnlyList<StorefrontCartCardLine> Lines,
+    int ItemCount,
+    decimal Total,
+    string CurrencyCode) : StorefrontChatCard;
+
+/// <summary>Sepet kartının satırı.</summary>
+public sealed record StorefrontCartCardLine(
+    Guid LineId,
+    string ProductId,
+    string ProductName,
+    string? VariantLabel,
+    string? ImageUrl,
+    string? ProductUrl,
+    int Quantity,
+    decimal UnitPrice,
+    decimal LineTotal);
+
+/// <summary>Asistanın bir cevabı: metin ve gösterilecek kartlar.</summary>
+public sealed record StorefrontAssistantReply(string Text, IReadOnlyList<StorefrontChatCard> Cards);
+
+/// <summary>Kart düğmesi işleminin sonucu: asistan mesajının metni ve kartı.</summary>
+public sealed record StorefrontActionResult(string Text, StorefrontChatCard Card);
+
+/// <summary>
+/// Müşteri bilgisi formu (action: save_customer, customer alanıyla). Alanlar yalnız bu oturumda girilen bilgilerle
+/// doldurulur; aynı telefonla daha önce açılmış kaydın bilgisi gösterilmez.
+/// </summary>
+public sealed record StorefrontCustomerFormCard(
+    string? FirstName,
+    string? LastName,
+    string? Phone,
+    string? Email) : StorefrontChatCard;
+
+/// <summary>
+/// Telefon doğrulama kartı (widget ayarı açıksa): verify_phone (code), resend_code, edit_customer.
+/// MaskedPhone: "0532 *** ** 67".
+/// </summary>
+public sealed record StorefrontPhoneVerificationCard(
+    string MaskedPhone,
+    int ExpireSeconds,
+    bool CanResend) : StorefrontChatCard;
+
+/// <summary>Teslimat adresi formu (action: save_address, address alanıyla). Fatura adresi teslimatla aynı kabul edilir.</summary>
+public sealed record StorefrontAddressFormCard(
+    string? RecipientFirstName,
+    string? RecipientLastName,
+    string? Phone,
+    string? City,
+    string? District,
+    string? Address,
+    string? ZipCode) : StorefrontChatCard;
+
+/// <summary>Ödeme yöntemi seçimi (action: select_payment, paymentMethodCode).</summary>
+public sealed record StorefrontPaymentOptionsCard(
+    IReadOnlyList<StorefrontPaymentOption> Options,
+    string? SelectedCode) : StorefrontChatCard;
+
+/// <summary>Seçilebilir ödeme yöntemi; Description havale için banka bilgisidir.</summary>
+public sealed record StorefrontPaymentOption(string Code, string Name, string? Description);
+
+/// <summary>
+/// Sipariş özeti: "Siparişi onayla" (action: confirm_order, confirmationKey + isteğe bağlı note) ve düzenleme
+/// düğmeleri (edit_customer, edit_address, edit_payment). ConfirmationKey özetin içeriğinden üretilir; özet onaydan
+/// önce değişirse (fiyat, stok, adres) sipariş verilmez, güncel özet döner.
+/// </summary>
+public sealed record StorefrontOrderSummaryCard(
+    IReadOnlyList<StorefrontCartCardLine> Lines,
+    int ItemCount,
+    decimal ProductTotal,
+    decimal GrandTotal,
+    string CurrencyCode,
+    string CustomerName,
+    string Phone,
+    string? Email,
+    string ShippingAddress,
+    string PaymentMethodCode,
+    string PaymentMethodName,
+    string? Notice,
+    string ConfirmationKey) : StorefrontChatCard;
+
+/// <summary>
+/// Sipariş sonucu. Status: sent (sipariş iletildi, OrderNumber dolu), pending (sonuç kesin değil; mağaza kontrol eder),
+/// failed (oluşturulamadı; tekrar onaylanabilir). BankTransferInfo havale seçildiyse doludur.
+/// </summary>
+public sealed record StorefrontOrderResultCard(
+    string Status,
+    string? OrderNumber,
+    decimal GrandTotal,
+    string CurrencyCode,
+    string PaymentMethodName,
+    string? BankTransferInfo,
+    string Message) : StorefrontChatCard;

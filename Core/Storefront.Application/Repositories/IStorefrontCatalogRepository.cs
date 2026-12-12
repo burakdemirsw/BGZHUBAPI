@@ -1,0 +1,26 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Storefront.Domain.Entities;
+
+namespace Storefront.Application.Repositories;
+
+/// <summary>
+/// Ürün dizininin toplu yazımı. Senkron binlerce satır yazdığı için generic repository yerine sayfa sayfa yazar
+/// ve izlenen kayıtları her sayfadan sonra bırakır.
+/// </summary>
+public interface IStorefrontCatalogRepository
+{
+    /// <summary>
+    /// Satırları (CompanyExtensionId, ExternalProductId) ile ekler ya da günceller ve kaydeder. Verilen satırlar
+    /// yalnız değer taşır; varsa var olan kayıt güncellenir.
+    /// </summary>
+    Task UpsertAsync(Guid companyExtensionId, IReadOnlyList<StorefrontCatalogProduct> rows, CancellationToken cancellationToken = default);
+
+    /// <summary>Verilen tarihten beri senkronda görülmeyen aktif ürünleri pasife alır; etkilenen satır sayısını döner.</summary>
+    Task<int> DeactivateNotSyncedSinceAsync(Guid companyExtensionId, DateTime since, CancellationToken cancellationToken = default);
+
+    /// <summary>Eklentinin aktif ürün sayısı.</summary>
+    Task<int> CountActiveAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
+}

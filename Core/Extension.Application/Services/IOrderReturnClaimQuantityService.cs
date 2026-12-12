@@ -21,7 +21,7 @@ namespace Extension.Application.Services
         /// <see cref="OrderReturnLineReference.LineId"/>; talebi olmayan satır 0). Talep satırı sipariş
         /// satırına <c>ExternalClaimLineId</c> ile, kimlik yoksa barkodla eşlenir.
         /// </summary>
-        Task<Dictionary<int, int>> GetClaimedQuantitiesAsync(
+        Task<Dictionary<string, int>> GetClaimedQuantitiesAsync(
             Guid companyId,
             Guid extensionId,
             string orderNumber,

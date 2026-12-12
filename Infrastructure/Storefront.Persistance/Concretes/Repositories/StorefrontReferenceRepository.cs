@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.DTOs.Widget;
+using Storefront.Application.Repositories;
+using Storefront.Domain.Entities;
+using Storefront.Persistance.Context;
+
+namespace Storefront.Persistance.Concretes.Repositories;
+
+/// <inheritdoc />
+public class StorefrontReferenceRepository(StorefrontDbContext context) : IStorefrontReferenceRepository
+{
+    /// <inheritdoc />
+    public Task<Guid?> GetUserCompanyIdAsync(Guid userId, CancellationToken cancellationToken = default)
+        => context.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => u.CompanyId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(
+        Guid companyId, IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default)
+        => (from ce in context.CompanyExtensions.AsNoTracking()
+            join d in context.ExtensionDefinitions.AsNoTracking() on ce.ExtensionId equals d.Id
+            where ce.CompanyId == companyId && d.IsActive && providerCodes.Contains(d.Code)
+            orderby d.Name
+            select new StorefrontSourceOptionResponse(ce.Id, d.Code, d.Name, ce.IsEnabled))
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public Task<string?> GetExtensionCodeAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+        => (from ce in context.CompanyExtensions.AsNoTracking()
+            join d in context.ExtensionDefinitions.AsNoTracking() on ce.ExtensionId equals d.Id
+            where ce.Id == companyExtensionId
+            select d.Code)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<List<StorefrontCatalogTarget>> GetCatalogTargetsAsync(
+        IReadOnlyCollection<string> providerCodes, Guid? companyId = null, CancellationToken cancellationToken = default)
+    {
+        var rows = await (from w in context.Set<StorefrontWidget>().AsNoTracking()
+                          join ce in context.CompanyExtensions.AsNoTracking() on w.CompanyExtensionId equals ce.Id
+                          join d in context.ExtensionDefinitions.AsNoTracking() on ce.ExtensionId equals d.Id
+                          where w.IsActive && ce.IsEnabled && d.IsActive && providerCodes.Contains(d.Code)
+                                && (companyId == null || w.CompanyId == companyId)
+                          select new { w.CompanyId, CompanyExtensionId = ce.Id, d.Code })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(r => new StorefrontCatalogTarget(r.CompanyId, r.CompanyExtensionId, r.Code)).ToList();
+    }
+}

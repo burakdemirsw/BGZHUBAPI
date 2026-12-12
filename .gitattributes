@@ -61,3 +61,6 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# Git hook'lari sh ile calisir; Windows'ta CRLF ile acilirsa bozulur
+tools/git-hooks/commit-msg text eol=lf

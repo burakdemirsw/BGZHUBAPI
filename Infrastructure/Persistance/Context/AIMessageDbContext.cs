@@ -33,6 +33,11 @@ namespace Persistance.Context
         public DbSet<RoleMenu> RoleMenus { get; set; }
         public DbSet<MailSetting> MailSettings { get; set; }
         public DbSet<NetGsmSetting> NetGsmSettings { get; set; }
+        public DbSet<BlockedIp> BlockedIps { get; set; }
+        public DbSet<DeployAllowedIp> DeployAllowedIps { get; set; }
+        public DbSet<DeployNotifyEmail> DeployNotifyEmails { get; set; }
+        public DbSet<ReleaseNote> ReleaseNotes { get; set; }
+        public DbSet<ExchangeRate> ExchangeRates { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<MessageReactionReason> MessageReactionReasons { get; set; }
         public DbSet<AiAssistant> AiAssistants { get; set; }
@@ -130,6 +135,14 @@ namespace Persistance.Context
         public DbSet<MarketplaceQuestion> MarketplaceQuestions { get; set; }
         public DbSet<MarketplaceQuestionAnswer> MarketplaceQuestionAnswers { get; set; }
         public DbSet<MarketplaceQuestionSyncState> MarketplaceQuestionSyncStates { get; set; }
+        public DbSet<MarketplaceQuestionAiSetting> MarketplaceQuestionAiSettings { get; set; }
+        public DbSet<MarketplaceQuestionAiChannelSetting> MarketplaceQuestionAiChannelSettings { get; set; }
+        public DbSet<MarketplaceQuestionAiDraft> MarketplaceQuestionAiDrafts { get; set; }
+        public DbSet<MarketplaceQuestionAiAttempt> MarketplaceQuestionAiAttempts { get; set; }
+        public DbSet<MarketplaceQuestionKnowledgeSource> MarketplaceQuestionKnowledgeSources { get; set; }
+        public DbSet<MarketplaceQuestionCannedAnswer> MarketplaceQuestionCannedAnswers { get; set; }
+        public DbSet<MarketplaceQuestionKnowledgeType> MarketplaceQuestionKnowledgeTypes { get; set; }
+        public DbSet<MarketplaceQuestionAiModelMapping> MarketplaceQuestionAiModelMappings { get; set; }
 
         // Feed Sync Jobs
 
@@ -201,6 +214,52 @@ namespace Persistance.Context
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
             modelBuilder.Entity<MailSetting>().ToTable("MailSettings");
             modelBuilder.Entity<NetGsmSetting>().ToTable("NetGsmSettings");
+            // Yayın koruma tabloları: Migrations/2026-12-11/AddDeploySecurity.sql (API açılırken yoksa kurulur)
+            modelBuilder.Entity<BlockedIp>(entity =>
+            {
+                entity.ToTable("BlockedIps");
+                entity.Property(b => b.IpAddress).IsRequired().HasMaxLength(45);
+                entity.Property(b => b.Reason).HasMaxLength(500);
+                entity.HasIndex(b => b.IpAddress).IsUnique();
+            });
+            modelBuilder.Entity<DeployAllowedIp>(entity =>
+            {
+                entity.ToTable("DeployAllowedIps");
+                entity.Property(d => d.IpAddress).IsRequired().HasMaxLength(45);
+                entity.Property(d => d.Description).HasMaxLength(200);
+                entity.HasIndex(d => d.IpAddress).IsUnique();
+            });
+            modelBuilder.Entity<DeployNotifyEmail>(entity =>
+            {
+                entity.ToTable("DeployNotifyEmails");
+                entity.Property(d => d.Email).IsRequired().HasMaxLength(256);
+                entity.Property(d => d.Description).HasMaxLength(200);
+                entity.HasIndex(d => d.Email).IsUnique();
+            });
+            // Tablo: Migrations/2026-12-11/AddReleaseNotes.sql (API açılırken yoksa kurulur)
+            modelBuilder.Entity<ReleaseNote>(entity =>
+            {
+                entity.ToTable("ReleaseNotes");
+                entity.Property(r => r.Target).IsRequired().HasMaxLength(10);
+                entity.Property(r => r.Version).IsRequired().HasMaxLength(30);
+                entity.Property(r => r.Content).IsRequired();
+                entity.HasIndex(r => new { r.Target, r.Version }).IsUnique();
+            });
+            // Tablo: Migrations/Ai/2026-12-11/AddAiLocalCost.sql (API açılırken yoksa kurulur)
+            modelBuilder.Entity<ExchangeRate>(entity =>
+            {
+                entity.ToTable("ExchangeRates");
+                entity.Property(r => r.Source).IsRequired().HasMaxLength(20);
+                entity.Property(r => r.CurrencyCode).IsRequired().HasMaxLength(3);
+                entity.Property(r => r.LocalCurrencyCode).IsRequired().HasMaxLength(10);
+                entity.Property(r => r.RateDate).HasColumnType("date");
+                entity.Property(r => r.BulletinNo).HasMaxLength(30);
+                entity.Property(r => r.ForexBuying).HasPrecision(18, 6);
+                entity.Property(r => r.ForexSelling).HasPrecision(18, 6);
+                entity.Property(r => r.BanknoteBuying).HasPrecision(18, 6);
+                entity.Property(r => r.BanknoteSelling).HasPrecision(18, 6);
+                entity.HasIndex(r => new { r.Source, r.CurrencyCode, r.LocalCurrencyCode, r.RateDate }).IsUnique();
+            });
 
             modelBuilder.Entity<Message>().ToTable("Messages");
             modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
@@ -1391,6 +1450,7 @@ namespace Persistance.Context
                 entity.Property(e => e.CompanyId).IsRequired();
                 entity.Property(e => e.ExtensionId).IsRequired();
                 entity.Property(e => e.IsEnabled).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.IsChatEnabled).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.Priority).IsRequired().HasDefaultValue(0);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
@@ -1940,11 +2000,15 @@ namespace Persistance.Context
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.Source).HasMaxLength(50);
                 entity.Property(e => e.Endpoint).HasMaxLength(500);
                 entity.Property(e => e.Model).HasMaxLength(100);
                 entity.Property(e => e.IsSuccess).IsRequired();
                 entity.Property(e => e.ErrorMessage).HasMaxLength(500);
                 entity.Property(e => e.CostUsd).HasPrecision(18, 8);
+                entity.Property(e => e.LocalCurrencyCode).HasMaxLength(10);
+                entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
+                entity.Property(e => e.LocalCost).HasPrecision(18, 8);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
@@ -2329,6 +2393,7 @@ namespace Persistance.Context
                 entity.Property(e => e.ExternalAnswerId).HasMaxLength(100);
                 entity.Property(e => e.AnswerText).IsRequired();
                 entity.Property(e => e.RejectReason).HasMaxLength(1000);
+                entity.Property(e => e.Source).IsRequired().HasMaxLength(20);
 
                 entity.HasOne(e => e.Question)
                     .WithMany(q => q.Answers)
@@ -2367,6 +2432,171 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => new { e.IsEnabled, e.NextRunDate })
                     .HasDatabaseName("IX_MarketplaceQuestionSyncStates_Due");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionAiSetting>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionAiSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.DefaultTone).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.DefaultLength).IsRequired().HasMaxLength(20);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionAiSettings_CompanyId");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionAiChannelSetting>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionAiChannelSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.AutoAnswerCategories).IsRequired().HasMaxLength(500);
+
+                entity.HasOne(e => e.CompanyExtension)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyExtensionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.CompanyExtensionId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionAiChannelSettings_CompanyExtensionId");
+
+                entity.HasIndex(e => new { e.CompanyId, e.IsAutoAnswerEnabled })
+                    .HasDatabaseName("IX_MarketplaceQuestionAiChannelSettings_Company_Auto");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionAiDraft>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionAiDrafts");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.AnswerText).IsRequired();
+                entity.Property(e => e.Category).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.ReviewReason).HasMaxLength(1000);
+                entity.Property(e => e.Model).HasMaxLength(200);
+                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
+
+                entity.HasOne(e => e.Question)
+                    .WithMany()
+                    .HasForeignKey(e => e.QuestionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.QuestionId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionAiDrafts_QuestionId");
+
+                entity.HasIndex(e => new { e.CompanyId, e.Status })
+                    .HasDatabaseName("IX_MarketplaceQuestionAiDrafts_Company_Status");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionAiAttempt>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionAiAttempts");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.RequestSource).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.Model).HasMaxLength(200);
+                entity.Property(e => e.Tone).HasMaxLength(20);
+                entity.Property(e => e.Length).HasMaxLength(20);
+                entity.Property(e => e.Category).HasMaxLength(50);
+                entity.Property(e => e.ReviewReason).HasMaxLength(1000);
+                entity.Property(e => e.Reasoning).HasMaxLength(1000);
+                entity.Property(e => e.Outcome).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.OutcomeReason).HasMaxLength(30);
+                entity.Property(e => e.OutcomeNote).HasMaxLength(1000);
+                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
+                entity.Property(e => e.CostUsd).HasPrecision(18, 6);
+
+                entity.HasOne(e => e.Question)
+                    .WithMany()
+                    .HasForeignKey(e => e.QuestionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.QuestionId, e.CreatedDate })
+                    .HasDatabaseName("IX_MarketplaceQuestionAiAttempts_Question_Created");
+
+                entity.HasIndex(e => new { e.CompanyId, e.CreatedDate })
+                    .HasDatabaseName("IX_MarketplaceQuestionAiAttempts_Company_Created");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionKnowledgeSource>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionKnowledgeSources");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Content).IsRequired().HasMaxLength(2000);
+                entity.Property(e => e.Category).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.ProductCode).HasMaxLength(100);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.KnowledgeType)
+                    .WithMany()
+                    .HasForeignKey(e => e.TypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyId, e.IsActive })
+                    .HasDatabaseName("IX_MarketplaceQuestionKnowledgeSources_Company_Active");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionCannedAnswer>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionCannedAnswers");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Title).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ShortCode).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.Content).IsRequired().HasMaxLength(2000);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyId, e.ShortCode })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionCannedAnswers_Company_ShortCode");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionKnowledgeType>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionKnowledgeTypes");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Usage).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.Description).HasMaxLength(500);
+
+                entity.HasIndex(e => e.Name)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionKnowledgeTypes_Name");
+            });
+
+            modelBuilder.Entity<MarketplaceQuestionAiModelMapping>(entity =>
+            {
+                entity.ToTable("MarketplaceQuestionAiModelMappings");
+                entity.HasKey(e => e.Id);
+
+                entity.HasOne(e => e.Extension)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.ExtensionId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_MarketplaceQuestionAiModelMappings_ExtensionId");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

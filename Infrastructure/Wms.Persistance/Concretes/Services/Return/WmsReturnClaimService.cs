@@ -141,7 +141,10 @@ namespace Wms.Persistance.Concretes.Services.Return
 
             // Satırlar sipariş satırına bağlanır; kalan adet aşılıyorsa müşteri bilgisi ve kargo okunmadan dönülür.
             var claimLines = BindOrderLines(request.Items, order.Items);
-            EnsureReturnable(claimLines, order.Items.ToDictionary(i => i.LineId, i => i.ReturnableQuantity));
+            var returnableBeforeLock = order.Items
+                .GroupBy(i => i.LineId, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First().ReturnableQuantity, StringComparer.Ordinal);
+            EnsureReturnable(claimLines, returnableBeforeLock);
 
             var lineReferences = order.Items.Select(ToLineReference).ToList();
 
@@ -172,9 +175,16 @@ namespace Wms.Persistance.Concretes.Services.Return
                 var claimedQuantities = await _returnClaimQuantityService.GetClaimedQuantitiesAsync(
                     companyId, extensionId, normalizedOrderNumber, lineReferences, ct);
 
-                EnsureReturnable(claimLines, lineReferences.ToDictionary(
-                    l => l.LineId,
-                    l => Math.Max(0, l.Quantity - claimedQuantities.GetValueOrDefault(l.LineId))));
+                // Kilit öncesi okunan kalan adet üst sınırdır: arada iptal edilen bir talep adedi serbest
+                // bıraksa bile, sağlayıcıda iptal / iade edilmiş satır yeniden iade edilebilir hale gelmez.
+                EnsureReturnable(claimLines, lineReferences
+                    .GroupBy(l => l.LineId, StringComparer.Ordinal)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => Math.Min(
+                            returnableBeforeLock.GetValueOrDefault(g.Key),
+                            Math.Max(0, g.First().Quantity - claimedQuantities.GetValueOrDefault(g.Key))),
+                        StringComparer.Ordinal));
 
                 var now = DateTime.UtcNow;
 
@@ -1084,18 +1094,18 @@ namespace Wms.Persistance.Concretes.Services.Return
             List<OrderTrackingItemResponse> orderItems)
         {
             var orderItemsById = orderItems
-                .GroupBy(i => i.LineId)
-                .ToDictionary(g => g.Key, g => g.First());
+                .GroupBy(i => i.LineId, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
             return items.Select(item =>
             {
-                if (!int.TryParse(item.ExternalClaimLineId?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var lineId)
-                    || !orderItemsById.TryGetValue(lineId, out var orderItem))
+                var lineId = item.ExternalClaimLineId?.Trim();
+                if (string.IsNullOrEmpty(lineId) || !orderItemsById.TryGetValue(lineId, out var orderItem))
                     throw WmsErrors.ReturnClaimLineNotInOrder;
 
                 return new ClaimLine(orderItem, item with
                 {
-                    ExternalClaimLineId = lineId.ToString(CultureInfo.InvariantCulture),
+                    ExternalClaimLineId = orderItem.LineId,
                     ItemCode = orderItem.StockCode,
                     Barcode = orderItem.Barcode,
                     SourceImageUrl = orderItem.ImageUrl
@@ -1110,7 +1120,7 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// </summary>
         private static void EnsureReturnable(
             List<ClaimLine> claimLines,
-            IReadOnlyDictionary<int, int> returnableQuantities)
+            IReadOnlyDictionary<string, int> returnableQuantities)
         {
             if (returnableQuantities.Values.All(quantity => quantity <= 0))
                 throw WmsErrors.ReturnClaimAllItemsClaimed;
@@ -1124,11 +1134,11 @@ namespace Wms.Persistance.Concretes.Services.Return
         }
 
         /// <summary>
-        /// Kalan adet hesabının girdisi. İade adedi tam sayıdır; sipariş takip servisiyle aynı şekilde
-        /// satın alınan adedin tam kısmı alınır.
+        /// Kalan adet hesabının girdisi: satırın iade edilebilecek en fazla adedi, sipariş takip servisinin
+        /// döndüğü kalan adet ile talep edilmiş adedin toplamıdır (sağlayıcıda iptal / iade edilmiş satırda 0).
         /// </summary>
         private static OrderReturnLineReference ToLineReference(OrderTrackingItemResponse item) =>
-            new(item.LineId, item.Barcode, Math.Max(0, (int)Math.Floor(item.Quantity)));
+            new(item.LineId, item.Barcode, Math.Max(0, item.ReturnableQuantity + item.ClaimedQuantity));
 
         /// <summary>
         /// Aynı siparişe eşzamanlı açılan talepleri sıraya sokar: kalan adet kilit altında okunup yazılır,

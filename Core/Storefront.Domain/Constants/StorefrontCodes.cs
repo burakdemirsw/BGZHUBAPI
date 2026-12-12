@@ -1,0 +1,119 @@
+namespace Storefront.Domain.Constants;
+
+/// <summary>
+/// Storefront tablolarındaki sabit kodlar. Değerler SQL'deki CHECK kısıtlarıyla aynıdır;
+/// biri değişirse migration da değişir.
+/// </summary>
+public static class StorefrontCodes
+{
+    /// <summary>dbo.StorefrontCustomerCommunications.CommunicationTypeCode</summary>
+    public static class CommunicationTypes
+    {
+        public const byte Mobile = 1;
+        public const byte Email = 2;
+    }
+
+    /// <summary>dbo.StorefrontCustomerAddresses.AddressTypeCode</summary>
+    public static class AddressTypes
+    {
+        public const byte Shipping = 1;
+        public const byte Billing = 2;
+    }
+
+    /// <summary>dbo.StorefrontChatMessages.RoleCode</summary>
+    public static class MessageRoles
+    {
+        public const byte Visitor = 1;
+        public const byte Assistant = 2;
+    }
+
+    /// <summary>dbo.StorefrontCarts.StatusCode</summary>
+    public static class CartStatuses
+    {
+        public const byte Open = 1;
+        public const byte Ordered = 2;
+        public const byte Abandoned = 3;
+    }
+
+    /// <summary>dbo.StorefrontOrders.StatusCode</summary>
+    public static class OrderStatuses
+    {
+        public const byte Sending = 1;
+        public const byte Sent = 2;
+        public const byte Failed = 3;
+    }
+
+    /// <summary>dbo.StorefrontPaymentMethods.Code (seed'lenen kodlar)</summary>
+    public static class PaymentMethods
+    {
+        public const string BankTransfer = "bank_transfer";
+        public const string CashOnDeliveryCash = "cod_cash";
+        public const string CashOnDeliveryCard = "cod_card";
+    }
+
+    /// <summary>dbo.StorefrontWidgets.Position</summary>
+    public static class WidgetPositions
+    {
+        public const string Right = "right";
+        public const string Left = "left";
+    }
+
+    /// <summary>Müşteri / adres kaynağı (dbo.StorefrontCustomerSources.SourceProvider).</summary>
+    public static class SourceProviders
+    {
+        public const string Ticimax = "ticimax";
+    }
+
+    /// <summary>dbo.StorefrontCatalogSyncStates.LastRunStatus</summary>
+    public static class SyncStatuses
+    {
+        public const byte Succeeded = 1;
+        public const byte Failed = 2;
+    }
+
+    /// <summary>Sohbet kartlarının türü (widget bu değere göre çizer).</summary>
+    public static class CardTypes
+    {
+        public const string Product = "product";
+        public const string CartAdded = "cart_added";
+        public const string Cart = "cart";
+        public const string CustomerForm = "customer_form";
+        public const string PhoneVerification = "phone_verification";
+        public const string AddressForm = "address_form";
+        public const string PaymentOptions = "payment_options";
+        public const string OrderSummary = "order_summary";
+        public const string OrderResult = "order_result";
+    }
+
+    /// <summary>Kart düğmelerinin gönderdiği işlemler (POST storefront-chat/action).</summary>
+    public static class ChatActions
+    {
+        public const string AddToCart = "add_to_cart";
+        public const string ViewCart = "view_cart";
+        public const string UpdateCartQuantity = "update_cart_quantity";
+        public const string RemoveFromCart = "remove_from_cart";
+
+        // Sipariş tamamlama adımları
+        public const string StartCheckout = "start_checkout";
+        public const string SaveCustomer = "save_customer";
+        public const string VerifyPhone = "verify_phone";
+        public const string ResendCode = "resend_code";
+        public const string SaveAddress = "save_address";
+        public const string SelectPayment = "select_payment";
+        public const string ConfirmOrder = "confirm_order";
+        public const string EditCustomer = "edit_customer";
+        public const string EditAddress = "edit_address";
+        public const string EditPayment = "edit_payment";
+    }
+
+    /// <summary>Sipariş sonucu kartının durumu (order_result.status).</summary>
+    public static class OrderResultStatuses
+    {
+        /// <summary>Sipariş e-ticaret sitesine iletildi.</summary>
+        public const string Sent = "sent";
+        /// <summary>Gönderimin sonucu kesin değil (bağlantı koptu vb.); mağaza kontrol eder, tekrar gönderilmez.</summary>
+        public const string Pending = "pending";
+        /// <summary>Sipariş oluşturulamadı; ziyaretçi tekrar deneyebilir.</summary>
+        public const string Failed = "failed";
+    }
+}

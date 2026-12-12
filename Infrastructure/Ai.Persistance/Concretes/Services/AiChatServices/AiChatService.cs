@@ -112,8 +112,9 @@ public class AiChatService : IAiChatService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // Konuşma isteğin şirketine ait değilse yok sayılır: AI başka şirketin verisiyle çalışmaz, log / kota karışmaz
         var conversationExists = await _conversationRepository
-            .GetWhere(c => c.Id == request.ConversationId, tracking: false)
+            .GetWhere(c => c.Id == request.ConversationId && c.CompanyId == request.CompanyId, tracking: false)
             .AnyAsync(cancellationToken);
 
         if (!conversationExists)
@@ -151,7 +152,7 @@ public class AiChatService : IAiChatService
         using var extensionLogScope = _extensionRequestLogContextAccessor.BeginConversationScope(request.ConversationId);
 
         var conversation = await _conversationRepository
-            .GetWhere(c => c.Id == request.ConversationId, tracking: false)
+            .GetWhere(c => c.Id == request.ConversationId && c.CompanyId == request.CompanyId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (conversation is null)
@@ -199,7 +200,7 @@ public class AiChatService : IAiChatService
 
         var instructions = AiChatInstructionBuilder.BuildInstructions(baseInstructions, toolSelection.HasToolMatch, knowledge.GuidanceMap);
         var toolDefinitions = BuildToolDefinitions(toolSelection, marketplaceTools);
-        var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, assistant.Id);
+        var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, assistant.Id, Source: AiRequestSources.AiChat);
 
         var outcome = await RunToolLoopAsync(
             request, assistant, extension.Code, gapScope, instructions, input, toolDefinitions, logContext, orderedModelCodes, cancellationToken);

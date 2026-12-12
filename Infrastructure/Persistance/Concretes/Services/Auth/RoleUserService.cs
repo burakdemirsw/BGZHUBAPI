@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.RoleUser;
@@ -172,6 +173,13 @@ namespace Persistance.Concretes.Services
 
             _roleUserRepository.Remove(roleUser);
             await _roleUserRepository.SaveChangesAsync();
+        }
+
+        public Task<bool> IsInRoleAsync(Guid userId, string roleDescription, CancellationToken cancellationToken = default)
+        {
+            return _roleUserRepository
+                .GetWhere(ru => ru.UserId == userId && ru.Role.RoleDescription == roleDescription, tracking: false)
+                .AnyAsync(cancellationToken);
         }
 
         private static RoleUserResponse MapToResponse(RoleUser ru)

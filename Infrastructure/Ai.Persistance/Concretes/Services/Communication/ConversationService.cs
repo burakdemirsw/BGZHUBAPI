@@ -107,6 +107,33 @@ namespace Ai.Persistance.Concretes.Services.Communication
             return entity.Id;
         }
 
+        /// <inheritdoc />
+        public async Task<Guid> GetUserCompanyIdAsync(Guid userId)
+        {
+            var companyId = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.CompanyId)
+                .FirstOrDefaultAsync();
+
+            return companyId is { } id && id != Guid.Empty
+                ? id
+                : throw AppErrors.CompanyAccessDenied;
+        }
+
+        /// <inheritdoc />
+        public async Task<Guid> GetAccessibleConversationCompanyIdAsync(Guid userId, Guid conversationId)
+        {
+            var companyId = await GetUserCompanyIdAsync(userId);
+
+            // Another company's conversation is reported as not found, so its existence is not leaked
+            var isOwnConversation = await _context.Conversations
+                .AsNoTracking()
+                .AnyAsync(c => c.Id == conversationId && c.CompanyId == companyId);
+
+            return isOwnConversation ? companyId : throw AppErrors.ConversationNotFound;
+        }
+
         private static void NormalizeSqlDateTimeValues(Conversation entity)
         {
             var properties = typeof(Conversation)

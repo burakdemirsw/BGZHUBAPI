@@ -8,7 +8,11 @@ namespace Application.DTOs.BackgroundJobs;
 public static class BackgroundJobCodes
 {
     public const string MarketplaceQuestionSync = "MARKETPLACE_QUESTION_SYNC";
+    public const string MarketplaceQuestionAutoAnswer = "MARKETPLACE_QUESTION_AUTO_ANSWER";
     public const string WmsOrderSync = "WMS_ORDER_SYNC";
+    public const string ExchangeRateSync = "EXCHANGE_RATE_SYNC";
+    public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";
+    public const string OrderSmsDispatch = "ORDER_SMS_DISPATCH";
 }
 
 /// <summary>BackgroundJobSettingDefinitions.DataType değerleri.</summary>
@@ -109,6 +113,9 @@ public sealed record UpdateBackgroundJobRequest(
     int? IntervalSeconds = null,
     int? MaxParallelism = null,
     int? LockTimeoutSeconds = null);
+
+/// <summary>Oturumdaki kullanıcının arka plan işlerini değiştirip değiştiremeyeceği (yalnız Sistem Yöneticisi).</summary>
+public sealed record BackgroundJobAccessResponse(bool CanManage);
 
 /// <summary>Parametrenin değerini yazar; tanımdaki tipe ve sınırlara göre doğrulanır. Boş değer varsayılana döner.</summary>
 public sealed record UpsertBackgroundJobSettingRequest(string? Value);

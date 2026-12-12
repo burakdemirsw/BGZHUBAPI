@@ -69,7 +69,8 @@ public sealed class AiChatContextService : IAiChatContextService
     {
         return GetOrCreateAsync<IReadOnlyList<AiChatExtensionInfo>>($"ext:{companyId}", async () =>
             await _companyExtensionRepository
-                .GetWhere(x => x.CompanyId == companyId && x.IsEnabled && x.Extension.IsActive, tracking: false)
+                // Sohbette kullanılmayan eklenti etiketle yazılsa da seçilmez, etiketsiz mesajda da varsayılan olmaz
+                .GetWhere(x => x.CompanyId == companyId && x.IsEnabled && x.IsChatEnabled && x.Extension.IsActive, tracking: false)
                 .OrderByDescending(x => x.Priority)
                 .ThenByDescending(x => x.UpdatedDate)
                 .Select(x => new AiChatExtensionInfo(x.ExtensionId, x.Extension.Code, x.Extension.Mention, x.Priority))
@@ -145,7 +146,10 @@ public sealed class AiChatContextService : IAiChatContextService
                         AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.InputPrice)),
                         AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.OutputPrice)),
                         AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.Temperature)),
-                        AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.TopP)));
+                        AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.TopP)),
+                        settings.GetValueOrDefault(AiSettingKeys.ReasoningEffort) is { } effort && !string.IsNullOrWhiteSpace(effort)
+                            ? effort.Trim().ToLowerInvariant()
+                            : null);
                 })
                 .ToList();
         });
