@@ -1,0 +1,7 @@
+Sürüm 1.0.0.32 - 12.12.2026 22:58
+
+AI Sohbet ve Soru & Cevap Merkezi
+- Sohbetlerin ve soruların AI maliyeti yalnız Sistem Yöneticisi'ne gösterilir.
+
+AI Sohbet
+- ERP listelerinde, gösterilen sayfanın satır sayısı yerine toplam kayıt sayısı gösteriliyor.

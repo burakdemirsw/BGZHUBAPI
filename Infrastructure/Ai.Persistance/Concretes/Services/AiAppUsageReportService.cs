@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.AiRequestLog;
+using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
 using Application.DTOs.ExchangeRate;
@@ -23,6 +24,9 @@ namespace Ai.Persistance.Concretes.Services
     {
         private const int DefaultPeriodDays = 30;
         private const int MaxPeriodDays = 366;
+
+        /// <summary>Tek kaydın maliyetinde listelenen en fazla istek; toplamlar hepsini kapsar.</summary>
+        private const int MaxRecordRequests = 100;
 
         /// <summary>Veritabanından gelen toplam: şirket + kaynak + gün. Logların gövdeleri okunmaz.</summary>
         private sealed record UsageRow(
@@ -62,6 +66,35 @@ namespace Ai.Persistance.Concretes.Services
                 ToApps(selected, isSystemAdmin),
                 ToDays(selected),
                 isSystemAdmin ? await ToCompaniesAsync(rows, cancellationToken) : []);
+        }
+
+        /// <inheritdoc />
+        public async Task<AiRecordUsageResponse> GetRecordUsageAsync(AiRecordUsageRequest request, CancellationToken cancellationToken = default)
+        {
+            // AI Sohbet'in logları konuşmaya, diğer uygulamalarınki kaynağın kaydına (soru, sohbet oturumu) bağlıdır.
+            var logs = request.AppCode == KnowledgeBaseApps.AiChat
+                ? logRepository.GetWhere(x => x.ConversationId == request.RecordId, tracking: false)
+                : logRepository.GetWhere(x => x.SourceRecordId == request.RecordId, tracking: false);
+
+            var rows = await logs
+                .OrderByDescending(x => x.CreatedDate)
+                .Select(x => new { x.CreatedDate, x.Source, x.Model, x.IsSuccess, x.DurationMs, x.TotalTokens, x.CostUsd, x.LocalCost })
+                .ToListAsync(cancellationToken);
+
+            var priced = rows.Where(r => r.CostUsd is not null).ToList();
+            return new AiRecordUsageResponse(
+                CurrencyCodes.LocalCurrencyCode,
+                rows.Count,
+                rows.Count(r => r.IsSuccess && r.CostUsd is null),
+                rows.Sum(r => (long)(r.TotalTokens ?? 0)),
+                priced.Count > 0 ? priced.Sum(r => r.CostUsd) : null,
+                priced.Count > 0 && priced.All(r => r.LocalCost is not null) ? priced.Sum(r => r.LocalCost) : null,
+                rows.Take(MaxRecordRequests)
+                    .Select(r => new AiRecordUsageItemResponse(
+                        // Log tarihleri sunucu saatiyle yazılır; saat dilimi eklenince tarayıcı doğru okur.
+                        DateTime.SpecifyKind(r.CreatedDate, DateTimeKind.Local),
+                        r.Source, r.Model, r.IsSuccess, r.DurationMs, r.TotalTokens, r.CostUsd, r.LocalCost))
+                    .ToList());
         }
 
         private static (DateOnly Start, DateOnly End) ResolvePeriod(AiAppUsageReportRequest request)

@@ -679,6 +679,8 @@ Yeni entity/CRUD eklerken **tam sıra**:
 - **Uygulama bazında AI kullanımı**: `POST api/AiRequestLogs/reports/apps` (`IAiAppUsageReportService`). Kaynak → uygulama
   eşlemesi `AiRequestSources.AppCodeOf`; **yeni AI kaynağı eklenince buraya da yazılır** (yoksa "Diğer" görünür). Maliyet
   alanları ve şirket dökümü yalnız Sistem Yöneticisi'ne dolu gelir, şirket kullanıcısına null / boş döner.
+  Tek sohbetin / sorunun maliyeti: `POST api/AiRequestLogs/reports/record` (`appCode`, `recordId`; `[SystemAdminRequired]`):
+  AI Sohbet logu `ConversationId`, diğer uygulamalar `SourceRecordId` ile bağlıdır.
 - **Migration klasörleri** (`Infrastructure/Persistance/Migrations/`): katmana göre ayrılır — `Extension/` (extension tanımları/ayarları, Nebim, pazaryeri soruları, request log), `Ai/` (asistan, model, sağlayıcı, mesaj, tool gap), `Wms/` (WMS şeması, seed, üreteçler). Çekirdek (Domain) tabloları kök klasörde kalır. Yeni migration ilgili katmanın klasörüne yazılır.
   Aynı gün yazılan migration'lar katman klasörü altında **tarih klasörüne** (`yyyy-MM-dd`) konur: `Extension/2026-09-29/`, `Wms/2026-09-29/`.
   Böylece bir sürümde hangi script'lerin birlikte çalıştırılacağı klasörden okunur; kurulum script'leri (`CreateWmsDatabase.sql`, `Reset*`, `Seed*`, üreteçler) tarih klasörüne taşınmaz, katman kökünde kalır.

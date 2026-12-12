@@ -105,7 +105,8 @@ public class ConversationsController : ControllerBase
 
         var conversation = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
         var stats = await _conversationService.GetConversationStatsAsync(conversationId);
-        var data = new ConversationReplyResponse(conversation, aiResponse, stats);
+        // Maliyet sohbetin cevabıyla dönmez: yalnız Sistem Yöneticisi, AiRequestLogs/reports/record'dan okur.
+        var data = new ConversationReplyResponse(conversation, aiResponse with { CostUsd = null }, stats with { TotalCostUsd = null });
         return Ok(ApiResponse<ConversationReplyResponse>.Success(data));
     }
 

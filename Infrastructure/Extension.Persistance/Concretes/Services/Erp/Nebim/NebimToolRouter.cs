@@ -96,12 +96,16 @@ public sealed class NebimToolRouter : INebimToolRouter
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            var responseJson = await ExecuteIntegratorQueryAsync(companyId, query, argumentsJson, cancellationToken);
+            var rawResponseJson = await ExecuteIntegratorQueryAsync(companyId, query, argumentsJson, cancellationToken);
+            var (responseJson, totalCount) = NebimPagingColumnReader.Extract(rawResponseJson);
 
             var rowCount = TryResolveRowCount(responseJson);
             stopwatch.Stop();
 
-            return new NebimToolExecutionResponse(true, query.ToolName, query.QueryKey, IntegratorRouteType, responseJson, rowCount, (int)stopwatch.ElapsedMilliseconds, null);
+            return new NebimToolExecutionResponse(true, query.ToolName, query.QueryKey, IntegratorRouteType, responseJson, rowCount, (int)stopwatch.ElapsedMilliseconds, null)
+            {
+                TotalCount = totalCount
+            };
         }
         catch (Exception ex)
         {

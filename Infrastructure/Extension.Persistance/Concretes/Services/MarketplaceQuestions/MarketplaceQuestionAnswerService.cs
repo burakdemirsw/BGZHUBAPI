@@ -860,7 +860,7 @@ public sealed class MarketplaceQuestionAnswerService(
                 a.HasProductInfo, a.KnowledgeCount, a.CustomerHistoryCount, a.ApprovedAnswerCount,
                 a.AnswerText, a.Category, a.NeedsReview, a.ReviewReason, a.Reasoning,
                 a.Outcome, a.OutcomeReason, a.OutcomeNote, a.OutcomeDate, a.IsSentUnchanged,
-                a.ErrorMessage, a.DurationMs, a.TotalTokens, a.CostUsd,
+                a.ErrorMessage, a.DurationMs, a.TotalTokens, canViewRaw ? a.CostUsd : null,
                 canViewRaw
                     ? logs.Where(l => l.CreatedDate >= a.StartedDate.Add(-LogMatchTolerance)
                             && l.CreatedDate <= a.CreatedDate.Add(LogMatchTolerance)).ToList()

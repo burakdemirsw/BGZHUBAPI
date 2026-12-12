@@ -99,13 +99,16 @@ public class AiRequestLogsController : ControllerBase
     }
 
     /// <summary>
-    /// Conversation'a ait AI istek loglarını getirir (başka şirketin konuşmasıysa boş liste).
+    /// Conversation'a ait AI istek loglarını getirir (başka şirketin konuşmasıysa boş liste). Maliyet alanları yalnız
+    /// Sistem Yöneticisi'ne dolu gelir.
     /// </summary>
     [HttpGet("by-conversation/{conversationId:guid}")]
     public async Task<ActionResult<ApiResponse<List<AiRequestLogSummaryResponse>>>> GetByConversationIdAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         var companyId = await ResolveCompanyScopeAsync(null, cancellationToken);
         var data = await _aiRequestLogService.GetByConversationIdAsync(conversationId, companyId);
+        if (!await _roleUserService.IsInRoleAsync(CurrentUserId, RoleNames.SystemAdmin, cancellationToken))
+            data = data.Select(log => log with { CostUsd = null, LocalCost = null }).ToList();
         return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
     }
 
@@ -162,6 +165,18 @@ public class AiRequestLogsController : ControllerBase
     {
         var data = await _appUsageReportService.GetReportAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<AiAppUsageReportResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Tek sohbetin / sorunun AI maliyeti: toplam ve istek istek döküm (AI Sohbet, Soru &amp; Cevap Merkezi, E-Ticaret AI
+    /// Asistanı). Maliyet yalnız Sistem Yöneticisi'ne gösterilir.
+    /// </summary>
+    [HttpPost("reports/record")]
+    [SystemAdminRequired]
+    public async Task<ActionResult<ApiResponse<AiRecordUsageResponse>>> GetRecordUsageAsync([FromBody] AiRecordUsageRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _appUsageReportService.GetRecordUsageAsync(request, cancellationToken);
+        return Ok(ApiResponse<AiRecordUsageResponse>.Success(data));
     }
 
     /// <summary>

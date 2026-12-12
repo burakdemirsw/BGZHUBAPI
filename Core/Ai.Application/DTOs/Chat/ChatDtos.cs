@@ -124,7 +124,7 @@ public record ConversationStatsResponse(
     long TotalInputTokens,
     long TotalOutputTokens,
     long TotalTokens,
-    decimal TotalCostUsd,
+    decimal? TotalCostUsd,
     int AiRequestCount,
     int FailedAiRequestCount,
     long? AverageAiRequestDurationMs,

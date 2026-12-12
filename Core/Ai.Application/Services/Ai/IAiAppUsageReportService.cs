@@ -13,4 +13,10 @@ namespace Ai.Application.Services;
 public interface IAiAppUsageReportService
 {
     Task<AiAppUsageReportResponse> GetReportAsync(Guid userId, AiAppUsageReportRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tek sohbetin / sorunun AI maliyeti ve istekleri. Şirket ve rol denetimi yapmaz: yalnız Sistem Yöneticisi'ne açık
+    /// uçtan çağrılır.
+    /// </summary>
+    Task<AiRecordUsageResponse> GetRecordUsageAsync(AiRecordUsageRequest request, CancellationToken cancellationToken = default);
 }

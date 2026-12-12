@@ -86,7 +86,7 @@ public static class MarketplaceQuestionAiHoldReasons
 }
 
 /// <summary>Sorunun AI Geçmişi: denemeler eskiden yeniye.</summary>
-/// <param name="CanViewRaw">Kullanıcı ham isteği / cevabı görebilir mi (yalnız Sistem Yöneticisi).</param>
+/// <param name="CanViewRaw">Kullanıcı ham isteği / cevabı ve maliyeti görebilir mi (yalnız Sistem Yöneticisi).</param>
 public sealed record MarketplaceQuestionAiHistoryResponse(
     bool CanViewRaw,
     List<MarketplaceQuestionAiAttemptResponse> Attempts);
@@ -97,6 +97,7 @@ public sealed record MarketplaceQuestionAiHistoryResponse(
 /// <param name="Reasoning">Modelin kendi yazdığı kısa gerekçe.</param>
 /// <param name="Outcome">draft, sent, auto_sent, held, failed (<see cref="MarketplaceQuestionAiAttemptOutcomes"/>).</param>
 /// <param name="OutcomeReason">held / failed nedeni kodu (<see cref="MarketplaceQuestionAiHoldReasons"/>).</param>
+/// <param name="CostUsd">Yalnız <see cref="MarketplaceQuestionAiHistoryResponse.CanViewRaw"/> ise dolu.</param>
 /// <param name="Logs">AI'a giden metin ve ham cevap; yalnız <see cref="MarketplaceQuestionAiHistoryResponse.CanViewRaw"/> ise dolu.</param>
 public sealed record MarketplaceQuestionAiAttemptResponse(
     Guid Id,

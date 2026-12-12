@@ -63,3 +63,42 @@ public record AiAppUsageReportResponse(
     IReadOnlyList<AiAppUsageAppResponse> Apps,
     IReadOnlyList<AiAppUsageDayResponse> Days,
     IReadOnlyList<AiAppUsageCompanyResponse> Companies);
+
+// ══════════════════════════════════════════════════════════════
+// Tek kaydın (sohbet / soru) maliyeti
+// ══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// AppCode: kaydın uygulaması (KnowledgeBaseApps). RecordId: AI Sohbet'te konuşma, Soru &amp; Cevap Merkezi'nde soru,
+/// E-Ticaret AI Asistanı'nda sohbet oturumu.
+/// </summary>
+public record AiRecordUsageRequest(string AppCode, Guid RecordId);
+
+/// <summary>
+/// Kaydın bir AI isteği. CreatedDate saat dilimiyle döner. CostUsd null: modelin fiyatı tanımlı değil ya da istek
+/// başarısız; LocalCost null: ayrıca kur henüz işlenmemiş olabilir.
+/// </summary>
+public record AiRecordUsageItemResponse(
+    DateTime CreatedDate,
+    string? Source,
+    string? Model,
+    bool IsSuccess,
+    long? DurationMs,
+    int? TotalTokens,
+    decimal? CostUsd,
+    decimal? LocalCost);
+
+/// <summary>
+/// Bir sohbetin / sorunun AI maliyeti (yalnız Sistem Yöneticisi). CostUsd hiçbir isteğin maliyeti bilinmiyorsa null;
+/// LocalCost, maliyeti bilinen isteklerden birinin kuru bile işlenmemişse null (eksik toplam gösterilmez).
+/// UnpricedCount: başarılı olup modelinin fiyatı tanımlı olmayan, toplama girmeyen istekler. Requests en yeniden eskiye
+/// son istekler; toplamlar bütün istekleri kapsar.
+/// </summary>
+public record AiRecordUsageResponse(
+    string LocalCurrencyCode,
+    int RequestCount,
+    int UnpricedCount,
+    long TotalTokens,
+    decimal? CostUsd,
+    decimal? LocalCost,
+    IReadOnlyList<AiRecordUsageItemResponse> Requests);
