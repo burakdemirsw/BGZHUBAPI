@@ -14,6 +14,30 @@ public static class BackgroundJobCodes
     public const string ExchangeRateSync = "EXCHANGE_RATE_SYNC";
     public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";
     public const string StorefrontImageIndex = "STOREFRONT_IMAGE_INDEX";
+
+    /// <summary>
+    /// İşin ait olduğu uygulamanın kodu (<see cref="BackgroundJobApps"/>). Yeni iş eklenince buraya da yazılır;
+    /// yazılmazsa null döner ve Arka Plan Servisleri ekranında uygulaması boş görünür.
+    /// </summary>
+    public static string? AppCodeOf(string? code) => code switch
+    {
+        MarketplaceQuestionSync or MarketplaceQuestionAutoAnswer or MarketplaceQuestionDeadlinePush => BackgroundJobApps.MarketplaceQuestions,
+        StorefrontCatalogSync or StorefrontImageIndex => BackgroundJobApps.StorefrontAssistant,
+        WmsOrderSync => BackgroundJobApps.Wms,
+        ExchangeRateSync => BackgroundJobApps.Shared,
+        _ => null,
+    };
+}
+
+/// <summary>Arka plan işlerinin uygulama kodları; client'taki APP_DEFINITIONS (appCode) ile aynıdır.</summary>
+public static class BackgroundJobApps
+{
+    public const string MarketplaceQuestions = "MARKETPLACE_QUESTIONS";
+    public const string StorefrontAssistant = "STOREFRONT_ASSISTANT";
+    public const string Wms = "WMS";
+
+    /// <summary>Tek bir uygulamaya ait olmayan, bütün uygulamaların kullandığı işler (ör. döviz kuru).</summary>
+    public const string Shared = "SYSTEM";
 }
 
 /// <summary>BackgroundJobSettingDefinitions.DataType değerleri.</summary>
@@ -71,11 +95,13 @@ public sealed record BackgroundJobLease(
     int? MaxParallelism,
     DateTime StartedDate);
 
+/// <summary>İşin durumu ve ayarları. <see cref="AppCode"/>: ait olduğu uygulama (<see cref="BackgroundJobCodes.AppCodeOf"/>).</summary>
 public sealed record BackgroundJobResponse(
     Guid Id,
     string Code,
     string Name,
     string? Description,
+    string? AppCode,
     bool IsEnabled,
     int IntervalSeconds,
     int? MaxParallelism,

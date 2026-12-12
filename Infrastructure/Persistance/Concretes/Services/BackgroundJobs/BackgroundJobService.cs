@@ -570,6 +570,7 @@ public sealed class BackgroundJobService(
             job.Code,
             job.Name,
             job.Description,
+            BackgroundJobCodes.AppCodeOf(job.Code),
             job.IsEnabled,
             job.IntervalSeconds,
             job.MaxParallelism,
