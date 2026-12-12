@@ -399,7 +399,11 @@ public class AiChatService : IAiChatService
                 marketplaceResult.DataJson ?? "{}",
                 marketplaceResult.RowCount,
                 null,
-                marketplaceResult.ErrorMessage);
+                marketplaceResult.ErrorMessage)
+            {
+                TotalCount = marketplaceResult.TotalCount,
+                IsShownOnScreen = marketplaceResult.IsShownOnScreen
+            };
         }
 
         return await _nebimToolRouter.ExecuteToolAsync(request.CompanyId, functionName, resolvedArguments, cancellationToken);

@@ -300,7 +300,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             .Where(set => set.ProviderCode == canonicalCode)
             .SelectMany(set => set.Tools)
             .ToList();
-        return extraTools.Count == 0 ? baseTools : [.. baseTools, .. extraTools];
+        return baseTools.Concat(extraTools).Select(WithResultView).ToList();
     }
 
     private ProviderToolSet? FindExtraToolSet(string toolName)
@@ -426,7 +426,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         _extensionRequestLogContextAccessor.Set(companyId, providerCode, toolName);
         try
         {
-            return await ExecuteToolCoreAsync(companyId, toolName, argumentsJson, cancellationToken);
+            var result = await ExecuteToolCoreAsync(companyId, toolName, argumentsJson, cancellationToken);
+            return ApplyResultView(toolName, argumentsJson, result);
         }
         finally
         {
@@ -802,16 +803,16 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             var query = DeserializeOrDefault<IkasOrderQuery>(payload) ?? new IkasOrderQuery();
 
-            // Render tarafı çıktıyı List<IkasOrder> olarak okuduğu için her iki yolda da düz liste döner.
-            var orders = string.IsNullOrWhiteSpace(query.OrderNumber)
-                ? (await _ikasService.GetOrdersAsync(companyId, query, cancellationToken)).Orders
-                : await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
+            // Render tarafı çıktıyı List<IkasOrder> olarak okuduğu için her iki yolda da düz liste döner; toplam ayrıca verilir.
+            if (!string.IsNullOrWhiteSpace(query.OrderNumber))
+            {
+                var matches = await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
+                return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(matches), matches.Count);
+            }
 
-            return MarketplaceToolResult.Ok(
-                "ikas",
-                IkasGetOrdersTool,
-                JsonSerializer.Serialize(orders),
-                orders.Count);
+            var orderPage = await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
+            return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(orderPage.Orders), orderPage.Orders.Count)
+                with { TotalCount = orderPage.TotalCount };
         }
 
         if (toolName.Equals(IkasGetProductsTool, StringComparison.OrdinalIgnoreCase))
@@ -1298,7 +1299,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = TrendyolGetOrdersTool,
-            Description = "Trendyol siparişlerini çeker (select). Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Description = "Trendyol siparişlerini çeker (select). Kaç sipariş olduğu soruluyorsa trendyol_get_order_summary kullan. Gerekli ayarlar: api_key, api_secret, seller_id.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
@@ -1704,7 +1705,9 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = TrendyolGetOrdersByDateTool,
-            Description = "Trendyol siparişlerini tarih aralığına göre çeker. Gerekli ayarlar: api_key, api_secret, seller_id.",
+            Description = "Trendyol siparişlerini tarih aralığına göre listeler. Tarih, paketin son hareket tarihidir: aralıkta kargoya verilen ya da "
+                + "teslim edilen eski siparişler de gelir, totalElements sipariş değil paket sayısıdır. Kaç sipariş olduğu soruluyorsa "
+                + "trendyol_get_order_summary kullan. Gerekli ayarlar: api_key, api_secret, seller_id.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",

@@ -18,6 +18,7 @@ internal static class AiChatRenderPayloadBuilder
     internal const string MarketplaceSelectRouteType = "marketplace_select";
 
     private const int MaxRenderPayloadTableRows = 10;
+    private const int MaxRenderPayloadOrderCards = 10;
 
     private static readonly JsonSerializerOptions MarketplaceJsonOptions = new() { PropertyNameCaseInsensitive = true };
 
@@ -88,7 +89,8 @@ internal static class AiChatRenderPayloadBuilder
         var lastSuccessful = toolExecutions
             .LastOrDefault(execution => execution.Success && !string.IsNullOrWhiteSpace(execution.ResponseJson));
 
-        return lastSuccessful is null ? [] : [lastSuccessful];
+        // Kullanıcı yalnız sayı / özet sorduysa kayıt çizilmez; cevap metindedir.
+        return lastSuccessful is null or { IsShownOnScreen: false } ? [] : [lastSuccessful];
     }
 
     private static List<AiChatContentBlock> BuildResponseBlocks(string? finalResponse, List<NebimToolExecutionResponse> toolExecutions)
@@ -116,7 +118,12 @@ internal static class AiChatRenderPayloadBuilder
             var orderCards = TryBuildMarketplaceOrderCards(execution.ToolName, execution.ResponseJson);
             if (orderCards is { Count: > 0 })
             {
-                blocks.Add(new AiChatContentBlock(Type: "order", Title: execution.ToolName, Order: order++, Orders: orderCards));
+                blocks.Add(new AiChatContentBlock(
+                    Type: "order",
+                    Title: execution.ToolName,
+                    Order: order++,
+                    Orders: orderCards.Take(MaxRenderPayloadOrderCards).ToList(),
+                    TotalCount: Math.Max(execution.TotalCount ?? 0, orderCards.Count)));
                 return;
             }
 
@@ -132,7 +139,7 @@ internal static class AiChatRenderPayloadBuilder
         {
             using var document = JsonDocument.Parse(execution.ResponseJson);
 
-            var table = TryBuildTableData(document.RootElement, execution.RowCount, MaxRenderPayloadTableRows);
+            var table = TryBuildTableData(document.RootElement, execution.TotalCount ?? execution.RowCount, MaxRenderPayloadTableRows);
             if (table is not null)
                 blocks.Add(new AiChatContentBlock(Type: "table", Title: execution.ToolName, Order: order++, Table: table));
 
@@ -399,6 +406,9 @@ internal static class AiChatRenderPayloadBuilder
         };
     }
 
+    /// <summary>
+    /// Çalışan tool'un özeti. Ham yanıt mesaja yazılmaz: ekran kullanmaz, mesajı büyütür ve gösterilmeyen müşteri bilgisini taşır.
+    /// </summary>
     private static List<AiChatToolPayload> BuildToolPayloads(List<NebimToolExecutionResponse> toolExecutions)
     {
         return toolExecutions
@@ -407,7 +417,7 @@ internal static class AiChatRenderPayloadBuilder
                 execution.ToolName,
                 execution.QueryKey,
                 execution.RouteType,
-                execution.ResponseJson,
+                null,
                 execution.RowCount,
                 execution.DurationMs,
                 execution.Error))

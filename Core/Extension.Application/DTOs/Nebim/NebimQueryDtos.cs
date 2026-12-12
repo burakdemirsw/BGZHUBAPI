@@ -105,4 +105,11 @@ public record NebimToolExecutionResponse(
     string ResponseJson,
     int? RowCount,
     int? DurationMs,
-    string? Error);
+    string? Error)
+{
+    /// <summary>Sağlayıcının bildirdiği toplam kayıt sayısı (<see cref="RowCount"/> dönen sayfanın adedidir); bilinmiyorsa null.</summary>
+    public int? TotalCount { get; init; }
+
+    /// <summary>Kayıtlar sohbet ekranında gösterilsin mi; kullanıcı yalnız sayı / özet sorduysa false.</summary>
+    public bool IsShownOnScreen { get; init; } = true;
+}

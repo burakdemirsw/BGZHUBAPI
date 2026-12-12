@@ -44,6 +44,7 @@ public class TrendyolService(
     private const string ClaimsToolName = "trendyol_get_claims";
     private const string ApproveClaimItemsToolName = "trendyol_approve_claim_items";
     private const string CustomersToolName = "trendyol_get_customers";
+    private const string OrderSummaryToolName = "trendyol_get_order_summary";
     private const int MaxInventoryPageSize = 100;
     private const int MaxInventoryPagedResultWindow = 10_000;
     private const int MaxInventoryBarcodes = 50;
@@ -54,6 +55,15 @@ public class TrendyolService(
     private static readonly TimeSpan MaxOrderWindow = TimeSpan.FromDays(14);
     private const int CustomerScanPageSize = 200;
     private const int MaxCustomerScanRequests = 40;
+    private const int OrderSummaryPageSize = 200;
+    private const int MaxOrderSummaryRequests = 75;
+
+    // Pencerede bundan çok paket varsa pencere ikiye bölünür; derin sayfalara inilmez.
+    private const int MaxOrderSummaryWindowPackages = 10_000;
+    private static readonly TimeSpan MinOrderSummaryWindow = TimeSpan.FromHours(1);
+
+    // Filtrenin saat dilimi belgelenmediğinden taranan aralık iki uçtan Türkiye saat farkı kadar geniş tutulur.
+    private static readonly TimeSpan OrderSummaryScanMargin = TimeSpan.FromHours(3);
     private const int MaxQuestionPageSize = 50;
     private const int MaxQuestionDateRangeDays = 14;
     private const int MaxClaimPageSize = 50;
@@ -93,6 +103,78 @@ public class TrendyolService(
 
     public Task<TrendyolOrderResponse?> GetOrdersByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, int page = 0, int size = 50, string? status = null, CancellationToken cancellationToken = default)
         => GetOrdersAsync(companyId, new TrendyolOrderQuery(StartDate: startDate, EndDate: endDate, Page: page, Size: size, Status: status), cancellationToken);
+
+    public Task<TrendyolOrderSummary> GetOrderSummaryAsync(Guid companyId, TrendyolOrderSummaryQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate is null || query.EndDate is null)
+            throw new InvalidOperationException("startDate ve endDate zorunludur.");
+
+        var summary = new TrendyolOrderSummaryBuilder(query.StartDate.Value, query.EndDate.Value);
+        ThrowIfInvalid(summary.IsValidRange ? null : "startDate, endDate değerinden büyük olamaz.");
+
+        return RunWithLogContextAsync(companyId, OrderSummaryToolName, async () =>
+        {
+            var isComplete = await ScanOrderPackagesAsync(companyId, summary, cancellationToken);
+            return summary.Build(isTruncated: !isComplete);
+        });
+    }
+
+    /// <summary>
+    /// Aralığın başından bugüne kadar hareket gören bütün paketleri okur: siparişin son hareketi sipariş tarihinden önce
+    /// olamaz, aralıktaki siparişlerin hepsi bunların içindedir. İstek sınırına varılırsa false döner.
+    /// </summary>
+    private async Task<bool> ScanOrderPackagesAsync(Guid companyId, TrendyolOrderSummaryBuilder summary, CancellationToken cancellationToken)
+    {
+        var windows = BuildOrderWindows(summary.StartDateUtc - OrderSummaryScanMargin, DateTime.UtcNow + OrderSummaryScanMargin);
+        var requestCount = 0;
+
+        while (windows.TryPop(out var window))
+        {
+            for (var page = 0; ; page++)
+            {
+                if (requestCount++ >= MaxOrderSummaryRequests)
+                    return false;
+
+                var path = BuildOrdersPath(page, OrderSummaryPageSize, null, null, window.Start, window.End);
+                var response = await SendRequestAsync<TrendyolOrderResponse>(companyId, ApiRequest.Get(OrderModule, path), cancellationToken);
+
+                if (page == 0 && response?.TotalElements > MaxOrderSummaryWindowPackages && window.End - window.Start > MinOrderSummaryWindow)
+                {
+                    var middle = window.Start + (window.End - window.Start) / 2;
+                    windows.Push((window.Start, middle));
+                    windows.Push((middle, window.End));
+                    break;
+                }
+
+                var packages = response?.Content ?? [];
+                summary.Add(packages);
+
+                if (packages.Count < OrderSummaryPageSize || page + 1 >= (response?.TotalPages ?? int.MaxValue))
+                    break;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Aralığı Trendyol'un kabul ettiği en uzun pencerelere böler; en yeni pencere en üsttedir.
+    /// </summary>
+    private static Stack<(DateTime Start, DateTime End)> BuildOrderWindows(DateTime start, DateTime end)
+    {
+        var windows = new Stack<(DateTime Start, DateTime End)>();
+
+        while (start < end)
+        {
+            var windowEnd = end - start > MaxOrderWindow ? start + MaxOrderWindow : end;
+            windows.Push((start, windowEnd));
+            start = windowEnd;
+        }
+
+        return windows;
+    }
 
     public Task<TrendyolOrderResponse?> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
         => GetOrdersAsync(companyId, new TrendyolOrderQuery(OrderNumber: orderNumber), cancellationToken);

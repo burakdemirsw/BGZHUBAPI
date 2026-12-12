@@ -1250,6 +1250,18 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     "yazma işlemidir" geçen tool `WRITE`, diğerleri `READ`); ifadeyi yazmayan yazma tool'u okuma sayılır ve açık başlar.
     Tek tek işlem için teknik bir onay kapısı yoktur; para iadesi ve sipariş iptali bu yüzden şu an tool değildir.
   - Tool eklenince "Neler yapabilirim?" listesine (`dbo.ExtensionChatFeatures`) idempotent scriptle özellik de eklenir.
+  - **Sipariş listeleyen tool `OrderListTools`'a eklenir** (`MarketplaceToolRouter.ResultView.cs`): zorunlu `resultView`
+    (`list` / `count`) parametresi ve toplam (`MarketplaceToolResult.TotalCount`) oradan gelir, tanıma elle yazılmaz.
+    Kullanıcı sayı sorduysa `IsShownOnScreen = false` olur ve ekrana kart çizilmez. Yanıtında toplam farklı adla ya da
+    gövdenin dışında dönen sağlayıcı `TotalCount`'u kendisi doldurur (örn. ikas). Yalnız özet dönen tool
+    `SummaryTools`'a yazılır.
+  - Sohbette en fazla 10 sipariş kartı çizilir (`AiChatRenderPayloadBuilder.MaxRenderPayloadOrderCards`), toplam
+    blokta `TotalCount` olarak gider. Sağlayıcının ham yanıtı mesaja (`RenderPayloadJson`) yazılmaz.
+  - ⚠️ Trendyol `GET /orders`'ın `startDate` / `endDate` filtresi siparişin değil **paketin son hareketinin** tarihine
+    bakar ve `totalElements` paket sayısıdır; "bugün kaç sipariş" bununla cevaplanmaz. Sayı
+    `ITrendyolService.GetOrderSummaryAsync`'ten (`trendyol_get_order_summary`) alınır: paketler gezilir, sipariş
+    tarihine göre süzülür, sipariş numarasıyla tekilleştirilir. `orderDate` Türkiye saatinin UTC gibi yazılmış hâlidir
+    (saat farkı eklenmez).
 - **Araç izinleri**: sohbet bir tool'u ancak kodda varsa, `dbo.ExtensionFunctionTools`'ta genel kaydı (`CompanyId = null`)
   `IsActive = 1` ise ve şirket izin verdiyse sunar (`AiChatService` → `IExtensionToolPermissionService.GetToolAccessAsync`,
   60 sn önbellek; izin değişince bu sunucuda hemen düşer). Şirketin izni `dbo.CompanyExtensionToolPermissions.IsAllowed`,

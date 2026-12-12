@@ -105,7 +105,8 @@ namespace Ai.Application.Services
     }
 
     /// <summary>
-    /// Frontend'in render edeceği içerik bloğu.
+    /// Frontend'in render edeceği içerik bloğu. <c>TotalCount</c>: sipariş bloğunda bulunan toplam kayıt; <c>Orders</c> bunun
+    /// yalnız ekranda gösterilen ilk kayıtlarıdır.
     /// </summary>
     public record AiChatContentBlock(
         string Type,
@@ -115,7 +116,8 @@ namespace Ai.Application.Services
         AiChatTableData? Table = null,
         List<AiChatImageData>? Images = null,
         List<MarketplaceOrderCard>? Orders = null,
-        List<CargoTrackingCard>? Cargos = null);
+        List<CargoTrackingCard>? Cargos = null,
+        int? TotalCount = null);
 
     /// <summary>
     /// Tablo gösterim verisi.
@@ -135,14 +137,14 @@ namespace Ai.Application.Services
         string? Alt = null);
 
     /// <summary>
-    /// Tool çıktısının ham hali.
+    /// Çalışan tool'un özeti. <c>ResponseJson</c> yeni mesajlarda boştur; yalnız eski kayıtlarda ham yanıt bulunur.
     /// </summary>
     public record AiChatToolPayload(
         bool Success,
         string ToolName,
         string QueryKey,
         string RouteType,
-        string ResponseJson,
+        string? ResponseJson,
         int? RowCount,
         int? DurationMs,
         string? Error);

@@ -71,6 +71,16 @@ public sealed record MarketplaceToolResult(
     int? RowCount,
     string? ErrorMessage)
 {
+    /// <summary>
+    /// Sağlayıcının bildirdiği toplam kayıt sayısı (<see cref="RowCount"/> yalnız dönen sayfayı sayar); bildirmiyorsa null.
+    /// </summary>
+    public int? TotalCount { get; init; }
+
+    /// <summary>
+    /// Kayıtlar sohbet ekranında kart / tablo olarak gösterilsin mi; yalnız sayı ya da özet istenen çağrıda false.
+    /// </summary>
+    public bool IsShownOnScreen { get; init; } = true;
+
     public static MarketplaceToolResult Ok(string provider, string toolName, string dataJson, int? rowCount = null)
         => new(true, provider, toolName, dataJson, rowCount, null);
 

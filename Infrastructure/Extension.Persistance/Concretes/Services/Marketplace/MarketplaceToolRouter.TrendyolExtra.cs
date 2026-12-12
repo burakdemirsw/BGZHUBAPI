@@ -7,14 +7,15 @@ using Extension.Application.DTOs.Marketplace;
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 
 /// <summary>
-/// AI Sohbet için Trendyol ek tool'ları: onaylı ürün içerikleri (komisyon, kilit nedeni, tarih filtresi) ve siparişlerden
-/// müşteri arama.
+/// AI Sohbet için Trendyol ek tool'ları: sipariş adedi özeti, onaylı ürün içerikleri (komisyon, kilit nedeni, tarih
+/// filtresi) ve siparişlerden müşteri arama.
 /// </summary>
 public partial class MarketplaceToolRouter
 {
     private const string TrendyolCredentialHint = "Gerekli ayarlar: api_key, api_secret, seller_id.";
     private const string TrendyolGetProductsTool = "trendyol_get_products";
     private const string TrendyolGetCustomersTool = "trendyol_get_customers";
+    private const string TrendyolGetOrderSummaryTool = "trendyol_get_order_summary";
     private const int TrendyolProductDefaultPageSize = 20;
 
     private sealed record TrendyolProductListArgs(
@@ -54,7 +55,20 @@ public partial class MarketplaceToolRouter
             BuildTool(TrendyolGetCustomersTool,
                 "Trendyol " + ExtraCustomerToolDescription,
                 TrendyolCredentialHint,
-                BuildExtraCustomerProperties(supportsIdAndEmail: true, defaultDays: 14))
+                BuildExtraCustomerProperties(supportsIdAndEmail: true, defaultDays: 14)),
+            BuildTool(TrendyolGetOrderSummaryTool,
+                "Trendyol'da verilen tarihlerde verilen siparişleri sayar: tekil sipariş adedi (orderCount), iptal edilen (cancelledOrderCount), "
+                + "iptaller hariç kalan (activeOrderCount), paket adedi ve duruma göre paket dağılımı. \"Bugün kaç siparişim var\", \"dün kaç "
+                + "sipariş geldi\", \"bu hafta kaç sipariş iptal oldu\" gibi sayı sorularında sipariş listeleme araçlarını değil bunu kullan. "
+                + "Sipariş adedi olarak orderCount'u söyle, iptal varsa ayrıca belirt. isTruncated=true ise sayılar eksiktir; bunu söyle ve "
+                + "aralığı daraltmasını öner.",
+                TrendyolCredentialHint,
+                new()
+                {
+                    ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Sipariş tarihi başlangıcı (zorunlu, Türkiye saati). Dönem söylenmediyse bugünün başlangıcı." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Sipariş tarihi bitişi (zorunlu); yalnız gün verilirse o gün dahil." }
+                },
+                ["startDate", "endDate"])
         ],
         ExecuteTrendyolExtraToolAsync);
 
@@ -99,6 +113,13 @@ public partial class MarketplaceToolRouter
             query = query with { EndDate = ExtraInclusiveEnd(query.EndDate) };
             return ExecuteTypedAsync(provider, TrendyolGetCustomersTool,
                 async () => CompactExtraCustomers(await _trendyolService.GetCustomersAsync(companyId, query, cancellationToken)), _ => null);
+        }
+
+        if (toolName.Equals(TrendyolGetOrderSummaryTool, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = DeserializeOrDefault<TrendyolOrderSummaryQuery>(payload) ?? new TrendyolOrderSummaryQuery();
+            return ExecuteTypedAsync(provider, TrendyolGetOrderSummaryTool,
+                () => _trendyolService.GetOrderSummaryAsync(companyId, query, cancellationToken), r => r.OrderCount);
         }
 
         return Task.FromResult(MarketplaceToolResult.Fail(provider, toolName, "Desteklenmeyen Trendyol tool'u."));

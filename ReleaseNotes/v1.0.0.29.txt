@@ -1,0 +1,10 @@
+Sürüm 1.0.0.29 - 12.12.2026 21:06
+
+AI Sohbet
+- Kaç sipariş olduğu sorulduğunda yalnız sayı yazılır, siparişler ekrana dizilmez. Bütün pazaryerleri ve web siteleri
+  için geçerlidir.
+- Trendyol için sipariş özeti eklendi: "Bugün kaç siparişim var?" sorusu sipariş tarihine göre sayılır; iptaller ve
+  paketlerin durumlara göre dağılımı ayrıca söylenir. Önceden o gün hareket gören eski siparişler de sayıya giriyordu.
+- Sipariş listesi istendiğinde en fazla 10 sipariş gösterilir, toplam sayı ayrıca belirtilir.
+- İkas sipariş listesinde toplam sipariş sayısı da söylenir.
+- Sipariş listelenen sohbetler daha hızlı açılır.

@@ -123,8 +123,8 @@ public partial class MarketplaceToolRouter
             BuildTool(TicimaxGetOrdersTool,
                 "Ticimax siparişlerini tarih aralığı, durum ve üyeye göre listeler (en yeni önce). Her sipariş için numara, tarih, durum, "
                 + "müşteri, tutar, kaynak ve kargo bilgisi döner; ürün satırları için ticimax_get_order_by_order_number kullan. "
-                + "\"Bugün kaç sipariş geldi\", \"kargoya verilmeyi bekleyenler\", \"bu müşterinin siparişleri\" gibi sorularda kullan. "
-                + "hasMore=true ise sonraki sayfa vardır.",
+                + "\"Kargoya verilmeyi bekleyenler\", \"bu müşterinin siparişleri\" gibi sorularda kullan; bir dönemde kaç sipariş olduğu "
+                + "soruluyorsa ticimax_get_sales_summary kullan. hasMore=true ise sonraki sayfa vardır, toplam bilinmez.",
                 TicimaxCredentialHint,
                 new()
                 {
@@ -137,8 +137,8 @@ public partial class MarketplaceToolRouter
                 }),
             BuildTool(TicimaxGetSalesSummaryTool,
                 "Ticimax'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, iptal / iade hariç net ciro, ortalama sepet, "
-                + "duruma ve sipariş kaynağına göre dağılım, en çok satan 10 ürün. \"Bu ay ne kadar sattık\", \"en çok satan ürünler\" gibi "
-                + "sorularda kullan. En fazla 1.500 sipariş okunur; isTruncated=true ise aralığı daraltmasını öner.",
+                + "duruma ve sipariş kaynağına göre dağılım, en çok satan 10 ürün. \"Bugün kaç sipariş geldi\", \"bu ay ne kadar sattık\", "
+                + "\"en çok satan ürünler\" gibi sorularda kullan. En fazla 1.500 sipariş okunur; isTruncated=true ise aralığı daraltmasını öner.",
                 TicimaxCredentialHint,
                 new()
                 {

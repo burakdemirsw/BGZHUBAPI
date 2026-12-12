@@ -28,6 +28,8 @@ internal static class AiToolResultPreviewBuilder
         [property: JsonPropertyName("previewRowCount")] int? PreviewRowCount,
         [property: JsonPropertyName("omittedRowCount")] int? OmittedRowCount,
         [property: JsonPropertyName("isPreviewTruncated")] bool IsPreviewTruncated,
+        [property: JsonPropertyName("totalCount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null,
+        [property: JsonPropertyName("isShownOnScreen"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsShownOnScreen = null,
         [property: JsonPropertyName("preview"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? Preview = null,
         [property: JsonPropertyName("previewText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviewText = null);
 
@@ -45,18 +47,23 @@ internal static class AiToolResultPreviewBuilder
             var isTruncated = false;
             var preview = BuildPreviewValue(document.RootElement, depth: 0, ref isTruncated);
             var previewItemCount = preview is List<object?> list ? list.Count : (int?)null;
-            int? omittedRowCount = execution.RowCount.HasValue && previewItemCount.HasValue
-                ? Math.Max(execution.RowCount.Value - previewItemCount.Value, 0)
+
+            // Yalnız sayı sorulduysa ve toplam biliniyorsa sayfanın adedi verilmez; model onu toplam sanmasın.
+            var rowCount = !execution.IsShownOnScreen && execution.TotalCount.HasValue ? null : execution.RowCount;
+            int? omittedRowCount = rowCount.HasValue && previewItemCount.HasValue
+                ? Math.Max(rowCount.Value - previewItemCount.Value, 0)
                 : null;
 
             return JsonSerializer.Serialize(new ToolResultEnvelope(
                 true,
                 execution.ToolName,
-                execution.RowCount,
+                rowCount,
                 ResolvePreviewType(document.RootElement.ValueKind),
                 previewItemCount,
                 omittedRowCount,
                 isTruncated,
+                execution.TotalCount,
+                execution.IsShownOnScreen ? null : false,
                 Preview: preview));
         }
         catch (JsonException)
