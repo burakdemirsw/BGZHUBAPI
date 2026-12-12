@@ -1,4 +1,5 @@
 using System;
+using Extension.Domain.Entities;
 
 namespace Extension.Application.Services.Marketplace;
 
@@ -11,8 +12,10 @@ public interface IExtensionRequestLogContextAccessor
 
     /// <summary>
     /// Geçerli async akış için context bilgisini ayarlar. Açık bir konuşma kapsamı varsa ConversationId context'e eklenir.
+    /// Yalnız yazma işlemleri loglanır; <paramref name="toolType"/> verilmezse tip işlemin adından çözülür
+    /// (<see cref="ExtensionToolTypes.FromToolName"/>).
     /// </summary>
-    void Set(Guid companyId, string providerCode, string toolName);
+    void Set(Guid companyId, string providerCode, string toolName, string? toolType = null);
 
     /// <summary>
     /// Geçerli async akıştaki context bilgisini temizler. Konuşma kapsamına dokunmaz.
@@ -28,4 +31,4 @@ public interface IExtensionRequestLogContextAccessor
 /// <summary>
 /// Extension tool çalıştırma bağlamı.
 /// </summary>
-public sealed record ExtensionRequestLogContext(Guid CompanyId, string ProviderCode, string ToolName, Guid? ConversationId);
+public sealed record ExtensionRequestLogContext(Guid CompanyId, string ProviderCode, string ToolName, string ToolType, Guid? ConversationId);

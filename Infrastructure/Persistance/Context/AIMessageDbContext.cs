@@ -23,12 +23,9 @@ namespace Persistance.Context
         public DbSet<App> Applications { get; set; }
         public DbSet<AppUser> ApplicationUsers { get; set; }
         public DbSet<User> Users { get; set; }
-        public DbSet<UserCompany> UserCompanies { get; set; }
-        public DbSet<UserInvoice> UserInvoices { get; set; }
          public DbSet<Menu> Menus { get; set; }
         public DbSet<RoleMenu> RoleMenus { get; set; }
         public DbSet<MailSetting> MailSettings { get; set; }
-        public DbSet<NetGsmSetting> NetGsmSettings { get; set; }
         public DbSet<BlockedIp> BlockedIps { get; set; }
         public DbSet<DeployAllowedIp> DeployAllowedIps { get; set; }
         public DbSet<DeployNotifyEmail> DeployNotifyEmails { get; set; }
@@ -42,9 +39,6 @@ namespace Persistance.Context
         public DbSet<PushNotificationLog> PushNotificationLogs { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<MessageReactionReason> MessageReactionReasons { get; set; }
-        public DbSet<AiAssistant> AiAssistants { get; set; }
-        public DbSet<AiKnowledge> AiKnowledge { get; set; }
-        public DbSet<AiKnowledgeType> AiKnowledgeTypes { get; set; }
         public DbSet<AiMessage> AiMessages { get; set; }
         public DbSet<AiModel> AiModels { get; set; }
         public DbSet<AiProvider> AiProviders { get; set; }
@@ -60,8 +54,6 @@ namespace Persistance.Context
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<ConversationType> ConversationTypes { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
-        public DbSet<Prompt> Prompts { get; set; }
-        public DbSet<PromptAiAssistant> PromptAiAssistants { get; set; }
         public DbSet<Tag> Tags { get; set; }
         public DbSet<ConversationTag> ConversationTags { get; set; }
         public DbSet<ConversationNote> ConversationNotes { get; set; }
@@ -77,7 +69,6 @@ namespace Persistance.Context
         public DbSet<NebimQueryCategory> NebimQueryCategories { get; set; }
         public DbSet<NebimQueryCategoryMap> NebimQueryCategoryMaps { get; set; }
         public DbSet<NebimQueryParameter> NebimQueryParameters { get; set; }
-        public DbSet<NebimQueryExecutionLog> NebimQueryExecutionLogs { get; set; }
 
         // Segment
         public DbSet<Segment> Segments { get; set; }
@@ -90,9 +81,6 @@ namespace Persistance.Context
         // Shortcuts
         public DbSet<ShortcutType> ShortcutTypes { get; set; }
         public DbSet<Shortcut> Shortcuts { get; set; }
-
-        // Prompt Types
-        public DbSet<PromptType> PromptTypes { get; set; }
 
         // User Types
         public DbSet<UserType> UserTypes { get; set; }
@@ -112,8 +100,6 @@ namespace Persistance.Context
         public DbSet<CompanyExtensionWebhook> CompanyExtensionWebhooks { get; set; }
         public DbSet<ExtensionWebhookEvent> ExtensionWebhookEvents { get; set; }
         public DbSet<CompanyExtensionSetting> CompanyExtensionSettings { get; set; }
-        public DbSet<ConversationMessageExtension> ConversationMessageExtensions { get; set; }
-        public DbSet<ConversationToolCall> ConversationToolCalls { get; set; }
 
         // Subscription Management
         public DbSet<Plan> Plans { get; set; }
@@ -199,8 +185,6 @@ namespace Persistance.Context
                 entity.Property(u => u.PhotoUrl).HasMaxLength(500);
                 entity.Property(u => u.PhoneNumber).HasMaxLength(20);
             });
-            modelBuilder.Entity<UserCompany>().ToTable("UserCompanies");
-            modelBuilder.Entity<UserInvoice>().ToTable("UserInvoices");
             modelBuilder.Entity<Menu>(entity =>
             {
                 entity.ToTable("Menus");
@@ -210,7 +194,6 @@ namespace Persistance.Context
             });
             modelBuilder.Entity<RoleMenu>().ToTable("RoleMenus");
             modelBuilder.Entity<MailSetting>().ToTable("MailSettings");
-            modelBuilder.Entity<NetGsmSetting>().ToTable("NetGsmSettings");
             // Yayın koruma tabloları: Migrations/2026-12-11/AddDeploySecurity.sql (API açılırken yoksa kurulur)
             modelBuilder.Entity<BlockedIp>(entity =>
             {
@@ -320,7 +303,6 @@ namespace Persistance.Context
             });
 
             modelBuilder.Entity<Message>().ToTable("Messages");
-            modelBuilder.Entity<AiAssistant>().ToTable("AiAssistants");
             modelBuilder.Entity<AiMessage>().ToTable("AiMessages");
             modelBuilder.Entity<AiModel>().ToTable("AiModels");
             modelBuilder.Entity<AiProvider>().ToTable("AiProviders");
@@ -574,119 +556,6 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_Messages_ConversationId");
             });
 
-            // AiAssistant configuration
-            modelBuilder.Entity<AiAssistant>(entity =>
-            {
-                entity.ToTable("AiAssistants");
-                entity.HasKey(a => a.Id);
-
-                // Property configurations
-                entity.Property(a => a.UserId).IsRequired();
-                entity.Property(a => a.CompanyId).IsRequired();
-                entity.Property(a => a.Name).IsRequired().HasMaxLength(191);
-                entity.Property(a => a.Order).IsRequired().HasDefaultValue(0);
-                entity.Property(a => a.AiProviderId).IsRequired();
-                entity.Property(a => a.IsBlocked).IsRequired();
-                entity.Property(a => a.AiModelId).IsRequired();
-                entity.Property(a => a.CreatedDate).IsRequired();
-                entity.Property(a => a.UpdatedDate).IsRequired();
-
-                // Relationships
-                entity.HasOne(a => a.User)
-                    .WithMany()
-                    .HasForeignKey(a => a.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(a => a.Company)
-                    .WithMany()
-                    .HasForeignKey(a => a.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(a => a.AiProvider)
-                    .WithMany(p => p.AiAssistants)
-                    .HasForeignKey(a => a.AiProviderId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(a => a.AiModel)
-                    .WithMany()
-                    .HasForeignKey(a => a.AiModelId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(a => a.CompanyId)
-                    .HasDatabaseName("idx_AiAssistants_CompanyId");
-            });
-
-            // AiKnowledge configuration
-            modelBuilder.Entity<AiKnowledge>(entity =>
-            {
-                entity.ToTable("AiKnowledge");
-                entity.HasKey(k => k.Id);
-
-                entity.Property(k => k.CompanyId).IsRequired();
-                entity.Property(k => k.UserId).IsRequired();
-                entity.Property(k => k.AiAssistantId).IsRequired();
-                entity.Property(k => k.ExtensionId).IsRequired();
-                entity.Property(k => k.AiKnowledgeTypeId);
-                entity.Property(k => k.Prop).IsRequired();
-                entity.Property(k => k.Value).IsRequired();
-                entity.Property(k => k.ShortDescription).HasMaxLength(500);
-                entity.Property(k => k.CreatedDate).IsRequired();
-                entity.Property(k => k.UpdatedDate).IsRequired();
-
-                entity.HasOne(k => k.Company)
-                    .WithMany()
-                    .HasForeignKey(k => k.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(k => k.User)
-                    .WithMany()
-                    .HasForeignKey(k => k.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(k => k.Assistant)
-                    .WithMany(a => a.AiKnowledges)
-                    .HasForeignKey(k => k.AiAssistantId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne<ExtensionDefinition>()
-                    .WithMany(e => e.AiKnowledges)
-                    .HasForeignKey(k => k.ExtensionId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(k => k.KnowledgeType)
-                    .WithMany()
-                    .HasForeignKey(k => k.AiKnowledgeTypeId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(k => k.CompanyId)
-                    .HasDatabaseName("idx_AiKnowledge_CompanyId");
-
-                entity.HasIndex(k => k.AiAssistantId)
-                    .HasDatabaseName("idx_AiKnowledge_AiAssistantId");
-
-                entity.HasIndex(k => k.ExtensionId)
-                    .HasDatabaseName("idx_AiKnowledge_ExtensionId");
-
-                entity.HasIndex(k => k.AiKnowledgeTypeId)
-                    .HasDatabaseName("idx_AiKnowledge_AiKnowledgeTypeId");
-            });
-
-            // AiKnowledgeType configuration
-            modelBuilder.Entity<AiKnowledgeType>(entity =>
-            {
-                entity.ToTable("AiKnowledgeTypes");
-                entity.HasKey(t => t.Id);
-
-                entity.Property(t => t.Type).IsRequired().HasMaxLength(50);
-                entity.Property(t => t.IsBlocked).IsRequired();
-                entity.Property(t => t.CreatedDate).IsRequired();
-                entity.Property(t => t.UpdatedDate).IsRequired();
-
-                entity.HasIndex(t => t.Type)
-                    .IsUnique()
-                    .HasDatabaseName("UQ_AiKnowledgeTypes_Type");
-            });
-
             // AiModel configuration
             modelBuilder.Entity<AiModel>(entity =>
             {
@@ -861,12 +730,6 @@ namespace Persistance.Context
                     .HasForeignKey(m => m.MessageId)
                     .OnDelete(DeleteBehavior.SetNull);
 
-                // AiMessage -> AiAssistant
-                entity.HasOne(m => m.Assistant)
-                    .WithMany(a => a.AiMessages)
-                    .HasForeignKey(m => m.AssistantId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
                 // AiMessage -> Conversation
                 entity.HasOne(m => m.Conversation)
                     .WithMany()
@@ -1007,175 +870,11 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
-            // UserCompany relationships
-            modelBuilder.Entity<UserCompany>()
-                .HasOne(uc => uc.User)
-                .WithMany(u => u.UserCompanies)
-                .HasForeignKey(uc => uc.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserCompany>()
-                .HasOne(uc => uc.Country)
-                .WithMany(co => co.UserCompanies)
-                .HasForeignKey(uc => uc.CountryId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserCompany>()
-                .HasOne(uc => uc.City)
-                .WithMany(c => c.UserCompanies)
-                .HasForeignKey(uc => uc.CityId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserCompany>()
-                .HasOne(uc => uc.District)
-                .WithMany(d => d.UserCompanies)
-                .HasForeignKey(uc => uc.DistrictId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // UserInvoice relationships
-            modelBuilder.Entity<UserInvoice>()
-                .HasOne(ui => ui.User)
-                .WithMany(u => u.UserInvoices)
-                .HasForeignKey(ui => ui.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserInvoice>()
-                .HasOne(ui => ui.UserCompany)
-                .WithMany(uc => uc.UserInvoices)
-                .HasForeignKey(ui => ui.UserCompanyId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // UserInvoice -> InvoiceType (legacy, removed)
-
-            modelBuilder.Entity<UserInvoice>()
-                .HasOne(ui => ui.Country)
-                .WithMany(co => co.UserInvoices)
-                .HasForeignKey(ui => ui.CountryId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserInvoice>()
-                .HasOne(ui => ui.City)
-                .WithMany(c => c.UserInvoices)
-                .HasForeignKey(ui => ui.CityId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserInvoice>()
-                .HasOne(ui => ui.District)
-                .WithMany(d => d.UserInvoices)
-                .HasForeignKey(ui => ui.DistrictId)
-                .OnDelete(DeleteBehavior.Restrict);
-
             // ══════════════════════════════════════════════════════════════════════════════
             // PRODUCT & PRODUCT EMBEDDING CONFIGURATION
             // ══════════════════════════════════════════════════════════════════════════════
 
 
-
-            // ══════════════════════════════════════════════════════════════════════════════
-            // PROMPT CONFIGURATION
-            // ══════════════════════════════════════════════════════════════════════════════
-
-            modelBuilder.Entity<Prompt>(entity =>
-            {
-                entity.ToTable("Prompts");
-                entity.HasKey(p => p.Id);
-
-                entity.Property(p => p.PromtTypeId);
-                entity.Property(p => p.PromptText).IsRequired();
-                entity.Property(p => p.ShortDescription).HasMaxLength(100);
-                entity.Property(p => p.Order).IsRequired();
-                entity.Property(p => p.IsFirst).IsRequired();
-                entity.Property(p => p.UserId);
-                entity.Property(p => p.CompanyId);
-                entity.Property(p => p.CreatedDate).IsRequired();
-                entity.Property(p => p.UpdatedDate).IsRequired();
-
-                entity.HasOne(p => p.User)
-                    .WithMany()
-                    .HasForeignKey(p => p.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(p => p.Company)
-                    .WithMany()
-                    .HasForeignKey(p => p.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-            });
-
-            // ══════════════════════════════════════════════════════════════════════════════
-            // PROMPT AI ASSISTANT CONFIGURATION
-            // ══════════════════════════════════════════════════════════════════════════════
-
-            modelBuilder.Entity<PromptAiAssistant>(entity =>
-            {
-                entity.ToTable("PromptAiAssistants");
-                entity.HasKey(pa => pa.Id);
-
-                entity.Property(pa => pa.PromptId).IsRequired();
-                entity.Property(pa => pa.AiAssistantId).IsRequired();
-                entity.Property(pa => pa.Order).IsRequired();
-                entity.Property(pa => pa.IsFirst).IsRequired();
-                entity.Property(pa => pa.UserId);
-                entity.Property(pa => pa.CompanyId);
-                entity.Property(pa => pa.CreatedDate).IsRequired();
-                entity.Property(pa => pa.UpdatedDate).IsRequired();
-
-                // Unique constraint on PromptId + AiAssistantId
-                entity.HasIndex(pa => new { pa.PromptId, pa.AiAssistantId })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_PromptAiAssistants_PromptId_AiAssistantId");
-
-                // Relationship with Prompt
-                entity.HasOne(pa => pa.Prompt)
-                    .WithMany(p => p.PromptAiAssistants)
-                    .HasForeignKey(pa => pa.PromptId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                // Relationship with AiAssistant
-                entity.HasOne(pa => pa.AiAssistant)
-                    .WithMany(a => a.PromptAiAssistants)
-                    .HasForeignKey(pa => pa.AiAssistantId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                // Relationship with User
-                entity.HasOne(pa => pa.User)
-                    .WithMany()
-                    .HasForeignKey(pa => pa.UserId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                // Relationship with Company
-                entity.HasOne(pa => pa.Company)
-                    .WithMany()
-                    .HasForeignKey(pa => pa.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                // Indexes
-                entity.HasIndex(pa => pa.PromptId)
-                    .HasDatabaseName("idx_PromptAiAssistants_PromptId");
-
-                entity.HasIndex(pa => pa.AiAssistantId)
-                    .HasDatabaseName("idx_PromptAiAssistants_AiAssistantId");
-            });
-
-            // ══════════════════════════════════════════════════════════════════════════════
-            // PROMPT TYPE CONFIGURATION
-            // ══════════════════════════════════════════════════════════════════════════════
-
-            modelBuilder.Entity<PromptType>(entity =>
-            {
-                entity.ToTable("PromptTypes");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.Type).IsRequired().HasMaxLength(50);
-                entity.Property(e => e.IsBlocked).IsRequired();
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasIndex(e => e.Type)
-                    .HasDatabaseName("idx_PromptTypes_Type");
-
-                entity.HasIndex(e => e.IsBlocked)
-                    .HasDatabaseName("idx_PromptTypes_IsBlocked");
-            });
 
             // ══════════════════════════════════════════════════════════════════════════════
             // ORDER MANAGEMENT CONFIGURATION
@@ -1664,66 +1363,6 @@ namespace Persistance.Context
                     .HasDatabaseName("idx_CompanyExtensionSettings_CompanyId_ExtensionId");
             });
 
-            modelBuilder.Entity<ConversationMessageExtension>(entity =>
-            {
-                entity.ToTable("ConversationMessageExtensions");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.MessageId).IsRequired();
-                entity.Property(e => e.ExtensionId).IsRequired();
-                entity.Property(e => e.MentionText).IsRequired().HasMaxLength(80);
-                entity.Property(e => e.MentionOrder).IsRequired();
-                entity.Property(e => e.StartIndex);
-                entity.Property(e => e.Length);
-                entity.Property(e => e.SelectionSource).IsRequired().HasMaxLength(20);
-                entity.Property(e => e.Confidence).HasColumnType("decimal(5,2)");
-                entity.Property(e => e.IsPrimary).IsRequired().HasDefaultValue(false);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne(e => e.Message)
-                    .WithMany()
-                    .HasForeignKey(e => e.MessageId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasOne(e => e.Extension)
-                    .WithMany(e => e.ConversationMessageExtensions)
-                    .HasForeignKey(e => e.ExtensionId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => new { e.MessageId, e.MentionOrder })
-                    .HasDatabaseName("idx_ConversationMessageExtensions_MessageId_MentionOrder");
-
-                entity.HasIndex(e => new { e.MessageId, e.ExtensionId, e.MentionOrder })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_ConversationMessageExtensions_MessageId_ExtensionId_MentionOrder");
-            });
-
-            modelBuilder.Entity<ConversationToolCall>(entity =>
-            {
-                entity.ToTable("ConversationToolCalls");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.ConversationMessageExtensionId).IsRequired();
-                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(120);
-                entity.Property(e => e.RequestJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.ResponseJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
-                entity.Property(e => e.LatencyMs);
-                entity.Property(e => e.ErrorCode).HasMaxLength(80);
-                entity.Property(e => e.ErrorMessage).HasMaxLength(1000);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne<ConversationMessageExtension>()
-                    .WithMany(e => e.ToolCalls)
-                    .HasForeignKey(e => e.ConversationMessageExtensionId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasIndex(e => new { e.ConversationMessageExtensionId, e.CreatedDate })
-                    .HasDatabaseName("idx_ConversationToolCalls_MessageExtensionId_CreatedDate");
-            });
-
             modelBuilder.Entity<AiToolGapReason>(entity =>
             {
                 entity.ToTable("AiToolGapReasons");
@@ -1953,32 +1592,6 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.NebimQueryId, e.ParameterName })
                     .IsUnique()
                     .HasDatabaseName("UX_NebimQueryParameters_Query_Param");
-            });
-
-            modelBuilder.Entity<NebimQueryExecutionLog>(entity =>
-            {
-                entity.ToTable("NebimQueryExecutionLogs");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.ConversationId);
-                entity.Property(e => e.NebimQueryId).IsRequired();
-                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.QueryKey).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.RouteType).IsRequired().HasMaxLength(30);
-                entity.Property(e => e.RequestJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.ResponseJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.DurationMs);
-                entity.Property(e => e.RowCount);
-                entity.Property(e => e.IsSuccess).IsRequired();
-                entity.Property(e => e.ErrorMessage).HasMaxLength(2000);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne(e => e.NebimQuery)
-                    .WithMany()
-                    .HasForeignKey(e => e.NebimQueryId)
-                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             // User -> Company relationship
@@ -2251,11 +1864,6 @@ namespace Persistance.Context
                 entity.HasOne(e => e.Conversation)
                     .WithMany()
                     .HasForeignKey(e => e.ConversationId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasOne(e => e.Assistant)
-                    .WithMany()
-                    .HasForeignKey(e => e.AssistantId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(e => e.CompanyId)

@@ -3,3 +3,6 @@
 # kalır; notlar veritabanına (dbo.ReleaseNotes, Api) yazılır ve Sürüm Notları sayfasının API sekmesinde görünür.
 # Müşterinin anlayacağı dille yazılır: ekran / özellik adı başlık, altında "- " ile ne değiştiği. Kod, tablo, dosya adı
 # yazılmaz. Bir maddenin devamı girintili satıra yazılır.
+
+Genel
+- Ekranların zaman zaman 6-7 saniye geç açılmasına ya da hata vermesine neden olan sorun giderildi.

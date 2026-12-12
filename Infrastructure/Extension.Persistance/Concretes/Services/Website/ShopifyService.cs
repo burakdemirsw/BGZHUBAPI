@@ -429,7 +429,7 @@ public class ShopifyService(
 
         var isLocalContext = contextAccessor.Current == null;
         if (isLocalContext)
-            contextAccessor.Set(companyId, ProviderCode, GraphQlToolName);
+            contextAccessor.Set(companyId, ProviderCode, GraphQlToolName, GraphQlOperationGuard.ResolveToolType(request.Query));
 
         try
         {

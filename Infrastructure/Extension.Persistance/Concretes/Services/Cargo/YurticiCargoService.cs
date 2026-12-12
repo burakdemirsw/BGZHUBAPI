@@ -8,7 +8,7 @@ using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
-using Extension.Application.Repositories;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.ServiceModel;
 using System.Xml;
@@ -24,18 +24,17 @@ public class YurticiCargoService : BaseCargoService, IYurticiCargoService
 {
     private const string ProviderCode = "yurticicargo";
     private const string ProviderName = "Yurtiçi";
-    private const string ToolName = "yurtici_get_tracking";
     private const string CreateToolName = "yurtici_create_cargo";
     private const string CancelToolName = "yurtici_cancel_cargo";
     private readonly ILogger<YurticiCargoService> _logger;
 
     public YurticiCargoService(
         IMarketplaceCredentialProvider credentialProvider,
-        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IServiceScopeFactory scopeFactory,
         IExtensionRequestLogContextAccessor contextAccessor,
         ICargoShipmentService cargoShipmentService,
         ILogger<YurticiCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService)
+        : base(credentialProvider, scopeFactory, contextAccessor, cargoShipmentService)
     {
         _logger = logger;
     }
@@ -49,11 +48,6 @@ public class YurticiCargoService : BaseCargoService, IYurticiCargoService
 
         if (string.IsNullOrWhiteSpace(query.CargoBarcode))
             throw new ArgumentException("cargoBarcode zorunludur.", nameof(query));
-
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var requestPayload = JsonSerializer.Serialize(query);
-        YurticiTrackingResponse? responseModel = null;
-        string? errorMessage = null;
 
         try
         {
@@ -88,7 +82,7 @@ public class YurticiCargoService : BaseCargoService, IYurticiCargoService
                 var result = response.queryShipmentResponse?.ShippingDeliveryVO;
                 var details = result?.shippingDeliveryDetailVO;
 
-                responseModel = new YurticiTrackingResponse
+                return new YurticiTrackingResponse
                 {
                     ShippingDeliveryVO = result == null ? null : new YurticiShippingDeliveryVO
                     {
@@ -102,8 +96,6 @@ public class YurticiCargoService : BaseCargoService, IYurticiCargoService
                         }).ToList()
                     }
                 };
-
-                return responseModel;
             }
             finally
             {
@@ -112,23 +104,8 @@ public class YurticiCargoService : BaseCargoService, IYurticiCargoService
         }
         catch (Exception ex)
         {
-            errorMessage = ex.Message;
             _logger.LogError(ex, "Yurtiçi takip sorgusu başarısız. CompanyId={CompanyId}", companyId);
             throw;
-        }
-        finally
-        {
-            stopwatch.Stop();
-            var responsePayload = responseModel != null ? JsonSerializer.Serialize(responseModel) : null;
-            await LogExternalCallAsync(
-                companyId,
-                ProviderCode,
-                ToolName,
-                requestPayload,
-                responsePayload,
-                responseModel != null,
-                errorMessage,
-                stopwatch.ElapsedMilliseconds);
         }
     }
 

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.Ai;
-using Ai.Domain.Entities;
 
 namespace Ai.Application.Services;
 
@@ -28,11 +27,11 @@ public interface IOpenAiClientService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Prompt listesi, chat geçmişi ve yeni mesajı OpenAI Responses API formatına dönüştürür.
+    /// Sistem prompt'u, chat geçmişi ve yeni mesajı OpenAI Responses API formatına dönüştürür.
     /// chatHistory, bu turda yanıtlanacak kullanıcı mesajlarını içermemelidir; newMessage ayrıca eklenir.
     /// </summary>
     (string? Instructions, List<OpenAiInputItem> Input) BuildOpenAiMessages(
-        List<Prompt> prompts,
+        string systemPrompt,
         List<ChatHistoryItem> chatHistory,
         string newMessage,
         string? newMessageFile = null,

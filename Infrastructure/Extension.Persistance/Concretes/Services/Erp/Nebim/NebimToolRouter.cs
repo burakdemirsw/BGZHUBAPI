@@ -16,6 +16,7 @@ using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
@@ -31,22 +32,22 @@ public sealed class NebimToolRouter : INebimToolRouter
     private const string QueryCacheKeyPrefix = "nebim:queries:";
 
     private readonly INebimQueryRepository _nebimQueryRepository;
-    private readonly INebimQueryExecutionLogRepository _nebimQueryExecutionLogRepository;
     private readonly INebimIntegratorService _nebimIntegratorService;
     private readonly IMemoryCache _cache;
+    private readonly ILogger<NebimToolRouter> _logger;
     private readonly TimeSpan _cacheDuration;
 
     public NebimToolRouter(
         INebimQueryRepository nebimQueryRepository,
-        INebimQueryExecutionLogRepository nebimQueryExecutionLogRepository,
         INebimIntegratorService nebimIntegratorService,
         IMemoryCache cache,
-        IOptions<AiChatProcessingOptions> options)
+        IOptions<AiChatProcessingOptions> options,
+        ILogger<NebimToolRouter> logger)
     {
         _nebimQueryRepository = nebimQueryRepository;
-        _nebimQueryExecutionLogRepository = nebimQueryExecutionLogRepository;
         _nebimIntegratorService = nebimIntegratorService;
         _cache = cache;
+        _logger = logger;
         _cacheDuration = TimeSpan.FromSeconds(Math.Max(1, options.Value.ConfigCacheSeconds));
     }
 
@@ -83,7 +84,7 @@ public sealed class NebimToolRouter : INebimToolRouter
             .ToList();
     }
 
-    public async Task<NebimToolExecutionResponse> ExecuteToolAsync(Guid companyId, string toolName, string argumentsJson, Guid? conversationId = null, CancellationToken cancellationToken = default)
+    public async Task<NebimToolExecutionResponse> ExecuteToolAsync(Guid companyId, string toolName, string argumentsJson, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
 
@@ -100,14 +101,12 @@ public sealed class NebimToolRouter : INebimToolRouter
             var rowCount = TryResolveRowCount(responseJson);
             stopwatch.Stop();
 
-            await LogExecutionAsync(query, companyId, conversationId, argumentsJson, responseJson, rowCount, stopwatch.ElapsedMilliseconds, true, null);
-
             return new NebimToolExecutionResponse(true, query.ToolName, query.QueryKey, IntegratorRouteType, responseJson, rowCount, (int)stopwatch.ElapsedMilliseconds, null);
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            await LogExecutionAsync(query, companyId, conversationId, argumentsJson, null, null, stopwatch.ElapsedMilliseconds, false, ex.Message);
+            _logger.LogError(ex, "Nebim sorgusu başarısız. CompanyId={CompanyId}, Tool={ToolName}", companyId, query.ToolName);
             return new NebimToolExecutionResponse(false, query.ToolName, query.QueryKey, IntegratorRouteType, "{}", null, (int)stopwatch.ElapsedMilliseconds, ex.Message);
         }
     }
@@ -153,40 +152,6 @@ public sealed class NebimToolRouter : INebimToolRouter
             JsonValueKind.False => "0",
             _ => property.GetRawText()
         };
-    }
-
-    private async Task LogExecutionAsync(
-        NebimQuery query,
-        Guid companyId,
-        Guid? conversationId,
-        string? requestJson,
-        string? responseJson,
-        int? rowCount,
-        long durationMs,
-        bool isSuccess,
-        string? error)
-    {
-        var log = new NebimQueryExecutionLog
-        {
-            Id = Guid.NewGuid(),
-            CompanyId = companyId,
-            ConversationId = conversationId,
-            NebimQueryId = query.Id,
-            ToolName = query.ToolName,
-            QueryKey = query.QueryKey,
-            RouteType = IntegratorRouteType,
-            RequestJson = requestJson,
-            ResponseJson = responseJson,
-            RowCount = rowCount,
-            DurationMs = (int)durationMs,
-            IsSuccess = isSuccess,
-            ErrorMessage = error,
-            CreatedDate = DateTime.Now,
-            UpdatedDate = DateTime.Now
-        };
-
-        await _nebimQueryExecutionLogRepository.AddAsync(log);
-        await _nebimQueryExecutionLogRepository.SaveChangesAsync();
     }
 
     private static int? TryResolveRowCount(string responseJson)

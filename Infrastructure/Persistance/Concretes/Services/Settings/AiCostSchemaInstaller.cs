@@ -15,8 +15,7 @@ namespace Persistance.Concretes.Services
     /// <summary>
     /// API açılırken AI loglarının yeni kolonlarını ve kur tablosunu yoksa kurar: AiRequestLogs.Source / SourceRecordId
     /// (Migrations/Ai/2026-12-11/AddAiRequestLogSource.sql), dbo.ExchangeRates ve AiRequestLogs.LocalCurrencyCode /
-    /// ExchangeRate / LocalCost (AddAiLocalCost.sql); AI Sohbet Ayarları tablosu dbo.AiChatSettings
-    /// (Migrations/Ai/2026-12-12/AddAiChatSettings.sql); ortak bilgi bankası dbo.KnowledgeBaseTypes / KnowledgeBaseEntries
+    /// ExchangeRate / LocalCost (AddAiLocalCost.sql); ortak bilgi bankası dbo.KnowledgeBaseTypes / KnowledgeBaseEntries
     /// ve AI Sohbet'in varsayılan talimatları (Migrations/Ai/2026-12-12/AddKnowledgeBase.sql; AI Sohbet talimatını
     /// buradan okur), Soru &amp; Cevap ve E-Ticaret AI Asistanı kayıtlarının bu tabloya bir kerelik taşınması
     /// (Migrations/Ai/2026-12-12/MoveAppKnowledgeToKnowledgeBase.sql; tablolardan sonra çalışır), AI uygulamalarının modeli
@@ -32,7 +31,7 @@ namespace Persistance.Concretes.Services
     /// </remarks>
     public sealed class AiCostSchemaInstaller(IServiceScopeFactory scopeFactory, ILogger<AiCostSchemaInstaller> logger) : IHostedService
     {
-        private static readonly string[] ScriptResources = { "AiRequestLogSource.Tables.sql", "AiLocalCost.Tables.sql", "AiChatSettings.Tables.sql", "AppCode.Rename.sql",
+        private static readonly string[] ScriptResources = { "AiRequestLogSource.Tables.sql", "AiLocalCost.Tables.sql", "AppCode.Rename.sql",
             "KnowledgeBase.Tables.sql", "KnowledgeBase.AppMove.sql", "AiAppModelSettings.Tables.sql" };
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
@@ -58,7 +57,7 @@ namespace Persistance.Concretes.Services
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                logger.LogError(ex, "AI tabloları / kolonları kurulamadı (AiRequestLogs, ExchangeRates, AiChatSettings, KnowledgeBase, AiAppModelSettings). Script'ler elle çalıştırılmalı.");
+                logger.LogError(ex, "AI tabloları / kolonları kurulamadı (AiRequestLogs, ExchangeRates, KnowledgeBase, AiAppModelSettings). Script'ler elle çalıştırılmalı.");
             }
         }
 

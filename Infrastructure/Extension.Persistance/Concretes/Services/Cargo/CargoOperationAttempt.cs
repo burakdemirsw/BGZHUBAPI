@@ -1,8 +1,8 @@
 namespace Extension.Persistance.Concretes.Services.Cargo;
 
 /// <summary>
-/// Kargo oluşturma/iptal sırasında firmaya giden/gelen gövdeyi toplar; hata ayıklamada kullanılır,
-/// kalıcı kaydı ExtensionRequestLogs tutar.
+/// Kargo oluşturma/iptal sırasında firmaya giden/gelen gövdeyi toplar. SOAP firmalarında (Aras, Yurtiçi, Sürat)
+/// ExtensionRequestLogs kaydı bu gövdelerle yazılır; HTTP firmalarında kaydı istek logu katmanı yazar.
 /// </summary>
 public sealed class CargoOperationAttempt
 {

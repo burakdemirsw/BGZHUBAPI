@@ -24,6 +24,7 @@ public class StorefrontChatService(
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
     IStorefrontRepository<StorefrontChatMessage> messageRepository,
     IStorefrontAssistantService assistantService,
+    IStorefrontChatPhotoService photoService,
     IStorefrontCartService cartService,
     IStorefrontCheckoutService checkoutService,
     IStorefrontProductService productService,
@@ -35,6 +36,7 @@ public class StorefrontChatService(
     private const int MaxOriginLength = 200;
     private const int MaxIpLength = 45;
     private const int MaxUserAgentLength = 400;
+    private const string PhotoPreview = "Fotoğraf";
 
     /// <summary>Kartlar CardsJson'a camelCase yazılır; widget aynı biçimi okur.</summary>
     private static readonly JsonSerializerOptions CardJson = new(JsonSerializerDefaults.Web);
@@ -45,7 +47,8 @@ public class StorefrontChatService(
     public async Task<StorefrontChatConfigResponse> GetConfigAsync(StorefrontChatConfigRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
-        return new StorefrontChatConfigResponse(widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor, widget.LauncherText);
+        return new StorefrontChatConfigResponse(
+            widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor, widget.LauncherText, photoService.IsEnabled);
     }
 
     /// <inheritdoc />
@@ -124,7 +127,8 @@ public class StorefrontChatService(
     public async Task<SendStorefrontChatMessageResponse> SendMessageAsync(SendStorefrontChatMessageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var text = request.Text?.Trim() ?? string.Empty;
-        if (text.Length == 0)
+        var hasPhoto = !string.IsNullOrWhiteSpace(request.Photo);
+        if (text.Length == 0 && !hasPhoto)
             throw StorefrontErrors.MessageRequired;
         if (text.Length > _options.MaxMessageLength)
             throw StorefrontErrors.MessageTooLong(_options.MaxMessageLength);
@@ -138,14 +142,20 @@ public class StorefrontChatService(
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
 
-        var viewedProduct = await FindViewedProductAsync(widget, request.ProductId, cancellationToken);
+        var photo = hasPhoto ? await ReadPhotoAsync(session, request.Photo!, cancellationToken) : null;
+        var cards = new List<StorefrontChatCard>();
+        if (await FindViewedProductAsync(widget, request.ProductId, cancellationToken) is { } viewedProduct)
+            cards.Add(viewedProduct);
+        if (photo is not null)
+            cards.Add(new StorefrontPhotoCard(photo.Url));
+
         var message = new StorefrontChatMessage
         {
             Id = Guid.NewGuid(),
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Visitor,
             Content = text,
-            CardsJson = viewedProduct is null ? null : SerializeCards([viewedProduct]),
+            CardsJson = cards.Count == 0 ? null : SerializeCards(cards),
             CreatedDate = now,
             UpdatedDate = now,
         };
@@ -154,6 +164,9 @@ public class StorefrontChatService(
         session.MessageCount++;
         Touch(session, now);
         StorefrontConversationRules.ApplyMessage(session, message);
+        // Yazısız fotoğraf sohbet listesinde "Kart gönderildi" diye görünmesin.
+        if (photo is not null && text.Length == 0)
+            session.LastMessagePreview = PhotoPreview;
 
         // Oturum ve mesaj aynı bağlamdadır; tek SaveChanges ikisini birlikte yazar. Ziyaretçi mesajı AI'dan önce
         // kaydedilir: AI hata verse de mesaj kaybolmaz ve asistan geçmişi bu mesajla birlikte okur.
@@ -164,7 +177,7 @@ public class StorefrontChatService(
         if (session.IsAiPaused)
             return new SendStorefrontChatMessageResponse([ToResponse(message)]);
 
-        var reply = await assistantService.ReplyAsync(widget, session, cancellationToken);
+        var reply = await assistantService.ReplyAsync(widget, session, photo, cancellationToken);
         var answer = await AddAssistantMessageAsync(session, reply.Text, reply.Cards);
 
         return new SendStorefrontChatMessageResponse([ToResponse(message), ToResponse(answer)]);
@@ -226,6 +239,26 @@ public class StorefrontChatService(
 
     private static Guid RequireLineId(StorefrontChatActionRequest request)
         => request.LineId is { } id && id != Guid.Empty ? id : throw StorefrontErrors.CartLineNotFound;
+
+    /// <summary>Ziyaretçinin fotoğrafını doğrular, temizler ve saklar. Sunucuda resimle arama kapalıysa fotoğraf kabul edilmez.</summary>
+    private async Task<StorefrontVisitorPhoto> ReadPhotoAsync(StorefrontChatSession session, string base64, CancellationToken cancellationToken)
+    {
+        if (!photoService.IsEnabled)
+            throw StorefrontErrors.PhotoUnavailable;
+
+        var sentCount = await messageRepository
+            .GetWhere(m => m.SessionId == session.Id && m.RoleCode == StorefrontCodes.MessageRoles.Visitor
+                && m.CardsJson != null && m.CardsJson.Contains(PhotoCardMarker), tracking: false)
+            .CountAsync(cancellationToken);
+        if (sentCount >= _options.MaxPhotosPerSession)
+            throw StorefrontErrors.PhotoLimitReached;
+
+        var photo = photoService.Read(base64);
+        return photo with { Url = await photoService.StoreAsync(session.CompanyId, session.Id, photo, cancellationToken) };
+    }
+
+    /// <summary>Fotoğraf kartının CardsJson'daki izi (kartlar camelCase ve boşluksuz yazılır).</summary>
+    private const string PhotoCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Photo + "\"";
 
     /// <summary>Mesaj yazılırken detayı açık olan ürünün kartı; ürün mağazanın dizininde yoksa null (mesaj yine gider).</summary>
     private async Task<StorefrontViewedProductCard?> FindViewedProductAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)

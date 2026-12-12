@@ -90,7 +90,14 @@ public record AiChatModelInfo(
     decimal? OutputPrice,
     decimal? Temperature = null,
     decimal? TopP = null,
-    string? ReasoningEffort = null);
+    string? ReasoningEffort = null)
+{
+    /// <summary>İsteğin USD maliyeti; modelin fiyatı tanımlı değilse maliyet bilinmez, null döner.</summary>
+    public decimal? CalculateCostUsd(int? inputTokens, int? outputTokens)
+        => InputPrice is null && OutputPrice is null
+            ? null
+            : ((inputTokens ?? 0) * (InputPrice ?? 0) + (outputTokens ?? 0) * (OutputPrice ?? 0)) / 1_000_000m;
+}
 
 /// <summary>
 /// Tool yetersizlik türü özeti; Code, Domain.Enums.AiToolGapReasonCode değeridir.

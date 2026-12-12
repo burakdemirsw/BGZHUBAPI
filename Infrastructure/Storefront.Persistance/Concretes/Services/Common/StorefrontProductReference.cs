@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 namespace Storefront.Persistance.Concretes.Services.Common;
 
 /// <summary>
-/// Arama metnindeki doğrudan ürün göstergesi: sitedeki ürünün linki ya da ürün numarası ("17719", "ürün no 17719").
+/// Arama metnindeki doğrudan ürün göstergesi: sitedeki ürünün linki ya da ürün numarası ("17719", "ürün no 17719",
+/// "#17719 var mı").
 /// Link verilmişse <see cref="LinkPath"/> doludur ve <see cref="SearchText"/> linkteki ürün adıdır; ürün bulunamazsa
 /// (örn. başka sitenin linki) bu kelimelerle aranır.
 /// </summary>
@@ -54,7 +55,13 @@ internal sealed partial record StorefrontProductReference(string SearchText, str
 
     private static string? ParseNumber(string text)
     {
-        var tokens = StorefrontSearchText.Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // Numara olduğu açıkça yazılmışsa cümlenin geri kalanına bakılmaz ("#17719 var mı", "17719 nolu ürünün bedenleri").
+        var normalized = StorefrontSearchText.Normalize(text);
+        var marked = HashNumber().Match(text) is { Success: true } hash ? hash : NamedNumber().Match(normalized);
+        if (marked.Success)
+            return marked.Groups["number"].Value;
+
+        var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var rest = tokens.Where(t => !NumberWords.Contains(t)).ToList();
         if (rest.Count != 1 || rest[0].Length > MaxNumberLength || !rest[0].All(char.IsAsciiDigit))
             return null;
@@ -68,4 +75,11 @@ internal sealed partial record StorefrontProductReference(string SearchText, str
 
     [GeneratedRegex(@"-(\d{1,10})$")]
     private static partial Regex TrailingNumber();
+
+    [GeneratedRegex(@"(?<![\w#])#\s?(?<number>[0-9]{1,10})(?!\w)")]
+    private static partial Regex HashNumber();
+
+    /// <summary>Arama biçimindeki metinde "urun no 17719" ya da "17719 nolu urun" (sipariş numarası karışmasın diye "urun" aranır).</summary>
+    [GeneratedRegex(@"\burun(?:u|un|unun)? (?:no|nolu|numara|numarasi|numarali|kodu?|kodlu|id) (?<number>[0-9]{1,10})\b|\b(?<number>[0-9]{1,10}) (?:nolu|no lu|numarali|kodlu) urun")]
+    private static partial Regex NamedNumber();
 }

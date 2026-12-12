@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -15,6 +16,7 @@ using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Repositories;
 using Extension.Domain.Entities;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Extension.Persistance.Concretes.Services.Cargo;
 /// <summary>
@@ -24,19 +26,23 @@ public abstract class BaseCargoService
 {
     protected readonly IMarketplaceCredentialProvider CredentialProvider;
     protected readonly IHttpClientFactory? HttpClientFactory;
-    protected readonly IExtensionRequestLogRepository ExtensionRequestLogRepository;
     protected readonly IExtensionRequestLogContextAccessor ContextAccessor;
     protected readonly ICargoShipmentService CargoShipmentService;
 
+    private const int MaxBodyLogLength = 10000;
+    private const int MaxErrorLogLength = 1000;
+
+    private readonly IServiceScopeFactory _scopeFactory;
+
     protected BaseCargoService(
         IMarketplaceCredentialProvider credentialProvider,
-        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IServiceScopeFactory scopeFactory,
         IExtensionRequestLogContextAccessor contextAccessor,
         ICargoShipmentService cargoShipmentService,
         IHttpClientFactory? httpClientFactory = null)
     {
         CredentialProvider = credentialProvider;
-        ExtensionRequestLogRepository = extensionRequestLogRepository;
+        _scopeFactory = scopeFactory;
         ContextAccessor = contextAccessor;
         CargoShipmentService = cargoShipmentService;
         HttpClientFactory = httpClientFactory;
@@ -136,23 +142,34 @@ public abstract class BaseCargoService
             isLocalContext = true;
         }
 
+        var attempt = new CargoOperationAttempt();
+        var stopwatch = Stopwatch.StartNew();
+        string? errorMessage = null;
+
         try
         {
             validate();
-            return await executeAsync(new CargoOperationAttempt());
+            return await executeAsync(attempt);
         }
-        catch (AppException)
+        catch (AppException ex)
         {
+            errorMessage = ex.Message;
             throw;
         }
         catch (Exception ex)
         {
+            errorMessage = ex.Message;
             // Ağ, SOAP ve kimlik bilgisi hataları standart kargo hatasına çevrilir; ham istek ve
             // cevap ExtensionRequestLogs'ta kalır.
             throw toProviderError(ex.Message);
         }
         finally
         {
+            // HTTP firmalarını istek logu katmanı yazar; SOAP çağrısı oradan geçmez, kaydı burada yazılır.
+            // Giden gövde yoksa firmaya istek gitmemiştir.
+            if (HttpClientFactory is null && attempt.RequestJson is not null)
+                await LogSoapOperationAsync(context, attempt, errorMessage, stopwatch.ElapsedMilliseconds);
+
             if (isLocalContext)
             {
                 ContextAccessor.Clear();
@@ -288,7 +305,8 @@ public abstract class BaseCargoService
     }
 
     /// <summary>
-    /// Belirtilen url'e HTTP isteği gönderir ve cevabı döndürür.
+    /// Belirtilen url'e HTTP isteği gönderir ve cevabı döndürür. Oturum açma gibi yazma olmayan ve şifre taşıyan
+    /// istekler <paramref name="isLogged"/> = false ile loglamasız istemciden gönderilir.
     /// </summary>
     protected async Task<string> SendRequestAsync(
         string url,
@@ -296,12 +314,13 @@ public abstract class BaseCargoService
         string? payload = null,
         Dictionary<string, string>? headers = null,
         AuthenticationHeaderValue? authHeader = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool isLogged = true)
     {
         if (HttpClientFactory == null)
             throw new InvalidOperationException("HttpClientFactory tanımlı değil.");
 
-        using var client = HttpClientFactory.CreateClient("extension-http-logger");
+        using var client = isLogged ? HttpClientFactory.CreateClient("extension-http-logger") : HttpClientFactory.CreateClient();
 
         if (headers != null)
         {
@@ -334,45 +353,41 @@ public abstract class BaseCargoService
     }
 
     /// <summary>
-    /// SOAP ve benzeri standart dışı çağrılar için istek ve yanıtı manuel olarak veri tabanına loglar.
+    /// SOAP ile yapılan kargo oluşturma/iptal işlemini ExtensionRequestLogs'a yazar.
     /// </summary>
-    protected async Task LogExternalCallAsync(
-        Guid companyId,
-        string providerCode,
-        string toolName,
-        string requestBody,
-        string? responseBody,
-        bool isSuccess,
-        string? errorMessage,
-        long durationMs)
+    private async Task LogSoapOperationAsync(CargoOperationContext context, CargoOperationAttempt attempt, string? errorMessage, long durationMs)
     {
         try
         {
-            var startedAt = DateTime.UtcNow.AddMilliseconds(-durationMs);
+            // Ayrı scope: log yazılamazsa çağıranın DbContext'inde bozuk kayıt takılı kalmasın.
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var repository = scope.ServiceProvider.GetRequiredService<IExtensionRequestLogRepository>();
             var now = DateTime.UtcNow;
 
-            var log = new ExtensionRequestLog
+            await repository.AddAsync(new ExtensionRequestLog
             {
                 Id = Guid.NewGuid(),
-                CompanyId = companyId,
-                ProviderCode = providerCode,
-                ToolName = toolName,
-                RequestJson = requestBody.Length > 10000 ? requestBody.Substring(0, 10000) : requestBody,
-                ResponseJson = responseBody != null ? (responseBody.Length > 10000 ? responseBody.Substring(0, 10000) : responseBody) : null,
-                IsSuccess = isSuccess,
-                ErrorMessage = errorMessage != null ? (errorMessage.Length > 1000 ? errorMessage.Substring(0, 1000) : errorMessage) : null,
+                CompanyId = context.CompanyId,
+                ConversationId = ContextAccessor.Current?.ConversationId,
+                ProviderCode = context.ProviderCode,
+                ToolName = context.ToolName,
+                RequestJson = Truncate(attempt.RequestJson, MaxBodyLogLength),
+                ResponseJson = Truncate(attempt.ResponseJson, MaxBodyLogLength),
+                IsSuccess = errorMessage is null,
+                ErrorMessage = Truncate(errorMessage, MaxErrorLogLength),
                 RowCount = null,
                 DurationMs = durationMs,
-                CreatedDate = startedAt,
+                CreatedDate = now.AddMilliseconds(-durationMs),
                 UpdatedDate = now
-            };
-
-            await ExtensionRequestLogRepository.AddAsync(log);
-            await ExtensionRequestLogRepository.SaveChangesAsync();
+            });
+            await repository.SaveChangesAsync();
         }
         catch
         {
             // Loglama hatası ana akışı bozmasın
         }
     }
+
+    private static string? Truncate(string? value, int maxLength)
+        => value is not null && value.Length > maxLength ? value[..maxLength] : value;
 }

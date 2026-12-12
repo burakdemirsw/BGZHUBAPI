@@ -30,7 +30,5 @@ namespace Extension.Domain.Entities
         public virtual ICollection<ExtensionSettingDefinition> SettingDefinitions { get; set; } = [];
         public virtual ICollection<ExtensionFunctionTool> FunctionTools { get; set; } = [];
         public virtual ICollection<ExtensionChatFeature> ChatFeatures { get; set; } = [];
-        public virtual ICollection<AiKnowledge> AiKnowledges { get; set; } = [];
-        public virtual ICollection<ConversationMessageExtension> ConversationMessageExtensions { get; set; } = [];
     }
 }

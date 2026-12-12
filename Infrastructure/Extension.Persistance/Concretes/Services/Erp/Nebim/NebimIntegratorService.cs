@@ -10,6 +10,7 @@ using Extension.Application.DTOs.Marketplace;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
+using Extension.Domain.Entities;
 using Domain.Exceptions;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
@@ -58,7 +59,7 @@ public sealed class NebimIntegratorService : INebimIntegratorService
     /// <inheritdoc />
     public Task<string> PostAsync(Guid companyId, string content, string operationName, CancellationToken cancellationToken = default)
     {
-        return SendCommandAsync(companyId, PostCommand, HttpMethod.Post, content, operationName);
+        return SendCommandAsync(companyId, PostCommand, HttpMethod.Post, content, operationName, ExtensionToolTypes.Write);
     }
 
     /// <inheritdoc />
@@ -68,7 +69,7 @@ public sealed class NebimIntegratorService : INebimIntegratorService
             throw AppErrors.NebimProcNameRequired;
 
         var content = JsonSerializer.Serialize(request, RequestJsonOptions);
-        return SendCommandAsync(companyId, RunProcCommand, HttpMethod.Get, content, $"RunProc:{request.ProcName}");
+        return SendCommandAsync(companyId, RunProcCommand, HttpMethod.Get, content, $"RunProc:{request.ProcName}", ExtensionToolTypes.Read);
     }
 
     private async Task<string> SendCommandAsync(
@@ -76,12 +77,13 @@ public sealed class NebimIntegratorService : INebimIntegratorService
         string command,
         HttpMethod method,
         string content,
-        string operationName)
+        string operationName,
+        string toolType)
     {
         var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode);
         var sessionId = await ConnectAsync(companyId, credentials);
 
-        _logContextAccessor.Set(companyId, ProviderCode, operationName);
+        _logContextAccessor.Set(companyId, ProviderCode, operationName, toolType);
 
         using var client = _httpClientFactory.CreateClient("extension-http-logger");
         client.Timeout = PostTimeout;
@@ -113,7 +115,7 @@ public sealed class NebimIntegratorService : INebimIntegratorService
             Password = credentials.Require(PasswordKey)
         });
 
-        _logContextAccessor.Set(companyId, ProviderCode, ConnectOperationName);
+        _logContextAccessor.Set(companyId, ProviderCode, ConnectOperationName, ExtensionToolTypes.Read);
 
         using var client = _httpClientFactory.CreateClient("extension-http-logger");
         var url = $"{GetBaseUrl(credentials)}/IntegratorService/Connect?{Uri.EscapeDataString(query)}";

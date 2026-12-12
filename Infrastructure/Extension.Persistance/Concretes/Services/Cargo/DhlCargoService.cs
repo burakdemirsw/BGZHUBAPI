@@ -14,7 +14,7 @@ using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
-using Extension.Application.Repositories;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Extension.Persistance.Concretes.Services.Cargo;
@@ -49,11 +49,11 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
     public DhlCargoService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IServiceScopeFactory scopeFactory,
         IExtensionRequestLogContextAccessor contextAccessor,
         ICargoShipmentService cargoShipmentService,
         ILogger<DhlCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService, httpClientFactory)
+        : base(credentialProvider, scopeFactory, contextAccessor, cargoShipmentService, httpClientFactory)
     {
         _logger = logger;
     }
@@ -501,7 +501,8 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
 
         try
         {
-            var content = await SendRequestAsync("https://api.mngkargo.com.tr/mngapi/api/token", HttpMethod.Post, payload, headers, null, cancellationToken);
+            // Oturum açma yazma işlemi değildir ve şifre taşır; loglanmaz.
+            var content = await SendRequestAsync("https://api.mngkargo.com.tr/mngapi/api/token", HttpMethod.Post, payload, headers, null, cancellationToken, isLogged: false);
             using var document = JsonDocument.Parse(content);
             if (document.RootElement.ValueKind == JsonValueKind.Object &&
                 document.RootElement.TryGetProperty("jwt", out var jwtElement) &&

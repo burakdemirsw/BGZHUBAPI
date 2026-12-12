@@ -27,6 +27,10 @@
  *   saniye sonra düğmeden balon çıkar. Balon × ile kapatılınca ya da sohbet açılınca o sekmede bir daha çıkmaz.
  * - Masaüstünde başlıktaki düğmeyle tam ekrana geçilir (sekmede hatırlanır, sohbet kapanınca normale döner);
  *   telefonda sohbet zaten tam ekrandır.
+ * - Fotoğraf: config.canSendPhoto açıksa (mağazada resimle arama çalışıyorsa) yazma alanında fotoğraf düğmesi çıkar.
+ *   Seçilen görsel tarayıcıda küçültülüp JPEG'e çevrilir (dosyadaki konum vb. bilgiler gitmez) ve mesajla birlikte
+ *   gönderilir (message photo: base64); yazı zorunlu değildir. Sunucu fotoğrafa benzeyen ürünleri arar; fotoğraf
+ *   mesajda "photo" kartı olarak görünür.
  */
 (() => {
   'use strict';
@@ -71,6 +75,14 @@
   const WIDGET_UNAVAILABLE = 'STOREFRONT_101';
   /** Ayar açık ve oturumda telefon yok: önce cep telefonu girilmeli. */
   const PHONE_REQUIRED = 'STOREFRONT_129';
+  /** Fotoğraf kabul edilmedi: 134 mağazada resimle arama kapalı, 135 okunamadı, 136 çok büyük, 137 sohbetin fotoğraf sınırı doldu. */
+  const PHOTO_UNAVAILABLE = 'STOREFRONT_134';
+  const PHOTO_REJECTED = [PHOTO_UNAVAILABLE, 'STOREFRONT_135', 'STOREFRONT_136', 'STOREFRONT_137'];
+  /** Gönderilen fotoğrafın en uzun kenarı (px) ve JPEG kalitesi; arama için yeterli, yükleme küçük kalır. */
+  const PHOTO_MAX_SIDE = 1280;
+  const PHOTO_QUALITY = 0.85;
+  const PHOTO_PREFIX = 'data:image/jpeg;base64,';
+  const PHOTO_BUSY_LABEL = 'Fotoğraf inceleniyor…';
   const DEFAULT_PLACEHOLDER = 'Bir şey sorun…';
   const PRODUCT_PLACEHOLDER = 'Bu ürün hakkında sorun…';
   /** Ne beklendiği yazılan işlemler (action → metin); diğerlerinde yalnız "yazıyor" göstergesi çıkar. */
@@ -124,6 +136,8 @@
     pin: '<path d="M20 10c0 5-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
     wallet: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>',
     receipt: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+    camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+    image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
   };
 
   const CSS = `
@@ -350,6 +364,37 @@ button:disabled { cursor: default; }
 .sf-send .sf-icon svg { width: 18px; height: 18px; }
 .sf-footnote { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 880px; margin: 8px auto 0; color: var(--sf-muted); font-size: 11px; }
 .sf-footnote .sf-icon svg { width: 12px; height: 12px; }
+
+/* Fotoğraf: ekleme düğmesi, gönderilmeyi bekleyen fotoğraf, mesajdaki fotoğraf */
+.sf-composer-box.sf-has-attach { padding-left: 5px; }
+.sf-attach {
+  width: 38px; height: 38px; flex: none; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--sf-muted);
+  display: inline-flex; align-items: center; justify-content: center; transition: background .15s ease, color .15s ease;
+}
+.sf-attach:not(:disabled):hover { background: var(--sf-accent-soft); color: var(--sf-accent); }
+.sf-attach:focus-visible { outline: 3px solid var(--sf-accent-ring); outline-offset: 2px; }
+.sf-attach:disabled { opacity: .45; }
+.sf-attach .sf-icon svg { width: 20px; height: 20px; }
+.sf-photo-draft { display: flex; align-items: center; gap: 12px; max-width: 880px; margin: 0 auto 10px; }
+.sf-photo-thumb { position: relative; flex: none; }
+.sf-photo-thumb img { display: block; width: 56px; height: 56px; border: 1px solid var(--sf-border); border-radius: 12px; object-fit: cover; background: var(--sf-soft); }
+.sf-photo-remove {
+  position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; padding: 0; border: 2px solid var(--sf-bg); border-radius: 50%;
+  background: var(--sf-text); color: var(--sf-bg); display: inline-flex; align-items: center; justify-content: center;
+}
+/* Görünen düğme küçük kalsın, dokunma alanı 36px olsun. */
+.sf-photo-remove::after { content: ''; position: absolute; inset: -8px; }
+.sf-photo-remove .sf-icon svg { width: 12px; height: 12px; stroke-width: 3; }
+.sf-busy .sf-photo-remove { pointer-events: none; opacity: .55; }
+.sf-photo-hint { min-width: 0; color: var(--sf-muted); font-size: 12.5px; line-height: 1.4; }
+.sf-photo { display: block; width: 200px; max-width: 72%; border: 1px solid var(--sf-border); border-radius: 16px; overflow: hidden; background: var(--sf-soft); line-height: 0; }
+.sf-photo img { display: block; width: 100%; max-height: 280px; object-fit: cover; }
+.sf-pending .sf-photo { opacity: .6; }
+.sf-photo-missing {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--sf-border); border-radius: 10px;
+  background: var(--sf-bg); color: var(--sf-muted); font-size: 12px;
+}
+.sf-photo-missing .sf-icon svg { width: 14px; height: 14px; }
 
 /* Kartlar */
 .sf-card {
@@ -728,12 +773,12 @@ textarea.sf-input { resize: vertical; }
 
     if (!chat) {
       const first = fresh.find((message) => message.role === 'visitor') || fresh[0];
-      chat = { token, title: snippet(first.text) || 'Sohbet', preview: '', at: null, unread: 0 };
+      chat = { token, title: snippet(first.text) || (hasPhoto(first) ? 'Fotoğraf' : 'Sohbet'), preview: '', at: null, unread: 0 };
       chats.push(chat);
     }
     if (fresh.length) {
       const last = fresh[fresh.length - 1];
-      chat.preview = snippet(last.text) || 'Ürün önerisi';
+      chat.preview = snippet(last.text) || (hasPhoto(last) ? 'Fotoğraf' : 'Ürün önerisi');
       chat.at = last.createdDate;
     }
     chat.unread = read ? 0 : (Number(chat.unread) || 0) + fresh.filter((message) => message.role !== 'visitor').length;
@@ -866,6 +911,42 @@ textarea.sf-input { resize: vertical; }
     return fragment;
   }
 
+  const hasPhoto = (message) => list(message.cards).some((card) => card.type === 'photo');
+
+  /**
+   * Seçilen görseli tarayıcıda küçültüp JPEG'e çevirir (data adresi): yükleme küçülür, saydam zemin beyaz olur,
+   * dosyadaki konum gibi bilgiler gönderilmez. Tarayıcının açamadığı dosyada hata verir.
+   */
+  function readPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const source = new Image();
+      source.onload = () => {
+        URL.revokeObjectURL(url);
+        const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(source.naturalWidth, source.naturalHeight, 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+        const context = canvas.getContext('2d');
+        if (!context) {
+          reject(new Error('canvas'));
+          return;
+        }
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(source, 0, 0, canvas.width, canvas.height);
+        const data = canvas.toDataURL('image/jpeg', PHOTO_QUALITY);
+        if (data.indexOf(PHOTO_PREFIX) === 0) resolve(data);
+        else reject(new Error('encode'));
+      };
+      source.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('decode'));
+      };
+      source.src = url;
+    });
+  }
+
   function autosize(textarea) {
     textarea.style.height = 'auto';
     textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
@@ -925,8 +1006,17 @@ textarea.sf-input { resize: vertical; }
     const messages = el('div', { class: 'sf-messages', role: 'log', 'aria-live': 'polite' }, thread);
     const textarea = el('textarea', { rows: 1, maxlength: MAX_MESSAGE_LENGTH, placeholder: DEFAULT_PLACEHOLDER, 'aria-label': 'Mesajınız' });
     const send = el('button', { type: 'submit', class: 'sf-send', 'aria-label': 'Gönder', title: 'Gönder', disabled: true }, icon('send'));
+    // Fotoğraf düğmesi yalnız mağazada resimle arama çalışıyorsa görünür.
+    const canSendPhoto = !!(config && config.canSendPhoto);
+    const fileInput = el('input', { type: 'file', accept: 'image/*', hidden: true, tabindex: -1, 'aria-hidden': 'true', onchange: () => pickPhoto() });
+    const attach = el('button', {
+      type: 'button', class: 'sf-attach', 'aria-label': 'Fotoğraf ekle', title: 'Fotoğraf ekle: fotoğraftaki ürünü ya da benzerlerini bulalım',
+      hidden: !canSendPhoto, onclick: () => fileInput.click(),
+    }, icon('camera'));
+    const photoDraft = el('div', { class: 'sf-photo-draft', hidden: true });
+    const composerBox = el('div', { class: `sf-composer-box${canSendPhoto ? ' sf-has-attach' : ''}` }, attach, textarea, send);
     const composer = el('form', { class: 'sf-composer', onsubmit: (e) => { e.preventDefault(); sendMessage(); } },
-      el('div', { class: 'sf-composer-box' }, textarea, send),
+      photoDraft, composerBox, fileInput,
       el('div', { class: 'sf-footnote' }, icon('spark'), 'Yapay zekâ destekli asistan'));
     // Tam ekran ve kapatma düğmeleri iki görünümün başlığında da vardır.
     const expands = [];
@@ -986,8 +1076,9 @@ textarea.sf-input { resize: vertical; }
 
     ui = {
       root, panel, launcher, chatView, stage, header, messages, thread, textarea, send, expands,
-      listView, chats, chatCount, newChat,
-      typing: null, phoneGate: null, teaser: null, sheet: null, lastDay: null, title, config: config || {},
+      listView, chats, chatCount, newChat, composerBox, attach, fileInput, photoDraft,
+      // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
+      typing: null, phoneGate: null, teaser: null, sheet: null, lastDay: null, photo: null, title, config: config || {},
     };
 
     // Sayfa değişse de (ör. "Ürünü İncele") açık sohbet açık, tam ekransa tam ekran kalır.
@@ -1288,7 +1379,53 @@ textarea.sf-input { resize: vertical; }
   }
 
   function updateSend() {
-    ui.send.disabled = state.busy || state.phoneRequired || !ui.textarea.value.trim();
+    ui.send.disabled = state.busy || state.phoneRequired || (!ui.textarea.value.trim() && !ui.photo);
+    ui.attach.disabled = state.busy || state.phoneRequired;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Fotoğraf
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** Gönderilmeyi bekleyen fotoğrafı yazma alanının üstünde gösterir; boş değer kaldırır. */
+  function setPhoto(photo) {
+    ui.photo = photo || null;
+    ui.photoDraft.textContent = '';
+    ui.photoDraft.hidden = !ui.photo;
+    if (ui.photo) {
+      ui.photoDraft.append(
+        el('div', { class: 'sf-photo-thumb' },
+          el('img', { src: ui.photo, alt: 'Eklenen fotoğraf' }),
+          el('button', {
+            type: 'button', class: 'sf-photo-remove', 'aria-label': 'Fotoğrafı kaldır', title: 'Fotoğrafı kaldır',
+            onclick: () => { setPhoto(null); if (!isMobile()) focusInput(); },
+          }, icon('close'))),
+        el('div', { class: 'sf-photo-hint' }, 'Fotoğraftaki ürünü ya da benzerlerini sizin için arayalım. İsterseniz bir not da yazabilirsiniz.'));
+    }
+    updateSend();
+  }
+
+  /** Seçilen dosyayı gönderilmeyi bekleyen fotoğraf yapar. */
+  async function pickPhoto() {
+    const file = ui.fileInput.files && ui.fileInput.files[0];
+    // Aynı dosya yeniden seçilebilsin.
+    ui.fileInput.value = '';
+    if (!file) return;
+    try {
+      setPhoto(await readPhoto(file));
+      if (!isMobile()) focusInput();
+    } catch (e) {
+      appendSystem('Bu görsel açılamadı; JPG ya da PNG bir fotoğraf seçin.');
+    }
+  }
+
+  /** Mağazada resimle arama kapandıysa (ayar önbelleği eski) düğme kaldırılır; ayar yeniden okunur. */
+  function disablePhoto() {
+    setPhoto(null);
+    ui.config.canSendPhoto = false;
+    ui.attach.hidden = true;
+    ui.composerBox.classList.remove('sf-has-attach');
+    local.remove('config');
   }
 
   function addWelcome() {
@@ -1473,21 +1610,31 @@ textarea.sf-input { resize: vertical; }
 
   async function sendMessage() {
     const text = ui.textarea.value.trim();
-    if (!text || state.busy || !state.loaded || state.phoneRequired) return;
+    const photo = ui.photo;
+    if ((!text && !photo) || state.busy || !state.loaded || state.phoneRequired) return;
 
     const product = ui.sheet ? ui.sheet.product : unsent && unsent.text === text ? unsent.product : null;
     unsent = null;
     closeDetails();
     ui.textarea.value = '';
     autosize(ui.textarea);
+    setPhoto(null);
     // Sunucunun kaydettiği mesaj gelince yerine konur (o artık canlandırılmaz).
-    const viewed = product ? [{ type: 'viewed_product', name: product.name, imageUrl: product.imageUrl }] : null;
-    const pending = addMessage({ role: 'visitor', text, cards: viewed }, true);
+    const cards = [];
+    if (product) cards.push({ type: 'viewed_product', name: product.name, imageUrl: product.imageUrl });
+    if (photo) cards.push({ type: 'photo', imageUrl: photo });
+    const pending = addMessage({ role: 'visitor', text, cards }, true);
     pending.classList.add('sf-pending', 'sf-msg-new');
-    setBusy(true);
+    setBusy(true, photo ? PHOTO_BUSY_LABEL : null);
     try {
-      const data = await call('message', { text, productId: product ? product.productId : null });
+      const data = await call('message', { text, productId: product ? product.productId : null, photo: photo ? photo.slice(PHOTO_PREFIX.length) : null });
       pending.remove();
+      // Fotoğraf sunucuda saklanamadıysa bu ekranda yine görünsün.
+      if (photo) {
+        list(data && data.messages).forEach((message) => list(message.cards).forEach((card) => {
+          if (card.type === 'photo' && !card.imageUrl) card.imageUrl = photo;
+        }));
+      }
       appendMessages(data && data.messages);
     } catch (e) {
       pending.remove();
@@ -1496,6 +1643,9 @@ textarea.sf-input { resize: vertical; }
         ui.textarea.value = text;
         autosize(ui.textarea);
       }
+      // Kabul edilmeyen fotoğraf yeniden gönderilmez; başka hatada (bağlantı vb.) yazıyla birlikte geri konur.
+      if (e.code === PHOTO_UNAVAILABLE) disablePhoto();
+      else if (photo && !ui.photo && PHOTO_REJECTED.indexOf(e.code) < 0) setPhoto(photo);
       // Ayar sohbet açıkken açıldıysa: mesaj kaybolmaz, telefon girilince tekrar gönderilir.
       if (e.code === PHONE_REQUIRED) showPhoneGate();
       else appendSystem(e.message);
@@ -1598,9 +1748,11 @@ textarea.sf-input { resize: vertical; }
     const operator = message.role === 'operator';
     const body = el('div', { class: 'sf-msg-body' });
     if (operator) body.append(el('div', { class: 'sf-sender' }, 'Müşteri Temsilcisi'));
+    const cards = list(message.cards);
+    // Fotoğraf yazının üstünde durur.
+    cards.filter((card) => card.type === 'photo').forEach((card) => body.append(photoCard(card)));
     if (message.text) body.append(el('div', { class: 'sf-bubble' }, visitor || operator ? message.text : formatText(message.text)));
 
-    const cards = list(message.cards);
     const products = cards.filter((card) => card.type === 'product');
     if (products.length) body.append(el('div', { class: 'sf-carousel' }, products.map(productCard)));
 
@@ -2301,6 +2453,20 @@ textarea.sf-input { resize: vertical; }
     return el('div', { class: 'sf-viewed', title: card.name },
       image(card.imageUrl, 'sf-viewed-img'),
       el('span', { class: 'sf-viewed-name' }, card.name));
+  }
+
+  /**
+   * Ziyaretçinin gönderdiği fotoğraf. Adres sunucudan gelir (http/https) ya da gönderim sürerken tarayıcıdaki kopyadır
+   * (JPEG data adresi); fotoğraf saklanamadıysa yalnız etiket görünür.
+   */
+  function photoCard(card) {
+    const draft = typeof card.imageUrl === 'string' && card.imageUrl.indexOf(PHOTO_PREFIX) === 0;
+    const src = draft ? card.imageUrl : safeUrl(card.imageUrl);
+    if (!src) return el('div', { class: 'sf-photo-missing' }, icon('image'), 'Fotoğraf');
+    const picture = el('img', { src, alt: 'Gönderilen fotoğraf', loading: 'lazy' });
+    return draft
+      ? el('div', { class: 'sf-photo' }, picture)
+      : el('a', { class: 'sf-photo', href: src, target: '_blank', rel: 'noopener noreferrer', title: 'Fotoğrafı aç' }, picture);
   }
 
   const CARD_RENDERERS = {

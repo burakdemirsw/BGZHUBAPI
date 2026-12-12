@@ -30,6 +30,12 @@ public static class StorefrontErrors
     /// <summary>Widget'ta "sohbetten önce telefon" açık, oturumda telefon yok; widget bu kodla telefon formunu gösterir.</summary>
     public static AppException PhoneRequiredBeforeChat => new("STOREFRONT_129", "Sohbete başlamak için cep telefonunuzu girin.", (int)HttpStatusCode.BadRequest);
 
+    // ── Fotoğraf (sohbet içi) ──
+    public static AppException PhotoUnavailable => new("STOREFRONT_134", "Fotoğraf gönderimi şu anda kullanılamıyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException PhotoInvalid => new("STOREFRONT_135", "Fotoğraf okunamadı; JPEG, PNG ya da WebP bir görsel gönderin.", (int)HttpStatusCode.BadRequest);
+    public static AppException PhotoTooLarge(int maxMegabytes) => new("STOREFRONT_136", $"Fotoğraf en fazla {maxMegabytes} MB olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException PhotoLimitReached => new("STOREFRONT_137", "Bu sohbette gönderilebilecek fotoğraf sayısına ulaşıldı.", (int)HttpStatusCode.TooManyRequests);
+
     // ── Ürün dizini (panel); STOREFRONT_009-011 ve 013 eski mağaza bilgileri ekranınındı (artık ortak Bilgi Bankası) ──
     public static AppException CatalogProviderNotSupported(string code) => new("STOREFRONT_012", $"Bu e-ticaret eklentisinden ürün okunamıyor: {code}", (int)HttpStatusCode.BadRequest);
     // STOREFRONT_014 widget'ın AI modeli içindi; model artık uygulamanın AI Ayarları'nda (AI_026-028).

@@ -80,7 +80,6 @@ namespace Extension.Persistance
             services.AddScoped<INebimQueryCategoryRepository, NebimQueryCategoryRepository>();
             services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
             services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
-            services.AddScoped<INebimQueryExecutionLogRepository, NebimQueryExecutionLogRepository>();
             services.AddScoped<INebimIntegratorService, NebimIntegratorService>();
             services.AddScoped<INebimToolRouter, NebimToolRouter>();
             services.AddScoped<INebimQueryCatalogService, NebimQueryCatalogService>();

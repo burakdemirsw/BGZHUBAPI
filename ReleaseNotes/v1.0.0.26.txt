@@ -1,0 +1,16 @@
+Sürüm 1.0.0.26 - 12.12.2026 20:20
+
+Eklenti İstek Logları
+- Artık yalnız eklentide kayıt değiştiren işlemler (stok ve fiyat güncelleme, soru cevaplama, iade onayı, fatura, kargo
+  açma ve iptal gibi) kaydediliyor; sipariş, ürün ve soru listeleme gibi yalnız bilgi getiren istekler kaydedilmiyor.
+- Aras, Yurtiçi ve Sürat Kargo'da gönderi açma ve iptal işlemleri de artık kaydediliyor.
+
+E-Ticaret AI Asistanı
+- Müşteri sohbete fotoğraf gönderebiliyor; asistan fotoğraftaki ürünü ya da benzerlerini buluyor. Ürünün yalnız ilk
+  resmine değil bütün resimlerine bakılıyor. Özellik, sunucuda resimle arama açıldığında devreye giriyor.
+- Müşteri bir ürünün benzerlerini isteyebiliyor (resimle arama açıkken).
+- Ürün numarası ya da ürün linki yazılınca o ürün doğrudan bulunuyor (örn. "#17719 var mı").
+
+AI Kullanımı
+- Maliyet artık her modelin kendi tanımlı fiyatıyla hesaplanıyor; önceden OpenAI modellerinin hepsi aynı fiyattan
+  sayılıyordu. Fiyatı tanımlanmamış modelin maliyeti boş kalır. Maliyeti yalnız Sistem Yöneticisi görür.

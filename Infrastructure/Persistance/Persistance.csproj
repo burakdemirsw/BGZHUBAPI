@@ -29,7 +29,8 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.5" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.0" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.0" />
+    <!-- 1.22.0 kullanılmaz: dxcore.dll ister, Windows Server 2022 öncesinde bu dosya olmadığı için yüklenemez. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.1" />
     <!-- Görsel okuma / küçültme. ImageSharp yerine: onun açığı kapatılmış sürümleri (3.2+) derlemede lisans anahtarı ister. -->
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="Qdrant.Client" Version="1.20.1" />
@@ -55,8 +56,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Migrations\Ai\2026-12-11\AddAiRequestLogSource.sql" LogicalName="AiRequestLogSource.Tables.sql" />
     <EmbeddedResource Include="Migrations\Ai\2026-12-11\AddAiLocalCost.sql" LogicalName="AiLocalCost.Tables.sql" />
-    <!-- AI Sohbet Ayarları (şirketin sohbet modeli) -->
-    <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddAiChatSettings.sql" LogicalName="AiChatSettings.Tables.sql" />
     <!-- Ortak bilgi bankası (AI modüllerinin bilgi ve talimatları) + AI Sohbet'in varsayılan talimatları -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddKnowledgeBase.sql" LogicalName="KnowledgeBase.Tables.sql" />
     <!-- Soru & Cevap ve E-Ticaret AI Asistanı kayıtlarının ortak bilgi bankasına taşınması (bir kerelik) -->

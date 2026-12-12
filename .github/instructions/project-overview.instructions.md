@@ -461,11 +461,9 @@ Yeni entity/CRUD eklerken **tam sıra**:
 | `RoleMenusController` | `RoleMenuService` | RoleMenu | Rol-Menü ilişkisi |
 | `RoleUsersController` | `RoleUserService` | RoleUser | Rol-Kullanıcı ilişkisi |
 | `ItemsController` | `ItemService` | Item | by-application filtresi |
-| `UserCompaniesController` | `UserCompanyService` | UserCompany | |
 | `AddressesController` | `AddressService` | Country, City, District | Birleşik servis |
 | `AppsController` | `AppService` | Application, ApplicationUser, ApplicationProperty | Birleşik servis |
 | `MailSettingsController` | `MailSettingService` | MailSetting | CRUD + mail gönderme (`/send`) |
-| `NetGsmSettingsController` | `NetGsmSettingService` | NetGsmSetting | SMS ayarları |
 
 ---
 

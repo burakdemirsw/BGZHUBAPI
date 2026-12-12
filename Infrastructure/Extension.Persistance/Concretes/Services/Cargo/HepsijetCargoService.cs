@@ -14,7 +14,7 @@ using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
-using Extension.Application.Repositories;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Extension.Persistance.Concretes.Services.Cargo;
@@ -39,11 +39,11 @@ public class HepsijetCargoService : BaseCargoService, IHepsijetCargoService
     public HepsijetCargoService(
         IHttpClientFactory httpClientFactory,
         IMarketplaceCredentialProvider credentialProvider,
-        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IServiceScopeFactory scopeFactory,
         IExtensionRequestLogContextAccessor contextAccessor,
         ICargoShipmentService cargoShipmentService,
         ILogger<HepsijetCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService, httpClientFactory)
+        : base(credentialProvider, scopeFactory, contextAccessor, cargoShipmentService, httpClientFactory)
     {
         _logger = logger;
     }

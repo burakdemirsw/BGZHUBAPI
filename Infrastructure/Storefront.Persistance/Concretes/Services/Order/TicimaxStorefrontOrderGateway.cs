@@ -260,7 +260,8 @@ public class TicimaxStorefrontOrderGateway(
     }
 
     /// <summary>
-    /// Çağrıyı süresiyle birlikte ExtensionRequestLogs'a yazar; hata çağırana aynen fırlatılır.
+    /// Yazma çağrısını süresiyle birlikte ExtensionRequestLogs'a yazar (okumalar, örn. üye arama, yazılmaz); hata çağırana
+    /// aynen fırlatılır.
     /// <paramref name="rejection"/> cevapta Ticimax'in reddini okur: dönen metin varsa çağrı kayıtta başarısız görünür
     /// (sonuç yine çağırana döner).
     /// </summary>
@@ -289,7 +290,8 @@ public class TicimaxStorefrontOrderGateway(
         finally
         {
             stopwatch.Stop();
-            await WriteLogAsync(companyId, toolName, logRequest, answered ? logResponse(result!) : null, error, succeeded, stopwatch.ElapsedMilliseconds);
+            if (ExtensionToolTypes.FromToolName(toolName) == ExtensionToolTypes.Write)
+                await WriteLogAsync(companyId, toolName, logRequest, answered ? logResponse(result!) : null, error, succeeded, stopwatch.ElapsedMilliseconds);
         }
     }
 

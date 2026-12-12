@@ -213,9 +213,9 @@ public class AiChatService : IAiChatService
             await RecordToolGapAsync(gapScope, selectionGap.Reason, cancellationToken, contextJson: selectionGap.ContextJson);
 
         // Koşullu talimatlar (ör. uygun araç yoksa) araç seçimine göre eklendiği için talimat araç seçiminden sonra kurulur.
-        var prompts = AiChatInstructionBuilder.BuildPrompts(
-            request.CompanyId, knowledge, toolSelection.HasToolMatch, AiChatInstructionBuilder.BuildClosedToolsInstruction(codeTools, toolAccess));
-        var (instructions, input) = _openAiClientService.BuildOpenAiMessages(prompts, turn.History, effectiveMessage, turn.File, turn.FileType);
+        var systemPrompt = AiChatInstructionBuilder.BuildSystemPrompt(
+            knowledge, toolSelection.HasToolMatch, AiChatInstructionBuilder.BuildClosedToolsInstruction(codeTools, toolAccess));
+        var (instructions, input) = _openAiClientService.BuildOpenAiMessages(systemPrompt, turn.History, effectiveMessage, turn.File, turn.FileType);
         var toolDefinitions = BuildToolDefinitions(toolSelection, marketplaceTools);
         var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, Source: AiRequestSources.AiChat);
 
@@ -402,7 +402,7 @@ public class AiChatService : IAiChatService
                 marketplaceResult.ErrorMessage);
         }
 
-        return await _nebimToolRouter.ExecuteToolAsync(request.CompanyId, functionName, resolvedArguments, request.ConversationId, cancellationToken);
+        return await _nebimToolRouter.ExecuteToolAsync(request.CompanyId, functionName, resolvedArguments, cancellationToken);
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

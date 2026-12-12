@@ -48,8 +48,6 @@ namespace Persistance
             services.AddScoped<IAppRepository, AppRepository>();
             services.AddScoped<IAppUserRepository, AppUserRepository>();
             services.AddScoped<IAppService, AppService>();
-            services.AddScoped<IUserCompanyRepository, UserCompanyRepository>();
-            services.AddScoped<IUserCompanyService, UserCompanyService>();
             services.AddScoped<IUserTypeRepository, UserTypeRepository>();
             services.AddScoped<IUserTypeService, UserTypeService>();
 
@@ -74,7 +72,6 @@ namespace Persistance
             services.AddScoped<IMailSettingRepository, MailSettingRepository>();
             services.AddScoped<IMailSettingService, MailSettingService>();
             services.AddScoped<IEmailTemplateService, EmailTemplateService>();
-            services.AddScoped<INetGsmSettingRepository, NetGsmSettingRepository>();
 
             services.AddScoped<IRegisterInvitationRepository, RegisterInvitationRepository>();
 

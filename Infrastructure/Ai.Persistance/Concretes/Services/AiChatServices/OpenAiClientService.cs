@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -243,9 +244,7 @@ public class OpenAiClientService : IOpenAiClientService
             }
 
             var usage = openAiResponse?.Usage;
-            decimal? costUsd = usage is null
-                ? null
-                : (usage.InputTokens ?? 0) * 0.00000015m + (usage.OutputTokens ?? 0) * 0.0000006m;
+            var costUsd = usage is null ? null : modelInfo?.CalculateCostUsd(usage.InputTokens, usage.OutputTokens);
 
             _logger.LogInformation("OpenAI Responses API yanıtı alındı: {InputTokens} input, {OutputTokens} output, ToolCalls={ToolCallCount}, Duration={DurationMs}ms",
                 usage?.InputTokens, usage?.OutputTokens, toolCalls?.Count ?? 0, http.DurationMs);
@@ -703,6 +702,13 @@ public class OpenAiClientService : IOpenAiClientService
         }
     }
 
+    /// <summary>İsteğin içine gömülü görsel ("data:image/jpeg;base64,...").</summary>
+    private static readonly Regex InlineImage = new(@"data:image/[^;""]+;base64,[^""]+", RegexOptions.Compiled);
+
+    /// <summary>Gömülü görselleri loga yazmaz: log tablosu yüzlerce KB'lık satırlarla şişmesin, müşteri fotoğrafı logda kalmasın.</summary>
+    private static string? WithoutInlineImages(string? requestBody)
+        => requestBody is null ? null : InlineImage.Replace(requestBody, "[görsel]");
+
     private async Task LogRequestAsync(
         AiRequestLogContext? logContext,
         string? requestBody,
@@ -739,7 +745,7 @@ public class OpenAiClientService : IOpenAiClientService
                 AssistantId: logContext.AssistantId,
                 Endpoint: endpointInfo,
                 Model: modelInfo,
-                RequestBody: requestBody,
+                RequestBody: WithoutInlineImages(requestBody),
                 ResponseBody: responseBody,
                 StatusCode: statusCode,
                 IsSuccess: isSuccess,
@@ -760,7 +766,7 @@ public class OpenAiClientService : IOpenAiClientService
 
     /// <inheritdoc />
     public (string? Instructions, List<OpenAiInputItem> Input) BuildOpenAiMessages(
-        List<Prompt> prompts,
+        string systemPrompt,
         List<ChatHistoryItem> chatHistory,
         string newMessage,
         string? newMessageFile = null,
@@ -768,11 +774,8 @@ public class OpenAiClientService : IOpenAiClientService
     {
         var input = new List<OpenAiInputItem>();
 
-        // System promptları ve konuşma notlarını instructions olarak birleştir
-        var systemParts = new List<string>();
-
-        foreach (var prompt in prompts)
-            systemParts.Add(prompt.PromptText);
+        // Sistem prompt'u ve konuşma notlarını instructions olarak birleştir
+        var systemParts = new List<string> { systemPrompt };
 
         var conversationNotes = chatHistory
             .Where(h => h.ItemType == ChatHistoryItemType.ConversationNote && !string.IsNullOrEmpty(h.MessageText))
@@ -782,7 +785,7 @@ public class OpenAiClientService : IOpenAiClientService
         if (conversationNotes.Count > 0)
             systemParts.Add("ÖNCEKİ KONUŞMALARDAN ALINAN BİLGİLER:\n" + string.Join("\n", conversationNotes));
 
-        var instructions = systemParts.Count > 0 ? string.Join("\n\n", systemParts) : null;
+        var instructions = string.Join("\n\n", systemParts);
 
         // function_call/output çiftleri için geçici call_id takibi
         string? lastFunctionCallId = null;

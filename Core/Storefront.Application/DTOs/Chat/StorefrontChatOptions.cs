@@ -16,6 +16,12 @@ public class StorefrontChatOptions
     /// <summary>Oturumda ziyaretçi mesajı + kart düğmesi işlemi sınırı.</summary>
     public int MaxMessagesPerSession { get; set; } = 300;
     public int HistoryLimit { get; set; } = 50;
+    /// <summary>Ziyaretçinin gönderdiği fotoğrafın en büyük boyutu (bayt).</summary>
+    public int MaxPhotoBytes { get; set; } = 6 * 1024 * 1024;
+    /// <summary>Fotoğrafın saklanan kopyasının uzun kenarı (piksel); büyük fotoğraf küçültülür.</summary>
+    public int PhotoMaxDimension { get; set; } = 1280;
+    /// <summary>Bir oturumda gönderilebilecek fotoğraf sayısı.</summary>
+    public int MaxPhotosPerSession { get; set; } = 20;
     public string[] PanelOrigins { get; set; } = [];
 
     /// <summary>AI'a bağlam olarak verilen son mesaj sayısı.</summary>

@@ -10,13 +10,17 @@ public record StorefrontClientContext(string? Origin, string? Ip, string? UserAg
 /// <summary>Widget'ın görünüm ayarlarını ister; anahtar script'teki data-key değeridir.</summary>
 public record StorefrontChatConfigRequest(string PublicKey);
 
-/// <summary>Widget'ın görünümü (müşteriye açık; iç ayar dönmez). LauncherText: sohbet düğmesinden çıkan balonun yazısı.</summary>
+/// <summary>
+/// Widget'ın görünümü (müşteriye açık; iç ayar dönmez). LauncherText: sohbet düğmesinden çıkan balonun yazısı.
+/// CanSendPhoto: ziyaretçi fotoğraf gönderebilir (sunucuda resimle arama açık); değilse widget fotoğraf düğmesini göstermez.
+/// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
     string? WelcomeMessage,
     string Position,
     string? AccentColor,
-    string? LauncherText);
+    string? LauncherText,
+    bool CanSendPhoto = false);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -40,8 +44,9 @@ public record StorefrontChatPhoneResponse(string Phone);
 
 /// <summary>
 /// Ziyaretçinin yazdığı mesaj. ProductId: yazarken detayı açık olan ürün (yoksa boş); dizinde bulunmazsa yok sayılır.
+/// Photo: ziyaretçinin gönderdiği fotoğraf, base64 (JPEG / PNG / WebP); fotoğraf varsa Text boş olabilir.
 /// </summary>
-public record SendStorefrontChatMessageRequest(string PublicKey, string SessionToken, string Text, string? ProductId = null);
+public record SendStorefrontChatMessageRequest(string PublicKey, string SessionToken, string? Text, string? ProductId = null, string? Photo = null);
 
 /// <summary>
 /// Oturumun mesaj geçmişini ister. After verilirse yalnız o tarihten sonra yazılan mesajlar döner (widget sohbet

@@ -7,9 +7,8 @@
     AiModelId için FK yoktur: model silinir ya da pasife alınırsa servis bunu görür ve sohbet varsayılan modele döner
     (AiModels silinirken bu tablo engel olmaz).
 
-    API bu script'i açılırken kendisi çalıştırır (gömülü kaynak: AiChatSettings.Tables.sql, AiCostSchemaInstaller);
-    API'nin bu sürümü tablo olmadan sohbet yanıtı üretemez. Elle çalıştırmak da güvenlidir: tekrar çalıştırılabilir ve
-    tek transaction içinde çalışır. Önkoşul: dbo.Companies. Çalıştırma: sqlcmd -f 65001. GO ve süslü parantez kullanılmaz.
+    ARTIK ÇALIŞTIRILMAZ: tablonun yerini dbo.AiAppModelSettings aldı (AddAiAppModelSettings.sql), API bu script'i açılışta
+    çalıştırmaz; tabloyu DropUserCompaniesAndAiChatSettings.sql siler. Geçmiş için duruyor. Önkoşul: dbo.Companies. Çalıştırma: sqlcmd -f 65001. GO ve süslü parantez kullanılmaz.
 */
 SET XACT_ABORT ON;
 SET NOCOUNT ON;

@@ -93,6 +93,8 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontCatalogImageRepository, StorefrontCatalogImageRepository>();
         services.AddScoped<IStorefrontImageIndexService, StorefrontImageIndexService>();
         services.AddScoped<IStorefrontImageSearchService, StorefrontImageSearchService>();
+        // Sohbette ziyaretçinin gönderdiği fotoğraf: temizlenir, saklanır, benzeri aranır.
+        services.AddScoped<IStorefrontChatPhotoService, StorefrontChatPhotoService>();
         services.AddScoped<IScheduledJob, StorefrontImageIndexJob>();
     }
 }

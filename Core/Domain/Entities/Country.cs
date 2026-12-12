@@ -12,7 +12,5 @@ namespace Domain.Entities
         public bool IsBlocked { get; set; }
 
         public virtual ICollection<City> Cities { get; set; }
-        public virtual ICollection<UserCompany> UserCompanies { get; set; }
-        public virtual ICollection<UserInvoice> UserInvoices { get; set; }
     }
 }

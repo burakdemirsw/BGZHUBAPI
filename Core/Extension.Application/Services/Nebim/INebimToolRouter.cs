@@ -19,7 +19,7 @@ public interface INebimToolRouter
 
     Task<List<OpenAiTool>> GetToolsAsync(Guid companyId, CancellationToken cancellationToken = default);
     Task<List<OpenAiTool>> GetToolsByNamesAsync(Guid companyId, IEnumerable<string> toolNames, CancellationToken cancellationToken = default);
-    Task<NebimToolExecutionResponse> ExecuteToolAsync(Guid companyId, string toolName, string argumentsJson, Guid? conversationId = null, CancellationToken cancellationToken = default);
+    Task<NebimToolExecutionResponse> ExecuteToolAsync(Guid companyId, string toolName, string argumentsJson, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

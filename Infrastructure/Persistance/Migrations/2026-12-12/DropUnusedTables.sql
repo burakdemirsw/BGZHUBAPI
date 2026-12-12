@@ -4,8 +4,11 @@
     Yedek tablolar     : Menus_Bak_20261128, RoleMenus_Bak_20261128, Roles_Bak_20261128, RoleUsers_Bak_20261128,
                          RoleUsers_Bak_20261212, ApplicationUsers_Bak_20261212, CompanySettingsLegacy
     Eski özellikler    : RequestApplications, CustomerSegments, NebimCustomQueryExecutionLogs
-    Hiç kullanılmayan  : ConversationToolCalls, ConversationMessageExtensions, NetGsmSettings, UserInvoices, UserCompanies
-                         (beşi de boştur; içinde kayıt varsa script hiçbir şeyi silmeden hata verir)
+    Hiç kullanılmayan  : ConversationToolCalls, ConversationMessageExtensions, NetGsmSettings, UserInvoices
+                         (dördü de boştur; içinde kayıt varsa script hiçbir şeyi silmeden hata verir)
+
+    UserCompanies burada silinmez: API'nin 1.0.0.25 ve önceki sürümleri kullanıcı silerken onu sorgular
+    (DropUserCompaniesAndAiChatSettings.sql).
 
     API'nin yayındaki eski sürümü de bu tabloları okumaz; yayından önce ya da sonra çalıştırılabilir. Tekrar
     çalıştırılabilir, tek transaction içinde çalışır. Çalıştırma: sqlcmd -f 65001.
@@ -21,7 +24,7 @@ BEGIN TRY
         SELECT STRING_AGG(t.name, N', ')
         FROM sys.tables t
         WHERE t.schema_id = SCHEMA_ID(N'dbo')
-          AND t.name IN (N'ConversationToolCalls', N'ConversationMessageExtensions', N'NetGsmSettings', N'UserInvoices', N'UserCompanies')
+          AND t.name IN (N'ConversationToolCalls', N'ConversationMessageExtensions', N'NetGsmSettings', N'UserInvoices')
           AND EXISTS (SELECT 1 FROM sys.partitions p WHERE p.object_id = t.object_id AND p.index_id IN (0, 1) AND p.rows > 0)
     );
 
@@ -50,7 +53,6 @@ BEGIN TRY
     DROP TABLE IF EXISTS dbo.ConversationMessageExtensions;
     DROP TABLE IF EXISTS dbo.NetGsmSettings;
     DROP TABLE IF EXISTS dbo.UserInvoices;
-    DROP TABLE IF EXISTS dbo.UserCompanies;
 
     COMMIT TRANSACTION;
 END TRY

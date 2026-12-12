@@ -27,6 +27,11 @@ using Api.Controllers.Storefront;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Bir arka plan servisinin yakalanmayan hatası API'yi kapatmaz (varsayılanı kapatmaktır; IIS her istekte yeniden açar,
+// bütün istekler saniyelerce bekler). Hata loglanır; o servis API yeniden başlayana kadar durur.
+builder.Services.Configure<HostOptions>(options =>
+    options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
+
 // Add services to the container.
 
 // CORS policy (SignalR için credentials gerekli) — izinli origin listesi appsettings → Cors:AllowedOrigins

@@ -1,5 +1,6 @@
 using System;
 using Extension.Application.DTOs.Marketplace;
+using Extension.Domain.Entities;
 using Domain.Exceptions;
 
 namespace Extension.Persistance.Concretes.Services.Website.GraphQl;
@@ -18,6 +19,10 @@ internal static class GraphQlOperationGuard
         if (!request.AllowMutation && ContainsWriteOperation(request.Query))
             throw AppErrors.ExtensionGraphQlMutationNotAllowed;
     }
+
+    /// <summary>Belgenin işlem tipi: mağaza verisini değiştiren operasyon varsa yazma, yoksa okuma.</summary>
+    public static string ResolveToolType(string document)
+        => ContainsWriteOperation(document) ? ExtensionToolTypes.Write : ExtensionToolTypes.Read;
 
     /// <summary>
     /// Belgedeki üst seviye (süslü parantez dışındaki) operasyon anahtar kelimelerine bakar; alan adları,

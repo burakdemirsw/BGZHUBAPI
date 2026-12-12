@@ -359,5 +359,11 @@ MigrationBackup/
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
 
+# Yüklenen dosyalar (FileStorage:Provider = 3; müşteri fotoğrafları da burada)
+/Presentation/Api/wwwroot/uploads/
+
+# Resimle arama modeli (372 MB; sunucuya elle konur)
+/Presentation/Api/App_Data/models/
+
 # Fody - auto-generated XML schema
 FodyWeavers.xsd

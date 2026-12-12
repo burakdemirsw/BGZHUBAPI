@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.Services;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -13,11 +14,13 @@ namespace Persistance.Concretes.Services.Common;
 
 /// <summary>
 /// IIS üzerinde public olarak yayınlanan bir klasöre dosya yükleyen servis.
-/// wwwroot/uploads altına dosyaları kaydeder ve konfigürasyondaki base URL ile erişim sağlar.
+/// wwwroot/uploads altına dosyaları kaydeder ve konfigürasyondaki base URL ile erişim sağlar. Klasör yapısı S3 ile aynıdır
+/// (FileUploadPathBuilder); AWS'ye geçerken klasör olduğu gibi kopyalanabilir.
 /// </summary>
 public sealed class LocalFileUploadService : IFileUploadService
 {
     private readonly IWebHostEnvironment _env;
+    private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<LocalFileUploadService> _logger;
     private readonly string _uploadRoot;
     private readonly string _baseUrl;
@@ -25,22 +28,37 @@ public sealed class LocalFileUploadService : IFileUploadService
     public LocalFileUploadService(
         IWebHostEnvironment env,
         IConfiguration configuration,
+        IHttpContextAccessor httpContextAccessor,
         ILogger<LocalFileUploadService> logger)
     {
         _env = env;
+        _httpContextAccessor = httpContextAccessor;
         _logger = logger;
 
         // Konfigürasyondan özel yol verilmişse onu kullan, yoksa wwwroot/uploads
         var configuredPath = configuration["FileStorage:LocalStorage:BasePath"];
-        _uploadRoot = string.IsNullOrWhiteSpace(configuredPath)
+        _uploadRoot = Path.GetFullPath(string.IsNullOrWhiteSpace(configuredPath)
             ? Path.Combine(_env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"), "uploads")
-            : configuredPath;
+            : configuredPath);
 
-        // Public erişim URL'i (IIS site URL'i). Sonda '/' olmamalı.
+        // Public erişim URL'i (örn. https://hubapi.raftakip.com/uploads). Canlıda tam adres yazılır; "/uploads" gibi göreli
+        // değer yerel kullanım içindir.
         var configuredUrl = configuration["FileStorage:LocalStorage:BaseUrl"];
         _baseUrl = string.IsNullOrWhiteSpace(configuredUrl)
             ? "/uploads"
             : configuredUrl.TrimEnd('/');
+    }
+
+    /// <summary>
+    /// Dosyaların kök adresi. Dosya adresi başka sitelerde de (e-ticaret sitesi, panel) kullanıldığı için tam adres olmalıdır;
+    /// ayar göreliyse isteğin geldiği adresin başına eklenir.
+    /// </summary>
+    private string PublicBaseUrl()
+    {
+        if (!_baseUrl.StartsWith('/') || _httpContextAccessor.HttpContext?.Request is not { Host.HasValue: true } request)
+            return _baseUrl;
+
+        return $"{request.Scheme}://{request.Host}{request.PathBase}{_baseUrl}";
     }
 
     /// <inheritdoc />
@@ -68,7 +86,7 @@ public sealed class LocalFileUploadService : IFileUploadService
             await using var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
             await stream.CopyToAsync(fileStream, ct);
 
-            var url = $"{_baseUrl}/{folder}/{Uri.EscapeDataString(uniqueName)}";
+            var url = $"{PublicBaseUrl()}/{folder}/{Uri.EscapeDataString(uniqueName)}";
             var fileSize = new FileInfo(filePath).Length;
 
             _logger.LogInformation("Dosya lokale yüklendi: {FileName}, Path: {FilePath}, Url: {Url}", fileName, filePath, url);
@@ -152,9 +170,12 @@ public sealed class LocalFileUploadService : IFileUploadService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
 
-        var filePath = Path.Combine(_uploadRoot, fileId);
+        // "../" ya da tam yol içeren kimlikle yükleme klasörünün dışındaki bir dosya silinemez.
+        var filePath = Path.GetFullPath(Path.Combine(_uploadRoot, fileId));
+        var isInsideRoot = filePath.StartsWith(
+            Path.TrimEndingDirectorySeparator(_uploadRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-        if (!File.Exists(filePath))
+        if (!isInsideRoot || !File.Exists(filePath))
         {
             _logger.LogWarning("Silinmek istenen dosya bulunamadı: {FileId}", fileId);
             return Task.CompletedTask;
@@ -189,8 +210,9 @@ public sealed class LocalFileUploadService : IFileUploadService
             return Task.FromResult<List<string>>([]);
         }
 
+        var baseUrl = PublicBaseUrl();
         var urls = Directory.EnumerateFiles(directoryPath)
-            .Select(f => $"{_baseUrl}/{folderPath}/{Uri.EscapeDataString(Path.GetFileName(f))}")
+            .Select(f => $"{baseUrl}/{folderPath}/{Uri.EscapeDataString(Path.GetFileName(f))}")
             .ToList();
 
         return Task.FromResult(urls);

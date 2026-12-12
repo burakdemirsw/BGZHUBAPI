@@ -10,7 +10,7 @@ using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
-using Extension.Application.Repositories;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SuratCargo;
 using System.Text.Json;
@@ -23,7 +23,6 @@ public class SuratCargoService : BaseCargoService, ISuratCargoService
 {
     private const string ProviderCode = "suratcargo";
     private const string ProviderName = "Sürat";
-    private const string ToolName = "surat_get_tracking";
     private const string CreateToolName = "surat_create_cargo";
     private const string CancelToolName = "surat_cancel_cargo";
     private const string CreateSuccessCode = "016";
@@ -33,11 +32,11 @@ public class SuratCargoService : BaseCargoService, ISuratCargoService
 
     public SuratCargoService(
         IMarketplaceCredentialProvider credentialProvider,
-        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IServiceScopeFactory scopeFactory,
         IExtensionRequestLogContextAccessor contextAccessor,
         ICargoShipmentService cargoShipmentService,
         ILogger<SuratCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService)
+        : base(credentialProvider, scopeFactory, contextAccessor, cargoShipmentService)
     {
         _logger = logger;
     }
@@ -51,11 +50,6 @@ public class SuratCargoService : BaseCargoService, ISuratCargoService
 
         if (string.IsNullOrWhiteSpace(query.ReferenceId))
             throw new ArgumentException("referenceId zorunludur.", nameof(query));
-
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var requestPayload = JsonSerializer.Serialize(query);
-        SuratTrackingResponse? responseModel = null;
-        string? errorMessage = null;
 
         try
         {
@@ -91,32 +85,15 @@ public class SuratCargoService : BaseCargoService, ISuratCargoService
                 .Where(x => x.KargoNo != null || x.Durum != null)
                 .ToList();
 
-            responseModel = new SuratTrackingResponse
+            return new SuratTrackingResponse
             {
                 Gonderiler = gonderiler
             };
-
-            return responseModel;
         }
         catch (Exception ex)
         {
-            errorMessage = ex.Message;
             _logger.LogError(ex, "Sürat takip sorgusu başarısız. CompanyId={CompanyId}", companyId);
             throw;
-        }
-        finally
-        {
-            stopwatch.Stop();
-            var responsePayload = responseModel != null ? JsonSerializer.Serialize(responseModel) : null;
-            await LogExternalCallAsync(
-                companyId,
-                ProviderCode,
-                ToolName,
-                requestPayload,
-                responsePayload,
-                responseModel != null,
-                errorMessage,
-                stopwatch.ElapsedMilliseconds);
         }
     }
 

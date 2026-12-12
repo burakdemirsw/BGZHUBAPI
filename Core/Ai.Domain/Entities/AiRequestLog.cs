@@ -49,6 +49,5 @@ namespace Ai.Domain.Entities
         public virtual Company Company { get; set; } = null!;
         public virtual User? User { get; set; }
         public virtual Conversation? Conversation { get; set; }
-        public virtual AiAssistant? Assistant { get; set; }
     }
 }

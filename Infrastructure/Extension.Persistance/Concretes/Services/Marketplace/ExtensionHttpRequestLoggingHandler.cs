@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
-/// Extension kapsamındaki dış HTTP çağrılarını veritabanına loglar.
+/// Extension kapsamındaki dış HTTP yazma çağrılarını veritabanına loglar; okumalar (listeleme, sorgulama) yazılmaz.
 /// </summary>
 public class ExtensionHttpRequestLoggingHandler : DelegatingHandler
 {
@@ -38,12 +38,13 @@ public class ExtensionHttpRequestLoggingHandler : DelegatingHandler
     }
 
     /// <summary>
-    /// HTTP isteğini işler ve context varsa ExtensionRequestLogs tablosuna yazar.
+    /// HTTP isteğini işler; context bir yazma işlemine aitse ExtensionRequestLogs tablosuna yazar.
     /// </summary>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var context = _contextAccessor.Current;
-        if (context is null)
+        // Yazma işlemi içindeki GET'ler de okumadır (oturum açma, kaydı bulma).
+        if (context is null || context.ToolType != ExtensionToolTypes.Write || request.Method == HttpMethod.Get)
             return await base.SendAsync(request, cancellationToken);
 
         var startedAt = DateTime.UtcNow;

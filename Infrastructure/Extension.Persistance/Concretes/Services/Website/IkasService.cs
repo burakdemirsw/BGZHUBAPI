@@ -651,14 +651,14 @@ public partial class IkasService(
                 && data.ValueKind != JsonValueKind.Null
                     ? data
                     : (JsonElement?)null;
-        });
+        }, GraphQlOperationGuard.ResolveToolType(request.Query));
     }
 
-    private async Task<T> ExecuteWithLogContextAsync<T>(Guid companyId, string operationName, Func<Task<T>> action)
+    private async Task<T> ExecuteWithLogContextAsync<T>(Guid companyId, string operationName, Func<Task<T>> action, string? toolType = null)
     {
         var isLocalContext = contextAccessor.Current == null;
         if (isLocalContext)
-            contextAccessor.Set(companyId, ProviderCode, operationName);
+            contextAccessor.Set(companyId, ProviderCode, operationName, toolType);
 
         try
         {
@@ -816,7 +816,8 @@ public partial class IkasService(
             };
             tokenRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-            using var client = httpClientFactory.CreateClient("extension-http-logger");
+            // Oturum açma yazma işlemi değildir ve gizli anahtar taşır; loglamasız istemciyle yapılır.
+            using var client = httpClientFactory.CreateClient();
             using var tokenResponse = await client.SendAsync(tokenRequest, cancellationToken);
             var tokenContent = await tokenResponse.Content.ReadAsStringAsync(cancellationToken);
 

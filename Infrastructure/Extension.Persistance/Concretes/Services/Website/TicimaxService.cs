@@ -8,6 +8,7 @@ using System.Xml;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Repositories;
+using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 using TicimaxOrderService;
@@ -25,8 +26,6 @@ public partial class TicimaxService(
     ILogger<TicimaxService> logger) : ITicimaxService
 {
     private const string ProviderCode = "ticimax";
-    private const string OrdersToolName = "ticimax_get_orders";
-    private const string OrdersByStatusDateToolName = "ticimax_get_orders_by_status_date";
     private const string ProductsToolName = "ticimax_get_products";
     private const string StocksToolName = "ticimax_get_stocks";
     private const int DefaultProductPageSize = 20;
@@ -36,7 +35,6 @@ public partial class TicimaxService(
     private const int MaxStockLookupResults = 10;
     private const int MaxResponseLogLength = 10000;
     private const int MaxErrorLogLength = 1000;
-    private const string CustomersToolName = "ticimax_get_customers";
     private const int DefaultCustomerPageSize = 20;
     private const int MaxCustomerPageSize = 100;
 
@@ -86,10 +84,6 @@ public partial class TicimaxService(
         if (query.StartDate > query.EndDate)
             throw AppErrors.TicimaxInvalidDateRange;
 
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        List<WebSiparis>? result = null;
-        string? errorMessage = null;
-
         try
         {
             var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
@@ -102,32 +96,12 @@ public partial class TicimaxService(
             filtre.DurumTarihiSon = query.EndDate;
             var sayfalama = BuildSelectOrderPaging(new TicimaxOrderQuery(Page: query.Page, PageSize: query.PageSize));
 
-            result = await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama) ?? [];
-            return result;
+            return await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama) ?? [];
         }
-        catch (Exception ex) when (ex is AppException or InvalidOperationException or OperationCanceledException)
+        catch (Exception ex) when (ex is not (AppException or InvalidOperationException or OperationCanceledException))
         {
-            errorMessage = ex.Message;
-            throw;
-        }
-        catch (Exception ex)
-        {
-            errorMessage = ex.Message;
             logger.LogError(ex, "Ticimax durum tarihli sipariş select başarısız. CompanyId={CompanyId}", companyId);
             throw AppErrors.TicimaxApiError(ex.Message);
-        }
-        finally
-        {
-            stopwatch.Stop();
-            await WriteRequestLogAsync(
-                companyId,
-                OrdersByStatusDateToolName,
-                JsonSerializer.Serialize(query),
-                result is null ? null : JsonSerializer.Serialize(result),
-                errorMessage,
-                result?.Count ?? 0,
-                result is not null,
-                stopwatch.ElapsedMilliseconds);
         }
     }
 
@@ -213,11 +187,6 @@ public partial class TicimaxService(
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var requestPayload = JsonSerializer.Serialize(query);
-        List<TicimaxCustomerResponse>? result = null;
-        string? errorMessage = null;
-
         try
         {
             var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
@@ -239,27 +208,12 @@ public partial class TicimaxService(
                 responses.Add(MapToCustomerResponse(member, addresses));
             }
 
-            result = responses;
             return responses;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            errorMessage = ex.Message;
             logger.LogError(ex, "Ticimax üye select başarısız. CompanyId={CompanyId}", companyId);
             throw AppErrors.TicimaxApiError(ex.Message);
-        }
-        finally
-        {
-            stopwatch.Stop();
-            await WriteRequestLogAsync(
-                companyId,
-                CustomersToolName,
-                requestPayload,
-                result is null ? null : JsonSerializer.Serialize(result),
-                errorMessage,
-                result?.Count ?? 0,
-                result is not null,
-                stopwatch.ElapsedMilliseconds);
         }
     }
 
@@ -271,11 +225,6 @@ public partial class TicimaxService(
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var requestPayload = JsonSerializer.Serialize(query);
-        List<WebSiparis>? result = null;
-        string? errorMessage = null;
-
         try
         {
             var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
@@ -286,27 +235,12 @@ public partial class TicimaxService(
             var filtre = BuildSelectOrderFilter(query, includeDetails: true);
             var sayfalama = BuildSelectOrderPaging(query);
 
-            result = await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama) ?? [];
-            return result;
+            return await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama) ?? [];
         }
         catch (Exception ex)
         {
-            errorMessage = ex.Message;
             logger.LogError(ex, "Ticimax sipariş select başarısız. CompanyId={CompanyId}", companyId);
             return [];
-        }
-        finally
-        {
-            stopwatch.Stop();
-            await WriteRequestLogAsync(
-                companyId,
-                OrdersToolName,
-                requestPayload,
-                result is null ? null : JsonSerializer.Serialize(result),
-                errorMessage,
-                result?.Count ?? 0,
-                result is not null,
-                stopwatch.ElapsedMilliseconds);
         }
     }
 
@@ -346,17 +280,22 @@ public partial class TicimaxService(
         finally
         {
             stopwatch.Stop();
-            await WriteRequestLogAsync(
-                companyId,
-                toolName,
-                JsonSerializer.Serialize(query),
-                result is null ? null : JsonSerializer.Serialize(result),
-                errorMessage,
-                result?.Count ?? 0,
-                result is not null,
-                stopwatch.ElapsedMilliseconds);
+            if (IsWrite(toolName))
+                await WriteRequestLogAsync(
+                    companyId,
+                    toolName,
+                    JsonSerializer.Serialize(query),
+                    result is null ? null : JsonSerializer.Serialize(result),
+                    errorMessage,
+                    result?.Count ?? 0,
+                    result is not null,
+                    stopwatch.ElapsedMilliseconds);
         }
     }
+
+    // Yalnız yazma işlemleri loglanır; liste / sorgu sonucu log için serileştirilmesin diye çağıran önceden bakar.
+    private static bool IsWrite(string toolName) =>
+        ExtensionToolTypes.FromToolName(toolName) == ExtensionToolTypes.Write;
 
     private async Task WriteRequestLogAsync(
         Guid companyId,
@@ -371,7 +310,7 @@ public partial class TicimaxService(
         try
         {
             var now = DateTime.UtcNow;
-            var log = new Extension.Domain.Entities.ExtensionRequestLog
+            var log = new ExtensionRequestLog
             {
                 Id = Guid.NewGuid(),
                 CompanyId = companyId,

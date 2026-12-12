@@ -12,5 +12,9 @@ namespace Storefront.Application.Services;
 /// </summary>
 public interface IStorefrontAssistantService
 {
-    Task<StorefrontAssistantReply> ReplyAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// photo: ziyaretçinin bu mesajla gönderdiği fotoğraf (yoksa null). Mağazada fotoğrafa benzeyen ürünler aranır ve
+    /// sonuç modele verilir; fotoğrafın adresi varsa model fotoğrafı da görür.
+    /// </summary>
+    Task<StorefrontAssistantReply> ReplyAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontVisitorPhoto? photo = null, CancellationToken cancellationToken = default);
 }

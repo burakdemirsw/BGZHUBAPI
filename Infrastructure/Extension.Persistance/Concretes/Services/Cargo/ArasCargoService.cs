@@ -11,9 +11,9 @@ using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Marketplace;
-using Extension.Application.Repositories;
 using ArasCargoSoap;
 using ArasCustomerService;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Extension.Persistance.Concretes.Services.Cargo;
@@ -24,18 +24,17 @@ public class ArasCargoService : BaseCargoService, IArasCargoService
 {
     private const string ProviderCode = "arascargo";
     private const string ProviderName = "Aras";
-    private const string ToolName = "aras_get_tracking";
     private const string CreateToolName = "aras_create_cargo";
     private const string CancelToolName = "aras_cancel_cargo";
     private readonly ILogger<ArasCargoService> _logger;
 
     public ArasCargoService(
         IMarketplaceCredentialProvider credentialProvider,
-        IExtensionRequestLogRepository extensionRequestLogRepository,
+        IServiceScopeFactory scopeFactory,
         IExtensionRequestLogContextAccessor contextAccessor,
         ICargoShipmentService cargoShipmentService,
         ILogger<ArasCargoService> logger)
-        : base(credentialProvider, extensionRequestLogRepository, contextAccessor, cargoShipmentService)
+        : base(credentialProvider, scopeFactory, contextAccessor, cargoShipmentService)
     {
         _logger = logger;
     }
@@ -53,11 +52,6 @@ public class ArasCargoService : BaseCargoService, IArasCargoService
         if (string.IsNullOrWhiteSpace(trackingNumber) && string.IsNullOrWhiteSpace(integrationCode))
             throw new ArgumentException("trackingNumber veya integrationCode zorunludur.", nameof(query));
 
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var requestPayload = JsonSerializer.Serialize(query);
-        ArasTrackingResponse? responseModel = null;
-        string? errorMessage = null;
-
         try
         {
             var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
@@ -66,36 +60,14 @@ public class ArasCargoService : BaseCargoService, IArasCargoService
             var customerCode = credentials.Require("customer_code");
             var wsUrl = credentials.Get("ws_url");
 
-            if (!string.IsNullOrWhiteSpace(trackingNumber))
-            {
-                responseModel = await QueryByTrackingNumberAsync(userName, password, customerCode, trackingNumber, wsUrl);
-            }
-            else
-            {
-                responseModel = await QueryByIntegrationCodeAsync(userName, password, customerCode, integrationCode!, wsUrl);
-            }
-
-            return responseModel;
+            return !string.IsNullOrWhiteSpace(trackingNumber)
+                ? await QueryByTrackingNumberAsync(userName, password, customerCode, trackingNumber, wsUrl)
+                : await QueryByIntegrationCodeAsync(userName, password, customerCode, integrationCode!, wsUrl);
         }
         catch (Exception ex)
         {
-            errorMessage = ex.Message;
             _logger.LogError(ex, "Aras takip sorgusu başarısız. CompanyId={CompanyId}", companyId);
             throw;
-        }
-        finally
-        {
-            stopwatch.Stop();
-            var responsePayload = responseModel != null ? JsonSerializer.Serialize(responseModel) : null;
-            await LogExternalCallAsync(
-                companyId,
-                ProviderCode,
-                ToolName,
-                requestPayload,
-                responsePayload,
-                responseModel != null,
-                errorMessage,
-                stopwatch.ElapsedMilliseconds);
         }
     }
 

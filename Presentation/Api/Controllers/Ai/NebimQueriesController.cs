@@ -140,7 +140,7 @@ public class NebimQueriesController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.ToolName))
             return BadRequest(ApiResponse<NebimToolExecutionResponse>.Fail("ToolName zorunludur.", 400));
 
-        var data = await _toolRouter.ExecuteToolAsync(request.CompanyId, request.ToolName, request.ArgumentsJson, request.ConversationId);
+        var data = await _toolRouter.ExecuteToolAsync(request.CompanyId, request.ToolName, request.ArgumentsJson, cancellationToken);
         return Ok(ApiResponse<NebimToolExecutionResponse>.Success(data));
     }
 }

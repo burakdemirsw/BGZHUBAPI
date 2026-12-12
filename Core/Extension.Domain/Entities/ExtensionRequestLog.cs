@@ -6,8 +6,8 @@ using Domain.Entities.Common;
 namespace Extension.Domain.Entities
 {
     /// <summary>
-    /// Extension (pazaryeri, website, kargo) tool isteklerinin log kaydı.
-    /// Nebim dışındaki tüm extension çağrıları buraya yazılır.
+    /// Extension (pazaryeri, website, kargo, Nebim) yazma isteklerinin log kaydı: karşı sistemde kaydı değiştiren
+    /// çağrılar yazılır, listeleme / sorgulama (<see cref="ExtensionToolTypes.Read"/>) yazılmaz.
     /// </summary>
     public class ExtensionRequestLog : BaseEntity
     {

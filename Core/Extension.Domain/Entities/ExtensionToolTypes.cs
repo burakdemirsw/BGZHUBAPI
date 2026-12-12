@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Extension.Domain.Entities;
 
@@ -19,4 +20,17 @@ public static class ExtensionToolTypes
         description is not null && description.Contains(WriteDescriptionMarker, StringComparison.OrdinalIgnoreCase)
             ? Write
             : Read;
+
+    /// <summary>Okuma işleminin adındaki fiiller; ad <c>{sağlayıcı}_{fiil}_{nesne}</c> biçimindedir (ikas_get_orders).</summary>
+    private static readonly HashSet<string> ReadVerbs = new(StringComparer.OrdinalIgnoreCase) { "get", "search", "find", "track" };
+
+    /// <summary>
+    /// İşlemin tipini adındaki fiilden çözer. Fiili tanınmayan işlem yazma sayılır: yeni bir yazma işlemi istek loguna
+    /// düşmeden kalmasın.
+    /// </summary>
+    public static string FromToolName(string toolName)
+    {
+        var parts = toolName.Split('_', 3);
+        return parts.Length > 1 && ReadVerbs.Contains(parts[1]) ? Read : Write;
+    }
 }

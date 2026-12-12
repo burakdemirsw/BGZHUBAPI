@@ -13,7 +13,5 @@ namespace Domain.Entities
 
         public virtual Country Country { get; set; }
         public virtual ICollection<District> Districts { get; set; }
-        public virtual ICollection<UserCompany> UserCompanies { get; set; }
-        public virtual ICollection<UserInvoice> UserInvoices { get; set; }
     }
 }

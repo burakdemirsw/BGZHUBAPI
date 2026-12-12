@@ -21,6 +21,5 @@ namespace Ai.Domain.Entities
         // Navigation
         public virtual Conversation? Conversation { get; set; }
         public virtual User? CreatedUser { get; set; }
-        // Mesajin extension mention'lari Extension.Domain'deki ConversationMessageExtension'da tutulur.
     }
 }

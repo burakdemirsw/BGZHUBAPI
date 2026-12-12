@@ -51,7 +51,7 @@ namespace Domain.Exceptions
         // ── RoleUser ──
         public static AppException RoleUserNotFound => new("ROLEUSER_001", "Rol-Kullanıcı ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
 
-        // ── UserCompany ──
+        // ── Company ──
         public static AppException CompanyNotFound => new("COMPANY_001", "Şirket bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CompanyAccessDenied => new("COMPANY_002", "Bu şirketin kayıtlarına erişim yetkiniz yok.", (int)HttpStatusCode.Forbidden);
 
@@ -107,9 +107,6 @@ namespace Domain.Exceptions
         public static AppException SiteReferenceSiteUrlInvalid => new("SITEREF_004", "Site adresi http:// ya da https:// ile başlayan geçerli bir adres olmalı.", (int)HttpStatusCode.BadRequest);
         public static AppException SiteReferenceLogoUrlInvalid => new("SITEREF_005", "Logo adresi https:// ile başlayan geçerli bir adres olmalı.", (int)HttpStatusCode.BadRequest);
 
-        // ── NetGsmSetting ──
-        public static AppException NetGsmSettingNotFound => new("NETGSM_001", "NetGSM ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
-
         // ── SocialMedia ──
         public static AppException SocialMediaAccountNotFound => new("SOCIALMEDIA_001", "Sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException SocialMediaDescriptionNotFound => new("SOCIALMEDIA_002", "Sosyal medya açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -120,15 +117,6 @@ namespace Domain.Exceptions
 
         // ── MessageReactionReason ──
         public static AppException MessageReactionReasonNotFound => new("MESSAGE_002", "Mesaj geri bildirim gerekçesi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        // ── AiAssistant ──
-        public static AppException AiAssistantNotFound => new("AI_001", "AI asistan bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        // ── AiKnowledge ──
-        public static AppException AiKnowledgeNotFound => new("AI_002", "AI bilgisi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        // ── AiKnowledgeType ──
-        public static AppException AiKnowledgeTypeNotFound => new("AI_004", "AI bilgi tipi bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── AiMessage ──
         public static AppException AiMessageNotFound => new("AI_003", "AI mesajı bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -177,15 +165,6 @@ namespace Domain.Exceptions
         public static AppException NvidiaApiKeyMissing => new("AI_012", "NVIDIA API anahtarı tanımlı değil.", (int)HttpStatusCode.InternalServerError);
         public static AppException NvidiaRequestFailed => new("AI_013", "NVIDIA API isteği başarısız oldu.", (int)HttpStatusCode.BadGateway);
         public static AppException NvidiaProviderNotFound => new("AI_014", "Aktif NVIDIA sağlayıcısı (AiProviders) bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        // ── Prompt ──
-        public static AppException PromptNotFound => new("AI_008", "Prompt bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        // ── PromptAiAssistant ──
-        public static AppException PromptAiAssistantNotFound => new("AI_009", "Prompt-Asistan ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        // ── PromptType ──
-        public static AppException PromptTypeNotFound => new("AI_010", "Prompt türü bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Customer ──
         public static AppException CustomerNotFound => new("CUSTOMER_001", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);

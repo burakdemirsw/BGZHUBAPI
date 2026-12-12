@@ -108,6 +108,8 @@ public static class StorefrontCodes
         public const string OrderResult = "order_result";
         /// <summary>Ziyaretçi mesajında: yazarken detayına baktığı ürün.</summary>
         public const string ViewedProduct = "viewed_product";
+        /// <summary>Ziyaretçi mesajında: gönderdiği fotoğraf.</summary>
+        public const string Photo = "photo";
     }
 
     /// <summary>Kart düğmelerinin gönderdiği işlemler (POST storefront-chat/action).</summary>

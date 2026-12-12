@@ -25,7 +25,6 @@ namespace Ai.Domain.Entities
         public string? Source { get; set; }
 
         public virtual Message Message { get; set; }
-        public virtual AiAssistant Assistant { get; set; }
         public virtual Conversation Conversation { get; set; }
     }
 }

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
-using Ai.Domain.Entities;
 using Extension.Application.DTOs.Company;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
@@ -58,7 +57,7 @@ internal static class AiChatInstructionBuilder
     /// <summary>
     /// Bilgi bankası kayıtlarını çalışma bilgisiyle (tarih) birleştirip tek bir sistem prompt'u üretir.
     /// </summary>
-    internal static List<Prompt> BuildPrompts(Guid companyId, AiChatKnowledgeInfo knowledge, bool hasToolMatch, string? closedToolsInstruction = null)
+    internal static string BuildSystemPrompt(AiChatKnowledgeInfo knowledge, bool hasToolMatch, string? closedToolsInstruction = null)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
 
@@ -69,18 +68,6 @@ internal static class AiChatInstructionBuilder
         if (!string.IsNullOrWhiteSpace(closedToolsInstruction))
             instructions = instructions.Append(closedToolsInstruction);
 
-        return
-        [
-            new Prompt
-            {
-                Id = Guid.Empty,
-                CompanyId = companyId,
-                UserId = null,
-                PromptText = AiAssistantBaseKnowledgeBuilder.BuildPromptText(knowledge.Policies, instructions, knowledge.Knowledge),
-                ShortDescription = "Runtime assistant instructions",
-                Order = 1,
-                IsFirst = true
-            }
-        ];
+        return AiAssistantBaseKnowledgeBuilder.BuildPromptText(knowledge.Policies, instructions, knowledge.Knowledge);
     }
 }

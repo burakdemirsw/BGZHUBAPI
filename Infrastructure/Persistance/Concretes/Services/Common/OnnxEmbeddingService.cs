@@ -16,8 +16,9 @@ using SkiaSharp;
 namespace Persistance.Concretes.Services
 {
     /// <summary>
-    /// ONNX Runtime ile CLIP modeli kullanarak görsel embedding üretimi.
+    /// ONNX Runtime ile görsel modeli (CLIP / SigLIP ailesi) kullanarak görsel embedding üretimi.
     /// Lazy loading ile model dosyası olmadan da uygulama başlatılabilir.
+    /// Görselin modele nasıl hazırlanacağı modele göre değişir (Onnx:Preprocess); vektör boyutu modelden okunur.
     /// </summary>
     public sealed class OnnxEmbeddingService : IEmbeddingService, IDisposable
     {
@@ -26,27 +27,50 @@ namespace Persistance.Concretes.Services
         private readonly HttpClient _httpClient;
         private readonly string _modelVersion;
         private readonly string _modelPath;
-        private readonly SessionOptions _sessionOptions;
+        // ONNX'in yerel kütüphanesi (onnxruntime.dll) SessionOptions ile yüklenir. Yapıcıda kurulmaz: kütüphane sunucuda
+        // yüklenemezse bu servisi isteyen her şey (zamanlanmış işler dahil) kurulamaz. Yüklenemezse değer null'dır.
+        private readonly Lazy<SessionOptions?> _sessionOptions;
         private readonly object _sessionLock = new();
+        private readonly ImagePreprocess _preprocess;
+        private readonly int _configuredDimension;
         private bool _disposed;
 
-        // CLIP ViT-B/32 için sabitler
         private const int ImageSize = 224;
-        private const int EmbeddingDim = 512;
         private const int BytesPerPixel = 4;
+        private const string DefaultPreprocess = "clip";
 
         /// <summary>Modelin arama uzayındaki çıktısı; dışa aktarılan modelde başka çıktılar da bulunabilir.</summary>
         private const string EmbeddingOutputName = "image_embeds";
 
-        // CLIP normalization değerleri
-        private static readonly float[] Mean = [0.48145466f, 0.4578275f, 0.40821073f];
-        private static readonly float[] Std = [0.26862954f, 0.26130258f, 0.27577711f];
+        /// <summary>
+        /// Model ailesine göre görsel hazırlığı (modelin eğitildiği biçim; yanlış seçilirse arama kalitesi düşer).
+        /// clip: ortadan kare kırpılır. siglip: görselin tamamı kareye sığdırılır.
+        /// </summary>
+        private static readonly Dictionary<string, ImagePreprocess> Preprocesses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["clip"] = new([0.48145466f, 0.4578275f, 0.40821073f], [0.26862954f, 0.26130258f, 0.27577711f], CenterCrop: true),
+            ["siglip"] = new([0.5f, 0.5f, 0.5f], [0.5f, 0.5f, 0.5f], CenterCrop: false),
+        };
 
-        public int EmbeddingDimension => EmbeddingDim;
+        /// <inheritdoc />
+        public int EmbeddingDimension
+        {
+            get
+            {
+                // Boyut modelin çıktısından okunur; model bildirmiyorsa ayardaki (Onnx:Dimension) kullanılır.
+                var dimension = EmbeddingOutput(GetSession()).Value.Dimensions.LastOrDefault();
+                if (dimension <= 0)
+                    dimension = _configuredDimension;
+                return dimension > 0
+                    ? dimension
+                    : throw new InvalidOperationException("ONNX modelinin vektör boyutu okunamadı; Onnx:Dimension ayarına yazın.");
+            }
+        }
+
         public string ModelVersion => _modelVersion;
 
         /// <inheritdoc />
-        public bool IsAvailable => _session is not null || File.Exists(_modelPath);
+        public bool IsAvailable => _session is not null || (File.Exists(_modelPath) && _sessionOptions.Value is not null);
 
         public OnnxEmbeddingService(
             IConfiguration config,
@@ -66,32 +90,20 @@ namespace Persistance.Concretes.Services
                     : Path.Combine(environment.ContentRootPath, configPath);
 
             _modelVersion = config["Onnx:ModelVersion"] ?? "clip-vit-b-32";
+            _configuredDimension = config.GetValue<int?>("Onnx:Dimension") ?? 0;
 
-            _sessionOptions = new SessionOptions
+            var preprocess = config["Onnx:Preprocess"];
+            if (string.IsNullOrWhiteSpace(preprocess))
+                preprocess = DefaultPreprocess;
+            if (!Preprocesses.TryGetValue(preprocess, out _preprocess))
             {
-                LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_WARNING,
-                GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL
-            };
-
-            // Katalog taraması sunucunun bütün işlemcisini kullanıp diğer istekleri yavaşlatmasın: varsayılan yarısıdır.
-            var threads = config.GetValue<int?>("Onnx:Threads") ?? 0;
-            _sessionOptions.InterOpNumThreads = 1;
-            _sessionOptions.IntraOpNumThreads = threads > 0 ? threads : Math.Max(Environment.ProcessorCount / 2, 1);
-
-            // GPU kullanımı (opsiyonel)
-            var useGpu = config.GetValue<bool>("Onnx:UseGpu");
-            if (useGpu)
-            {
-                try
-                {
-                    _sessionOptions.AppendExecutionProvider_DML(0);
-                    _logger.LogInformation("DirectML GPU execution provider aktif");
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "GPU kullanılamıyor, CPU'ya düşülüyor");
-                }
+                _logger.LogWarning("Onnx:Preprocess değeri tanınmıyor: {Preprocess}. {Default} kullanılıyor.", preprocess, DefaultPreprocess);
+                _preprocess = Preprocesses[DefaultPreprocess];
             }
+
+            var threads = config.GetValue<int?>("Onnx:Threads") ?? 0;
+            var useGpu = config.GetValue<bool>("Onnx:UseGpu");
+            _sessionOptions = new Lazy<SessionOptions?>(() => CreateSessionOptions(threads, useGpu));
 
             // Model dosyası kontrolü - lazy loading için sadece uyarı ver
             if (!File.Exists(_modelPath))
@@ -109,6 +121,46 @@ namespace Persistance.Concretes.Services
         }
 
         /// <summary>
+        /// ONNX ayarlarını kurar; yerel kütüphane yüklenemezse hata loglanır ve null döner (görselle arama kapalı kalır).
+        /// </summary>
+        private SessionOptions? CreateSessionOptions(int threads, bool useGpu)
+        {
+            SessionOptions options;
+            try
+            {
+                options = new SessionOptions
+                {
+                    LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_WARNING,
+                    GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
+                    InterOpNumThreads = 1,
+                    // Katalog taraması sunucunun bütün işlemcisini kullanıp diğer istekleri yavaşlatmasın: varsayılan yarısıdır.
+                    IntraOpNumThreads = threads > 0 ? threads : Math.Max(Environment.ProcessorCount / 2, 1)
+                };
+            }
+            catch (Exception ex) when (ex is TypeInitializationException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+            {
+                _logger.LogError(ex, "ONNX kütüphanesi (onnxruntime.dll) yüklenemedi; görselle arama kapalı.");
+                return null;
+            }
+
+            // GPU kullanımı (opsiyonel)
+            if (useGpu)
+            {
+                try
+                {
+                    options.AppendExecutionProvider_DML(0);
+                    _logger.LogInformation("DirectML GPU execution provider aktif");
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "GPU kullanılamıyor, CPU'ya düşülüyor");
+                }
+            }
+
+            return options;
+        }
+
+        /// <summary>
         /// Lazy loading ile ONNX session'ı başlat.
         /// </summary>
         private InferenceSession GetSession()
@@ -123,13 +175,13 @@ namespace Persistance.Concretes.Services
 
                 if (!File.Exists(_modelPath))
                 {
-                    throw new InvalidOperationException(
-                        $"ONNX model dosyası bulunamadı: {_modelPath}. " +
-                        "Lütfen CLIP modelini indirin:\n" +
-                        "https://huggingface.co/Xenova/clip-vit-base-patch32 → onnx/vision_model.onnx");
+                    throw new InvalidOperationException($"ONNX model dosyası bulunamadı: {_modelPath}.");
                 }
 
-                _session = new InferenceSession(_modelPath, _sessionOptions);
+                var sessionOptions = _sessionOptions.Value
+                    ?? throw new InvalidOperationException("ONNX kütüphanesi (onnxruntime.dll) yüklenemedi; ayrıntı hata logunda.");
+
+                _session = new InferenceSession(_modelPath, sessionOptions);
                 _logger.LogInformation("ONNX modeli yüklendi: {ModelPath}, Version: {Version}",
                     _modelPath, _modelVersion);
 
@@ -229,24 +281,36 @@ namespace Persistance.Concretes.Services
             };
 
             using var results = session.Run(inputs);
-            var output = (results.FirstOrDefault(r => r.Name == EmbeddingOutputName) ?? results.First()).AsEnumerable<float>().ToArray();
+            var outputName = EmbeddingOutput(session).Key;
+            var output = results.First(r => r.Name == outputName).AsEnumerable<float>().ToArray();
 
             // 3. L2 Normalize (cosine similarity için gerekli)
             return L2Normalize(output);
         }
 
-        private static DenseTensor<float> PreprocessImage(byte[] imageBytes)
+        private static KeyValuePair<string, NodeMetadata> EmbeddingOutput(InferenceSession session)
+            => session.OutputMetadata.FirstOrDefault(o => o.Key == EmbeddingOutputName) is { Key: not null } named
+                ? named
+                : session.OutputMetadata.First();
+
+        private DenseTensor<float> PreprocessImage(byte[] imageBytes)
         {
             // Telefon fotoğrafı yan kaydedilip yönü ayrıca yazılmış olabilir; okurken düzeltilir.
             using var source = SkiaImageReader.Decode(imageBytes)
                 ?? throw new InvalidOperationException(
                     "Görsel okunamadı: dosya bozuk, biçimi desteklenmiyor (JPEG, PNG ya da WebP olmalı) ya da boyutları çok büyük.");
 
-            // CLIP için 224x224'e resize (center crop)
-            var side = Math.Min(source.Width, source.Height);
-            var left = (source.Width - side) / 2;
-            var top = (source.Height - side) / 2;
-            using var square = SkiaImageReader.Render(source, new SKRectI(left, top, left + side, top + side), ImageSize, ImageSize);
+            // 224x224'e resize: modele göre ortadan kare kırpılır ya da görselin tamamı kareye sığdırılır.
+            var region = new SKRectI(0, 0, source.Width, source.Height);
+            if (_preprocess.CenterCrop)
+            {
+                var side = Math.Min(source.Width, source.Height);
+                var left = (source.Width - side) / 2;
+                var top = (source.Height - side) / 2;
+                region = new SKRectI(left, top, left + side, top + side);
+            }
+
+            using var square = SkiaImageReader.Render(source, region, ImageSize, ImageSize);
 
             // [1, 3, 224, 224] tensor oluştur (NCHW format)
             var tensor = new DenseTensor<float>([1, 3, ImageSize, ImageSize]);
@@ -263,9 +327,9 @@ namespace Persistance.Concretes.Services
                     var index = y * ImageSize + x;
 
                     // RGB kanalları: [0,255] → [0,1] → normalize with mean/std
-                    values[index] = ((pixels[pixel] / 255f) - Mean[0]) / Std[0]; // R
-                    values[plane + index] = ((pixels[pixel + 1] / 255f) - Mean[1]) / Std[1]; // G
-                    values[2 * plane + index] = ((pixels[pixel + 2] / 255f) - Mean[2]) / Std[2]; // B
+                    values[index] = ((pixels[pixel] / 255f) - _preprocess.Mean[0]) / _preprocess.Std[0]; // R
+                    values[plane + index] = ((pixels[pixel + 1] / 255f) - _preprocess.Mean[1]) / _preprocess.Std[1]; // G
+                    values[2 * plane + index] = ((pixels[pixel + 2] / 255f) - _preprocess.Mean[2]) / _preprocess.Std[2]; // B
                 }
             }
 
@@ -299,5 +363,8 @@ namespace Persistance.Concretes.Services
 
             _logger.LogDebug("OnnxEmbeddingService disposed");
         }
+
+        /// <summary>Görselin modele verilmeden önceki hazırlığı: renk ortalaması / sapması ve kırpma biçimi.</summary>
+        private sealed record ImagePreprocess(float[] Mean, float[] Std, bool CenterCrop);
     }
 }

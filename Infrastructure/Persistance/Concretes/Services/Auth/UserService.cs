@@ -25,7 +25,6 @@ namespace Persistance.Concretes.Services
         private readonly ClientAppSettings _clientAppSettings;
         private readonly IRoleUserRepository _roleUserRepository;
         private readonly IAppUserRepository _appUserRepository;
-        private readonly IUserCompanyRepository _userCompanyRepository;
         private readonly ICompanyAccessService _companyAccessService;
 
         public UserService(
@@ -36,7 +35,6 @@ namespace Persistance.Concretes.Services
             IOptions<ClientAppSettings> clientAppSettings,
             IRoleUserRepository roleUserRepository,
             IAppUserRepository appUserRepository,
-            IUserCompanyRepository userCompanyRepository,
             ICompanyAccessService companyAccessService)
         {
             _companyAccessService = companyAccessService;
@@ -47,7 +45,6 @@ namespace Persistance.Concretes.Services
             _clientAppSettings = clientAppSettings.Value;
             _roleUserRepository = roleUserRepository;
             _appUserRepository = appUserRepository;
-            _userCompanyRepository = userCompanyRepository;
         }
 
         public async Task<(List<UserResponse> Items, int TotalCount)> GetAllAsync(int page, int pageSize, Guid? companyId = null)
@@ -161,7 +158,7 @@ namespace Persistance.Concretes.Services
         }
 
         /// <summary>
-        /// Kullanıcıyı üyelik kayıtlarıyla (rol, uygulama, fatura bilgisi) birlikte siler. Bu tablolar kullanıcıya
+        /// Kullanıcıyı üyelik kayıtlarıyla (rol, uygulama) birlikte siler. Bu tablolar kullanıcıya
         /// Restrict FK verdiği için önce onlar silinir; hepsi tek SaveChanges'ta (tek transaction) gider. Mesaj,
         /// konuşma, talep gibi geçmiş kayıtlar silinmez: varsa DB silmeyi reddeder, işlem geri alınır ve
         /// <c>AppErrors.UserHasRelatedRecords</c> döner.
@@ -172,8 +169,6 @@ namespace Persistance.Concretes.Services
                 await _roleUserRepository.GetWhere(x => x.UserId == user.Id).ToListAsync());
             _appUserRepository.RemoveRange(
                 await _appUserRepository.GetWhere(x => x.UserId == user.Id).ToListAsync());
-            _userCompanyRepository.RemoveRange(
-                await _userCompanyRepository.GetWhere(x => x.UserId == user.Id).ToListAsync());
             _userRepository.Remove(user);
 
             try

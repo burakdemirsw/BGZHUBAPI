@@ -388,15 +388,16 @@ public partial class TicimaxService
         finally
         {
             stopwatch.Stop();
-            await WriteRequestLogAsync(
-                companyId,
-                toolName,
-                JsonSerializer.Serialize(request),
-                completed ? JsonSerializer.Serialize(result) : null,
-                errorMessage,
-                completed ? countRows(result) : 0,
-                completed,
-                stopwatch.ElapsedMilliseconds);
+            if (IsWrite(toolName))
+                await WriteRequestLogAsync(
+                    companyId,
+                    toolName,
+                    JsonSerializer.Serialize(request),
+                    completed ? JsonSerializer.Serialize(result) : null,
+                    errorMessage,
+                    completed ? countRows(result) : 0,
+                    completed,
+                    stopwatch.ElapsedMilliseconds);
         }
     }
 }

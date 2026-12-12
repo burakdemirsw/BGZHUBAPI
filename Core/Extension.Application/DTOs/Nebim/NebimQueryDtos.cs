@@ -95,8 +95,7 @@ public record UpdateNebimQueryParameterRequest(
 public record NebimQueryExecutionRequest(
     Guid CompanyId,
     string ToolName,
-    string ArgumentsJson,
-    Guid? ConversationId = null);
+    string ArgumentsJson);
 
 public record NebimToolExecutionResponse(
     bool Success,

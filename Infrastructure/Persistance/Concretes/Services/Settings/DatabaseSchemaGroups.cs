@@ -47,13 +47,12 @@ namespace Persistance.Concretes.Services
             new("ACCOUNT", "Şirket, Kullanıcı & Yetki", false,
                 "Compan", "User", "TeamUser", "Role", "Menu", "Application", "RegisterInvitation"),
             new("EXTENSION", "Eklentiler", false, "Extension", "CompanyExtension"),
-            new("AI", "AI Altyapısı", false, "Ai", "KnowledgeBase", "Prompt", "Qdrant"),
-            new("NOTIFICATION", "Bildirim & Talepler", false,
-                "Notification", "Push", "CompanyPushNotification", "UserRequest", "Request"),
+            new("AI", "AI Altyapısı", false, "Ai", "KnowledgeBase"),
+            new("NOTIFICATION", "Bildirimler", false, "Notification", "Push", "CompanyPushNotification"),
             new("SUBSCRIPTION", "Abonelik", false, "Plan", "Subscription"),
             new("SYSTEM", "Sistem & Ayarlar", false,
-                "AppLog", "BackgroundJob", "Deploy", "BlockedIp", "ReleaseNote", "ExchangeRate", "MailSetting", "NetGsm",
-                "Cloudinary", "AwsS3", "FeedSyncJob", "Cities", "Countries", "Districts", "Neighbourhoods", "TaxOffice"),
+                "AppLog", "BackgroundJob", "Deploy", "BlockedIp", "ReleaseNote", "ExchangeRate", "MailSetting",
+                "Cloudinary", "AwsS3", "FeedSyncJob", "Cities", "Countries", "Districts", "Neighbourhoods"),
             new(OtherCode, "Diğer", false),
             new(BackupCode, "Yedek Tablolar", false)
         };

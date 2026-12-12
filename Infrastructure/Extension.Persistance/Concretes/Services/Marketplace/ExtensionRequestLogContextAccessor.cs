@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Extension.Application.Services.Marketplace;
+using Extension.Domain.Entities;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
@@ -15,11 +16,16 @@ public class ExtensionRequestLogContextAccessor : IExtensionRequestLogContextAcc
 
     public ExtensionRequestLogContext? Current => CurrentHolder.Value?.Context;
 
-    public void Set(Guid companyId, string providerCode, string toolName)
+    public void Set(Guid companyId, string providerCode, string toolName, string? toolType = null)
     {
         CurrentHolder.Value = new ExtensionRequestLogContextHolder
         {
-            Context = new ExtensionRequestLogContext(companyId, providerCode, toolName, CurrentConversationId.Value)
+            Context = new ExtensionRequestLogContext(
+                companyId,
+                providerCode,
+                toolName,
+                toolType ?? ExtensionToolTypes.FromToolName(toolName),
+                CurrentConversationId.Value)
         };
     }
 

@@ -22,8 +22,9 @@ using Storefront.Persistance.Concretes.Services.Common;
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
 /// <summary>
-/// Site chatbotunun AI cevabı. Model yalnız okuma araçlarını kullanır (ürün arama, ürün ayrıntısı, ürün kartı
-/// gösterme, sepeti gösterme); fiyat ve stok her zaman dış sistemden canlı okunur. Sepete ekleme ve sipariş kart
+/// Site chatbotunun AI cevabı. Model yalnız okuma araçlarını kullanır (ürün arama, ürün ayrıntısı, benzer ürün bulma,
+/// ürün kartı gösterme, sepeti gösterme); fiyat ve stok her zaman dış sistemden canlı okunur. Ziyaretçi fotoğraf
+/// gönderdiyse mağazada fotoğrafa benzeyen ürünler aranır ve sonuç modele notla verilir (benzerlik modelin tahmini değildir). Sepete ekleme ve sipariş kart
 /// düğmeleriyle yapılır, modelin elinde bu araçlar yoktur. Mağaza bilgileri ve ek talimatlar ortak Bilgi Bankası'ndan
 /// (dbo.KnowledgeBaseEntries, uygulama STOREFRONT_ASSISTANT) okunur; model uygulamanın AI Ayarları'ndan gelir
 /// (dbo.AiAppModelSettings: şirketin seçimi → genel varsayılan → ilk aktif sağlayıcı).
@@ -35,6 +36,7 @@ public class StorefrontAssistantService(
     IKnowledgeBaseService knowledgeBaseService,
     IStorefrontPaymentMethodService paymentMethodService,
     IStorefrontProductService productService,
+    IStorefrontImageSearchService imageSearchService,
     IStorefrontCartService cartService,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontAssistantService> logger) : IStorefrontAssistantService
@@ -49,6 +51,9 @@ public class StorefrontAssistantService(
     private const string SearchProductsTool = "search_products";
     private const string GetProductDetailsTool = "get_product_details";
     private const string ShowProductsTool = "show_products";
+    private const string FindSimilarProductsTool = "find_similar_products";
+    /// <summary>Fotoğrafla aramada bu benzerliğin (yüzde) üstündeki ürün büyük olasılıkla fotoğraftaki üründür.</summary>
+    private const int ProbableMatchPercent = 93;
     private const string ViewCartTool = "view_cart";
 
     /// <summary>Türkçe harfler \u kaçışıyla yazılmaz: uzun ürün açıklaması gereksiz token harcamasın.</summary>
@@ -60,7 +65,7 @@ public class StorefrontAssistantService(
     private readonly StorefrontChatOptions _options = options.Value;
 
     /// <inheritdoc />
-    public async Task<StorefrontAssistantReply> ReplyAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken = default)
+    public async Task<StorefrontAssistantReply> ReplyAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontVisitorPhoto? photo = null, CancellationToken cancellationToken = default)
     {
         var turn = new AssistantTurn(widget, session);
         try
@@ -74,6 +79,8 @@ public class StorefrontAssistantService(
 
             var instructions = await BuildInstructionsAsync(widget, cancellationToken);
             var input = await BuildHistoryAsync(session.Id, cancellationToken);
+            if (photo is not null)
+                await AttachPhotoAsync(input, photo, turn, cancellationToken);
             var tools = BuildTools();
             var logContext = new AiRequestLogContext(widget.CompanyId, Source: AiRequestSources.StorefrontChat, SourceRecordId: session.Id);
 
@@ -154,6 +161,8 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Beden, renk ya da stok sorulursa {GetProductDetailsTool} ile canlı bilgiyi al.");
         builder.AppendLine($"- Kumaş, içerik, kalıp, ölçü, bakım gibi ürün özellikleri sorulursa {GetProductDetailsTool} çıktısındaki description alanından (mağazanın ürün açıklaması) yalnız sorulanı kısaca cevapla, açıklamayı olduğu gibi kopyalama. Orada yazmıyorsa ürün açıklamasında belirtilmediğini söyle, tahmin etme. Açıklamada geçen fiyat, stok ve kampanyayı kullanma; güncel fiyat ve stok variants alanındadır.");
         builder.AppendLine($"- Ziyaretçi mesajının sonundaki notta detayına baktığı ürün yazıyorsa \"bu\", \"bunun\" ya da ürün adı geçmeyen ürün sorusu o ürün içindir: hangi ürün olduğunu sorma, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla; ürünün kartını yeniden gösterme. Mesaj başka bir konudaysa ya da başka ürün arıyorsa notu dikkate alma.");
+        builder.AppendLine($"- Ziyaretçi fotoğraf gönderirse mesajın sonundaki notta mağazada fotoğrafa görsel olarak en çok benzeyen ürünler benzerlik yüzdesiyle yazar; fotoğrafı sen de görebilirsin. Fotoğraftaki ürünle aynı ya da en yakın olanları {ShowProductsTool} ile göster: benzerlik %{ProbableMatchPercent} ve üzerindeyse \"fotoğraftaki ürün bu olabilir\" de, daha düşükse \"benzer ürünler\" olarak sun; fotoğraftakiyle ilgisi olmayan ürünü gösterme. Notta ürün yoksa fotoğrafta gördüğün ürünü (tür, renk, desen) {SearchProductsTool} ile ara. Fotoğraf ürün değilse (ekran görüntüsü, belge vb.) içeriğine göre yardımcı ol. Fotoğraftaki kişiler hakkında yorum yapma, kim olduklarını söyleme.");
+        builder.AppendLine($"- Ziyaretçi bir ürünün benzerlerini isterse {FindSimilarProductsTool} kullan ve bulunanları {ShowProductsTool} ile göster.");
         builder.AppendLine("- Sepete ekleme ziyaretçinin kartlardaki \"Sepete ekle\" düğmesiyle yapılır; sen sepete ürün ekleyemez, çıkaramazsın. Ziyaretçi eklemek isterse ürünün kartını göster ve düğmeyi kullanmasını söyle.");
         builder.AppendLine($"- Ziyaretçi sepetini sorarsa {ViewCartTool} ile sepet kartını göster.");
         builder.AppendLine($"- Ziyaretçi sipariş vermek isterse {ViewCartTool} ile sepet kartını göster ve karttaki \"Siparişi tamamla\" düğmesine basmasını söyle. Müşteri bilgileri, telefon doğrulama, adres, ödeme yöntemi ve sipariş onayı sırayla kartlarla alınır; sen sipariş veremezsin.");
@@ -241,6 +250,9 @@ public class StorefrontAssistantService(
                         break;
                     case StorefrontCodes.CardTypes.ViewedProduct:
                         notes.Add($"ziyaretçi bunu yazarken şu ürünün detayına bakıyordu: {GetString(card, "name")} (product_id: {GetString(card, "productId")})");
+                        break;
+                    case StorefrontCodes.CardTypes.Photo:
+                        notes.Add("ziyaretçi bir fotoğraf gönderdi");
                         break;
                     case StorefrontCodes.CardTypes.CartAdded:
                         notes.Add($"sepete eklendi: {GetString(card, "productName")} {GetString(card, "variantLabel")}".TrimEnd());
@@ -340,6 +352,19 @@ public class StorefrontAssistantService(
         },
         new()
         {
+            Name = FindSimilarProductsTool,
+            Description = "Bir ürüne görsel olarak en çok benzeyen, stoktaki diğer ürünleri getirir (benzer model, renk, desen).",
+            Parameters = new OpenAiFunctionParameters
+            {
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    ["product_id"] = new() { Type = "string", Description = "Benzerleri istenen ürünün product_id değeri." },
+                },
+                Required = ["product_id"],
+            },
+        },
+        new()
+        {
             Name = ViewCartTool,
             Description = "Ziyaretçinin sohbetteki sepetini kart olarak gösterir ve içeriğini döner.",
             Parameters = new OpenAiFunctionParameters { Properties = new Dictionary<string, OpenAiPropertyDefinition>() },
@@ -358,6 +383,7 @@ public class StorefrontAssistantService(
                 SearchProductsTool => await SearchProductsAsync(GetString(args, "query"), turn, cancellationToken),
                 GetProductDetailsTool => await GetProductDetailsAsync(GetString(args, "product_id"), turn, cancellationToken),
                 ShowProductsTool => await ShowProductsAsync(ReadStringArray(args, "product_ids"), turn, cancellationToken),
+                FindSimilarProductsTool => await FindSimilarProductsAsync(GetString(args, "product_id"), turn, cancellationToken),
                 ViewCartTool => await ViewCartAsync(turn, cancellationToken),
                 _ => Serialize(new { error = $"Bilinmeyen araç: {name}" }),
             };
@@ -383,19 +409,76 @@ public class StorefrontAssistantService(
         if (hits.Count == 0)
             return Serialize(new { results = Array.Empty<object>(), note = "Sonuç yok. Daha genel ya da farklı bir kelimeyle dene." });
 
-        return Serialize(new
+        return Serialize(new { results = hits.Select(ToToolResult) });
+    }
+
+    private async Task<string> FindSimilarProductsAsync(string? productId, AssistantTurn turn, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(productId))
+            return Serialize(new { error = "product_id boş olamaz." });
+
+        var hits = await imageSearchService.FindSimilarAsync(turn.Widget.CompanyExtensionId, productId, _options.SearchResultLimit, cancellationToken);
+        if (hits.Count == 0)
+            return Serialize(new { results = Array.Empty<object>(), note = "Benzer ürün bulunamadı." });
+
+        return Serialize(new { results = hits.Select(h => ToToolResult(h.Product)) });
+    }
+
+    /// <summary>Arama sonucunun modele verilen alanları.</summary>
+    private static object ToToolResult(StorefrontCatalogSearchHit hit) => new
+    {
+        product_id = hit.ProductId,
+        name = hit.Name,
+        brand = hit.Brand,
+        category = hit.Category,
+        price_from = hit.MinPrice,
+        currency = hit.CurrencyCode,
+        in_stock = hit.IsInStock,
+    };
+
+    /// <summary>
+    /// Ziyaretçinin bu mesajla gönderdiği fotoğrafı son ziyaretçi mesajına ekler: mağazada fotoğrafa en çok benzeyen ürünlerin
+    /// notu ve fotoğrafın kendisi. Fotoğraf adresiyle değil içeriğiyle gönderilir: AI sağlayıcısının sunucumuza erişmesi gerekmez
+    /// (yerelde de çalışır) ve dosya saklanamasa da asistan fotoğrafı görür.
+    /// </summary>
+    private async Task AttachPhotoAsync(List<OpenAiInputItem> input, StorefrontVisitorPhoto photo, AssistantTurn turn, CancellationToken cancellationToken)
+    {
+        var message = input.LastOrDefault(i => i.Role == "user");
+        if (message is null)
+            return;
+
+        var parts = new List<OpenAiContentPart>
         {
-            results = hits.Select(h => new
-            {
-                product_id = h.ProductId,
-                name = h.Name,
-                brand = h.Brand,
-                category = h.Category,
-                price_from = h.MinPrice,
-                currency = h.CurrencyCode,
-                in_stock = h.IsInStock,
-            }),
-        });
+            new() { Type = "input_text", Text = (message.Content as string) + await DescribePhotoMatchesAsync(photo, turn, cancellationToken) },
+            new() { Type = "input_image", ImageUrl = $"data:image/jpeg;base64,{Convert.ToBase64String(photo.Jpeg)}", Detail = "auto" },
+        };
+        message.Content = parts;
+    }
+
+    /// <summary>Fotoğrafa benzeyen ürünlerin modele verilen notu. Arama hata verirse cevap yine üretilir.</summary>
+    private async Task<string> DescribePhotoMatchesAsync(StorefrontVisitorPhoto photo, AssistantTurn turn, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<StorefrontImageSearchHit> hits;
+        try
+        {
+            hits = await imageSearchService.SearchByPhotoAsync(turn.Widget.CompanyExtensionId, photo.Jpeg, _options.SearchResultLimit, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Storefront sohbetinde fotoğrafla arama başarısız. Session={SessionId}", turn.Session.Id);
+            return "\n[fotoğrafa benzeyen ürünler şu anda aranamıyor]";
+        }
+
+        if (hits.Count == 0)
+            return "\n[mağazada fotoğrafa benzeyen ürün bulunamadı]";
+
+        var matches = hits.Select(h =>
+            $"{h.Product.Name} (product_id: {h.Product.ProductId}, benzerlik: %{(int)Math.Round(h.Similarity * 100)}, {(h.Product.IsInStock ? "stokta" : "stokta yok")})");
+        return $"\n[mağazada fotoğrafa en çok benzeyen ürünler: {string.Join("; ", matches)}]";
     }
 
     private async Task<string> GetProductDetailsAsync(string? productId, AssistantTurn turn, CancellationToken cancellationToken)

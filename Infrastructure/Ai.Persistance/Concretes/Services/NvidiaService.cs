@@ -129,7 +129,7 @@ public class NvidiaService : INvidiaService
         if (response is null)
             return new NvidiaChatCompletionResult(false, (int)http.StatusCode, "NVIDIA yanıtı çözümlenemedi.", null, apiUrl, json, http.Body, http.DurationMs);
 
-        var costUsd = CalculateCostUsd(modelInfo, response.Usage);
+        var costUsd = response.Usage is { } usage ? modelInfo?.CalculateCostUsd(usage.PromptTokens, usage.CompletionTokens) : null;
 
         _logger.LogInformation("NVIDIA chat completion yanıtı alındı. Model={Model}, PromptTokens={PromptTokens}, CompletionTokens={CompletionTokens}, CostUsd={CostUsd}, Duration={DurationMs}ms",
             response.Model, response.Usage?.PromptTokens, response.Usage?.CompletionTokens, costUsd, http.DurationMs);
@@ -209,15 +209,6 @@ public class NvidiaService : INvidiaService
         return trimmed.EndsWith(ChatCompletionsPath, StringComparison.OrdinalIgnoreCase)
             ? trimmed[..^ChatCompletionsPath.Length]
             : trimmed;
-    }
-
-    // input_price/output_price 1M token başınadır; fiyat tanımlı değilse maliyet bilinmiyor kabul edilir.
-    private static decimal? CalculateCostUsd(AiChatModelInfo? model, NvidiaUsage? usage)
-    {
-        if (model is null || usage is null || (model.InputPrice is null && model.OutputPrice is null))
-            return null;
-
-        return ((usage.PromptTokens ?? 0) * (model.InputPrice ?? 0) + (usage.CompletionTokens ?? 0) * (model.OutputPrice ?? 0)) / 1_000_000m;
     }
 
     private static string? FirstNonEmpty(params string?[] values)

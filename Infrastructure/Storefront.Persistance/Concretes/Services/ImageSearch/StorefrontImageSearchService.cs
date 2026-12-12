@@ -20,9 +20,12 @@ public class StorefrontImageSearchService(
     IEmbeddingService embeddingService,
     IImageVectorStore vectorStore) : IStorefrontImageSearchService
 {
-    /// <summary>Bu benzerliğin altındaki ürün fotoğraftakiyle ilgisiz sayılır.</summary>
-    private const float MinPhotoSimilarity = 0.6f;
-    private const float MinProductSimilarity = 0.7f;
+    /// <summary>
+    /// Bu benzerliğin altındaki ürün fotoğraftakiyle ilgisiz sayılır. Ölçüm (FashionSigLIP, gerçek katalog): ürünle ilgisi
+    /// olmayan fotoğraf en çok 0,57, ürünün kırpılmış / farklı açıdan fotoğrafı en az 0,75 benzerlik veriyor.
+    /// </summary>
+    private const float MinPhotoSimilarity = 0.65f;
+    private const float MinProductSimilarity = 0.75f;
 
     /// <summary>Satıştan yeni kalkan ürünler elendikten sonra da yeterli sonuç kalsın diye fazladan okunan kayıt.</summary>
     private const int ExtraHits = 10;

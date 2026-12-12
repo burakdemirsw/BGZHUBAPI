@@ -40,11 +40,7 @@ namespace Ai.Persistance
             services.AddScoped<IConversationListRepository, ConversationListRepository>();
             services.AddScoped<IConversationListService, ConversationListService>();
 
-            // AI asistan, model ve sağlayıcı tanımları
-            services.AddScoped<IAiAssistantRepository, AiAssistantRepository>();
-            services.AddScoped<IAiAssistantService, AiAssistantService>();
-            services.AddScoped<IAiKnowledgeRepository, AiKnowledgeRepository>();
-            services.AddScoped<IAiKnowledgeTypeRepository, AiKnowledgeTypeRepository>();
+            // AI mesaj kayıtları, model ve sağlayıcı tanımları
             services.AddScoped<IAiMessageRepository, AiMessageRepository>();
             services.AddScoped<IAiService, AiService>();
             services.AddScoped<IAiMessageService, AiMessageService>();
@@ -101,13 +97,6 @@ namespace Ai.Persistance
             services.AddScoped<IAiAppUsageReportService, AiAppUsageReportService>();
             services.AddScoped<IAiRequestLogFineTuneService, AiRequestLogFineTuneService>();
             services.Configure<AiRequestLogFineTuneOptions>(configuration.GetSection("AiRequestLogFineTune"));
-
-            // Prompt tanımları
-            services.AddScoped<IPromptRepository, PromptRepository>();
-            services.AddScoped<IPromptAiAssistantRepository, PromptAiAssistantRepository>();
-            services.AddScoped<IPromptAiAssistantService, PromptAiAssistantService>();
-            services.AddScoped<IPromptTypeRepository, PromptTypeRepository>();
-            services.AddScoped<IPromptTypeService, PromptTypeService>();
         }
     }
 }
