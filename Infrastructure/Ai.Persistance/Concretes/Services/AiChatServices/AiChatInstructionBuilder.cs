@@ -4,6 +4,7 @@ using System.Linq;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
 using Extension.Application.DTOs.Company;
+using Extension.Application.DTOs.Nebim;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
@@ -55,18 +56,46 @@ internal static class AiChatInstructionBuilder
     }
 
     /// <summary>
+    /// Nebim'de daha önce yazılıp cevap getirmiş özel sorguları modele bildirir. Listenin nasıl kullanılacağı Bilgi
+    /// Bankası'ndaki talimattadır. Sorgu yoksa <c>null</c>.
+    /// </summary>
+    internal static string? BuildSavedQueriesInstruction(NebimCustomQueryCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        if (catalog.Queries.Count == 0)
+            return null;
+
+        var lines = new List<string>
+        {
+            "KAYITLI SORGULAR: Aşağıdaki özel sorgular daha önce cevap getirdi. Soruya uyan varsa list_custom_queries, describe_tables " +
+            "ve save_custom_query çağırmadan doğrudan run_custom_query ile o adı ve sorunun değerlerini vererek çalıştır."
+        };
+
+        lines.AddRange(catalog.Queries.Select(query =>
+            $"- {query.Name}: {ToSingleLine(query.Description)} | parametreler: {query.Parameters ?? "yok"} | kolonlar: {query.ResultColumns}"));
+
+        if (catalog.HasMore)
+            lines.Add("Liste en son kullanılanlardır; diğerleri list_custom_queries ile bulunur.");
+
+        return string.Join("\n", lines);
+    }
+
+    private static string ToSingleLine(string text)
+        => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>
     /// Bilgi bankası kayıtlarını çalışma bilgisiyle (tarih) birleştirip tek bir sistem prompt'u üretir.
     /// </summary>
-    internal static string BuildSystemPrompt(AiChatKnowledgeInfo knowledge, bool hasToolMatch, string? closedToolsInstruction = null)
+    /// <param name="turnInstructions">Bu tura özel talimatlar (kapalı araçlar, kayıtlı sorgular); boş olan eklenmez.</param>
+    internal static string BuildSystemPrompt(AiChatKnowledgeInfo knowledge, bool hasToolMatch, params string?[] turnInstructions)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
 
         var instructions = knowledge.Instructions
             .Where(i => i.Condition is null || (Conditions.TryGetValue(i.Condition, out var applies) && applies(hasToolMatch)))
-            .Select(i => i.Content);
-
-        if (!string.IsNullOrWhiteSpace(closedToolsInstruction))
-            instructions = instructions.Append(closedToolsInstruction);
+            .Select(i => i.Content)
+            .Concat(turnInstructions.Where(instruction => !string.IsNullOrWhiteSpace(instruction)).Select(instruction => instruction!));
 
         return AiAssistantBaseKnowledgeBuilder.BuildPromptText(knowledge.Policies, instructions, knowledge.Knowledge);
     }

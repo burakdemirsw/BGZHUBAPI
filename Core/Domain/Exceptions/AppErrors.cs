@@ -544,6 +544,7 @@ namespace Domain.Exceptions
         // ── Nebim Integrator ──
         public static AppException NebimIntegratorConnectionFailed => new("NEBIM_001", "Nebim Integrator bağlantısı kurulamadı.", (int)HttpStatusCode.BadGateway);
         public static AppException NebimProcNameRequired => new("NEBIM_002", "Çalıştırılacak sorgu adı (ProcName) zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException NebimCustomQueryNotFound => new("NEBIM_003", "Özel sorgu bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>
         /// Nebim Integrator'dan dönen dinamik hata mesajları için factory method.

@@ -23,6 +23,12 @@ public static class AiSettingKeys
     public const string InputPrice = "input_price";
     public const string OutputPrice = "output_price";
 
+    /// <summary>Önbellekten okunan girişin fiyatı (1M token başına USD); boşsa giriş fiyatı sayılır.</summary>
+    public const string CachedInputPrice = "cached_input_price";
+
+    /// <summary>Önbelleğe yazılan girişin fiyatı (1M token başına USD); sağlayıcı ayrıca ücretlendirmiyorsa boş bırakılır.</summary>
+    public const string CacheWritePrice = "cache_write_price";
+
     /// <summary>Düşünme (reasoning) modellerinde düşünme seviyesi: none, low, medium, high… Yalnız OpenAI Responses isteğine gider; boşsa gönderilmez (model varsayılanı).</summary>
     public const string ReasoningEffort = "reasoning_effort";
 

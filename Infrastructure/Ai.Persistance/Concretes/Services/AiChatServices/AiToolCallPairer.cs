@@ -8,8 +8,8 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Geçmişteki araç çağrılarını sonuçlarıyla eşler: her çağrının hemen ardından kendi sonucu gelir, eşi olmayan çağrı ya
 /// da sonuç atılır. OpenAI eşsiz kaydı reddeder ve o sohbette bir daha yanıt alınamaz. Eşi şu iki durumda kaybolur:
-/// aynı zaman damgasıyla yazılmış eski kayıtlar (AiMessages.CreatedDate datetime, ~3 ms'ye yuvarlanır) ve geçmiş
-/// sınırının (maxHistory) çiftin ortasından kesmesi.
+/// aynı zaman damgasıyla yazılmış eski kayıtlar (AiMessages.CreatedDate datetime, ~3 ms'ye yuvarlanır) ve araç kaydı
+/// sınırının (ChatHistoryService) çiftin ortasından kesmesi.
 /// </summary>
 internal static class AiToolCallPairer
 {

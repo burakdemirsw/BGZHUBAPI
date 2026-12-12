@@ -16,6 +16,10 @@ internal static class AiToolResultPreviewBuilder
     private const int MaxNestedArrayItems = 5;
     private const int MaxPreviewDepth = 4;
 
+    // Sonuç, sorunun kalan her araç turunda modele yeniden gider: tek geniş liste (100 satır x 20 kolon) bütün soruyu şişirir.
+    // Yaklaşık 10 bin token; bugünkü en uzun sonuçların birkaç katı.
+    private const int MaxPreviewCharacters = 40_000;
+
     private static readonly PreviewLimits DefaultLimits = new(MaxRows: 10, MaxStringLength: 300);
 
     // Özel sorguda model sonucun tamamına bakar: 24 saatin, 31 günün ya da tablo kolonlarının ilk 10'u yanlış sonuca götürür.
@@ -57,7 +61,7 @@ internal static class AiToolResultPreviewBuilder
         {
             using var document = JsonDocument.Parse(execution.ResponseJson);
             var isTruncated = false;
-            var preview = BuildPreviewValue(document.RootElement, depth: 0, limits, ref isTruncated);
+            var (preview, previewText) = FitToLength(BuildPreviewValue(document.RootElement, depth: 0, limits, ref isTruncated), ref isTruncated);
             var previewItemCount = preview is List<object?> list ? list.Count : (int?)null;
 
             // Yalnız sayı sorulduysa ve toplam biliniyorsa sayfanın adedi verilmez; model onu toplam sanmasın.
@@ -70,14 +74,15 @@ internal static class AiToolResultPreviewBuilder
                 true,
                 execution.ToolName,
                 rowCount,
-                ResolvePreviewType(document.RootElement.ValueKind),
+                previewText is null ? ResolvePreviewType(document.RootElement.ValueKind) : "text",
                 previewItemCount,
                 omittedRowCount,
                 isTruncated,
                 execution.TotalCount,
                 execution.IsShownOnScreen ? null : false,
                 execution is { IsExportable: true, IsShownOnScreen: true, RowCount: > 0 } ? ExcelDownloadHint : null,
-                Preview: preview));
+                Preview: preview,
+                PreviewText: previewText));
         }
         catch (JsonException)
         {
@@ -96,6 +101,41 @@ internal static class AiToolResultPreviewBuilder
                 isTextTruncated,
                 PreviewText: fallbackText));
         }
+    }
+
+    /// <summary>
+    /// Önizlemeyi uzunluk sınırına indirir: listede sığmayan son satırlar atılır. İlk satırı bile sığmayan liste ve uzun
+    /// nesne kesilmiş metin olarak döner.
+    /// </summary>
+    private static (object? Preview, string? Text) FitToLength(object? preview, ref bool isTruncated)
+    {
+        var json = JsonSerializer.Serialize(preview);
+        if (json.Length <= MaxPreviewCharacters)
+            return (preview, null);
+
+        isTruncated = true;
+
+        if (preview is List<object?> rows)
+        {
+            var fittingRowCount = CountFittingRows(rows);
+            if (fittingRowCount > 0)
+                return (rows.GetRange(0, fittingRowCount), null);
+        }
+
+        return (null, json[..MaxPreviewCharacters] + "...");
+    }
+
+    private static int CountFittingRows(List<object?> rows)
+    {
+        var length = 0;
+        for (var index = 0; index < rows.Count; index++)
+        {
+            length += JsonSerializer.Serialize(rows[index]).Length;
+            if (length > MaxPreviewCharacters)
+                return index;
+        }
+
+        return rows.Count;
     }
 
     private static string ResolvePreviewType(JsonValueKind valueKind)

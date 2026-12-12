@@ -41,6 +41,12 @@ public sealed class AiChatProcessingOptions
     public int LlmMaxRetries { get; set; } = 2;
 
     /// <summary>
+    /// AI Sohbet'te tek sorunun harcayabileceği toplam token (önbellekten okunan giriş dahil). Dolunca modele yeni araç
+    /// sunulmaz, o ana kadarki sonuçlarla cevap verir. Son cevabın isteği bu sayının üzerine eklenir. 0 ise sınır yoktur.
+    /// </summary>
+    public int MaxTokensPerQuestion { get; set; } = 250_000;
+
+    /// <summary>
     /// Asistan, model listesi, bilgi tabanı, extension ve sağlayıcı ayarları gibi
     /// nadiren değişen verilerin bellekte tutulma süresi (saniye).
     /// </summary>

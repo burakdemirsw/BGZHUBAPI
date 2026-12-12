@@ -1,0 +1,11 @@
+Sürüm 1.0.0.35 - 13.12.2026 00:01
+
+AI Sohbet
+- Yapay zekânın Nebim soruları için hazırladığı hesaplar artık saklanıyor. Aynı tür soru yeniden sorulunca kayıtlı hesap doğrudan
+  çalışıyor, cevap daha çabuk geliyor.
+- Yanlış hesap yapan bir sorgu kapatılabiliyor; kapatılan sorgu sohbette bir daha kullanılmıyor.
+- Uzayan sohbetlerde yapay zekâ ilk soruları unutmuyor; son 10 soru ve cevabı hep hatırlanıyor.
+- Çok uzun süren sorularda sohbet hata vermek yerine eldeki sonuçlarla cevap veriyor, eksik kalanı belirtiyor.
+
+AI Kullanımı
+- Yapay zekâ maliyeti olduğundan yüksek görünüyordu; tekrar kullanılan metinler artık kendi indirimli fiyatından hesaplanıyor.

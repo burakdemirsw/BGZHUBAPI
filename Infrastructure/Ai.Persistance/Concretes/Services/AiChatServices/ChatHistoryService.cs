@@ -9,11 +9,17 @@ using Domain.Enums;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
-/// Messages, AiMessages ve ConversationNotes'u birleştirerek
-/// kronolojik sıralı chat geçmişi oluşturur.
+/// Messages, AiMessages ve ConversationNotes'u okuyup modele verilecek sohbet geçmişini oluşturur; neyin kalacağına ve
+/// sıraya <see cref="ChatHistoryComposer"/> karar verir.
 /// </summary>
 public class ChatHistoryService : IChatHistoryService
 {
+    // Bir soruya birkaç mesaj yazılabilir; okunan mesaj yine de sınırlı kalır.
+    private const int MaxMessagesPerQuestion = 4;
+    private const int MaxToolRecords = 40;
+    private const int MaxToolRecordCharacters = 60_000;
+    private const int MaxNotes = 20;
+
     private readonly IMessageRepository _messageRepository;
     private readonly IAiMessageRepository _aiMessageRepository;
     private readonly IConversationNoteRepository _conversationNoteRepository;
@@ -29,48 +35,64 @@ public class ChatHistoryService : IChatHistoryService
     }
 
     /// <inheritdoc />
-    public async Task<List<ChatHistoryItem>> GetChatHistoryAsync(Guid conversationId, int maxHistory = 20)
+    public async Task<List<ChatHistoryItem>> GetChatHistoryAsync(Guid conversationId, int maxQuestions = 10)
     {
-        // 1. Messages (user/assistant mesajları)
+        var messages = ChatHistoryComposer.KeepRecentQuestions(
+            await GetMessagesAsync(conversationId, maxQuestions * MaxMessagesPerQuestion), maxQuestions);
+
+        var toolRecords = ChatHistoryComposer.FindToolRecordStart(messages) is { } toolRecordStart
+            ? ChatHistoryComposer.LimitToolRecords(await GetToolRecordsAsync(conversationId, toolRecordStart), MaxToolRecordCharacters)
+            : [];
+
+        var notes = await GetNotesAsync(conversationId);
+
+        return [.. notes, .. AiToolCallPairer.Pair(ChatHistoryComposer.Merge(messages, toolRecords))];
+    }
+
+    /// <summary>Son mesajlar (eskiden yeniye). Kart içeriği (RenderPayloadJson) modele gitmediği için okunmaz.</summary>
+    private async Task<List<ChatHistoryItem>> GetMessagesAsync(Guid conversationId, int maxMessages)
+    {
         var messages = await _messageRepository
             .GetWhere(m => m.ConversationId == conversationId, tracking: false)
             .OrderByDescending(m => m.CreatedDate)
-            .Take(maxHistory)
+            .Take(maxMessages)
+            .Select(m => new { m.Id, m.CreatedDate, m.MessageContent, m.File, m.FileType, m.Source, m.CreatedUserId })
             .ToListAsync();
 
-        // 2. AiMessages (function_call / function_call_output)
-        var fcSource = nameof(AiMessageSource.function_call);
-        var fcoSource = nameof(AiMessageSource.function_call_output);
-
-        var aiMessages = await _aiMessageRepository
-            .GetWhere(m => m.ConversationId == conversationId
-                && (m.Source == fcSource || m.Source == fcoSource),
-                tracking: false)
-            .OrderByDescending(m => m.CreatedDate)
-            .Take(maxHistory)
-            .ToListAsync();
-
-        // 3. ConversationNotes
-        var notes = await _conversationNoteRepository
-            .GetWhere(n => n.ConversationId == conversationId, tracking: false)
-            .OrderByDescending(n => n.CreatedDate)
-            .Take(maxHistory)
-            .ToListAsync();
-
-        // 4. Birleştir ve CreatedDate'e göre sırala
-        var history = messages
+        return messages
+            .OrderBy(m => m.CreatedDate)
             .Select(m => new ChatHistoryItem(
                 m.Id,
                 m.CreatedDate,
                 ChatHistoryItemType.Message,
-                ResolveMessageSource(m),
+                ResolveMessageSource(m.Source, m.CreatedUserId),
                 m.MessageContent,
                 m.File,
                 m.FileType,
                 null,
                 null,
                 null))
-            .Concat(aiMessages.Select(a => new ChatHistoryItem(
+            .ToList();
+    }
+
+    /// <summary>Verilen andan sonra yazılan araç çağrıları ve sonuçları (eskiden yeniye).</summary>
+    private async Task<List<ChatHistoryItem>> GetToolRecordsAsync(Guid conversationId, DateTime startDate)
+    {
+        var fcSource = nameof(AiMessageSource.function_call);
+        var fcoSource = nameof(AiMessageSource.function_call_output);
+
+        var toolRecords = await _aiMessageRepository
+            .GetWhere(m => m.ConversationId == conversationId
+                && m.CreatedDate >= startDate
+                && (m.Source == fcSource || m.Source == fcoSource),
+                tracking: false)
+            .OrderByDescending(m => m.CreatedDate)
+            .Take(MaxToolRecords)
+            .ToListAsync();
+
+        return toolRecords
+            .OrderBy(a => a.CreatedDate)
+            .Select(a => new ChatHistoryItem(
                 a.Id,
                 a.CreatedDate,
                 a.Source == fcSource ? ChatHistoryItemType.FunctionCall : ChatHistoryItemType.FunctionCallOutput,
@@ -80,8 +102,21 @@ public class ChatHistoryService : IChatHistoryService
                 null,
                 a.Role,
                 a.ToolName,
-                a.ToolArgs)))
-            .Concat(notes.Select(n => new ChatHistoryItem(
+                a.ToolArgs))
+            .ToList();
+    }
+
+    private async Task<List<ChatHistoryItem>> GetNotesAsync(Guid conversationId)
+    {
+        var notes = await _conversationNoteRepository
+            .GetWhere(n => n.ConversationId == conversationId, tracking: false)
+            .OrderByDescending(n => n.CreatedDate)
+            .Take(MaxNotes)
+            .ToListAsync();
+
+        return notes
+            .OrderBy(n => n.CreatedDate)
+            .Select(n => new ChatHistoryItem(
                 n.Id,
                 n.CreatedDate,
                 ChatHistoryItemType.ConversationNote,
@@ -91,22 +126,18 @@ public class ChatHistoryService : IChatHistoryService
                 null,
                 null,
                 null,
-                null)))
-            .OrderBy(h => h.CreatedDate)
-            .TakeLast(maxHistory)
+                null))
             .ToList();
-
-        return AiToolCallPairer.Pair(history);
     }
 
     /// <summary>
     /// AI yanıtları CreatedUserId olmadan (arka plan işleme) kaydedilebildiği için
     /// Source alanı öncelikli, CreatedUserId (insan temsilci yanıtı) ikincil ölçüttür.
     /// </summary>
-    private static string ResolveMessageSource(Ai.Domain.Entities.Message message)
+    private static string ResolveMessageSource(string? source, Guid? createdUserId)
     {
-        var isAssistant = string.Equals(message.Source, nameof(AiMessageSource.assistant), StringComparison.OrdinalIgnoreCase)
-            || message.CreatedUserId.HasValue;
+        var isAssistant = string.Equals(source, nameof(AiMessageSource.assistant), StringComparison.OrdinalIgnoreCase)
+            || createdUserId.HasValue;
 
         return isAssistant ? nameof(AiMessageSource.assistant) : nameof(AiMessageSource.user);
     }

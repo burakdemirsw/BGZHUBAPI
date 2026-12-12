@@ -69,6 +69,7 @@ namespace Persistance.Context
         public DbSet<NebimQueryCategory> NebimQueryCategories { get; set; }
         public DbSet<NebimQueryCategoryMap> NebimQueryCategoryMaps { get; set; }
         public DbSet<NebimQueryParameter> NebimQueryParameters { get; set; }
+        public DbSet<NebimCustomQuery> NebimCustomQueries { get; set; }
 
         // Segment
         public DbSet<Segment> Segments { get; set; }
@@ -1592,6 +1593,31 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.NebimQueryId, e.ParameterName })
                     .IsUnique()
                     .HasDatabaseName("UX_NebimQueryParameters_Query_Param");
+            });
+
+            // AI'ın yazdığı Nebim özel sorguları; tablo: Migrations/Extension/2026-12-12/AddNebimCustomQueries.sql
+            modelBuilder.Entity<NebimCustomQuery>(entity =>
+            {
+                entity.ToTable("NebimCustomQueries");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Description).IsRequired().HasMaxLength(1000);
+                entity.Property(e => e.SqlText).IsRequired();
+                entity.Property(e => e.Parameters).HasMaxLength(1000);
+                entity.Property(e => e.IsActive).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.CompanyId, e.Name })
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimCustomQueries_CompanyId_Name");
             });
 
             // User -> Company relationship

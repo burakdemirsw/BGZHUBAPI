@@ -7,17 +7,18 @@ namespace Ai.Application.Services;
 /// <summary>
 /// Konuşma geçmişini birleştiren servis.
 /// Messages, AiMessages (function_call/function_call_output) ve ConversationNotes'u
-/// CreatedDate'e göre sıralı birleşik bir liste olarak döner.
+/// modele verilecek sırayla tek listede döner.
 /// </summary>
 public interface IChatHistoryService
 {
     /// <summary>
-    /// Bir konuşmaya ait birleşik chat geçmişini döner.
+    /// Konuşmanın son sorularını cevaplarıyla, cevaplanmamış mesajları ve notları döner. Araç çağrıları ve sonuçları
+    /// yalnız son sorudan gelir; cevaptan önce sıralanır.
     /// </summary>
     /// <param name="conversationId">Konuşma ID</param>
-    /// <param name="maxHistory">Maksimum geçmiş öğe sayısı</param>
-    /// <returns>CreatedDate'e göre sıralı birleşik geçmiş</returns>
-    Task<List<ChatHistoryItem>> GetChatHistoryAsync(Guid conversationId, int maxHistory = 20);
+    /// <param name="maxQuestions">Cevabıyla birlikte tutulacak en fazla soru sayısı</param>
+    /// <returns>Notlar, ardından soru → araç çağrıları → cevap sırasıyla geçmiş</returns>
+    Task<List<ChatHistoryItem>> GetChatHistoryAsync(Guid conversationId, int maxQuestions = 10);
 }
 
 /// <summary>

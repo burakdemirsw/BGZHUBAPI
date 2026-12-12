@@ -249,10 +249,13 @@ public class OpenAiClientService : IOpenAiClientService
             }
 
             var usage = openAiResponse?.Usage;
-            var costUsd = usage is null ? null : modelInfo?.CalculateCostUsd(usage.InputTokens, usage.OutputTokens);
+            var inputDetails = usage?.InputTokensDetails;
+            var costUsd = usage is null
+                ? null
+                : modelInfo?.CalculateCostUsd(usage.InputTokens, usage.OutputTokens, inputDetails?.CachedTokens, inputDetails?.CacheWriteTokens);
 
-            _logger.LogInformation("OpenAI Responses API yanıtı alındı: {InputTokens} input, {OutputTokens} output, ToolCalls={ToolCallCount}, Duration={DurationMs}ms",
-                usage?.InputTokens, usage?.OutputTokens, toolCalls?.Count ?? 0, http.DurationMs);
+            _logger.LogInformation("OpenAI Responses API yanıtı alındı: {InputTokens} input ({CachedTokens} önbellekten), {OutputTokens} output, ToolCalls={ToolCallCount}, Duration={DurationMs}ms",
+                usage?.InputTokens, inputDetails?.CachedTokens ?? 0, usage?.OutputTokens, toolCalls?.Count ?? 0, http.DurationMs);
 
             await LogRequestAsync(attemptLogContext, json, http.Body, (int)http.StatusCode,
                 isSuccess: true, errorMessage: null,
@@ -1144,7 +1147,15 @@ public class OpenAiClientService : IOpenAiClientService
     private class OpenAiUsage
     {
         public int? InputTokens { get; set; }
+        public OpenAiInputTokensDetails? InputTokensDetails { get; set; }
         public int? OutputTokens { get; set; }
         public int? TotalTokens { get; set; }
+    }
+
+    /// <summary>InputTokens'ın önbellek dağılımı; iki değer de InputTokens'a dahildir.</summary>
+    private sealed class OpenAiInputTokensDetails
+    {
+        public int? CachedTokens { get; set; }
+        public int? CacheWriteTokens { get; set; }
     }
 }

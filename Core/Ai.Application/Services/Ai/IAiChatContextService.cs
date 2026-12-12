@@ -80,7 +80,8 @@ public record AiChatProviderInfo(
 
 /// <summary>
 /// AI model özeti. OutputTokenLimit, fiyatlar (1M token başına USD), Temperature/TopP ve ReasoningEffort modelin
-/// AiModelSettings değerleridir (output_token_limit, input_price, output_price, temperature, top_p, reasoning_effort).
+/// AiModelSettings değerleridir (output_token_limit, input_price, output_price, temperature, top_p, reasoning_effort,
+/// cached_input_price, cache_write_price).
 /// </summary>
 public record AiChatModelInfo(
     Guid Id,
@@ -90,13 +91,30 @@ public record AiChatModelInfo(
     decimal? OutputPrice,
     decimal? Temperature = null,
     decimal? TopP = null,
-    string? ReasoningEffort = null)
+    string? ReasoningEffort = null,
+    decimal? CachedInputPrice = null,
+    decimal? CacheWritePrice = null)
 {
     /// <summary>İsteğin USD maliyeti; modelin fiyatı tanımlı değilse maliyet bilinmez, null döner.</summary>
-    public decimal? CalculateCostUsd(int? inputTokens, int? outputTokens)
-        => InputPrice is null && OutputPrice is null
-            ? null
-            : ((inputTokens ?? 0) * (InputPrice ?? 0) + (outputTokens ?? 0) * (OutputPrice ?? 0)) / 1_000_000m;
+    /// <param name="inputTokens">Önbellekten okunan ve önbelleğe yazılanlar dahil bütün giriş token'ı.</param>
+    /// <param name="outputTokens">Çıkış token'ı.</param>
+    /// <param name="cachedTokens">Girişin önbellekten okunan kısmı; modelin önbellek fiyatı boşsa giriş fiyatından hesaplanır.</param>
+    /// <param name="cacheWriteTokens">Girişin önbelleğe yazılan kısmı; modelin yazma fiyatı boşsa giriş fiyatından hesaplanır.</param>
+    public decimal? CalculateCostUsd(int? inputTokens, int? outputTokens, int? cachedTokens = null, int? cacheWriteTokens = null)
+    {
+        if (InputPrice is null && OutputPrice is null)
+            return null;
+
+        var inputPrice = InputPrice ?? 0;
+        var cached = cachedTokens ?? 0;
+        var written = cacheWriteTokens ?? 0;
+        var uncached = Math.Max((inputTokens ?? 0) - cached - written, 0);
+
+        return (uncached * inputPrice
+            + cached * (CachedInputPrice ?? inputPrice)
+            + written * (CacheWritePrice ?? inputPrice)
+            + (outputTokens ?? 0) * (OutputPrice ?? 0)) / 1_000_000m;
+    }
 }
 
 /// <summary>

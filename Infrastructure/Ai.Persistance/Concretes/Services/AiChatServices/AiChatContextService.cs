@@ -127,7 +127,9 @@ public sealed class AiChatContextService : IAiChatContextService
                         AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.TopP)),
                         settings.GetValueOrDefault(AiSettingKeys.ReasoningEffort) is { } effort && !string.IsNullOrWhiteSpace(effort)
                             ? effort.Trim().ToLowerInvariant()
-                            : null);
+                            : null,
+                        AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.CachedInputPrice)),
+                        AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.CacheWritePrice)));
                 })
                 .ToList();
         });
