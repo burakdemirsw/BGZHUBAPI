@@ -3,7 +3,7 @@ using System;
 namespace OrderSms.Persistance.Concretes.Services.Common;
 
 /// <summary>
-/// Türkiye saati dönüşümleri. Modül tabloları UTC tutar; e-ticaret sitesi (Ticimax) ve panelin gün filtreleri Türkiye
+/// Türkiye saati dönüşümleri. Uygulama tabloları UTC tutar; e-ticaret sitesi (Ticimax) ve panelin gün filtreleri Türkiye
 /// saatiyle çalışır.
 /// </summary>
 internal static class OrderSmsTime

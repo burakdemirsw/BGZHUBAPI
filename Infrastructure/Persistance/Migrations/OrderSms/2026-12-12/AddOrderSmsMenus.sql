@@ -1,18 +1,18 @@
 /*
     Kenar menü: "E-Ticaret SMS" ayrı başlık ("Sipariş Takip & İade"nin hemen altı) ve altında
-      - Ayarlar               /order-sms/settings        (modülü aç / kapa, e-ticaret sitesi, SMS terminali, durum)
+      - Ayarlar               /order-sms/settings        (uygulamayı aç / kapa, e-ticaret sitesi, SMS terminali, durum)
       - SMS Metinleri         /order-sms/templates       (sitenin her sipariş durumu için ayrı metin)
       - Kargo Eşleme          /order-sms/cargo-mappings  (sitedeki kargo → uygulamadaki kargo)
       - Gönderim Kayıtları    /order-sms/messages        (hangi siparişe hangi SMS gitti)
       - Raporlar              /order-sms/reports         (gönderim sayıları, günlük dağılım, hata nedenleri)
       - Arka Plan Servisleri  /background-jobs           (ortak sayfa; Soru & Cevap Merkezi'ndeki gibi ikinci menü kaydı)
-      - Kurulum Sihirbazı     /order-sms/setup           (site, SMS terminali, durum metinleri, arka plan işi, açma; her modülde
+      - Kurulum Sihirbazı     /order-sms/setup           (site, SMS terminali, durum metinleri, arka plan işi, açma; her uygulamada
                                                          kurulum en sondadır)
 
     Roller: Sistem Yöneticisi, Şirket Yöneticisi ve yeni "E-Ticaret SMS" rolü. Yeni rol diğer dar rollerin ortak
-    sayfalarını da alır (Modüller, Genel başlığı, Ana Sayfa, Profil, Sürüm Notları).
+    sayfalarını da alır (Uygulamalar, Genel başlığı, Ana Sayfa, Profil, Sürüm Notları).
 
-    Modülün ilk adı "Sipariş SMS" idi; o adla açılmış başlık ve rol yeni ada çevrilir.
+    Uygulamanın ilk adı "Sipariş SMS" idi; o adla açılmış başlık ve rol yeni ada çevrilir.
 
     Önkoşul: CreateOrderSmsTables.sql. İdempotenttir; tekrar çalıştırılabilir (aynı url, aynı rol ya da aynı rol-menü
     eşleşmesi tekrar eklenmez). Çalıştırma: sqlcmd -f 65001
@@ -34,8 +34,11 @@ UPDATE dbo.Roles SET RoleDescription = N'E-Ticaret SMS', UpdatedDate = @now
 WHERE RoleDescription = N'Sipariş SMS'
   AND NOT EXISTS (SELECT 1 FROM dbo.Roles WHERE RoleDescription = N'E-Ticaret SMS');
 
-UPDATE dbo.Menus SET Description = N'E-Ticaret SMS modülünü açma, e-ticaret sitesi ve SMS terminali seçimi, modül durumu', UpdatedDate = @now
-WHERE Url = N'/order-sms/settings' AND Description = N'Sipariş SMS modülünü açma, e-ticaret sitesi ve SMS terminali seçimi, modül durumu';
+-- Eski açıklamalar (ilk ad ve "uygulama" teriminden önceki metin) yenisiyle değiştirilir
+UPDATE dbo.Menus SET Description = N'E-Ticaret SMS uygulamasını açma, e-ticaret sitesi ve SMS terminali seçimi, uygulama durumu', UpdatedDate = @now
+WHERE Url = N'/order-sms/settings'
+  AND Description IN (N'Sipariş SMS modülünü açma, e-ticaret sitesi ve SMS terminali seçimi, modül durumu',
+                      N'E-Ticaret SMS modülünü açma, e-ticaret sitesi ve SMS terminali seçimi, modül durumu');
 
 -- Başlık
 DECLARE @titleId UNIQUEIDENTIFIER =
@@ -52,7 +55,7 @@ END
 -- Sayfalar
 IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/order-sms/settings')
     INSERT INTO dbo.Menus (Id, ParentId, Name, Description, Url, Icon, OrderIndex, ColorCode, IsBlocked, IsInvisible, CreatedDate, UpdatedDate, IsTitle)
-    VALUES (NEWID(), @titleId, N'Ayarlar', N'E-Ticaret SMS modülünü açma, e-ticaret sitesi ve SMS terminali seçimi, modül durumu',
+    VALUES (NEWID(), @titleId, N'Ayarlar', N'E-Ticaret SMS uygulamasını açma, e-ticaret sitesi ve SMS terminali seçimi, uygulama durumu',
             N'/order-sms/settings', N'fa-solid fa-sliders', 1, NULL, 0, 0, @now, @now, 0);
 
 IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/order-sms/templates')
@@ -107,7 +110,7 @@ SELECT NEWID(), r.Id, m.Id, 0, @now, @now
 FROM dbo.Roles r
 CROSS JOIN dbo.Menus m
 WHERE r.RoleDescription = N'E-Ticaret SMS'
-  AND (m.Url IN (N'/modules', N'/dashboard', N'/users/profile', N'/release-notes')
+  AND (m.Url IN (N'/apps', N'/dashboard', N'/users/profile', N'/release-notes')
        OR (m.Name = N'Genel' AND m.IsTitle = 1 AND m.ParentId IS NULL))
   AND NOT EXISTS (SELECT 1 FROM dbo.RoleMenus x WHERE x.RoleId = r.Id AND x.MenuId = m.Id);
 

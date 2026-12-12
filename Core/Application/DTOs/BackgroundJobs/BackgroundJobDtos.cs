@@ -9,6 +9,7 @@ public static class BackgroundJobCodes
 {
     public const string MarketplaceQuestionSync = "MARKETPLACE_QUESTION_SYNC";
     public const string MarketplaceQuestionAutoAnswer = "MARKETPLACE_QUESTION_AUTO_ANSWER";
+    public const string MarketplaceQuestionDeadlinePush = "MARKETPLACE_QUESTION_DEADLINE_PUSH";
     public const string WmsOrderSync = "WMS_ORDER_SYNC";
     public const string ExchangeRateSync = "EXCHANGE_RATE_SYNC";
     public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";

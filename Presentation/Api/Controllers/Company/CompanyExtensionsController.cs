@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Application.DTOs.Company;
@@ -38,7 +39,9 @@ namespace Api.Controllers.Company
                 ? id
                 : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
-        // Şirket kayıtlarında pazaryeri API anahtarları var: yalnız o şirketin kullanıcısı ya da Sistem Yöneticisi erişir
+        // Şirket kayıtlarında pazaryeri API anahtarları var: yalnız o şirketin kullanıcısı ya da Sistem Yöneticisi erişir.
+        // Kategori, tip, tanım, ayar alanı ve AI aracı bütün şirketlerde ortaktır: bunları değiştiren uçlar
+        // [SystemAdminRequired]; okuma uçları oturumlu herkese açıktır.
         private Task EnsureCompanyAccessAsync(Guid companyId, CancellationToken cancellationToken) =>
             _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
 
@@ -51,6 +54,7 @@ namespace Api.Controllers.Company
         }
 
         /// <summary>Yeni extension kategorisi açar.</summary>
+        [SystemAdminRequired]
         [HttpPost("categories")]
         public async Task<ActionResult<ApiResponse<ExtensionCategoryResponse>>> CreateCategory([FromBody] CreateExtensionCategoryRequest request, CancellationToken cancellationToken)
         {
@@ -60,6 +64,7 @@ namespace Api.Controllers.Company
         }
 
         /// <summary>Kategoriyi günceller (kod değiştirilmez; extension tanımları koda bağlıdır).</summary>
+        [SystemAdminRequired]
         [HttpPost("categories/update/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> UpdateCategory(Guid id, [FromBody] UpdateExtensionCategoryRequest request, CancellationToken cancellationToken)
         {
@@ -68,11 +73,48 @@ namespace Api.Controllers.Company
         }
 
         /// <summary>Kategoriyi siler; bağlı extension tanımı varsa silinmez.</summary>
+        [SystemAdminRequired]
         [HttpPost("categories/delete/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> DeleteCategory(Guid id, CancellationToken cancellationToken)
         {
             await _service.DeleteCategoryAsync(id);
             return Ok(ApiResponse<object>.NoContent("Extension kategorisi başarıyla silindi."));
+        }
+
+        /// <summary>Bağlantı tiplerini (API, Webhook, MCP ...) listeler, pasifler dahil.</summary>
+        [HttpGet("types")]
+        public async Task<ActionResult<ApiResponse<List<ExtensionTypeResponse>>>> GetTypes(CancellationToken cancellationToken)
+        {
+            var data = await _service.GetTypesAsync();
+            return Ok(ApiResponse<List<ExtensionTypeResponse>>.Success(data, data.Count));
+        }
+
+        /// <summary>Yeni bağlantı tipi açar.</summary>
+        [SystemAdminRequired]
+        [HttpPost("types")]
+        public async Task<ActionResult<ApiResponse<ExtensionTypeResponse>>> CreateType([FromBody] CreateExtensionTypeRequest request, CancellationToken cancellationToken)
+        {
+            var data = await _service.CreateTypeAsync(request);
+            var response = ApiResponse<ExtensionTypeResponse>.Created(data);
+            return CreatedAtAction(nameof(GetTypes), routeValues: null, value: response);
+        }
+
+        /// <summary>Tipi günceller (kod değiştirilmez; eklentiler tipe kod ile bağlıdır).</summary>
+        [SystemAdminRequired]
+        [HttpPost("types/update/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> UpdateType(Guid id, [FromBody] UpdateExtensionTypeRequest request, CancellationToken cancellationToken)
+        {
+            await _service.UpdateTypeAsync(id, request);
+            return Ok(ApiResponse<object>.NoContent("Eklenti tipi başarıyla güncellendi."));
+        }
+
+        /// <summary>Tipi siler; bağlı eklenti varsa silinmez.</summary>
+        [SystemAdminRequired]
+        [HttpPost("types/delete/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> DeleteType(Guid id, CancellationToken cancellationToken)
+        {
+            await _service.DeleteTypeAsync(id);
+            return Ok(ApiResponse<object>.NoContent("Eklenti tipi başarıyla silindi."));
         }
 
         /// <summary>Ayar alanı kategorilerini (Bağlantı Bilgileri, Otomasyon ...) listeler; tüm extension'lar için ortaktır.</summary>
@@ -84,6 +126,7 @@ namespace Api.Controllers.Company
         }
 
         /// <summary>Yeni ayar alanı kategorisi açar.</summary>
+        [SystemAdminRequired]
         [HttpPost("setting-categories")]
         public async Task<ActionResult<ApiResponse<ExtensionSettingCategoryResponse>>> CreateSettingCategory([FromBody] CreateExtensionSettingCategoryRequest request, CancellationToken cancellationToken)
         {
@@ -93,6 +136,7 @@ namespace Api.Controllers.Company
         }
 
         /// <summary>Ayar kategorisini günceller (kod değiştirilmez; ayar alanları koda bağlıdır).</summary>
+        [SystemAdminRequired]
         [HttpPost("setting-categories/update/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> UpdateSettingCategory(Guid id, [FromBody] UpdateExtensionSettingCategoryRequest request, CancellationToken cancellationToken)
         {
@@ -101,6 +145,7 @@ namespace Api.Controllers.Company
         }
 
         /// <summary>Ayar kategorisini siler; bağlı ayar alanı varsa silinmez.</summary>
+        [SystemAdminRequired]
         [HttpPost("setting-categories/delete/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> DeleteSettingCategory(Guid id, CancellationToken cancellationToken)
         {
@@ -115,6 +160,7 @@ namespace Api.Controllers.Company
             return Ok(ApiResponse<List<ExtensionDefinitionResponse>>.Success(data));
         }
 
+        [SystemAdminRequired]
         [HttpPost("definitions")]
         public async Task<ActionResult<ApiResponse<ExtensionDefinitionResponse>>> CreateDefinition([FromBody] CreateExtensionDefinitionRequest request, CancellationToken cancellationToken)
         {
@@ -123,6 +169,7 @@ namespace Api.Controllers.Company
             return CreatedAtAction(nameof(GetDefinitions), routeValues: null, value: response);
         }
 
+        [SystemAdminRequired]
         [HttpPost("definitions/update/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> UpdateDefinition(Guid id, [FromBody] UpdateExtensionDefinitionRequest request, CancellationToken cancellationToken)
         {
@@ -130,6 +177,7 @@ namespace Api.Controllers.Company
             return Ok(ApiResponse<object>.NoContent("Extension tanımı başarıyla güncellendi."));
         }
 
+        [SystemAdminRequired]
         [HttpPost("definitions/delete/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> DeleteDefinition(Guid id, CancellationToken cancellationToken)
         {
@@ -213,6 +261,7 @@ namespace Api.Controllers.Company
             return Ok(ApiResponse<List<ExtensionSettingDefinitionResponse>>.Success(data));
         }
 
+        [SystemAdminRequired]
         [HttpPost("definitions/setting-keys")]
         public async Task<ActionResult<ApiResponse<ExtensionSettingDefinitionResponse>>> CreateSettingDefinition([FromBody] CreateExtensionSettingDefinitionRequest request, CancellationToken cancellationToken)
         {
@@ -221,6 +270,7 @@ namespace Api.Controllers.Company
             return CreatedAtAction(nameof(GetSettingDefinitions), new { extensionId = data.ExtensionId }, response);
         }
 
+        [SystemAdminRequired]
         [HttpPost("definitions/setting-keys/update/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> UpdateSettingDefinition(Guid id, [FromBody] UpdateExtensionSettingDefinitionRequest request, CancellationToken cancellationToken)
         {
@@ -228,6 +278,7 @@ namespace Api.Controllers.Company
             return Ok(ApiResponse<object>.NoContent("Extension ayar alanı başarıyla güncellendi."));
         }
 
+        [SystemAdminRequired]
         [HttpPost("definitions/setting-keys/delete/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> DeleteSettingDefinition(Guid id, CancellationToken cancellationToken)
         {
@@ -293,6 +344,7 @@ namespace Api.Controllers.Company
         /// <summary>
         /// Yeni function tool tanımı oluşturur.
         /// </summary>
+        [SystemAdminRequired]
         [HttpPost("definitions/function-tools")]
         public async Task<ActionResult<ApiResponse<ExtensionFunctionToolResponse>>> CreateFunctionTool([FromBody] CreateExtensionFunctionToolRequest request, CancellationToken cancellationToken)
         {
@@ -304,6 +356,7 @@ namespace Api.Controllers.Company
         /// <summary>
         /// Function tool tanımını günceller.
         /// </summary>
+        [SystemAdminRequired]
         [HttpPost("definitions/function-tools/update/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> UpdateFunctionTool(Guid id, [FromBody] UpdateExtensionFunctionToolRequest request, CancellationToken cancellationToken)
         {
@@ -315,6 +368,7 @@ namespace Api.Controllers.Company
         /// Kod içindeki hardcoded function tool tanımlarını ExtensionFunctionTools tablosuna aktarır (upsert).
         /// extensionId verilirse yalnızca o extension senkronize edilir.
         /// </summary>
+        [SystemAdminRequired]
         [HttpPost("definitions/function-tools/sync-from-code")]
         public async Task<ActionResult<ApiResponse<ExtensionFunctionToolSyncResponse>>> SyncFunctionToolsFromCode([FromQuery] Guid? extensionId, CancellationToken cancellationToken)
         {
@@ -325,6 +379,7 @@ namespace Api.Controllers.Company
         /// <summary>
         /// Function tool tanımını siler.
         /// </summary>
+        [SystemAdminRequired]
         [HttpPost("definitions/function-tools/delete/{id:guid}")]
         public async Task<ActionResult<ApiResponse<object>>> DeleteFunctionTool(Guid id, CancellationToken cancellationToken)
         {

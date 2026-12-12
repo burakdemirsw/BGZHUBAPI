@@ -15,10 +15,12 @@ namespace Persistance.Concretes.Services
     public class CompanyService : ICompanyService
     {
         private readonly ICompanyRepository _repository;
+        private readonly IUserRepository _userRepository;
 
-        public CompanyService(ICompanyRepository repository)
+        public CompanyService(ICompanyRepository repository, IUserRepository userRepository)
         {
             _repository = repository;
+            _userRepository = userRepository;
         }
 
         public async Task<PagedResult<CompanyResponse>> GetPagedAsync(PaginationRequest request)
@@ -29,9 +31,12 @@ namespace Persistance.Concretes.Services
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
+                // Ekrandaki arama kutusu: ad, vergi no, telefon, e-posta
                 query = query.Where(c =>
                     c.Name.ToLower().Contains(searchTerm) ||
-                    (c.TaxNumber != null && c.TaxNumber.ToLower().Contains(searchTerm)));
+                    (c.TaxNumber != null && c.TaxNumber.ToLower().Contains(searchTerm)) ||
+                    (c.Phone != null && c.Phone.ToLower().Contains(searchTerm)) ||
+                    (c.Email != null && c.Email.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync();
@@ -142,6 +147,18 @@ namespace Persistance.Concretes.Services
 
             _repository.Remove(entity);
             await _repository.SaveChangesAsync();
+        }
+
+        /// <inheritdoc />
+        public async Task<List<CompanyUserCountResponse>> GetUserCountsAsync()
+        {
+            return await _userRepository.GetWhere(u => u.CompanyId != null, tracking: false)
+                .GroupBy(u => u.CompanyId!.Value)
+                .Select(g => new CompanyUserCountResponse(
+                    g.Key,
+                    g.Count(),
+                    g.Count(u => !u.IsBlocked)))
+                .ToListAsync();
         }
 
         private static CompanyResponse MapToResponse(Company c)

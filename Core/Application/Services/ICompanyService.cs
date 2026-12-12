@@ -14,5 +14,8 @@ namespace Application.Services
         Task<CompanyResponse> CreateAsync(CreateCompanyRequest request);
         Task UpdateAsync(Guid id, UpdateCompanyRequest request);
         Task DeleteAsync(Guid id);
+
+        /// <summary>Kullanıcısı olan her şirketin kullanıcı sayısı (kullanıcısı olmayan şirket listede yer almaz).</summary>
+        Task<List<CompanyUserCountResponse>> GetUserCountsAsync();
     }
 }

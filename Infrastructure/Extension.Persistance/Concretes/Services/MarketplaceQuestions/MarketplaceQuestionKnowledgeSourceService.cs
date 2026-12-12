@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Ai.Application.DTOs.KnowledgeBase;
+using Ai.Application.Repositories;
 using Ai.Application.Services;
+using Ai.Domain.Entities;
 using Application.DTOs.RoleUser;
 using Application.Repositories;
 using Application.Services;
@@ -11,26 +14,28 @@ using Domain.Exceptions;
 using Extension.Application.DTOs.MarketplaceQuestions;
 using Extension.Application.Repositories;
 using Extension.Application.Services.MarketplaceQuestions;
-using Extension.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 
 /// <summary>
-/// Soru &amp; Cevap AI'ının bilgi kaynakları (dbo.MarketplaceQuestionKnowledgeSources). Ekrandan yapılan işlemler
-/// istek yapan kullanıcının şirketiyle sınırlıdır; başka şirketin kaydı bulunamadı sayılır. Tip ortak listedendir
-/// (dbo.MarketplaceQuestionKnowledgeTypes); talimat kullanımlı tipteki kayıtlar (talimat bölümleri) yalnız Sistem
-/// Yöneticisi tarafından eklenir, değiştirilir ve silinir. Pasif tipin kayıtları AI'a verilmez.
+/// Soru &amp; Cevap AI'ının bilgi kaynakları: ortak bilgi bankasında (dbo.KnowledgeBaseEntries) uygulama
+/// <see cref="KnowledgeBaseApps.MarketplaceQuestions"/> ile durur. Ekrandan yapılan işlemler istek yapan kullanıcının
+/// şirketiyle sınırlıdır; başka şirketin kaydı bulunamadı sayılır. Bu uygulamada genel (şirketsiz) kayıt yalnız platform
+/// politikasıdır: bütün şirketlerde geçer, şirket kullanıcısı salt okunur görür. Tip ortak tip listesindendir
+/// (dbo.KnowledgeBaseTypes; bütün uygulamaların tipleri ve bu uygulamanın tipleri); talimat ve politika kullanımlı tipteki
+/// kayıtlar yalnız Sistem Yöneticisi tarafından eklenir, değiştirilir ve silinir. Pasif tipin kayıtları AI'a verilmez.
 /// </summary>
 public sealed class MarketplaceQuestionKnowledgeSourceService(
-    IMarketplaceQuestionKnowledgeSourceRepository knowledgeRepository,
-    IMarketplaceQuestionKnowledgeTypeRepository typeRepository,
+    IKnowledgeBaseEntryRepository knowledgeRepository,
+    IKnowledgeBaseTypeRepository typeRepository,
     IMarketplaceQuestionRepository questionRepository,
     IUserRepository userRepository,
     IRoleUserService roleUserService,
     IMarketplaceQuestionAiModelResolver modelResolver,
     IOpenAiClientService openAiClientService) : IMarketplaceQuestionKnowledgeSourceService
 {
+    private const string KnowledgeAppCode = KnowledgeBaseApps.MarketplaceQuestions;
     private const int TitleMaxLength = 200;
     private const int ContentMaxLength = 2000;
     private const int ProductCodeMaxLength = 100;
@@ -52,16 +57,17 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
     {
         var companyId = await GetCompanyIdAsync(userId, cancellationToken);
         await EnsureDefaultInstructionsAsync(companyId, cancellationToken);
-        return await knowledgeRepository
-            .GetWhere(k => k.CompanyId == companyId, tracking: false)
-            .OrderBy(k => k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Instruction ? 0 : 1)
+        return await VisibleEntries(companyId)
+            .OrderBy(k => k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Policy ? 0
+                : k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Instruction ? 1 : 2)
             .ThenBy(k => k.SortOrder)
             .ThenByDescending(k => k.IsActive)
             .ThenBy(k => k.Category)
             .ThenBy(k => k.Title)
             .Select(k => new MarketplaceQuestionKnowledgeSourceResponse(
-                k.Id, k.Title, k.Content, k.Category, k.ProductCode, k.IsActive, k.IsAiSuggested, k.CreatedDate, k.UpdatedDate,
-                k.TypeId, k.KnowledgeType.Name, k.KnowledgeType.Usage, k.SortOrder))
+                k.Id, k.Title, k.Content, k.Category ?? MarketplaceQuestionKnowledgeCategories.General, k.ProductCode, k.IsActive,
+                k.IsAiSuggested, k.CreatedDate, k.UpdatedDate, k.TypeId, k.KnowledgeType.Name, k.KnowledgeType.Usage, k.SortOrder,
+                k.CompanyId == null))
             .ToListAsync(cancellationToken);
     }
 
@@ -77,18 +83,21 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
         var type = request.TypeId is { } typeId
             ? await GetSelectableTypeAsync(typeId, cancellationToken)
             : await GetSystemTypeAsync(MarketplaceQuestionKnowledgeUsages.Knowledge, cancellationToken);
-        if (type.Usage == MarketplaceQuestionKnowledgeUsages.Instruction)
-            await EnsureCanEditInstructionsAsync(userId, cancellationToken);
+        if (IsSystemAdminOnly(type.Usage))
+            await EnsureSystemAdminAsync(userId, cancellationToken);
         var (title, content, category, productCode) = Validate(type.Usage, request.Title, request.Content, request.Category, request.ProductCode);
         ValidateSortOrder(request.SortOrder);
 
+        // Politika bütün şirketlerde geçer: kayıt genel olur.
+        Guid? ownerCompanyId = type.Usage == MarketplaceQuestionKnowledgeUsages.Policy ? null : companyId;
         var now = DateTime.UtcNow;
-        var entity = new MarketplaceQuestionKnowledgeSource
+        var entity = new KnowledgeBaseEntry
         {
             Id = Guid.NewGuid(),
-            CompanyId = companyId,
+            AppCode = KnowledgeAppCode,
+            CompanyId = ownerCompanyId,
             TypeId = type.Id,
-            SortOrder = request.SortOrder ?? await NextSortOrderAsync(companyId, type.Usage, cancellationToken),
+            SortOrder = request.SortOrder ?? await NextSortOrderAsync(ownerCompanyId, type.Usage, cancellationToken),
             Title = title,
             Content = content,
             Category = category,
@@ -106,19 +115,25 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
     public async Task<MarketplaceQuestionKnowledgeSourceResponse> UpdateAsync(Guid userId, UpdateMarketplaceQuestionKnowledgeSourceRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var entity = await GetOwnedAsync(userId, request.Id, cancellationToken);
+        var entity = await GetVisibleAsync(userId, request.Id, cancellationToken);
         var currentType = entity.KnowledgeType;
         // Tip değişmiyorsa (pasif olsa da) kayıt düzenlenebilir; yeni tip aktif olmalı.
         var type = request.TypeId is { } typeId && typeId != entity.TypeId
             ? await GetSelectableTypeAsync(typeId, cancellationToken)
             : currentType;
-        // Talimat bölümünü değiştirmek ya da bir kaydı talimata çevirmek / talimattan çıkarmak yalnız Sistem Yöneticisi.
-        if (type.Usage == MarketplaceQuestionKnowledgeUsages.Instruction || currentType.Usage == MarketplaceQuestionKnowledgeUsages.Instruction)
-            await EnsureCanEditInstructionsAsync(userId, cancellationToken);
+        // Talimat / politikayı değiştirmek ya da bir kaydı talimata çevirmek / talimattan çıkarmak yalnız Sistem Yöneticisi.
+        if (IsSystemAdminOnly(type.Usage) || IsSystemAdminOnly(currentType.Usage))
+            await EnsureSystemAdminAsync(userId, cancellationToken);
+        // Genel kayıt politikadır, şirket kaydı politika olamaz: kapsam değişmediği için kullanım da o sınırda kalır.
+        if ((type.Usage == MarketplaceQuestionKnowledgeUsages.Policy) != (entity.CompanyId is null))
+            throw AppErrors.MarketplaceQuestionInvalidRequest(entity.CompanyId is null
+                ? "Politika başka kullanıma çevrilemez; yeni kayıt olarak ekleyin."
+                : "Politika bütün şirketlerde geçer; şirket kaydı politikaya çevrilemez.");
         var (title, content, category, productCode) = Validate(type.Usage, request.Title, request.Content, request.Category, request.ProductCode);
         ValidateSortOrder(request.SortOrder);
 
         entity.TypeId = type.Id;
+        entity.KnowledgeType = type;
         entity.SortOrder = request.SortOrder ?? entity.SortOrder;
         entity.Title = title;
         entity.Content = content;
@@ -134,9 +149,9 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
     public async Task DeleteAsync(Guid userId, MarketplaceQuestionKnowledgeSourceIdRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var entity = await GetOwnedAsync(userId, request.Id, cancellationToken);
-        if (entity.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Instruction)
-            await EnsureCanEditInstructionsAsync(userId, cancellationToken);
+        var entity = await GetVisibleAsync(userId, request.Id, cancellationToken);
+        if (entity.CompanyId is null || IsSystemAdminOnly(entity.KnowledgeType.Usage))
+            await EnsureSystemAdminAsync(userId, cancellationToken);
         knowledgeRepository.Remove(entity);
         await knowledgeRepository.SaveChangesAsync();
     }
@@ -156,8 +171,8 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
             throw AppErrors.MarketplaceQuestionInvalidRequest($"Son {lookbackDays} günde cevaplanmış soru yok; daha uzun bir süre seçin.");
 
         // Talimat bölümleri öneri üretimine girmez; yalnız bilgiler tekrar önerilmesin diye verilir.
-        var existing = await knowledgeRepository
-            .GetWhere(k => k.CompanyId == companyId && k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Knowledge, tracking: false)
+        var existing = await CompanyEntries(companyId)
+            .Where(k => k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Knowledge)
             .Select(k => new { k.Title, k.Content })
             .ToListAsync(cancellationToken);
 
@@ -188,7 +203,7 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
         var seen = existing.SelectMany(e => new[] { Normalize(e.Title), Normalize(e.Content) }).ToHashSet();
         var knownCodes = samples.Where(s => s.ProductCode != null).Select(s => s.ProductCode!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var now = DateTime.UtcNow;
-        var created = new List<MarketplaceQuestionKnowledgeSource>();
+        var created = new List<KnowledgeBaseEntry>();
         foreach (var s in suggestions.Take(MaxSuggestions))
         {
             var title = Truncate(s.Title, TitleMaxLength);
@@ -196,9 +211,10 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
             if (!seen.Add(Normalize(title)) || !seen.Add(Normalize(content)))
                 continue;
 
-            created.Add(new MarketplaceQuestionKnowledgeSource
+            created.Add(new KnowledgeBaseEntry
             {
                 Id = Guid.NewGuid(),
+                AppCode = KnowledgeAppCode,
                 CompanyId = companyId,
                 TypeId = knowledgeType.Id,
                 Title = title,
@@ -228,10 +244,10 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
     public async Task<IReadOnlyList<string>> GetActiveForPromptAsync(Guid companyId, string? productCode, CancellationToken cancellationToken = default)
     {
         var code = string.IsNullOrWhiteSpace(productCode) ? null : productCode.Trim();
-        return await knowledgeRepository
-            .GetWhere(k => k.CompanyId == companyId && k.IsActive && k.KnowledgeType.IsActive
+        return await CompanyEntries(companyId)
+            .Where(k => k.IsActive && k.KnowledgeType.IsActive
                 && k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Knowledge
-                && (k.ProductCode == null || k.ProductCode == code), tracking: false)
+                && (k.ProductCode == null || k.ProductCode == code))
             .OrderBy(k => k.ProductCode == null ? 0 : 1)
             .ThenBy(k => k.Category)
             .Select(k => k.Title + ": " + k.Content)
@@ -240,13 +256,37 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<MarketplaceQuestionInstructionSection>> GetActiveInstructionsAsync(Guid companyId, CancellationToken cancellationToken = default) =>
-        await knowledgeRepository
-            .GetWhere(k => k.CompanyId == companyId && k.IsActive && k.KnowledgeType.IsActive
-                && k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Instruction, tracking: false)
+        await CompanyEntries(companyId)
+            .Where(k => k.IsActive && k.KnowledgeType.IsActive
+                && k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Instruction)
             .OrderBy(k => k.SortOrder)
             .ThenBy(k => k.CreatedDate)
             .Select(k => new MarketplaceQuestionInstructionSection(k.Title, k.Content))
             .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MarketplaceQuestionInstructionSection>> GetActivePoliciesAsync(CancellationToken cancellationToken = default) =>
+        await knowledgeRepository
+            .GetWhere(k => k.AppCode == KnowledgeAppCode && k.CompanyId == null && k.IsActive && k.KnowledgeType.IsActive
+                && k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Policy, tracking: false)
+            .OrderBy(k => k.SortOrder)
+            .ThenBy(k => k.CreatedDate)
+            .Select(k => new MarketplaceQuestionInstructionSection(k.Title, k.Content))
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Şirketin bu uygulamadaki kayıtları (salt okunur sorgu).</summary>
+    private IQueryable<KnowledgeBaseEntry> CompanyEntries(Guid companyId) =>
+        knowledgeRepository.GetWhere(k => k.AppCode == KnowledgeAppCode && k.CompanyId == companyId, tracking: false);
+
+    /// <summary>Ekranda görünen kayıtlar: şirketin kayıtları ve bu uygulamanın platform politikaları (salt okunur sorgu).</summary>
+    private IQueryable<KnowledgeBaseEntry> VisibleEntries(Guid companyId) =>
+        knowledgeRepository.GetWhere(k => k.AppCode == KnowledgeAppCode
+            && (k.CompanyId == companyId || (k.CompanyId == null && k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Policy)),
+            tracking: false);
+
+    /// <summary>Talimat ve politika kayıtlarını yalnız Sistem Yöneticisi ekler, değiştirir, siler.</summary>
+    private static bool IsSystemAdminOnly(string usage) =>
+        usage is MarketplaceQuestionKnowledgeUsages.Instruction or MarketplaceQuestionKnowledgeUsages.Policy;
 
     /// <summary>
     /// Şirketin hiç talimat kaydı yoksa varsayılan bölümleri aktif kayıt olarak ekler (ekranda görünsün, düzenlenebilsin).
@@ -254,18 +294,18 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
     /// </summary>
     private async Task EnsureDefaultInstructionsAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        var hasAny = await knowledgeRepository
-            .GetWhere(k => k.CompanyId == companyId && k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Instruction, tracking: false)
-            .AnyAsync(cancellationToken);
+        var hasAny = await CompanyEntries(companyId)
+            .AnyAsync(k => k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Instruction, cancellationToken);
         if (hasAny)
             return;
 
         var instructionType = await GetSystemTypeAsync(MarketplaceQuestionKnowledgeUsages.Instruction, cancellationToken);
         var now = DateTime.UtcNow;
         var sections = MarketplaceQuestionAiPromptBuilder.DefaultInstructionSections
-            .Select((s, i) => new MarketplaceQuestionKnowledgeSource
+            .Select((s, i) => new KnowledgeBaseEntry
             {
                 Id = Guid.NewGuid(),
+                AppCode = KnowledgeAppCode,
                 CompanyId = companyId,
                 TypeId = instructionType.Id,
                 SortOrder = (i + 1) * SortOrderStep,
@@ -281,18 +321,18 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
         await knowledgeRepository.SaveChangesAsync();
     }
 
-    private async Task EnsureCanEditInstructionsAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task EnsureSystemAdminAsync(Guid userId, CancellationToken cancellationToken)
     {
         if (!await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken))
             throw AppErrors.SystemAdminRequired;
     }
 
-    private async Task<int> NextSortOrderAsync(Guid companyId, string usage, CancellationToken cancellationToken)
+    private async Task<int> NextSortOrderAsync(Guid? companyId, string usage, CancellationToken cancellationToken)
     {
         var max = await knowledgeRepository
-            .GetWhere(k => k.CompanyId == companyId && k.KnowledgeType.Usage == usage, tracking: false)
+            .GetWhere(k => k.AppCode == KnowledgeAppCode && k.CompanyId == companyId && k.KnowledgeType.Usage == usage, tracking: false)
             .MaxAsync(k => (int?)k.SortOrder, cancellationToken);
-        return (max ?? 0) + SortOrderStep;
+        return Math.Min((max ?? 0) + SortOrderStep, MaxSortOrder);
     }
 
     private static void ValidateSortOrder(int? sortOrder)
@@ -301,18 +341,20 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
             throw AppErrors.MarketplaceQuestionInvalidRequest($"Sıra 0 ile {MaxSortOrder} arasında olmalıdır.");
     }
 
-    /// <summary>Kayda seçilebilecek tip: var ve aktif olmalı.</summary>
-    private async Task<MarketplaceQuestionKnowledgeType> GetSelectableTypeAsync(Guid typeId, CancellationToken cancellationToken) =>
-        await typeRepository.GetWhere(t => t.Id == typeId && t.IsActive, tracking: false).FirstOrDefaultAsync(cancellationToken)
+    /// <summary>Kayda seçilebilecek tip: var, aktif ve bu uygulamada geçerli (bütün uygulamaların ya da bu uygulamanın tipi) olmalı.</summary>
+    private async Task<KnowledgeBaseType> GetSelectableTypeAsync(Guid typeId, CancellationToken cancellationToken) =>
+        await typeRepository
+            .GetWhere(t => t.Id == typeId && t.IsActive && (t.AppCode == null || t.AppCode == KnowledgeAppCode))
+            .FirstOrDefaultAsync(cancellationToken)
         ?? throw AppErrors.MarketplaceQuestionInvalidRequest("Geçerli (aktif) bir bilgi kaynağı tipi seçin.");
 
-    /// <summary>Kullanımın sistem tipi (Bilgi / AI Talimatı; migration ile gelir).</summary>
-    private async Task<MarketplaceQuestionKnowledgeType> GetSystemTypeAsync(string usage, CancellationToken cancellationToken) =>
+    /// <summary>Kullanımın ortak sistem tipi (Bilgi / Talimat; bilgi bankası migration'ı ile gelir).</summary>
+    private async Task<KnowledgeBaseType> GetSystemTypeAsync(string usage, CancellationToken cancellationToken) =>
         await typeRepository
-            .GetWhere(t => t.IsSystem && t.Usage == usage, tracking: false)
+            .GetWhere(t => t.IsSystem && t.Usage == usage && t.AppCode == null)
             .OrderBy(t => t.SortOrder)
             .FirstOrDefaultAsync(cancellationToken)
-        ?? throw AppErrors.MarketplaceQuestionInvalidRequest("Bilgi kaynağı tipleri tanımlı değil (migration çalıştırılmamış).");
+        ?? throw AppErrors.MarketplaceQuestionInvalidRequest("Bilgi bankası tipleri tanımlı değil (migration çalıştırılmamış).");
 
     /// <summary>
     /// Şirketin dönemdeki reddedilmemiş cevapları; aynı metinli cevaplar tek örnekte toplanır (kalıp cevaplar mesajı
@@ -350,10 +392,10 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
         return samples;
     }
 
-    /// <summary>Talimat bölümünde konu ve ürün kodu yoktur (konu general sayılır).</summary>
+    /// <summary>Talimat bölümünde ve politikada konu ve ürün kodu yoktur (konu general sayılır).</summary>
     private static (string Title, string Content, string Category, string? ProductCode) Validate(string usage, string? title, string? content, string? category, string? productCode)
     {
-        var isInstruction = usage == MarketplaceQuestionKnowledgeUsages.Instruction;
+        var isInstruction = usage != MarketplaceQuestionKnowledgeUsages.Knowledge;
         var t = title?.Trim();
         var c = content?.Trim();
         var cat = isInstruction ? MarketplaceQuestionKnowledgeCategories.General : category?.Trim().ToLowerInvariant();
@@ -371,11 +413,13 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
         return (t, c, cat, code);
     }
 
-    private async Task<MarketplaceQuestionKnowledgeSource> GetOwnedAsync(Guid userId, Guid id, CancellationToken cancellationToken)
+    /// <summary>Kullanıcının görebildiği kayıt: kendi şirketininki ya da platform politikası; başkasınınki bulunamadı sayılır.</summary>
+    private async Task<KnowledgeBaseEntry> GetVisibleAsync(Guid userId, Guid id, CancellationToken cancellationToken)
     {
         var companyId = await GetCompanyIdAsync(userId, cancellationToken);
         return await knowledgeRepository
-            .GetWhere(k => k.Id == id && k.CompanyId == companyId)
+            .GetWhere(k => k.Id == id && k.AppCode == KnowledgeAppCode
+                && (k.CompanyId == companyId || (k.CompanyId == null && k.KnowledgeType.Usage == MarketplaceQuestionKnowledgeUsages.Policy)))
             .Include(k => k.KnowledgeType)
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw AppErrors.MarketplaceQuestionKnowledgeNotFound;
@@ -391,9 +435,9 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
         return companyId ?? throw AppErrors.MarketplaceQuestionAccessDenied;
     }
 
-    private static MarketplaceQuestionKnowledgeSourceResponse ToResponse(MarketplaceQuestionKnowledgeSource k, MarketplaceQuestionKnowledgeType type) =>
-        new(k.Id, k.Title, k.Content, k.Category, k.ProductCode, k.IsActive, k.IsAiSuggested, k.CreatedDate, k.UpdatedDate,
-            type.Id, type.Name, type.Usage, k.SortOrder);
+    private static MarketplaceQuestionKnowledgeSourceResponse ToResponse(KnowledgeBaseEntry k, KnowledgeBaseType type) =>
+        new(k.Id, k.Title, k.Content, k.Category ?? MarketplaceQuestionKnowledgeCategories.General, k.ProductCode, k.IsActive,
+            k.IsAiSuggested, k.CreatedDate, k.UpdatedDate, type.Id, type.Name, type.Usage, k.SortOrder, k.CompanyId is null);
 
     private static string Normalize(string value) =>
         string.Join(' ', value.ToLowerInvariant().Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries));

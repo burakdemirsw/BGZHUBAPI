@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.BackgroundJobs;
-using Application.Services.BackgroundJobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrderSms.Application.DTOs;
@@ -14,6 +12,7 @@ using OrderSms.Domain.Constants;
 using OrderSms.Domain.Entities;
 using OrderSms.Domain.Exceptions;
 using OrderSms.Persistance.Concretes.Services.Common;
+using OrderSms.Persistance.Concretes.Services.Dispatch;
 
 namespace OrderSms.Persistance.Concretes.Services;
 
@@ -25,8 +24,9 @@ public sealed class OrderSmsSettingService(
     IOrderSmsRepository<OrderSmsCargoMapping> cargoMappingRepository,
     IOrderSmsRepository<OrderSmsSyncState> stateRepository,
     IOrderSmsRepository<OrderSmsMessage> messageRepository,
+    IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
     IEnumerable<IOrderSmsOrderSource> sources,
-    IBackgroundJobService backgroundJobService,
+    OrderSmsJobSettings jobSettings,
     ILogger<OrderSmsSettingService> logger) : IOrderSmsSettingService
 {
     /// <summary>Başarısız sayısı bu kadar gün geriye bakar (panel kartı).</summary>
@@ -55,6 +55,10 @@ public sealed class OrderSmsSettingService(
         if (request.IsEnabled && (request.SourceCompanyExtensionId is null || request.SmsCompanyExtensionId is null))
             throw OrderSmsErrors.SettingsIncomplete;
 
+        if (request.LookbackHours is { } lookback
+            && (lookback < OrderSmsCodes.Lookback.MinHours || lookback > OrderSmsCodes.Lookback.MaxHours))
+            throw OrderSmsErrors.LookbackInvalid(OrderSmsCodes.Lookback.MinHours, OrderSmsCodes.Lookback.MaxHours);
+
         // Kapatırken eklentinin şirkette kapanmış olması engel değildir; açarken ikisi de kullanılabilir olmalıdır.
         if (request.SourceCompanyExtensionId is { } sourceId
             && !await IsValidExtensionAsync(companyId, sourceId, OrderSmsCodes.ExtensionCategories.Website, supportedSourceCodes, request.IsEnabled, cancellationToken))
@@ -65,21 +69,7 @@ public sealed class OrderSmsSettingService(
             throw OrderSmsErrors.SmsExtensionInvalid;
 
         var now = DateTime.UtcNow;
-        var setting = await settingRepository
-            .GetWhere(s => s.CompanyId == companyId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (setting is null)
-        {
-            setting = new OrderSmsSetting
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = companyId,
-                CreatedUserId = userId,
-                CreatedDate = now,
-            };
-            await settingRepository.AddAsync(setting);
-        }
+        var setting = await GetOrAddSettingAsync(companyId, userId, now, cancellationToken);
 
         // Kapalıdan açığa geçişte ya da site değişince tarama o andan başlar: önceki siparişlere toplu SMS gitmez.
         var sourceChanged = setting.SourceCompanyExtensionId != request.SourceCompanyExtensionId;
@@ -89,15 +79,36 @@ public sealed class OrderSmsSettingService(
         setting.IsEnabled = request.IsEnabled;
         setting.SourceCompanyExtensionId = request.SourceCompanyExtensionId;
         setting.SmsCompanyExtensionId = request.SmsCompanyExtensionId;
+        setting.LookbackHours = request.LookbackHours ?? setting.LookbackHours;
         setting.LastUpdatedUserId = userId;
         setting.UpdatedDate = now;
 
         await settingRepository.SaveChangesAsync();
         logger.LogInformation(
-            "E-Ticaret SMS ayarı kaydedildi. CompanyId={CompanyId}, IsEnabled={IsEnabled}, UserId={UserId}",
-            companyId, setting.IsEnabled, userId);
+            "E-Ticaret SMS ayarı kaydedildi. CompanyId={CompanyId}, IsEnabled={IsEnabled}, LookbackHours={LookbackHours}, UserId={UserId}",
+            companyId, setting.IsEnabled, setting.LookbackHours, userId);
 
         return await BuildResponseAsync(companyId, setting, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OrderSmsWebhookCredentialsResponse> GenerateWebhookCredentialsAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        var now = DateTime.UtcNow;
+        var setting = await GetOrAddSettingAsync(companyId, userId, now, cancellationToken);
+
+        // Kullanıcı adı ilk oluşturulunca sabit kalır; yalnız şifre yenilenir (Ticimax'te tek alan güncellenir).
+        setting.WebhookUserName ??= OrderSmsWebhookSecret.NewUserName();
+        var password = OrderSmsWebhookSecret.NewPassword();
+        setting.WebhookPasswordHash = OrderSmsWebhookSecret.Hash(password);
+        setting.LastUpdatedUserId = userId;
+        setting.UpdatedDate = now;
+
+        await settingRepository.SaveChangesAsync();
+        logger.LogInformation("E-Ticaret SMS: bildirim şifresi oluşturuldu. CompanyId={CompanyId}, UserId={UserId}", companyId, userId);
+
+        return new OrderSmsWebhookCredentialsResponse(setting.WebhookUserName, password);
     }
 
     /// <inheritdoc />
@@ -111,7 +122,7 @@ public sealed class OrderSmsSettingService(
         var warnings = new List<string>();
         var isEnabled = setting?.IsEnabled ?? false;
         if (!isEnabled)
-            warnings.Add("Modül kapalı; siparişler için SMS gönderilmiyor.");
+            warnings.Add("Uygulama kapalı; siparişler için SMS gönderilmiyor.");
 
         var isSourceReady = await CheckExtensionAsync(
             companyId, setting?.SourceCompanyExtensionId, OrderSmsCodes.ExtensionCategories.Website, supportedSourceCodes,
@@ -121,7 +132,7 @@ public sealed class OrderSmsSettingService(
             companyId, setting?.SmsCompanyExtensionId, OrderSmsCodes.ExtensionCategories.SmsTerminal, OrderSmsCodes.SmsProviders.All,
             "SMS terminali seçilmedi.", "SMS terminali", warnings, cancellationToken);
 
-        var isJobEnabled = await IsJobEnabledAsync(cancellationToken);
+        var isJobEnabled = await jobSettings.IsJobEnabledAsync(cancellationToken);
         if (!isJobEnabled)
             warnings.Add("E-Ticaret SMS gönderimi arka plan işi kapalı; Arka Plan Servisleri ekranından açılmalıdır.");
 
@@ -159,6 +170,17 @@ public sealed class OrderSmsSettingService(
         var waitingCount = await messages
             .CountAsync(m => m.StatusCode == OrderSmsCodes.MessageStatuses.WaitingTracking, cancellationToken);
 
+        // Bildirim bilgisi seçili site için: site değişince eski sitenin bildirimleri sayılmaz.
+        DateTime? lastWebhookDate = null;
+        var webhookTodayCount = 0;
+        if (selectedSourceId is { } webhookSourceId)
+        {
+            var events = webhookEventRepository.GetWhere(e => e.SourceCompanyExtensionId == webhookSourceId, tracking: false);
+            lastWebhookDate = await events.MaxAsync(e => (DateTime?)e.CreatedDate, cancellationToken);
+            webhookTodayCount = await events.CountAsync(e => e.CreatedDate >= todayStart, cancellationToken);
+        }
+        var isWebhookActive = lastWebhookDate >= DateTime.UtcNow.AddHours(-OrderSmsCodes.Webhook.ActiveWindowHours);
+
         return new OrderSmsStatusResponse(
             warnings.Count == 0,
             isEnabled,
@@ -179,6 +201,10 @@ public sealed class OrderSmsSettingService(
             sentTodayCount,
             failedCount,
             waitingCount,
+            setting?.LookbackHours ?? OrderSmsCodes.Lookback.DefaultHours,
+            isWebhookActive,
+            lastWebhookDate,
+            webhookTodayCount,
             warnings);
     }
 
@@ -198,13 +224,36 @@ public sealed class OrderSmsSettingService(
             setting?.SourceCompanyExtensionId,
             setting?.SmsCompanyExtensionId,
             setting?.ActivatedDate,
+            setting?.LookbackHours ?? OrderSmsCodes.Lookback.DefaultHours,
+            setting?.WebhookUserName,
+            !string.IsNullOrEmpty(setting?.WebhookPasswordHash),
             sourceOptions,
             smsOptions,
             addableSources,
             addableSmsTerminals);
     }
 
-    /// <summary>Eklenti şirketin mi, istenen kategoride ve modülün desteklediği kodda mı; istenirse şirkette açık mı.</summary>
+    /// <summary>Şirketin ayarı (izlenir); yoksa kapalı olarak eklenir, kaydetme çağırana kalır.</summary>
+    private async Task<OrderSmsSetting> GetOrAddSettingAsync(Guid companyId, Guid userId, DateTime now, CancellationToken cancellationToken)
+    {
+        var setting = await settingRepository
+            .GetWhere(s => s.CompanyId == companyId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (setting is not null)
+            return setting;
+
+        setting = new OrderSmsSetting
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            CreatedUserId = userId,
+            CreatedDate = now,
+        };
+        await settingRepository.AddAsync(setting);
+        return setting;
+    }
+
+    /// <summary>Eklenti şirketin mi, istenen kategoride ve uygulamanın desteklediği kodda mı; istenirse şirkette açık mı.</summary>
     private async Task<bool> IsValidExtensionAsync(
         Guid companyId,
         Guid companyExtensionId,
@@ -255,20 +304,5 @@ public sealed class OrderSmsSettingService(
         }
 
         return true;
-    }
-
-    /// <summary>Arka plan işi açık mı; iş henüz kaydedilmediyse (uygulama ilk açılış) kapalı sayılır.</summary>
-    private async Task<bool> IsJobEnabledAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            var job = await backgroundJobService.GetByCodeAsync(BackgroundJobCodes.OrderSmsDispatch, cancellationToken);
-            return job.IsEnabled;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "E-Ticaret SMS: arka plan işinin durumu okunamadı.");
-            return false;
-        }
     }
 }

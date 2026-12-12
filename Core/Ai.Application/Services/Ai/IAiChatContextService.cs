@@ -1,3 +1,4 @@
+using Ai.Application.DTOs.KnowledgeBase;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -17,11 +18,6 @@ public interface IAiChatContextService
     /// Şirketin aktif extension'larını öncelik sırasına göre döner.
     /// </summary>
     Task<IReadOnlyList<AiChatExtensionInfo>> GetActiveExtensionsAsync(Guid companyId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Belirtilen asistanı; verilmemişse şirketin ilk aktif asistanını döner. Bulunamazsa null.
-    /// </summary>
-    Task<AiChatAssistantInfo?> GetAssistantAsync(Guid companyId, Guid? assistantId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Engellenmemiş AI sağlayıcılarını (AiProviders) oluşturulma sırasıyla döner.
@@ -55,9 +51,10 @@ public interface IAiChatContextService
     Task<IReadOnlyList<AiChatToolGapReasonInfo>> GetToolGapReasonsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Asistan + extension için bilgi tabanı metinlerini ve dinamik yönerge haritasını döner.
+    /// Bilgi bankasından (AI Sohbet uygulaması) şirketin ve genel kayıtların bu eklentide geçen aktif talimatlarını ve
+    /// bilgilerini döner. Bilgi bankası değişince bu sunucudaki önbellek hemen yenilenir.
     /// </summary>
-    Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid assistantId, Guid extensionId, CancellationToken cancellationToken = default);
+    Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid extensionId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Şirketin Nebim Integrator'a bağlanabildiğini doğrular. Başarılı sonuç kısa süre önbelleklenir.
@@ -73,15 +70,6 @@ public record AiChatExtensionInfo(
     string Code,
     string? Mention,
     int Priority);
-
-/// <summary>
-/// Sohbet turunda kullanılacak asistan özeti.
-/// </summary>
-public record AiChatAssistantInfo(
-    Guid Id,
-    Guid CompanyId,
-    Guid AiProviderId,
-    Guid AiModelId);
 
 /// <summary>
 /// AI sağlayıcı özeti. Name, AiProviders.FirmDescription'dır; istemci türü bu addan çözülür.
@@ -121,8 +109,10 @@ public record AiChatProviderSettings(
     int? TimeoutSeconds = null);
 
 /// <summary>
-/// Asistan bilgi tabanı: prompt'a eklenecek metinler ve prop bazlı dinamik yönergeler.
+/// Sohbet turunun bilgi bankası kayıtları: platform politikaları, talimatlar (koşullu olanlar dahil) ve bilgiler, AI'a
+/// verilecek sırayla.
 /// </summary>
 public record AiChatKnowledgeInfo(
-    IReadOnlyList<string> KnowledgeTexts,
-    IReadOnlyDictionary<string, string> GuidanceMap);
+    IReadOnlyList<KnowledgeBasePromptEntry> Policies,
+    IReadOnlyList<KnowledgeBasePromptEntry> Instructions,
+    IReadOnlyList<KnowledgeBasePromptEntry> Knowledge);

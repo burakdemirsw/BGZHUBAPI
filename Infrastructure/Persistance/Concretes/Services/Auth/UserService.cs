@@ -26,6 +26,7 @@ namespace Persistance.Concretes.Services
         private readonly IRoleUserRepository _roleUserRepository;
         private readonly IAppUserRepository _appUserRepository;
         private readonly IUserCompanyRepository _userCompanyRepository;
+        private readonly ICompanyAccessService _companyAccessService;
 
         public UserService(
             IUserRepository userRepository,
@@ -35,8 +36,10 @@ namespace Persistance.Concretes.Services
             IOptions<ClientAppSettings> clientAppSettings,
             IRoleUserRepository roleUserRepository,
             IAppUserRepository appUserRepository,
-            IUserCompanyRepository userCompanyRepository)
+            IUserCompanyRepository userCompanyRepository,
+            ICompanyAccessService companyAccessService)
         {
+            _companyAccessService = companyAccessService;
             _userRepository = userRepository;
             _mailSettingService = mailSettingService;
             _mailSettingRepository = mailSettingRepository;
@@ -141,21 +144,17 @@ namespace Persistance.Concretes.Services
         }
 
         /// <summary>
-        /// Personelin kendi şirketindeki kullanıcıyı siler: başka şirketin kullanıcısı bulunamadı sayılır,
-        /// kişi kendini silemez.
+        /// Kullanıcıyı siler: personel yalnız kendi şirketindekini, Sistem Yöneticisi her şirketinkini
+        /// (<see cref="ICompanyAccessService.EnsureCanAccessUserAsync"/>); kişi kendini silemez.
         /// </summary>
         public async Task DeleteCompanyUserAsync(Guid id, Guid requestedByUserId)
         {
             if (id == requestedByUserId)
                 throw AppErrors.UserCannotDeleteSelf;
 
-            var requester = await _userRepository.GetByIdAsync(requestedByUserId)
-                ?? throw AppErrors.UserNotFound;
+            await _companyAccessService.EnsureCanAccessUserAsync(requestedByUserId, id);
 
-            if (requester.CompanyId is not { } companyId || companyId == Guid.Empty)
-                throw AppErrors.CompanyNotFound;
-
-            var user = await _userRepository.GetSingleAsync(u => u.Id == id && u.CompanyId == companyId, tracking: true)
+            var user = await _userRepository.GetSingleAsync(u => u.Id == id, tracking: true)
                 ?? throw AppErrors.UserNotFound;
 
             await RemoveUserAsync(user);

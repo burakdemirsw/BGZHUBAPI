@@ -5,7 +5,7 @@ using Application.DTOs.BackgroundJobs;
 namespace Application.Services.BackgroundJobs;
 
 /// <summary>
-/// Zamanlayıcının çalıştırdığı iş. Her modül kendi işini kendi katmanında uygular ve DI'a
+/// Zamanlayıcının çalıştırdığı iş. Her uygulama kendi işini kendi katmanında uygular ve DI'a
 /// <c>IScheduledJob</c> olarak kaydeder; zamanlama, kilit ve durum takibi ortak zamanlayıcıdadır.
 /// </summary>
 public interface IScheduledJob

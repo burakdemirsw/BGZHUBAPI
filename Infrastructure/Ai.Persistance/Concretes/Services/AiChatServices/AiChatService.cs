@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.Ai;
 using Ai.Application.DTOs.AiToolGap;
+using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.DTOs.Message;
 using Extension.Application;
 using Extension.Application.DTOs.Nebim;
@@ -23,7 +24,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
-/// AI Chat orkestratörü: extension/asistan çözümleme → geçmiş → LLM → tool döngüsü → kalıcılaştırma.
+/// AI Chat orkestratörü: extension / model çözümleme → geçmiş → LLM → tool döngüsü → kalıcılaştırma.
 /// Yardımcı sınıflar (resolver/builder) saf fonksiyondur; bu sınıf yalnızca akışı ve veri erişimini yönetir.
 /// Yük altında: global sohbet slotu + konuşma kilidi alınır, konfigürasyon önbellekten okunur,
 /// AiMessage kayıtları tek SaveChanges ile yazılır.
@@ -45,6 +46,7 @@ public class AiChatService : IAiChatService
     private readonly IMarketplaceToolRouter _marketplaceToolRouter;
     private readonly IAiToolGapService _aiToolGapService;
     private readonly IAiChatContextService _contextService;
+    private readonly IAiAppModelService _appModelService;
     private readonly IAiChatConcurrencyLimiter _concurrencyLimiter;
     private readonly IAiChatQueueService _queueService;
     private readonly IExtensionRequestLogContextAccessor _extensionRequestLogContextAccessor;
@@ -60,6 +62,7 @@ public class AiChatService : IAiChatService
         IMarketplaceToolRouter marketplaceToolRouter,
         IAiToolGapService aiToolGapService,
         IAiChatContextService contextService,
+        IAiAppModelService appModelService,
         IAiChatConcurrencyLimiter concurrencyLimiter,
         IAiChatQueueService queueService,
         IExtensionRequestLogContextAccessor extensionRequestLogContextAccessor,
@@ -74,6 +77,7 @@ public class AiChatService : IAiChatService
         _marketplaceToolRouter = marketplaceToolRouter;
         _aiToolGapService = aiToolGapService;
         _contextService = contextService;
+        _appModelService = appModelService;
         _concurrencyLimiter = concurrencyLimiter;
         _queueService = queueService;
         _extensionRequestLogContextAccessor = extensionRequestLogContextAccessor;
@@ -129,7 +133,7 @@ public class AiChatService : IAiChatService
         var userMessage = await CreateUserMessageAsync(request with { Message = resolution.EffectiveMessage });
 
         await _queueService.EnqueueAsync(
-            new AiChatJob(request.ConversationId, request.CompanyId, request.UserId, request.AssistantId, userMessage.Id, DateTime.Now),
+            new AiChatJob(request.ConversationId, request.CompanyId, request.UserId, userMessage.Id, DateTime.Now),
             cancellationToken);
 
         return new AiChatEnqueueResponse(request.ConversationId, userMessage.Id, DateTime.Now);
@@ -177,16 +181,15 @@ public class AiChatService : IAiChatService
             return AiChatResponse.Failure("Nebim Integrator'a bağlanılamıyor. Lütfen Nebim entegrasyon ayarlarını kontrol edin.");
         }
 
-        var assistant = await _contextService.GetAssistantAsync(request.CompanyId, request.AssistantId, cancellationToken)
-            ?? throw new InvalidOperationException("No active AI assistant found for the company.");
-        var orderedModelCodes = await _contextService.GetOrderedModelCodesAsync(assistant.AiProviderId, assistant.AiModelId, cancellationToken);
+        // Model AI Sohbet'in AI Ayarları'ndan (şirketin seçimi → genel varsayılan → ilk aktif sağlayıcı); talimat ve
+        // bilgiler Bilgi Bankası'ndan gelir.
+        var model = await _appModelService.ResolveAsync(KnowledgeBaseApps.AiChat, request.CompanyId, cancellationToken)
+            ?? throw AppErrors.AiAppModelNotFound;
 
         var userMessageId = request.UserMessageId
             ?? (await CreateUserMessageAsync(request with { Message = effectiveMessage })).Id;
 
-        var knowledge = await _contextService.GetKnowledgeAsync(request.CompanyId, assistant.Id, extension.ExtensionId, cancellationToken);
-        var prompts = AiChatInstructionBuilder.BuildPrompts(request.CompanyId, knowledge.KnowledgeTexts);
-        var (baseInstructions, input) = _openAiClientService.BuildOpenAiMessages(prompts, turn.History, effectiveMessage, turn.File, turn.FileType);
+        var knowledge = await _contextService.GetKnowledgeAsync(request.CompanyId, extension.ExtensionId, cancellationToken);
 
         var toolSelection = isNebim
             ? await _nebimToolRouter.SelectToolsAsync(request.CompanyId, cancellationToken)
@@ -194,16 +197,18 @@ public class AiChatService : IAiChatService
 
         var marketplaceTools = isNebim ? [] : ResolveMarketplaceTools(extension);
 
-        var gapScope = new ToolGapScope(request.CompanyId, extension.ExtensionId, request.ConversationId, userMessageId, request.UserId, assistant.Id, effectiveMessage);
+        var gapScope = new ToolGapScope(request.CompanyId, extension.ExtensionId, request.ConversationId, userMessageId, request.UserId, effectiveMessage);
         if (AiToolGapDetector.DetectSelectionGap(effectiveMessage, isNebim, toolSelection, marketplaceTools.Count) is { } selectionGap)
             await RecordToolGapAsync(gapScope, selectionGap.Reason, cancellationToken, contextJson: selectionGap.ContextJson);
 
-        var instructions = AiChatInstructionBuilder.BuildInstructions(baseInstructions, toolSelection.HasToolMatch, knowledge.GuidanceMap);
+        // Koşullu talimatlar (ör. uygun araç yoksa) araç seçimine göre eklendiği için talimat araç seçiminden sonra kurulur.
+        var prompts = AiChatInstructionBuilder.BuildPrompts(request.CompanyId, knowledge, toolSelection.HasToolMatch);
+        var (instructions, input) = _openAiClientService.BuildOpenAiMessages(prompts, turn.History, effectiveMessage, turn.File, turn.FileType);
         var toolDefinitions = BuildToolDefinitions(toolSelection, marketplaceTools);
-        var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, assistant.Id, Source: AiRequestSources.AiChat);
+        var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, Source: AiRequestSources.AiChat);
 
         var outcome = await RunToolLoopAsync(
-            request, assistant, extension.Code, gapScope, instructions, input, toolDefinitions, logContext, orderedModelCodes, cancellationToken);
+            request, model.AiProviderId, extension.Code, gapScope, instructions ?? string.Empty, input, toolDefinitions, logContext, model.ModelCodes, cancellationToken);
 
         if (outcome.Failure is not null)
         {
@@ -230,7 +235,6 @@ public class AiChatService : IAiChatService
 
         outcome.PendingAiMessages.Add(BuildAiMessageRequest(
             request.ConversationId,
-            assistant.Id,
             nameof(AiMessageSource.assistant),
             messageText: outcome.FinalResponse,
             messageId: assistantMessage.Id,
@@ -266,7 +270,7 @@ public class AiChatService : IAiChatService
     /// </summary>
     private async Task<ToolLoopOutcome> RunToolLoopAsync(
         AiChatRequest request,
-        AiChatAssistantInfo assistant,
+        Guid aiProviderId,
         string extensionCode,
         ToolGapScope gapScope,
         string instructions,
@@ -280,7 +284,7 @@ public class AiChatService : IAiChatService
         var offeredToolNames = (toolDefinitions ?? [])
             .Select(tool => tool.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, assistant.AiProviderId, cancellationToken);
+        var currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, aiProviderId, cancellationToken);
         outcome.FirstModel = currentResult.Model;
 
         if (!currentResult.Success)
@@ -307,7 +311,7 @@ public class AiChatService : IAiChatService
                 var toolArguments = toolCall.Function?.Arguments;
 
                 outcome.PendingAiMessages.Add(BuildAiMessageRequest(
-                    request.ConversationId, assistant.Id, nameof(AiMessageSource.function_call),
+                    request.ConversationId, nameof(AiMessageSource.function_call),
                     toolName: toolName, toolArgs: toolArguments, responseId: outcome.ResponseId));
 
                 input.Add(new OpenAiInputItem
@@ -326,7 +330,7 @@ public class AiChatService : IAiChatService
                 var toolResult = AiToolResultPreviewBuilder.Build(toolExecution);
 
                 outcome.PendingAiMessages.Add(BuildAiMessageRequest(
-                    request.ConversationId, assistant.Id, nameof(AiMessageSource.function_call_output),
+                    request.ConversationId, nameof(AiMessageSource.function_call_output),
                     messageText: toolResult, toolName: toolName));
 
                 input.Add(new OpenAiInputItem
@@ -337,7 +341,7 @@ public class AiChatService : IAiChatService
                 });
             }
 
-            currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, assistant.AiProviderId, cancellationToken);
+            currentResult = await _openAiClientService.SendChatCompletionAsync(instructions, input, toolDefinitions, logContext, orderedModelCodes, aiProviderId, cancellationToken);
             if (!currentResult.Success)
                 return outcome.Fail(currentResult);
 
@@ -455,7 +459,6 @@ public class AiChatService : IAiChatService
 
     private static CreateAiMessageRequest BuildAiMessageRequest(
         Guid conversationId,
-        Guid assistantId,
         string role,
         string? messageText = null,
         string? toolName = null,
@@ -466,7 +469,7 @@ public class AiChatService : IAiChatService
     {
         return new CreateAiMessageRequest(
             MessageId: messageId,
-            AssistantId: assistantId,
+            AssistantId: null,
             ConversationId: conversationId,
             Role: role,
             MessageText: messageText,
@@ -531,7 +534,7 @@ public class AiChatService : IAiChatService
             scope.ConversationId,
             scope.UserMessageId,
             scope.UserId,
-            scope.AssistantId,
+            null,
             scope.RequestText,
             toolName,
             toolArgumentsJson,
@@ -564,7 +567,6 @@ public class AiChatService : IAiChatService
         Guid ConversationId,
         Guid UserMessageId,
         Guid? UserId,
-        Guid AssistantId,
         string RequestText);
 
     /// <summary>

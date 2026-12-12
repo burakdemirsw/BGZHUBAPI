@@ -1,51 +1,38 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Ai.Application.DTOs.KnowledgeBase;
+using Ai.Application.Services;
 using Ai.Domain.Entities;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
-/// Sistem yönergelerini (prompt + dinamik guidance) üretir.
+/// Sohbet turunun sistem talimatını üretir. Politikalar, talimatlar ve bilgiler kodda değil Bilgi Bankası'ndadır (AI Sohbet
+/// uygulaması, genel + şirket kayıtları); burada yalnız sıraya dizilir ve koşullu talimatlar araç seçimine göre eklenir.
 /// </summary>
 internal static class AiChatInstructionBuilder
 {
-    private const string MissingToolGuidanceProp = "assistant_missing_tool_guidance";
-    private const string InnerProcessCodeResolutionGuidanceProp = "assistant_inner_process_code_resolution_guidance";
-    private const string ToolResultCompressionGuidanceProp = "assistant_tool_result_compression_guidance";
-    private const string InvoicePdfWorkflowGuidanceProp = "assistant_invoice_pdf_workflow_guidance";
-    private const string TurkishSummaryGuidanceProp = "assistant_turkish_summary_guidance";
+    /// <summary>
+    /// Koşul kodu → talimatın bu turda eklenip eklenmeyeceği (parametre: soruya uygun araç bulundu mu). Tanınmayan
+    /// koşuldaki talimat eklenmez.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<bool, bool>> Conditions =
+        new Dictionary<string, Func<bool, bool>>(StringComparer.Ordinal)
+        {
+            [KnowledgeBaseConditions.NoToolMatch] = hasToolMatch => !hasToolMatch,
+        };
 
     /// <summary>
-    /// Sıra önemlidir: yönergeler bu sırayla instructions'a eklenir.
-    /// AppliesWhenToolMissing=true olanlar yalnızca tool eşleşmesi yokken eklenir.
+    /// Bilgi bankası kayıtlarını çalışma bilgisiyle (tarih) birleştirip tek bir sistem prompt'u üretir.
     /// </summary>
-    private static readonly GuidanceDefinition[] Guidances =
-    [
-        new(MissingToolGuidanceProp,
-            "If the user requests Nebim data but no suitable Nebim tool exists, clearly explain that this query is not yet defined in the system. Do not invent data or tool results.",
-            AppliesOnlyWhenToolMissing: true),
-        new(InnerProcessCodeResolutionGuidanceProp,
-            "For queries that require InnerProcessCode (such as warehouse transfer scenarios), validate the code before calling get_inner_list_by_innerprocesscode_startdate_enddate. First inspect related transaction lines with get_inner_process_lines for the relevant period; if needed, verify code-description mapping with list_all_inner_process_description. Continue only with a verified InnerProcessCode. If it cannot be verified, do not invent data and ask the user for the exact code."),
-        new(ToolResultCompressionGuidanceProp,
-            "Tool outputs can be truncated for model input safety. When a tool response contains rowCount, previewRowCount or omittedRowCount metadata, clearly state that only a preview is shown. If previewType is array, rely on structured table or Excel export for the full dataset; if previewType is object/scalar/text, summarize the single payload directly instead of forcing list/table wording."),
-        new(InvoicePdfWorkflowGuidanceProp,
-            "If the user asks for an invoice PDF/e-document, continue calling relevant tools until the request is fully resolved. If an intermediate tool returns invoice numbers, do not stop at listing invoices; call the invoice-detail tool with that invoice number to retrieve PDF/e-document fields when available."),
-        new(TurkishSummaryGuidanceProp,
-            "Respond in English (en-US). The top summary text must always be English. Keep tool names/keys unchanged, and keep all explanatory narrative in English.")
-    ];
-
-    private static readonly HashSet<string> GuidanceProps = new(Guidances.Select(x => x.Prop), StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Bilgi tabanı kaydının prompt metni yerine dinamik yönerge olarak kullanılıp kullanılmayacağını belirtir.
-    /// </summary>
-    internal static bool IsGuidanceProp(string? prop) => prop is not null && GuidanceProps.Contains(prop);
-
-    /// <summary>
-    /// Bilgi tabanı metinlerini runtime bağlamıyla birleştirip tek bir sistem prompt'u üretir.
-    /// </summary>
-    internal static List<Prompt> BuildPrompts(Guid companyId, IEnumerable<string?> knowledgeTexts)
+    internal static List<Prompt> BuildPrompts(Guid companyId, AiChatKnowledgeInfo knowledge, bool hasToolMatch)
     {
+        ArgumentNullException.ThrowIfNull(knowledge);
+
+        var instructions = knowledge.Instructions
+            .Where(i => i.Condition is null || (Conditions.TryGetValue(i.Condition, out var applies) && applies(hasToolMatch)))
+            .Select(i => i.Content);
+
         return
         [
             new Prompt
@@ -53,33 +40,11 @@ internal static class AiChatInstructionBuilder
                 Id = Guid.Empty,
                 CompanyId = companyId,
                 UserId = null,
-                PromptText = AiAssistantBaseKnowledgeBuilder.BuildPromptText(knowledgeTexts),
+                PromptText = AiAssistantBaseKnowledgeBuilder.BuildPromptText(knowledge.Policies, instructions, knowledge.Knowledge),
                 ShortDescription = "Runtime assistant instructions",
                 Order = 1,
                 IsFirst = true
             }
         ];
     }
-
-    /// <summary>
-    /// Temel yönergelere dinamik guidance bloklarını ekler. Şirket bilgi tabanında override varsa o kullanılır.
-    /// </summary>
-    internal static string BuildInstructions(string? baseInstructions, bool hasToolMatch, IReadOnlyDictionary<string, string> guidanceMap)
-    {
-        var sections = new List<string>();
-        if (!string.IsNullOrWhiteSpace(baseInstructions))
-            sections.Add(baseInstructions);
-
-        foreach (var guidance in Guidances)
-        {
-            if (guidance.AppliesOnlyWhenToolMissing && hasToolMatch)
-                continue;
-
-            sections.Add(guidanceMap.TryGetValue(guidance.Prop, out var overrideText) ? overrideText : guidance.DefaultText);
-        }
-
-        return string.Join("\n\n", sections);
-    }
-
-    private sealed record GuidanceDefinition(string Prop, string DefaultText, bool AppliesOnlyWhenToolMissing = false);
 }

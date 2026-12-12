@@ -9,13 +9,14 @@ using OrderSms.Application.Services;
 using OrderSms.Persistance.Concretes.Repositories;
 using OrderSms.Persistance.Concretes.Services;
 using OrderSms.Persistance.Concretes.Services.Dispatch;
+using OrderSms.Persistance.Concretes.Services.Webhook;
 using OrderSms.Persistance.Concretes.Sources;
 using OrderSms.Persistance.Context;
 
 namespace OrderSms.Persistance;
 
 /// <summary>
-/// E-Ticaret SMS modülünün DI kayıt merkezi. Ana sistemin ServiceRegistration'ına dokunulmaz; Program.cs bu metodu ayrıca
+/// E-Ticaret SMS uygulamasının DI kayıt merkezi. Ana sistemin ServiceRegistration'ına dokunulmaz; Program.cs bu metodu ayrıca
 /// çağırır.
 /// </summary>
 public static class OrderSmsServiceRegistration
@@ -44,8 +45,15 @@ public static class OrderSmsServiceRegistration
         services.AddScoped<IOrderSmsReportService, OrderSmsReportService>();
 
         // Şirket başına tur kendi kapsamında çalışır (OrderSmsDispatchService yeni scope açıp bunu çözer).
+        services.AddScoped<OrderSmsJobSettings>();
         services.AddScoped<OrderSmsCompanyDispatcher>();
         services.AddScoped<IOrderSmsDispatchService, OrderSmsDispatchService>();
+
+        // Ticimax bildirimi (webhook): istek kaydedip kuyruğa alır, tüketici SMS'i ayrı scope'ta gönderir.
+        services.AddScoped<IOrderSmsWebhookService, OrderSmsWebhookService>();
+        services.AddSingleton<OrderSmsWebhookQueue>();
+        services.AddSingleton<IOrderSmsWebhookQueue>(provider => provider.GetRequiredService<OrderSmsWebhookQueue>());
+        services.AddHostedService<OrderSmsWebhookWorker>();
 
         services.AddScoped<IScheduledJob, OrderSmsDispatchJob>();
     }

@@ -23,14 +23,16 @@ public sealed record OrderSmsRunResult(
     int RetriedCount,
     string? ErrorMessage);
 
-/// <summary>Arka plan işinin tarayacağı şirket: modül açık, site ve SMS terminali şirkette açık.</summary>
+/// <summary>Arka plan işinin tarayacağı şirket: uygulama açık, site ve SMS terminali şirkette açık.</summary>
+/// <param name="LookbackHours">Şirketin geriye bakma süresi: tarama penceresi ve bildirim bundan eskiye gitmez.</param>
 public sealed record OrderSmsDispatchTarget(
     Guid CompanyId,
     Guid SourceCompanyExtensionId,
     string SourceProviderCode,
     Guid SmsCompanyExtensionId,
     string SmsProviderCode,
-    DateTime? ActivatedDate);
+    DateTime? ActivatedDate,
+    int LookbackHours);
 
 /// <summary>
 /// Arka plan işinin (dbo.BackgroundJobs: ORDER_SMS_DISPATCH) varsayılanları; appsettings → OrderSmsDispatch.
@@ -49,8 +51,11 @@ public sealed class OrderSmsDispatchOptions
     /// <summary>Tarama penceresi bir önceki pencereyle bu kadar dakika örtüşür (sitedeki gecikmeli yazımlar kaçmasın).</summary>
     public int OverlapMinutes { get; set; } = 5;
 
-    /// <summary>Uzun kesintiden sonra en fazla bu kadar saat geriye bakılır; daha eski durum değişikliklerine SMS gitmez.</summary>
-    public int MaxWindowHours { get; set; } = 24;
+    /// <summary>
+    /// Ticimax bildirimi çalışan sitede (son 24 saatte bildirim geldi) tarama yalnız yedektir ve bu aralıkla (dk) yapılır;
+    /// kaçan bildirimleri yakalar. Geriye bakma süresi şirket ayarındadır (OrderSmsSettings.LookbackHours).
+    /// </summary>
+    public int WebhookFallbackScanMinutes { get; set; } = 30;
 
     /// <summary>Bir şirkette bir turda okunacak en fazla sipariş.</summary>
     public int MaxOrdersPerRun { get; set; } = 500;

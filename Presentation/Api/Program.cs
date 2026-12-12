@@ -137,6 +137,8 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 
 // Real-time chat notifications (SignalR) — arka plan AI işleyicisi tarafından kullanılır
 builder.Services.AddScoped<IChatNotificationService, ChatNotificationService>();
+// E-Ticaret AI Asistanı Sohbetler ekranının canlı bildirimi (StorefrontChatHub)
+builder.Services.AddScoped<Storefront.Application.Services.IStorefrontChatNotifier, StorefrontChatNotifier>();
 
 // JWT Authentication
 builder.Services
@@ -298,6 +300,7 @@ app.MapControllers();
 
 // SignalR Hub endpoints
 app.MapHub<PresenceHub>("/hubs/presence");
+app.MapHub<StorefrontChatHub>("/hubs/storefront-chat");
 
 // Root (/) yönlendirmesi -> Scalar UI
 app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();

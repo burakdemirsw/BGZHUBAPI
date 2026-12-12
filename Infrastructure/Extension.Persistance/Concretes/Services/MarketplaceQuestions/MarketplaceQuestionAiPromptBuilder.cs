@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Ai.Application.DTOs.KnowledgeBase;
 using Extension.Application.DTOs.MarketplaceQuestions;
 
 namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions;
@@ -30,8 +31,9 @@ public sealed record MarketplaceQuestionAiParsedDraft(string Answer, string Cate
 /// <summary>
 /// Soru-cevap AI'ının talimatını ve soru mesajını kurar, model çıktısını çözer, cevabın pazaryeri kurallarına
 /// uygunluğunu denetler. Saf fonksiyonlardır; veri erişimi MarketplaceQuestionAnswerService'tedir.
-/// Talimatın gövdesi şirketin Bilgi Kaynakları'ndaki aktif "AI Talimatı" bölümlerinden sırayla kurulur (hiç yoksa
-/// <see cref="DefaultInstructions"/>). Ton, uzunluk ve JSON çıktı biçimi sabittir: cevap bu biçimden okunur.
+/// Talimatın başında Bilgi Bankası'ndaki platform politikaları durur; gövde şirketin aktif talimat bölümlerinden sırayla
+/// kurulur (hiç yoksa <see cref="DefaultInstructions"/>). Ton, uzunluk ve JSON çıktı biçimi sabittir ve en sondadır: cevap
+/// bu biçimden okunur.
 /// </summary>
 public static partial class MarketplaceQuestionAiPromptBuilder
 {
@@ -136,16 +138,19 @@ public static partial class MarketplaceQuestionAiPromptBuilder
         """;
 
     /// <summary>
-    /// Talimat (system) metni: şirketin talimatı (boşsa <see cref="DefaultInstructions"/>) ve sabit bölüm (ton, uzunluk,
-    /// çıktı biçimi). Ton ve uzunluk <see cref="ResolveStyle"/> ile çözülmüş olmalıdır; tanınmayanlar varsayılana düşer.
+    /// Talimat (system) metni: platform politikaları (varsa), şirketin talimatı (boşsa <see cref="DefaultInstructions"/>) ve
+    /// sabit bölüm (ton, uzunluk, çıktı biçimi). Ton ve uzunluk <see cref="ResolveStyle"/> ile çözülmüş olmalıdır;
+    /// tanınmayanlar varsayılana düşer.
     /// </summary>
     public static string BuildInstructions(
-        string? tone, string? length, IReadOnlyList<MarketplaceQuestionInstructionSection>? sections = null, int maxAnswerLength = DefaultMaxAnswerLength)
+        string? tone, string? length, IReadOnlyList<MarketplaceQuestionInstructionSection>? sections = null, int maxAnswerLength = DefaultMaxAnswerLength,
+        IReadOnlyList<MarketplaceQuestionInstructionSection>? policies = null)
     {
         var body = sections is { Count: > 0 } ? ComposeInstructions(sections) : string.Empty;
         if (string.IsNullOrWhiteSpace(body))
             body = DefaultInstructions;
-        return body + "\n\n" + BuildFixedInstructions(tone, length, maxAnswerLength);
+        var policyText = KnowledgeBasePolicyPrompt.Build((policies ?? []).Select(p => (p.Title, p.Content)));
+        return (policyText is null ? string.Empty : policyText + "\n\n") + body + "\n\n" + BuildFixedInstructions(tone, length, maxAnswerLength);
     }
 
     /// <summary>Bölümleri talimat metnine çevirir: büyük harfli başlık, altında içerik; bölümler arasında boş satır.</summary>

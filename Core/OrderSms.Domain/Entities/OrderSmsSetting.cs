@@ -4,7 +4,7 @@ using Domain.Entities.Common;
 namespace OrderSms.Domain.Entities;
 
 /// <summary>
-/// dbo.OrderSmsSettings — şirket başına tek satır: modül açık mı, siparişler hangi e-ticaret eklentisinden okunur,
+/// dbo.OrderSmsSettings — şirket başına tek satır: uygulama açık mı, siparişler hangi e-ticaret eklentisinden okunur,
 /// SMS hangi terminalden (Telsam, NetGSM) gider.
 /// </summary>
 public class OrderSmsSetting : BaseEntity
@@ -20,9 +20,21 @@ public class OrderSmsSetting : BaseEntity
     public Guid? SmsCompanyExtensionId { get; set; }
 
     /// <summary>
-    /// Modülün son açıldığı an (UTC). İlk tarama buradan başlar: açılmadan önceki siparişlere toplu SMS gitmez.
+    /// Uygulamanın son açıldığı an (UTC). İlk tarama buradan başlar: açılmadan önceki siparişlere toplu SMS gitmez.
     /// </summary>
     public DateTime? ActivatedDate { get; set; }
+
+    /// <summary>
+    /// Geriye bakma süresi (saat): son bu kadar süre içinde durumu değişen siparişlere SMS gider. Tarama penceresi ve
+    /// Ticimax bildiriminin (webhook) işlenmesi bundan eskiye gitmez.
+    /// </summary>
+    public int LookbackHours { get; set; } = Constants.OrderSmsCodes.Lookback.DefaultHours;
+
+    /// <summary>Ticimax bildiriminin (webhook) kullanıcı adı; şirketi bulur, bütün şirketlerde tekildir.</summary>
+    public string? WebhookUserName { get; set; }
+
+    /// <summary>Ticimax bildiriminin şifresinin SHA-256 özeti (şifre düz metin saklanmaz, yalnız oluşturulunca gösterilir).</summary>
+    public string? WebhookPasswordHash { get; set; }
 
     public Guid? CreatedUserId { get; set; }
 

@@ -12,13 +12,14 @@ using Storefront.Persistance.Concretes.Services;
 using Storefront.Persistance.Concretes.Services.Catalog;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
+using Storefront.Persistance.Concretes.Services.Conversation;
 using Storefront.Persistance.Concretes.Services.Order;
 using Storefront.Persistance.Context;
 
 namespace Storefront.Persistance;
 
 /// <summary>
-/// Site chatbotu (Storefront) modülünün DI kayıt merkezi. Ana sistemin ServiceRegistration'ına dokunulmaz;
+/// Site chatbotu (Storefront) uygulamasının DI kayıt merkezi. Ana sistemin ServiceRegistration'ına dokunulmaz;
 /// Program.cs bu metodu ayrıca çağırır.
 /// </summary>
 public static class StorefrontServiceRegistration
@@ -44,9 +45,11 @@ public static class StorefrontServiceRegistration
         services.Configure<StorefrontCatalogSyncOptions>(configuration.GetSection(StorefrontCatalogSyncOptions.SectionName));
 
         services.AddScoped<IStorefrontWidgetService, StorefrontWidgetService>();
-        services.AddScoped<IStorefrontKnowledgeService, StorefrontKnowledgeService>();
         services.AddScoped<IStorefrontPaymentSettingsService, StorefrontPaymentSettingsService>();
         services.AddScoped<IStorefrontChatService, StorefrontChatService>();
+        // Panel: sohbetleri listeleme / cevaplama. Canlı bildirim (IStorefrontChatNotifier) SignalR'a bağlı olduğu için
+        // Api katmanında (Program.cs) kaydedilir.
+        services.AddScoped<IStorefrontConversationService, StorefrontConversationService>();
 
         // Ürün okuma: platform başına bir uyarlayıcı; eklentinin koduyla seçilir.
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();

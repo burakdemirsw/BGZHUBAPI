@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.MarketplaceQuestions;
@@ -13,13 +14,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 
 /// <summary>
-/// Soru-cevap AI'ının modelini pazaryerinin ortak eşleştirmesinden (dbo.MarketplaceQuestionAiModelMappings) çözer.
-/// Eşleştirme yoksa AI kullanılamaz; şirket ayarına ya da şirketin asistanına düşülmez.
+/// Soru-cevap AI'ının modelini çözer: önce pazaryerinin ortak eşleştirmesi (dbo.MarketplaceQuestionAiModelMappings,
+/// istisna olarak kalır), eşleştirme yoksa uygulamanın AI Ayarları'ndaki model (dbo.AiAppModelSettings: şirketin seçimi →
+/// genel varsayılan → ilk aktif sağlayıcı). Eşleştirme var ama sağlayıcı / modeli pasifse uygulama modeline düşülmez,
+/// hata verilir (yönetici eşleştirmeyi düzeltmeli).
 /// </summary>
 public sealed class MarketplaceQuestionAiModelResolver(
     IMarketplaceQuestionAiModelMappingRepository mappingRepository,
     ICompanyExtensionRepository companyExtensionRepository,
-    IAiChatContextService aiContextService) : IMarketplaceQuestionAiModelResolver
+    IAiChatContextService aiContextService,
+    IAiAppModelService appModelService) : IMarketplaceQuestionAiModelResolver
 {
     private const string NotMappedHint = "uygulama yöneticisine başvurun.";
 
@@ -39,9 +43,9 @@ public sealed class MarketplaceQuestionAiModelResolver(
             .FirstOrDefaultAsync(cancellationToken);
         if (mapping is null)
         {
-            throw AppErrors.MarketplaceQuestionAiModelNotFound(companyExtensionId is null
-                ? $"şirketin pazaryerlerine AI modeli tanımlanmamış; {NotMappedHint}"
-                : $"bu pazaryerine AI modeli tanımlanmamış; {NotMappedHint}");
+            var appModel = await appModelService.ResolveAsync(KnowledgeBaseApps.MarketplaceQuestions, companyId, cancellationToken)
+                ?? throw AppErrors.MarketplaceQuestionAiModelNotFound($"kullanılabilir AI modeli yok; {NotMappedHint}");
+            return new MarketplaceQuestionAiModelSelection(appModel.AiProviderId, appModel.ProviderName, appModel.ModelCodes, null);
         }
 
         var providers = await aiContextService.GetActiveProvidersAsync(cancellationToken);

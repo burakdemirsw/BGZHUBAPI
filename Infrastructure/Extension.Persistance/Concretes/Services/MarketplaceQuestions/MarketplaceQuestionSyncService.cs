@@ -49,6 +49,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IBackgroundJobService _backgroundJobService;
     private readonly IBackgroundJobExtensionSettingService _jobExtensionSettingService;
+    private readonly IMarketplaceQuestionPushNotifier _pushNotifier;
     private readonly MarketplaceQuestionSyncOptions _defaultOptions;
 
     // appsettings + dbo.BackgroundJobSettings birleşimi; scope boyunca bir kez çözülür.
@@ -65,6 +66,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         IServiceScopeFactory scopeFactory,
         IBackgroundJobService backgroundJobService,
         IBackgroundJobExtensionSettingService jobExtensionSettingService,
+        IMarketplaceQuestionPushNotifier pushNotifier,
         IOptions<MarketplaceQuestionSyncOptions> options,
         ILogger<MarketplaceQuestionSyncService> logger)
     {
@@ -77,6 +79,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         _scopeFactory = scopeFactory;
         _backgroundJobService = backgroundJobService;
         _jobExtensionSettingService = jobExtensionSettingService;
+        _pushNotifier = pushNotifier;
         _defaultOptions = options.Value;
         _logger = logger;
     }
@@ -339,6 +342,10 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
             _logger.LogInformation("Pazaryeri soru senkronu tamamlandı. Company={CompanyId}, Provider={Provider}, Fetched={Fetched}, Created={Created}, Updated={Updated}, Failed={Failed}",
                 target.CompanyId, target.ProviderCode, scan.FetchedCount, scan.CreatedCount, scan.UpdatedCount, scan.FailedCount);
 
+            // Yeni soru bildirimi: ilk taramada (geçmiş sorular gelir) ve tarih aralığı verilen elle taramada gönderilmez.
+            if (!isExplicit && state.LastSyncedDate is not null && scan.CreatedIds.Count > 0)
+                await _pushNotifier.NotifyNewQuestionsAsync(target.CompanyId, target.CompanyExtensionId, scan.CreatedIds, cancellationToken);
+
             return new MarketplaceQuestionSyncResult(target.CompanyId, target.CompanyExtensionId, target.ProviderCode, windowStart, windowEnd,
                 scan.FetchedCount, scan.CreatedCount, scan.UpdatedCount, scan.FailedCount, true, null);
         }
@@ -483,6 +490,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
                     await _questionRepository.AddAsync(question);
                     existing[source.ExternalQuestionId] = question;
                     scan.CreatedCount++;
+                    scan.CreatedIds.Add(question.Id);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -750,5 +758,8 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         public int FailedCount { get; set; }
         public bool IsTruncated { get; set; }
         public DateTime? LastProcessedDate { get; set; }
+
+        /// <summary>Bu taramada eklenen sorular (yeni soru bildirimi için).</summary>
+        public List<Guid> CreatedIds { get; } = [];
     }
 }

@@ -193,7 +193,8 @@ public class TicimaxStorefrontOrderGateway(
             KargoFirmaId = order.ShippingCompanyExternalId ?? 0,
             KargoTutari = 0,
             IndirimTutari = 0,
-            ParaBirimi = ToTicimaxCurrency(order.CurrencyCode),
+            // Kayıt ISO kodu ister (TRY); "TL" "Para Birimi Bulunamadı" ile reddedilir (sipariş listesi ise TL döner).
+            ParaBirimi = order.CurrencyCode.ToUpperInvariant(),
             SiparisKaynagi = OrderSource,
             SiparisNotu = order.Note ?? string.Empty,
             SmsGonder = false,
@@ -236,10 +237,11 @@ public class TicimaxStorefrontOrderGateway(
             {
                 orderId = r?.SiparisDetayi?.ID,
                 orderNumber = r?.SiparisDetayi?.SiparisNo,
-                errors = r?.Messages?.Where(m => m.IsError).Select(m => m.ErrorMessage),
-            });
+                errors = GetOrderErrors(r),
+            },
+            GetOrderRejection);
 
-        var errors = response?.Messages?.Where(m => m.IsError).Select(m => m.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).ToList() ?? [];
+        var errors = GetOrderErrors(response);
         var detail = response?.SiparisDetayi;
         if (detail is { ID: > 0 })
             return new StorefrontGatewayOrderResult(true, detail.ID.ToString(CultureInfo.InvariantCulture), detail.SiparisNo, null);
@@ -257,17 +259,25 @@ public class TicimaxStorefrontOrderGateway(
         return (credentials.Require("siteurl"), credentials.Require("web_service_code"));
     }
 
-    /// <summary>Çağrıyı süresiyle birlikte ExtensionRequestLogs'a yazar; hata çağırana aynen fırlatılır.</summary>
-    private async Task<T> CallAsync<T>(Guid companyId, string toolName, object logRequest, Func<Task<T>> call, Func<T, object> logResponse)
+    /// <summary>
+    /// Çağrıyı süresiyle birlikte ExtensionRequestLogs'a yazar; hata çağırana aynen fırlatılır.
+    /// <paramref name="rejection"/> cevapta Ticimax'in reddini okur: dönen metin varsa çağrı kayıtta başarısız görünür
+    /// (sonuç yine çağırana döner).
+    /// </summary>
+    private async Task<T> CallAsync<T>(Guid companyId, string toolName, object logRequest, Func<Task<T>> call, Func<T, object> logResponse,
+        Func<T, string?>? rejection = null)
     {
         var stopwatch = Stopwatch.StartNew();
         T? result = default;
         string? error = null;
         var succeeded = false;
+        var answered = false;
         try
         {
             result = await call();
-            succeeded = true;
+            answered = true;
+            error = rejection?.Invoke(result);
+            succeeded = error is null;
             return result;
         }
         catch (Exception ex)
@@ -279,7 +289,7 @@ public class TicimaxStorefrontOrderGateway(
         finally
         {
             stopwatch.Stop();
-            await WriteLogAsync(companyId, toolName, logRequest, succeeded ? logResponse(result!) : null, error, succeeded, stopwatch.ElapsedMilliseconds);
+            await WriteLogAsync(companyId, toolName, logRequest, answered ? logResponse(result!) : null, error, succeeded, stopwatch.ElapsedMilliseconds);
         }
     }
 
@@ -312,6 +322,19 @@ public class TicimaxStorefrontOrderGateway(
         }
     }
 
+    private static List<string> GetOrderErrors(WebSiparisSaveResponse? response)
+        => response?.Messages?.Where(m => m.IsError).Select(m => m.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).ToList() ?? [];
+
+    /// <summary>Sipariş kimliği dönmediyse reddin metni (Ticimax'in hataları ya da sonuç dönmediği); döndüyse null.</summary>
+    private static string? GetOrderRejection(WebSiparisSaveResponse? response)
+    {
+        if (response?.SiparisDetayi is { ID: > 0 })
+            return null;
+
+        var errors = GetOrderErrors(response);
+        return errors.Count > 0 ? string.Join(" ", errors) : "Ticimax sipariş kaydı sonuç dönmedi.";
+    }
+
     private static int ParseId(string value, string label)
         => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0
             ? id
@@ -320,9 +343,6 @@ public class TicimaxStorefrontOrderGateway(
     /// <summary>5XXXXXXXXX → 05XXXXXXXXX (Ticimax panelindeki yazım).</summary>
     private static string ToTicimaxPhone(string phone)
         => phone.StartsWith('0') ? phone : "0" + phone;
-
-    private static string ToTicimaxCurrency(string currencyCode)
-        => string.Equals(currencyCode, "TRY", StringComparison.OrdinalIgnoreCase) ? "TL" : currencyCode;
 
     private static string BuildEndpoint(string siteUrl, string servicePath)
     {

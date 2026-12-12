@@ -1,0 +1,415 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Storefront.Application.DTOs.Conversation;
+using Storefront.Application.Repositories;
+using Storefront.Application.Services;
+using Storefront.Domain.Constants;
+using Storefront.Domain.Entities;
+using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Common;
+
+namespace Storefront.Persistance.Concretes.Services.Conversation;
+
+/// <inheritdoc />
+public class StorefrontConversationService(
+    IStorefrontRepository<StorefrontChatSession> sessionRepository,
+    IStorefrontRepository<StorefrontChatMessage> messageRepository,
+    IStorefrontRepository<StorefrontCustomer> customerRepository,
+    IStorefrontRepository<StorefrontCustomerCommunication> communicationRepository,
+    IStorefrontRepository<StorefrontCart> cartRepository,
+    IStorefrontRepository<StorefrontOrder> orderRepository,
+    IStorefrontRepository<StorefrontPaymentMethod> paymentMethodRepository,
+    IStorefrontReferenceRepository referenceRepository,
+    IStorefrontChatNotifier notifier) : IStorefrontConversationService
+{
+    private const int MaxPageSize = 100;
+    private const int MaxSearchLength = 100;
+    /// <summary>Telefonla aramada en az bu kadar rakam girilmişse rakamlar ayrıca aranır.</summary>
+    private const int MinPhoneSearchDigits = 4;
+    private const int MaxOperatorMessageLength = 2000;
+    /// <summary>Detayda gösterilen son mesaj sayısı.</summary>
+    private const int DetailMessageLimit = 500;
+    /// <summary>Tarih süzgeci Türkiye günüdür; kayıtlar UTC tutulur.</summary>
+    private const string TurkeyTimeZoneId = "Europe/Istanbul";
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // Liste
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <inheritdoc />
+    public async Task<StorefrontConversationListResponse> GetListAsync(Guid userId, StorefrontConversationListRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var now = DateTime.UtcNow;
+        var onlineSince = now.AddSeconds(-StorefrontConversationRules.OnlineWindowSeconds);
+        var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
+        var page = Math.Max(1, request.Page);
+
+        // Mesajı olmayan oturum (widget açılıp yazılmadan kapatılan) listelenmez.
+        var companySessions = sessionRepository.GetWhere(s => s.CompanyId == companyId && s.LastMessageDate != null, tracking: false);
+
+        var counts = new StorefrontConversationCountsResponse(
+            await companySessions.CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Online, onlineSince).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Waiting, onlineSince).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Unread, onlineSince).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Ordered, onlineSince).CountAsync(cancellationToken));
+
+        var query = ApplySearch(ApplyDates(ApplyTab(companySessions, request.Tab, onlineSince), request.StartDate, request.EndDate), request.Search);
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var customers = customerRepository.GetAll(tracking: false);
+        var communications = communicationRepository.GetAll(tracking: false);
+        var carts = cartRepository.GetAll(tracking: false);
+        var orders = orderRepository.GetAll(tracking: false);
+
+        var rows = await query
+            .OrderByDescending(s => s.LastMessageDate)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(s => new
+            {
+                s.Id,
+                s.CreatedDate,
+                s.LastMessagePreview,
+                s.LastMessageRoleCode,
+                s.LastMessageDate,
+                s.MessageCount,
+                s.UnreadCount,
+                s.IsAiPaused,
+                s.LastSeenDate,
+                s.Origin,
+                CustomerName = customers.Where(c => c.Id == s.CustomerId).Select(c => c.FirstName + " " + c.LastName).FirstOrDefault(),
+                CustomerPhone = communications
+                    .Where(c => c.CustomerId == s.CustomerId && c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Mobile)
+                    .Select(c => c.CommAddress)
+                    .FirstOrDefault(),
+                HasOpenCart = carts.Any(c => c.SessionId == s.Id && c.StatusCode == StorefrontCodes.CartStatuses.Open && c.Lines.Any()),
+                Order = orders
+                    .Where(o => o.SessionId == s.Id)
+                    .OrderByDescending(o => o.CreatedDate)
+                    .Select(o => new { o.StatusCode, o.ExternalOrderNumber })
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        var items = rows.Select(r => new StorefrontConversationListItemResponse(
+                r.Id,
+                NullIfBlank(r.CustomerName),
+                r.CustomerPhone,
+                r.LastMessagePreview,
+                r.LastMessageRoleCode is { } role ? StorefrontConversationRules.RoleName(role) : null,
+                r.LastMessageDate,
+                r.CreatedDate,
+                r.MessageCount,
+                r.UnreadCount,
+                r.IsAiPaused,
+                StorefrontConversationRules.IsOnline(r.LastSeenDate, now),
+                r.HasOpenCart,
+                r.Order is null ? null : StorefrontConversationRules.OrderStatusName(r.Order.StatusCode),
+                r.Order?.ExternalOrderNumber,
+                r.Origin))
+            .ToList();
+
+        return new StorefrontConversationListResponse(items, totalCount, counts);
+    }
+
+    private IQueryable<StorefrontChatSession> ApplyTab(IQueryable<StorefrontChatSession> query, string? tab, DateTime onlineSince)
+    {
+        var orders = orderRepository.GetAll(tracking: false);
+        return tab?.Trim().ToLowerInvariant() switch
+        {
+            StorefrontConversationTabs.Online => query.Where(s => s.LastSeenDate >= onlineSince),
+            StorefrontConversationTabs.Waiting => query.Where(s => s.IsAiPaused && s.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor),
+            StorefrontConversationTabs.Unread => query.Where(s => s.UnreadCount > 0),
+            StorefrontConversationTabs.Ordered => query.Where(s => orders.Any(o => o.SessionId == s.Id && o.StatusCode == StorefrontCodes.OrderStatuses.Sent)),
+            _ => query,
+        };
+    }
+
+    /// <summary>Son mesaj tarihine göre, Türkiye günü (bitiş günü dahil).</summary>
+    private static IQueryable<StorefrontChatSession> ApplyDates(IQueryable<StorefrontChatSession> query, DateTime? startDate, DateTime? endDate)
+    {
+        if (startDate is { } start)
+        {
+            var from = TurkeyDayStartUtc(start);
+            query = query.Where(s => s.LastMessageDate >= from);
+        }
+        if (endDate is { } end)
+        {
+            var to = TurkeyDayStartUtc(end).AddDays(1);
+            query = query.Where(s => s.LastMessageDate < to);
+        }
+        return query;
+    }
+
+    private static DateTime TurkeyDayStartUtc(DateTime day)
+        => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));
+
+    /// <summary>Müşteri adı, telefon / e-posta, sipariş no ve mesaj metninde arar.</summary>
+    private IQueryable<StorefrontChatSession> ApplySearch(IQueryable<StorefrontChatSession> query, string? search)
+    {
+        var term = search?.Trim();
+        if (string.IsNullOrEmpty(term))
+            return query;
+        if (term.Length > MaxSearchLength)
+            term = term[..MaxSearchLength];
+
+        // "0532 123 45 67" gibi yazılan telefon, kayıtlı numaranın rakamlarıyla da eşleşsin.
+        var digits = new string(term.Where(char.IsDigit).ToArray()).TrimStart('0');
+        var hasDigits = digits.Length >= MinPhoneSearchDigits;
+
+        var customers = customerRepository.GetAll(tracking: false);
+        var communications = communicationRepository.GetAll(tracking: false);
+        var orders = orderRepository.GetAll(tracking: false);
+        var messages = messageRepository.GetAll(tracking: false);
+
+        return query.Where(s =>
+            customers.Any(c => c.Id == s.CustomerId && (c.FirstName + " " + c.LastName).Contains(term))
+            || communications.Any(c => c.CustomerId == s.CustomerId
+                && (c.CommAddress.Contains(term) || (hasDigits && c.NormalizedAddress.Contains(digits))))
+            || orders.Any(o => o.SessionId == s.Id && o.ExternalOrderNumber != null && o.ExternalOrderNumber.Contains(term))
+            || messages.Any(m => m.SessionId == s.Id && m.Content.Contains(term)));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // Detay
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <inheritdoc />
+    public async Task<StorefrontConversationDetailResponse> GetDetailAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var session = await FindSessionAsync(companyId, request.Id, tracking: false, cancellationToken);
+        var now = DateTime.UtcNow;
+
+        var messages = await messageRepository
+            .GetWhere(m => m.SessionId == session.Id, tracking: false)
+            .OrderByDescending(m => m.CreatedDate)
+            .Take(DetailMessageLimit)
+            .ToListAsync(cancellationToken);
+        messages.Reverse();
+
+        var userIds = messages.Where(m => m.SenderUserId != null).Select(m => m.SenderUserId!.Value).ToHashSet();
+        if (session.AiPausedByUserId is { } pausedBy)
+            userIds.Add(pausedBy);
+        var userNames = await referenceRepository.GetUserNamesAsync(userIds, cancellationToken);
+
+        return new StorefrontConversationDetailResponse(
+            session.Id,
+            session.CreatedDate,
+            session.LastSeenDate,
+            StorefrontConversationRules.IsOnline(session.LastSeenDate, now),
+            session.ExpireDate <= now,
+            session.Origin,
+            ToState(session, userNames),
+            await GetCustomerAsync(session, cancellationToken),
+            await GetOpenCartAsync(session.Id, cancellationToken),
+            await GetOrdersAsync(session.Id, cancellationToken),
+            messages.Select(m => StorefrontConversationRules.ToMessageResponse(m, userNames)).ToList());
+    }
+
+    private async Task<StorefrontConversationCustomerResponse?> GetCustomerAsync(StorefrontChatSession session, CancellationToken cancellationToken)
+    {
+        if (session.CustomerId is not { } customerId)
+            return null;
+
+        var customer = await customerRepository
+            .GetWhere(c => c.Id == customerId, tracking: false)
+            .Select(c => new { c.FirstName, c.LastName })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (customer is null)
+            return null;
+
+        var contacts = await communicationRepository
+            .GetWhere(c => c.CustomerId == customerId, tracking: false)
+            .Select(c => new { c.CommunicationTypeCode, c.CommAddress })
+            .ToListAsync(cancellationToken);
+
+        return new StorefrontConversationCustomerResponse(
+            NullIfBlank($"{customer.FirstName} {customer.LastName}"),
+            contacts.FirstOrDefault(c => c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Mobile)?.CommAddress,
+            contacts.FirstOrDefault(c => c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Email)?.CommAddress,
+            !string.IsNullOrEmpty(session.VerifiedPhone));
+    }
+
+    private async Task<StorefrontConversationCartResponse?> GetOpenCartAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var cart = await cartRepository
+            .GetWhere(c => c.SessionId == sessionId && c.StatusCode == StorefrontCodes.CartStatuses.Open, tracking: false)
+            .Select(c => new
+            {
+                c.CurrencyCode,
+                Lines = c.Lines
+                    .OrderBy(l => l.CreatedDate)
+                    .Select(l => new StorefrontConversationCartLineResponse(
+                        l.ProductName, l.VariantDescription, l.ImageUrl, l.ProductUrl, l.Quantity, l.UnitPrice, l.UnitPrice * l.Quantity))
+                    .ToList(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (cart is null || cart.Lines.Count == 0)
+            return null;
+
+        return new StorefrontConversationCartResponse(cart.Lines, cart.Lines.Sum(l => l.Quantity), cart.Lines.Sum(l => l.LineTotal), cart.CurrencyCode);
+    }
+
+    private async Task<List<StorefrontConversationOrderResponse>> GetOrdersAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var paymentMethods = paymentMethodRepository.GetAll(tracking: false);
+        var orders = await orderRepository
+            .GetWhere(o => o.SessionId == sessionId, tracking: false)
+            .OrderByDescending(o => o.CreatedDate)
+            .Select(o => new
+            {
+                o.StatusCode,
+                o.ExternalOrderNumber,
+                o.GrandTotal,
+                o.CurrencyCode,
+                PaymentMethodName = paymentMethods.Where(p => p.Code == o.PaymentMethodCode).Select(p => p.Description).FirstOrDefault(),
+                o.ErrorMessage,
+                o.CreatedDate,
+            })
+            .ToListAsync(cancellationToken);
+
+        return orders.Select(o => new StorefrontConversationOrderResponse(
+                StorefrontConversationRules.OrderStatusName(o.StatusCode),
+                o.ExternalOrderNumber,
+                o.GrandTotal,
+                o.CurrencyCode,
+                o.PaymentMethodName,
+                o.ErrorMessage,
+                o.CreatedDate))
+            .ToList();
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // İşlemler
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <inheritdoc />
+    public async Task<StorefrontConversationStateResponse> MarkReadAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var session = await FindSessionAsync(companyId, request.Id, tracking: true, cancellationToken);
+
+        if (session.UnreadCount > 0)
+        {
+            session.UnreadCount = 0;
+            session.UpdatedDate = DateTime.UtcNow;
+            await sessionRepository.SaveChangesAsync();
+            await NotifyStateAsync(session);
+        }
+
+        return ToState(session, await GetPausedByNameAsync(session, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<SendStorefrontConversationMessageResponse> SendMessageAsync(Guid userId, SendStorefrontConversationMessageRequest request, CancellationToken cancellationToken = default)
+    {
+        var text = request.Text?.Trim() ?? string.Empty;
+        if (text.Length == 0)
+            throw StorefrontErrors.MessageRequired;
+        if (text.Length > MaxOperatorMessageLength)
+            throw StorefrontErrors.OperatorMessageTooLong(MaxOperatorMessageLength);
+
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var session = await FindSessionAsync(companyId, request.Id, tracking: true, cancellationToken);
+        var now = DateTime.UtcNow;
+        // Süresi dolan oturumun token'ı geçersizdir; ziyaretçi bu mesajı hiç göremez.
+        if (session.ExpireDate <= now)
+            throw StorefrontErrors.ConversationExpired;
+
+        var message = new StorefrontChatMessage
+        {
+            Id = Guid.NewGuid(),
+            SessionId = session.Id,
+            RoleCode = StorefrontCodes.MessageRoles.Operator,
+            Content = text,
+            SenderUserId = userId,
+            CreatedDate = now,
+            UpdatedDate = now,
+        };
+        await messageRepository.AddAsync(message);
+
+        StorefrontConversationRules.ApplyMessage(session, message);
+        // Temsilci cevap yazdıysa sohbeti okumuştur; ilk temsilci mesajı AI'yı durdurur (temsilci devraldı).
+        session.UnreadCount = 0;
+        if (!session.IsAiPaused)
+        {
+            session.IsAiPaused = true;
+            session.AiPausedByUserId = userId;
+            session.AiPausedDate = now;
+        }
+        session.UpdatedDate = now;
+        await messageRepository.SaveChangesAsync();
+
+        var userNames = await referenceRepository.GetUserNamesAsync(
+            new[] { userId, session.AiPausedByUserId ?? userId }.Distinct().ToList(), cancellationToken);
+        var response = StorefrontConversationRules.ToMessageResponse(message, userNames);
+        await notifier.NotifyAsync(companyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.Message, response));
+
+        return new SendStorefrontConversationMessageResponse(response, ToState(session, userNames));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontConversationStateResponse> SetAiPausedAsync(Guid userId, SetStorefrontConversationAiRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var session = await FindSessionAsync(companyId, request.Id, tracking: true, cancellationToken);
+
+        if (session.IsAiPaused != request.IsAiPaused)
+        {
+            var now = DateTime.UtcNow;
+            session.IsAiPaused = request.IsAiPaused;
+            session.AiPausedByUserId = request.IsAiPaused ? userId : null;
+            session.AiPausedDate = request.IsAiPaused ? now : null;
+            session.UpdatedDate = now;
+            await sessionRepository.SaveChangesAsync();
+            await NotifyStateAsync(session);
+        }
+
+        return ToState(session, await GetPausedByNameAsync(session, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public Task<Guid?> GetCompanyIdAsync(Guid userId, CancellationToken cancellationToken = default)
+        => referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken);
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // Yardımcılar
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    private async Task<Guid> RequireCompanyIdAsync(Guid userId, CancellationToken cancellationToken)
+        => await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken)
+            ?? throw StorefrontErrors.CompanyNotResolved;
+
+    /// <summary>Sohbet yalnız kullanıcının şirketindeyse bulunur; başka şirketin sohbeti "bulunamadı" sayılır.</summary>
+    private async Task<StorefrontChatSession> FindSessionAsync(Guid companyId, Guid sessionId, bool tracking, CancellationToken cancellationToken)
+        => await sessionRepository
+            .GetWhere(s => s.Id == sessionId && s.CompanyId == companyId, tracking)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw StorefrontErrors.ConversationNotFound;
+
+    private async Task<IReadOnlyDictionary<Guid, string>> GetPausedByNameAsync(StorefrontChatSession session, CancellationToken cancellationToken)
+        => session.AiPausedByUserId is { } userId
+            ? await referenceRepository.GetUserNamesAsync([userId], cancellationToken)
+            : new Dictionary<Guid, string>();
+
+    private Task NotifyStateAsync(StorefrontChatSession session)
+        => notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.State, null));
+
+    private static StorefrontConversationStateResponse ToState(StorefrontChatSession session, IReadOnlyDictionary<Guid, string> userNames)
+        => new(
+            session.Id,
+            session.IsAiPaused,
+            session.AiPausedByUserId is { } userId && userNames.TryGetValue(userId, out var name) ? name : null,
+            session.AiPausedDate,
+            session.UnreadCount);
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

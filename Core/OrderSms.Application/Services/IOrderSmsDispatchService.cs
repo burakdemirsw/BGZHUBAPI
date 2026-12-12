@@ -12,11 +12,11 @@ namespace OrderSms.Application.Services;
 /// </summary>
 public interface IOrderSmsDispatchService
 {
-    /// <summary>Arka plan işi: modülü açık bütün şirketleri tarar, başarısız kayıtları yeniden dener.</summary>
+    /// <summary>Arka plan işi: uygulaması açık bütün şirketleri tarar, başarısız kayıtları yeniden dener.</summary>
     Task<IReadOnlyList<OrderSmsRunResult>> RunDueAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Panelden elle tarama (modül kapalı olsa da çalışır; site ve SMS terminali seçili olmalıdır). Sipariş numarası
+    /// Panelden elle tarama (uygulama kapalı olsa da çalışır; site ve SMS terminali seçili olmalıdır). Sipariş numarası
     /// verilirse yalnız o sipariş değerlendirilir.
     /// </summary>
     Task<OrderSmsRunResult> RunNowAsync(Guid userId, RunOrderSmsRequest request, CancellationToken cancellationToken = default);

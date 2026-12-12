@@ -40,6 +40,15 @@ namespace Application.DTOs.Company
         string? PostalCode,
         bool IsBlocked);
 
+    /// <summary>Şirketler listesindeki kullanıcı sayısı: toplam ve aktif (engellenmemiş) kullanıcı.</summary>
+    public record CompanyUserCountResponse(
+        Guid CompanyId,
+        int UserCount,
+        int ActiveUserCount);
+
+    /// <summary>Oturumdaki kullanıcı bütün şirketleri yönetebilir mi (Sistem Yöneticisi).</summary>
+    public record CompanyAccessResponse(bool CanManageAllCompanies);
+
     public record CompanyListDto(
         Guid Id,
         string Name,

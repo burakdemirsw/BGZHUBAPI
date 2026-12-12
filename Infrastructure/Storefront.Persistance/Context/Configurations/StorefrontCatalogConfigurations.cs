@@ -34,14 +34,3 @@ internal sealed class StorefrontCatalogSyncStateConfiguration : IEntityTypeConfi
         entity.HasIndex(e => e.CompanyExtensionId).IsUnique();
     }
 }
-
-internal sealed class StorefrontKnowledgeEntryConfiguration : IEntityTypeConfiguration<StorefrontKnowledgeEntry>
-{
-    public void Configure(EntityTypeBuilder<StorefrontKnowledgeEntry> entity)
-    {
-        entity.ToTable("StorefrontKnowledgeEntries", "dbo");
-        entity.HasKey(e => e.Id);
-        entity.Property(e => e.Title).HasMaxLength(150).IsRequired();
-        entity.Property(e => e.Content).HasMaxLength(4000).IsRequired();
-    }
-}

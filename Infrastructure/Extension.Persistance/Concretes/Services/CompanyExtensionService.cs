@@ -16,6 +16,8 @@ namespace Extension.Persistance.Concretes.Services
     public class CompanyExtensionService : ICompanyExtensionService
     {
         private readonly IExtensionCategoryRepository _extensionCategoryRepository;
+        private readonly IExtensionTypeRepository _extensionTypeRepository;
+        private readonly IExtensionDefinitionTypeRepository _extensionDefinitionTypeRepository;
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
         private readonly ICompanyExtensionSettingRepository _companyExtensionSettingRepository;
@@ -25,6 +27,8 @@ namespace Extension.Persistance.Concretes.Services
 
         public CompanyExtensionService(
             IExtensionCategoryRepository extensionCategoryRepository,
+            IExtensionTypeRepository extensionTypeRepository,
+            IExtensionDefinitionTypeRepository extensionDefinitionTypeRepository,
             IExtensionDefinitionRepository extensionDefinitionRepository,
             ICompanyExtensionRepository companyExtensionRepository,
             ICompanyExtensionSettingRepository companyExtensionSettingRepository,
@@ -33,6 +37,8 @@ namespace Extension.Persistance.Concretes.Services
             ICompanyRepository companyRepository)
         {
             _extensionCategoryRepository = extensionCategoryRepository;
+            _extensionTypeRepository = extensionTypeRepository;
+            _extensionDefinitionTypeRepository = extensionDefinitionTypeRepository;
             _extensionDefinitionRepository = extensionDefinitionRepository;
             _companyExtensionRepository = companyExtensionRepository;
             _companyExtensionSettingRepository = companyExtensionSettingRepository;
@@ -130,6 +136,92 @@ namespace Extension.Persistance.Concretes.Services
         }
 
         // ══════════════════════════════════════════════════════════════════════════════
+        // BAĞLANTI TİPLERİ (API, Webhook, MCP ...)
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        public async Task<List<ExtensionTypeResponse>> GetTypesAsync()
+        {
+            var items = await _extensionTypeRepository
+                .GetAll(tracking: false)
+                .Select(x => new
+                {
+                    Type = x,
+                    ExtensionCount = x.ExtensionDefinitionTypes.Count
+                })
+                .OrderBy(x => x.Type.SortOrder)
+                .ThenBy(x => x.Type.Name)
+                .ToListAsync();
+
+            return items.Select(x => MapToTypeResponse(x.Type, x.ExtensionCount)).ToList();
+        }
+
+        public async Task<ExtensionTypeResponse> CreateTypeAsync(CreateExtensionTypeRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Code))
+                throw AppErrors.ExtensionTypeInvalidRequest("Tip kodu zorunludur.");
+
+            var name = RequireTypeName(request.Name);
+            var normalizedCode = request.Code.Trim().ToLowerInvariant();
+            var exists = await _extensionTypeRepository
+                .GetWhere(x => x.Code == normalizedCode, tracking: false)
+                .AnyAsync();
+
+            if (exists)
+                throw AppErrors.ExtensionTypeCodeAlreadyExists;
+
+            var entity = new ExtensionType
+            {
+                Id = Guid.NewGuid(),
+                Code = normalizedCode,
+                Name = name,
+                Description = NormalizeText(request.Description),
+                SortOrder = request.SortOrder,
+                IsActive = request.IsActive,
+                CreatedDate = DateTime.UtcNow,
+                UpdatedDate = DateTime.UtcNow
+            };
+
+            await _extensionTypeRepository.AddAsync(entity);
+            await _extensionTypeRepository.SaveChangesAsync();
+
+            return MapToTypeResponse(entity, 0);
+        }
+
+        public async Task UpdateTypeAsync(Guid id, UpdateExtensionTypeRequest request)
+        {
+            var entity = await _extensionTypeRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ExtensionTypeNotFound;
+
+            // Kod değiştirilmez: eklentiler tipe kod ile bağlıdır.
+            entity.Name = RequireTypeName(request.Name);
+            entity.Description = NormalizeText(request.Description);
+            entity.SortOrder = request.SortOrder;
+            entity.IsActive = request.IsActive;
+            entity.UpdatedDate = DateTime.UtcNow;
+
+            _extensionTypeRepository.Update(entity);
+            await _extensionTypeRepository.SaveChangesAsync();
+        }
+
+        public async Task DeleteTypeAsync(Guid id)
+        {
+            var entity = await _extensionTypeRepository.GetByIdAsync(id);
+            if (entity is null)
+                throw AppErrors.ExtensionTypeNotFound;
+
+            var isInUse = await _extensionDefinitionTypeRepository
+                .GetWhere(x => x.TypeCode == entity.Code, tracking: false)
+                .AnyAsync();
+
+            if (isInUse)
+                throw AppErrors.ExtensionTypeHasExtensions;
+
+            _extensionTypeRepository.Remove(entity);
+            await _extensionTypeRepository.SaveChangesAsync();
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════
         // EXTENSION TANIMLARI
         // ══════════════════════════════════════════════════════════════════════════════
 
@@ -138,6 +230,8 @@ namespace Extension.Persistance.Concretes.Services
             var items = await _extensionDefinitionRepository
                 .GetAll(tracking: false)
                 .Include(x => x.Category)
+                .Include(x => x.Types)
+                    .ThenInclude(t => t.Type)
                 .OrderBy(x => x.Name)
                 .ToListAsync();
 
@@ -158,6 +252,7 @@ namespace Extension.Persistance.Concretes.Services
                 throw AppErrors.ExtensionDefinitionCodeAlreadyExists;
 
             var categoryCode = await EnsureCategoryExistsAsync(request.CategoryCode);
+            var types = await ResolveTypesAsync(request.TypeCodes);
 
             var entity = new ExtensionDefinition
             {
@@ -169,7 +264,8 @@ namespace Extension.Persistance.Concretes.Services
                 Mention = NormalizeMention(request.Mention),
                 IsActive = request.IsActive,
                 CreatedDate = DateTime.Now,
-                UpdatedDate = DateTime.Now
+                UpdatedDate = DateTime.Now,
+                Types = types.Select(type => NewDefinitionType(type)).ToList()
             };
 
             await _extensionDefinitionRepository.AddAsync(entity);
@@ -192,6 +288,11 @@ namespace Extension.Persistance.Concretes.Services
             entity.UpdatedDate = DateTime.Now;
 
             _extensionDefinitionRepository.Update(entity);
+
+            // Tipler gönderilmediyse (eski çağıranlar, satırdan aktif / pasif) kayıttaki tipler korunur.
+            if (request.TypeCodes is not null)
+                await ReplaceDefinitionTypesAsync(entity.Id, await ResolveTypesAsync(request.TypeCodes));
+
             await _extensionDefinitionRepository.SaveChangesAsync();
         }
 
@@ -569,6 +670,73 @@ namespace Extension.Persistance.Concretes.Services
             await _extensionSettingDefinitionRepository.SaveChangesAsync();
         }
 
+        /// <summary>Tip kodlarını doğrular; kayıtlar tip sırasıyla, tekrarsız döner. Bilinmeyen kod ExtensionTypeNotFound.</summary>
+        private async Task<List<ExtensionType>> ResolveTypesAsync(IReadOnlyList<string>? typeCodes)
+        {
+            var codes = (typeCodes ?? [])
+                .Where(code => !string.IsNullOrWhiteSpace(code))
+                .Select(code => code.Trim().ToLowerInvariant())
+                .Distinct()
+                .ToList();
+
+            if (codes.Count == 0)
+                return [];
+
+            var types = await _extensionTypeRepository
+                .GetWhere(x => codes.Contains(x.Code), tracking: false)
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.Name)
+                .ToListAsync();
+
+            if (types.Count != codes.Count)
+                throw AppErrors.ExtensionTypeNotFound;
+
+            return types;
+        }
+
+        /// <summary>Eklentinin tip bağlarını verilen tiplerle eşitler; kaydetmez (çağıran SaveChanges yapar).</summary>
+        private async Task ReplaceDefinitionTypesAsync(Guid extensionId, List<ExtensionType> types)
+        {
+            var current = await _extensionDefinitionTypeRepository
+                .GetWhere(x => x.ExtensionId == extensionId)
+                .ToListAsync();
+
+            var wanted = types.Select(type => type.Code).ToHashSet();
+            _extensionDefinitionTypeRepository.RemoveRange(current.Where(link => !wanted.Contains(link.TypeCode)));
+
+            var existing = current.Select(link => link.TypeCode).ToHashSet();
+            foreach (var type in types.Where(type => !existing.Contains(type.Code)))
+            {
+                var link = NewDefinitionType(type);
+                link.ExtensionId = extensionId;
+                await _extensionDefinitionTypeRepository.AddAsync(link);
+            }
+        }
+
+        private static ExtensionDefinitionType NewDefinitionType(ExtensionType type)
+        {
+            return new ExtensionDefinitionType
+            {
+                Id = Guid.NewGuid(),
+                TypeCode = type.Code,
+                CreatedDate = DateTime.Now,
+                UpdatedDate = DateTime.Now
+            };
+        }
+
+        private static string RequireTypeName(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                throw AppErrors.ExtensionTypeInvalidRequest("Tip adı zorunludur.");
+
+            return name.Trim();
+        }
+
+        private static string? NormalizeText(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
         /// <summary>Kategori kodunu doğrular ve tabloda yazılı hâliyle döner (FK hedefi odur).</summary>
         private async Task<string> EnsureCategoryExistsAsync(string? categoryCode)
         {
@@ -619,8 +787,29 @@ namespace Extension.Persistance.Concretes.Services
                 entity.UpdatedDate);
         }
 
+        private static ExtensionTypeResponse MapToTypeResponse(ExtensionType entity, int extensionCount)
+        {
+            return new ExtensionTypeResponse(
+                entity.Id,
+                entity.Code,
+                entity.Name,
+                entity.Description,
+                entity.SortOrder,
+                entity.IsActive,
+                extensionCount,
+                entity.CreatedDate,
+                entity.UpdatedDate);
+        }
+
         private static ExtensionDefinitionResponse MapToDefinitionResponse(ExtensionDefinition entity)
         {
+            // Tip yüklenmediyse (yeni kayıt) sıra kodda kalır; listede tip sırası geçerlidir.
+            var typeCodes = entity.Types
+                .OrderBy(link => link.Type?.SortOrder ?? int.MaxValue)
+                .ThenBy(link => link.TypeCode)
+                .Select(link => link.TypeCode)
+                .ToList();
+
             return new ExtensionDefinitionResponse(
                 entity.Id,
                 entity.Code,
@@ -631,7 +820,8 @@ namespace Extension.Persistance.Concretes.Services
                 entity.Mention,
                 entity.IsActive,
                 entity.CreatedDate,
-                entity.UpdatedDate);
+                entity.UpdatedDate,
+                typeCodes);
         }
 
         private static string? NormalizeMention(string? mention)

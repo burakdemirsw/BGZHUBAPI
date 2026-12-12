@@ -76,6 +76,21 @@ namespace Persistance
             services.AddScoped<INotificationRepository, NotificationRepository>();
             services.AddScoped<INotificationUserRepository, NotificationUserRepository>();
             services.AddScoped<INotificationService, NotificationService>();
+
+            // Telefon / tarayıcı bildirimleri (Web Push): uygulamalar IPushNotificationPublisher ile yayınlar, bildirim arka
+            // planda (PushSender) cihazlara gider; tipler uygulamaların IPushNotificationTypeProvider kayıtlarından gelir.
+            services.AddScoped<IPushServerKeyRepository, PushServerKeyRepository>();
+            services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
+            services.AddScoped<IPushNotificationTypeRepository, PushNotificationTypeRepository>();
+            services.AddScoped<ICompanyPushNotificationSettingRepository, CompanyPushNotificationSettingRepository>();
+            services.AddScoped<IPushNotificationLogRepository, PushNotificationLogRepository>();
+            services.AddScoped<IPushNotificationService, PushNotificationService>();
+            services.AddScoped<IPushNotificationPublisher, PushNotificationPublisher>();
+            services.AddScoped<IPushNotificationSettingService, PushNotificationSettingService>();
+            services.AddHttpClient(PushNotificationService.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+            services.AddSingleton<PushQueue>();
+            services.AddSingleton<IPushQueue>(provider => provider.GetRequiredService<PushQueue>());
+            services.AddHostedService<PushSender>();
             services.AddScoped<ILogService, LogService>();
 
             services.AddScoped<ICompanyRepository, CompanyRepository>();
@@ -102,7 +117,7 @@ namespace Persistance
             services.AddScoped<ISubscriptionPaymentRepository, SubscriptionPaymentRepository>();
             services.AddScoped<ISubscriptionUsageRepository, SubscriptionUsageRepository>();
 
-            // Zamanlanmış işler: tek zamanlayıcı, modüllerin IScheduledJob kayıtlarını dbo.BackgroundJobs'a göre çalıştırır.
+            // Zamanlanmış işler: tek zamanlayıcı, uygulamaların IScheduledJob kayıtlarını dbo.BackgroundJobs'a göre çalıştırır.
             services.AddScoped<IBackgroundJobRepository, BackgroundJobRepository>();
             services.AddScoped<IBackgroundJobSettingDefinitionRepository, BackgroundJobSettingDefinitionRepository>();
             services.AddScoped<IBackgroundJobSettingRepository, BackgroundJobSettingRepository>();
@@ -110,6 +125,8 @@ namespace Persistance
 
             // AI loglarının yeni kolonları ve kur tablosu: istek kabul edilmeden önce yoksa kurulur
             services.AddHostedService<AiCostSchemaInstaller>();
+            // Telefon bildirimi tabloları ve uygulamaların bildirim tipleri: istek kabul edilmeden önce kurulur
+            services.AddHostedService<PushNotificationSchemaInstaller>();
             services.AddHostedService<ScheduledJobHostedService>();
 
             // Döviz kurları (dbo.ExchangeRates): saatlik TCMB çekme işi (EXCHANGE_RATE_SYNC); AI maliyetinin TL karşılığı

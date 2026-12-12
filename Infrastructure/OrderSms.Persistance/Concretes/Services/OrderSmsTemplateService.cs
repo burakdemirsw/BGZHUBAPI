@@ -164,7 +164,7 @@ public sealed class OrderSmsTemplateService(
 
     private static OrderSmsTemplateResponse ToResponse(OrderSmsProviderStatus status, OrderSmsTemplate? template)
     {
-        // Şirket metin yazmadıysa önerilen metin kapalı olarak gösterilir: modül açılınca istenmeyen SMS gitmesin.
+        // Şirket metin yazmadıysa önerilen metin kapalı olarak gösterilir: uygulama açılınca istenmeyen SMS gitmesin.
         var text = template?.Template ?? status.DefaultTemplate;
         return new OrderSmsTemplateResponse(
             status.StatusCode,

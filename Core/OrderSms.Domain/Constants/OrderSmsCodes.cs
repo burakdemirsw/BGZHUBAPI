@@ -1,7 +1,7 @@
 namespace OrderSms.Domain.Constants;
 
 /// <summary>
-/// E-Ticaret SMS modülünün sabit kodları. Durum kodları SQL'deki CHECK kısıtlarıyla aynıdır; biri değişirse migration da
+/// E-Ticaret SMS uygulamasının sabit kodları. Durum kodları SQL'deki CHECK kısıtlarıyla aynıdır; biri değişirse migration da
 /// değişir. Sipariş durumları sabit değildir, dbo.OrderSmsProviderStatuses'tan okunur.
 /// </summary>
 public static class OrderSmsCodes
@@ -16,6 +16,43 @@ public static class OrderSmsCodes
 
         /// <summary>Metin takip numarası istiyor, sipariş henüz takip numarası almadı; sonraki turlarda yeniden bakılır.</summary>
         public const byte WaitingTracking = 4;
+    }
+
+    /// <summary>dbo.OrderSmsWebhookEvents.StatusCode</summary>
+    public static class WebhookEventStatuses
+    {
+        /// <summary>Kaydedildi, işlenmeyi bekliyor (kuyruk hemen, kaçarsa arka plan işi işler).</summary>
+        public const byte Pending = 1;
+
+        /// <summary>SMS kaydı açıldı (gönderildi, başarısız ya da takip numarası bekliyor); sonrası gönderim kaydında izlenir.</summary>
+        public const byte Processed = 2;
+
+        /// <summary>SMS gerekmedi: durumun metni kapalı, süre aşıldı, SMS'i daha önce açıldı ya da uygulama kapalı.</summary>
+        public const byte Skipped = 3;
+
+        /// <summary>Sipariş siteden okunamadı; deneme hakkı bitene kadar arka plan işi yeniden dener.</summary>
+        public const byte Failed = 4;
+    }
+
+    /// <summary>dbo.OrderSmsSettings.LookbackHours: son bu kadar saatte durumu değişen siparişlere SMS gider.</summary>
+    public static class Lookback
+    {
+        public const int DefaultHours = 24;
+        public const int MinHours = 1;
+        public const int MaxHours = 168;
+    }
+
+    /// <summary>Ticimax bildirimi (webhook).</summary>
+    public static class Webhook
+    {
+        /// <summary>Son bu kadar saatte bildirim geldiyse sitenin bildirimi çalışıyor sayılır; tarama yedek aralığa iner.</summary>
+        public const int ActiveWindowHours = 24;
+
+        /// <summary>Bildirim kayıtları bu kadar gün saklanır.</summary>
+        public const int RetentionDays = 30;
+
+        /// <summary>Kuyrukta işlenmemiş kalan bildirimi arka plan işi bu kadar dakika sonra işler (iki taraf aynı anda işlemesin).</summary>
+        public const int PendingGraceMinutes = 2;
     }
 
     /// <summary>dbo.OrderSmsSyncStates.LastRunStatus</summary>
@@ -40,7 +77,7 @@ public static class OrderSmsCodes
         public static readonly string[] All = [NetGsm, Telsam];
     }
 
-    /// <summary>dbo.ExtensionCategories.Code — modülün seçtirdiği eklenti grupları.</summary>
+    /// <summary>dbo.ExtensionCategories.Code — uygulamanın seçtirdiği eklenti grupları.</summary>
     public static class ExtensionCategories
     {
         public const string Website = "website";
@@ -51,7 +88,7 @@ public static class OrderSmsCodes
         public const string Cargo = "kargo";
     }
 
-    /// <summary>Gönderim kaydına yazılan modül hata kodları (sağlayıcı kodlarından ayrılsın diye ORDERSMS_ önekli).</summary>
+    /// <summary>Gönderim kaydına yazılan uygulama hata kodları (sağlayıcı kodlarından ayrılsın diye ORDERSMS_ önekli).</summary>
     public static class ErrorCodes
     {
         /// <summary>Siparişte geçerli cep telefonu yok; tekrar denenmez.</summary>

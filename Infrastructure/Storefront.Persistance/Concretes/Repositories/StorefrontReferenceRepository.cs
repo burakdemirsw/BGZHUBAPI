@@ -23,6 +23,20 @@ public class StorefrontReferenceRepository(StorefrontDbContext context) : IStore
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
+    public async Task<Dictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
+    {
+        if (userIds.Count == 0)
+            return [];
+
+        var users = await context.Users.AsNoTracking()
+            .Where(u => userIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.Name, u.LastName })
+            .ToListAsync(cancellationToken);
+
+        return users.ToDictionary(u => u.Id, u => $"{u.Name} {u.LastName}".Trim());
+    }
+
+    /// <inheritdoc />
     public Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(
         Guid companyId, IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default)
         => (from ce in context.CompanyExtensions.AsNoTracking()

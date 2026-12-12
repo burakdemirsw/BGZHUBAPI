@@ -30,10 +30,16 @@ public record StorefrontChatSessionResponse(
 /// <summary>Ziyaretçinin yazdığı mesaj.</summary>
 public record SendStorefrontChatMessageRequest(string PublicKey, string SessionToken, string Text);
 
-/// <summary>Oturumun mesaj geçmişini ister.</summary>
-public record StorefrontChatHistoryRequest(string PublicKey, string SessionToken);
+/// <summary>
+/// Oturumun mesaj geçmişini ister. After verilirse yalnız o tarihten sonra yazılan mesajlar döner (widget sohbet
+/// açıkken temsilci mesajlarını bununla yoklar).
+/// </summary>
+public record StorefrontChatHistoryRequest(string PublicKey, string SessionToken, DateTime? After = null);
 
-/// <summary>Sohbet mesajı. Role: visitor / assistant. Cards: asistanın gösterdiği butonlu kartlar (yoksa null).</summary>
+/// <summary>
+/// Sohbet mesajı. Role: visitor / assistant / operator (panelden yazan müşteri temsilcisi). Cards: asistanın
+/// gösterdiği butonlu kartlar (yoksa null).
+/// </summary>
 public record StorefrontChatMessageResponse(
     Guid Id,
     string Role,

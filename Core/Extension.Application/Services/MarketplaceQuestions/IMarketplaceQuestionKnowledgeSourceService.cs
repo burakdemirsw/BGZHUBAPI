@@ -40,4 +40,7 @@ public interface IMarketplaceQuestionKnowledgeSourceService
 
     /// <summary>Şirketin aktif AI talimatı bölümleri, sırasıyla; boşsa koddaki varsayılan talimat kullanılır.</summary>
     Task<IReadOnlyList<MarketplaceQuestionInstructionSection>> GetActiveInstructionsAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>Aktif platform politikaları (genel kayıtlar, bütün şirketler), sırasıyla; talimatın en başına konur.</summary>
+    Task<IReadOnlyList<MarketplaceQuestionInstructionSection>> GetActivePoliciesAsync(CancellationToken cancellationToken = default);
 }

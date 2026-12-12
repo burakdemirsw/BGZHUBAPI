@@ -6,7 +6,7 @@ using OrderSms.Application.DTOs;
 
 namespace OrderSms.Application.Repositories;
 
-/// <summary>Eklentinin modülün ihtiyaç duyduğu bilgileri.</summary>
+/// <summary>Eklentinin uygulamanın ihtiyaç duyduğu bilgileri.</summary>
 /// <param name="IsUsable">Eklenti şirkette açık ve tanımı aktif mi.</param>
 public sealed record OrderSmsCompanyExtensionInfo(
     Guid CompanyExtensionId,
@@ -59,8 +59,8 @@ public interface IOrderSmsReferenceRepository
     Task<Dictionary<Guid, string>> GetExtensionNamesAsync(IReadOnlyCollection<Guid> extensionIds, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Taranacak şirketler: modül açık, e-ticaret sitesi ve SMS terminali şirkette açık. companyId verilirse yalnız o şirket
-    /// (modül kapalı olsa da; elle tarama için).
+    /// Taranacak şirketler: uygulama açık, e-ticaret sitesi ve SMS terminali şirkette açık. companyId verilirse yalnız o şirket
+    /// (uygulama kapalı olsa da; elle tarama için).
     /// </summary>
     Task<List<OrderSmsDispatchTarget>> GetDispatchTargetsAsync(Guid? companyId = null, CancellationToken cancellationToken = default);
 }

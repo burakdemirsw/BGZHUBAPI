@@ -71,8 +71,6 @@ namespace Ai.Persistance.Concretes.Services
             return items.Select(MapToResponse).ToList();
         }
 
-        private static readonly Guid DefaultAssistantId = Guid.Parse("F1F30C51-A04D-4F3A-9A0C-D5AA3D6295BC");
-
         public async Task<AiMessageResponse> CreateAsync(CreateAiMessageRequest request)
         {
             var aiMessage = MapToEntity(request, DateTime.Now);
@@ -106,7 +104,8 @@ namespace Ai.Persistance.Concretes.Services
             {
                 Id = Guid.NewGuid(),
                 MessageId = request.MessageId,
-                AssistantId = request.AssistantId ?? DefaultAssistantId,
+                // Asistan kaydı artık kullanılmıyor (model uygulama + şirket bazında); eski kayıtlarda dolu kalır.
+                AssistantId = request.AssistantId,
                 ConversationId = request.ConversationId,
                 Role = request.Role,
                 MessageText = request.MessageText ?? "",

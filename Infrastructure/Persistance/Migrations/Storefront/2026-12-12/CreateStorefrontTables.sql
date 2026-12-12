@@ -1,6 +1,6 @@
 /*
-    Site Chatbotu (Storefront) modülü: e-ticaret sitesine gömülen müşteri sohbeti, sohbetten açılan müşteri ve sipariş.
-    Ayrı modüldür: tablolar dbo.Storefront* önekiyle, StorefrontDbContext üzerinden yazılır; WMS ve AI sohbet
+    Site Chatbotu (Storefront) uygulaması: e-ticaret sitesine gömülen müşteri sohbeti, sohbetten açılan müşteri ve sipariş.
+    Ayrı uygulamadır: tablolar dbo.Storefront* önekiyle, StorefrontDbContext üzerinden yazılır; WMS ve AI sohbet
     tablolarına dokunmaz.
 
     Widget ve sohbet

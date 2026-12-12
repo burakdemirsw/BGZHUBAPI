@@ -27,7 +27,10 @@ internal sealed class OrderSmsSettingConfiguration : IEntityTypeConfiguration<Or
     {
         entity.ToTable("OrderSmsSettings", "dbo");
         entity.HasKey(e => e.Id);
+        entity.Property(e => e.WebhookUserName).HasMaxLength(50);
+        entity.Property(e => e.WebhookPasswordHash).HasMaxLength(64);
         entity.HasIndex(e => e.CompanyId).IsUnique();
+        entity.HasIndex(e => e.WebhookUserName).IsUnique().HasFilter("[WebhookUserName] IS NOT NULL");
     }
 }
 
@@ -88,5 +91,23 @@ internal sealed class OrderSmsMessageConfiguration : IEntityTypeConfiguration<Or
         entity.HasIndex(e => new { e.SourceCompanyExtensionId, e.OrderNumber, e.ProviderStatusCode }).IsUnique();
         entity.HasIndex(e => new { e.CompanyId, e.CreatedDate });
         entity.HasIndex(e => new { e.CompanyId, e.StatusCode });
+    }
+}
+
+internal sealed class OrderSmsWebhookEventConfiguration : IEntityTypeConfiguration<OrderSmsWebhookEvent>
+{
+    public void Configure(EntityTypeBuilder<OrderSmsWebhookEvent> entity)
+    {
+        entity.ToTable("OrderSmsWebhookEvents", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.ProviderCode).HasMaxLength(50).IsRequired();
+        entity.Property(e => e.OrderNumber).HasMaxLength(100).IsRequired();
+        entity.Property(e => e.ExternalOrderId).HasMaxLength(50);
+        entity.Property(e => e.ProviderStatusCode).HasMaxLength(50).IsRequired();
+        entity.Property(e => e.Payload).HasMaxLength(2000);
+        entity.Property(e => e.ResultMessage).HasMaxLength(500);
+        entity.HasIndex(e => new { e.CompanyId, e.StatusCode });
+        entity.HasIndex(e => new { e.SourceCompanyExtensionId, e.CreatedDate });
+        entity.HasIndex(e => e.CreatedDate);
     }
 }

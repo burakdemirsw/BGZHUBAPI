@@ -16,6 +16,9 @@ public interface IStorefrontReferenceRepository
     /// <summary>Kullanıcının bağlı olduğu şirket; kullanıcı yoksa ya da şirketsizse null.</summary>
     Task<Guid?> GetUserCompanyIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    /// <summary>Kullanıcıların görünen adı ("Ad Soyad"); bulunamayan kullanıcı sözlükte yer almaz.</summary>
+    Task<Dictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
+
     /// <summary>Şirketin, widget'ın bağlanabileceği e-ticaret eklentileri (desteklenen sağlayıcı kodlarıyla sınırlı).</summary>
     Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(Guid companyId, IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default);
 

@@ -12,7 +12,6 @@ public record AiChatJob(
     Guid ConversationId,
     Guid CompanyId,
     Guid? UserId,
-    Guid? AssistantId,
     Guid UserMessageId,
     DateTime EnqueuedAt
 );

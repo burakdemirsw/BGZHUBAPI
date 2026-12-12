@@ -47,7 +47,6 @@ namespace Ai.Application.Services
         Guid CompanyId,
         string Message,
         Guid? UserId = null,
-        Guid? AssistantId = null,
         string? File = null,
         string? FileType = null,
         Guid? UserMessageId = null

@@ -31,6 +31,21 @@ public class StorefrontChatSession : BaseEntity
     public int PhoneCodeAttemptCount { get; set; }
     public int PhoneCodeSentCount { get; set; }
 
+    // ── Panel (Sohbetler ekranı) ──
+    /// <summary>Temsilci sohbeti devraldı: ziyaretçi mesajına AI cevap vermez; panelden "AI'ya devret" ile açılır.</summary>
+    public bool IsAiPaused { get; set; }
+    public Guid? AiPausedByUserId { get; set; }
+    public DateTime? AiPausedDate { get; set; }
+    /// <summary>Son mesajın tarihi; mesajı olmayan oturum panelde listelenmez.</summary>
+    public DateTime? LastMessageDate { get; set; }
+    /// <summary>Son mesajın listede görünen kısa metni.</summary>
+    public string? LastMessagePreview { get; set; }
+    public byte? LastMessageRoleCode { get; set; }
+    /// <summary>Panelde okunmamış ziyaretçi mesajı sayısı; sohbet panelde açılınca ya da temsilci yazınca sıfırlanır.</summary>
+    public int UnreadCount { get; set; }
+    /// <summary>Widget'ın son isteği (sohbet penceresi sayfada açık); panelde "çevrimiçi" bununla gösterilir.</summary>
+    public DateTime? LastSeenDate { get; set; }
+
     public virtual StorefrontWidget? Widget { get; set; }
     public virtual ICollection<StorefrontChatMessage> Messages { get; set; } = [];
 }

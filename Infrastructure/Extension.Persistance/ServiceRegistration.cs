@@ -1,4 +1,5 @@
-﻿using Extension.Application.Repositories;
+﻿using Application.Services;
+using Extension.Application.Repositories;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Extension.Application.Services.InvoiceIntegrator;
@@ -43,6 +44,9 @@ namespace Extension.Persistance
             // Extension tanımları ve şirket bazlı ayarlar
             services.AddScoped<IExtensionCategoryRepository, ExtensionCategoryRepository>();
             services.AddScoped<IExtensionDefinitionRepository, ExtensionDefinitionRepository>();
+            // Bağlantı tipleri (API, Webhook, MCP ...) ve eklenti ↔ tip bağları
+            services.AddScoped<IExtensionTypeRepository, ExtensionTypeRepository>();
+            services.AddScoped<IExtensionDefinitionTypeRepository, ExtensionDefinitionTypeRepository>();
             services.AddScoped<IExtensionSettingCategoryRepository, ExtensionSettingCategoryRepository>();
             services.AddScoped<IExtensionSettingDefinitionRepository, ExtensionSettingDefinitionRepository>();
             // İş parametresi ↔ extension ayarı bağları: arka plan işlerinin şirket bazında açılıp kapanması.
@@ -53,6 +57,9 @@ namespace Extension.Persistance
             services.AddScoped<ICompanyExtensionService, CompanyExtensionService>();
             services.AddScoped<IExtensionFunctionToolRepository, ExtensionFunctionToolRepository>();
             services.AddScoped<IExtensionFunctionToolService, ExtensionFunctionToolService>();
+            // AI Sohbet "Neler yapabilirim?" listesi
+            services.AddScoped<IExtensionChatFeatureRepository, ExtensionChatFeatureRepository>();
+            services.AddScoped<IExtensionChatFeatureService, ExtensionChatFeatureService>();
 
             // Nebim ERP
             services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
@@ -148,7 +155,7 @@ namespace Extension.Persistance
             services.AddScoped<IMarketplaceQuestionAiSettingService, MarketplaceQuestionAiSettingService>();
             services.AddScoped<IScheduledJob, MarketplaceQuestionAutoAnswerJob>();
             services.AddScoped<IMarketplaceQuestionAiModelResolver, MarketplaceQuestionAiModelResolver>();
-            services.AddScoped<IMarketplaceQuestionKnowledgeSourceRepository, MarketplaceQuestionKnowledgeSourceRepository>();
+            // Bilgi kaynakları ortak bilgi bankasında (dbo.KnowledgeBaseEntries, uygulama MARKETPLACE_QUESTIONS)
             services.AddScoped<IMarketplaceQuestionKnowledgeSourceService, MarketplaceQuestionKnowledgeSourceService>();
             // Hazır cevaplar (şirketin ortak listesi; cevap alanında "/" ile)
             services.AddScoped<IMarketplaceQuestionCannedAnswerRepository, MarketplaceQuestionCannedAnswerRepository>();
@@ -156,11 +163,15 @@ namespace Extension.Persistance
             // Soru & Cevap raporu (cevap süresi, cevap kaynağı, konular, en çok soru alan ürünler)
             services.AddScoped<IMarketplaceQuestionReportService, MarketplaceQuestionReportService>();
 
-            // Ortak listeler (yalnız Sistem Yöneticisi yönetir): bilgi kaynağı tipleri ve pazaryeri başına AI modeli.
-            services.AddScoped<IMarketplaceQuestionKnowledgeTypeRepository, MarketplaceQuestionKnowledgeTypeRepository>();
-            services.AddScoped<IMarketplaceQuestionKnowledgeTypeService, MarketplaceQuestionKnowledgeTypeService>();
+            // Ortak liste (yalnız Sistem Yöneticisi yönetir): pazaryeri başına AI modeli. Bilgi tipleri ortak bilgi bankasında.
             services.AddScoped<IMarketplaceQuestionAiModelMappingRepository, MarketplaceQuestionAiModelMappingRepository>();
             services.AddScoped<IMarketplaceQuestionAiModelMappingService, MarketplaceQuestionAiModelMappingService>();
+
+            // Soru & Cevap telefon bildirimleri: tipler Bildirim Ayarları'nda, süre bildirimi zamanlanmış iştir.
+            services.AddOptions<MarketplaceQuestionDeadlinePushOptions>().BindConfiguration(MarketplaceQuestionDeadlinePushOptions.SectionName);
+            services.AddSingleton<IPushNotificationTypeProvider, MarketplaceQuestionPushNotificationTypeProvider>();
+            services.AddScoped<IMarketplaceQuestionPushNotifier, MarketplaceQuestionPushNotifier>();
+            services.AddScoped<IScheduledJob, MarketplaceQuestionDeadlinePushJob>();
         }
     }
 }

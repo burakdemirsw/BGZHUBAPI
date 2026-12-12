@@ -9,7 +9,7 @@ using OrderSms.Domain.Entities.ReadOnly;
 namespace OrderSms.Persistance.Context;
 
 /// <summary>
-/// E-Ticaret SMS modülünün veri erişim bağlamı. Ana sistemle <b>aynı veritabanını</b> kullanır ancak yalnız dbo.OrderSms*
+/// E-Ticaret SMS uygulamasının veri erişim bağlamı. Ana sistemle <b>aynı veritabanını</b> kullanır ancak yalnız dbo.OrderSms*
 /// tablolarını ve ana sistemin salt okunur Users / Companies / CompanyExtensions / ExtensionDefinitions tablolarını
 /// map'ler. AIMessageDbContext, WmsDbContext ve StorefrontDbContext'e dokunulmaz.
 /// </summary>
@@ -89,6 +89,6 @@ public class OrderSmsDbContext : DbContext
 
         if (changed is not null)
             throw new InvalidOperationException(
-                $"{changed.GetType().Name} E-Ticaret SMS modülü tarafından değiştirilemez: ana sistemin tablosudur, yalnız okuma için map'lenmiştir.");
+                $"{changed.GetType().Name} E-Ticaret SMS uygulaması tarafından değiştirilemez: ana sistemin tablosudur, yalnız okuma için map'lenmiştir.");
     }
 }

@@ -23,10 +23,6 @@ public class StorefrontWidget : BaseEntity
     public string? BankTransferInfo { get; set; }
     /// <summary>Siparişin gönderileceği Ticimax kargo firması (KargoFirmaId).</summary>
     public int? ShippingCompanyExternalId { get; set; }
-    /// <summary>Sohbetin AI sağlayıcısı; boşsa şirketin varsayılan AI asistanının sağlayıcısı / modeli kullanılır.</summary>
-    public Guid? AiProviderId { get; set; }
-    /// <summary>Sağlayıcının modeli; boşsa sağlayıcının modelleri öncelik sırasıyla denenir.</summary>
-    public Guid? AiModelId { get; set; }
     public bool IsActive { get; set; } = true;
     public Guid? CreatedUserId { get; set; }
     public Guid? LastUpdatedUserId { get; set; }

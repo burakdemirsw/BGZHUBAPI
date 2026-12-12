@@ -26,6 +26,6 @@ public class StorefrontChatOptions
     public int MaxProductCards { get; set; } = 4;
     /// <summary>Ürün aramasının AI'a döndüğü en fazla sonuç.</summary>
     public int SearchResultLimit { get; set; } = 8;
-    /// <summary>Mağaza bilgilerinin AI talimatına giren en fazla karakteri.</summary>
+    /// <summary>Bilgi Bankası kayıtlarının (talimat + mağaza bilgisi) AI talimatına giren en fazla karakteri.</summary>
     public int MaxKnowledgeLength { get; set; } = 12000;
 }

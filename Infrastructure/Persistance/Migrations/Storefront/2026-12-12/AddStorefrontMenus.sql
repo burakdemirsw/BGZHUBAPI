@@ -4,10 +4,10 @@
                                                              AI modeli, kurulum kodu, ürün dizini)
       - Mağaza Bilgileri      /storefront/knowledge        (asistanın cevaplarda kullandığı kargo, iade, ödeme… bilgileri)
       - Ödeme Yöntemleri      /storefront/payment-methods  (Havale / EFT, Kapıda Ödeme: aç / kapa, sitedeki numaralar)
-      - Arka Plan Servisleri  /background-jobs             (ortak sayfa; ürün taraması işi. Diğer modüllerdeki gibi ikinci kayıt)
+      - Arka Plan Servisleri  /background-jobs             (ortak sayfa; ürün taraması işi. Diğer uygulamalardaki gibi ikinci kayıt)
 
     Roller: Sistem Yöneticisi, Şirket Yöneticisi ve yeni "E-Ticaret AI Asistanı" rolü. Yeni rol diğer dar rollerin ortak
-    sayfalarını da alır (Modüller, Genel başlığı, Ana Sayfa, Profil, Sürüm Notları).
+    sayfalarını da alır (Uygulamalar, Genel başlığı, Ana Sayfa, Profil, Sürüm Notları).
 
     Önkoşul: CreateStorefrontTables.sql. İdempotenttir; tekrar çalıştırılabilir (aynı url, aynı rol ya da aynı rol-menü
     eşleşmesi tekrar eklenmez). Çalıştırma: sqlcmd -f 65001
@@ -48,7 +48,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/storefront/payment-methods
     VALUES (NEWID(), @titleId, N'Ödeme Yöntemleri', N'Sohbette sunulan Havale / EFT ve Kapıda Ödeme seçenekleri, sitedeki ödeme numaraları',
             N'/storefront/payment-methods', N'fa-solid fa-credit-card', 3, NULL, 0, 0, @now, @now, 0);
 
--- Arka plan servisleri sayfası ortaktır; diğer modüllerdeki gibi bu başlığın altında da ikinci kaydı olur.
+-- Arka plan servisleri sayfası ortaktır; diğer uygulamalardaki gibi bu başlığın altında da ikinci kaydı olur.
 IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/background-jobs' AND ParentId = @titleId)
     INSERT INTO dbo.Menus (Id, ParentId, Name, Description, Url, Icon, OrderIndex, ColorCode, IsBlocked, IsInvisible, CreatedDate, UpdatedDate, IsTitle)
     VALUES (NEWID(), @titleId, N'Arka Plan Servisleri', N'Asistanın ürün taraması işinin çalışma durumu',
@@ -59,7 +59,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Roles WHERE RoleDescription = N'E-Ticaret AI As
     INSERT INTO dbo.Roles (Id, RoleDescription, CreatedDate, UpdatedDate)
     VALUES (NEWID(), N'E-Ticaret AI Asistanı', @now, @now);
 
--- Modülün menüleri → üç rol
+-- Uygulamanın menüleri → üç rol
 INSERT INTO dbo.RoleMenus (Id, RoleId, MenuId, IsBlocked, CreatedDate, UpdatedDate)
 SELECT NEWID(), r.Id, m.Id, 0, @now, @now
 FROM dbo.Roles r
@@ -74,7 +74,7 @@ SELECT NEWID(), r.Id, m.Id, 0, @now, @now
 FROM dbo.Roles r
 CROSS JOIN dbo.Menus m
 WHERE r.RoleDescription = N'E-Ticaret AI Asistanı'
-  AND (m.Url IN (N'/modules', N'/dashboard', N'/users/profile', N'/release-notes')
+  AND (m.Url IN (N'/apps', N'/dashboard', N'/users/profile', N'/release-notes')
        OR (m.Name = N'Genel' AND m.IsTitle = 1 AND m.ParentId IS NULL))
   AND NOT EXISTS (SELECT 1 FROM dbo.RoleMenus x WHERE x.RoleId = r.Id AND x.MenuId = m.Id);
 

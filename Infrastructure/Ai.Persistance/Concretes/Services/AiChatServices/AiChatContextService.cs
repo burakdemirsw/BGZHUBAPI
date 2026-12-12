@@ -1,4 +1,5 @@
 ﻿using Ai.Application.DTOs.Ai;
+using Ai.Application.DTOs.KnowledgeBase;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,7 +18,7 @@ using Microsoft.Extensions.Options;
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Sohbet turunda ihtiyaç duyulan konfigürasyon verilerini IMemoryCache üzerinden sunar.
-/// Aynı şirketten gelen binlerce mesaj için asistan/sağlayıcı/model/ayar/bilgi tabanı/extension sorguları
+/// Aynı şirketten gelen binlerce mesaj için sağlayıcı/model/ayar/bilgi tabanı/extension sorguları
 /// yalnızca önbellek süresi dolduğunda tekrar çalışır.
 /// </summary>
 public sealed class AiChatContextService : IAiChatContextService
@@ -25,12 +26,12 @@ public sealed class AiChatContextService : IAiChatContextService
     private const string CacheKeyPrefix = "aichat:ctx:";
 
     private readonly ICompanyExtensionRepository _companyExtensionRepository;
-    private readonly IAiAssistantRepository _aiAssistantRepository;
     private readonly IAiProviderRepository _aiProviderRepository;
     private readonly IAiModelRepository _aiModelRepository;
     private readonly IAiProviderSettingDefinitionRepository _aiProviderSettingDefinitionRepository;
     private readonly IAiToolGapReasonRepository _aiToolGapReasonRepository;
-    private readonly IAiKnowledgeRepository _aiKnowledgeRepository;
+    private readonly IKnowledgeBaseService _knowledgeBaseService;
+    private readonly IKnowledgeBaseCacheSignal _knowledgeBaseCacheSignal;
     private readonly INebimIntegratorService _nebimIntegratorService;
     private readonly IMemoryCache _cache;
     private readonly ILogger<AiChatContextService> _logger;
@@ -39,24 +40,24 @@ public sealed class AiChatContextService : IAiChatContextService
 
     public AiChatContextService(
         ICompanyExtensionRepository companyExtensionRepository,
-        IAiAssistantRepository aiAssistantRepository,
         IAiProviderRepository aiProviderRepository,
         IAiModelRepository aiModelRepository,
         IAiProviderSettingDefinitionRepository aiProviderSettingDefinitionRepository,
         IAiToolGapReasonRepository aiToolGapReasonRepository,
-        IAiKnowledgeRepository aiKnowledgeRepository,
+        IKnowledgeBaseService knowledgeBaseService,
+        IKnowledgeBaseCacheSignal knowledgeBaseCacheSignal,
         INebimIntegratorService nebimIntegratorService,
         IMemoryCache cache,
         IOptions<AiChatProcessingOptions> options,
         ILogger<AiChatContextService> logger)
     {
         _companyExtensionRepository = companyExtensionRepository;
-        _aiAssistantRepository = aiAssistantRepository;
         _aiProviderRepository = aiProviderRepository;
         _aiModelRepository = aiModelRepository;
         _aiProviderSettingDefinitionRepository = aiProviderSettingDefinitionRepository;
         _aiToolGapReasonRepository = aiToolGapReasonRepository;
-        _aiKnowledgeRepository = aiKnowledgeRepository;
+        _knowledgeBaseService = knowledgeBaseService;
+        _knowledgeBaseCacheSignal = knowledgeBaseCacheSignal;
         _nebimIntegratorService = nebimIntegratorService;
         _cache = cache;
         _logger = logger;
@@ -75,29 +76,6 @@ public sealed class AiChatContextService : IAiChatContextService
                 .ThenByDescending(x => x.UpdatedDate)
                 .Select(x => new AiChatExtensionInfo(x.ExtensionId, x.Extension.Code, x.Extension.Mention, x.Priority))
                 .ToListAsync(cancellationToken));
-    }
-
-    /// <inheritdoc />
-    public async Task<AiChatAssistantInfo?> GetAssistantAsync(Guid companyId, Guid? assistantId, CancellationToken cancellationToken = default)
-    {
-        if (assistantId.HasValue)
-        {
-            var explicitAssistant = await GetOrCreateAsync($"assistant:{assistantId.Value}", async () =>
-                await _aiAssistantRepository
-                    .GetWhere(a => a.Id == assistantId.Value, tracking: false)
-                    .Select(a => new AiChatAssistantInfo(a.Id, a.CompanyId, a.AiProviderId, a.AiModelId))
-                    .FirstOrDefaultAsync(cancellationToken));
-
-            if (explicitAssistant is not null)
-                return explicitAssistant;
-        }
-
-        return await GetOrCreateAsync($"assistant:company:{companyId}", async () =>
-            await _aiAssistantRepository
-                .GetWhere(a => a.CompanyId == companyId && !a.IsBlocked, tracking: false)
-                .OrderBy(a => a.CreatedDate)
-                .Select(a => new AiChatAssistantInfo(a.Id, a.CompanyId, a.AiProviderId, a.AiModelId))
-                .FirstOrDefaultAsync(cancellationToken));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
@@ -218,32 +196,16 @@ public sealed class AiChatContextService : IAiChatContextService
     }
 
     /// <inheritdoc />
-    public Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid assistantId, Guid extensionId, CancellationToken cancellationToken = default)
+    public Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid extensionId, CancellationToken cancellationToken = default)
     {
-        return GetOrCreateAsync($"knowledge:{companyId}:{assistantId}:{extensionId}", async () =>
+        // Anahtar bilgi bankasının sürümünü taşır: kayıt değişince bu sunucu eski önbelleği kullanmaz.
+        return GetOrCreateAsync($"knowledge:{_knowledgeBaseCacheSignal.Version}:{companyId}:{extensionId}", async () =>
         {
-            // Prompt metinleri ve dinamik yönergeler aynı tablodadır; tek sorguda çekilip bellekte ayrılır.
-            var items = await _aiKnowledgeRepository
-                .GetWhere(k => k.CompanyId == companyId && k.AiAssistantId == assistantId && k.ExtensionId == extensionId, tracking: false)
-                .OrderBy(k => k.CreatedDate)
-                .Select(k => new { k.Prop, k.Value, k.UpdatedDate })
-                .ToListAsync(cancellationToken);
-
-            var knowledgeTexts = items
-                .Where(k => !AiChatInstructionBuilder.IsGuidanceProp(k.Prop))
-                .Select(k => k.Value)
-                .ToList();
-
-            var guidanceMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var item in items.Where(k => AiChatInstructionBuilder.IsGuidanceProp(k.Prop)).OrderByDescending(k => k.UpdatedDate))
-            {
-                if (string.IsNullOrWhiteSpace(item.Prop) || string.IsNullOrWhiteSpace(item.Value))
-                    continue;
-
-                guidanceMap.TryAdd(item.Prop, item.Value.Trim());
-            }
-
-            return new AiChatKnowledgeInfo(knowledgeTexts, guidanceMap);
+            var entries = await _knowledgeBaseService.GetPromptEntriesAsync(companyId, KnowledgeBaseApps.AiChat, extensionId, cancellationToken);
+            return new AiChatKnowledgeInfo(
+                entries.Where(e => e.Usage == KnowledgeBaseUsages.Policy).ToList(),
+                entries.Where(e => e.Usage == KnowledgeBaseUsages.Instruction).ToList(),
+                entries.Where(e => e.Usage == KnowledgeBaseUsages.Knowledge).ToList());
         });
     }
 

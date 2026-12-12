@@ -25,6 +25,17 @@ public static class StorefrontCodes
     {
         public const byte Visitor = 1;
         public const byte Assistant = 2;
+        /// <summary>Panelden yazan müşteri temsilcisi.</summary>
+        public const byte Operator = 3;
+    }
+
+    /// <summary>Panelin canlı bildirimindeki olay türü (StorefrontChatHub → "StorefrontChatActivity").</summary>
+    public static class ActivityKinds
+    {
+        /// <summary>Sohbete yeni mesaj yazıldı (ziyaretçi, AI ya da temsilci).</summary>
+        public const string Message = "message";
+        /// <summary>Sohbetin durumu değişti (AI durduruldu / açıldı, okundu).</summary>
+        public const string State = "state";
     }
 
     /// <summary>dbo.StorefrontCarts.StatusCode</summary>

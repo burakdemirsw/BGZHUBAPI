@@ -22,7 +22,8 @@ namespace OrderSms.Persistance.Concretes.Services.Dispatch;
 /// Tek şirketin gönderim turu (kendi DI kapsamında çalışır): e-ticaret sitesinden durumu değişen siparişleri okur,
 /// siparişin durumu için şirketin o sitede açtığı metni (dbo.OrderSmsTemplates) doldurur ve SMS terminaliyle gönderir.
 /// Aynı sipariş + durum için kayıt bir kez açılır ve SMS'ten önce yazılır; böylece sonuç yazılamasa bile ikinci bir SMS
-/// gitmez. Ardından başarısız kayıtları yeniden dener, takip numarası bekleyenlere bakar.
+/// gitmez. Ardından başarısız kayıtları yeniden dener, takip numarası bekleyenlere bakar. Ticimax bildirimleri (webhook)
+/// de burada işlenir: bildirimdeki durum için aynı akışla SMS açılır.
 /// </summary>
 public sealed class OrderSmsCompanyDispatcher(
     IEnumerable<IOrderSmsOrderSource> sources,
@@ -31,6 +32,7 @@ public sealed class OrderSmsCompanyDispatcher(
     IOrderSmsRepository<OrderSmsCargoMapping> cargoMappingRepository,
     IOrderSmsRepository<OrderSmsSyncState> stateRepository,
     IOrderSmsRepository<OrderSmsMessage> messageRepository,
+    IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
     IOrderSmsReferenceRepository referenceRepository,
     ISmsSenderService smsSender,
     ILogger<OrderSmsCompanyDispatcher> logger)
@@ -41,14 +43,19 @@ public sealed class OrderSmsCompanyDispatcher(
     /// <summary>Bir turda siteden yeniden okunacak en fazla "takip numarası bekleniyor" kaydı.</summary>
     private const int MaxTrackingChecksPerRun = 20;
 
+    /// <summary>Bir turda arka plan işinin işleyeceği en fazla bekleyen / başarısız bildirim.</summary>
+    private const int MaxWebhookEventsPerRun = 100;
+
     /// <summary>Kargo eşlemesinin "son görülme" zamanı her siparişte değil, en çok bu aralıkla yazılır.</summary>
     private static readonly TimeSpan CargoSeenRefreshInterval = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// Durumu değişen siparişleri tarar. Site okunamazsa tarama penceresi ilerlemez (sonraki turda aynı aralık okunur);
+    /// Önce kuyruğun kaçırdığı ve yeniden denenecek bildirimleri işler, sonra durumu değişen siparişleri tarar. Bildirim
+    /// çalışan sitede tarama yedektir ve WebhookFallbackScanMinutes aralığıyla yapılır (<paramref name="force"/>: elle
+    /// tarama bu aralığı beklemez). Site okunamazsa tarama penceresi ilerlemez (sonraki turda aynı aralık okunur);
     /// yeniden denemeler yine yapılır.
     /// </summary>
-    public async Task<OrderSmsRunResult> RunAsync(OrderSmsDispatchTarget target, OrderSmsDispatchOptions options, CancellationToken cancellationToken)
+    public async Task<OrderSmsRunResult> RunAsync(OrderSmsDispatchTarget target, OrderSmsDispatchOptions options, bool force, CancellationToken cancellationToken)
     {
         var counter = new RunCounter();
         var source = FindSource(target.SourceProviderCode);
@@ -56,7 +63,17 @@ public sealed class OrderSmsCompanyDispatcher(
             return counter.ToResult(target.CompanyId, OrderSmsErrors.SourceNotSupported(target.SourceProviderCode).Message);
 
         var context = await LoadContextAsync(target, options, cancellationToken);
+
+        // Bildirimler taramadan önce: bildirimdeki durumun SMS'i siparişin şimdiki durumunun SMS'inden önce gitsin.
+        await ProcessPendingWebhookEventsAsync(context, source, counter, cancellationToken);
+
         var state = await GetOrAddStateAsync(target, cancellationToken);
+        if (!force && await IsScanDeferredAsync(context, state, cancellationToken))
+        {
+            await RetryPendingAsync(context, source, counter, cancellationToken);
+            return counter.ToResult(target.CompanyId, null);
+        }
+
         var end = context.Now;
         var start = ResolveWindowStart(state, target, options, end);
 
@@ -112,6 +129,28 @@ public sealed class OrderSmsCompanyDispatcher(
     }
 
     /// <summary>
+    /// Tek bildirimi işler (kuyruk). Sonuç bildirim kaydına yazılır; site okunamazsa kayıt başarısız olur ve arka plan
+    /// işi yeniden dener.
+    /// </summary>
+    public async Task ProcessWebhookEventAsync(
+        OrderSmsDispatchTarget target,
+        OrderSmsDispatchOptions options,
+        OrderSmsWebhookEvent webhookEvent,
+        CancellationToken cancellationToken)
+    {
+        var source = FindSource(target.SourceProviderCode);
+        if (source is null)
+        {
+            CompleteWebhookEvent(webhookEvent, WebhookResult.Skipped(OrderSmsErrors.SourceNotSupported(target.SourceProviderCode).Message));
+            await webhookEventRepository.SaveChangesAsync();
+            return;
+        }
+
+        var context = await LoadContextAsync(target, options, cancellationToken);
+        await HandleWebhookEventAsync(context, source, webhookEvent, new RunCounter(), cancellationToken);
+    }
+
+    /// <summary>
     /// Kaydın metnini kayıttaki numaraya gönderir ve sonucu yazar. Deneme SMS'ten önce kaydedilir (deneme sayısı, an);
     /// SMS terminalinin hatası exception değil başarısız sonuç olarak yazılır.
     /// </summary>
@@ -151,7 +190,7 @@ public sealed class OrderSmsCompanyDispatcher(
     {
         try
         {
-            await ProcessAsync(context, order, applyAgeLimit, counter, cancellationToken);
+            counter.Add((await ProcessAsync(context, order, applyAgeLimit, cancellationToken)).Kind);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -162,25 +201,22 @@ public sealed class OrderSmsCompanyDispatcher(
         }
     }
 
-    private async Task ProcessAsync(RunContext context, OrderSmsSourceOrder order, bool applyAgeLimit, RunCounter counter, CancellationToken cancellationToken)
+    /// <summary>
+    /// Siparişin durumu için SMS kaydını açar ve gönderir. Kayıt açılmadıysa nedeni, açıldıysa kaydın kimliği döner.
+    /// </summary>
+    private async Task<OrderOutcome> ProcessAsync(RunContext context, OrderSmsSourceOrder order, bool applyAgeLimit, CancellationToken cancellationToken)
     {
         await TouchCargoMappingAsync(context, order);
 
         var statusCode = order.ProviderStatusCode?.Trim() ?? string.Empty;
         if (!context.Statuses.TryGetValue(statusCode, out var status)
             || !context.Templates.TryGetValue(statusCode, out var template))
-        {
-            counter.SkippedCount++;
-            return;
-        }
+            return new OrderOutcome(OrderOutcomeKind.NoTemplate);
 
         statusCode = status.StatusCode;
         if (applyAgeLimit && status.MaxOrderAgeHours is { } maxAge && order.OrderDate is { } orderDate
             && orderDate < context.Now.AddHours(-maxAge))
-        {
-            counter.SkippedCount++;
-            return;
-        }
+            return new OrderOutcome(OrderOutcomeKind.TooOld);
 
         var sourceId = context.Target.SourceCompanyExtensionId;
         var orderNumber = Truncate(order.OrderNumber, 100)!;
@@ -188,10 +224,7 @@ public sealed class OrderSmsCompanyDispatcher(
             .GetWhere(m => m.SourceCompanyExtensionId == sourceId && m.OrderNumber == orderNumber && m.ProviderStatusCode == statusCode, tracking: false)
             .AnyAsync(cancellationToken);
         if (exists)
-        {
-            counter.SkippedCount++;
-            return;
-        }
+            return new OrderOutcome(OrderOutcomeKind.Duplicate);
 
         var now = DateTime.UtcNow;
         var message = new OrderSmsMessage
@@ -214,9 +247,9 @@ public sealed class OrderSmsCompanyDispatcher(
         {
             message.StatusCode = Statuses.WaitingTracking;
             message.LastTryDate = now;
-            if (await TryInsertAsync(message, cancellationToken)) counter.WaitingCount++;
-            else counter.SkippedCount++;
-            return;
+            return await TryInsertAsync(message, cancellationToken)
+                ? new OrderOutcome(OrderOutcomeKind.Waiting, message.Id)
+                : new OrderOutcome(OrderOutcomeKind.Duplicate);
         }
 
         message.Message = Render(context, template, order, message.ProviderStatusName);
@@ -224,21 +257,17 @@ public sealed class OrderSmsCompanyDispatcher(
         if (message.PhoneNumber is null)
         {
             MarkPhoneMissing(message);
-            if (await TryInsertAsync(message, cancellationToken)) counter.FailedCount++;
-            else counter.SkippedCount++;
-            return;
+            return await TryInsertAsync(message, cancellationToken)
+                ? new OrderOutcome(OrderOutcomeKind.Failed, message.Id)
+                : new OrderOutcome(OrderOutcomeKind.Duplicate);
         }
 
         message.StatusCode = Statuses.Sending;
         if (!await TryInsertAsync(message, cancellationToken))
-        {
-            counter.SkippedCount++;
-            return;
-        }
+            return new OrderOutcome(OrderOutcomeKind.Duplicate);
 
         await SendAsync(message, context.Target.SmsProviderCode, cancellationToken);
-        if (message.StatusCode == Statuses.Sent) counter.SentCount++;
-        else counter.FailedCount++;
+        return new OrderOutcome(message.StatusCode == Statuses.Sent ? OrderOutcomeKind.Sent : OrderOutcomeKind.Failed, message.Id);
     }
 
     /// <summary>
@@ -279,6 +308,150 @@ public sealed class OrderSmsCompanyDispatcher(
 
     #endregion
 
+    #region Bildirim (webhook)
+
+    /// <summary>
+    /// Kuyruğun işleyemediği (uygulama yeniden başladı, kuyruk doldu) bekleyen bildirimleri ve siteden okunamadığı için
+    /// başarısız olan bildirimleri işler. Hata turu durdurmaz.
+    /// </summary>
+    private async Task ProcessPendingWebhookEventsAsync(RunContext context, IOrderSmsOrderSource source, RunCounter counter, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var options = context.Options;
+            var companyId = context.Target.CompanyId;
+            var pendingBefore = context.Now.AddMinutes(-OrderSmsCodes.Webhook.PendingGraceMinutes);
+            var retryBefore = context.Now.AddMinutes(-Math.Max(options.RetryDelayMinutes, 1));
+            var maxTry = Math.Max(options.MaxTryCount, 1);
+
+            var events = await webhookEventRepository
+                .GetWhere(e => e.CompanyId == companyId
+                               && ((e.StatusCode == OrderSmsCodes.WebhookEventStatuses.Pending && e.CreatedDate <= pendingBefore)
+                                   || (e.StatusCode == OrderSmsCodes.WebhookEventStatuses.Failed && e.TryCount < maxTry && e.LastTryDate <= retryBefore)))
+                .OrderBy(e => e.CreatedDate)
+                .Take(MaxWebhookEventsPerRun)
+                .ToListAsync(cancellationToken);
+
+            foreach (var webhookEvent in events)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await HandleWebhookEventAsync(context, source, webhookEvent, counter, cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "E-Ticaret SMS: bekleyen bildirimler işlenemedi. CompanyId={CompanyId}", context.Target.CompanyId);
+        }
+    }
+
+    /// <summary>Bildirimi değerlendirir ve sonucunu kayda yazar; değerlendirme hatası bildirimi başarısız yapar.</summary>
+    private async Task HandleWebhookEventAsync(
+        RunContext context,
+        IOrderSmsOrderSource source,
+        OrderSmsWebhookEvent webhookEvent,
+        RunCounter counter,
+        CancellationToken cancellationToken)
+    {
+        webhookEvent.TryCount++;
+        webhookEvent.LastTryDate = DateTime.UtcNow;
+
+        WebhookResult result;
+        try
+        {
+            result = await EvaluateWebhookEventAsync(context, source, webhookEvent, counter, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "E-Ticaret SMS: bildirim işlenemedi. EventId={EventId}, OrderNumber={OrderNumber}",
+                webhookEvent.Id, webhookEvent.OrderNumber);
+            result = WebhookResult.Failed($"Bildirim işlenemedi: {ex.Message}");
+        }
+
+        CompleteWebhookEvent(webhookEvent, result);
+        await webhookEventRepository.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Bildirimdeki durumun açık metni yoksa site hiç okunmaz. Sipariş siteden okunur (alıcı telefonu, kargo ve takip
+    /// numarası bildirimde yok); SMS bildirimdeki durumla açılır, böylece art arda değişen durumların her biri kendi SMS'ini
+    /// alır. Bildirim ya da sipariş hâlâ bu durumdaysa durum değişikliği geriye bakma süresinden eskiyse SMS gitmez.
+    /// </summary>
+    private async Task<WebhookResult> EvaluateWebhookEventAsync(
+        RunContext context,
+        IOrderSmsOrderSource source,
+        OrderSmsWebhookEvent webhookEvent,
+        RunCounter counter,
+        CancellationToken cancellationToken)
+    {
+        var target = context.Target;
+        if (webhookEvent.SourceCompanyExtensionId != target.SourceCompanyExtensionId)
+            return WebhookResult.Skipped("Bildirim geldikten sonra ayarlarda başka e-ticaret sitesi seçildi; SMS gönderilmedi.");
+
+        if (target.ActivatedDate is { } activated && webhookEvent.CreatedDate < activated)
+            return WebhookResult.Skipped("Bildirim uygulama açılmadan önce geldi; SMS gönderilmedi.");
+
+        var lookbackHours = Math.Max(target.LookbackHours, 1);
+        var lookbackStart = context.Now.AddHours(-lookbackHours);
+        if (webhookEvent.CreatedDate < lookbackStart)
+            return WebhookResult.Skipped($"Bildirim {lookbackHours} saatlik geriye bakma süresinden eski; SMS gönderilmedi.");
+
+        var statusCode = webhookEvent.ProviderStatusCode.Trim();
+        if (!context.Statuses.TryGetValue(statusCode, out var status))
+            return WebhookResult.Skipped($"Bilinmeyen sipariş durumu ({statusCode}); SMS gönderilmedi.");
+        if (!context.Templates.ContainsKey(status.StatusCode))
+            return WebhookResult.Skipped($"{status.StatusName} durumu için SMS kapalı.");
+
+        var order = await source.GetOrderAsync(target.CompanyId, webhookEvent.OrderNumber, cancellationToken);
+        if (order is null)
+            return WebhookResult.Skipped("Sipariş e-ticaret sitesinde bulunamadı; SMS gönderilmedi.");
+
+        if (string.Equals(order.ProviderStatusCode, status.StatusCode, StringComparison.OrdinalIgnoreCase)
+            && order.StatusChangedDate is { } changed && changed < lookbackStart)
+            return WebhookResult.Skipped($"Durum değişikliği {lookbackHours} saatlik geriye bakma süresinden eski; SMS gönderilmedi.");
+
+        var outcome = await ProcessAsync(context, order with { ProviderStatusCode = status.StatusCode }, applyAgeLimit: true, cancellationToken);
+        counter.Add(outcome.Kind);
+
+        return outcome.Kind switch
+        {
+            OrderOutcomeKind.Sent => WebhookResult.Processed("SMS gönderildi.", outcome.MessageId),
+            OrderOutcomeKind.Failed => WebhookResult.Processed("SMS gönderilemedi; nedeni Gönderim Kayıtları'nda.", outcome.MessageId),
+            OrderOutcomeKind.Waiting => WebhookResult.Processed("Takip numarası bekleniyor; numara gelince SMS gider.", outcome.MessageId),
+            OrderOutcomeKind.TooOld => WebhookResult.Skipped($"Sipariş, {status.StatusName} SMS'i için belirlenen süreden eski; SMS gönderilmedi."),
+            OrderOutcomeKind.Duplicate => WebhookResult.Skipped("Bu sipariş durumu için SMS daha önce açıldı."),
+            _ => WebhookResult.Skipped($"{status.StatusName} durumu için SMS kapalı."),
+        };
+    }
+
+    private static void CompleteWebhookEvent(OrderSmsWebhookEvent webhookEvent, WebhookResult result)
+    {
+        var now = DateTime.UtcNow;
+        webhookEvent.StatusCode = result.StatusCode;
+        webhookEvent.ResultMessage = Truncate(result.Message, 500);
+        webhookEvent.OrderSmsMessageId = result.MessageId ?? webhookEvent.OrderSmsMessageId;
+        webhookEvent.ProcessedDate = result.StatusCode == OrderSmsCodes.WebhookEventStatuses.Failed ? null : now;
+        webhookEvent.UpdatedDate = now;
+    }
+
+    /// <summary>
+    /// Bildirim çalışan sitede (son Webhook.ActiveWindowHours saatte bildirim geldi) tarama yedektir: son taramadan bu yana
+    /// WebhookFallbackScanMinutes geçmediyse bu turda tarama yapılmaz.
+    /// </summary>
+    private async Task<bool> IsScanDeferredAsync(RunContext context, OrderSmsSyncState state, CancellationToken cancellationToken)
+    {
+        var scanDue = context.Now.AddMinutes(-Math.Max(context.Options.WebhookFallbackScanMinutes, 1));
+        if (state.LastRunDate is not { } lastRun || lastRun <= scanDue)
+            return false;
+
+        var sourceId = context.Target.SourceCompanyExtensionId;
+        var activeSince = context.Now.AddHours(-OrderSmsCodes.Webhook.ActiveWindowHours);
+        return await webhookEventRepository
+            .GetWhere(e => e.SourceCompanyExtensionId == sourceId && e.CreatedDate >= activeSince, tracking: false)
+            .AnyAsync(cancellationToken);
+    }
+
+    #endregion
+
     #region Yeniden deneme ve takip numarası bekleyenler
 
     private async Task RetryPendingAsync(RunContext context, IOrderSmsOrderSource source, RunCounter counter, CancellationToken cancellationToken)
@@ -296,14 +469,15 @@ public sealed class OrderSmsCompanyDispatcher(
 
     /// <summary>
     /// Başarısız kayıtları kayıttaki metin ve numarayla yeniden gönderir. Numarası olmayan, takip süresi dolan ya da
-    /// deneme hakkı biten kayıt; metni kapatılmış durum ve pencereden (MaxWindowHours) eski kayıt yeniden denenmez.
+    /// deneme hakkı biten kayıt; metni kapatılmış durum ve geriye bakma süresinden (LookbackHours) eski kayıt yeniden
+    /// denenmez.
     /// </summary>
     private async Task RetryFailedAsync(RunContext context, RunCounter counter, CancellationToken cancellationToken)
     {
         var options = context.Options;
         var sourceId = context.Target.SourceCompanyExtensionId;
         var retryBefore = context.Now.AddMinutes(-Math.Max(options.RetryDelayMinutes, 1));
-        var oldest = context.Now.AddHours(-Math.Max(options.MaxWindowHours, 1));
+        var oldest = context.Now.AddHours(-Math.Max(context.Target.LookbackHours, 1));
         var maxTry = Math.Max(options.MaxTryCount, 1);
 
         var failed = await messageRepository
@@ -558,8 +732,8 @@ public sealed class OrderSmsCompanyDispatcher(
     }
 
     /// <summary>
-    /// Pencere başı: son başarılı taramanın sonu (yoksa modülün açıldığı an), örtüşme payı kadar geri. Modülün açıldığı
-    /// andan ve MaxWindowHours'tan daha geriye gidilmez; böylece açılmadan önceki ya da uzun kesintideki durum
+    /// Pencere başı: son başarılı taramanın sonu (yoksa uygulamanın açıldığı an), örtüşme payı kadar geri. Uygulamanın açıldığı
+    /// andan ve şirketin geriye bakma süresinden (LookbackHours) daha geriye gidilmez; böylece açılmadan önceki ya da uzun kesintideki durum
     /// değişikliklerine toplu SMS gitmez.
     /// </summary>
     private static DateTime ResolveWindowStart(OrderSmsSyncState state, OrderSmsDispatchTarget target, OrderSmsDispatchOptions options, DateTime end)
@@ -567,7 +741,7 @@ public sealed class OrderSmsCompanyDispatcher(
         var start = state.LastSyncedDate ?? target.ActivatedDate ?? end;
         start = start.AddMinutes(-Math.Max(options.OverlapMinutes, 0));
 
-        var earliest = end.AddHours(-Math.Max(options.MaxWindowHours, 1));
+        var earliest = end.AddHours(-Math.Max(target.LookbackHours, 1));
         if (start < earliest)
             start = earliest;
 
@@ -644,8 +818,40 @@ public sealed class OrderSmsCompanyDispatcher(
         public int WaitingCount { get; set; }
         public int RetriedCount { get; set; }
 
+        public void Add(OrderOutcomeKind kind)
+        {
+            switch (kind)
+            {
+                case OrderOutcomeKind.Sent: SentCount++; break;
+                case OrderOutcomeKind.Failed: FailedCount++; break;
+                case OrderOutcomeKind.Waiting: WaitingCount++; break;
+                default: SkippedCount++; break;
+            }
+        }
+
         public OrderSmsRunResult ToResult(Guid companyId, string? errorMessage)
             => new(companyId, OrderCount, SentCount, FailedCount, SkippedCount, WaitingCount, RetriedCount, errorMessage);
+    }
+
+    /// <summary>Siparişin değerlendirme sonucu: SMS kaydı açıldı (gönderildi / başarısız / takip bekliyor) ya da neden açılmadı.</summary>
+    private enum OrderOutcomeKind
+    {
+        Sent,
+        Failed,
+        Waiting,
+        NoTemplate,
+        TooOld,
+        Duplicate,
+    }
+
+    private sealed record OrderOutcome(OrderOutcomeKind Kind, Guid? MessageId = null);
+
+    /// <summary>Bildirimin kayda yazılacak sonucu (<see cref="OrderSmsCodes.WebhookEventStatuses"/>).</summary>
+    private sealed record WebhookResult(byte StatusCode, string Message, Guid? MessageId)
+    {
+        public static WebhookResult Processed(string message, Guid? messageId) => new(OrderSmsCodes.WebhookEventStatuses.Processed, message, messageId);
+        public static WebhookResult Skipped(string message) => new(OrderSmsCodes.WebhookEventStatuses.Skipped, message, null);
+        public static WebhookResult Failed(string message) => new(OrderSmsCodes.WebhookEventStatuses.Failed, message, null);
     }
 
     #endregion

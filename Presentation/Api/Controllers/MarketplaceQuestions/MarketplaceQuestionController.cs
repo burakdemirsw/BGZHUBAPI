@@ -24,7 +24,6 @@ public class MarketplaceQuestionController : ControllerBase
     private readonly IMarketplaceQuestionAnswerService _answerService;
     private readonly IMarketplaceQuestionAiSettingService _aiSettingService;
     private readonly IMarketplaceQuestionKnowledgeSourceService _knowledgeService;
-    private readonly IMarketplaceQuestionKnowledgeTypeService _knowledgeTypeService;
     private readonly IMarketplaceQuestionAiModelMappingService _modelMappingService;
     private readonly IMarketplaceQuestionCannedAnswerService _cannedAnswerService;
     private readonly IMarketplaceQuestionReportService _reportService;
@@ -35,7 +34,6 @@ public class MarketplaceQuestionController : ControllerBase
         IMarketplaceQuestionAnswerService answerService,
         IMarketplaceQuestionAiSettingService aiSettingService,
         IMarketplaceQuestionKnowledgeSourceService knowledgeService,
-        IMarketplaceQuestionKnowledgeTypeService knowledgeTypeService,
         IMarketplaceQuestionAiModelMappingService modelMappingService,
         IMarketplaceQuestionCannedAnswerService cannedAnswerService,
         IMarketplaceQuestionReportService reportService)
@@ -47,7 +45,6 @@ public class MarketplaceQuestionController : ControllerBase
         _answerService = answerService;
         _aiSettingService = aiSettingService;
         _knowledgeService = knowledgeService;
-        _knowledgeTypeService = knowledgeTypeService;
         _modelMappingService = modelMappingService;
     }
 
@@ -306,45 +303,6 @@ public class MarketplaceQuestionController : ControllerBase
     public async Task<ActionResult<ApiResponse<bool>>> DeleteCannedAnswerAsync([FromBody] MarketplaceQuestionCannedAnswerIdRequest request, CancellationToken cancellationToken)
     {
         await _cannedAnswerService.DeleteAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<bool>.Success(true));
-    }
-
-    // ══════════════════════════════════════
-    //  BİLGİ KAYNAĞI TİPLERİ (ortak liste; değişiklik yalnız Sistem Yöneticisi, servis zorlar)
-    // ══════════════════════════════════════
-
-    /// <summary>Tüm bilgi kaynağı tipleri (pasifler dahil); kayıt sayısı yalnız Sistem Yöneticisi'ne dolu.</summary>
-    [HttpGet("knowledge-types")]
-    public async Task<ActionResult<ApiResponse<List<MarketplaceQuestionKnowledgeTypeResponse>>>> GetKnowledgeTypesAsync(CancellationToken cancellationToken)
-    {
-        var data = await _knowledgeTypeService.GetAllAsync(CurrentUserId, cancellationToken);
-        return Ok(ApiResponse<List<MarketplaceQuestionKnowledgeTypeResponse>>.Success(data, data.Count));
-    }
-
-    /// <summary>Bilgi kaynağı tipi ekler (yalnız Sistem Yöneticisi).</summary>
-    [SystemAdminRequired]
-    [HttpPost("knowledge-types/create")]
-    public async Task<ActionResult<ApiResponse<MarketplaceQuestionKnowledgeTypeResponse>>> CreateKnowledgeTypeAsync([FromBody] CreateMarketplaceQuestionKnowledgeTypeRequest request, CancellationToken cancellationToken)
-    {
-        var data = await _knowledgeTypeService.CreateAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<MarketplaceQuestionKnowledgeTypeResponse>.Success(data));
-    }
-
-    /// <summary>Bilgi kaynağı tipini günceller (yalnız Sistem Yöneticisi).</summary>
-    [SystemAdminRequired]
-    [HttpPost("knowledge-types/update")]
-    public async Task<ActionResult<ApiResponse<MarketplaceQuestionKnowledgeTypeResponse>>> UpdateKnowledgeTypeAsync([FromBody] UpdateMarketplaceQuestionKnowledgeTypeRequest request, CancellationToken cancellationToken)
-    {
-        var data = await _knowledgeTypeService.UpdateAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<MarketplaceQuestionKnowledgeTypeResponse>.Success(data));
-    }
-
-    /// <summary>Bilgi kaynağı tipini siler; sistem tipi ve kaydı olan tip silinmez (yalnız Sistem Yöneticisi).</summary>
-    [SystemAdminRequired]
-    [HttpPost("knowledge-types/delete")]
-    public async Task<ActionResult<ApiResponse<bool>>> DeleteKnowledgeTypeAsync([FromBody] MarketplaceQuestionKnowledgeTypeIdRequest request, CancellationToken cancellationToken)
-    {
-        await _knowledgeTypeService.DeleteAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<bool>.Success(true));
     }
 

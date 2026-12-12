@@ -134,6 +134,7 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
                               SmsId = sms.Id,
                               SmsCode = smsDef.Code,
                               s.ActivatedDate,
+                              s.LookbackHours,
                           })
             .ToListAsync(cancellationToken);
 
@@ -144,7 +145,8 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
                 OrderSmsProviderCode.Normalize(r.SourceCode),
                 r.SmsId,
                 OrderSmsProviderCode.Normalize(r.SmsCode),
-                r.ActivatedDate))
+                r.ActivatedDate,
+                r.LookbackHours))
             .ToList();
     }
 }

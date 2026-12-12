@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Chat;
+using Storefront.Application.DTOs.Conversation;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Constants;
@@ -25,6 +26,7 @@ public class StorefrontChatService(
     IStorefrontAssistantService assistantService,
     IStorefrontCartService cartService,
     IStorefrontCheckoutService checkoutService,
+    IStorefrontChatNotifier notifier,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
 {
@@ -113,10 +115,16 @@ public class StorefrontChatService(
 
         session.MessageCount++;
         Touch(session, now);
+        StorefrontConversationRules.ApplyMessage(session, message);
 
         // Oturum ve mesaj aynı bağlamdadır; tek SaveChanges ikisini birlikte yazar. Ziyaretçi mesajı AI'dan önce
         // kaydedilir: AI hata verse de mesaj kaybolmaz ve asistan geçmişi bu mesajla birlikte okur.
         await messageRepository.SaveChangesAsync();
+        await NotifyMessageAsync(session, message);
+
+        // Temsilci sohbeti devraldıysa AI cevap vermez; temsilcinin cevabını widget yoklayarak alır.
+        if (session.IsAiPaused)
+            return new SendStorefrontChatMessageResponse([ToResponse(message)]);
 
         var reply = await assistantService.ReplyAsync(widget, session, cancellationToken);
         var answer = await AddAssistantMessageAsync(session, reply.Text, reply.Cards);
@@ -196,18 +204,41 @@ public class StorefrontChatService(
         };
         await messageRepository.AddAsync(message);
         session.UpdatedDate = now;
+        StorefrontConversationRules.ApplyMessage(session, message);
         await messageRepository.SaveChangesAsync();
+        await NotifyMessageAsync(session, message);
         return message;
     }
+
+    /// <summary>Şirketin açık panel ekranlarına yeni mesajı iletir (Sohbetler ekranı canlı güncellenir).</summary>
+    private Task NotifyMessageAsync(StorefrontChatSession session, StorefrontChatMessage message)
+        => notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(
+            session.Id,
+            StorefrontCodes.ActivityKinds.Message,
+            StorefrontConversationRules.ToMessageResponse(message, NoUserNames)));
+
+    /// <summary>Widget'tan yazılan mesajlarda temsilci adı yoktur.</summary>
+    private static readonly IReadOnlyDictionary<Guid, string> NoUserNames = new Dictionary<Guid, string>();
 
     /// <inheritdoc />
     public async Task<SendStorefrontChatMessageResponse> GetHistoryAsync(StorefrontChatHistoryRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
-        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken)
+        var now = DateTime.UtcNow;
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
             ?? throw StorefrontErrors.SessionNotFound;
 
-        return new SendStorefrontChatMessageResponse(await GetRecentMessagesAsync(session.Id, cancellationToken));
+        // Widget sohbet açıkken yoklar; panelde "çevrimiçi" bu tarihle gösterilir. Oturumun süresi uzatılmaz.
+        if (StorefrontConversationRules.ShouldWriteLastSeen(session.LastSeenDate, now))
+        {
+            session.LastSeenDate = now;
+            await sessionRepository.SaveChangesAsync();
+        }
+
+        var messages = request.After is { } after
+            ? await GetMessagesAfterAsync(session.Id, after, cancellationToken)
+            : await GetRecentMessagesAsync(session.Id, cancellationToken);
+        return new SendStorefrontChatMessageResponse(messages);
     }
 
     /// <summary>
@@ -256,29 +287,33 @@ public class StorefrontChatService(
         return messages.OrderBy(m => m.CreatedDate).Select(ToResponse).ToList();
     }
 
+    /// <summary>Verilen tarihten sonra yazılan mesajlar (eskiden yeniye; en fazla HistoryLimit).</summary>
+    private async Task<List<StorefrontChatMessageResponse>> GetMessagesAfterAsync(Guid sessionId, DateTime after, CancellationToken cancellationToken)
+    {
+        var messages = await messageRepository
+            .GetWhere(m => m.SessionId == sessionId && m.CreatedDate > after, tracking: false)
+            .OrderBy(m => m.CreatedDate)
+            .Take(_options.HistoryLimit)
+            .ToListAsync(cancellationToken);
+
+        return messages.Select(ToResponse).ToList();
+    }
+
     /// <summary>Oturumun son etkinliğini yazar ve süresini ileri alır (kayan süre).</summary>
     private void Touch(StorefrontChatSession session, DateTime now)
     {
         session.LastActivityDate = now;
+        session.LastSeenDate = now;
         session.ExpireDate = now.AddDays(_options.SessionLifetimeDays);
         session.UpdatedDate = now;
     }
 
     private static StorefrontChatMessageResponse ToResponse(StorefrontChatMessage m) => new(
         m.Id,
-        m.RoleCode == StorefrontCodes.MessageRoles.Assistant ? "assistant" : "visitor",
+        StorefrontConversationRules.RoleName(m.RoleCode),
         m.Content,
-        ParseCards(m.CardsJson),
+        StorefrontConversationRules.ParseCards(m.CardsJson),
         m.CreatedDate);
-
-    private static JsonElement? ParseCards(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-
-        using var document = JsonDocument.Parse(json);
-        return document.RootElement.Clone();
-    }
 
     private static string? Truncate(string? value, int maxLength)
         => string.IsNullOrEmpty(value) ? null : value.Length <= maxLength ? value : value[..maxLength];

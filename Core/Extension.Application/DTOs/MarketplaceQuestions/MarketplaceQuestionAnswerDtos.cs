@@ -128,7 +128,7 @@ public sealed record MarketplaceQuestionAiSettingsResponse(
 /// <param name="ProviderPhotoUrl">Pazaryeri logosu.</param>
 /// <param name="IsCompanyEnabled">Pazaryeri şirkette aktif mi.</param>
 /// <param name="CanSendAnswer">Bu pazaryerine panelden cevap gönderilebiliyor mu; değilse otomatik cevaplama açılamaz.</param>
-/// <param name="HasAiModel">Pazaryerine AI modeli eşleştirilmiş mi; değilse AI ile cevaplama ve otomatik cevaplama çalışmaz.</param>
+/// <param name="HasAiModel">Kullanılabilir AI modeli var mı (pazaryerine eşleştirilen ya da uygulamanın modeli); değilse AI ile cevaplama ve otomatik cevaplama çalışmaz.</param>
 /// <param name="IsAutoAnswerEnabled">Otomatik cevaplama açık mı.</param>
 /// <param name="AutoAnswerCategories">Otomatik gönderilebilecek konular.</param>
 /// <param name="IsTestMode">Test modu: otomatik cevaplama cevapları üretir ama pazaryerine göndermez, taslak olarak bekletir.</param>

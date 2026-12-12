@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Application.DTOs.Apps;
 using Application.DTOs.RegisterInvitation;
+using Application.Helpers;
 using Application.DTOs.User;
 using Application.Repositories;
 using Application.Services;
@@ -29,6 +30,7 @@ namespace Persistance.Concretes.Services
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly ITokenService _tokenService;
         private readonly IAppService _appService;
+        private readonly IPushNotificationService _pushNotificationService;
         private readonly IConfiguration _configuration;
         private readonly IPasswordHasher<User> _passwordHasher;
 
@@ -41,6 +43,7 @@ namespace Persistance.Concretes.Services
             ISubscriptionRepository subscriptionRepository,
             ITokenService tokenService,
             IAppService appService,
+            IPushNotificationService pushNotificationService,
             IConfiguration configuration)
         {
             _userRepository = userRepository;
@@ -51,6 +54,7 @@ namespace Persistance.Concretes.Services
             _subscriptionRepository = subscriptionRepository;
             _tokenService = tokenService;
             _appService = appService;
+            _pushNotificationService = pushNotificationService;
             _configuration = configuration;
             _passwordHasher = new PasswordHasher<User>();
         }
@@ -149,6 +153,8 @@ namespace Persistance.Concretes.Services
             if (requester.CompanyId is not { } companyId || companyId == Guid.Empty)
                 throw AppErrors.CompanyNotFound;
 
+            EnsureNewPasswordValid(request.Password);
+
             var user = new User
             {
                 Name = request.Name.Trim(),
@@ -161,6 +167,62 @@ namespace Persistance.Concretes.Services
 
             var (_, createdUser) = await RegisterWithCompanyAsync(user, request.Password, companyId);
             return createdUser;
+        }
+
+        /// <inheritdoc />
+        public async Task<User> CreateUserForCompanyAsync(AdminCreateUserRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            // Boş şirket RegisterWithCompanyAsync'te yeni şirket açtırırdı
+            if (request.CompanyId == Guid.Empty)
+                throw AppErrors.CompanyNotFound;
+
+            EnsureNewPasswordValid(request.Password);
+
+            var user = new User
+            {
+                Name = request.Name.Trim(),
+                LastName = request.LastName.Trim(),
+                Email = request.Email.Trim(),
+                Gender = request.Gender,
+                PhotoUrl = request.PhotoUrl,
+                PhoneNumber = request.PhoneNumber
+            };
+
+            var (_, createdUser) = await RegisterWithCompanyAsync(user, request.Password, request.CompanyId);
+            return createdUser;
+        }
+
+        /// <inheritdoc />
+        public async Task ResetUserPasswordAsync(Guid userId, string newPassword, Guid requestedByUserId)
+        {
+            if (userId == requestedByUserId)
+                throw AppErrors.UserCannotResetOwnPassword;
+
+            EnsureNewPasswordValid(newPassword);
+
+            var user = await _userRepository.GetSingleAsync(u => u.Id == userId, tracking: true)
+                ?? throw AppErrors.UserNotFound;
+
+            user.PasswordHashed = HashPassword(newPassword);
+            user.Password = string.Empty;
+            // Refresh token silinir: eski oturum yenilenemez, kullanıcı yeni şifreyle girer
+            user.RefreshToken = string.Empty;
+            user.RefreshTokenEndDate = DateTime.Now;
+            user.UpdatedDate = DateTime.Now;
+
+            _userRepository.Update(user);
+            await _userRepository.SaveChangesAsync();
+
+            // Telefon bildirimleri de kapanır: eski cihazlara şirketin bildirimleri gitmez, kullanıcı girince yeniden açar
+            await _pushNotificationService.RemoveAllAsync(userId);
+        }
+
+        private static void EnsureNewPasswordValid(string? password)
+        {
+            if (!PasswordPolicy.IsValid(password))
+                throw AppErrors.NewPasswordInvalid(PasswordPolicy.MinLength, PasswordPolicy.MaxLength);
         }
 
         public async Task<(Token token, User user)> RegisterWithCompanyAsync(User user, string password, Guid? companyId)

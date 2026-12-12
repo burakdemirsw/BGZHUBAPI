@@ -110,7 +110,6 @@ public sealed class AiChatBackgroundService : BackgroundService
                 CompanyId: job.CompanyId,
                 Message: string.Empty,
                 UserId: job.UserId,
-                AssistantId: job.AssistantId,
                 UserMessageId: job.UserMessageId);
 
             var response = await aiChatService.SendMessageAsync(request, stoppingToken);

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Api.Common.Models;
 using Application.DTOs.Company;
 using Application.Services;
+using Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +13,8 @@ namespace Api.Controllers.Company
 {
     /// <summary>
     /// Şirket ayarları: kategoriler (<c>categories*</c>), ayar tanımları (<c>definitions*</c>) ve şirket değerleri
-    /// (<c>by-company/{companyId}</c>).
+    /// (<c>by-company/{companyId}</c>). Şirket değerleri yalnız kendi şirketine ya da Sistem Yöneticisi'ne açıktır
+    /// (<see cref="ICompanyAccessService"/>).
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
@@ -19,11 +22,18 @@ namespace Api.Controllers.Company
     public class CompanySettingsController : ControllerBase
     {
         private readonly ICompanySettingService _service;
+        private readonly ICompanyAccessService _companyAccess;
 
-        public CompanySettingsController(ICompanySettingService service)
+        public CompanySettingsController(ICompanySettingService service, ICompanyAccessService companyAccess)
         {
             _service = service;
+            _companyAccess = companyAccess;
         }
+
+        private Guid CurrentUserId =>
+            Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                ? id
+                : throw AppErrors.InvalidCredentials;
 
         // ══════════════════════════════════════════════════════════════════════════════
         // KATEGORİLER
@@ -115,6 +125,7 @@ namespace Api.Controllers.Company
         [HttpGet("by-company/{companyId:guid}")]
         public async Task<ActionResult<ApiResponse<CompanySettingsResponse>>> GetByCompanyId(Guid companyId, CancellationToken cancellationToken)
         {
+            await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
             var data = await _service.GetByCompanyIdAsync(companyId);
             return Ok(ApiResponse<CompanySettingsResponse>.Success(data));
         }
@@ -123,6 +134,7 @@ namespace Api.Controllers.Company
         [HttpPost("by-company/{companyId:guid}")]
         public async Task<ActionResult<ApiResponse<CompanySettingsResponse>>> UpdateByCompanyId(Guid companyId, [FromBody] UpdateCompanySettingsRequest request, CancellationToken cancellationToken)
         {
+            await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
             var data = await _service.UpdateByCompanyIdAsync(companyId, request);
             return Ok(ApiResponse<CompanySettingsResponse>.Success(data));
         }

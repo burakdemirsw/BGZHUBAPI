@@ -44,6 +44,7 @@ public sealed class MarketplaceQuestionAnswerService(
     IOpenAiClientService openAiClientService,
     IEnumerable<IMarketplaceQuestionAnswerSender> answerSenders,
     IEnumerable<IMarketplaceQuestionProductContextProvider> productContextProviders,
+    IMarketplaceQuestionPushNotifier pushNotifier,
     ILogger<MarketplaceQuestionAnswerService> logger) : IMarketplaceQuestionAnswerService
 {
     // Trendyol en az 10 karakter ister; diğer sağlayıcılar için de anlamlı bir alt sınırdır.
@@ -364,6 +365,7 @@ public sealed class MarketplaceQuestionAnswerService(
         // Model pazaryeri başına bir kez çözülür; çözülemeyen pazaryerinin soruları taslaksız kalır, sonraki turda alınır.
         var models = new Dictionary<Guid, MarketplaceQuestionAiModelSelection?>();
         int sent = 0, pending = 0, failed = 0, testMode = 0;
+        var heldQuestionIds = new List<Guid>();
         foreach (var question in questions)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -409,7 +411,18 @@ public sealed class MarketplaceQuestionAnswerService(
                 logger.LogWarning(ex, "Soru otomatik cevap taslağı kaydedilemedi. QuestionId={QuestionId}", question.Id);
                 break;
             }
+
+            // Kontrole kalan soru bildirilir: AI bekletti ya da cevap üretemedi. Test modu (cevap zaten gönderilmez) ve
+            // gönderim hatası (soru çoğunlukla başka yerden cevaplanmıştır) bildirilmez.
+            if (!testModeChannelIds.Contains(question.CompanyExtensionId)
+                && (attempt.Outcome == MarketplaceQuestionAiAttemptOutcomes.Held
+                    || (attempt.Outcome == MarketplaceQuestionAiAttemptOutcomes.Failed && attempt.OutcomeReason == MarketplaceQuestionAiHoldReasons.AiFailed)))
+                heldQuestionIds.Add(question.Id);
         }
+
+        // Bildirim kendi scope'unda hazırlanır; kayıt hatasıyla kirlenen bağlam onu etkilemez.
+        if (heldQuestionIds.Count > 0)
+            await pushNotifier.NotifyAiHeldAsync(companyId, heldQuestionIds, cancellationToken);
 
         return new MarketplaceQuestionAutoAnswerResult(sent + pending + failed, sent, pending, failed, testMode);
     }
@@ -689,7 +702,8 @@ public sealed class MarketplaceQuestionAnswerService(
         var maxLength = FindSender(source.ProviderCode)?.MaxAnswerLength ?? DefaultMaxAnswerLength;
         var style = MarketplaceQuestionAiPromptBuilder.ResolveStyle(tone, length, setting?.DefaultTone, setting?.DefaultLength);
         var instructionSections = await knowledgeService.GetActiveInstructionsAsync(source.CompanyId, cancellationToken);
-        var instructions = MarketplaceQuestionAiPromptBuilder.BuildInstructions(style.Tone, style.Length, instructionSections, maxLength);
+        var policies = await knowledgeService.GetActivePoliciesAsync(cancellationToken);
+        var instructions = MarketplaceQuestionAiPromptBuilder.BuildInstructions(style.Tone, style.Length, instructionSections, maxLength, policies);
         var message = MarketplaceQuestionAiPromptBuilder.BuildQuestionMessage(input);
         var startedDate = DateTime.UtcNow;
         var stopwatch = Stopwatch.StartNew();

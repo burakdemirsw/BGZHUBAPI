@@ -1,5 +1,5 @@
 /*
-    E-Ticaret SMS (OrderSms) modülü: e-ticaret sitesinde (şimdilik Ticimax) durumu değişen siparişlere şirketin SMS
+    E-Ticaret SMS (OrderSms) uygulaması: e-ticaret sitesinde (şimdilik Ticimax) durumu değişen siparişlere şirketin SMS
     terminalinden (Telsam / NetGSM) otomatik SMS. Sitenin her sipariş durumu için ayrı metin yazılır.
 
       dbo.OrderSmsProviderStatuses  e-ticaret sitesinin sipariş durumları ve önerilen metinleri (şirketten bağımsız).
@@ -7,7 +7,7 @@
                                     o durumun SMS'i gönderilmez (ör. eski siparişin onaylanmasıyla "siparişiniz alındı"
                                     gitmesin).
       dbo.OrderSmsSettings          şirket başına ayar: açık mı, e-ticaret sitesi ve SMS terminali (CompanyExtensions).
-                                    ActivatedDate: modülün açıldığı an; tarama bundan önceye gitmez.
+                                    ActivatedDate: uygulamanın açıldığı an; tarama bundan önceye gitmez.
       dbo.OrderSmsTemplates         şirketin bir sitede bir durum için yazdığı SMS metni; satırı olmayan ya da kapalı
                                     durumun SMS'i gönderilmez. (SourceCompanyExtensionId, ProviderStatusCode) benzersizdir.
       dbo.OrderSmsCargoMappings     sitedeki kargo firması → uygulamadaki kargo (ExtensionDefinitions, kargo kategorisi).

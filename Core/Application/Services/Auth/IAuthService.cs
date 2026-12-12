@@ -30,6 +30,19 @@ namespace Application.Services
         /// </summary>
         Task<User> CreateCompanyUserAsync(CreateUserRequest request, Guid requestedByUserId);
 
+        /// <summary>
+        /// Sistem Yöneticisi'nin seçtiği şirkete kullanıcı ekler (yetki controller'da denetlenir). Şirket yoksa
+        /// <c>AppErrors.CompanyNotFound</c>; şifre kurala uymuyorsa <c>AppErrors.NewPasswordInvalid</c>.
+        /// </summary>
+        Task<User> CreateUserForCompanyAsync(AdminCreateUserRequest request);
+
+        /// <summary>
+        /// Yöneticinin kullanıcıya yeni şifre vermesi (mevcut şifre sorulmaz; yetki controller'da denetlenir). Kullanıcının
+        /// refresh token'ı silinir: oturumu yenilenmez, süresi dolunca yeni şifreyle girer. Kendi şifresi
+        /// <c>AppErrors.UserCannotResetOwnPassword</c>, kurala uymayan şifre <c>AppErrors.NewPasswordInvalid</c>.
+        /// </summary>
+        Task ResetUserPasswordAsync(Guid userId, string newPassword, Guid requestedByUserId);
+
         Task<(Token token, User user, Subscription? subscription)> RefreshTokenLoginAsync(string refreshToken);
 
         /// <summary>

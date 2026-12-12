@@ -44,6 +44,25 @@ namespace Persistance.Concretes.Services
         }
 
         /// <inheritdoc />
+        public async Task EnsureCanAccessUserAsync(Guid userId, Guid targetUserId, CancellationToken cancellationToken = default)
+        {
+            var target = await _userRepository
+                .GetWhere(u => u.Id == targetUserId, tracking: false)
+                .Select(u => new { u.CompanyId })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw AppErrors.UserNotFound;
+
+            if (target.CompanyId is { } companyId && companyId != Guid.Empty)
+            {
+                await EnsureCanAccessCompanyAsync(userId, companyId, cancellationToken);
+                return;
+            }
+
+            if (!await _roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken))
+                throw AppErrors.CompanyAccessDenied;
+        }
+
+        /// <inheritdoc />
         public async Task<Guid?> ResolveCompanyScopeAsync(Guid userId, Guid? requestedCompanyId, CancellationToken cancellationToken = default)
         {
             if (await _roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken))

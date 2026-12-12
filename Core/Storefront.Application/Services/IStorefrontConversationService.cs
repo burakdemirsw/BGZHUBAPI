@@ -1,0 +1,31 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Storefront.Application.DTOs.Conversation;
+
+namespace Storefront.Application.Services;
+
+/// <summary>
+/// Panel: E-Ticaret AI Asistanı sohbetlerini listeleme, okuma ve temsilci olarak cevaplama. Şirket her zaman oturumdaki
+/// kullanıcıdan çözülür; başka şirketin sohbeti bulunamadı (STOREFRONT_019) sayılır.
+/// </summary>
+public interface IStorefrontConversationService
+{
+    /// <summary>Sohbet listesi (son mesaja göre yeniden eskiye) ve sekme sayıları.</summary>
+    Task<StorefrontConversationListResponse> GetListAsync(Guid userId, StorefrontConversationListRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbetin mesajları, müşterisi, açık sepeti ve siparişleri. Okundu işaretlemez.</summary>
+    Task<StorefrontConversationDetailResponse> GetDetailAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Okunmamış ziyaretçi mesajlarını okundu sayar.</summary>
+    Task<StorefrontConversationStateResponse> MarkReadAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Temsilci mesajını kaydeder; ziyaretçi widget'ta görür. Sohbette AI açıksa durdurulur.</summary>
+    Task<SendStorefrontConversationMessageResponse> SendMessageAsync(Guid userId, SendStorefrontConversationMessageRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbette AI'yı durdurur ya da yeniden açar.</summary>
+    Task<StorefrontConversationStateResponse> SetAiPausedAsync(Guid userId, SetStorefrontConversationAiRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Canlı bildirim grubunun şirketi (StorefrontChatHub bağlanırken); kullanıcı şirketsizse null.</summary>
+    Task<Guid?> GetCompanyIdAsync(Guid userId, CancellationToken cancellationToken = default);
+}

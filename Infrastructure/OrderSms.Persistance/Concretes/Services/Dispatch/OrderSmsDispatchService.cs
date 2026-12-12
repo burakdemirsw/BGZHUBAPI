@@ -3,14 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.BackgroundJobs;
-using Application.Services.BackgroundJobs;
 using Extension.Application.DTOs.Sms;
 using Extension.Application.Services.Sms;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using OrderSms.Application.DTOs;
 using OrderSms.Application.Repositories;
 using OrderSms.Application.Services;
@@ -28,11 +25,11 @@ public sealed class OrderSmsDispatchService(
     IOrderSmsRepository<OrderSmsMessage> messageRepository,
     IOrderSmsRepository<OrderSmsProviderStatus> statusRepository,
     IOrderSmsRepository<OrderSmsTemplate> templateRepository,
+    IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
     OrderSmsCompanyDispatcher dispatcher,
-    IBackgroundJobService backgroundJobService,
+    OrderSmsJobSettings jobSettings,
     ISmsSenderService smsSender,
     IServiceScopeFactory scopeFactory,
-    IOptions<OrderSmsDispatchOptions> options,
     ILogger<OrderSmsDispatchService> logger) : IOrderSmsDispatchService
 {
     /// <summary>Sipariş durumu seçilmeden gönderilen deneme SMS'inin metni.</summary>
@@ -41,9 +38,9 @@ public sealed class OrderSmsDispatchService(
     /// <inheritdoc />
     public async Task<IReadOnlyList<OrderSmsRunResult>> RunDueAsync(CancellationToken cancellationToken = default)
     {
-        var settings = await backgroundJobService.BindSettingsAsync(
-            BackgroundJobCodes.OrderSmsDispatch, CopyDefaults(options.Value), cancellationToken);
+        var settings = await jobSettings.BindAsync(cancellationToken);
         var targets = await referenceRepository.GetDispatchTargetsAsync(null, cancellationToken);
+        await DeleteOldWebhookEventsAsync(cancellationToken);
 
         var results = new List<OrderSmsRunResult>();
         foreach (var target in targets)
@@ -54,7 +51,7 @@ public sealed class OrderSmsDispatchService(
                 // Her şirket kendi kapsamında çalışır: izlenen kayıtlar ve hata durumu birbirine karışmaz.
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var runner = scope.ServiceProvider.GetRequiredService<OrderSmsCompanyDispatcher>();
-                results.Add(await runner.RunAsync(target, settings, cancellationToken));
+                results.Add(await runner.RunAsync(target, settings, force: false, cancellationToken));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -73,20 +70,21 @@ public sealed class OrderSmsDispatchService(
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
         var target = (await referenceRepository.GetDispatchTargetsAsync(companyId, cancellationToken)).FirstOrDefault()
                      ?? throw OrderSmsErrors.TargetUnavailable;
-        var settings = await BindSettingsOrDefaultsAsync(cancellationToken);
+        var settings = await jobSettings.BindOrDefaultsAsync(cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(request.OrderNumber))
             return await dispatcher.RunSingleAsync(target, settings, request.OrderNumber.Trim(), cancellationToken);
 
-        // Kapalı modülde tam tarama yapılmaz: kapalıyken değişen siparişlere toplu SMS gitmesin.
+        // Kapalı uygulamada tam tarama yapılmaz: kapalıyken değişen siparişlere toplu SMS gitmesin.
         var isEnabled = await settingRepository
             .GetWhere(s => s.CompanyId == companyId, tracking: false)
             .Select(s => s.IsEnabled)
             .FirstOrDefaultAsync(cancellationToken);
         if (!isEnabled)
-            throw OrderSmsErrors.ModuleDisabled;
+            throw OrderSmsErrors.AppDisabled;
 
-        return await dispatcher.RunAsync(target, settings, cancellationToken);
+        // Elle tarama, bildirim çalışan sitede de yedek tarama aralığını beklemeden yapılır.
+        return await dispatcher.RunAsync(target, settings, force: true, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -181,33 +179,19 @@ public sealed class OrderSmsDispatchService(
         return (string.IsNullOrWhiteSpace(companyTemplate) ? status.DefaultTemplate : companyTemplate, status.StatusName);
     }
 
-    /// <summary>
-    /// Panelden çağrılan uçlar iş henüz kaydedilmemişken de (uygulama ilk açılışta) çalışabilsin diye iş parametreleri
-    /// okunamazsa appsettings varsayılanları kullanılır.
-    /// </summary>
-    private async Task<OrderSmsDispatchOptions> BindSettingsOrDefaultsAsync(CancellationToken cancellationToken)
+    /// <summary>Saklama süresini (Webhook.RetentionDays) dolduran bildirim kayıtlarını siler; hata turu durdurmaz.</summary>
+    private async Task DeleteOldWebhookEventsAsync(CancellationToken cancellationToken)
     {
         try
         {
-            return await backgroundJobService.BindSettingsAsync(
-                BackgroundJobCodes.OrderSmsDispatch, CopyDefaults(options.Value), cancellationToken);
+            var before = DateTime.UtcNow.AddDays(-OrderSmsCodes.Webhook.RetentionDays);
+            await webhookEventRepository
+                .GetWhere(e => e.CreatedDate < before)
+                .ExecuteDeleteAsync(cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "E-Ticaret SMS iş parametreleri okunamadı; varsayılanlar kullanılıyor.");
-            return CopyDefaults(options.Value);
+            logger.LogWarning(ex, "E-Ticaret SMS: eski bildirim kayıtları silinemedi.");
         }
     }
-
-    private static OrderSmsDispatchOptions CopyDefaults(OrderSmsDispatchOptions source) => new()
-    {
-        Enabled = source.Enabled,
-        PollSeconds = source.PollSeconds,
-        OverlapMinutes = source.OverlapMinutes,
-        MaxWindowHours = source.MaxWindowHours,
-        MaxOrdersPerRun = source.MaxOrdersPerRun,
-        MaxTryCount = source.MaxTryCount,
-        RetryDelayMinutes = source.RetryDelayMinutes,
-        TrackingWaitHours = source.TrackingWaitHours,
-    };
 }

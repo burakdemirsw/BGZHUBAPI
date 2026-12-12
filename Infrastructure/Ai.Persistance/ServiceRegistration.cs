@@ -62,6 +62,15 @@ namespace Ai.Persistance
             services.AddScoped<IAiToolGapRepository, AiToolGapRepository>();
             services.AddScoped<IAiToolGapService, AiToolGapService>();
             services.AddScoped<IAiChatService, AiChatService>();
+            services.AddScoped<IAiAppModelSettingRepository, AiAppModelSettingRepository>();
+            services.AddScoped<IAiAppModelService, AiAppModelService>();
+
+            // Ortak bilgi bankası (AI uygulamalarının bilgi ve talimatları)
+            services.AddScoped<IKnowledgeBaseTypeRepository, KnowledgeBaseTypeRepository>();
+            services.AddScoped<IKnowledgeBaseEntryRepository, KnowledgeBaseEntryRepository>();
+            services.AddScoped<IKnowledgeBaseService, KnowledgeBaseService>();
+            services.AddScoped<IKnowledgeBaseTypeService, KnowledgeBaseTypeService>();
+            services.AddSingleton<IKnowledgeBaseCacheSignal, KnowledgeBaseCacheSignal>();
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();
             services.AddScoped<INvidiaService, NvidiaService>();
             services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));

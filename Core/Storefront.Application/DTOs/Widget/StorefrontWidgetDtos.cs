@@ -5,8 +5,7 @@ using Storefront.Application.DTOs.Catalog;
 namespace Storefront.Application.DTOs.Widget;
 
 /// <summary>
-/// Şirketin site chatbotu ayarı. AiProviderId / AiModelId boşsa sohbet şirketin varsayılan AI asistanının
-/// sağlayıcısını ve modelini kullanır.
+/// Şirketin site chatbotu ayarı. Sohbetin modeli burada değil, uygulamanın AI Ayarları'ndadır (dbo.AiAppModelSettings).
 /// </summary>
 public record StorefrontWidgetResponse(
     Guid Id,
@@ -20,8 +19,6 @@ public record StorefrontWidgetResponse(
     bool IsPhoneVerificationEnabled,
     string? BankTransferInfo,
     int? ShippingCompanyExternalId,
-    Guid? AiProviderId,
-    Guid? AiModelId,
     bool IsActive,
     DateTime CreatedDate,
     DateTime UpdatedDate);
@@ -33,29 +30,18 @@ public record StorefrontSourceOptionResponse(
     string Name,
     bool IsEnabled);
 
-/// <summary>Seçilebilecek AI sağlayıcısı ve aktif modelleri (öncelik sırasıyla).</summary>
-public record StorefrontAiProviderOptionResponse(
-    Guid Id,
-    string Name,
-    IReadOnlyList<StorefrontAiModelOptionResponse> Models);
-
-/// <summary>AI modeli.</summary>
-public record StorefrontAiModelOptionResponse(Guid Id, string ModelCode);
-
 /// <summary>
-/// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler ve AI sağlayıcıları,
-/// ürün dizininin durumu (widget yoksa null).
+/// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
+/// yoksa null).
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
     IReadOnlyList<StorefrontSourceOptionResponse> Sources,
-    IReadOnlyList<StorefrontAiProviderOptionResponse> AiProviders,
     StorefrontCatalogStatusResponse? Catalog);
 
 /// <summary>
 /// Widget ayarını kaydeder (yoksa açar, varsa günceller). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
 /// AllowedDomains: "www.ornek.com", "https://ornek.com/" gibi yazımlar alan adına çevrilir.
-/// AiModelId yalnız AiProviderId ile birlikte verilir.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -67,6 +53,4 @@ public record SaveStorefrontWidgetRequest(
     bool IsPhoneVerificationEnabled,
     string? BankTransferInfo,
     int? ShippingCompanyExternalId,
-    Guid? AiProviderId,
-    Guid? AiModelId,
     bool IsActive);

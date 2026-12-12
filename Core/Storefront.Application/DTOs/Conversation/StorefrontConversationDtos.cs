@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+
+namespace Storefront.Application.DTOs.Conversation;
+
+/// <summary>
+/// Sohbetler listesinin sekmesi: all (tümü), online (sohbet penceresi şu an açık), waiting (AI durduruldu, son mesaj
+/// ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü).
+/// </summary>
+public static class StorefrontConversationTabs
+{
+    public const string All = "all";
+    public const string Online = "online";
+    public const string Waiting = "waiting";
+    public const string Unread = "unread";
+    public const string Ordered = "ordered";
+}
+
+/// <summary>
+/// Sohbet listesi isteği. Şirket istekte gelmez, oturumdaki kullanıcıdan çözülür. Search: müşteri adı, telefon,
+/// e-posta, sipariş no ve mesaj metninde arar. Tarihler son mesaj tarihine göredir (gün dahil).
+/// </summary>
+public record StorefrontConversationListRequest(
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? Tab = null,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null);
+
+/// <summary>Listedeki sohbet satırı. Role: son mesajı yazan (visitor / assistant / operator).</summary>
+public record StorefrontConversationListItemResponse(
+    Guid Id,
+    string? CustomerName,
+    string? CustomerPhone,
+    string? LastMessagePreview,
+    string? LastMessageRole,
+    DateTime? LastMessageDate,
+    DateTime CreatedDate,
+    int MessageCount,
+    int UnreadCount,
+    bool IsAiPaused,
+    bool IsOnline,
+    bool HasOpenCart,
+    string? OrderStatus,
+    string? OrderNumber,
+    string? Origin);
+
+/// <summary>Sekmelerin sayıları (arama ve tarihten bağımsız, şirketin bütün sohbetleri).</summary>
+public record StorefrontConversationCountsResponse(
+    int All,
+    int Online,
+    int Waiting,
+    int Unread,
+    int Ordered);
+
+public record StorefrontConversationListResponse(
+    IReadOnlyList<StorefrontConversationListItemResponse> Items,
+    int TotalCount,
+    StorefrontConversationCountsResponse Counts);
+
+/// <summary>Tek sohbetle yapılan işlemler (detay, okundu).</summary>
+public record StorefrontConversationIdRequest(Guid Id);
+
+/// <summary>
+/// Sohbet mesajı. Role: visitor / assistant / operator; SenderName yalnız temsilci mesajında doludur. Cards: asistanın
+/// gösterdiği kartlar (widget'taki JSON'un aynısı; yoksa null).
+/// </summary>
+public record StorefrontConversationMessageResponse(
+    Guid Id,
+    string Role,
+    string Text,
+    JsonElement? Cards,
+    string? SenderName,
+    DateTime CreatedDate);
+
+/// <summary>Sohbette AI'nın ve okunmamışın durumu.</summary>
+public record StorefrontConversationStateResponse(
+    Guid Id,
+    bool IsAiPaused,
+    string? AiPausedByName,
+    DateTime? AiPausedDate,
+    int UnreadCount);
+
+/// <summary>Sohbetin müşterisi (sohbette sipariş bilgisi girildiyse). IsPhoneVerified: telefon SMS koduyla doğrulandı.</summary>
+public record StorefrontConversationCustomerResponse(
+    string? FullName,
+    string? Phone,
+    string? Email,
+    bool IsPhoneVerified);
+
+public record StorefrontConversationCartLineResponse(
+    string ProductName,
+    string? VariantLabel,
+    string? ImageUrl,
+    string? ProductUrl,
+    int Quantity,
+    decimal UnitPrice,
+    decimal LineTotal);
+
+/// <summary>Sohbetin açık sepeti; boşsa ya da yoksa null döner.</summary>
+public record StorefrontConversationCartResponse(
+    IReadOnlyList<StorefrontConversationCartLineResponse> Lines,
+    int ItemCount,
+    decimal Total,
+    string CurrencyCode);
+
+/// <summary>Sohbetten verilen sipariş. Status: sending (sonuç bekleniyor) / sent / failed.</summary>
+public record StorefrontConversationOrderResponse(
+    string Status,
+    string? OrderNumber,
+    decimal GrandTotal,
+    string CurrencyCode,
+    string? PaymentMethodName,
+    string? ErrorMessage,
+    DateTime CreatedDate);
+
+/// <summary>Sohbet detayı. IsExpired: oturumun süresi doldu, ziyaretçi yeni mesajı göremez (cevap yazılamaz).</summary>
+public record StorefrontConversationDetailResponse(
+    Guid Id,
+    DateTime CreatedDate,
+    DateTime? LastSeenDate,
+    bool IsOnline,
+    bool IsExpired,
+    string? Origin,
+    StorefrontConversationStateResponse State,
+    StorefrontConversationCustomerResponse? Customer,
+    StorefrontConversationCartResponse? Cart,
+    IReadOnlyList<StorefrontConversationOrderResponse> Orders,
+    IReadOnlyList<StorefrontConversationMessageResponse> Messages);
+
+/// <summary>Temsilcinin panelden yazdığı mesaj; ilk temsilci mesajı sohbette AI'yı durdurur.</summary>
+public record SendStorefrontConversationMessageRequest(Guid Id, string Text);
+
+public record SendStorefrontConversationMessageResponse(
+    StorefrontConversationMessageResponse Message,
+    StorefrontConversationStateResponse State);
+
+/// <summary>AI'yı sohbette durdurur (IsAiPaused true) ya da yeniden açar ("AI'ya devret").</summary>
+public record SetStorefrontConversationAiRequest(Guid Id, bool IsAiPaused);
+
+/// <summary>
+/// Panelin canlı bildirimi (StorefrontChatHub, olay "StorefrontChatActivity"). Kind: message (Message dolu) / state.
+/// Yalnız sohbetin şirketindeki panel kullanıcılarına gider.
+/// </summary>
+public record StorefrontChatActivityNotification(
+    Guid SessionId,
+    string Kind,
+    StorefrontConversationMessageResponse? Message);

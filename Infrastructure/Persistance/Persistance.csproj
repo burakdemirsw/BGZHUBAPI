@@ -45,10 +45,23 @@
     <EmbeddedResource Include="Migrations\2026-12-11\AddDeploySecurity.sql" LogicalName="DeploySecurity.Tables.sql" />
     <EmbeddedResource Include="Migrations\2026-12-11\AddReleaseNotes.sql" LogicalName="ReleaseNotes.Tables.sql" />
   </ItemGroup>
+  <!-- Telefon bildirimleri (Web Push): yoksa API açılırken PushNotificationSchemaInstaller kurar -->
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\2026-12-12\RenameModuleCodeToAppCode.sql" LogicalName="AppCode.Rename.sql" />
+    <EmbeddedResource Include="Migrations\2026-12-12\AddPushNotifications.sql" LogicalName="PushNotifications.Tables.sql" />
+  </ItemGroup>
   <!-- AI loglarının kaynağı ve yerel para (TRY) maliyeti, kur tablosu: yoksa API açılırken AiCostSchemaInstaller kurar -->
   <ItemGroup>
     <EmbeddedResource Include="Migrations\Ai\2026-12-11\AddAiRequestLogSource.sql" LogicalName="AiRequestLogSource.Tables.sql" />
     <EmbeddedResource Include="Migrations\Ai\2026-12-11\AddAiLocalCost.sql" LogicalName="AiLocalCost.Tables.sql" />
+    <!-- AI Sohbet Ayarları (şirketin sohbet modeli) -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddAiChatSettings.sql" LogicalName="AiChatSettings.Tables.sql" />
+    <!-- Ortak bilgi bankası (AI modüllerinin bilgi ve talimatları) + AI Sohbet'in varsayılan talimatları -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddKnowledgeBase.sql" LogicalName="KnowledgeBase.Tables.sql" />
+    <!-- Soru & Cevap ve E-Ticaret AI Asistanı kayıtlarının ortak bilgi bankasına taşınması (bir kerelik) -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-12\MoveAppKnowledgeToKnowledgeBase.sql" LogicalName="KnowledgeBase.AppMove.sql" />
+    <!-- AI uygulamalarının modeli (uygulama + şirket bazında) ve asistandan bir kerelik taşıma -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddAiAppModelSettings.sql" LogicalName="AiAppModelSettings.Tables.sql" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Concretes\Services\E-Commerce\**" />

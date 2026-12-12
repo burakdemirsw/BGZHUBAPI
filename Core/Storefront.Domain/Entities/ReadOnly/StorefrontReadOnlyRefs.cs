@@ -2,11 +2,14 @@ using System;
 
 namespace Storefront.Domain.Entities.ReadOnly;
 
-/// <summary>dbo.Users — yalnız kullanıcının şirketini çözmek için okunur.</summary>
+/// <summary>dbo.Users — kullanıcının şirketini ve panelde temsilcinin adını göstermek için okunur.</summary>
 public class StorefrontUserRef
 {
     public Guid Id { get; set; }
     public Guid? CompanyId { get; set; }
+    /// <summary>Panelde temsilci mesajının ve AI'yı durduranın adı için okunur.</summary>
+    public string? Name { get; set; }
+    public string? LastName { get; set; }
 }
 
 /// <summary>dbo.CompanyExtensions — widget'ın bağlanacağı e-ticaret eklentisini doğrulamak için okunur.</summary>

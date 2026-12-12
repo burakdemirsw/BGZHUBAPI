@@ -1,6 +1,6 @@
 /*
-    Kurulum sihirbazı her modülün menüsünde en sonda durur (AI Sohbet, Soru & Cevap Merkezi, E-Ticaret SMS ve
-    sonradan eklenecek modüller). Adresi "/setup" ile biten menü, aynı başlıktaki diğer menülerin en büyük sırasının bir
+    Kurulum sihirbazı her uygulamanın menüsünde en sonda durur (AI Sohbet, Soru & Cevap Merkezi, E-Ticaret SMS ve
+    sonradan eklenecek uygulamalar). Adresi "/setup" ile biten menü, aynı başlıktaki diğer menülerin en büyük sırasının bir
     fazlasına taşınır.
 
     İdempotenttir: zaten en sondaysa dokunulmaz; yeni menü eklenince tekrar çalıştırılırsa kurulumu yine sona alır.

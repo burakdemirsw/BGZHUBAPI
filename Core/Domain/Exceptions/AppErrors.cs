@@ -28,6 +28,12 @@ namespace Domain.Exceptions
         /// <summary>Kullanıcıya bağlı geçmiş kayıtlar (mesaj, konuşma, talep, davet ...) silmeyi engelliyor.</summary>
         public static AppException UserHasRelatedRecords => new("USER_006", "Kullanıcıya bağlı kayıtlar (mesaj, konuşma, talep vb.) olduğu için silinemez. Kullanıcıyı pasife alabilirsiniz.", (int)HttpStatusCode.Conflict);
 
+        /// <summary>Yeni şifre <c>Application.Helpers.PasswordPolicy</c> kuralına uymuyor.</summary>
+        public static AppException NewPasswordInvalid(int min, int max) => new("USER_007", $"Şifre {min} ile {max} karakter arasında olmalı; en az bir büyük harf, bir küçük harf ve bir rakam içermelidir.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>Yönetici kendi şifresini kullanıcı yönetiminden sıfırlayamaz.</summary>
+        public static AppException UserCannotResetOwnPassword => new("USER_008", "Kendi şifrenizi buradan değiştiremezsiniz.", (int)HttpStatusCode.BadRequest);
+
         // ── Role ──
         public static AppException RoleNotFound => new("ROLE_001", "Rol bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -143,6 +149,17 @@ namespace Domain.Exceptions
         public static AppException AiToolGapNotFound => new("AI_024", "Tool yetersizlik kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException AiToolGapReasonNotFound => new("AI_025", "Tool yetersizlik türü bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── KnowledgeBase (ortak bilgi bankası) ──
+        public static AppException KnowledgeBaseEntryNotFound => new("KNOWLEDGE_001", "Bilgi bankası kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException KnowledgeBaseInvalidRequest(string message) => new("KNOWLEDGE_002", message, (int)HttpStatusCode.BadRequest);
+        public static AppException KnowledgeBaseAccessDenied => new("KNOWLEDGE_003", "Kullanıcının şirketi bulunamadı; bilgi bankası açılamaz.", (int)HttpStatusCode.Forbidden);
+        public static AppException KnowledgeBaseTypeNotFound => new("KNOWLEDGE_004", "Bilgi bankası tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── AiAppModel (AI uygulamalarının modeli) ──
+        public static AppException AiAppModelInvalid => new("AI_026", "Seçilen model kullanılamıyor; listeden aktif bir model seçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiAppModelNotFound => new("AI_027", "Bu uygulama için kullanılabilir bir AI modeli yok. Uygulama yöneticisine başvurun.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiAppModelInvalidRequest(string message) => new("AI_028", message, (int)HttpStatusCode.BadRequest);
+
         // ── AiRequestLog ──
         public static AppException AiRequestLogNotFound => new("AI_011", "AI istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -240,6 +257,13 @@ namespace Domain.Exceptions
         public static AppException BackgroundJobExtensionSettingNotFound => new("EXTENSION_021", "İş parametresi ile extension ayarı arasındaki bağ bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException BackgroundJobExtensionSettingAlreadyExists => new("EXTENSION_022", "Bu extension ayarı bu iş parametresine zaten bağlı.", (int)HttpStatusCode.Conflict);
         public static AppException BackgroundJobExtensionSettingDuplicateExtension => new("EXTENSION_023", "İş parametresi aynı extension'da yalnızca bir ayara bağlanabilir.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionChatFeatureNotFound => new("EXTENSION_024", "AI Sohbet özelliği bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionChatFeatureTitleAlreadyExists => new("EXTENSION_025", "Bu eklentide aynı adla bir özellik zaten var.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionChatFeatureInvalidRequest(string message) => new("EXTENSION_026", message, (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionTypeNotFound => new("EXTENSION_027", "Eklenti tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionTypeCodeAlreadyExists => new("EXTENSION_028", "Bu tip kodu zaten mevcut.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionTypeHasExtensions => new("EXTENSION_029", "Tipe bağlı eklentiler olduğu için silinemez.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionTypeInvalidRequest(string message) => new("EXTENSION_030", message, (int)HttpStatusCode.BadRequest);
 
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -530,5 +554,11 @@ namespace Domain.Exceptions
         // ── ExchangeRate (Döviz Kurları) ──
         public static AppException ExchangeRateInvalidDateRange => new("EXCHANGE_RATE_001", "Başlangıç tarihi bitiş tarihinden sonra olamaz.", (int)HttpStatusCode.BadRequest);
         public static AppException ExchangeRateDateRangeTooLong(int maxDays) => new("EXCHANGE_RATE_002", $"Tarih aralığı en fazla {maxDays} gün olabilir.", (int)HttpStatusCode.BadRequest);
+
+        // ── PushNotification (Telefon Bildirimleri) ──
+        public static AppException PushSubscriptionInvalid => new("PUSH_001", "Bu tarayıcının bildirim adresi desteklenmiyor.", (int)HttpStatusCode.BadRequest);
+        public static AppException PushSubscriptionNotFound => new("PUSH_002", "Bu cihazda bildirimler açık değil.", (int)HttpStatusCode.NotFound);
+        public static AppException PushNotificationTypeNotFound(string code) => new("PUSH_003", $"Bildirim tipi bulunamadı: {code}", (int)HttpStatusCode.BadRequest);
+        public static AppException PushNotificationParameterInvalid(string typeName, int min, int max) => new("PUSH_004", $"\"{typeName}\" ayarı {min} ile {max} arasında olmalı.", (int)HttpStatusCode.BadRequest);
     }
 }

@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Ai.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Widget;
 using Storefront.Application.Repositories;
@@ -20,8 +19,7 @@ namespace Storefront.Persistance.Concretes.Services;
 public partial class StorefrontWidgetService(
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontReferenceRepository referenceRepository,
-    IStorefrontCatalogService catalogService,
-    IAiChatContextService aiContext) : IStorefrontWidgetService
+    IStorefrontCatalogService catalogService) : IStorefrontWidgetService
 {
     private const int MaxTitleLength = 100;
     private const int MaxWelcomeMessageLength = 500;
@@ -39,49 +37,9 @@ public partial class StorefrontWidgetService(
             .GetWhere(w => w.CompanyId == companyId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, SupportedProviderCodes, cancellationToken);
-        var aiProviders = await GetAiProvidersAsync(cancellationToken);
         var catalog = widget is null ? null : await catalogService.GetStatusAsync(userId, cancellationToken);
 
-        return new StorefrontWidgetPageResponse(widget is null ? null : ToResponse(widget), sources, aiProviders, catalog);
-    }
-
-    /// <summary>Aktif AI sağlayıcıları ve aktif modelleri.</summary>
-    private async Task<List<StorefrontAiProviderOptionResponse>> GetAiProvidersAsync(CancellationToken cancellationToken)
-    {
-        var providers = await aiContext.GetActiveProvidersAsync(cancellationToken);
-        var result = new List<StorefrontAiProviderOptionResponse>();
-        foreach (var provider in providers)
-        {
-            var models = await aiContext.GetModelsAsync(provider.Id, cancellationToken);
-            result.Add(new StorefrontAiProviderOptionResponse(
-                provider.Id,
-                provider.Name,
-                models.Select(m => new StorefrontAiModelOptionResponse(m.Id, m.ModelCode)).ToList()));
-        }
-
-        return result;
-    }
-
-    /// <summary>Seçilen sağlayıcı aktif olmalı; model seçildiyse o sağlayıcının aktif modeli olmalı.</summary>
-    private async Task ValidateAiModelAsync(Guid? providerId, Guid? modelId, CancellationToken cancellationToken)
-    {
-        if (providerId is null)
-        {
-            if (modelId is not null)
-                throw StorefrontErrors.WidgetAiModelInvalid;
-            return;
-        }
-
-        var providers = await aiContext.GetActiveProvidersAsync(cancellationToken);
-        if (providers.All(p => p.Id != providerId))
-            throw StorefrontErrors.WidgetAiModelInvalid;
-
-        if (modelId is not null)
-        {
-            var models = await aiContext.GetModelsAsync(providerId.Value, cancellationToken);
-            if (models.All(m => m.Id != modelId))
-                throw StorefrontErrors.WidgetAiModelInvalid;
-        }
+        return new StorefrontWidgetPageResponse(widget is null ? null : ToResponse(widget), sources, catalog);
     }
 
     /// <inheritdoc />
@@ -103,10 +61,6 @@ public partial class StorefrontWidgetService(
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, SupportedProviderCodes, cancellationToken);
         if (!sources.Any(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled))
             throw StorefrontErrors.SourceExtensionInvalid;
-
-        var aiProviderId = request.AiProviderId is { } requestedProvider && requestedProvider != Guid.Empty ? requestedProvider : (Guid?)null;
-        var aiModelId = request.AiModelId is { } requestedModel && requestedModel != Guid.Empty ? requestedModel : (Guid?)null;
-        await ValidateAiModelAsync(aiProviderId, aiModelId, cancellationToken);
 
         var now = DateTime.UtcNow;
         var widget = await widgetRepository
@@ -135,8 +89,6 @@ public partial class StorefrontWidgetService(
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
         widget.ShippingCompanyExternalId = request.ShippingCompanyExternalId is > 0 ? request.ShippingCompanyExternalId : null;
-        widget.AiProviderId = aiProviderId;
-        widget.AiModelId = aiModelId;
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
         widget.UpdatedDate = now;
@@ -204,8 +156,6 @@ public partial class StorefrontWidgetService(
         w.IsPhoneVerificationEnabled,
         w.BankTransferInfo,
         w.ShippingCompanyExternalId,
-        w.AiProviderId,
-        w.AiModelId,
         w.IsActive,
         w.CreatedDate,
         w.UpdatedDate);

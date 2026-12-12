@@ -13,6 +13,14 @@ namespace Extension.Application.Services
         Task UpdateCategoryAsync(Guid id, UpdateExtensionCategoryRequest request);
         Task DeleteCategoryAsync(Guid id);
 
+        /// <summary>Bağlantı tipleri (API, Webhook, MCP ...), pasifler dahil; tip başına bağlı eklenti sayısıyla.</summary>
+        Task<List<ExtensionTypeResponse>> GetTypesAsync();
+        Task<ExtensionTypeResponse> CreateTypeAsync(CreateExtensionTypeRequest request);
+        Task UpdateTypeAsync(Guid id, UpdateExtensionTypeRequest request);
+
+        /// <summary>Bağlı eklentisi olan tip silinmez (ExtensionTypeHasExtensions).</summary>
+        Task DeleteTypeAsync(Guid id);
+
         Task<List<ExtensionDefinitionResponse>> GetDefinitionsAsync();
         Task<ExtensionDefinitionResponse> CreateDefinitionAsync(CreateExtensionDefinitionRequest request);
         Task UpdateDefinitionAsync(Guid id, UpdateExtensionDefinitionRequest request);

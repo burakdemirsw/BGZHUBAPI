@@ -407,9 +407,7 @@ public class ConversationsController : ControllerBase
         if (!HasAtLeastOneMention(request.Message))
             return "Message içinde en az bir extension mention (@nebim, @ticimax vb.) zorunludur.";
 
-        if (!request.AssistantId.HasValue || request.AssistantId.Value == Guid.Empty)
-            return "AssistantId zorunludur.";
-
+        // Model AI Sohbet'in AI Ayarları'ndan gelir (uygulama + şirket bazında); istekte asistan / model seçilmez.
         return null;
     }
 
@@ -421,7 +419,6 @@ public class ConversationsController : ControllerBase
             CompanyId: companyId,
             Message: request.Message,
             UserId: userId,
-            AssistantId: request.AssistantId,
             File: request.File,
             FileType: request.FileType);
     }
@@ -429,7 +426,6 @@ public class ConversationsController : ControllerBase
 
 public record ConversationReplyRequest(
     string Message,
-    Guid? AssistantId = null,
     string? File = null,
     string? FileType = null);
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
 using Application.DTOs.BackgroundJobs;
 using Application.Repositories;
@@ -18,9 +19,10 @@ namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 
 /// <summary>
 /// Şirketin Soru &amp; Cevap AI ayarı: varsayılan ton ve uzunluk (dbo.MarketplaceQuestionAiSettings, şirket başına tek
-/// satır) ve pazaryerine göre otomatik cevaplama (dbo.MarketplaceQuestionAiChannelSettings). Model şirkete göre değil,
-/// pazaryerine göre ortaktır (dbo.MarketplaceQuestionAiModelMappings, yalnız Sistem Yöneticisi); modeli olmayan
-/// pazaryerinde otomatik cevaplama açılamaz. Şirket her zaman istek yapan kullanıcının şirketidir.
+/// satır) ve pazaryerine göre otomatik cevaplama (dbo.MarketplaceQuestionAiChannelSettings). Model uygulamanın AI
+/// Ayarları'ndadır (dbo.AiAppModelSettings); pazaryerine eşleştirilen model (dbo.MarketplaceQuestionAiModelMappings)
+/// istisna olarak onun yerine geçer. İkisi de yoksa otomatik cevaplama açılamaz. Şirket her zaman istek yapan
+/// kullanıcının şirketidir.
 /// </summary>
 public sealed class MarketplaceQuestionAiSettingService(
     IMarketplaceQuestionAiSettingRepository settingRepository,
@@ -33,6 +35,7 @@ public sealed class MarketplaceQuestionAiSettingService(
     IUserRepository userRepository,
     IBackgroundJobRepository backgroundJobRepository,
     IAiChatContextService aiContextService,
+    IAiAppModelService appModelService,
     IOptions<MarketplaceQuestionAutoAnswerOptions> autoAnswerOptions) : IMarketplaceQuestionAiSettingService
 {
 
@@ -216,11 +219,15 @@ public sealed class MarketplaceQuestionAiSettingService(
 
     private sealed record CompanyChannel(Guid CompanyExtensionId, string ProviderCode, string ProviderName, string? ProviderPhotoUrl, bool IsCompanyEnabled, bool CanSendAnswer, bool HasAiModel);
 
-    /// <summary>Şirkete bağlı, soru aktarımı desteklenen pazaryerleri ve modelleri tanımlı mı.</summary>
+    /// <summary>
+    /// Şirkete bağlı, soru aktarımı desteklenen pazaryerleri ve kullanılabilir modelleri var mı (pazaryerine eşleştirilen
+    /// model ya da uygulamanın modeli).
+    /// </summary>
     private async Task<List<CompanyChannel>> GetCompanyChannelsAsync(Guid companyId, CancellationToken cancellationToken)
     {
         var providers = await syncService.GetProvidersAsync(companyId, cancellationToken);
         var mapped = (await mappingRepository.GetAll(tracking: false).Select(m => m.ExtensionId).ToListAsync(cancellationToken)).ToHashSet();
+        var hasAppModel = await appModelService.ResolveAsync(KnowledgeBaseApps.MarketplaceQuestions, companyId, cancellationToken) is not null;
         return providers
             .Where(p => p.CompanyExtensionId is not null)
             .Select(p => new CompanyChannel(
@@ -230,7 +237,7 @@ public sealed class MarketplaceQuestionAiSettingService(
                 p.ProviderPhotoUrl,
                 p.IsCompanyEnabled,
                 answerSenders.Any(s => string.Equals(s.ProviderCode, p.ProviderCode, StringComparison.OrdinalIgnoreCase)),
-                mapped.Contains(p.ExtensionId)))
+                hasAppModel || mapped.Contains(p.ExtensionId)))
             .ToList();
     }
 

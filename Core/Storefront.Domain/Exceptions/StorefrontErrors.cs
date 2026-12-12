@@ -28,19 +28,20 @@ public static class StorefrontErrors
     public static AppException MessageTooLong(int maxLength) => new("STOREFRONT_104", $"Mesaj en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException SessionMessageLimitReached => new("STOREFRONT_105", "Bu sohbette mesaj sınırına ulaşıldı; yeni bir sohbet başlatın.", (int)HttpStatusCode.TooManyRequests);
 
-    // ── Mağaza bilgileri / ürün dizini (panel) ──
-    public static AppException KnowledgeNotFound => new("STOREFRONT_009", "Mağaza bilgisi bulunamadı.", (int)HttpStatusCode.NotFound);
-    public static AppException KnowledgeTitleRequired => new("STOREFRONT_010", "Başlık boş olamaz.", (int)HttpStatusCode.BadRequest);
-    public static AppException KnowledgeContentRequired => new("STOREFRONT_011", "İçerik boş olamaz.", (int)HttpStatusCode.BadRequest);
+    // ── Ürün dizini (panel); STOREFRONT_009-011 ve 013 eski mağaza bilgileri ekranınındı (artık ortak Bilgi Bankası) ──
     public static AppException CatalogProviderNotSupported(string code) => new("STOREFRONT_012", $"Bu e-ticaret eklentisinden ürün okunamıyor: {code}", (int)HttpStatusCode.BadRequest);
-    public static AppException KnowledgeTooLong(string field, int maxLength) => new("STOREFRONT_013", $"{field} en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
-    public static AppException WidgetAiModelInvalid => new("STOREFRONT_014", "Seçilen AI sağlayıcısı ya da modeli aktif değil.", (int)HttpStatusCode.BadRequest);
+    // STOREFRONT_014 widget'ın AI modeli içindi; model artık uygulamanın AI Ayarları'nda (AI_026-028).
 
     // ── Ödeme yöntemi eşlemesi (panel) ──
     public static AppException PaymentMethodRequired => new("STOREFRONT_015", "En az bir ödeme yöntemi açık olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException PaymentMethodUnknown(string code) => new("STOREFRONT_016", $"Bilinmeyen ödeme yöntemi: {code}", (int)HttpStatusCode.BadRequest);
     public static AppException PaymentCodeInvalid(string name) => new("STOREFRONT_017", $"{name}: kodlar 0'dan büyük tam sayı olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException PaymentTypeRequired(string name) => new("STOREFRONT_018", $"{name}: e-ticaret sitesindeki ödeme tipi kodu girilmelidir.", (int)HttpStatusCode.BadRequest);
+
+    // ── Sohbetler (panel) ──
+    public static AppException ConversationNotFound => new("STOREFRONT_019", "Sohbet bulunamadı.", (int)HttpStatusCode.NotFound);
+    public static AppException ConversationExpired => new("STOREFRONT_020", "Bu sohbetin süresi doldu; ziyaretçi yeni mesajı göremez.", (int)HttpStatusCode.BadRequest);
+    public static AppException OperatorMessageTooLong(int maxLength) => new("STOREFRONT_021", $"Mesaj en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
 
     // ── Sepet (sohbet içi) ──
     public static AppException ActionInvalid(string action) => new("STOREFRONT_106", $"Bilinmeyen işlem: {action}", (int)HttpStatusCode.BadRequest);

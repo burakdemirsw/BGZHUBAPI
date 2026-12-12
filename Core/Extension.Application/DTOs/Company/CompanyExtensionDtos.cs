@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Extension.Application.DTOs.Company;
 
+/// <param name="TypeCodes">Bağlantı tiplerinin kodları (dbo.ExtensionTypes), tip sırasıyla.</param>
 public record ExtensionDefinitionResponse(
     Guid Id,
     string Code,
@@ -13,23 +14,28 @@ public record ExtensionDefinitionResponse(
     string? Mention,
     bool IsActive,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    IReadOnlyList<string> TypeCodes);
 
+/// <param name="TypeCodes">Bağlantı tipleri; boşsa eklenti tipsiz açılır.</param>
 public record CreateExtensionDefinitionRequest(
     string Code,
     string Name,
     string CategoryCode,
     string? PhotoUrl,
     string? Mention = null,
-    bool IsActive = true);
+    bool IsActive = true,
+    IReadOnlyList<string>? TypeCodes = null);
 
+/// <param name="TypeCodes">Bağlantı tipleri; gönderilmezse (null) kayıttaki tipler korunur, boş liste hepsini kaldırır.</param>
 public record UpdateExtensionDefinitionRequest(
 
     string Name,
     string CategoryCode,
     string? PhotoUrl,
     bool IsActive,
-    string? Mention = null);
+    string? Mention = null,
+    IReadOnlyList<string>? TypeCodes = null);
 
 public record CompanyExtensionResponse(
     Guid Id,
