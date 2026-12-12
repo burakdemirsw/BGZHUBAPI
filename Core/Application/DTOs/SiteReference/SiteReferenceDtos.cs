@@ -1,0 +1,46 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+
+namespace Application.DTOs.SiteReference;
+
+/// <summary>Referans firma (yönetim ekranı).</summary>
+/// <param name="IsLogoLight">Logo beyaz / açık renkli: ana sayfada koyu zeminde gösterilir.</param>
+/// <param name="OrderIndex">Ana sayfadaki sıra (1'den başlar).</param>
+public record SiteReferenceResponse(
+    Guid Id,
+    string Name,
+    string? SiteUrl,
+    string? LogoUrl,
+    bool IsLogoLight,
+    int OrderIndex,
+    bool IsActive,
+    DateTime CreatedDate,
+    DateTime UpdatedDate);
+
+/// <summary>Referans ekleme (Id boş) / düzeltme isteği.</summary>
+/// <param name="OrderIndex">
+/// Referansın alacağı sıra (1'den başlar); diğerleri ona göre kayar. Boşsa yeni kayıt sona eklenir, var olanın yeri değişmez.
+/// </param>
+public record SaveSiteReferenceRequest(
+    Guid? Id,
+    string Name,
+    string? SiteUrl,
+    string? LogoUrl,
+    bool IsLogoLight,
+    int? OrderIndex,
+    bool IsActive = true);
+
+public record DeleteSiteReferenceRequest(Guid Id);
+
+/// <summary>Ana sayfada görünen eklenti (entegrasyon): kod ve iç bilgi taşımaz.</summary>
+public record HomeIntegrationResponse(string Name, string? LogoUrl);
+
+/// <summary>Ana sayfada görünen referans firma.</summary>
+public record HomeReferenceResponse(string Name, string? SiteUrl, string? LogoUrl, bool IsLogoLight);
+
+/// <summary>Ana sayfanın veritabanından gelen bölümleri (giriş istemez).</summary>
+public record HomeContentResponse(
+    IReadOnlyList<HomeIntegrationResponse> Integrations,
+    IReadOnlyList<HomeReferenceResponse> References);

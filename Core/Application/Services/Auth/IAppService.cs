@@ -26,6 +26,12 @@ namespace Application.Services
         Task DeleteAppUserAsync(Guid id);
 
         /// <summary>
+        /// Kullanıcıyı aktif bütün uygulamalara bağlar (yeni açılan kullanıcı Uygulamalar ekranında hepsini görür).
+        /// Var olan bağa, pasife alınmış olanı dahil, dokunulmaz.
+        /// </summary>
+        Task LinkUserToActiveApplicationsAsync(Guid userId);
+
+        /// <summary>
         /// Koda göre aktif uygulamanın Id'sini döner; yoksa veya pasifse <c>InvalidApplication</c> fırlatır.
         /// </summary>
         Task<Guid> GetActiveApplicationIdAsync(string applicationCode);

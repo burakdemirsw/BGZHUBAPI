@@ -62,4 +62,45 @@ public interface ITicimaxService
     /// Üyeleri (müşterileri) ID, e-posta, telefon veya müşteri kodu ile listeler; istenirse adresleri de yükler.
     /// </summary>
     Task<List<TicimaxCustomerResponse>> GetCustomersAsync(Guid companyId, TicimaxCustomerQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Siparişleri tarih, durum ve üyeye göre sayfalı arar; en yeni sipariş önce gelir. Servis hatası fırlatılır
+    /// (<c>TICIMAX_API</c>): "sipariş yok" ile "servis hatası" ayırt edilebilmeli.
+    /// </summary>
+    Task<List<WebSiparis>> SearchOrdersAsync(Guid companyId, TicimaxOrderSearchQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Siparişin durum değişiklikleri (hangi durum, ne zaman).
+    /// </summary>
+    Task<List<WebSiparisDurumLog>> GetOrderStatusHistoryAsync(Guid companyId, int orderId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// İade / iptal nedeniyle karta yapılan geri ödemeler.
+    /// </summary>
+    Task<List<IadeOdeme>> GetRefundPaymentsAsync(Guid companyId, TicimaxRefundPaymentQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ödeme adımında hata alan (tamamlanamayan) ödemeler, en yenisi önce.
+    /// </summary>
+    Task<List<BLHataliOdeme>> GetFailedPaymentsAsync(Guid companyId, int page, int pageSize, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün kartına yazılan müşteri yorumları.
+    /// </summary>
+    Task<List<TicimaxProductService.UrunYorum>> GetProductReviewsAsync(Guid companyId, int productCardId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Hediye çekini koduyla getirir (indirim, geçerlilik, kalan kullanım); bulunamazsa null.
+    /// </summary>
+    Task<WebHediyeCekiResponse?> GetGiftVoucherAsync(Guid companyId, string code, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Siparişin durumunu değiştirir; istenirse kargo takip bilgisini yazar ve müşteriye e-posta gönderir.
+    /// </summary>
+    Task<TicimaxOrderStatusUpdateResult> UpdateOrderStatusAsync(Guid companyId, TicimaxUpdateOrderStatusRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Varyasyonların stok adedini barkod / ürün koduyla bulup günceller; sonra Ticimax'tan yeniden okuyup sonucu döner.
+    /// </summary>
+    Task<List<TicimaxStockUpdateResult>> UpdateStocksAsync(Guid companyId, TicimaxUpdateStockRequest request, CancellationToken cancellationToken = default);
 }

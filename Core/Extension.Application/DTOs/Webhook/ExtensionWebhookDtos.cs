@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Extension.Application.DTOs.Webhook
+{
+    /// <summary>
+    /// Eklentiden gelen bildirim (<c>POST api/integrations/{provider}/webhook/{resource}/{token}</c>). Api katmanı gövdeyi
+    /// (JSON ya da form) buna çevirir.
+    /// </summary>
+    /// <param name="ProviderCode">Adresteki sağlayıcı (ticimax).</param>
+    /// <param name="Resource">Adresteki tür (order, product).</param>
+    /// <param name="Token">Adresteki gizli anahtar; bağlantıyı bulur.</param>
+    /// <param name="UserName">Gövdedeki kullanıcı adı (<c>user</c>); gelirse doğrulanır.</param>
+    /// <param name="Password">Gövdedeki şifre (<c>pass</c>); gelirse doğrulanır.</param>
+    /// <param name="Data">Bildirimin verisi (<c>data</c>); okunamazsa null.</param>
+    /// <param name="Payload">Kayda yazılacak veri: şifre ve kişisel bilgiler çıkarılmış.</param>
+    public sealed record ExtensionWebhookRequest(
+        string ProviderCode,
+        string Resource,
+        string Token,
+        string? UserName,
+        string? Password,
+        JsonObject? Data,
+        string? Payload);
+
+    /// <summary>Bildirim alındı. <see cref="IsHandled"/> false ise yalnız kaydedildi (alan uygulama yok).</summary>
+    public sealed record ExtensionWebhookAckResponse(bool IsHandled, string Message);
+
+    /// <summary>
+    /// Bağlantının bildirim bilgisi (panel kartı). Adresler client'ta kurulur: dış API adresi + sağlayıcı + tür + anahtar.
+    /// </summary>
+    /// <param name="CompanyExtensionId">Şirketin eklenti bağlantısı.</param>
+    /// <param name="ExtensionName">Eklentinin adı (ör. Ticimax).</param>
+    /// <param name="ProviderCode">Adresteki sağlayıcı kodu (ticimax).</param>
+    /// <param name="IsSupported">Bu eklenti bildirim gönderebiliyor mu; false ise diğer alanlar boştur.</param>
+    /// <param name="IsConfigured">Anahtar, kullanıcı adı ve şifre oluşturuldu mu (şifre yalnız oluşturulunca döner).</param>
+    /// <param name="Token">Adresteki gizli anahtar; oluşturulmadıysa null.</param>
+    /// <param name="UserName">Sitenin webhook ekranına girilecek kullanıcı adı; oluşturulmadıysa null.</param>
+    /// <param name="Resources">Sağlayıcının bildirim türleri (order, product).</param>
+    /// <param name="LastReceivedDate">Son bildirimin zamanı (UTC).</param>
+    /// <param name="TodayCount">Bugün (Türkiye saati) gelen bildirim sayısı.</param>
+    public sealed record ExtensionWebhookInfoResponse(
+        Guid CompanyExtensionId,
+        string ExtensionName,
+        string ProviderCode,
+        bool IsSupported,
+        bool IsConfigured,
+        string? Token,
+        string? UserName,
+        IReadOnlyList<string> Resources,
+        DateTime? LastReceivedDate,
+        int TodayCount);
+
+    /// <summary>Yeni oluşturulan bildirim bilgileri; şifre yalnız bu yanıtta döner.</summary>
+    public sealed record ExtensionWebhookCredentialsResponse(string Token, string UserName, string Password);
+
+    /// <summary>Bildirimi işleyecek uygulamaya verilen bilgi; bağlantı doğrulanmış ve bildirim kaydedilmiştir.</summary>
+    public sealed record ExtensionWebhookContext(
+        Guid EventId,
+        Guid CompanyId,
+        Guid CompanyExtensionId,
+        string ProviderCode,
+        string Resource,
+        JsonObject? Data,
+        string? Payload);
+
+    /// <summary>Uygulamanın bildirime cevabı. <see cref="IsHandled"/> false: bildirim bu uygulamayı ilgilendirmiyor.</summary>
+    public sealed record ExtensionWebhookHandleResult(bool IsHandled, string Message)
+    {
+        public static ExtensionWebhookHandleResult Handled(string message) => new(true, message);
+
+        public static ExtensionWebhookHandleResult NotHandled(string message) => new(false, message);
+    }
+
+    /// <summary>
+    /// Bildirim verisinden alan okuma. Sitenin gövdesi sarmalı olabilir (<c>{ "Siparis": { ... } }</c>) ya da olmayabilir;
+    /// alan önce kökte, sonra bir alt nesnede aranır. Alan adları büyük / küçük harf duyarsızdır, sayı metin olarak döner.
+    /// </summary>
+    public static class ExtensionWebhookData
+    {
+        /// <summary>İlk dolu alanın metni; hiçbiri yoksa null.</summary>
+        public static string? FindText(JsonObject? data, params string[] fieldNames)
+        {
+            if (data is null)
+                return null;
+
+            foreach (var field in fieldNames)
+            {
+                var text = Text(Get(data, field));
+                if (text is not null)
+                    return text;
+            }
+
+            foreach (var (_, child) in data)
+            {
+                if (child is not JsonObject nested)
+                    continue;
+
+                foreach (var field in fieldNames)
+                {
+                    var text = Text(Get(nested, field));
+                    if (text is not null)
+                        return text;
+                }
+            }
+
+            return null;
+        }
+
+        private static JsonNode? Get(JsonObject data, string field)
+        {
+            foreach (var (key, value) in data)
+            {
+                if (string.Equals(key, field, StringComparison.OrdinalIgnoreCase))
+                    return value;
+            }
+
+            return null;
+        }
+
+        private static string? Text(JsonNode? node)
+        {
+            if (node is not JsonValue value)
+                return null;
+
+            var text = value.GetValueKind() switch
+            {
+                JsonValueKind.String => value.GetValue<string>(),
+                JsonValueKind.Number => value.ToJsonString(),
+                _ => null,
+            };
+            return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        }
+    }
+}

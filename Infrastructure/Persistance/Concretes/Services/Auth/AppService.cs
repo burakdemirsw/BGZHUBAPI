@@ -233,6 +233,36 @@ namespace Persistance.Concretes.Services
         }
 
         /// <inheritdoc />
+        public async Task LinkUserToActiveApplicationsAsync(Guid userId)
+        {
+            // Pasife alınmış bağ da atlanır: Sistem Yöneticisi'nin kullanıcıya kapattığı uygulama yeniden açılmaz.
+            var linkedApplicationIds = await _appUserRepository
+                .GetWhere(au => au.UserId == userId, tracking: false)
+                .Select(au => au.ApplicationId)
+                .ToListAsync();
+
+            var applicationIds = await _appRepository
+                .GetWhere(a => a.IsActive && !linkedApplicationIds.Contains(a.Id), tracking: false)
+                .Select(a => a.Id)
+                .ToListAsync();
+
+            if (applicationIds.Count == 0)
+                return;
+
+            var now = DateTime.Now;
+            await _appUserRepository.AddRangeAsync(applicationIds.Select(applicationId => new AppUser
+            {
+                Id = Guid.NewGuid(),
+                ApplicationId = applicationId,
+                UserId = userId,
+                IsActive = true,
+                CreatedDate = now,
+                UpdatedDate = now
+            }));
+            await _appUserRepository.SaveChangesAsync();
+        }
+
+        /// <inheritdoc />
         public async Task<Guid> GetActiveApplicationIdAsync(string applicationCode)
         {
             var code = NormalizeCode(applicationCode);

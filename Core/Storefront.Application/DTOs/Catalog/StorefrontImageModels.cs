@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+
+namespace Storefront.Application.DTOs.Catalog;
+
+/// <summary>Bir ürünün taranacak görselleri, sitedeki sırasıyla.</summary>
+public sealed record StorefrontProductImages(string ExternalProductId, IReadOnlyList<StorefrontProductImage> Images);
+
+/// <summary>Taranacak görsel. SmallUrl aynı görselin sitedeki küçük kopyasıdır; varsa tarama onu indirir.</summary>
+public sealed record StorefrontProductImage(string Url, string? SmallUrl);
+
+/// <summary>Resimle / benzerlikle bulunan ürün. Similarity 0-1 arasıdır; 1 aynı görseldir.</summary>
+public sealed record StorefrontImageSearchHit(StorefrontCatalogSearchHit Product, float Similarity);
+
+/// <summary>
+/// Resimle aramanın durumu (panel). IsEnabled: sunucuda model dosyası ve Qdrant bağlantısı tanımlı; değilse sohbette fotoğraf
+/// düğmesi görünmez ve görseller taranmaz. FailedCount: defalarca denenip okunamayan görseller.
+/// </summary>
+public sealed record StorefrontImageIndexStatusResponse(
+    bool IsEnabled,
+    int TotalCount,
+    int IndexedCount,
+    int PendingCount,
+    int FailedCount,
+    DateTime? LastIndexedDate);
+
+/// <summary>
+/// Ürün görseli tarama görevinin ayarları; appsettings → "StorefrontImageIndex" ilk değerdir, sonrası
+/// BackgroundJobSettings'ten okunur.
+/// </summary>
+public sealed class StorefrontImageIndexOptions
+{
+    public const string SectionName = "StorefrontImageIndex";
+
+    /// <summary>Görev çalışsın mı (ilk değer; sonrası BackgroundJobs.IsEnabled).</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Görevin bekleyen görselleri kontrol etme aralığı (saniye).</summary>
+    public int PollSeconds { get; set; } = 120;
+
+    /// <summary>Bir çalışmada taranacak en fazla görsel; kalanı sonraki çalışmada sürer.</summary>
+    public int MaxImagesPerRun { get; set; } = 2000;
+
+    /// <summary>Aynı anda indirilen görsel sayısı.</summary>
+    public int Parallelism { get; set; } = 4;
+}

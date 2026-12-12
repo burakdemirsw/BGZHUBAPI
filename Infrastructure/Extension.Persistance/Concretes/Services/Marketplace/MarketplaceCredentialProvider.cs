@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Repositories;
 using Extension.Application.Services.Cargo;
+using Extension.Application.Services.ConnectionTest;
 using Extension.Application.Services.Marketplace;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,15 +19,18 @@ public class MarketplaceCredentialProvider : IMarketplaceCredentialProvider
     private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
     private readonly ICompanyExtensionRepository _companyExtensionRepository;
     private readonly ICompanyExtensionSettingRepository _companyExtensionSettingRepository;
+    private readonly IExtensionConnectionTestScope _connectionTestScope;
 
     public MarketplaceCredentialProvider(
         IExtensionDefinitionRepository extensionDefinitionRepository,
         ICompanyExtensionRepository companyExtensionRepository,
-        ICompanyExtensionSettingRepository companyExtensionSettingRepository)
+        ICompanyExtensionSettingRepository companyExtensionSettingRepository,
+        IExtensionConnectionTestScope connectionTestScope)
     {
         _extensionDefinitionRepository = extensionDefinitionRepository;
         _companyExtensionRepository = companyExtensionRepository;
         _companyExtensionSettingRepository = companyExtensionSettingRepository;
+        _connectionTestScope = connectionTestScope;
     }
 
     public async Task<MarketplaceCredentials> GetCredentialsAsync(Guid companyId, string providerCode, CancellationToken cancellationToken = default)
@@ -42,12 +46,22 @@ public class MarketplaceCredentialProvider : IMarketplaceCredentialProvider
             ?? await FindByCargoProviderCodeAsync(normalizedCode, cancellationToken)
             ?? throw new InvalidOperationException($"'{providerCode}' extension tanımı bulunamadı.");
 
-        var hasEnabledCompanyExtension = await _companyExtensionRepository
+        var companyExtension = await _companyExtensionRepository
             .GetWhere(x => x.CompanyId == companyId && x.ExtensionId == extension.Id && x.IsEnabled, tracking: false)
-            .AnyAsync(cancellationToken);
+            .Select(x => new { x.IsConnectionTestPassed, x.IsLegacyConnection })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (!hasEnabledCompanyExtension)
+        if (companyExtension is null)
             throw new InvalidOperationException($"'{providerCode}' extension'ı şirket için aktif değil.");
+
+        // Bağlantı testini geçmemiş ERP / web sitesi / pazaryeri eklentisinden veri çekilmez; test kendisi bu kontrolü atlar.
+        if (!_connectionTestScope.IsActive &&
+            !ExtensionConnectionReadiness.IsReady(extension.Code, companyExtension.IsConnectionTestPassed, companyExtension.IsLegacyConnection))
+        {
+            throw new InvalidOperationException(companyExtension.IsConnectionTestPassed == false
+                ? $"{extension.Name} bağlantısının son testi başarısız. Eklenti Ayarları'nda bilgileri kontrol edip yeniden test edin."
+                : $"{extension.Name} bağlantısı test edilmedi. Eklenti Ayarları'nda bağlantıyı test edin.");
+        }
 
         var settings = await _companyExtensionSettingRepository
             .GetWhere(x => x.CompanyId == companyId && x.ExtensionId == extension.Id, tracking: false)

@@ -32,6 +32,7 @@ public class StorefrontOrderPlacementService(
     IStorefrontPaymentMethodService paymentMethodService,
     IStorefrontProductService productService,
     StorefrontOrderGatewayResolver gatewayResolver,
+    IStorefrontPushNotifier pushNotifier,
     ILogger<StorefrontOrderPlacementService> logger) : IStorefrontOrderPlacementService
 {
     /// <summary>Kargo ücreti hesaplanmaz; sipariş 0 kargo ücretiyle gönderilir (mağaza gerekirse sitede düzeltir).</summary>
@@ -42,18 +43,29 @@ public class StorefrontOrderPlacementService(
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     /// <inheritdoc />
-    public async Task<StorefrontOrderSummaryCard> BuildSummaryAsync(StorefrontWidget widget, StorefrontCart cart, StorefrontCustomer customer, CancellationToken cancellationToken = default)
+    public async Task<StorefrontStockCheck> CheckStockAsync(StorefrontWidget widget, StorefrontCart cart, CancellationToken cancellationToken = default)
+    {
+        var stock = await RefreshAsync(widget, cart, cancellationToken);
+        if (stock.Changed)
+            await cartRepository.SaveChangesAsync();
+        return stock;
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontActionResult> BuildSummaryAsync(StorefrontWidget widget, StorefrontCart cart, StorefrontCustomer customer, StorefrontStockCheck? stock = null, CancellationToken cancellationToken = default)
     {
         var (address, payment) = await ResolveCheckoutAsync(widget, cart, customer, cancellationToken);
 
-        // Özet canlı fiyat ve stokla gösterilir; değişen satır sepette de güncellenir.
-        var refresh = await RefreshAsync(widget, cart, cancellationToken);
-        if (refresh.Changed)
-            await cartRepository.SaveChangesAsync();
+        // Özet canlı fiyat ve stokla gösterilir; aynı istekte az önce bakıldıysa site ikinci kez okunmaz.
+        stock ??= await CheckStockAsync(widget, cart, cancellationToken);
         if (cart.Lines.Count == 0)
-            throw StorefrontErrors.CartEmpty;
+            return SoldOutResult(cart, stock);
 
-        return BuildCard(cart, customer, address, payment, refresh.Notes);
+        return new StorefrontActionResult(
+            stock.Changed
+                ? "Stok kontrolünde sepetiniz güncellendi. Siparişinizi kontrol edip onaylayın."
+                : "Siparişinizi kontrol edip onaylayın.",
+            BuildCard(cart, customer, address, payment, stock));
     }
 
     /// <inheritdoc />
@@ -98,19 +110,18 @@ public class StorefrontOrderPlacementService(
         if (order is not null && order.StatusCode != StorefrontCodes.OrderStatuses.Failed)
             return await ExistingResultAsync(widget, order, cancellationToken);
 
-        // Onay anında fiyat ve stok yeniden okunur; değiştiyse sipariş verilmez, güncel özet döner.
-        var refresh = await RefreshAsync(widget, cart, cancellationToken);
-        if (refresh.Changed)
+        // Onay anında stok ve fiyat yeniden okunur (okunamazsa hata); değiştiyse sipariş verilmez, güncel özet döner.
+        var stock = await CheckStockAsync(widget, cart, cancellationToken);
+        if (stock.Changed)
         {
-            await cartRepository.SaveChangesAsync();
             if (cart.Lines.Count == 0)
-                throw StorefrontErrors.CartEmpty;
+                return SoldOutResult(cart, stock);
             return new StorefrontActionResult(
-                "Sepetinizdeki bazı ürünler değişti. Güncel özeti kontrol edip tekrar onaylayın.",
-                BuildCard(cart, customer, address, payment, refresh.Notes));
+                "Stok kontrolünde sepetinizde değişiklik çıktı; siparişiniz henüz verilmedi. Güncel özeti kontrol edip tekrar onaylayın.",
+                BuildCard(cart, customer, address, payment, stock));
         }
 
-        var summary = BuildCard(cart, customer, address, payment, []);
+        var summary = BuildCard(cart, customer, address, payment, stock);
         if (!string.Equals(summary.ConfirmationKey, key, StringComparison.Ordinal))
             return new StorefrontActionResult("Sipariş özetiniz güncellendi. Kontrol edip tekrar onaylayın.", summary);
 
@@ -118,7 +129,7 @@ public class StorefrontOrderPlacementService(
 
         // Sipariş önce "gönderiliyor" durumuyla yazılır; dış sisteme gönderim bundan sonra başlar.
         var isNew = order is null;
-        order = await PrepareOrderAsync(order, widget, session, cart, customer, address, payment, refresh, summary, customerNote, clientIp);
+        order = await PrepareOrderAsync(order, widget, session, cart, customer, address, payment, stock, summary, customerNote, clientIp);
         try
         {
             await orderRepository.SaveChangesAsync();
@@ -137,7 +148,7 @@ public class StorefrontOrderPlacementService(
         }
 
         // Ziyaretçi bağlantıyı kesse de gönderim yarıda bırakılmaz: buradan sonrası iptal belirteci almaz.
-        return await SendAsync(widget, cart, order, customer, mobile, address, payment, refresh.VatRates);
+        return await SendAsync(widget, cart, order, customer, mobile, address, payment, stock.VatRates);
     }
 
     private async Task<StorefrontActionResult> SendAsync(
@@ -163,7 +174,7 @@ public class StorefrontOrderPlacementService(
         {
             // Üye / adres yazılamadıysa sipariş gönderilmemiştir; ziyaretçi tekrar deneyebilir.
             logger.LogError(ex, "Storefront siparişi için üye / adres yazılamadı: OrderId={OrderId}", order.Id);
-            return await FailAsync(order, payment, "Üye / adres yazılamadı: " + ex.Message);
+            return await FailAsync(order, customer, mobile, payment, "Üye / adres yazılamadı: " + ex.Message);
         }
 
         var gatewayOrder = new StorefrontGatewayOrder(
@@ -197,13 +208,15 @@ public class StorefrontOrderPlacementService(
             order.UpdatedDate = now;
             CloseCart(cart, now);
             await orderRepository.SaveChangesAsync();
+            // Müşteriye mağazanın döneceği söylenir; mağaza bunu telefonundan öğrenir.
+            await pushNotifier.NotifyOrderUncertainAsync(ToPush(order, customer, mobile, payment), CancellationToken.None);
             return PendingResult(widget, order, payment.Name, uncertain: true);
         }
 
         if (!result.Succeeded)
         {
             logger.LogWarning("Storefront siparişi dış sistemde reddedildi: OrderId={OrderId}, Error={Error}", order.Id, result.ErrorMessage);
-            return await FailAsync(order, payment, result.ErrorMessage ?? "Sipariş oluşturulamadı.");
+            return await FailAsync(order, customer, mobile, payment, result.ErrorMessage ?? "Sipariş oluşturulamadı.");
         }
 
         var sentDate = DateTime.UtcNow;
@@ -215,9 +228,24 @@ public class StorefrontOrderPlacementService(
         order.UpdatedDate = sentDate;
         CloseCart(cart, sentDate);
         await orderRepository.SaveChangesAsync();
+        await pushNotifier.NotifyOrderSentAsync(ToPush(order, customer, mobile, payment), CancellationToken.None);
 
         return SentResult(widget, order, payment.Name, payment.Code);
     }
+
+    /// <summary>Telefon bildiriminin konusu: sipariş, müşteri (ad, telefon) ve ödeme.</summary>
+    private static StorefrontOrderPush ToPush(StorefrontOrder order, StorefrontCustomer customer, string mobile, StorefrontPaymentMethodOption payment) =>
+        new(order.CompanyId,
+            order.Id,
+            order.SessionId,
+            order.ExternalOrderNumber ?? order.ExternalOrderId,
+            order.GrandTotal,
+            order.CurrencyCode,
+            payment.Name,
+            payment.Code == StorefrontCodes.PaymentMethods.BankTransfer,
+            $"{customer.FirstName} {customer.LastName}".Trim(),
+            mobile,
+            order.ErrorMessage);
 
     /// <summary>Yeni sipariş kaydı açar ya da başarısız olmuş kaydı (sepet başına tek kayıt) yeniden kullanır.</summary>
     private async Task<StorefrontOrder> PrepareOrderAsync(
@@ -228,7 +256,7 @@ public class StorefrontOrderPlacementService(
         StorefrontCustomer customer,
         StorefrontCustomerAddress address,
         StorefrontPaymentMethodOption payment,
-        RefreshResult refresh,
+        StorefrontStockCheck stock,
         StorefrontOrderSummaryCard summary,
         string? customerNote,
         string? clientIp)
@@ -281,7 +309,7 @@ public class StorefrontOrderPlacementService(
                 VariantDescription = line.VariantDescription,
                 Quantity = line.Quantity,
                 UnitPrice = line.UnitPrice,
-                VatRate = refresh.VatRates.GetValueOrDefault(line.Id),
+                VatRate = stock.VatRates.GetValueOrDefault(line.Id),
                 LineTotal = line.UnitPrice * line.Quantity,
                 CreatedDate = now,
                 UpdatedDate = now,
@@ -293,13 +321,19 @@ public class StorefrontOrderPlacementService(
         return order;
     }
 
-    private async Task<StorefrontActionResult> FailAsync(StorefrontOrder order, StorefrontPaymentMethodOption payment, string error)
+    private async Task<StorefrontActionResult> FailAsync(
+        StorefrontOrder order,
+        StorefrontCustomer customer,
+        string mobile,
+        StorefrontPaymentMethodOption payment,
+        string error)
     {
         var now = DateTime.UtcNow;
         order.StatusCode = StorefrontCodes.OrderStatuses.Failed;
         order.ErrorMessage = Truncate(error, MaxErrorLength);
         order.UpdatedDate = now;
         await orderRepository.SaveChangesAsync();
+        await pushNotifier.NotifyOrderFailedAsync(ToPush(order, customer, mobile, payment), CancellationToken.None);
 
         return new StorefrontActionResult(
             "Siparişiniz şu anda oluşturulamadı.",
@@ -387,11 +421,11 @@ public class StorefrontOrderPlacementService(
     /// Sepet satırlarını dış sistemden canlı okur: stokta olmayan satır çıkarılır, stoğu aşan adet düşürülür, fiyat
     /// güncellenir. Kaydetmez.
     /// </summary>
-    private async Task<RefreshResult> RefreshAsync(StorefrontWidget widget, StorefrontCart cart, CancellationToken cancellationToken)
+    private async Task<StorefrontStockCheck> RefreshAsync(StorefrontWidget widget, StorefrontCart cart, CancellationToken cancellationToken)
     {
         var products = new Dictionary<string, StorefrontCatalogProductModel?>(StringComparer.Ordinal);
         foreach (var productId in cart.Lines.Select(l => l.ExternalProductId).Distinct(StringComparer.Ordinal))
-            products[productId] = await productService.GetProductAsync(widget.CompanyId, widget.CompanyExtensionId, productId, cancellationToken);
+            products[productId] = await ReadLiveAsync(widget, cart, productId, cancellationToken);
 
         var notes = new List<string>();
         var vatRates = new Dictionary<Guid, decimal>();
@@ -444,26 +478,44 @@ public class StorefrontOrderPlacementService(
         if (changed)
             cart.UpdatedDate = now;
 
-        return new RefreshResult(changed, notes, vatRates);
+        return new StorefrontStockCheck(changed, notes, vatRates, now);
     }
+
+    /// <summary>
+    /// Ürünü siteden okur. Site cevap vermezse stok bilinmiyor demektir: ürün tükenmiş sayılmaz, sipariş de verilmez.
+    /// </summary>
+    private async Task<StorefrontCatalogProductModel?> ReadLiveAsync(StorefrontWidget widget, StorefrontCart cart, string productId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await productService.GetProductAsync(widget.CompanyId, widget.CompanyExtensionId, productId, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Storefront sipariş öncesi stok kontrolü yapılamadı: CartId={CartId}, ProductId={ProductId}", cart.Id, productId);
+            throw StorefrontErrors.StockCheckFailed;
+        }
+    }
+
+    /// <summary>Stok kontrolünde sepetteki ürünlerin hepsi tükendi: nedeni ve boşalan sepet.</summary>
+    internal static StorefrontActionResult SoldOutResult(StorefrontCart cart, StorefrontStockCheck stock)
+        => new($"Stok kontrolünde sepetinizde satın alınabilecek ürün kalmadı; sipariş verilmedi. {string.Join(" ", stock.Notes)}",
+            StorefrontCartService.ToCard(cart));
 
     private StorefrontOrderSummaryCard BuildCard(
         StorefrontCart cart,
         StorefrontCustomer customer,
         StorefrontCustomerAddress address,
         StorefrontPaymentMethodOption payment,
-        IReadOnlyList<string> notes)
+        StorefrontStockCheck stock)
     {
         var cartCard = StorefrontCartService.ToCard(cart);
         var mobile = customerService.GetMobile(customer) ?? string.Empty;
         var email = customerService.GetEmail(customer);
 
-        var notice = new List<string>(notes)
-        {
-            payment.IsCashOnDelivery
-                ? "Ödemeyi siparişinizi teslim alırken yapacaksınız."
-                : "Havale / EFT bilgileri sipariş onaylandıktan sonra gösterilecek.",
-        };
+        var notice = payment.IsCashOnDelivery
+            ? "Ödemeyi siparişinizi teslim alırken yapacaksınız."
+            : "Havale / EFT bilgileri sipariş onaylandıktan sonra gösterilecek.";
 
         return new StorefrontOrderSummaryCard(
             cartCard.Lines,
@@ -477,7 +529,9 @@ public class StorefrontOrderPlacementService(
             FormatAddress(address),
             payment.Code,
             payment.Name,
-            string.Join(" ", notice),
+            notice,
+            stock.CheckedDate,
+            stock.Notes,
             ComputeKey(cart, customer, mobile, email, address, payment));
     }
 
@@ -510,7 +564,7 @@ public class StorefrontOrderPlacementService(
     {
         var phone = address.RecipientPhone is null ? null : $" ({StorefrontContactRules.FormatMobile(address.RecipientPhone)})";
         var zip = string.IsNullOrWhiteSpace(address.ZipCode) ? string.Empty : $" {address.ZipCode}";
-        return $"{address.RecipientFirstName} {address.RecipientLastName}{phone} — {address.Address}, {address.DistrictName} / {address.CityName}{zip}";
+        return $"{address.RecipientFirstName} {address.RecipientLastName}{phone} — {StorefrontAddressText.FullLine(address)}, {address.DistrictName} / {address.CityName}{zip}";
     }
 
     private static void CloseCart(StorefrontCart cart, DateTime now)
@@ -529,6 +583,4 @@ public class StorefrontOrderPlacementService(
 
     private static string? Truncate(string? value, int maxLength)
         => string.IsNullOrEmpty(value) ? value : value.Length <= maxLength ? value : value[..maxLength];
-
-    private sealed record RefreshResult(bool Changed, IReadOnlyList<string> Notes, IReadOnlyDictionary<Guid, decimal> VatRates);
 }

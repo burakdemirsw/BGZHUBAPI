@@ -37,7 +37,10 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
             OrderLineItemStatusEnum.CANCEL_REQUESTED,
             OrderLineItemStatusEnum.REFUNDED,
             OrderLineItemStatusEnum.REFUND_REQUESTED,
-            OrderLineItemStatusEnum.REFUND_REQUEST_ACCEPTED
+            OrderLineItemStatusEnum.REFUND_REQUEST_ACCEPTED,
+            OrderLineItemStatusEnum.RETURN_PARCEL_WAITING,
+            OrderLineItemStatusEnum.RETURN_IN_TRANSIT,
+            OrderLineItemStatusEnum.RETURN_DELIVERED
         ];
 
         /// <summary>Müşteriye paket durumu yerine sipariş durumu gösterilen sipariş durumları.</summary>

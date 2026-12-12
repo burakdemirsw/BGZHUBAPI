@@ -7,12 +7,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.Services;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 
 namespace Persistance.Concretes.Services
 {
@@ -30,11 +29,14 @@ namespace Persistance.Concretes.Services
         private readonly SessionOptions _sessionOptions;
         private readonly object _sessionLock = new();
         private bool _disposed;
-        private bool _modelNotFound;
 
         // CLIP ViT-B/32 için sabitler
         private const int ImageSize = 224;
         private const int EmbeddingDim = 512;
+        private const int BytesPerPixel = 4;
+
+        /// <summary>Modelin arama uzayındaki çıktısı; dışa aktarılan modelde başka çıktılar da bulunabilir.</summary>
+        private const string EmbeddingOutputName = "image_embeds";
 
         // CLIP normalization değerleri
         private static readonly float[] Mean = [0.48145466f, 0.4578275f, 0.40821073f];
@@ -43,21 +45,25 @@ namespace Persistance.Concretes.Services
         public int EmbeddingDimension => EmbeddingDim;
         public string ModelVersion => _modelVersion;
 
+        /// <inheritdoc />
+        public bool IsAvailable => _session is not null || File.Exists(_modelPath);
+
         public OnnxEmbeddingService(
             IConfiguration config,
             ILogger<OnnxEmbeddingService> logger,
-            IHttpClientFactory httpClientFactory)
+            IHttpClientFactory httpClientFactory,
+            IHostEnvironment environment)
         {
             _logger = logger;
             _httpClient = httpClientFactory.CreateClient("ImageDownloader");
             _httpClient.Timeout = TimeSpan.FromSeconds(30);
 
             var configPath = config["Onnx:ModelPath"];
-                        _modelPath = string.IsNullOrEmpty(configPath)
-                            ? Path.Combine(AppContext.BaseDirectory, "models", "clip_visual.onnx")
-                            : Path.IsPathRooted(configPath)
-                                ? configPath
-                                : Path.Combine(AppContext.BaseDirectory, configPath);
+            _modelPath = string.IsNullOrEmpty(configPath)
+                ? Path.Combine(environment.ContentRootPath, "App_Data", "models", "vision_model.onnx")
+                : Path.IsPathRooted(configPath)
+                    ? configPath
+                    : Path.Combine(environment.ContentRootPath, configPath);
 
             _modelVersion = config["Onnx:ModelVersion"] ?? "clip-vit-b-32";
 
@@ -67,9 +73,10 @@ namespace Persistance.Concretes.Services
                 GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL
             };
 
-            // Thread sayısını sınırla (CPU için)
-            _sessionOptions.InterOpNumThreads = Environment.ProcessorCount;
-            _sessionOptions.IntraOpNumThreads = Environment.ProcessorCount;
+            // Katalog taraması sunucunun bütün işlemcisini kullanıp diğer istekleri yavaşlatmasın: varsayılan yarısıdır.
+            var threads = config.GetValue<int?>("Onnx:Threads") ?? 0;
+            _sessionOptions.InterOpNumThreads = 1;
+            _sessionOptions.IntraOpNumThreads = threads > 0 ? threads : Math.Max(Environment.ProcessorCount / 2, 1);
 
             // GPU kullanımı (opsiyonel)
             var useGpu = config.GetValue<bool>("Onnx:UseGpu");
@@ -89,11 +96,10 @@ namespace Persistance.Concretes.Services
             // Model dosyası kontrolü - lazy loading için sadece uyarı ver
             if (!File.Exists(_modelPath))
             {
-                _modelNotFound = true;
                 _logger.LogWarning(
                     "ONNX model dosyası bulunamadı: {ModelPath}. " +
                     "Embedding servisi kullanılamayacak. " +
-                    "Lütfen CLIP modelini indirin ve models klasörüne yerleştirin.",
+                    "Lütfen CLIP modelini indirin ve bu yola yerleştirin.",
                     _modelPath);
             }
             else
@@ -115,14 +121,12 @@ namespace Persistance.Concretes.Services
                 if (_session != null)
                     return _session;
 
-                if (_modelNotFound || !File.Exists(_modelPath))
+                if (!File.Exists(_modelPath))
                 {
                     throw new InvalidOperationException(
                         $"ONNX model dosyası bulunamadı: {_modelPath}. " +
                         "Lütfen CLIP modelini indirin:\n" +
-                        "1. https://huggingface.co/openai/clip-vit-base-patch32 adresinden modeli indirin\n" +
-                        "2. Model dosyasını 'models/clip_visual.onnx' olarak kaydedin\n" +
-                        "3. Veya Python ile: optimum-cli export onnx --model openai/clip-vit-base-patch32 models/");
+                        "https://huggingface.co/Xenova/clip-vit-base-patch32 → onnx/vision_model.onnx");
                 }
 
                 _session = new InferenceSession(_modelPath, _sessionOptions);
@@ -136,27 +140,18 @@ namespace Persistance.Concretes.Services
         /// <inheritdoc />
         public async Task<float[]> GenerateEmbeddingAsync(Stream imageStream, CancellationToken ct = default)
         {
-            ct.ThrowIfCancellationRequested();
-
-            using var image = await Image.LoadAsync<Rgb24>(imageStream, ct);
-            return ProcessImage(image);
+            using var buffer = new MemoryStream();
+            await imageStream.CopyToAsync(buffer, ct);
+            return ProcessImage(buffer.ToArray());
         }
 
         /// <inheritdoc />
         public async Task<float[]> GenerateEmbeddingFromUrlAsync(string imageUrl, CancellationToken ct = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(imageUrl);
-            ct.ThrowIfCancellationRequested();
 
             _logger.LogDebug("Görsel indiriliyor: {Url}", imageUrl);
-
-            using var response = await _httpClient.GetAsync(imageUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            using var image = await Image.LoadAsync<Rgb24>(stream, ct);
-
-            return ProcessImage(image);
+            return ProcessImage(await _httpClient.GetByteArrayAsync(imageUrl, ct));
         }
 
         /// <inheritdoc />
@@ -210,24 +205,21 @@ namespace Persistance.Concretes.Services
         }
 
         /// <inheritdoc />
-        public async Task<float[]> GenerateEmbeddingFromBytesAsync(byte[] imageBytes, CancellationToken ct = default)
+        public Task<float[]> GenerateEmbeddingFromBytesAsync(byte[] imageBytes, CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(imageBytes);
             ct.ThrowIfCancellationRequested();
 
-            using var stream = new MemoryStream(imageBytes);
-            using var image = await Image.LoadAsync<Rgb24>(stream, ct);
-
-            return ProcessImage(image);
+            return Task.FromResult(ProcessImage(imageBytes));
         }
 
-        private float[] ProcessImage(Image<Rgb24> image)
+        private float[] ProcessImage(byte[] imageBytes)
         {
             // Lazy loading ile session al
             var session = GetSession();
 
             // 1. Preprocess: Resize + Normalize
-            var tensor = PreprocessImage(image);
+            var tensor = PreprocessImage(imageBytes);
 
             // 2. ONNX inference çalıştır
             var inputName = session.InputMetadata.First().Key;
@@ -237,35 +229,43 @@ namespace Persistance.Concretes.Services
             };
 
             using var results = session.Run(inputs);
-            var output = results.First().AsEnumerable<float>().ToArray();
+            var output = (results.FirstOrDefault(r => r.Name == EmbeddingOutputName) ?? results.First()).AsEnumerable<float>().ToArray();
 
             // 3. L2 Normalize (cosine similarity için gerekli)
             return L2Normalize(output);
         }
 
-        private static DenseTensor<float> PreprocessImage(Image<Rgb24> image)
+        private static DenseTensor<float> PreprocessImage(byte[] imageBytes)
         {
+            // Telefon fotoğrafı yan kaydedilip yönü ayrıca yazılmış olabilir; okurken düzeltilir.
+            using var source = SkiaImageReader.Decode(imageBytes)
+                ?? throw new InvalidOperationException(
+                    "Görsel okunamadı: dosya bozuk, biçimi desteklenmiyor (JPEG, PNG ya da WebP olmalı) ya da boyutları çok büyük.");
+
             // CLIP için 224x224'e resize (center crop)
-            image.Mutate(x => x.Resize(new ResizeOptions
-            {
-                Size = new Size(ImageSize, ImageSize),
-                Mode = ResizeMode.Crop,
-                Position = AnchorPositionMode.Center
-            }));
+            var side = Math.Min(source.Width, source.Height);
+            var left = (source.Width - side) / 2;
+            var top = (source.Height - side) / 2;
+            using var square = SkiaImageReader.Render(source, new SKRectI(left, top, left + side, top + side), ImageSize, ImageSize);
 
             // [1, 3, 224, 224] tensor oluştur (NCHW format)
             var tensor = new DenseTensor<float>([1, 3, ImageSize, ImageSize]);
+            var values = tensor.Buffer.Span;
+            var pixels = square.GetPixelSpan();
+            var rowBytes = square.RowBytes;
+            var plane = ImageSize * ImageSize;
 
             for (int y = 0; y < ImageSize; y++)
             {
                 for (int x = 0; x < ImageSize; x++)
                 {
-                    var pixel = image[x, y];
+                    var pixel = y * rowBytes + x * BytesPerPixel;
+                    var index = y * ImageSize + x;
 
                     // RGB kanalları: [0,255] → [0,1] → normalize with mean/std
-                    tensor[0, 0, y, x] = ((pixel.R / 255f) - Mean[0]) / Std[0]; // R
-                    tensor[0, 1, y, x] = ((pixel.G / 255f) - Mean[1]) / Std[1]; // G
-                    tensor[0, 2, y, x] = ((pixel.B / 255f) - Mean[2]) / Std[2]; // B
+                    values[index] = ((pixels[pixel] / 255f) - Mean[0]) / Std[0]; // R
+                    values[plane + index] = ((pixels[pixel + 1] / 255f) - Mean[1]) / Std[1]; // G
+                    values[2 * plane + index] = ((pixels[pixel + 2] / 255f) - Mean[2]) / Std[2]; // B
                 }
             }
 

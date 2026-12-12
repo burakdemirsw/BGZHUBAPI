@@ -14,14 +14,14 @@ public static class OrderSmsCodes
         public const byte Sent = 2;
         public const byte Failed = 3;
 
-        /// <summary>Metin takip numarası istiyor, sipariş henüz takip numarası almadı; sonraki turlarda yeniden bakılır.</summary>
+        /// <summary>Metin takip numarası istiyor, sipariş henüz takip numarası almadı; takip turlarında yeniden bakılır.</summary>
         public const byte WaitingTracking = 4;
     }
 
     /// <summary>dbo.OrderSmsWebhookEvents.StatusCode</summary>
     public static class WebhookEventStatuses
     {
-        /// <summary>Kaydedildi, işlenmeyi bekliyor (kuyruk hemen, kaçarsa arka plan işi işler).</summary>
+        /// <summary>Kaydedildi, işlenmeyi bekliyor (kuyruk hemen, kaçarsa takip turu işler).</summary>
         public const byte Pending = 1;
 
         /// <summary>SMS kaydı açıldı (gönderildi, başarısız ya da takip numarası bekliyor); sonrası gönderim kaydında izlenir.</summary>
@@ -30,7 +30,7 @@ public static class OrderSmsCodes
         /// <summary>SMS gerekmedi: durumun metni kapalı, süre aşıldı, SMS'i daha önce açıldı ya da uygulama kapalı.</summary>
         public const byte Skipped = 3;
 
-        /// <summary>Sipariş siteden okunamadı; deneme hakkı bitene kadar arka plan işi yeniden dener.</summary>
+        /// <summary>Sipariş siteden okunamadı; deneme hakkı bitene kadar takip turu yeniden dener.</summary>
         public const byte Failed = 4;
     }
 
@@ -45,13 +45,10 @@ public static class OrderSmsCodes
     /// <summary>Ticimax bildirimi (webhook).</summary>
     public static class Webhook
     {
-        /// <summary>Son bu kadar saatte bildirim geldiyse sitenin bildirimi çalışıyor sayılır; tarama yedek aralığa iner.</summary>
-        public const int ActiveWindowHours = 24;
-
         /// <summary>Bildirim kayıtları bu kadar gün saklanır.</summary>
         public const int RetentionDays = 30;
 
-        /// <summary>Kuyrukta işlenmemiş kalan bildirimi arka plan işi bu kadar dakika sonra işler (iki taraf aynı anda işlemesin).</summary>
+        /// <summary>Kuyrukta işlenmemiş kalan bildirimi takip turu bu kadar dakika sonra işler (iki taraf aynı anda işlemesin).</summary>
         public const int PendingGraceMinutes = 2;
     }
 

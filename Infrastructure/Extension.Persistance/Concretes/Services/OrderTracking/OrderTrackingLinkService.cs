@@ -42,6 +42,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         private readonly IOrderTrackingLinkRepository _linkRepository;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
         private readonly IOrderTrackingService _orderTrackingService;
+        private readonly IOrderTrackingSiteSelectionService _siteSelectionService;
         private readonly ICompanySettingService _companySettingService;
         private readonly IClientAppUrlResolver _clientAppUrlResolver;
 
@@ -49,12 +50,14 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             IOrderTrackingLinkRepository linkRepository,
             ICompanyExtensionRepository companyExtensionRepository,
             IOrderTrackingService orderTrackingService,
+            IOrderTrackingSiteSelectionService siteSelectionService,
             ICompanySettingService companySettingService,
             IClientAppUrlResolver clientAppUrlResolver)
         {
             _linkRepository = linkRepository;
             _companyExtensionRepository = companyExtensionRepository;
             _orderTrackingService = orderTrackingService;
+            _siteSelectionService = siteSelectionService;
             _companySettingService = companySettingService;
             _clientAppUrlResolver = clientAppUrlResolver;
         }
@@ -74,6 +77,8 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
+
+            await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
             // Sağlayıcıda olmayan siparişe bağlantı açılmaz; extension ve şirket eşleşmesi de burada denetlenir.
             var order = await _orderTrackingService.GetOrderAsync(
@@ -171,12 +176,14 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             return await SendLinkSmsAsync(link, brandName, smsProviderCode, cancellationToken);
         }
 
-        /// <summary>Şirkette etkin olan ve siparişi okunabilen sağlayıcılar, şirketteki önceliğe göre.</summary>
+        /// <summary>
+        /// Şirkette etkin, siparişi okunabilen ve uygulamada kullanılan sağlayıcılar, şirketteki önceliğe göre.
+        /// </summary>
         public async Task<List<OrderTrackingLinkProviderResponse>> GetProvidersAsync(
             Guid companyId,
             CancellationToken cancellationToken = default)
         {
-            return await _companyExtensionRepository
+            var providers = await _companyExtensionRepository
                 .GetWhere(x => x.CompanyId == companyId
                             && x.IsEnabled
                             && x.Extension.IsActive
@@ -184,6 +191,9 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 .OrderBy(x => x.Priority)
                 .Select(x => new OrderTrackingLinkProviderResponse(x.ExtensionId, x.Extension.Code, x.Extension.Name))
                 .ToListAsync(cancellationToken);
+
+            var selection = await _siteSelectionService.GetAsync(companyId, cancellationToken);
+            return providers.Where(p => selection.Includes(p.Code)).ToList();
         }
 
         // ══════════════════════════════════════════════════════════════════════════════

@@ -266,6 +266,8 @@ namespace Extension.Persistance.Concretes.Services
                         ? null
                         : JsonSerializer.Serialize(tool.Parameters, ParametersJsonOptions);
 
+                    var toolType = ExtensionToolTypes.FromDescription(tool.Description);
+
                     var existing = existingForExtension.FirstOrDefault(x =>
                         string.Equals(x.ToolName, toolName, StringComparison.OrdinalIgnoreCase));
 
@@ -279,7 +281,11 @@ namespace Extension.Persistance.Concretes.Services
                             ToolName = toolName,
                             ToolDescription = description,
                             ParametersJson = parametersJson,
-                            IsActive = true,
+                            ToolType = toolType,
+                            // Yeni okuma aracı açık, yeni yazma aracı kapalı başlar: Sistem Yöneticisi denedikten sonra
+                            // Araç İzinleri'nden açar, ardından her şirket kendi iznini verir.
+                            IsActive = toolType == ExtensionToolTypes.Read,
+                            IsAllowedByDefault = toolType == ExtensionToolTypes.Read,
                             TimeoutSeconds = 30,
                             SortOrder = index,
                             CreatedDate = now,
@@ -297,13 +303,16 @@ namespace Extension.Persistance.Concretes.Services
                     var hasChanges =
                         !string.Equals(existing.ToolDescription, description, StringComparison.Ordinal) ||
                         !string.Equals(existing.ParametersJson, parametersJson, StringComparison.Ordinal) ||
+                        !string.Equals(existing.ToolType, toolType, StringComparison.Ordinal) ||
                         existing.SortOrder != index;
 
-                    // IsActive, TimeoutSeconds, SchemaJson ve ExamplePrompt admin tarafından yönetilir; koddan ezilmez.
+                    // IsActive, IsAllowedByDefault, DisplayName, TimeoutSeconds, SchemaJson ve ExamplePrompt admin
+                    // tarafından yönetilir; koddan ezilmez. Tip koddan gelir.
                     if (hasChanges)
                     {
                         existing.ToolDescription = description;
                         existing.ParametersJson = parametersJson;
+                        existing.ToolType = toolType;
                         existing.SortOrder = index;
                         existing.UpdatedDate = now;
                         _extensionFunctionToolRepository.Update(existing);
@@ -439,7 +448,10 @@ namespace Extension.Persistance.Concretes.Services
                 entity.TimeoutSeconds,
                 entity.SortOrder,
                 entity.CreatedDate,
-                entity.UpdatedDate);
+                entity.UpdatedDate,
+                entity.ToolType,
+                entity.IsAllowedByDefault,
+                entity.DisplayName);
         }
     }
 }

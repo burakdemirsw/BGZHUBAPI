@@ -50,6 +50,28 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<StorefrontChatSessionResponse>.Success(data));
     }
 
+    /// <summary>Ziyaretçinin sohbet başında girdiği cep telefonu (widget ayarı açıksa mesajdan önce zorunlu).</summary>
+    [AllowAnonymous]
+    [HttpPost("phone")]
+    public async Task<ActionResult<ApiResponse<StorefrontChatPhoneResponse>>> SetPhoneAsync(
+        [FromBody] SetStorefrontChatPhoneRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.SetPhoneAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontChatPhoneResponse>.Success(data));
+    }
+
+    /// <summary>Adres formunun listesi: ilin ilçeleri ya da (district verilirse) ilçenin mahalle ve köyleri.</summary>
+    [AllowAnonymous]
+    [HttpPost("address-options")]
+    public async Task<ActionResult<ApiResponse<StorefrontAddressOptionsResponse>>> GetAddressOptionsAsync(
+        [FromBody] StorefrontAddressOptionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetAddressOptionsAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontAddressOptionsResponse>.Success(data));
+    }
+
     /// <summary>Ziyaretçi mesajını kaydeder ve sohbetin cevabını döner.</summary>
     [AllowAnonymous]
     [HttpPost("message")]

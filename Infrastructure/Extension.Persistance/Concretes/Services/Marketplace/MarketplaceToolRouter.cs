@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -138,6 +139,12 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly ITrendyolEFaturamService _trendyolEFaturamService;
     private readonly IExtensionRequestLogContextAccessor _extensionRequestLogContextAccessor;
 
+    /// <summary>
+    /// Sağlayıcıya özel dosyalarda (MarketplaceToolRouter.{Sağlayıcı}.cs) tanımlanan ek tool setleri; bu dosyadaki
+    /// tanımlara eklenir. Yeni sağlayıcı tool'u bu dosyaya değil, sağlayıcının kendi dosyasına yazılır.
+    /// </summary>
+    private readonly ProviderToolSet[] _extraToolSets;
+
     public MarketplaceToolRouter(
         ITrendyolService trendyolService,
         IBeymenService beymenService,
@@ -178,6 +185,18 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         _suratCargoService = suratCargoService;
         _trendyolEFaturamService = trendyolEFaturamService;
         _extensionRequestLogContextAccessor = extensionRequestLogContextAccessor;
+        _extraToolSets =
+        [
+            CreateTicimaxToolSet(),
+            CreateIkasToolSet(),
+            CreateHepsiburadaToolSet(),
+            CreateShopifyToolSet(),
+            CreateTrendyolToolSet(),
+            CreateBeymenToolSet(),
+            CreateBoynerToolSet(),
+            CreateIdeasoftToolSet(),
+            CreateCicekSepetiToolSet()
+        ];
     }
 
     public IReadOnlyList<OpenAiTool> GetTools(string providerCode)
@@ -186,7 +205,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         if (canonicalCode is null)
             return [];
 
-        return canonicalCode switch
+        IReadOnlyList<OpenAiTool> baseTools = canonicalCode switch
         {
             "ikas" =>
             [
@@ -276,7 +295,16 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             ],
             _ => []
         };
+
+        var extraTools = _extraToolSets
+            .Where(set => set.ProviderCode == canonicalCode)
+            .SelectMany(set => set.Tools)
+            .ToList();
+        return extraTools.Count == 0 ? baseTools : [.. baseTools, .. extraTools];
     }
+
+    private ProviderToolSet? FindExtraToolSet(string toolName)
+        => _extraToolSets.FirstOrDefault(set => set.Contains(toolName));
 
     /// <summary>
     /// Extension kodunu / mention takma adını router'ın tanıdığı kanonik provider koduna çevirir.
@@ -314,7 +342,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
 
     public bool CanHandle(string toolName)
     {
-        return toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase)
+        return FindExtraToolSet(toolName) is not null
+            || toolName.Equals(TrendyolGetOrdersTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrdersByDateTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(TrendyolGetOrderByPackageNumberTool, StringComparison.OrdinalIgnoreCase)
@@ -393,7 +422,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         if (string.IsNullOrWhiteSpace(toolName))
             return MarketplaceToolResult.Fail("unknown", string.Empty, "Tool adı zorunludur.");
 
-        var providerCode = ResolveProviderCodeByToolName(toolName);
+        var providerCode = FindExtraToolSet(toolName)?.ProviderCode ?? ResolveProviderCodeByToolName(toolName);
         _extensionRequestLogContextAccessor.Set(companyId, providerCode, toolName);
         try
         {
@@ -496,6 +525,10 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         CancellationToken cancellationToken)
     {
         var payload = string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson;
+
+        var extraToolSet = FindExtraToolSet(toolName);
+        if (extraToolSet is not null)
+            return await extraToolSet.ExecuteAsync(companyId, toolName, payload, cancellationToken);
 
         if (IsCicekSepetiTool(toolName))
             return await ExecuteCicekSepetiToolAsync(companyId, toolName, payload, cancellationToken);
@@ -1904,7 +1937,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = IkasGetOrdersTool,
-            Description = "İkas siparişlerini çeker (select). Gerekli ayarlar: store_name, api_key, api_secret. Opsiyonel: api_version.",
+            Description = "İkas siparişlerini çeker (select); sipariş, gönderim ve ödeme durumuna göre süzülebilir. Dönem toplamı için ikas_get_sales_summary kullan. Gerekli ayarlar: store_name, api_key, api_secret. Opsiyonel: api_version.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
@@ -1914,6 +1947,9 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["customerEmail"] = new() { Type = "string", Description = "Müşteri e-posta (opsiyonel)." },
                     ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
                     ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
+                    ["orderStatuses"] = BuildIkasStatusFilter<OrderStatusEnum>("Sipariş durumu (opsiyonel), örn. REFUND_REQUESTED iade talepleri, CANCELLED iptaller."),
+                    ["orderPackageStatuses"] = BuildIkasStatusFilter("Gönderim durumu (opsiyonel), örn. UNFULFILLED kargolanmayı bekleyenler, FULFILLED kargodakiler.", IkasOrderPackageStatusCodes),
+                    ["orderPaymentStatuses"] = BuildIkasStatusFilter<OrderPaymentStatusEnum>("Ödeme durumu (opsiyonel), örn. WAITING ödeme bekleyenler."),
                     ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." },
                     ["limit"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
                 }

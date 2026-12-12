@@ -9,9 +9,11 @@ using Ai.Application.DTOs.AiToolGap;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.DTOs.Message;
 using Extension.Application;
+using Extension.Application.DTOs.Company;
 using Extension.Application.DTOs.Nebim;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
+using Extension.Application.Services;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
 using Domain.Entities;
@@ -44,6 +46,7 @@ public class AiChatService : IAiChatService
     private readonly IConversationRepository _conversationRepository;
     private readonly INebimToolRouter _nebimToolRouter;
     private readonly IMarketplaceToolRouter _marketplaceToolRouter;
+    private readonly IExtensionToolPermissionService _toolPermissionService;
     private readonly IAiToolGapService _aiToolGapService;
     private readonly IAiChatContextService _contextService;
     private readonly IAiAppModelService _appModelService;
@@ -60,6 +63,7 @@ public class AiChatService : IAiChatService
         IConversationRepository conversationRepository,
         INebimToolRouter nebimToolRouter,
         IMarketplaceToolRouter marketplaceToolRouter,
+        IExtensionToolPermissionService toolPermissionService,
         IAiToolGapService aiToolGapService,
         IAiChatContextService contextService,
         IAiAppModelService appModelService,
@@ -75,6 +79,7 @@ public class AiChatService : IAiChatService
         _conversationRepository = conversationRepository;
         _nebimToolRouter = nebimToolRouter;
         _marketplaceToolRouter = marketplaceToolRouter;
+        _toolPermissionService = toolPermissionService;
         _aiToolGapService = aiToolGapService;
         _contextService = contextService;
         _appModelService = appModelService;
@@ -195,14 +200,21 @@ public class AiChatService : IAiChatService
             ? await _nebimToolRouter.SelectToolsAsync(request.CompanyId, cancellationToken)
             : EmptyToolSelection;
 
-        var marketplaceTools = isNebim ? [] : ResolveMarketplaceTools(extension);
+        // Koddaki araçlardan yalnız genel olarak açık ve şirketin izin verdiği araçlar modele sunulur (Araç İzinleri);
+        // sunulmayan araç HandleToolCallAsync'te çalıştırılmaz.
+        var codeTools = isNebim ? [] : ResolveMarketplaceTools(extension);
+        var toolAccess = isNebim || codeTools.Count == 0
+            ? null
+            : await _toolPermissionService.GetToolAccessAsync(request.CompanyId, extension.ExtensionId, cancellationToken);
+        var marketplaceTools = FilterAllowedTools(codeTools, toolAccess);
 
         var gapScope = new ToolGapScope(request.CompanyId, extension.ExtensionId, request.ConversationId, userMessageId, request.UserId, effectiveMessage);
-        if (AiToolGapDetector.DetectSelectionGap(effectiveMessage, isNebim, toolSelection, marketplaceTools.Count) is { } selectionGap)
+        if (AiToolGapDetector.DetectSelectionGap(effectiveMessage, isNebim, toolSelection, codeTools.Count) is { } selectionGap)
             await RecordToolGapAsync(gapScope, selectionGap.Reason, cancellationToken, contextJson: selectionGap.ContextJson);
 
         // Koşullu talimatlar (ör. uygun araç yoksa) araç seçimine göre eklendiği için talimat araç seçiminden sonra kurulur.
-        var prompts = AiChatInstructionBuilder.BuildPrompts(request.CompanyId, knowledge, toolSelection.HasToolMatch);
+        var prompts = AiChatInstructionBuilder.BuildPrompts(
+            request.CompanyId, knowledge, toolSelection.HasToolMatch, AiChatInstructionBuilder.BuildClosedToolsInstruction(codeTools, toolAccess));
         var (instructions, input) = _openAiClientService.BuildOpenAiMessages(prompts, turn.History, effectiveMessage, turn.File, turn.FileType);
         var toolDefinitions = BuildToolDefinitions(toolSelection, marketplaceTools);
         var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, Source: AiRequestSources.AiChat);
@@ -495,6 +507,16 @@ public class AiChatService : IAiChatService
 
         tools.AddRange(marketplaceTools);
         return tools;
+    }
+
+    /// <summary>
+    /// Koddaki araçlardan şirketin kullanabildiklerini bırakır. İzin bilgisi yoksa (Nebim, aracı olmayan eklenti) liste aynen döner.
+    /// </summary>
+    private static IReadOnlyList<OpenAiTool> FilterAllowedTools(IReadOnlyList<OpenAiTool> codeTools, ExtensionToolAccess? toolAccess)
+    {
+        return toolAccess is null
+            ? codeTools
+            : codeTools.Where(tool => toolAccess.AllowedToolNames.Contains(tool.Name)).ToList();
     }
 
     /// <summary>

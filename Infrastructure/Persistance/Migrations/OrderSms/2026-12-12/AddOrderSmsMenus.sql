@@ -5,9 +5,11 @@
       - Kargo Eşleme          /order-sms/cargo-mappings  (sitedeki kargo → uygulamadaki kargo)
       - Gönderim Kayıtları    /order-sms/messages        (hangi siparişe hangi SMS gitti)
       - Raporlar              /order-sms/reports         (gönderim sayıları, günlük dağılım, hata nedenleri)
-      - Arka Plan Servisleri  /background-jobs           (ortak sayfa; Soru & Cevap Merkezi'ndeki gibi ikinci menü kaydı)
-      - Kurulum Sihirbazı     /order-sms/setup           (site, SMS terminali, durum metinleri, arka plan işi, açma; her uygulamada
-                                                         kurulum en sondadır)
+      - Kurulum Sihirbazı     /order-sms/setup           (site, SMS terminali, durum metinleri, site bildirimi, açma; her
+                                                         uygulamada kurulum en sondadır)
+
+    Arka Plan Servisleri kaydı yoktur: uygulama sitenin bildirimiyle (webhook) çalışır, zamanlanmış işi kaldırıldı
+    (RemoveOrderSmsBackgroundJob.sql eski kaydı siler).
 
     Roller: Sistem Yöneticisi, Şirket Yöneticisi ve yeni "E-Ticaret SMS" rolü. Yeni rol diğer dar rollerin ortak
     sayfalarını da alır (Uygulamalar, Genel başlığı, Ana Sayfa, Profil, Sürüm Notları).
@@ -73,22 +75,16 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/order-sms/messages')
     VALUES (NEWID(), @titleId, N'Gönderim Kayıtları', N'Siparişlere gönderilen SMS''ler ve gönderilemeyenlerin nedeni',
             N'/order-sms/messages', N'fa-solid fa-list-check', 4, NULL, 0, 0, @now, @now, 0);
 
--- Kurulum, rapor ve arka plan servisleri (12.12.2026)
+-- Kurulum ve rapor (12.12.2026)
 IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/order-sms/setup')
     INSERT INTO dbo.Menus (Id, ParentId, Name, Description, Url, Icon, OrderIndex, ColorCode, IsBlocked, IsInvisible, CreatedDate, UpdatedDate, IsTitle)
-    VALUES (NEWID(), @titleId, N'Kurulum Sihirbazı', N'E-Ticaret SMS kurulumu: e-ticaret sitesi, SMS terminali, durum metinleri, arka plan servisi',
+    VALUES (NEWID(), @titleId, N'Kurulum Sihirbazı', N'E-Ticaret SMS kurulumu: e-ticaret sitesi, SMS terminali, durum metinleri, site bildirimi',
             N'/order-sms/setup', N'fa-solid fa-wand-magic-sparkles', 7, NULL, 0, 0, @now, @now, 0);
 
 IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/order-sms/reports')
     INSERT INTO dbo.Menus (Id, ParentId, Name, Description, Url, Icon, OrderIndex, ColorCode, IsBlocked, IsInvisible, CreatedDate, UpdatedDate, IsTitle)
     VALUES (NEWID(), @titleId, N'Raporlar', N'Gönderilen ve gönderilemeyen SMS sayıları, günlük dağılım, sipariş durumuna göre kırılım, hata nedenleri',
             N'/order-sms/reports', N'fa-solid fa-chart-column', 5, NULL, 0, 0, @now, @now, 0);
-
--- Arka plan servisleri sayfası ortaktır; Soru & Cevap Merkezi gibi bu başlığın altında da ikinci kaydı olur.
-IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/background-jobs' AND ParentId = @titleId)
-    INSERT INTO dbo.Menus (Id, ParentId, Name, Description, Url, Icon, OrderIndex, ColorCode, IsBlocked, IsInvisible, CreatedDate, UpdatedDate, IsTitle)
-    VALUES (NEWID(), @titleId, N'Arka Plan Servisleri', N'E-Ticaret SMS gönderim işinin çalışma durumu',
-            N'/background-jobs', N'fa-solid fa-clock-rotate-left', 6, NULL, 0, 0, @now, @now, 0);
 
 -- Yeni rol
 IF NOT EXISTS (SELECT 1 FROM dbo.Roles WHERE RoleDescription = N'E-Ticaret SMS')

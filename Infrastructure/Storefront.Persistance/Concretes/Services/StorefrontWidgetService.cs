@@ -23,6 +23,7 @@ public partial class StorefrontWidgetService(
 {
     private const int MaxTitleLength = 100;
     private const int MaxWelcomeMessageLength = 500;
+    private const int MaxLauncherTextLength = 80;
     private const int MaxBankTransferInfoLength = 1000;
     private const int MaxAllowedDomainsLength = 1000;
 
@@ -85,8 +86,10 @@ public partial class StorefrontWidgetService(
         widget.Position = position;
         widget.Title = Truncate(title, MaxTitleLength)!;
         widget.WelcomeMessage = Truncate(request.WelcomeMessage?.Trim(), MaxWelcomeMessageLength);
+        widget.LauncherText = Truncate(request.LauncherText?.Trim(), MaxLauncherTextLength);
         widget.AccentColor = accentColor;
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
+        widget.IsPhoneRequiredBeforeChat = request.IsPhoneRequiredBeforeChat ?? widget.IsPhoneRequiredBeforeChat;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
         widget.ShippingCompanyExternalId = request.ShippingCompanyExternalId is > 0 ? request.ShippingCompanyExternalId : null;
         widget.IsActive = request.IsActive;
@@ -158,7 +161,9 @@ public partial class StorefrontWidgetService(
         w.ShippingCompanyExternalId,
         w.IsActive,
         w.CreatedDate,
-        w.UpdatedDate);
+        w.UpdatedDate,
+        w.IsPhoneRequiredBeforeChat,
+        w.LauncherText);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

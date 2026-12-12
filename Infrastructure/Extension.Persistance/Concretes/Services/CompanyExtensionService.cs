@@ -7,6 +7,7 @@ using Extension.Application.DTOs.Company;
 using Application.Repositories;
 using Extension.Application.Repositories;
 using Extension.Application.Services;
+using Extension.Application.Services.ConnectionTest;
 using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
@@ -462,6 +463,7 @@ namespace Extension.Persistance.Concretes.Services
             };
 
             await _companyExtensionSettingRepository.AddAsync(entity);
+            await ResetConnectionTestIfConnectionKeyAsync(entity.CompanyId, entity.ExtensionId, key);
             await _companyExtensionSettingRepository.SaveChangesAsync();
 
             return MapToSettingResponse(entity);
@@ -477,10 +479,15 @@ namespace Extension.Persistance.Concretes.Services
             if (request.Value == CompanyExtensionSettingValues.Masked)
                 return;
 
+            // Ekran bütün alanları birlikte kaydeder: değeri değişmeyen alan testi sıfırlamaz
+            if (entity.Value == request.Value)
+                return;
+
             entity.Value = request.Value;
             entity.UpdatedDate = DateTime.Now;
 
             _companyExtensionSettingRepository.Update(entity);
+            await ResetConnectionTestIfConnectionKeyAsync(entity.CompanyId, entity.ExtensionId, entity.Key);
             await _companyExtensionSettingRepository.SaveChangesAsync();
         }
 
@@ -491,6 +498,7 @@ namespace Extension.Persistance.Concretes.Services
                 throw AppErrors.CompanyExtensionSettingNotFound;
 
             _companyExtensionSettingRepository.Remove(entity);
+            await ResetConnectionTestIfConnectionKeyAsync(entity.CompanyId, entity.ExtensionId, entity.Key);
             await _companyExtensionSettingRepository.SaveChangesAsync();
         }
 
@@ -834,17 +842,53 @@ namespace Extension.Persistance.Concretes.Services
 
         private static CompanyExtensionResponse MapToCompanyExtensionResponse(CompanyExtension entity)
         {
+            var code = entity.Extension?.Code ?? string.Empty;
             return new CompanyExtensionResponse(
                 entity.Id,
                 entity.CompanyId,
                 entity.ExtensionId,
-                entity.Extension?.Code ?? string.Empty,
+                code,
                 entity.Extension?.Name ?? string.Empty,
                 entity.IsEnabled,
                 entity.Priority,
                 entity.CreatedDate,
                 entity.UpdatedDate,
-                entity.IsChatEnabled);
+                entity.IsChatEnabled,
+                ExtensionConnectionTestCodes.IsTestable(code),
+                entity.IsConnectionTestPassed,
+                entity.ConnectionTestDate,
+                entity.ConnectionTestMessage,
+                entity.IsLegacyConnection,
+                ExtensionConnectionReadiness.IsReady(code, entity.IsConnectionTestPassed, entity.IsLegacyConnection));
+        }
+
+        /// <summary>
+        /// Bağlantı bilgisi (connection kategorisindeki alan) değişince eski test sonucu geçersizdir: eklenti yeniden test
+        /// edilene kadar hazır sayılmaz. Otomasyon gibi diğer alanlar testi etkilemez. Kayıt, çağıranın SaveChanges'iyle
+        /// birlikte yazılır (repository'ler aynı DbContext'i paylaşır).
+        /// </summary>
+        private async Task ResetConnectionTestIfConnectionKeyAsync(Guid companyId, Guid extensionId, string key)
+        {
+            var categoryCode = await _extensionSettingDefinitionRepository
+                .GetWhere(x => x.ExtensionId == extensionId && x.Key == key, tracking: false)
+                .Select(x => x.CategoryCode)
+                .FirstOrDefaultAsync();
+
+            // Tanımı olmayan anahtar da bağlantı bilgisi sayılır: sağlayıcı ayarları tanımdan bağımsız okur.
+            if (categoryCode is not null &&
+                !string.Equals(categoryCode, ExtensionSettingCategoryCodes.Connection, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var companyExtension = await _companyExtensionRepository
+                .GetSingleAsync(x => x.CompanyId == companyId && x.ExtensionId == extensionId);
+            if (companyExtension is null)
+                return;
+
+            companyExtension.IsConnectionTestPassed = null;
+            companyExtension.ConnectionTestDate = null;
+            companyExtension.ConnectionTestMessage = null;
+            companyExtension.IsLegacyConnection = false;
+            companyExtension.UpdatedDate = DateTime.Now;
         }
 
         private static CompanyExtensionSettingResponse MapToSettingResponse(CompanyExtensionSetting entity)

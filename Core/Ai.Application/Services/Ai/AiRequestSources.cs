@@ -1,3 +1,5 @@
+using Ai.Application.DTOs.KnowledgeBase;
+
 namespace Ai.Application.Services;
 
 /// <summary>
@@ -23,4 +25,20 @@ public static class AiRequestSources
 
     /// <summary>Site chatbotu: e-ticaret sitesindeki ziyaretçiye verilen cevap (SourceRecordId: sohbet oturumu).</summary>
     public const string StorefrontChat = "storefront-chat";
+
+    /// <summary>Uygulaması bilinmeyen (eski ya da boş kaynaklı) isteklerin rapordaki kodu.</summary>
+    public const string OtherAppCode = "OTHER";
+
+    /// <summary>
+    /// Kaynağın ait olduğu uygulamanın kodu (KnowledgeBaseApps). Yeni kaynak eklenince buraya da yazılır; yazılmazsa
+    /// kullanım raporunda "Diğer" altında görünür.
+    /// </summary>
+    public static string AppCodeOf(string? source) => source switch
+    {
+        AiChat => KnowledgeBaseApps.AiChat,
+        MarketplaceQuestionDraft or MarketplaceQuestionAutoAnswer or MarketplaceQuestionTest or MarketplaceQuestionKnowledge
+            => KnowledgeBaseApps.MarketplaceQuestions,
+        StorefrontChat => KnowledgeBaseApps.StorefrontAssistant,
+        _ => OtherAppCode,
+    };
 }

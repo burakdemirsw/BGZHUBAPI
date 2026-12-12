@@ -15,6 +15,12 @@
         /// <summary>Doğrulama SMS'ini gönderecek extension kodu (netgsm, telsam).</summary>
         public const string SmsExtensionCode = "sms_extension_code";
 
+        /// <summary>
+        /// Uygulamada kullanılan e-ticaret siteleri, virgülle ayrılmış extension kodları (ticimax,ikas). Ayar hiç
+        /// kaydedilmediyse şirkette etkin bütün siteler, boş kaydedildiyse hiçbiri kullanılmaz.
+        /// </summary>
+        public const string EcommerceExtensionCodes = "ecommerce_extension_codes";
+
         /// <summary>İade talebinden sonra paketin kargoya verilmesi için tanınan gün sayısı (panel ayarı).</summary>
         public const string ReturnShippingDayLimit = "return_shipping_day_limit";
 

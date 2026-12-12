@@ -12,7 +12,6 @@ using OrderSms.Domain.Constants;
 using OrderSms.Domain.Entities;
 using OrderSms.Domain.Exceptions;
 using OrderSms.Persistance.Concretes.Services.Common;
-using OrderSms.Persistance.Concretes.Services.Dispatch;
 
 namespace OrderSms.Persistance.Concretes.Services;
 
@@ -26,7 +25,6 @@ public sealed class OrderSmsSettingService(
     IOrderSmsRepository<OrderSmsMessage> messageRepository,
     IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
     IEnumerable<IOrderSmsOrderSource> sources,
-    OrderSmsJobSettings jobSettings,
     ILogger<OrderSmsSettingService> logger) : IOrderSmsSettingService
 {
     /// <summary>Başarısız sayısı bu kadar gün geriye bakar (panel kartı).</summary>
@@ -71,7 +69,7 @@ public sealed class OrderSmsSettingService(
         var now = DateTime.UtcNow;
         var setting = await GetOrAddSettingAsync(companyId, userId, now, cancellationToken);
 
-        // Kapalıdan açığa geçişte ya da site değişince tarama o andan başlar: önceki siparişlere toplu SMS gitmez.
+        // Kapalıdan açığa geçişte ya da site değişince gönderim o andan başlar: önceki siparişlere toplu SMS gitmez.
         var sourceChanged = setting.SourceCompanyExtensionId != request.SourceCompanyExtensionId;
         if (request.IsEnabled && (!setting.IsEnabled || sourceChanged))
             setting.ActivatedDate = now;
@@ -89,26 +87,6 @@ public sealed class OrderSmsSettingService(
             companyId, setting.IsEnabled, setting.LookbackHours, userId);
 
         return await BuildResponseAsync(companyId, setting, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async Task<OrderSmsWebhookCredentialsResponse> GenerateWebhookCredentialsAsync(Guid userId, CancellationToken cancellationToken = default)
-    {
-        var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
-        var now = DateTime.UtcNow;
-        var setting = await GetOrAddSettingAsync(companyId, userId, now, cancellationToken);
-
-        // Kullanıcı adı ilk oluşturulunca sabit kalır; yalnız şifre yenilenir (Ticimax'te tek alan güncellenir).
-        setting.WebhookUserName ??= OrderSmsWebhookSecret.NewUserName();
-        var password = OrderSmsWebhookSecret.NewPassword();
-        setting.WebhookPasswordHash = OrderSmsWebhookSecret.Hash(password);
-        setting.LastUpdatedUserId = userId;
-        setting.UpdatedDate = now;
-
-        await settingRepository.SaveChangesAsync();
-        logger.LogInformation("E-Ticaret SMS: bildirim şifresi oluşturuldu. CompanyId={CompanyId}, UserId={UserId}", companyId, userId);
-
-        return new OrderSmsWebhookCredentialsResponse(setting.WebhookUserName, password);
     }
 
     /// <inheritdoc />
@@ -132,9 +110,11 @@ public sealed class OrderSmsSettingService(
             companyId, setting?.SmsCompanyExtensionId, OrderSmsCodes.ExtensionCategories.SmsTerminal, OrderSmsCodes.SmsProviders.All,
             "SMS terminali seçilmedi.", "SMS terminali", warnings, cancellationToken);
 
-        var isJobEnabled = await jobSettings.IsJobEnabledAsync(cancellationToken);
-        if (!isJobEnabled)
-            warnings.Add("E-Ticaret SMS gönderimi arka plan işi kapalı; Arka Plan Servisleri ekranından açılmalıdır.");
+        // SMS sitenin bildirimiyle (webhook) gider: bildirim bilgileri oluşturulmadıysa hiçbir siparişe SMS gitmez.
+        var isWebhookConfigured = setting?.SourceCompanyExtensionId is { } webhookExtensionId
+                                  && await referenceRepository.IsWebhookConfiguredAsync(webhookExtensionId, cancellationToken);
+        if (isSourceReady && !isWebhookConfigured)
+            warnings.Add("Seçili e-ticaret sitesinin bildirimi (webhook) bağlanmadı; SMS'ler sitenin bildirimiyle gider. Ayarlar ekranındaki bildirim kartından bağlayın.");
 
         // Metinler siteye bağlıdır: yalnız seçili sitenin açık metinleri sayılır.
         var selectedSourceId = setting?.SourceCompanyExtensionId;
@@ -179,14 +159,13 @@ public sealed class OrderSmsSettingService(
             lastWebhookDate = await events.MaxAsync(e => (DateTime?)e.CreatedDate, cancellationToken);
             webhookTodayCount = await events.CountAsync(e => e.CreatedDate >= todayStart, cancellationToken);
         }
-        var isWebhookActive = lastWebhookDate >= DateTime.UtcNow.AddHours(-OrderSmsCodes.Webhook.ActiveWindowHours);
 
         return new OrderSmsStatusResponse(
             warnings.Count == 0,
             isEnabled,
             isSourceReady,
             isSmsReady,
-            isJobEnabled,
+            isWebhookConfigured,
             activeTemplateCount,
             unmappedCargoCount,
             state?.LastRunDate,
@@ -202,7 +181,6 @@ public sealed class OrderSmsSettingService(
             failedCount,
             waitingCount,
             setting?.LookbackHours ?? OrderSmsCodes.Lookback.DefaultHours,
-            isWebhookActive,
             lastWebhookDate,
             webhookTodayCount,
             warnings);
@@ -225,8 +203,6 @@ public sealed class OrderSmsSettingService(
             setting?.SmsCompanyExtensionId,
             setting?.ActivatedDate,
             setting?.LookbackHours ?? OrderSmsCodes.Lookback.DefaultHours,
-            setting?.WebhookUserName,
-            !string.IsNullOrEmpty(setting?.WebhookPasswordHash),
             sourceOptions,
             smsOptions,
             addableSources,
@@ -300,6 +276,14 @@ public sealed class OrderSmsSettingService(
         if (!extension.IsUsable)
         {
             warnings.Add($"Seçili {label} ({extension.Name}) şirkette kapalı; Eklentiler ekranından açılmalıdır.");
+            return false;
+        }
+
+        // Testi geçmeyen bağlantıdan veri alınmaz (MarketplaceCredentialProvider); sipariş okunamadan SMS gitmez.
+        if (!extension.IsConnectionReady)
+        {
+            var reason = extension.IsConnectionTestPassed == false ? "bağlantı testi başarısız" : "bağlantısı test edilmedi";
+            warnings.Add($"Seçili {label} ({extension.Name}): {reason}; Kurulum Sihirbazı'ndan ya da Eklenti Ayarları'ndan test edin.");
             return false;
         }
 

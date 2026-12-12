@@ -10,25 +10,38 @@ public record StorefrontClientContext(string? Origin, string? Ip, string? UserAg
 /// <summary>Widget'ın görünüm ayarlarını ister; anahtar script'teki data-key değeridir.</summary>
 public record StorefrontChatConfigRequest(string PublicKey);
 
-/// <summary>Widget'ın görünümü (müşteriye açık; iç ayar dönmez).</summary>
+/// <summary>Widget'ın görünümü (müşteriye açık; iç ayar dönmez). LauncherText: sohbet düğmesinden çıkan balonun yazısı.</summary>
 public record StorefrontChatConfigResponse(
     string Title,
     string? WelcomeMessage,
     string Position,
-    string? AccentColor);
+    string? AccentColor,
+    string? LauncherText);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
 
-/// <summary>Oturum: token yalnız bu cevapta açık döner, sunucuda özeti tutulur.</summary>
+/// <summary>
+/// Oturum: token yalnız bu cevapta açık döner, sunucuda özeti tutulur. IsPhoneRequired: ziyaretçi sohbete yazmadan
+/// önce cep telefonunu girmeli (widget ayarı açık ve oturumda telefon yok); widget bunu storefront-chat/phone ile gönderir.
+/// </summary>
 public record StorefrontChatSessionResponse(
     string SessionToken,
     DateTime ExpireDate,
     bool IsNew,
-    IReadOnlyList<StorefrontChatMessageResponse> Messages);
+    IReadOnlyList<StorefrontChatMessageResponse> Messages,
+    bool IsPhoneRequired);
 
-/// <summary>Ziyaretçinin yazdığı mesaj.</summary>
-public record SendStorefrontChatMessageRequest(string PublicKey, string SessionToken, string Text);
+/// <summary>Ziyaretçinin sohbet başında girdiği cep telefonu (05XX XXX XX XX, +90 ile ya da boşluksuz da yazılabilir).</summary>
+public record SetStorefrontChatPhoneRequest(string PublicKey, string SessionToken, string? Phone);
+
+/// <summary>Kaydedilen telefon, okunur biçimde ("0532 123 45 67").</summary>
+public record StorefrontChatPhoneResponse(string Phone);
+
+/// <summary>
+/// Ziyaretçinin yazdığı mesaj. ProductId: yazarken detayı açık olan ürün (yoksa boş); dizinde bulunmazsa yok sayılır.
+/// </summary>
+public record SendStorefrontChatMessageRequest(string PublicKey, string SessionToken, string Text, string? ProductId = null);
 
 /// <summary>
 /// Oturumun mesaj geçmişini ister. After verilirse yalnız o tarihten sonra yazılan mesajlar döner (widget sohbet
@@ -79,7 +92,11 @@ public record StorefrontCheckoutCustomerInput(
     string? Phone,
     string? Email);
 
-/// <summary>Teslimat adresi formu. Alıcı adı / telefonu boşsa müşteri bilgisi kullanılır.</summary>
+/// <summary>
+/// Teslimat adresi formu. Alıcı adı / telefonu boşsa müşteri bilgisi kullanılır. İl, ilçe ve mahalle
+/// storefront-chat/address-options listesindeki adlarıdır; listede olmayan mahallede Quarter boş kalır. Posta kodu boşsa
+/// mahallenin posta kodu yazılır.
+/// </summary>
 public record StorefrontCheckoutAddressInput(
     string? RecipientFirstName,
     string? RecipientLastName,
@@ -87,4 +104,14 @@ public record StorefrontCheckoutAddressInput(
     string? City,
     string? District,
     string? Address,
-    string? ZipCode);
+    string? ZipCode,
+    string? Quarter = null);
+
+/// <summary>Adres formunun listesi: District verilmezse ilin ilçeleri, verilirse ilçenin mahalle ve köyleri.</summary>
+public record StorefrontAddressOptionsRequest(string PublicKey, string? City, string? District = null);
+
+/// <summary>Listedeki ilçe ya da mahalle; PostalCode yalnız mahallede dolu.</summary>
+public record StorefrontAddressOption(string Name, string? PostalCode);
+
+/// <summary>Seçilebilecek ilçe ya da mahalleler, ada göre sıralı.</summary>
+public record StorefrontAddressOptionsResponse(IReadOnlyList<StorefrontAddressOption> Options);

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +7,7 @@ using Extension.Application.Services.Sms;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OrderSms.Application.DTOs;
 using OrderSms.Application.Repositories;
 using OrderSms.Application.Services;
@@ -27,7 +27,7 @@ public sealed class OrderSmsDispatchService(
     IOrderSmsRepository<OrderSmsTemplate> templateRepository,
     IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
     OrderSmsCompanyDispatcher dispatcher,
-    OrderSmsJobSettings jobSettings,
+    IOptions<OrderSmsDispatchOptions> options,
     ISmsSenderService smsSender,
     IServiceScopeFactory scopeFactory,
     ILogger<OrderSmsDispatchService> logger) : IOrderSmsDispatchService
@@ -35,14 +35,14 @@ public sealed class OrderSmsDispatchService(
     /// <summary>Sipariş durumu seçilmeden gönderilen deneme SMS'inin metni.</summary>
     private const string TestTemplate = "{BrandName} sipariş bilgilendirme SMS'i denemesidir.";
 
+    private readonly OrderSmsDispatchOptions _settings = options.Value;
+
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OrderSmsRunResult>> RunDueAsync(CancellationToken cancellationToken = default)
+    public async Task RunFollowUpsAsync(CancellationToken cancellationToken = default)
     {
-        var settings = await jobSettings.BindAsync(cancellationToken);
         var targets = await referenceRepository.GetDispatchTargetsAsync(null, cancellationToken);
         await DeleteOldWebhookEventsAsync(cancellationToken);
 
-        var results = new List<OrderSmsRunResult>();
         foreach (var target in targets)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -51,16 +51,13 @@ public sealed class OrderSmsDispatchService(
                 // Her şirket kendi kapsamında çalışır: izlenen kayıtlar ve hata durumu birbirine karışmaz.
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var runner = scope.ServiceProvider.GetRequiredService<OrderSmsCompanyDispatcher>();
-                results.Add(await runner.RunAsync(target, settings, force: false, cancellationToken));
+                await runner.RunFollowUpsAsync(target, _settings, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "E-Ticaret SMS turu başarısız. CompanyId={CompanyId}", target.CompanyId);
-                results.Add(new OrderSmsRunResult(target.CompanyId, 0, 0, 0, 0, 0, 0, ex.Message));
+                logger.LogError(ex, "E-Ticaret SMS takip turu başarısız. CompanyId={CompanyId}", target.CompanyId);
             }
         }
-
-        return results;
     }
 
     /// <inheritdoc />
@@ -70,10 +67,9 @@ public sealed class OrderSmsDispatchService(
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
         var target = (await referenceRepository.GetDispatchTargetsAsync(companyId, cancellationToken)).FirstOrDefault()
                      ?? throw OrderSmsErrors.TargetUnavailable;
-        var settings = await jobSettings.BindOrDefaultsAsync(cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(request.OrderNumber))
-            return await dispatcher.RunSingleAsync(target, settings, request.OrderNumber.Trim(), cancellationToken);
+            return await dispatcher.RunSingleAsync(target, _settings, request.OrderNumber.Trim(), cancellationToken);
 
         // Kapalı uygulamada tam tarama yapılmaz: kapalıyken değişen siparişlere toplu SMS gitmesin.
         var isEnabled = await settingRepository
@@ -83,8 +79,7 @@ public sealed class OrderSmsDispatchService(
         if (!isEnabled)
             throw OrderSmsErrors.AppDisabled;
 
-        // Elle tarama, bildirim çalışan sitede de yedek tarama aralığını beklemeden yapılır.
-        return await dispatcher.RunAsync(target, settings, force: true, cancellationToken);
+        return await dispatcher.RunAsync(target, _settings, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -179,7 +174,7 @@ public sealed class OrderSmsDispatchService(
         return (string.IsNullOrWhiteSpace(companyTemplate) ? status.DefaultTemplate : companyTemplate, status.StatusName);
     }
 
-    /// <summary>Saklama süresini (Webhook.RetentionDays) dolduran bildirim kayıtlarını siler; hata turu durdurmaz.</summary>
+    /// <summary>Saklama süresini (Webhook.RetentionDays) dolduran bildirim kayıtlarını siler; hata takip turunu durdurmaz.</summary>
     private async Task DeleteOldWebhookEventsAsync(CancellationToken cancellationToken)
     {
         try

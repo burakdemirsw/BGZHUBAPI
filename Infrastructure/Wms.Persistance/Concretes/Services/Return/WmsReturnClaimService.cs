@@ -87,6 +87,7 @@ namespace Wms.Persistance.Concretes.Services.Return
         private readonly IWmsSystemUserProvider _systemUserProvider;
         private readonly IWmsReturnClaimCargoService _returnClaimCargoService;
         private readonly IWmsOperationLogService _operationLogService;
+        private readonly IWmsReturnClaimPushNotifier _pushNotifier;
 
         public WmsReturnClaimService(
             WmsDbContext context,
@@ -94,7 +95,8 @@ namespace Wms.Persistance.Concretes.Services.Return
             IOrderReturnClaimQuantityService returnClaimQuantityService,
             IWmsSystemUserProvider systemUserProvider,
             IWmsReturnClaimCargoService returnClaimCargoService,
-            IWmsOperationLogService operationLogService)
+            IWmsOperationLogService operationLogService,
+            IWmsReturnClaimPushNotifier pushNotifier)
         {
             _context = context;
             _orderTrackingService = orderTrackingService;
@@ -102,6 +104,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             _systemUserProvider = systemUserProvider;
             _returnClaimCargoService = returnClaimCargoService;
             _operationLogService = operationLogService;
+            _pushNotifier = pushNotifier;
         }
 
         /// <summary>
@@ -163,7 +166,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             // EnableRetryOnFailure açık olduğu için kullanıcı transaction'ı execution strategy içinde açılmalıdır.
             var strategy = _context.Database.CreateExecutionStrategy();
 
-            var (claimNumber, claimDate) = await strategy.ExecuteAsync(async ct =>
+            var (claimId, claimNumber, claimDate) = await strategy.ExecuteAsync(async ct =>
             {
                 _context.ChangeTracker.Clear();
 
@@ -246,7 +249,7 @@ namespace Wms.Persistance.Concretes.Services.Return
                 await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
 
-                return (claim.ClaimNumber, now);
+                return (claim.Id, claim.ClaimNumber, now);
             }, cancellationToken);
 
             // Paket kargo firmasına bildirilir; talep yazıldıktan sonra yapılır ve talebi kesmez.
@@ -258,6 +261,11 @@ namespace Wms.Persistance.Concretes.Services.Return
             // Müşteri talebin alındığını SMS ile öğrenir; talep commit edildiği için gönderim hatası talebi kesmez.
             var sms = await TrySendCreatedSmsAsync(
                 companyId, extensionId, normalizedOrderNumber, claimNumber, request.CustomerNote, cancellationToken);
+
+            // Mağaza yeni talebi telefonundan öğrenir. Talep yazıldı; müşteri sayfayı kapatsa da bildirim gider.
+            await _pushNotifier.NotifyCreatedAsync(new WmsReturnClaimCreatedPush(
+                companyId, claimId, claimNumber, normalizedOrderNumber, request.ReturnReasonCode,
+                request.Items.Sum(i => i.Quantity), cargoResult is null, !sms.IsSent), CancellationToken.None);
 
             return new WmsReturnClaimResultResponse(
                 claimNumber,

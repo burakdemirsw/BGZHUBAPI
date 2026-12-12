@@ -12,7 +12,8 @@
          Bu koruma @Force = 1 ile kapatılabilir (şema değişikliğinde WMS verisi bilerek atılıyorsa).
          Koruma 1 her koşulda geçerlidir; @Force yalnızca veri kontrolünü atlar.
 
-    Kullanım: 1) ResetWmsDatabase.sql  2) CreateWmsDatabase.sql  3) SeedWmsGeography.sql  4) SeedWmsTaxOffices.sql
+    Kullanım: 1) ResetWmsDatabase.sql  2) CreateWmsDatabase.sql  3) SeedWmsGeography.sql  4) SeedWmsQuarters.sql
+              5) SeedWmsTaxOffices.sql
 */
 USE BgzHub;
 GO
@@ -43,6 +44,8 @@ INSERT @SeedBaseNames VALUES
     -- SeedWmsGeography.sql ile dolan cografya tablolari.
     (N'Country'), (N'CountryDesc'), (N'State'), (N'StateDesc'),
     (N'City'), (N'CityDesc'), (N'District'), (N'DistrictDesc'),
+    -- SeedWmsQuarters.sql ile dolan mahalle / koy listesi.
+    (N'Quarter'),
     -- Eski kusak adlar: CurrAcc -> Customer yeniden adlandirmasindan onceki veritabaninda da calissin.
     (N'CurrAccType'), (N'CurrAccTypeDesc');
 

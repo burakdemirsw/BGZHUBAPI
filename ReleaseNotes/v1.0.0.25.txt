@@ -1,0 +1,275 @@
+Sürüm 1.0.0.25 - 12.12.2026 19:30
+
+Yan Menü
+- Yan menünün sırası, menü adları ve bölüm başlıkları menü düzenleme modundan tek seferde kaydediliyor; bunu yalnız
+  Sistem Yöneticisi yapabiliyor.
+
+Soru & Cevap Merkezi
+- Hazır cevaplar artık firmanıza özel kaydediliyor: firmadaki herkes aynı listeyi kullanıyor, ekleyip düzenleyebiliyor.
+  Her hazır cevabın cevap alanında "/" ile aranan bir kısayolu var (ör. /kargo).
+- Soru & Cevap için rapor hazırlanıyor: ortalama cevap süresi, 24 saatte cevaplanan sorular, cevapların
+  otomatik / AI destekli / elle / pazaryeri panelinden verilme oranı, soru konuları ve en çok soru alan ürünler.
+- Acil sorular ayrı listelenebiliyor: son tarihi 24 saat içinde dolan ya da 24 saatten uzun süredir cevap bekleyen
+  sorular, son tarihi en yakın olan başta.
+- Sorular ürüne ve müşteriye göre süzülebiliyor (ürünün tüm soruları, müşterinin önceki soruları).
+- Her cevabın nereden verildiği (uygulamadan elle, AI taslağıyla, otomatik ya da pazaryeri panelinden) ve AI taslağının
+  değiştirilip değiştirilmediği cevap gönderilirken kaydediliyor; sorular cevap kaynağına göre süzülebiliyor.
+- Her sorunun AI denemeleri saklanıyor: AI'ın hangi bilgileri gördüğü, cevabı, kısa gerekçesi ve otomatik cevaplamanın
+  cevabı gönderip göndermediği, göndermediyse nedeni.
+- Rapora cevap kaynağına göre günlük seyir ve cevap süresi, kullanıcı bazında cevaplar ve otomatik cevaplamanın
+  bekletme nedenleri eklendi.
+- Pazaryerinin reddettiği cevap artık uygulamadan gönderilen asıl cevabın üzerine işleniyor; aynı cevap iki kez
+  görünmüyor.
+- Telefon bildirimleri: pazaryerinden yeni soru geldiğinde, otomatik cevaplama bir cevabı göndermeyip kontrolünüze
+  bıraktığında ve cevaplanmamış bir sorunun süresi dolmak üzereyken bildirim gidiyor. Bildirime dokununca ilgili
+  pazaryerinin soruları (süre bildiriminde Acil sekmesi) açılıyor.
+- Aynı anda çok soru gelirse bildirimler tek bildirimde toplanıyor; bir sorunun yeni bildirimi telefonda öncekinin
+  yerine geçiyor. Bir sorunun süre bildirimi bir kez gidiyor.
+- Varsayılan olarak otomatik cevaplaması açık pazaryerlerinin yeni sorularında bildirim gelmiyor (AI cevabı
+  göndermezse "AI cevabı kontrol bekliyor" bildirimi geliyor); süre bildirimi süresinin dolmasına 3 saat kala gidiyor.
+  İkisi de Bildirim Ayarları'ndan değiştirilebiliyor.
+- Pazaryerine ayrı model tanımlanmadıysa Soru & Cevap'ın AI Ayarları'ndaki model kullanılıyor; önceden modeli
+  tanımlanmamış pazaryerinde AI ile cevaplama ve otomatik cevaplama çalışmıyordu.
+
+Eklenti Ayarları
+- Pazaryeri ve entegrasyon bağlantı bilgileri (API anahtarları dahil) artık yalnız kendi firmanızın kullanıcılarına ve
+  Sistem Yöneticisi'ne açık; başka bir firmanın bilgileri görüntülenemiyor ve değiştirilemiyor.
+- Şifre ve API anahtarı gibi gizli alanlar ekranda gizli (yıldızlı) gösteriliyor. Alanı değiştirmeden kaydederseniz
+  kayıtlı değer korunuyor.
+- Pazaryeri, e-ticaret sitesi ve ERP bağlantıları test edilebiliyor (Trendyol, Hepsiburada, n11, Çiçeksepeti, Boyner,
+  Beymen, İdefix, Modanisa, Ticimax, İkas, Shopify, Ideasoft, Nebim). Test yalnız okur, hiçbir kayıt değiştirmez;
+  sonucu ve zamanı saklanıyor.
+- Testi geçmeyen eklentiden sipariş, ürün, soru gibi bilgiler alınmıyor (AI Sohbet, soru senkronu, SMS, sipariş takip).
+  Bağlantı bilgisi değişince eklenti yeniden test edilene kadar kullanılmıyor. Bu özellikten önce kullanımda olan
+  bağlantılar test edilene kadar çalışmaya devam ediyor.
+
+Eklenti Bildirimleri
+- Yeni: e-ticaret siteniz (ilk olarak Ticimax) sipariş ve ürün değişikliklerini bize anında bildirebiliyor. Sitenize
+  özel sipariş ve ürün bildirim adresleri, kullanıcı adı ve şifre oluşturuluyor; bilgiler sitenizin bağlantısına ait,
+  bütün uygulamalar aynı adresleri kullanıyor. Şifre düz metin olarak saklanmıyor, yalnız oluşturulduğu anda bir kez
+  gösteriliyor; yeni şifre oluşturulunca eskisi geçersiz oluyor. Bilgileri yalnız firmanızın kullanıcıları ve Sistem
+  Yöneticisi görebiliyor.
+- Gelen her bildirim 30 gün saklanıyor (şifre, e-posta, telefon ve adres bilgileri çıkarılarak). Sipariş bildirimleri
+  E-Ticaret SMS'e veriliyor; ürün bildirimleri şimdilik yalnız kaydediliyor.
+
+Eklenti Tanımları
+- Eklentilere bağlantı tipi verilebiliyor: API (bilgiyi biz çekeriz), Webhook (karşı sistem bize bildirim gönderir) ve
+  MCP. Bir eklentinin birden çok tipi olabiliyor; mevcut eklentilerin hepsi API olarak işaretlendi.
+- Bütün firmalarda ortak olan eklenti tanımlarını, kategorilerini, tiplerini, ayar alanlarını ve yapay zekâ araçlarını
+  artık yalnız Sistem Yöneticisi ekleyip değiştirebiliyor; firmalar kendi eklenti bağlantılarını yönetmeye devam ediyor.
+
+AI Sohbet
+- Sohbetteki yapay zekâ istekleri her zaman giriş yapan kullanıcının firması adına yapılıyor ve kaydediliyor; başka
+  bir firmanın sohbetine ya da verilerine istek atılamıyor.
+- Sohbette kullanılan yapay zekâ modeli AI Sohbet'in AI Ayarları'ndan geliyor. Seçilen model sonradan kullanıma
+  kapatılırsa sohbet kendiliğinden genel modele ya da kullanıma açık ilk modele dönüyor. Firmanızın mevcut model
+  seçimi aynen taşındı.
+- Eklenti kullanım raporu (eklentilerden kaç kez bilgi alındığı, başarı oranı, süre) yalnız kendi firmanızın
+  kayıtlarını gösteriyor; başka firmanın raporunu yalnız Sistem Yöneticisi görebiliyor.
+- Her eklenti için sohbette kullanılıp kullanılmayacağı ayrıca seçilebiliyor. Sohbetten çıkarılan eklentiden, etiketi
+  yazılsa bile yapay zekâ bilgi almıyor; eklenti sipariş, ürün gibi diğer ekranlarda açık kalıyor. Değişiklik sohbete en
+  geç bir dakika içinde yansıyor.
+- Asistan artık her zaman Türkçe cevap veriyor; tarih ve gün bilgisi de Türkçe veriliyor.
+- Asistanın talimatları ve firmanızın bilgileri yeni Bilgi Bankası'ndan geliyor: cevap dili, üslup ve kurallar bütün
+  firmalar için Sistem Yöneticisi'nce, firmanıza özel bilgiler (kargo, iade, çalışma saatleri) sizin tarafınızdan
+  ekleniyor. Bir eklentiye bağlanan kayıt yalnız o eklentiyle sorulan soruda kullanılıyor; değişiklik bir sonraki
+  soruda geçerli oluyor.
+- Her eklentiyle sohbette neler yapılabildiği (özellikler, örnek sorular, kısa özet) artık kayıtlı tutuluyor ve sohbet
+  ekranında gösteriliyor. Listeyi yalnız Sistem Yöneticisi ekleyip değiştirebiliyor; liste bütün firmalarda ortak.
+- Ticimax ile sohbette yeni yapılabilenler: siparişleri tarih, durum ve müşteriye göre listeleme, satış özeti (ciro, iptal /
+  iade hariç net ciro, en çok satanlar), siparişin durum geçmişi, müşteri arama, ödemesi hata alan müşteriler, geri
+  ödemeler, ürün yorumları, hediye çeki ve yeni eklenen ürünler. Onayınızla sipariş durumu, kargo takip numarası ve stok
+  güncellenebiliyor; iptal ve iade sohbetten yapılamıyor.
+- İkas ile yeni yapılabilenler: siparişleri sipariş, kargo ve ödeme durumuna göre listeleme, satış özeti, müşteri arama,
+  depolar ve son değişen ürünler. Onayınızla sipariş kargoya verilebiliyor, paketin durumu, stok ve fiyat
+  güncellenebiliyor.
+- Shopify: sipariş listesi, ürün arama, depo bazında stok ve müşteriler. Ideasoft: müşteri arama.
+- Hepsiburada: sipariş listesi, ürünler, satışa kapalı ya da kilitli ürünler, stok ve fiyat, sipariş alan ürünler ve
+  onayınızla stok güncelleme. Trendyol: ürünün komisyonu, kilit nedeni ve satış durumu. Beymen: ürünler, stok ve sipariş
+  alan ürünler. Boyner: yeni eklenen ürünler ve onayınızla stok / fiyat güncelleme. Çiçeksepeti: onayınızla faturayı
+  müşteriye gönderme.
+- İkas'ta iade kargosu yolda olan bir sipariş varken sipariş listesi boş geliyordu; düzeltildi.
+- Araç İzinleri: yapay zekânın eklentilerle yaptığı her işlem kayıtlı tutuluyor ve tipi belli: Okuma (yalnız bilgi
+  getirir) ya da Yazma (mağazadaki kaydı değiştirir). Sohbet yalnız kullanıma açık ve firmanızın izin verdiği
+  işlemleri yapıyor; kapalı bir işlem istenirse yapay zekâ kapalı olduğunu söylüyor.
+- Her firma kendi işlemlerini açıp kapatabiliyor. Bir işlemi bütün firmalar için açıp kapatmak ve seçim yapmamış
+  firmalardaki varsayılanı belirlemek yalnız Sistem Yöneticisi'ne açık. Değişiklik sohbete en geç bir dakikada yansıyor.
+- Bu sürümde eklenen yazma işlemleri (Ticimax ve İkas'ta stok, fiyat, sipariş durumu, kargoya verme; Hepsiburada ve
+  Boyner'de stok / fiyat güncelleme; Çiçeksepeti'nde fatura gönderme) kapalı başlıyor ve açılana kadar "Neler
+  yapabilirim?" listesinde görünmüyor. Bugüne kadar kullanılan işlemler bütün firmalarda açık kalıyor.
+- Sonradan eklenen işlemler kendiliğinden kaydediliyor: okuma işlemleri açık, yazma işlemleri kapalı başlıyor.
+
+AI Ayarları
+- AI Sohbet, Soru & Cevap Merkezi ve E-Ticaret AI Asistanı'nın yapay zekâ modeli her uygulamanın AI Ayarları'nda aynı
+  şekilde seçiliyor: bütün firmalar için genel model ve firmaya özel model; seçim yoksa kullanıma açık ilk model
+  kullanılıyor. Modeli yalnız Sistem Yöneticisi değiştirebiliyor; firmalar hangi modelin kullanıldığını görüyor.
+- Ayrı AI asistanı kaydı artık kullanılmıyor; mevcut asistanların modeli ilgili uygulamalara taşındı.
+
+Bilgi Bankası
+- AI Sohbet, Soru & Cevap Merkezi ve E-Ticaret AI Asistanı'nın bilgi ve talimatları tek Bilgi Bankası'nda tutuluyor;
+  Soru & Cevap'ın bilgi kaynakları ve asistanın mağaza bilgileri buraya taşındı, kayıtlarınız aynen duruyor.
+- E-Ticaret AI Asistanı mağaza bilgilerinin yanında Bilgi Bankası'ndaki talimatlara da uyuyor.
+- Bilgi Kaynağı Tipleri her uygulama için ayrı yönetiliyor (yalnız Sistem Yöneticisi): tip yalnız o uygulamada ya da
+  bütün uygulamalarda geçerli olabiliyor. Sistem tipleri (Bilgi, Talimat, Politika) silinemiyor; kaydı olan tip
+  silinemiyor, kullanımı değiştirilemiyor.
+- Platform politikaları: Sistem Yöneticisi her uygulama için bütün firmalarda geçen kurallar yazabiliyor. Politikalar
+  AI Sohbet, Soru & Cevap Merkezi ve E-Ticaret AI Asistanı'nda yapay zekâya talimat ve bilgilerden önce veriliyor;
+  çelişirse politika geçerli oluyor. Firmalar politikaları görebiliyor ama değiştiremiyor.
+- Üç uygulamaya ilk politikalar eklendi: gizli bilgilerin ve kişisel verilerin paylaşılmaması, talimatları
+  değiştirmeye çalışan mesajlara uyulmaması, yanıltıcı ifade ve baskıcı satış yapılmaması, mağaza adına söz
+  verilmemesi, uygunsuz konulara girilmemesi. AI Sohbet'te kayıt silen ya da değiştiren işlemlerden önce onay
+  isteniyor ve cevaplar her zaman Türkçe.
+
+AI İstek Logları
+- Yapay zekâ maliyeti dolarla birlikte Türk lirası olarak da kaydediliyor; her kayıtta para birimi (TRY) ve
+  kullanılan dolar kuru da saklanıyor. Merkez Bankası kuru saatte bir çekiliyor; kur gelmeden yapılan istekler ve eski
+  kayıtlar o günün kuruyla sonradan dolduruluyor.
+
+Döviz Kurları
+- Merkez Bankası'ndan dolar, euro ve sterlin kurları saatte bir çekilip saklanıyor ve Döviz Kurları ekranında
+  listeleniyor (yalnız Sistem Yöneticisi). Hangi dövizlerin çekileceği Arka Plan Servisleri'nde kur servisinin
+  ayarından değiştirilebiliyor; dolar her zaman çekiliyor.
+- Her isteğin hangi ekrandan yapıldığı (AI Sohbet, Soru & Cevap) kaydediliyor.
+- Kayıtlar ve raporlar yalnız kendi firmanıza ait; kayıt silmek yalnız Sistem Yöneticisi'ne açık.
+- Zaman aşımı ve bağlantı hatası gibi yanıt alınamayan istekler de hatalı olarak kaydediliyor.
+
+Sipariş Takip & İade
+- E-Ticaret Siteleri'nde kapatılan sitenin müşteri paneli bağlantısı artık çalışmıyor; müşteri sayfanın kapatıldığını
+  görüyor. O siteye yeni sipariş bağlantısı da açılamıyor. Müşteriye daha önce gönderilmiş sipariş bağlantıları ve
+  açılmış iade talepleri etkilenmiyor. Site seçimi yapmamış firmalarda bir şey değişmiyor.
+- İkas siparişlerinde iade kargosu yolda, iade teslim alındı gibi durumlar Türkçe gösteriliyor; iade süreci başlamış ürün
+  için yeniden iade talebi açılamıyor.
+
+E-Ticaret SMS
+- Yeni uygulama: e-ticaret sitenizde (Ticimax) siparişin durumu değişince müşterinize SMS terminalinizden (Telsam ya da
+  NetGSM) kendiliğinden SMS gidiyor. Ticimax'in bütün sipariş durumları ayrı ayrı listeleniyor; hangi durumda SMS
+  gideceğini ve metnini firmanız seçiyor. SMS, Ticimax'ın gönderdiği bildirimle siparişin durumu değişir değişmez
+  gidiyor.
+- Uygulama açıldığı andan sonraki siparişlere SMS gidiyor; önceki siparişlere toplu SMS gönderilmiyor. Aynı sipariş için
+  aynı durumun SMS'i bir kez gidiyor; gönderilemeyen SMS birkaç kez yeniden deneniyor. Onay Bekliyor, Onaylandı ve
+  Ödeme Bekliyor SMS'leri bir günden eski siparişlere gönderilmiyor.
+- Metninde takip numarası olan SMS, siparişe takip numarası girildiğinde gönderiliyor.
+- Siparişlerde görülen kargo firmaları kargo eşleme listesine kendiliğinden ekleniyor.
+- Kurulum sihirbazı için: seçilen e-ticaret sitesi ya da SMS terminali firmada ekli değilse eklenebiliyor; bütün
+  durumların metinleri tek seferde kaydediliyor.
+- Deneme SMS'i seçilen sipariş durumunun metniyle, örnek bilgilerle doldurularak gönderilebiliyor.
+- Rapor: seçilen dönemde (en fazla 366 gün) gönderilen, gönderilemeyen ve bekleyen SMS sayıları; Türkiye saatine göre
+  günlük seyir, sipariş durumuna, gönderilememe nedenine ve SMS terminaline göre dağılım. Yalnız kendi firmanızın
+  kayıtları.
+- Uygulama Ticimax bildirimiyle (webhook) çalışıyor: Ticimax'ta bildirim tanımlanınca siparişin durumu değişir
+  değişmez Ticimax bize haber veriyor ve SMS hemen gidiyor. Ulaşamayan ya da işlenemeyen bildirim yeniden deneniyor.
+  Bildirimi tanımlanmamış sitede SMS gitmiyor; uygulama durumunda uyarı veriliyor.
+- Siparişler belirli aralıklarla kendiliğinden kontrol edilmiyor; E-Ticaret SMS Arka Plan Servisleri'nden kaldırıldı.
+  Gönderilemeyen SMS'lerin yeniden denenmesi ve takip numarası beklenen SMS'ler kendiliğinden yürümeye devam ediyor.
+  Siparişler istenirse Ayarlar'daki Şimdi Tara ile elle kontrol edilebiliyor.
+- Geriye bakma süresi firmaya özel (1 saat - 7 gün, varsayılan 24 saat): durumu bundan önce değişmiş siparişe SMS
+  gitmiyor, geç gelen bildirim de bu süreye uyuyor.
+- Seçili e-ticaret sitesinin bağlantısı test edilmediyse ya da testi başarısızsa uygulama durumunda uyarı veriliyor;
+  bu durumda siparişler okunamadığından SMS gitmiyor.
+
+Sipariş Aktarımı
+- Müşterinin ilçe alanına yazdığı "Ev", "Ofis" gibi metinler artık yeni ilçe olarak açılmıyor. Tanınmayan ilçe işlem
+  günlüğüne uyarı olarak yazılıyor; müşterinin yazdığı ilçe adı kaybolmuyor, siparişin adresinde görünmeye devam ediyor.
+- Afyonkarahisar adresli siparişlerin ili ve ilçesi doğru eşleşiyor.
+
+Şirketler
+- Şirket listesi, şirket ekleme / silme ve vergi numarasıyla şirket arama yalnız Sistem Yöneticisi'ne açık. Şirket
+  bilgileri ve şirket ayarları yalnız o şirketin kullanıcılarına ve Sistem Yöneticisi'ne açık; başka bir şirketin
+  bilgileri görüntülenemiyor ve değiştirilemiyor.
+- Şirket aramasında telefon ve e-posta da aranıyor.
+- Şirketler listesi için her şirketin toplam ve aktif kullanıcı sayısı veriliyor.
+
+Kullanıcılar
+- Kullanıcı listesi, kullanıcı bilgisi, düzenleme, silme ve doğrulama e-postası yalnız kendi şirketinizin
+  kullanıcıları için; başka şirketin kullanıcılarında bunları yalnız Sistem Yöneticisi yapabiliyor.
+- Sistem Yöneticisi başka bir şirkete kullanıcı ekleyebiliyor ve kullanıcıya yeni şifre verebiliyor (kendi şifresi
+  hariç). Yeni şifre bir sonraki girişte geçerli oluyor; kullanıcının oturumu kendiliğinden uzatılamıyor.
+- Yeni kullanıcı ve sıfırlanan şifre en az 8, en çok 128 karakter olmalı; en az bir büyük harf, bir küçük harf ve bir
+  rakam içermeli.
+- Yeni açılan şirketin kullanıcısında da şirkete sonradan eklenen kullanıcılarda da bütün uygulamalar, menüler ve
+  eklenti ayarları kendiliğinden açılıyor; önceden yeni kullanıcı girişte boş bir ekranla karşılaşıyordu. Var olan
+  kullanıcıların uygulamaları da açıldı.
+
+E-Ticaret AI Asistanı
+- Yeni uygulama: e-ticaret sitenize (Ticimax) tek satırlık kodla eklenen sohbet asistanı. Asistan ürünleri sitenizden
+  düzenli olarak tarar; fiyat ve stoku her seferinde siteden güncel okur, yapay zekânın söylediği fiyata güvenmez.
+- Müşteri sohbette ürünü sepete ekleyip ad, telefon, adres ve ödeme yöntemini girerek sipariş veriyor; sipariş sitenizde
+  üye ve adresiyle birlikte açılıyor. Sipariş yalnız müşteri özet kartındaki onay düğmesine basınca veriliyor; onay
+  anında fiyat ya da stok değiştiyse sipariş verilmeyip güncel özet gösteriliyor, aynı sepet iki kez siparişe dönmüyor.
+- Ödeme yalnız Havale / EFT ve Kapıda Ödeme (Nakit ya da Kredi Kartı) ile; sohbette kart bilgisi alınmıyor. İsterseniz
+  siparişten önce müşterinin telefonu SMS koduyla doğrulanıyor.
+- Asistan yalnız ayarlarda izin verdiğiniz alan adlarında çalışıyor; kod başka bir sitede kullanılırsa sohbet açılmıyor.
+- Sohbetin yapay zekâ modeli asistan ayarlarında değil, uygulamanın AI Ayarları'nda seçiliyor.
+- Sohbet penceresi yenilendi: firma renginizle başlık ve asistan simgesi, mesajların saati ve gün ayırıcısı, ilk
+  açılışta asistanın kısa tanıtımı, yazıyor göstergesi; ürün kartlarında indirim oranı ve "Stokta yok" etiketi.
+- Bilgisayarda sohbet başlıktaki düğmeyle tam ekrana alınabiliyor; ürünler yan yana daha büyük görünüyor. Esc ya da
+  aynı düğme normal boyuta döndürüyor. Telefonda sohbet zaten tam ekran açılıyor.
+- Sohbetler ekranı için: asistanın sitedeki konuşmaları listeleniyor (şu an sitede olanlar, cevap bekleyenler,
+  okunmamışlar, sipariş verilenler; müşteri adı, telefon, sipariş no ve mesaj içinde arama, son mesaj tarihine göre
+  süzme). Sohbetin mesajları, müşterisi, sepeti ve siparişleri birlikte veriliyor. Yalnız kendi firmanızın sohbetleri.
+- Yeni mesajlar ve sohbet durumu değişiklikleri panele anında iletiliyor; sayfa yenilenmeden görünüyor.
+- Temsilci sohbete panelden cevap yazabiliyor. İlk temsilci mesajı o sohbette AI'yı durduruyor; durdurulan sohbette
+  ziyaretçinin mesajları kaydediliyor ama AI cevap vermiyor. AI panelden yeniden açılabiliyor ya da mesaj yazmadan
+  durdurulabiliyor. Süresi dolan sohbete cevap yazılamıyor.
+- Sitedeki sohbet penceresi açıkken yeni mesajlara birkaç saniyede bir, kapalıyken daha seyrek bakıyor; temsilci mesajı
+  "Müşteri Temsilcisi" adıyla görünüyor, pencere kapalıysa simgede okunmamış mesaj sayısı çıkıyor.
+- Sohbetten önce cep telefonu: ayar açıkken ziyaretçi sohbet penceresinde önce cep telefonunu giriyor, yazma alanı
+  ondan sonra açılıyor; telefon girilmeden mesaj ya da sepet işlemi kabul edilmiyor. Numara Sohbetler ekranında
+  görünüyor ve aranabiliyor, sipariş formunda hazır geliyor. Ayar bütün asistanlarda açık başlıyor.
+- Sohbet başındaki telefon alanı yazarken 0532 123 45 67 biçimine ayrılıyor; +90 ile yazılan ya da yapıştırılan numara
+  da bu biçime çevriliyor.
+- Sitedeki sohbet düğmesi dikkat çekiyor: ziyaretçi sohbeti açmadıysa simgesi arada bir sallanıyor, etrafında halka
+  dalgalanıyor. Ayarlarda balon yazısı varsa birkaç saniye sonra düğmenin içinden balon olarak çıkıyor; balona
+  tıklayınca sohbet açılıyor. Balonu × ile kapatan ya da sohbeti açan ziyaretçide o ziyarette bir daha çıkmıyor.
+- Ürün detayları: ürün kartındaki görsele, ada ya da "Ürünü İncele"ye basınca ürünün detayı sohbetin içinde açılıyor.
+  Bütün görselleri kaydırarak görülebiliyor; marka, fiyat, varyantlar ve kategori yazıyor. Müşteri beden / renk seçip
+  buradan sepete ekleyebiliyor ya da "Sitede aç" ile ürün sayfasına gidebiliyor; yazma alanı açık kaldığı için ürüne
+  bakarken soru da sorabiliyor. Önceden "Ürünü İncele" doğrudan ürün sayfasına gidiyordu.
+- Ürün detayı açıkken yazılan soruda asistan hangi ürüne bakıldığını biliyor: "bunun M bedeni var mı?" gibi sorulara
+  ürünü sormadan o ürüne göre cevap veriyor. Ürün, mesajın altında müşteriye de size de görünüyor.
+- Asistan sitenizdeki ürün açıklamasını da okuyor: kumaş, kalıp, ölçü, bakım gibi sorulara açıklamada yazana göre cevap
+  veriyor, yazmıyorsa belirtilmediğini söylüyor. Fiyat ve stok açıklamadan değil, her zaman ürünün güncel bilgisinden
+  alınıyor.
+- Siparişten önce stok kontrolü ekranda yazıyor: müşteri "Siparişi tamamla"ya basınca stok hemen kontrol ediliyor;
+  tükenen ürün varsa bilgilerini doldurmadan önce görüyor. Sipariş özetinde stoğun saat kaçta kontrol edildiği yazıyor,
+  müşteri onaylayınca stok bir kez daha kontrol ediliyor. Tükenen, adedi yetmeyen ya da fiyatı değişen ürün varsa sipariş
+  verilmiyor; neyin değiştiği güncel sepette ya da yeni özette tek tek yazıyor. Sitenizden stok okunamazsa da sipariş verilmiyor ve müşteriye
+  nedeni söyleniyor.
+- Mesajlar ekranı: ziyaretçi önceki sohbetlerini listede görüyor (ilk mesajı, son mesaj, zamanı, okunmamış sayısı),
+  istediğine dönüp kaldığı yerden devam edebiliyor ya da yeni sohbet başlatabiliyor. Sohbetteki geri okuyla açılıyor;
+  önceki sohbeti olan ziyaretçi siteye yeniden geldiğinde pencere bu listeyle açılıyor. Liste ziyaretçinin kendi
+  tarayıcısında tutuluyor; listeden sildiği sohbet sizin Sohbetler ekranınızda kalıyor.
+- Sohbetteki adres formunda il, ilçe ve mahalle artık listeden seçiliyor, posta kodu mahalleye göre kendiliğinden
+  doluyor; yanlış yazılan ilçe ve mahalle adları ortadan kalkıyor. Mahallesini listede bulamayan müşteri "Mahallem
+  listede yok" diyerek devam edebiliyor. Mahalle, sitenizde açılan adresin başına yazılıyor.
+- Sohbette sipariş bilgisi giren müşteriler (iletişim, adres, siparişler, sohbetler) ve asistanın sitenizden taradığı
+  ürünler panelde listeleniyor. Listeler yalnız kendi firmanıza ait; T.C. kimlik numarası gösterilmiyor.
+
+Telefon Bildirimleri
+- Yeni: uygulamanın bildirimleri telefonunuza ve bilgisayarınızın tarayıcısına gelebiliyor. Bildirimleri her
+  kullanıcı kendi cihazında açıyor; bildirim o cihaza, o kullanıcıya bağlı kalıyor. Şifresi Sistem Yöneticisi'nce
+  sıfırlanan kullanıcının cihazlarında bildirimler kapanıyor.
+- Hangi bildirimlerin gideceğini firmanız uygulama bazında seçiyor (Bildirim Ayarları); seçim yapılmayan bildirim
+  varsayılan ayarıyla çalışıyor. Bir firmanın ayarını o firmanın kullanıcıları ve Sistem Yöneticisi değiştirebiliyor.
+- Bildirim, ilgili ekranın menüsü rolünde olan, aktif ve bildirimi açık kullanıcılara gidiyor.
+- Sipariş Takip & İade: müşteri iade talebi açınca bildirim gidiyor (talep no, sipariş no, iade nedeni; iade kargosu
+  açılamadıysa ya da müşteriye SMS gidemediyse uyarıyla).
+- E-Ticaret SMS: sitenizden siparişler okunamaz olunca (yalnız sorun başladığında) ve SMS'ler gönderilemeyince
+  (deneme hakkı biten ya da SMS ayarı eksik olanlar; toplu, en fazla seçilen aralıkla, varsayılan 3 saatte bir)
+  bildirim gidiyor.
+- E-Ticaret AI Asistanı: asistan üzerinden yeni sipariş, sonucu belirsiz sipariş (müşteriye mağazanın döneceği
+  söylenen), oluşturulamayan sipariş ve ürün listesinin siteden okunamaması (yalnız sorun başladığında) için bildirim
+  gidiyor.
+
+AI Kullanımı
+- Uygulamaların (AI Sohbet, Soru & Cevap Merkezi, E-Ticaret AI Asistanı) ne kadar yapay zekâ kullandığı tek raporda:
+  istek ve token sayısı, günlük seyir, uygulamanın içindeki dağılım. Firmalar yalnız kendi kullanımını görüyor; bütün
+  firmaların kullanımı ve maliyet yalnız Sistem Yöneticisi'ne açık.
+
+Ana Sayfa
+- Ana sayfadaki entegrasyonlar eklenti listesinden, referans firmalar veritabanından geliyor. Referansları (sıra, site
+  adresi, logo) yalnız Sistem Yöneticisi yönetebiliyor.
+
+Veritabanı Şeması
+- Yeni: tabloların, kolonların ve aralarındaki bağlantıların uygulamalara göre gruplanmış listesi panele veriliyor. Yalnız
+  yapı okunuyor, tablolardaki kayıtlar okunmuyor; yalnız Sistem Yöneticisi görebiliyor.

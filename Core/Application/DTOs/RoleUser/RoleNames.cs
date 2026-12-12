@@ -8,4 +8,10 @@ public static class RoleNames
 {
     /// <summary>Sistem geneli ayarları (arka plan işleri vb.) değiştirebilen rol.</summary>
     public const string SystemAdmin = "Sistem Yöneticisi";
+
+    /// <summary>
+    /// Yeni açılan her kullanıcıya (şirketin ilk kullanıcısı da alt kullanıcıları da) verilen rol: şirketin bütün
+    /// uygulamalarının menülerini ve şirket ayarlarını görür.
+    /// </summary>
+    public const string CompanyAdmin = "Şirket Yöneticisi";
 }

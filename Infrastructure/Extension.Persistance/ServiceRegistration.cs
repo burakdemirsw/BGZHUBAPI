@@ -12,6 +12,8 @@ using Application.Services.BackgroundJobs;
 using Extension.Persistance.Concretes.Repositories;
 using Extension.Persistance.Concretes.Services;
 using Extension.Persistance.Concretes.Services.Cargo;
+using Extension.Persistance.Concretes.Services.ConnectionTest;
+using Extension.Application.Services.ConnectionTest;
 using Extension.Persistance.Concretes.Services.OrderTracking;
 using Extension.Persistance.Concretes.Services.OrderTracking.Providers;
 using Extension.Persistance.Concretes.Services.Sms;
@@ -22,6 +24,8 @@ using Extension.Persistance.Concretes.Services.Marketplace;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters;
 using Extension.Persistance.Concretes.Services.Website;
+using Extension.Application.Services.Webhook;
+using Extension.Persistance.Concretes.Services.Webhook;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Extension.Persistance
@@ -55,8 +59,18 @@ namespace Extension.Persistance
             services.AddScoped<ICompanyExtensionRepository, CompanyExtensionRepository>();
             services.AddScoped<ICompanyExtensionSettingRepository, CompanyExtensionSettingRepository>();
             services.AddScoped<ICompanyExtensionService, CompanyExtensionService>();
+            // Eklenti bildirimleri (webhook): bağlantı kimliği, gelen bildirim kaydı ve uygulamalara dağıtım. Bildirimi
+            // işleyen uygulamalar IExtensionWebhookHandler'ı kendi kayıtlarında ekler (ör. E-Ticaret SMS).
+            services.AddScoped<ICompanyExtensionWebhookRepository, CompanyExtensionWebhookRepository>();
+            services.AddScoped<IExtensionWebhookEventRepository, ExtensionWebhookEventRepository>();
+            services.AddScoped<IExtensionWebhookService, ExtensionWebhookService>();
             services.AddScoped<IExtensionFunctionToolRepository, ExtensionFunctionToolRepository>();
             services.AddScoped<IExtensionFunctionToolService, ExtensionFunctionToolService>();
+            // AI araç izinleri: sohbet yalnız genel olarak açık ve şirketin izin verdiği araçları kullanır; araç
+            // kayıtları API açılışında koddan eşitlenir.
+            services.AddScoped<ICompanyExtensionToolPermissionRepository, CompanyExtensionToolPermissionRepository>();
+            services.AddScoped<IExtensionToolPermissionService, ExtensionToolPermissionService>();
+            services.AddHostedService<ExtensionFunctionToolSyncHostedService>();
             // AI Sohbet "Neler yapabilirim?" listesi
             services.AddScoped<IExtensionChatFeatureRepository, ExtensionChatFeatureRepository>();
             services.AddScoped<IExtensionChatFeatureService, ExtensionChatFeatureService>();
@@ -127,6 +141,24 @@ namespace Extension.Persistance
             services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();
             services.AddScoped<IExtensionRequestLogService, ExtensionRequestLogService>();
             services.AddScoped<IMarketplaceToolRouter, MarketplaceToolRouter>();
+
+            // Bağlantı testi: ERP / web sitesi / pazaryeri eklentisi testi geçmeden kullanıma hazır sayılmaz. Yeni sağlayıcı
+            // için kodu ExtensionConnectionTestCodes'a yazılır ve IExtensionConnectionTester kaydı eklenir.
+            services.AddSingleton<IExtensionConnectionTestScope, ExtensionConnectionTestScope>();
+            services.AddScoped<IExtensionConnectionTestService, ExtensionConnectionTestService>();
+            services.AddScoped<IExtensionConnectionTester, NebimConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, TicimaxConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, IkasConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, ShopifyConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, IdeasoftConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, TrendyolConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, HepsiburadaConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, N11ConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, CicekSepetiConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, BoynerConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, BeymenConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, IdefixConnectionTester>();
+            services.AddScoped<IExtensionConnectionTester, ModanisaConnectionTester>();
 
             // Pazaryeri soruları: şirket bazlı senkron (dbo.MarketplaceQuestionSyncStates) + zamanlanmış iş (dbo.BackgroundJobs).
             services.AddOptions<MarketplaceQuestionSyncOptions>().BindConfiguration(MarketplaceQuestionSyncOptions.SectionName);

@@ -1,0 +1,48 @@
+using System.Collections.Generic;
+using Application.DTOs.PushNotification;
+using Application.Services;
+using Storefront.Application.DTOs.Order;
+
+namespace Storefront.Persistance.Concretes.Services.Push;
+
+/// <summary>
+/// E-Ticaret AI Asistanı'nın bildirim tipleri. API açılırken dbo.PushNotificationTypes'a yazılır; şirket Bildirim
+/// Ayarları'ndan aç / kapatır. Bildirimi, bildirimin açtığı ekranın menüsüne yetkili kullanıcılar alır: sipariş
+/// bildirimlerini Sohbetler'e, ürün listesi bildirimini Ayarlar'a yetkili olanlar.
+/// </summary>
+public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTypeProvider
+{
+    public string AppCode => StorefrontPushTypes.AppCode;
+
+    public string AppName => "E-Ticaret AI Asistanı";
+
+    public int SortOrder => 40;
+
+    public IReadOnlyList<PushNotificationTypeDefinition> Types { get; } =
+    [
+        new(StorefrontPushTypes.OrderUncertain,
+            "Sonucu belirsiz sipariş",
+            "Asistan siparişi sitenize gönderdi ama sonucu alamadığında. Müşteriye mağazanın kendisine döneceği söylenir; siparişin sitede açılıp açılmadığını kontrol edip müşteriye dönün.",
+            StorefrontPushTypes.ConversationsUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 1),
+        new(StorefrontPushTypes.NewOrder,
+            "Asistan üzerinden yeni sipariş",
+            "Asistan üzerinden verilen sipariş sitenizde oluştuğunda. Havale / EFT ile ödenecek siparişte ödemenin beklendiği yazar.",
+            StorefrontPushTypes.ConversationsUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 2),
+        new(StorefrontPushTypes.OrderFailed,
+            "Sipariş oluşturulamadı",
+            "Siteniz siparişi kabul etmediğinde ya da müşterinin üyelik / adres bilgisi yazılamadığında; satış kaçmış olabilir.",
+            StorefrontPushTypes.ConversationsUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 3),
+        new(StorefrontPushTypes.CatalogSyncFailed,
+            "Ürün listesi güncellenemiyor",
+            "Asistan ürünleri sitenizden okuyamadığında; ürün, fiyat ve stok bilgisi güncel olmayabilir. Yalnız sorun ilk başladığında gelir, düzelene kadar tekrar etmez.",
+            StorefrontPushTypes.SettingsMenuUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 4)
+    ];
+}

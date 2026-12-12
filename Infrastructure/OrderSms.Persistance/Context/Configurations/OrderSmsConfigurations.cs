@@ -27,10 +27,7 @@ internal sealed class OrderSmsSettingConfiguration : IEntityTypeConfiguration<Or
     {
         entity.ToTable("OrderSmsSettings", "dbo");
         entity.HasKey(e => e.Id);
-        entity.Property(e => e.WebhookUserName).HasMaxLength(50);
-        entity.Property(e => e.WebhookPasswordHash).HasMaxLength(64);
         entity.HasIndex(e => e.CompanyId).IsUnique();
-        entity.HasIndex(e => e.WebhookUserName).IsUnique().HasFilter("[WebhookUserName] IS NOT NULL");
     }
 }
 

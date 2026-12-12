@@ -63,6 +63,27 @@ public interface IIkasService
     Task<bool> UpdateVariantPricesAsync(Guid companyId, UpdateIkasVariantPricesRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Barkod / ürün koduyla bulunan varyantların depo stoğunu yeni toplam adede çeker; eski ve yeni adedi döner.
+    /// </summary>
+    Task<List<IkasStockChangeResult>> ChangeVariantStocksAsync(Guid companyId, IkasStockChangeRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Barkod / ürün koduyla bulunan varyantların fiyatını değiştirir. Verilmeyen fiyat alanları (indirimli fiyat, alış
+    /// fiyatı, para birimi) olduğu gibi korunur.
+    /// </summary>
+    Task<List<IkasPriceChangeResult>> ChangeVariantPricesAsync(Guid companyId, IkasPriceChangeRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Siparişin henüz gönderilmemiş bütün ürünlerini kargoya verildi olarak işaretler (fulfillOrder).
+    /// </summary>
+    Task<IkasShipmentResult> FulfillOrderAsync(Guid companyId, IkasFulfillOrderRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Var olan sipariş paketinin durumunu / kargo takip bilgisini değiştirir (updateOrderPackageStatus).
+    /// </summary>
+    Task<IkasShipmentResult> UpdatePackageStatusAsync(Guid companyId, IkasUpdatePackageStatusRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Müşterileri ID, e-posta, telefon veya serbest metin ile arar; adresleriyle birlikte sayfalı döner.
     /// </summary>
     Task<IkasCustomerPage> GetCustomersAsync(Guid companyId, IkasCustomerQuery query, CancellationToken cancellationToken = default);

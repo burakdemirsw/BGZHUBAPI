@@ -1,6 +1,7 @@
 ﻿/*
     WMS coğrafya başlangıç verisi — Nebim (VOIDTRD) cdCountry / cdState / cdCity / cdDistrict
     ve dil tablolarından alınmıştır. Nebim'de boş kodlu ve üst kaydı bulunmayan satırlar atlandı.
+    Yanlış ile bağlı 59 ilçe (örn. Adıyaman / Patnos) ve ikinci "Afyonkarahisar" ili (TR.TR9901) 2026-12-12'de çıkarıldı.
 
     Önkoşul: CreateWmsDatabase.sql çalıştırılmış olmalı.
     Script tekrar çalıştırılabilir; var olan kodlar güncellenmez, yalnızca eksikler eklenir.
@@ -750,7 +751,7 @@ ON target.CountryCode = source.CountryCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, CountryCode, LangCode, CountryDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CountryCode, source.LangCode, source.CountryDescription);
 
--- WmsState: 247 satır
+-- WmsState: 246 satır
 MERGE dbo.WmsState AS target
 USING (VALUES
     (N'AD.AD99', N'AD', 1),
@@ -973,7 +974,6 @@ USING (VALUES
     (N'TR.IC', N'TR', 1),
     (N'TR.KR', N'TR', 1),
     (N'TR.MR', N'TR', 1),
-    (N'TR.TR99', N'TR', 1),
     (N'TT.TT99', N'TT', 1),
     (N'TV.TV99', N'TV', 1),
     (N'TW.TW99', N'TW', 1),
@@ -1005,7 +1005,7 @@ ON target.StateCode = source.StateCode
 WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, StateCode, CountryCode, IsActive) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.StateCode, source.CountryCode, source.IsActive);
 
--- WmsStateDesc: 254 satır
+-- WmsStateDesc: 253 satır
 MERGE dbo.WmsStateDesc AS target
 USING (VALUES
     (N'AD.AD99', N'TR', N'AD.AD99'),
@@ -1235,7 +1235,6 @@ USING (VALUES
     (N'TR.KR', N'TR', N'Karadeniz Bölgesi'),
     (N'TR.MR', N'EN', N'Marmara Region'),
     (N'TR.MR', N'TR', N'Marmara Bölgesi'),
-    (N'TR.TR99', N'TR', N'TR.TR99'),
     (N'TT.TT99', N'TR', N'TT.TT99'),
     (N'TV.TV99', N'TR', N'TV.TV99'),
     (N'TW.TW99', N'TR', N'TW.TW99'),
@@ -1267,7 +1266,7 @@ ON target.StateCode = source.StateCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, StateCode, LangCode, StateDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.StateCode, source.LangCode, source.StateDescription);
 
--- WmsCity: 82 satır
+-- WmsCity: 81 satır
 MERGE dbo.WmsCity AS target
 USING (VALUES
     (N'TR.01', N'TR.AK', 1),
@@ -1350,14 +1349,13 @@ USING (VALUES
     (N'TR.78', N'TR.KR', 1),
     (N'TR.79', N'TR.GDA', 1),
     (N'TR.80', N'TR.AK', 1),
-    (N'TR.81', N'TR.KR', 1),
-    (N'TR.TR9901', N'TR.TR99', 1)
+    (N'TR.81', N'TR.KR', 1)
 ) AS source (CityCode, StateCode, IsActive)
 ON target.CityCode = source.CityCode
 WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, CityCode, StateCode, IsActive) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CityCode, source.StateCode, source.IsActive);
 
--- WmsCityDesc: 82 satır
+-- WmsCityDesc: 81 satır
 MERGE dbo.WmsCityDesc AS target
 USING (VALUES
     (N'TR.01', N'TR', N'Adana'),
@@ -1440,14 +1438,13 @@ USING (VALUES
     (N'TR.78', N'TR', N'Karabük'),
     (N'TR.79', N'TR', N'Kilis'),
     (N'TR.80', N'TR', N'Osmaniye'),
-    (N'TR.81', N'TR', N'Düzce'),
-    (N'TR.TR9901', N'TR', N'Afyonkarahisar')
+    (N'TR.81', N'TR', N'Düzce')
 ) AS source (CityCode, LangCode, CityDescription)
 ON target.CityCode = source.CityCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, CityCode, LangCode, CityDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CityCode, source.LangCode, source.CityDescription);
 
--- WmsDistrict: 1080 satır
+-- WmsDistrict: 1021 satır
 MERGE dbo.WmsDistrict AS target
 USING (VALUES
     (N'TR.00100', N'TR.01', 1),
@@ -1475,7 +1472,6 @@ USING (VALUES
     (N'TR.00206', N'TR.02', 1),
     (N'TR.00207', N'TR.02', 1),
     (N'TR.00208', N'TR.02', 1),
-    (N'TR.00290', N'TR.02', 1),
     (N'TR.00300', N'TR.03', 1),
     (N'TR.00301', N'TR.03', 1),
     (N'TR.00302', N'TR.03', 1),
@@ -1494,7 +1490,6 @@ USING (VALUES
     (N'TR.00316', N'TR.03', 1),
     (N'TR.00317', N'TR.03', 1),
     (N'TR.00318', N'TR.03', 1),
-    (N'TR.003190', N'TR.03', 1),
     (N'TR.00400', N'TR.04', 1),
     (N'TR.00401', N'TR.04', 1),
     (N'TR.00402', N'TR.04', 1),
@@ -1503,7 +1498,6 @@ USING (VALUES
     (N'TR.00405', N'TR.04', 1),
     (N'TR.00406', N'TR.04', 1),
     (N'TR.00407', N'TR.04', 1),
-    (N'TR.00480', N'TR.04', 1),
     (N'TR.00500', N'TR.05', 1),
     (N'TR.00501', N'TR.05', 1),
     (N'TR.00502', N'TR.05', 1),
@@ -1511,7 +1505,6 @@ USING (VALUES
     (N'TR.00504', N'TR.05', 1),
     (N'TR.00505', N'TR.05', 1),
     (N'TR.00506', N'TR.05', 1),
-    (N'TR.00570', N'TR.05', 1),
     (N'TR.00600', N'TR.06', 1),
     (N'TR.00601', N'TR.06', 1),
     (N'TR.00602', N'TR.06', 1),
@@ -1540,13 +1533,6 @@ USING (VALUES
     (N'TR.00629', N'TR.06', 1),
     (N'TR.00630', N'TR.06', 1),
     (N'TR.00631', N'TR.06', 1),
-    (N'TR.006320', N'TR.06', 1),
-    (N'TR.0063210', N'TR.06', 1),
-    (N'TR.00632110', N'TR.06', 1),
-    (N'TR.006321110', N'TR.06', 1),
-    (N'TR.0063211110', N'TR.06', 1),
-    (N'TR.00632111110', N'TR.06', 1),
-    (N'TR.006321111110', N'TR.06', 1),
     (N'TR.00700', N'TR.07', 1),
     (N'TR.00701', N'TR.07', 1),
     (N'TR.00702', N'TR.07', 1),
@@ -1594,8 +1580,6 @@ USING (VALUES
     (N'TR.00915', N'TR.09', 1),
     (N'TR.00916', N'TR.09', 1),
     (N'TR.00917', N'TR.09', 1),
-    (N'TR.009180', N'TR.09', 1),
-    (N'TR.0091810', N'TR.09', 1),
     (N'TR.01000', N'TR.10', 1),
     (N'TR.01001', N'TR.10', 1),
     (N'TR.01002', N'TR.10', 1),
@@ -1617,10 +1601,6 @@ USING (VALUES
     (N'TR.01018', N'TR.10', 1),
     (N'TR.01019', N'TR.10', 1),
     (N'tr.01020', N'TR.10', 1),
-    (N'tr.010210', N'TR.10', 1),
-    (N'tr.0102110', N'TR.10', 1),
-    (N'tr.01021110', N'TR.10', 1),
-    (N'tr.010211110', N'TR.10', 1),
     (N'TR.01100', N'TR.11', 1),
     (N'TR.01101', N'TR.11', 1),
     (N'TR.01102', N'TR.11', 1),
@@ -1654,7 +1634,6 @@ USING (VALUES
     (N'TR.01413', N'TR.14', 1),
     (N'TR.01414', N'TR.14', 1),
     (N'TR.01415', N'TR.14', 1),
-    (N'TR.014160', N'TR.14', 1),
     (N'TR.01500', N'TR.15', 1),
     (N'TR.01501', N'TR.15', 1),
     (N'TR.01502', N'TR.15', 1),
@@ -1710,7 +1689,6 @@ USING (VALUES
     (N'TR.01811', N'TR.18', 1),
     (N'TR.01812', N'TR.18', 1),
     (N'TR.01813', N'TR.18', 1),
-    (N'TR.018140', N'TR.18', 1),
     (N'TR.01900', N'TR.19', 1),
     (N'TR.01901', N'TR.19', 1),
     (N'TR.01902', N'TR.19', 1),
@@ -1725,7 +1703,6 @@ USING (VALUES
     (N'TR.01911', N'TR.19', 1),
     (N'TR.01912', N'TR.19', 1),
     (N'TR.01913', N'TR.19', 1),
-    (N'TR.019140', N'TR.19', 1),
     (N'TR.02000', N'TR.20', 1),
     (N'TR.02001', N'TR.20', 1),
     (N'TR.02002', N'TR.20', 1),
@@ -1747,7 +1724,6 @@ USING (VALUES
     (N'TR.02018', N'TR.20', 1),
     (N'TR.02019', N'TR.20', 1),
     (N'TR.02020', N'TR.20', 1),
-    (N'TR.020210', N'TR.20', 1),
     (N'TR.02100', N'TR.21', 1),
     (N'TR.02101', N'TR.21', 1),
     (N'TR.02102', N'TR.21', 1),
@@ -1776,7 +1752,6 @@ USING (VALUES
     (N'TR.02207', N'TR.22', 1),
     (N'TR.02208', N'TR.22', 1),
     (N'TR.02209', N'TR.22', 1),
-    (N'TR.022100', N'TR.22', 1),
     (N'TR.02300', N'TR.23', 1),
     (N'TR.02301', N'TR.23', 1),
     (N'TR.02302', N'TR.23', 1),
@@ -1834,7 +1809,6 @@ USING (VALUES
     (N'TR.02612', N'TR.26', 1),
     (N'TR.02613', N'TR.26', 1),
     (N'TR.02614', N'TR.26', 1),
-    (N'TR.026150', N'TR.26', 1),
     (N'TR.02700', N'TR.27', 1),
     (N'TR.02701', N'TR.27', 1),
     (N'TR.02702', N'TR.27', 1),
@@ -1869,7 +1843,6 @@ USING (VALUES
     (N'TR.02904', N'TR.29', 1),
     (N'TR.02907', N'TR.29', 1),
     (N'TR.02908', N'TR.29', 1),
-    (N'TR.02990', N'TR.29', 1),
     (N'TR.03000', N'TR.30', 1),
     (N'TR.03002', N'TR.30', 1),
     (N'TR.03003', N'TR.30', 1),
@@ -1891,7 +1864,6 @@ USING (VALUES
     (N'TR.03113', N'TR.31', 1),
     (N'TR.03114', N'TR.31', 1),
     (N'TR.03115', N'TR.31', 1),
-    (N'TR.031160', N'TR.31', 1),
     (N'TR.03200', N'TR.32', 1),
     (N'TR.03201', N'TR.32', 1),
     (N'TR.03202', N'TR.32', 1),
@@ -1920,7 +1892,6 @@ USING (VALUES
     (N'TR.03311', N'TR.33', 1),
     (N'TR.03312', N'TR.33', 1),
     (N'TR.03313', N'TR.33', 1),
-    (N'TR.033140', N'TR.33', 1),
     (N'TR.03400', N'TR.34', 1),
     (N'TR.03401', N'TR.34', 1),
     (N'TR.03402', N'TR.34', 1),
@@ -1963,14 +1934,6 @@ USING (VALUES
     (N'TR.03440', N'TR.34', 1),
     (N'TR.03441', N'TR.34', 1),
     (N'TR.03442', N'TR.34', 1),
-    (N'TR.034430', N'TR.34', 1),
-    (N'TR.0344310', N'TR.34', 1),
-    (N'TR.03443110', N'TR.34', 1),
-    (N'TR.034431110', N'TR.34', 1),
-    (N'TR.0344311110', N'TR.34', 1),
-    (N'TR.03443111110', N'TR.34', 1),
-    (N'TR.034431111110', N'TR.34', 1),
-    (N'TR.0344311111110', N'TR.34', 1),
     (N'TR.03500', N'TR.35', 1),
     (N'TR.03501', N'TR.35', 1),
     (N'TR.03502', N'TR.35', 1),
@@ -2002,9 +1965,6 @@ USING (VALUES
     (N'TR.03528', N'TR.35', 1),
     (N'TR.03529', N'TR.35', 1),
     (N'TR.03530', N'TR.35', 1),
-    (N'TR.035310', N'TR.35', 1),
-    (N'TR.0353110', N'TR.35', 1),
-    (N'TR.03531110', N'TR.35', 1),
     (N'TR.03600', N'TR.36', 1),
     (N'TR.03603', N'TR.36', 1),
     (N'TR.03605', N'TR.36', 1),
@@ -2059,8 +2019,6 @@ USING (VALUES
     (N'TR.03905', N'TR.39', 1),
     (N'TR.03906', N'TR.39', 1),
     (N'TR.03907', N'TR.39', 1),
-    (N'TR.03980', N'TR.39', 1),
-    (N'TR.039810', N'TR.39', 1),
     (N'TR.04000', N'TR.40', 1),
     (N'TR.04001', N'TR.40', 1),
     (N'TR.04002', N'TR.40', 1),
@@ -2080,7 +2038,6 @@ USING (VALUES
     (N'TR.04109', N'TR.41', 1),
     (N'TR.04110', N'TR.41', 1),
     (N'TR.04111', N'TR.41', 1),
-    (N'TR.041120', N'TR.41', 1),
     (N'TR.04200', N'TR.42', 1),
     (N'TR.04201', N'TR.42', 1),
     (N'TR.04202', N'TR.42', 1),
@@ -2113,7 +2070,6 @@ USING (VALUES
     (N'TR.04232', N'TR.42', 1),
     (N'TR.04233', N'TR.42', 1),
     (N'TR.04234', N'TR.42', 1),
-    (N'TR.042350', N'TR.42', 1),
     (N'TR.0423510', N'TR.42', 1),
     (N'TR.04300', N'TR.43', 1),
     (N'TR.04301', N'TR.43', 1),
@@ -2128,8 +2084,6 @@ USING (VALUES
     (N'TR.04310', N'TR.43', 1),
     (N'TR.04311', N'TR.43', 1),
     (N'TR.04312', N'TR.43', 1),
-    (N'TR.043130', N'TR.43', 1),
-    (N'TR.0431310', N'TR.43', 1),
     (N'TR.04400', N'TR.44', 1),
     (N'TR.04401', N'TR.44', 1),
     (N'TR.04402', N'TR.44', 1),
@@ -2200,9 +2154,6 @@ USING (VALUES
     (N'TR.04811', N'TR.48', 1),
     (N'tr.04812', N'TR.48', 1),
     (N'TR.04813', N'TR.48', 1),
-    (N'TR.048140', N'TR.48', 1),
-    (N'TR.0481410', N'TR.48', 1),
-    (N'TR.04814110', N'TR.48', 1),
     (N'TR.04900', N'TR.49', 1),
     (N'TR.04901', N'TR.49', 1),
     (N'TR.04902', N'TR.49', 1),
@@ -2243,8 +2194,6 @@ USING (VALUES
     (N'TR.05217', N'TR.52', 1),
     (N'TR.05218', N'TR.52', 1),
     (N'TR.05219', N'TR.52', 1),
-    (N'TR.052200', N'TR.52', 1),
-    (N'TR.0522010', N'TR.52', 1),
     (N'TR.05300', N'TR.53', 1),
     (N'TR.05301', N'TR.53', 1),
     (N'TR.05302', N'TR.53', 1),
@@ -2273,9 +2222,7 @@ USING (VALUES
     (N'TR.05413', N'TR.54', 1),
     (N'TR.05414', N'TR.54', 1),
     (N'TR.05415', N'TR.54', 1),
-    (N'TR.054160', N'TR.54', 1),
     (N'TR.0541610', N'TR.54', 1),
-    (N'TR.05416110', N'TR.54', 1),
     (N'TR.05500', N'TR.55', 1),
     (N'TR.05501', N'TR.55', 1),
     (N'TR.05502', N'TR.55', 1),
@@ -2328,7 +2275,6 @@ USING (VALUES
     (N'TR.05814', N'TR.58', 1),
     (N'TR.05815', N'TR.58', 1),
     (N'TR.05816', N'TR.58', 1),
-    (N'TR.058170', N'TR.58', 1),
     (N'TR.05900', N'TR.59', 1),
     (N'TR.05901', N'TR.59', 1),
     (N'TR.05902', N'TR.59', 1),
@@ -2341,7 +2287,6 @@ USING (VALUES
     (N'TR.05909', N'TR.59', 1),
     (N'TR.05910', N'TR.59', 1),
     (N'TR.05911', N'TR.59', 1),
-    (N'TR.059120', N'TR.59', 1),
     (N'TR.06000', N'TR.60', 1),
     (N'TR.06001', N'TR.60', 1),
     (N'TR.06002', N'TR.60', 1),
@@ -2360,7 +2305,6 @@ USING (VALUES
     (N'TR.06009', N'TR.60', 1),
     (N'TR.06010', N'TR.60', 1),
     (N'TR.06011', N'TR.60', 1),
-    (N'TR.060120', N'TR.60', 1),
     (N'TR.06100', N'TR.61', 1),
     (N'TR.06101', N'TR.61', 1),
     (N'TR.06102', N'TR.61', 1),
@@ -2423,7 +2367,6 @@ USING (VALUES
     (N'TR.06511', N'TR.65', 1),
     (N'TR.06512', N'TR.65', 1),
     (N'TR.06513', N'TR.65', 1),
-    (N'TR.065140', N'TR.65', 1),
     (N'TR.06600', N'TR.66', 1),
     (N'TR.06601', N'TR.66', 1),
     (N'TR.06602', N'TR.66', 1),
@@ -2446,8 +2389,6 @@ USING (VALUES
     (N'TR.06713', N'TR.67', 1),
     (N'TR.06714', N'TR.67', 1),
     (N'TR.06715', N'TR.67', 1),
-    (N'TR.067160', N'TR.67', 1),
-    (N'TR.0671610', N'TR.67', 1),
     (N'TR.06800', N'TR.68', 1),
     (N'TR.06801', N'TR.68', 1),
     (N'TR.06802', N'TR.68', 1),
@@ -2456,7 +2397,6 @@ USING (VALUES
     (N'TR.06805', N'TR.68', 1),
     (N'TR.06806', N'TR.68', 1),
     (N'TR.06870', N'TR.68', 1),
-    (N'TR.068710', N'TR.68', 1),
     (N'TR.06900', N'TR.69', 1),
     (N'TR.06901', N'TR.69', 1),
     (N'TR.06902', N'TR.69', 1),
@@ -2515,7 +2455,6 @@ USING (VALUES
     (N'TR.07803', N'TR.78', 1),
     (N'TR.07804', N'TR.78', 1),
     (N'TR.07805', N'TR.78', 1),
-    (N'TR.07860', N'TR.78', 1),
     (N'TR.07900', N'TR.79', 1),
     (N'TR.07901', N'TR.79', 1),
     (N'TR.07902', N'TR.79', 1),
@@ -2534,14 +2473,13 @@ USING (VALUES
     (N'TR.08104', N'TR.81', 1),
     (N'TR.08105', N'TR.81', 1),
     (N'TR.08106', N'TR.81', 1),
-    (N'TR.08107', N'TR.81', 1),
-    (N'TR.TR99011', N'TR.TR9901', 1)
+    (N'TR.08107', N'TR.81', 1)
 ) AS source (DistrictCode, CityCode, IsActive)
 ON target.DistrictCode = source.DistrictCode
 WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, DistrictCode, CityCode, IsActive) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.DistrictCode, source.CityCode, source.IsActive);
 
--- WmsDistrictDesc: 1080 satır
+-- WmsDistrictDesc: 1021 satır
 MERGE dbo.WmsDistrictDesc AS target
 USING (VALUES
     (N'TR.00100', N'TR', N'MERKEZ'),
@@ -2569,7 +2507,6 @@ USING (VALUES
     (N'TR.00206', N'TR', N'SAMSAT'),
     (N'TR.00207', N'TR', N'SİNCİK'),
     (N'TR.00208', N'TR', N'TUT'),
-    (N'TR.00290', N'TR', N'Patnos'),
     (N'TR.00300', N'TR', N'MERKEZ'),
     (N'TR.00301', N'TR', N'BOLVADİN'),
     (N'TR.00302', N'TR', N'ÇAY'),
@@ -2588,7 +2525,6 @@ USING (VALUES
     (N'TR.00316', N'TR', N'EVCİLER'),
     (N'TR.00317', N'TR', N'HOCALAR'),
     (N'TR.00318', N'TR', N'KIZILÖREN'),
-    (N'TR.003190', N'TR', N'Şehitkamil'),
     (N'TR.00400', N'TR', N'MERKEZ'),
     (N'TR.00401', N'TR', N'DİYADİN'),
     (N'TR.00402', N'TR', N'DOĞUBAYAZIT'),
@@ -2597,7 +2533,6 @@ USING (VALUES
     (N'TR.00405', N'TR', N'PATNOS'),
     (N'TR.00406', N'TR', N'TAŞLIÇAY'),
     (N'TR.00407', N'TR', N'TUTAK'),
-    (N'TR.00480', N'TR', N'Keçiören'),
     (N'TR.00500', N'TR', N'MERKEZ'),
     (N'TR.00501', N'TR', N'GÖYNÜCEK'),
     (N'TR.00502', N'TR', N'GÜMÜŞHACIKÖY'),
@@ -2605,7 +2540,6 @@ USING (VALUES
     (N'TR.00504', N'TR', N'SULUOVA'),
     (N'TR.00505', N'TR', N'TAŞOVA'),
     (N'TR.00506', N'TR', N'HAMAMÖZÜ'),
-    (N'TR.00570', N'TR', N'Beyoğlu'),
     (N'TR.00600', N'TR', N'MERKEZ'),
     (N'TR.00601', N'TR', N'ALTINDAĞ'),
     (N'TR.00602', N'TR', N'ÇANKAYA'),
@@ -2634,13 +2568,6 @@ USING (VALUES
     (N'TR.00629', N'TR', N'PURSAKLAR'),
     (N'TR.00630', N'TR', N'GÖLBAŞI'),
     (N'TR.00631', N'TR', N'KAHRAMANKAZAN'),
-    (N'TR.006320', N'TR', N'Selçuklu'),
-    (N'TR.0063210', N'TR', N'Kartal'),
-    (N'TR.00632110', N'TR', N'Marmaris'),
-    (N'TR.006321110', N'TR', N'Merkezefendi'),
-    (N'TR.0063211110', N'TR', N'Konyaaltı'),
-    (N'TR.00632111110', N'TR', N'Çınarcık'),
-    (N'TR.006321111110', N'TR', N'Seyhan'),
     (N'TR.00700', N'TR', N'MERKEZ'),
     (N'TR.00701', N'TR', N'AKSEKİ'),
     (N'TR.00702', N'TR', N'ALANYA'),
@@ -2688,8 +2615,6 @@ USING (VALUES
     (N'TR.00915', N'TR', N'KÖŞK'),
     (N'TR.00916', N'TR', N'DİDİM'),
     (N'TR.00917', N'TR', N'EFELER'),
-    (N'TR.009180', N'TR', N'Çameli'),
-    (N'TR.0091810', N'TR', N'Çiğli'),
     (N'TR.01000', N'TR', N'MERKEZ'),
     (N'TR.01001', N'TR', N'AYVALIK'),
     (N'TR.01002', N'TR', N'BALYA'),
@@ -2711,10 +2636,6 @@ USING (VALUES
     (N'TR.01018', N'TR', N'GÖMEÇ'),
     (N'TR.01019', N'TR', N'ALTIEYLÜL'),
     (N'tr.01020', N'TR', N'KARESİ'),
-    (N'tr.010210', N'TR', N'Yenişehir'),
-    (N'tr.0102110', N'TR', N'Silivri'),
-    (N'tr.01021110', N'TR', N'Sultanbeyli'),
-    (N'tr.010211110', N'TR', N'Şaphane'),
     (N'TR.01100', N'TR', N'MERKEZ'),
     (N'TR.01101', N'TR', N'BOZÜYÜK'),
     (N'TR.01102', N'TR', N'GÖLPAZARI'),
@@ -2748,7 +2669,6 @@ USING (VALUES
     (N'TR.01413', N'TR', N'DÖRTDİVAN'),
     (N'TR.01414', N'TR', N'YENİÇAĞA'),
     (N'TR.01415', N'TR', N'MERKEZ'),
-    (N'TR.014160', N'TR', N'Üsküdar'),
     (N'TR.01500', N'TR', N'MERKEZ (BURDUR)'),
     (N'TR.01501', N'TR', N'AĞLASUN'),
     (N'TR.01502', N'TR', N'BUCAK'),
@@ -2804,7 +2724,6 @@ USING (VALUES
     (N'TR.01811', N'TR', N'KIZILIRMAK'),
     (N'TR.01812', N'TR', N'BAYRAMÖREN'),
     (N'TR.01813', N'TR', N'KORGUN'),
-    (N'TR.018140', N'TR', N'Çekmeköy'),
     (N'TR.01900', N'TR', N'MERKEz'),
     (N'TR.01901', N'TR', N'ALACA'),
     (N'TR.01902', N'TR', N'BAYAT'),
@@ -2819,7 +2738,6 @@ USING (VALUES
     (N'TR.01911', N'TR', N'DODURGA'),
     (N'TR.01912', N'TR', N'LAÇİN'),
     (N'TR.01913', N'TR', N'OĞUZLAR'),
-    (N'TR.019140', N'TR', N'Bodrum'),
     (N'TR.02000', N'TR', N'MERKEZ'),
     (N'TR.02001', N'TR', N'ACIPAYAM'),
     (N'TR.02002', N'TR', N'BULDAN'),
@@ -2841,7 +2759,6 @@ USING (VALUES
     (N'TR.02018', N'TR', N'BOZKURT'),
     (N'TR.02019', N'TR', N'PAMUKKALE'),
     (N'TR.02020', N'TR', N'MERKEZEFENDİ'),
-    (N'TR.020210', N'TR', N'Küçükçekmece'),
     (N'TR.02100', N'TR', N'MERKEZ'),
     (N'TR.02101', N'TR', N'BİSMİL'),
     (N'TR.02102', N'TR', N'ÇERMİK'),
@@ -2870,7 +2787,6 @@ USING (VALUES
     (N'TR.02207', N'TR', N'UZUNKÖPRÜ'),
     (N'TR.02208', N'TR', N'SÜLOĞLU'),
     (N'TR.02209', N'TR', N'MERKEZ'),
-    (N'TR.022100', N'TR', N'Pendik'),
     (N'TR.02300', N'TR', N'MERKEZ (ELAZIĞ)'),
     (N'TR.02301', N'TR', N'AĞIN'),
     (N'TR.02302', N'TR', N'BASKİL'),
@@ -2928,7 +2844,6 @@ USING (VALUES
     (N'TR.02612', N'TR', N'MİHALGAZİ'),
     (N'TR.02613', N'TR', N'ODUNPAZARI'),
     (N'TR.02614', N'TR', N'TEPEBAŞI'),
-    (N'TR.026150', N'TR', N'Tarsus'),
     (N'TR.02700', N'TR', N'MERKEZ'),
     (N'TR.02701', N'TR', N'ARABAN'),
     (N'TR.02702', N'TR', N'İSLAHİYE'),
@@ -2963,7 +2878,6 @@ USING (VALUES
     (N'TR.02904', N'TR', N'TORUL'),
     (N'TR.02907', N'TR', N'KÖSE'),
     (N'TR.02908', N'TR', N'KÜRTÜN'),
-    (N'TR.02990', N'TR', N'Keçiören'),
     (N'TR.03000', N'TR', N'MERKEZ'),
     (N'TR.03002', N'TR', N'ÇUKURCA'),
     (N'TR.03003', N'TR', N'ŞEMDİNLİ'),
@@ -2985,7 +2899,6 @@ USING (VALUES
     (N'TR.03113', N'TR', N'DEFNE'),
     (N'TR.03114', N'TR', N'ARSUZ'),
     (N'TR.03115', N'TR', N'PAYAS'),
-    (N'TR.031160', N'TR', N'Nilüfer'),
     (N'TR.03200', N'TR', N'MERKEZ (ISPARTA)'),
     (N'TR.03201', N'TR', N'ATABEY'),
     (N'TR.03202', N'TR', N'EĞİRDİR'),
@@ -3014,7 +2927,6 @@ USING (VALUES
     (N'TR.03311', N'TR', N'MEZİTLİ'),
     (N'TR.03312', N'TR', N'TOROSLAR'),
     (N'TR.03313', N'TR', N'YENİŞEHİR'),
-    (N'TR.033140', N'TR', N'Melikgazi'),
     (N'TR.03400', N'TR', N'MERKEZ'),
     (N'TR.03401', N'TR', N'ADALAR'),
     (N'TR.03402', N'TR', N'BAKIRKÖY'),
@@ -3057,14 +2969,6 @@ USING (VALUES
     (N'TR.03440', N'TR', N'SANCAKTEPE'),
     (N'TR.03441', N'TR', N'SULTANGAZİ'),
     (N'TR.03442', N'TR', N'EYÜPSULTAN'),
-    (N'TR.034430', N'TR', N'Ereğli'),
-    (N'TR.0344310', N'TR', N'Meram'),
-    (N'TR.03443110', N'TR', N'Başiskele'),
-    (N'TR.034431110', N'TR', N'Palandöken'),
-    (N'TR.0344311110', N'TR', N'Kandıra'),
-    (N'TR.03443111110', N'TR', N'Haliliye'),
-    (N'TR.034431111110', N'TR', N'Tepebaşı'),
-    (N'TR.0344311111110', N'TR', N'Fethiye'),
     (N'TR.03500', N'TR', N'MERKEZ'),
     (N'TR.03501', N'TR', N'KARŞIYAKA'),
     (N'TR.03502', N'TR', N'BAYINDIR'),
@@ -3096,9 +3000,6 @@ USING (VALUES
     (N'TR.03528', N'TR', N'GÜZELBAHÇE'),
     (N'TR.03529', N'TR', N'BAYRAKLI'),
     (N'TR.03530', N'TR', N'KARABAĞLAR'),
-    (N'TR.035310', N'TR', N'Çerkezköy'),
-    (N'TR.0353110', N'TR', N'Menteşe'),
-    (N'TR.03531110', N'TR', N'Yıldırım'),
     (N'TR.03600', N'TR', N'MERKEZ'),
     (N'TR.03603', N'TR', N'ARPAÇAY'),
     (N'TR.03605', N'TR', N'DİGOR'),
@@ -3153,8 +3054,6 @@ USING (VALUES
     (N'TR.03905', N'TR', N'PEHLİVANKÖY'),
     (N'TR.03906', N'TR', N'PINARHİSAR'),
     (N'TR.03907', N'TR', N'VİZE'),
-    (N'TR.03980', N'TR', N'Sarıyer'),
-    (N'TR.039810', N'TR', N'Esenyurt'),
     (N'TR.04000', N'TR', N'MERKEZ'),
     (N'TR.04001', N'TR', N'ÇİÇEKDAĞI'),
     (N'TR.04002', N'TR', N'KAMAN'),
@@ -3174,7 +3073,6 @@ USING (VALUES
     (N'TR.04109', N'TR', N'DARICA'),
     (N'TR.04110', N'TR', N'DİLOVASI'),
     (N'TR.04111', N'TR', N'KARTEPE'),
-    (N'TR.041120', N'TR', N'Bornova'),
     (N'TR.04200', N'TR', N'MERKEZ'),
     (N'TR.04201', N'TR', N'AKŞEHİR'),
     (N'TR.04202', N'TR', N'BEYŞEHİR'),
@@ -3207,7 +3105,6 @@ USING (VALUES
     (N'TR.04232', N'TR', N'KARATAY'),
     (N'TR.04233', N'TR', N'MERAM'),
     (N'TR.04234', N'TR', N'SELÇUKLU'),
-    (N'TR.042350', N'TR', N'Çankaya'),
     (N'TR.0423510', N'TR', N'Hadim'),
     (N'TR.04300', N'TR', N'MERKEZ'),
     (N'TR.04301', N'TR', N'ALTINTAŞ'),
@@ -3222,8 +3119,6 @@ USING (VALUES
     (N'TR.04310', N'TR', N'HİSARCIK'),
     (N'TR.04311', N'TR', N'ÇAVDARHİSAR'),
     (N'TR.04312', N'TR', N'PAZARLAR'),
-    (N'TR.043130', N'TR', N'Gürsu'),
-    (N'TR.0431310', N'TR', N'Ümraniye'),
     (N'TR.04400', N'TR', N'MERKEZ'),
     (N'TR.04401', N'TR', N'AKÇADAĞ'),
     (N'TR.04402', N'TR', N'ARAPKİR'),
@@ -3294,9 +3189,6 @@ USING (VALUES
     (N'TR.04811', N'TR', N'KAVAKLIDERE'),
     (N'tr.04812', N'TR', N'MENTEŞE'),
     (N'TR.04813', N'TR', N'SEYDİKEMER'),
-    (N'TR.048140', N'TR', N'Ardeşen'),
-    (N'TR.0481410', N'TR', N'Osmangazi'),
-    (N'TR.04814110', N'TR', N'Şişli'),
     (N'TR.04900', N'TR', N'MERKEZ'),
     (N'TR.04901', N'TR', N'BULANIK'),
     (N'TR.04902', N'TR', N'MALAZGİRT'),
@@ -3337,8 +3229,6 @@ USING (VALUES
     (N'TR.05217', N'TR', N'KABADÜZ'),
     (N'TR.05218', N'TR', N'KABATAŞ'),
     (N'TR.05219', N'TR', N'ALTINORDU'),
-    (N'TR.052200', N'TR', N'Sungurlu'),
-    (N'TR.0522010', N'TR', N'Erbaa'),
     (N'TR.05300', N'TR', N'MERKEZ'),
     (N'TR.05301', N'TR', N'ARDEŞEN'),
     (N'TR.05302', N'TR', N'ÇAMLIHEMŞİN'),
@@ -3367,9 +3257,7 @@ USING (VALUES
     (N'TR.05413', N'TR', N'ARİFİYE'),
     (N'TR.05414', N'TR', N'ERENLER'),
     (N'TR.05415', N'TR', N'SERDİVAN'),
-    (N'TR.054160', N'TR', N'Gölbaşı'),
     (N'TR.0541610', N'TR', N'Merkez'),
-    (N'TR.05416110', N'TR', N'Başakşehir'),
     (N'TR.05500', N'TR', N'MERKEZ'),
     (N'TR.05501', N'TR', N'ALAÇAM'),
     (N'TR.05502', N'TR', N'BAFRA'),
@@ -3422,7 +3310,6 @@ USING (VALUES
     (N'TR.05814', N'TR', N'DOĞANŞAR'),
     (N'TR.05815', N'TR', N'GÖLOVA'),
     (N'TR.05816', N'TR', N'ULAŞ'),
-    (N'TR.058170', N'TR', N'Kırıkhan'),
     (N'TR.05900', N'TR', N'MERKEZ'),
     (N'TR.05901', N'TR', N'ÇERKEZKÖY'),
     (N'TR.05902', N'TR', N'ÇORLU'),
@@ -3435,7 +3322,6 @@ USING (VALUES
     (N'TR.05909', N'TR', N'KAPAKLI'),
     (N'TR.05910', N'TR', N'SÜLEYMANPAŞA'),
     (N'TR.05911', N'TR', N'ERGENE'),
-    (N'TR.059120', N'TR', N'Bahçelievler'),
     (N'TR.06000', N'TR', N'MERKEZ'),
     (N'TR.06001', N'TR', N'ALMUS'),
     (N'TR.06002', N'TR', N'ARTOVA'),
@@ -3454,7 +3340,6 @@ USING (VALUES
     (N'TR.06009', N'TR', N'YEŞİLYURT'),
     (N'TR.06010', N'TR', N'BAŞÇİFTLİK'),
     (N'TR.06011', N'TR', N'SULUSARAY'),
-    (N'TR.060120', N'TR', N'Ünye'),
     (N'TR.06100', N'TR', N'MERKEZ'),
     (N'TR.06101', N'TR', N'AKÇAABAT'),
     (N'TR.06102', N'TR', N'ARAKLI'),
@@ -3517,7 +3402,6 @@ USING (VALUES
     (N'TR.06511', N'TR', N'SARAY'),
     (N'TR.06512', N'TR', N'İPEKYOLU'),
     (N'TR.06513', N'TR', N'TUŞBA'),
-    (N'TR.065140', N'TR', N'Altındağ'),
     (N'TR.06600', N'TR', N'MERKEZ'),
     (N'TR.06601', N'TR', N'AKDAĞMADENİ'),
     (N'TR.06602', N'TR', N'BOĞAZLIYAN'),
@@ -3540,8 +3424,6 @@ USING (VALUES
     (N'TR.06713', N'TR', N'GÖKÇEBEY'),
     (N'TR.06714', N'TR', N'KOZLU'),
     (N'TR.06715', N'TR', N'KİLİMLİ'),
-    (N'TR.067160', N'TR', N'Erbaa'),
-    (N'TR.0671610', N'TR', N'Çukurova'),
     (N'TR.06800', N'TR', N'MERKEZ'),
     (N'TR.06801', N'TR', N'AĞAÇÖREN'),
     (N'TR.06802', N'TR', N'GÜZELYURT'),
@@ -3550,7 +3432,6 @@ USING (VALUES
     (N'TR.06805', N'TR', N'ESKİL'),
     (N'TR.06806', N'TR', N'GÜLAĞAÇ'),
     (N'TR.06870', N'TR', N'Sultanhanı'),
-    (N'TR.068710', N'TR', N'Alanya'),
     (N'TR.06900', N'TR', N'MERKEZ'),
     (N'TR.06901', N'TR', N'AYDINTEPE'),
     (N'TR.06902', N'TR', N'DEMİRÖZÜ'),
@@ -3609,7 +3490,6 @@ USING (VALUES
     (N'TR.07803', N'TR', N'OVACIK'),
     (N'TR.07804', N'TR', N'YENİCE'),
     (N'TR.07805', N'TR', N'SAFRANBOLU'),
-    (N'TR.07860', N'TR', N'Silifke'),
     (N'TR.07900', N'TR', N'MERKEZ'),
     (N'TR.07901', N'TR', N'ELBEYLİ'),
     (N'TR.07902', N'TR', N'MUSABEYLİ'),
@@ -3628,8 +3508,7 @@ USING (VALUES
     (N'TR.08104', N'TR', N'GÖLYAKA'),
     (N'TR.08105', N'TR', N'GÜMÜŞOVA'),
     (N'TR.08106', N'TR', N'KAYNAŞLI'),
-    (N'TR.08107', N'TR', N'YIĞILCA'),
-    (N'TR.TR99011', N'TR', N'Sandıklı')
+    (N'TR.08107', N'TR', N'YIĞILCA')
 ) AS source (DistrictCode, LangCode, DistrictDescription)
 ON target.DistrictCode = source.DistrictCode AND target.LangCode = source.LangCode
 WHEN NOT MATCHED THEN

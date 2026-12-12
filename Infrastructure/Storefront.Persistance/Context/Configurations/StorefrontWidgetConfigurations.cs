@@ -15,6 +15,7 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.Position).HasMaxLength(10).IsRequired();
         entity.Property(e => e.Title).HasMaxLength(100).IsRequired();
         entity.Property(e => e.WelcomeMessage).HasMaxLength(500);
+        entity.Property(e => e.LauncherText).HasMaxLength(80);
         entity.Property(e => e.AccentColor).HasMaxLength(7);
         entity.Property(e => e.BankTransferInfo).HasMaxLength(1000);
         entity.HasIndex(e => e.PublicKey).IsUnique();

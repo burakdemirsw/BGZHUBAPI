@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Application.DTOs.BackgroundJobs;
+using Application.Services;
+using Application.Services.BackgroundJobs;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.Repositories;
+using Storefront.Application.Services;
+using Storefront.Domain.Constants;
+using Storefront.Domain.Entities;
+using Storefront.Persistance.Concretes.Services.Common;
+
+namespace Storefront.Persistance.Concretes.Services.ImageSearch;
+
+/// <inheritdoc />
+public class StorefrontImageIndexService(
+    IStorefrontCatalogImageRepository imageRepository,
+    IEmbeddingService embeddingService,
+    IImageVectorStore vectorStore,
+    IHttpClientFactory httpClientFactory,
+    IEnumerable<IStorefrontCatalogProvider> providers,
+    IBackgroundJobService backgroundJobService,
+    IOptions<StorefrontImageIndexOptions> options,
+    ILogger<StorefrontImageIndexService> logger) : IStorefrontImageIndexService
+{
+    /// <summary>Görsel indirme istemcisi (zaman aşımı ve boyut sınırı kayıtta verilir).</summary>
+    public const string HttpClientName = "StorefrontCatalogImages";
+
+    /// <summary>
+    /// Üründe taranan en fazla görsel. Ürünün bütün görselleri taranır (ziyaretçinin fotoğrafı arkadan, yandan ya da
+    /// başka renkten çekilmiş olabilir); sınır yalnız olağan dışı sayıda görseli olan kayıt içindir.
+    /// </summary>
+    private const int MaxProductImages = 20;
+    private const int MaxUrlLength = 500;
+    private const int MaxErrorLength = 500;
+    private const int BatchSize = 48;
+
+    private bool IsEnabled => vectorStore.IsConfigured && embeddingService.IsAvailable;
+
+    /// <inheritdoc />
+    public Task QueueAsync(StorefrontCatalogTarget target, IReadOnlyList<StorefrontCatalogProductModel> products, CancellationToken cancellationToken = default)
+    {
+        var provider = providers.FirstOrDefault(p => string.Equals(p.ProviderCode, target.ProviderCode, StringComparison.OrdinalIgnoreCase));
+        return imageRepository.SyncAsync(
+            target.CompanyId,
+            target.CompanyExtensionId,
+            // Satışta olmayan ürün hiç taranmaz; satıştan kalkanın taranmış görsellerini görev siler.
+            products.Where(p => p.IsActive && p.ActiveVariants.Any())
+                .Select(p => new StorefrontProductImages(p.ExternalProductId, SelectImages(p, provider)))
+                .ToList(),
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> IndexPendingAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsEnabled)
+            return 0;
+
+        var settings = await backgroundJobService.BindSettingsAsync(
+            BackgroundJobCodes.StorefrontImageIndex, CopyDefaults(options.Value), cancellationToken);
+        var remaining = Math.Max(settings.MaxImagesPerRun, 1);
+        var indexed = 0;
+
+        foreach (var extensionId in await imageRepository.GetExtensionsWithWorkAsync(embeddingService.ModelVersion, cancellationToken))
+        {
+            var collection = StorefrontImageRules.CollectionName(extensionId, embeddingService.ModelVersion);
+            await vectorStore.EnsureCollectionAsync(collection, embeddingService.EmbeddingDimension, cancellationToken);
+            await RemoveObsoleteAsync(extensionId, collection, cancellationToken);
+
+            while (remaining > 0)
+            {
+                var images = await imageRepository.GetPendingAsync(
+                    extensionId, embeddingService.ModelVersion, Math.Min(BatchSize, remaining), cancellationToken);
+                if (images.Count == 0)
+                    break;
+
+                var succeeded = await IndexBatchAsync(images, collection, Math.Max(settings.Parallelism, 1), cancellationToken);
+                indexed += succeeded;
+                remaining -= images.Count;
+
+                // Hiçbiri okunamadıysa sorun görsellerde değil sitededir: kalanların deneme hakkı tüketilmez.
+                if (succeeded == 0 && images.Count == BatchSize)
+                {
+                    logger.LogWarning("Ürün görselleri okunamıyor, tarama sonraki çalışmaya bırakıldı. Extension={ExtensionId}, Error={Error}",
+                        extensionId, images[0].LastErrorMessage);
+                    break;
+                }
+            }
+        }
+
+        return indexed;
+    }
+
+    /// <inheritdoc />
+    public Task<StorefrontImageIndexStatusResponse> GetStatusAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+        => imageRepository.GetStatusAsync(companyExtensionId, embeddingService.ModelVersion, IsEnabled, cancellationToken);
+
+    private async Task<int> IndexBatchAsync(List<StorefrontCatalogImage> images, string collection, int parallelism, CancellationToken cancellationToken)
+    {
+        var client = httpClientFactory.CreateClient(HttpClientName);
+        var vectors = new ConcurrentDictionary<Guid, float[]>();
+        var errors = new ConcurrentDictionary<Guid, string>();
+
+        await Parallel.ForEachAsync(
+            images,
+            new ParallelOptions { MaxDegreeOfParallelism = parallelism, CancellationToken = cancellationToken },
+            async (image, token) =>
+            {
+                try
+                {
+                    var data = await DownloadAsync(client, image, token);
+                    vectors[image.Id] = await embeddingService.GenerateEmbeddingFromBytesAsync(data, token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // Tek görselin hatası taramayı durdurmaz; görsel daha sonra yeniden denenir.
+                    errors[image.Id] = ex.Message;
+                }
+            });
+
+        await vectorStore.UpsertAsync(
+            collection,
+            images.Where(i => vectors.ContainsKey(i.Id)).Select(i => new ImageVectorPoint(i.Id, i.ExternalProductId, vectors[i.Id])).ToList(),
+            cancellationToken);
+
+        var now = DateTime.UtcNow;
+        foreach (var image in images)
+        {
+            image.UpdatedDate = now;
+            if (vectors.ContainsKey(image.Id))
+            {
+                image.StatusCode = StorefrontCodes.ImageStatuses.Indexed;
+                image.ModelVersion = embeddingService.ModelVersion;
+                image.IndexedDate = now;
+                image.AttemptCount = 0;
+                image.NextAttemptDate = null;
+                image.LastErrorMessage = null;
+                continue;
+            }
+
+            var error = errors.GetValueOrDefault(image.Id, string.Empty);
+            image.StatusCode = StorefrontCodes.ImageStatuses.Failed;
+            image.AttemptCount++;
+            image.NextAttemptDate = StorefrontImageRules.NextAttempt(image.AttemptCount, now);
+            image.LastErrorMessage = error.Length <= MaxErrorLength ? error : error[..MaxErrorLength];
+        }
+
+        await imageRepository.SaveAsync(null, cancellationToken);
+        return vectors.Count;
+    }
+
+    private async Task RemoveObsoleteAsync(Guid extensionId, string collection, CancellationToken cancellationToken)
+    {
+        while (await imageRepository.GetObsoleteAsync(extensionId, BatchSize, cancellationToken) is { Count: > 0 } images)
+        {
+            await vectorStore.DeleteAsync(collection, images.Select(i => i.Id).ToList(), cancellationToken);
+
+            // Satıştan kalkan ürünün satırı kalır: ürün yeniden açılırsa görselleri tekrar sıraya girmiş olur.
+            var now = DateTime.UtcNow;
+            foreach (var image in images.Where(i => i.StatusCode == StorefrontCodes.ImageStatuses.Indexed))
+            {
+                image.StatusCode = StorefrontCodes.ImageStatuses.Pending;
+                image.IndexedDate = null;
+                image.UpdatedDate = now;
+            }
+            await imageRepository.SaveAsync(
+                images.Where(i => i.StatusCode == StorefrontCodes.ImageStatuses.Removed).ToList(), cancellationToken);
+        }
+    }
+
+    /// <summary>Küçük kopyayı indirir; sitede küçük kopya yoksa (eski görsel) asıl görsele döner.</summary>
+    private static async Task<byte[]> DownloadAsync(HttpClient client, StorefrontCatalogImage image, CancellationToken cancellationToken)
+    {
+        if (image.SmallImageUrl is not null)
+        {
+            try
+            {
+                return await client.GetByteArrayAsync(image.SmallImageUrl, cancellationToken);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+            }
+        }
+
+        return await client.GetByteArrayAsync(image.ImageUrl, cancellationToken);
+    }
+
+    private static List<StorefrontProductImage> SelectImages(StorefrontCatalogProductModel product, IStorefrontCatalogProvider? provider)
+        => product.ImageUrls
+            .Concat(product.ActiveVariants.Select(v => v.ImageUrl).OfType<string>())
+            .Where(IsDownloadable)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxProductImages)
+            .Select(url => new StorefrontProductImage(url, SmallUrl(url, provider)))
+            .ToList();
+
+    private static string? SmallUrl(string url, IStorefrontCatalogProvider? provider)
+    {
+        var small = provider?.GetSmallImageUrl(url);
+        return small is not null && small != url && IsDownloadable(small) ? small : null;
+    }
+
+    private static bool IsDownloadable(string url)
+        => url.Length <= MaxUrlLength && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+
+    private static StorefrontImageIndexOptions CopyDefaults(StorefrontImageIndexOptions source) => new()
+    {
+        Enabled = source.Enabled,
+        PollSeconds = source.PollSeconds,
+        MaxImagesPerRun = source.MaxImagesPerRun,
+        Parallelism = source.Parallelism,
+    };
+}

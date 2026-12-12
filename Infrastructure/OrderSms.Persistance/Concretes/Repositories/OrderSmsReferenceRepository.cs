@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Extension.Application.Services.ConnectionTest;
 using Microsoft.EntityFrameworkCore;
 using OrderSms.Application.DTOs;
 using OrderSms.Application.Repositories;
@@ -77,12 +78,33 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
     }
 
     /// <inheritdoc />
-    public Task<OrderSmsCompanyExtensionInfo?> GetCompanyExtensionAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
-        => (from ce in context.CompanyExtensions.AsNoTracking()
-            join d in context.ExtensionDefinitions.AsNoTracking() on ce.ExtensionId equals d.Id
-            where ce.Id == companyExtensionId
-            select new OrderSmsCompanyExtensionInfo(ce.Id, ce.CompanyId, d.Id, d.Code, d.Name, d.CategoryCode, ce.IsEnabled && d.IsActive))
+    public async Task<OrderSmsCompanyExtensionInfo?> GetCompanyExtensionAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        var row = await (from ce in context.CompanyExtensions.AsNoTracking()
+                         join d in context.ExtensionDefinitions.AsNoTracking() on ce.ExtensionId equals d.Id
+                         where ce.Id == companyExtensionId
+                         select new { CompanyExtension = ce, Definition = d })
             .FirstOrDefaultAsync(cancellationToken);
+        if (row is null)
+            return null;
+
+        var (companyExtension, definition) = (row.CompanyExtension, row.Definition);
+        return new OrderSmsCompanyExtensionInfo(
+            companyExtension.Id,
+            companyExtension.CompanyId,
+            definition.Id,
+            definition.Code,
+            definition.Name,
+            definition.CategoryCode,
+            companyExtension.IsEnabled && definition.IsActive,
+            ExtensionConnectionReadiness.IsReady(definition.Code, companyExtension.IsConnectionTestPassed, companyExtension.IsLegacyConnection),
+            companyExtension.IsConnectionTestPassed);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> IsWebhookConfiguredAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+        => context.CompanyExtensionWebhooks.AsNoTracking()
+            .AnyAsync(w => w.CompanyExtensionId == companyExtensionId && w.PasswordHash != null && w.PasswordHash != "", cancellationToken);
 
     /// <inheritdoc />
     public async Task<List<OrderSmsCargoOption>> GetCargoOptionsAsync(Guid companyId, CancellationToken cancellationToken = default)

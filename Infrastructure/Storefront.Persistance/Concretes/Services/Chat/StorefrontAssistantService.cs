@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,13 +43,19 @@ public class StorefrontAssistantService(
     private const string CardsOnlyText = "Sizin için bulduklarım:";
     private const int MaxVariantsInToolOutput = 50;
     private const int LowStockThreshold = 3;
+    /// <summary>Ürün kartının galerisindeki en fazla görsel (kart her mesajla birlikte saklanır).</summary>
+    private const int MaxCardImages = 10;
 
     private const string SearchProductsTool = "search_products";
     private const string GetProductDetailsTool = "get_product_details";
     private const string ShowProductsTool = "show_products";
     private const string ViewCartTool = "view_cart";
 
-    private static readonly JsonSerializerOptions ToolJson = new(JsonSerializerDefaults.Web);
+    /// <summary>Türkçe harfler \u kaçışıyla yazılmaz: uzun ürün açıklaması gereksiz token harcamasın.</summary>
+    private static readonly JsonSerializerOptions ToolJson = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     private readonly StorefrontChatOptions _options = options.Value;
 
@@ -142,9 +149,11 @@ public class StorefrontAssistantService(
         builder.AppendLine("KURALLAR");
         builder.AppendLine("- Türkçe, kısa ve samimi cevap ver (çoğunlukla 1-3 cümle). Ziyaretçiye \"siz\" diye hitap et.");
         builder.AppendLine("- Ürün, fiyat, stok, beden ve renk bilgisini yalnız araçlardan gelen veriye dayandır; tahmin etme, uydurma. Araçta olmayan bilgi için bilmediğini söyle.");
-        builder.AppendLine($"- Ürün aramak için {SearchProductsTool} kullan. Aramada kök kelime kullan (\"elbiseler\" yerine \"elbise\"); sonuç yoksa eş anlamlı ya da daha genel bir kelimeyle bir kez daha dene.");
+        builder.AppendLine($"- Ürün aramak için {SearchProductsTool} kullan. Aramada kök kelime kullan (\"elbiseler\" yerine \"elbise\"); sonuç yoksa eş anlamlı ya da daha genel bir kelimeyle bir kez daha dene. Ziyaretçi ürün linki, sitedeki ürün numarası, stok kodu ya da barkod yazarsa onu değiştirmeden ara.");
         builder.AppendLine($"- Ürün önerirken ürünleri {ShowProductsTool} ile kart olarak göster (en fazla {_options.MaxProductCards}). Kartta görsel, fiyat, beden/renk seçimi ve \"Sepete ekle\" düğmesi vardır; kartta görünen bilgiyi metinde tekrar sıralama, kısa bir cümleyle kartları tanıt.");
         builder.AppendLine($"- Beden, renk ya da stok sorulursa {GetProductDetailsTool} ile canlı bilgiyi al.");
+        builder.AppendLine($"- Kumaş, içerik, kalıp, ölçü, bakım gibi ürün özellikleri sorulursa {GetProductDetailsTool} çıktısındaki description alanından (mağazanın ürün açıklaması) yalnız sorulanı kısaca cevapla, açıklamayı olduğu gibi kopyalama. Orada yazmıyorsa ürün açıklamasında belirtilmediğini söyle, tahmin etme. Açıklamada geçen fiyat, stok ve kampanyayı kullanma; güncel fiyat ve stok variants alanındadır.");
+        builder.AppendLine($"- Ziyaretçi mesajının sonundaki notta detayına baktığı ürün yazıyorsa \"bu\", \"bunun\" ya da ürün adı geçmeyen ürün sorusu o ürün içindir: hangi ürün olduğunu sorma, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla; ürünün kartını yeniden gösterme. Mesaj başka bir konudaysa ya da başka ürün arıyorsa notu dikkate alma.");
         builder.AppendLine("- Sepete ekleme ziyaretçinin kartlardaki \"Sepete ekle\" düğmesiyle yapılır; sen sepete ürün ekleyemez, çıkaramazsın. Ziyaretçi eklemek isterse ürünün kartını göster ve düğmeyi kullanmasını söyle.");
         builder.AppendLine($"- Ziyaretçi sepetini sorarsa {ViewCartTool} ile sepet kartını göster.");
         builder.AppendLine($"- Ziyaretçi sipariş vermek isterse {ViewCartTool} ile sepet kartını göster ve karttaki \"Siparişi tamamla\" düğmesine basmasını söyle. Müşteri bilgileri, telefon doğrulama, adres, ödeme yöntemi ve sipariş onayı sırayla kartlarla alınır; sen sipariş veremezsin.");
@@ -182,7 +191,7 @@ public class StorefrontAssistantService(
         }
     }
 
-    /// <summary>Oturumun son mesajları (eskiden yeniye). Asistan mesajlarına gösterilen kartların kısa notu eklenir.</summary>
+    /// <summary>Oturumun son mesajları (eskiden yeniye). Asistan mesajlarına gösterilen kartların, ziyaretçi mesajına yazarken baktığı ürünün kısa notu eklenir.</summary>
     private async Task<List<OpenAiInputItem>> BuildHistoryAsync(Guid sessionId, CancellationToken cancellationToken)
     {
         var messages = await messageRepository
@@ -197,7 +206,7 @@ public class StorefrontAssistantService(
         {
             if (message.RoleCode == StorefrontCodes.MessageRoles.Visitor)
             {
-                input.Add(new OpenAiInputItem { Role = "user", Content = message.Content });
+                input.Add(new OpenAiInputItem { Role = "user", Content = message.Content + DescribeCards(message.CardsJson) });
                 continue;
             }
 
@@ -229,6 +238,9 @@ public class StorefrontAssistantService(
                 {
                     case StorefrontCodes.CardTypes.Product:
                         notes.Add($"ürün kartı: {GetString(card, "name")} (product_id: {GetString(card, "productId")})");
+                        break;
+                    case StorefrontCodes.CardTypes.ViewedProduct:
+                        notes.Add($"ziyaretçi bunu yazarken şu ürünün detayına bakıyordu: {GetString(card, "name")} (product_id: {GetString(card, "productId")})");
                         break;
                     case StorefrontCodes.CardTypes.CartAdded:
                         notes.Add($"sepete eklendi: {GetString(card, "productName")} {GetString(card, "variantLabel")}".TrimEnd());
@@ -285,12 +297,12 @@ public class StorefrontAssistantService(
         new()
         {
             Name = SearchProductsTool,
-            Description = "Sitedeki ürünleri ada, markaya, kategoriye, renk / beden adına, stok koduna ya da barkoda göre arar. Fiyat yaklaşık 'en düşük' fiyattır; kesin fiyat için kart göster ya da ayrıntı al.",
+            Description = "Sitedeki ürünleri ada, markaya, kategoriye, renk / beden adına, stok koduna, barkoda, sitedeki ürün numarasına ya da ürün linkine göre arar. Fiyat yaklaşık 'en düşük' fiyattır; kesin fiyat için kart göster ya da ayrıntı al.",
             Parameters = new OpenAiFunctionParameters
             {
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["query"] = new() { Type = "string", Description = "Aranacak kelimeler, örn. \"siyah elbise\", \"deri ceket\"." },
+                    ["query"] = new() { Type = "string", Description = "Aranacak kelimeler (örn. \"siyah elbise\", \"deri ceket\") ya da ürün linki, ürün numarası, stok kodu, barkod." },
                 },
                 Required = ["query"],
             },
@@ -298,7 +310,7 @@ public class StorefrontAssistantService(
         new()
         {
             Name = GetProductDetailsTool,
-            Description = "Bir ürünün canlı fiyatını, beden / renk seçeneklerini ve stok durumunu getirir.",
+            Description = "Bir ürünün canlı fiyatını, beden / renk seçeneklerini, stok durumunu ve mağazanın yazdığı ürün açıklamasını (kumaş, kalıp, ölçü, bakım vb.) getirir.",
             Parameters = new OpenAiFunctionParameters
             {
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
@@ -399,6 +411,7 @@ public class StorefrontAssistantService(
             brand = product.Brand,
             category = product.Category,
             in_stock = product.IsInStock,
+            description = StorefrontHtmlText.ToPlainText(product.DescriptionHtml, _options.MaxProductDescriptionLength),
             variants = product.ActiveVariants.Where(v => v.Price > 0).Take(MaxVariantsInToolOutput).Select(v => new
             {
                 variant_id = v.ExternalVariantId,
@@ -481,7 +494,13 @@ public class StorefrontAssistantService(
             product.ExternalProductId,
             product.Name,
             product.Brand,
+            product.Category,
             StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl ?? primary.Model.ImageUrl, allowedDomains),
+            product.ImageUrls
+                .Select(url => StorefrontDomainRules.ResolveSiteUrl(url, allowedDomains))
+                .OfType<string>()
+                .Take(MaxCardImages)
+                .ToList(),
             StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, allowedDomains),
             primary.Card.Price,
             primary.Card.ListPrice,

@@ -6,6 +6,7 @@ namespace Storefront.Application.DTOs.Catalog;
 
 /// <summary>
 /// E-ticaret sitesinden okunan ürün (platformdan bağımsız biçim). Fiyatlar KDV dahildir.
+/// <see cref="ImageUrls"/> sitedeki sırasıyla ürünün görselleridir.
 /// </summary>
 public sealed record StorefrontCatalogProductModel(
     string ExternalProductId,
@@ -13,10 +14,16 @@ public sealed record StorefrontCatalogProductModel(
     string? Brand,
     string? Category,
     string? ProductUrl,
-    string? ImageUrl,
+    IReadOnlyList<string> ImageUrls,
     bool IsActive,
     IReadOnlyList<StorefrontCatalogVariantModel> Variants)
 {
+    /// <summary>Ana görsel (ilk görsel).</summary>
+    public string? ImageUrl => ImageUrls.Count > 0 ? ImageUrls[0] : null;
+
+    /// <summary>Sitedeki ürün açıklaması (HTML). Yalnız tek ürün okunurken dolar; dizin senkronunda boştur.</summary>
+    public string? DescriptionHtml { get; init; }
+
     /// <summary>Satışta olan varyantlar.</summary>
     public IEnumerable<StorefrontCatalogVariantModel> ActiveVariants => Variants.Where(v => v.IsActive);
 
@@ -56,6 +63,7 @@ public sealed record StorefrontCatalogSyncResult(Guid CompanyExtensionId, bool S
 /// <summary>
 /// Ürün dizininin durumu (panel). LastRunStatus: succeeded / failed / null (hiç çalışmadı).
 /// IsQueued: senkron sıraya alındı, arka plan görevi birkaç dakika içinde çalıştıracak.
+/// ImageIndex: ürün görsellerinin resimle arama için taranma durumu.
 /// </summary>
 public sealed record StorefrontCatalogStatusResponse(
     int ProductCount,
@@ -63,7 +71,8 @@ public sealed record StorefrontCatalogStatusResponse(
     DateTime? LastRunDate,
     string? LastRunStatus,
     string? LastErrorMessage,
-    bool IsQueued);
+    bool IsQueued,
+    StorefrontImageIndexStatusResponse? ImageIndex = null);
 
 /// <summary>Ürün aramasının sonucu (yerel dizinden; fiyat yalnız fikir verir, kartta canlı fiyat gösterilir).</summary>
 public sealed record StorefrontCatalogSearchHit(
@@ -74,6 +83,13 @@ public sealed record StorefrontCatalogSearchHit(
     decimal? MinPrice,
     string? CurrencyCode,
     bool IsInStock);
+
+/// <summary>Ürünün dizindeki kısa bilgisi (fiyat ve stok içermez).</summary>
+public sealed record StorefrontCatalogProductSummary(
+    string ProductId,
+    string Name,
+    string? ProductUrl,
+    string? ImageUrl);
 
 /// <summary>
 /// Ürün dizini senkron görevinin ayarları; appsettings → "StorefrontCatalogSync" ilk değerdir, sonrası

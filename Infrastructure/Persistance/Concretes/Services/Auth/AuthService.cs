@@ -3,7 +3,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
-using Application.DTOs.Apps;
+using Application.DTOs.RoleUser;
 using Application.DTOs.RegisterInvitation;
 using Application.Helpers;
 using Application.DTOs.User;
@@ -104,10 +104,11 @@ namespace Persistance.Concretes.Services
             if (existingUser is not null)
                 throw AppErrors.EmailAlreadyExists;
 
-            // Şirket/kullanıcı açılmadan önce doğrulanır: geçersiz kodla yarım kayıt kalmaz.
-            Guid? applicationId = string.IsNullOrWhiteSpace(applicationCode)
-                ? null
-                : await _appService.GetActiveApplicationIdAsync(applicationCode);
+            // Şirket/kullanıcı açılmadan önce doğrulanır: geçersiz kodla ya da varsayılan rol yokken yarım kayıt kalmaz.
+            // Kodu verilen uygulama aktif olduğu için kullanıcı ona da GrantDefaultAccessAsync'te bağlanır.
+            if (!string.IsNullOrWhiteSpace(applicationCode))
+                await _appService.GetActiveApplicationIdAsync(applicationCode);
+            var defaultRoleId = await GetDefaultRoleIdAsync();
 
             var company = await CreateCompanyForUserAsync(user);
             var now = DateTime.Now;
@@ -130,10 +131,7 @@ namespace Persistance.Concretes.Services
             await _userRepository.AddAsync(user);
             await _userRepository.SaveChangesAsync();
 
-            await AssignCustomerRoleAsync(user.Id);
-
-            if (applicationId.HasValue)
-                await _appService.CreateAppUserAsync(new CreateAppUserRequest(applicationId.Value, user.Id));
+            await GrantDefaultAccessAsync(user.Id, defaultRoleId);
 
             return (token, user);
         }
@@ -236,6 +234,8 @@ namespace Persistance.Concretes.Services
             if (existingUser is not null)
                 throw AppErrors.EmailAlreadyExists;
 
+            var defaultRoleId = await GetDefaultRoleIdAsync();
+
             Guid assignedCompanyId;
             if (companyId.HasValue && companyId.Value != Guid.Empty)
             {
@@ -270,7 +270,7 @@ namespace Persistance.Concretes.Services
             await _userRepository.AddAsync(user);
             await _userRepository.SaveChangesAsync();
 
-            await AssignCustomerRoleAsync(user.Id);
+            await GrantDefaultAccessAsync(user.Id, defaultRoleId);
 
             return (token, user);
         }
@@ -367,6 +367,8 @@ namespace Persistance.Concretes.Services
             if (company is null)
                 throw AppErrors.CompanyNotFound;
 
+            var defaultRoleId = await GetDefaultRoleIdAsync();
+
             var now = DateTime.Now;
             var user = new User
             {
@@ -391,7 +393,7 @@ namespace Persistance.Concretes.Services
             await _userRepository.AddAsync(user);
             await _userRepository.SaveChangesAsync();
 
-            await AssignCustomerRoleAsync(user.Id);
+            await GrantDefaultAccessAsync(user.Id, defaultRoleId);
 
             invitation.IsUsed = true;
             invitation.UsedDate = now;
@@ -439,26 +441,39 @@ namespace Persistance.Concretes.Services
             return company;
         }
 
-        private async Task AssignCustomerRoleAsync(Guid userId)
+        /// <summary>
+        /// Yeni kullanıcıya verilen rolün Id'si. Kullanıcı / şirket açılmadan önce okunur: rol yoksa kayıt durur, eskisi
+        /// gibi rolsüz (menüsüz) kullanıcı açılmaz.
+        /// </summary>
+        private async Task<Guid> GetDefaultRoleIdAsync()
         {
-            var customerRole = await _roleRepository
-                .GetWhere(r => r.RoleDescription.ToLower() == "customer", tracking: false)
+            var roleId = await _roleRepository
+                .GetWhere(r => r.RoleDescription == RoleNames.CompanyAdmin, tracking: false)
+                .Select(r => (Guid?)r.Id)
                 .FirstOrDefaultAsync();
 
-            if (customerRole is null)
-                return;
+            return roleId ?? throw AppErrors.DefaultRoleNotFound;
+        }
 
-            var roleUser = new RoleUser
+        /// <summary>
+        /// Yeni kullanıcının erişimi; şirketin ilk kullanıcısında da alt kullanıcılarda da aynıdır: Şirket Yöneticisi
+        /// rolü (bütün uygulamaların menüleri, eklentiler, şirket ayarları) ve aktif bütün uygulamalara bağ (Uygulamalar
+        /// ekranındaki kutular). Kısıtlamayı Sistem Yöneticisi sonradan rol ve Uygulama Tanımları'ndan yapar.
+        /// </summary>
+        private async Task GrantDefaultAccessAsync(Guid userId, Guid roleId)
+        {
+            var now = DateTime.Now;
+            await _roleUserRepository.AddAsync(new RoleUser
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
-                RoleId = customerRole.Id,
-                CreatedDate = DateTime.Now,
-                UpdatedDate = DateTime.Now
-            };
-
-            await _roleUserRepository.AddAsync(roleUser);
+                RoleId = roleId,
+                CreatedDate = now,
+                UpdatedDate = now
+            });
             await _roleUserRepository.SaveChangesAsync();
+
+            await _appService.LinkUserToActiveApplicationsAsync(userId);
         }
 
         private async Task<Domain.Entities.Subscription?> GetActiveSubscriptionOrDefaultAsync(Guid? companyId)

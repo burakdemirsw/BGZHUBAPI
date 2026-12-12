@@ -98,6 +98,7 @@ namespace Ai.Persistance
             // AI istek logları
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
             services.AddScoped<IAiRequestLogService, AiRequestLogService>();
+            services.AddScoped<IAiAppUsageReportService, AiAppUsageReportService>();
             services.AddScoped<IAiRequestLogFineTuneService, AiRequestLogFineTuneService>();
             services.Configure<AiRequestLogFineTuneOptions>(configuration.GetSection("AiRequestLogFineTune"));
 

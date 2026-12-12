@@ -10,6 +10,9 @@ using Application.DTOs.Company;
 using Application.Services;
 using Extension.Application.DTOs.Company;
 using Extension.Application.Services;
+using Extension.Application.Services.ConnectionTest;
+using Extension.Application.DTOs.Webhook;
+using Extension.Application.Services.Webhook;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,15 +26,21 @@ namespace Api.Controllers.Company
         private readonly ICompanyExtensionService _service;
         private readonly IExtensionFunctionToolService _functionToolService;
         private readonly ICompanyAccessService _companyAccess;
+        private readonly IExtensionConnectionTestService _connectionTestService;
+        private readonly IExtensionWebhookService _webhookService;
 
         public CompanyExtensionsController(
             ICompanyExtensionService service,
             IExtensionFunctionToolService functionToolService,
-            ICompanyAccessService companyAccess)
+            ICompanyAccessService companyAccess,
+            IExtensionConnectionTestService connectionTestService,
+            IExtensionWebhookService webhookService)
         {
             _service = service;
             _functionToolService = functionToolService;
             _companyAccess = companyAccess;
+            _connectionTestService = connectionTestService;
+            _webhookService = webhookService;
         }
 
         private Guid CurrentUserId =>
@@ -218,6 +227,18 @@ namespace Api.Controllers.Company
             return Ok(ApiResponse<object>.NoContent("Şirket extension kaydı başarıyla silindi."));
         }
 
+        /// <summary>
+        /// Şirketin kayıtlı bağlantı bilgileriyle sağlayıcıya (ERP, web sitesi, pazaryeri) küçük bir okuma isteği atar ve
+        /// sonucu kayda yazar. Testi geçmeyen eklentiden veri çekilmez. Bağlanılamaması da 200 döner (IsPassed false).
+        /// </summary>
+        [HttpPost("connection-test")]
+        public async Task<ActionResult<ApiResponse<CompanyExtensionConnectionTestResponse>>> TestConnection([FromBody] TestCompanyExtensionConnectionRequest request, CancellationToken cancellationToken)
+        {
+            await EnsureCompanyAccessAsync(request.CompanyId, cancellationToken);
+            var data = await _connectionTestService.TestAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+            return Ok(ApiResponse<CompanyExtensionConnectionTestResponse>.Success(data));
+        }
+
         [HttpGet("settings/{companyId:guid}/{extensionId:guid}")]
         public async Task<ActionResult<ApiResponse<List<CompanyExtensionSettingResponse>>>> GetSettings(Guid companyId, Guid extensionId, CancellationToken cancellationToken)
         {
@@ -249,6 +270,28 @@ namespace Api.Controllers.Company
             await EnsureCompanyAccessAsync(await _service.GetCompanyIdOfSettingAsync(id), cancellationToken);
             await _service.DeleteSettingAsync(id);
             return Ok(ApiResponse<object>.NoContent("Şirket extension ayarı başarıyla silindi."));
+        }
+
+        /// <summary>
+        /// Şirket bağlantısının bildirim (webhook) bilgisi: anahtar, kullanıcı adı, son bildirim. Bildirim gönderemeyen
+        /// eklentide <c>isSupported</c> false döner. Şirket erişimi serviste doğrulanır.
+        /// </summary>
+        [HttpGet("{id:guid}/webhook")]
+        public async Task<ActionResult<ApiResponse<ExtensionWebhookInfoResponse>>> GetWebhook(Guid id, CancellationToken cancellationToken)
+        {
+            var data = await _webhookService.GetInfoAsync(CurrentUserId, id, cancellationToken);
+            return Ok(ApiResponse<ExtensionWebhookInfoResponse>.Success(data));
+        }
+
+        /// <summary>
+        /// Bildirim anahtarını ve kullanıcı adını (yoksa) oluşturur, yeni şifre verir; eski şifre geçersiz olur. Şifre
+        /// yalnız bu yanıtta döner.
+        /// </summary>
+        [HttpPost("{id:guid}/webhook/generate")]
+        public async Task<ActionResult<ApiResponse<ExtensionWebhookCredentialsResponse>>> GenerateWebhook(Guid id, CancellationToken cancellationToken)
+        {
+            var data = await _webhookService.GenerateCredentialsAsync(CurrentUserId, id, cancellationToken);
+            return Ok(ApiResponse<ExtensionWebhookCredentialsResponse>.Success(data));
         }
 
         [HttpGet("definitions/{extensionId}/setting-keys")]

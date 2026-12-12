@@ -6,11 +6,13 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.Chat;
+using Storefront.Application.DTOs.Order;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Checkout;
@@ -60,7 +62,7 @@ public class StorefrontCheckoutService(
 
         return action switch
         {
-            StorefrontCodes.ChatActions.StartCheckout => await NextStepAsync(widget, session, cart, null, null, cancellationToken),
+            StorefrontCodes.ChatActions.StartCheckout => await StartCheckoutAsync(widget, session, cart, cancellationToken),
             StorefrontCodes.ChatActions.SaveCustomer => await SaveCustomerAsync(widget, session, cart, request, client, cancellationToken),
             StorefrontCodes.ChatActions.VerifyPhone => await VerifyPhoneAsync(widget, session, cart, request, cancellationToken),
             StorefrontCodes.ChatActions.ResendCode => await ResendCodeAsync(widget, session, cart, cancellationToken),
@@ -71,6 +73,26 @@ public class StorefrontCheckoutService(
             StorefrontCodes.ChatActions.EditPayment => await EditPaymentAsync(widget, cart, cancellationToken),
             _ => throw StorefrontErrors.ActionInvalid(action),
         };
+    }
+
+    /// <summary>
+    /// "Siparişi tamamla": bilgiler istenmeden ve doğrulama kodu gönderilmeden önce stok kontrol edilir. Sepet değiştiyse
+    /// ilerlenmez; ziyaretçi güncel sepeti nedeniyle görüp düğmeye yeniden basar.
+    /// </summary>
+    private async Task<StorefrontActionResult> StartCheckoutAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+    {
+        var stock = await orderPlacement.CheckStockAsync(widget, cart, cancellationToken);
+        if (cart.Lines.Count == 0)
+            return StorefrontOrderPlacementService.SoldOutResult(cart, stock);
+        if (stock.Changed)
+        {
+            return new StorefrontActionResult(
+                "Stok kontrolünde sepetiniz güncellendi. Güncel sepetinizi kontrol edin; devam etmek için yeniden \"Siparişi tamamla\"ya basın.",
+                StorefrontCartService.ToCard(cart) with { Changes = stock.Notes });
+        }
+
+        return await NextStepAsync(widget, session, cart, null, "Stok kontrol edildi, ürünleriniz stokta.", cancellationToken, stock);
     }
 
     private async Task<StorefrontActionResult> SaveCustomerAsync(
@@ -163,7 +185,7 @@ public class StorefrontCheckoutService(
         var customer = session.CustomerId is { } id ? await customerService.GetAsync(id, cancellationToken) : null;
         var mobile = customer is null ? null : customerService.GetMobile(customer);
         var card = customer is null
-            ? new StorefrontCustomerFormCard(null, null, null, null)
+            ? new StorefrontCustomerFormCard(null, null, VisitorPhone(session), null)
             : new StorefrontCustomerFormCard(
                 customer.FirstName,
                 customer.LastName,
@@ -195,17 +217,23 @@ public class StorefrontCheckoutService(
 
     /// <summary>
     /// Eksik ilk adımın kartı: müşteri bilgisi → (ayar açıksa) telefon doğrulama → teslimat adresi → ödeme yöntemi →
-    /// sipariş özeti.
+    /// sipariş özeti. <paramref name="stock"/> bu istekte yapılmış stok kontrolüdür; verilirse özet siteyi yeniden okumaz.
     /// </summary>
     private async Task<StorefrontActionResult> NextStepAsync(
-        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontCustomer? customer, string? lead, CancellationToken cancellationToken)
+        StorefrontWidget widget,
+        StorefrontChatSession session,
+        StorefrontCart cart,
+        StorefrontCustomer? customer,
+        string? lead,
+        CancellationToken cancellationToken,
+        StorefrontStockCheck? stock = null)
     {
         customer ??= session.CustomerId is { } customerId ? await customerService.GetAsync(customerId, cancellationToken) : null;
         var mobile = customer is null ? null : customerService.GetMobile(customer);
         if (customer is null || mobile is null)
         {
             return Result(lead, "Siparişinizi tamamlamak için ad, soyad, cep telefonu ve e-posta bilgilerinizi girin.",
-                new StorefrontCustomerFormCard(null, null, null, null));
+                new StorefrontCustomerFormCard(null, null, VisitorPhone(session), null));
         }
 
         if (widget.IsPhoneVerificationEnabled && !phoneVerification.IsVerified(session, mobile))
@@ -232,8 +260,8 @@ public class StorefrontCheckoutService(
         if (cart.PaymentMethodCode is null || options.All(o => o.Code != cart.PaymentMethodCode))
             return Result(lead, "Ödeme yöntemini seçin.", PaymentCard(widget, options, null));
 
-        var summary = await orderPlacement.BuildSummaryAsync(widget, cart, customer, cancellationToken);
-        return Result(lead, "Siparişinizi kontrol edip onaylayın.", summary);
+        var summary = await orderPlacement.BuildSummaryAsync(widget, cart, customer, stock, cancellationToken);
+        return Result(lead, summary.Text, summary.Card);
     }
 
     /// <summary>
@@ -324,7 +352,8 @@ public class StorefrontCheckoutService(
                 address.CityName,
                 address.DistrictName,
                 address.Address,
-                address.ZipCode);
+                address.ZipCode,
+                address.QuarterName);
         }
 
         var mobile = customerService.GetMobile(customer);
@@ -351,4 +380,8 @@ public class StorefrontCheckoutService(
 
     private static StorefrontActionResult Result(string? lead, string text, StorefrontChatCard card)
         => new(lead is null ? text : $"{lead} {text}", card);
+
+    /// <summary>Sohbet başında girilen telefon ("0532 123 45 67"); müşteri formu bununla dolu gelir.</summary>
+    private static string? VisitorPhone(StorefrontChatSession session)
+        => string.IsNullOrEmpty(session.VisitorPhone) ? null : StorefrontContactRules.FormatMobile(session.VisitorPhone);
 }

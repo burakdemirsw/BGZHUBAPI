@@ -37,6 +37,9 @@ namespace Domain.Exceptions
         // ── Role ──
         public static AppException RoleNotFound => new("ROLE_001", "Rol bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        /// <summary>Yeni kullanıcıya verilen rol (Şirket Yöneticisi) silinmiş ya da adı değişmiş; kullanıcı menüsüz açılmasın diye kayıt durur.</summary>
+        public static AppException DefaultRoleNotFound => new("ROLE_002", "Yeni kullanıcıya verilecek Şirket Yöneticisi rolü tanımlı değil. Sistem Yöneticisi'ne başvurun.", (int)HttpStatusCode.InternalServerError);
+
         // ── Menu ──
         public static AppException MenuNotFound => new("MENU_001", "Menü bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException MenuArrangeEmpty => new("MENU_002", "Kaydedilecek menü değişikliği yok.", (int)HttpStatusCode.BadRequest);
@@ -96,6 +99,13 @@ namespace Domain.Exceptions
         public static AppException ReleaseNoteInvalidTarget => new("RELNOTE_003", "Uygulama \"Client\" ya da \"Api\" olmalı.", (int)HttpStatusCode.BadRequest);
         public static AppException ReleaseNoteInvalidVersion => new("RELNOTE_004", "Sürüm numarası 1.0.0.12 biçiminde olmalı.", (int)HttpStatusCode.BadRequest);
         public static AppException ReleaseNoteContentRequired => new("RELNOTE_005", "Not metni boş olamaz.", (int)HttpStatusCode.BadRequest);
+
+        // ── SiteReference (ana sayfadaki referanslar) ──
+        public static AppException SiteReferenceNotFound => new("SITEREF_001", "Referans bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException SiteReferenceAlreadyExists => new("SITEREF_002", "Bu adda bir referans zaten var.", (int)HttpStatusCode.Conflict);
+        public static AppException SiteReferenceNameInvalid(int maxLength) => new("SITEREF_003", $"Firma adı boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+        public static AppException SiteReferenceSiteUrlInvalid => new("SITEREF_004", "Site adresi http:// ya da https:// ile başlayan geçerli bir adres olmalı.", (int)HttpStatusCode.BadRequest);
+        public static AppException SiteReferenceLogoUrlInvalid => new("SITEREF_005", "Logo adresi https:// ile başlayan geçerli bir adres olmalı.", (int)HttpStatusCode.BadRequest);
 
         // ── NetGsmSetting ──
         public static AppException NetGsmSettingNotFound => new("NETGSM_001", "NetGSM ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -189,9 +199,6 @@ namespace Domain.Exceptions
         // ── AddressType ──
         public static AppException AddressTypeNotFound => new("ADDRESS_TYPE_001", "Adres türü bulunamadı.", (int)HttpStatusCode.NotFound);
 
-        // ── TaxOffice ──
-        public static AppException TaxOfficeNotFound => new("TAX_OFFICE_001", "Vergi dairesi bulunamadı.", (int)HttpStatusCode.NotFound);
-
         // ── CustomerDescription ──
         public static AppException CustomerDescriptionNotFound => new("CUSTOMER_DESC_001", "Müşteri açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -264,15 +271,15 @@ namespace Domain.Exceptions
         public static AppException ExtensionTypeCodeAlreadyExists => new("EXTENSION_028", "Bu tip kodu zaten mevcut.", (int)HttpStatusCode.Conflict);
         public static AppException ExtensionTypeHasExtensions => new("EXTENSION_029", "Tipe bağlı eklentiler olduğu için silinemez.", (int)HttpStatusCode.Conflict);
         public static AppException ExtensionTypeInvalidRequest(string message) => new("EXTENSION_030", message, (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionConnectionTestNotSupported => new("EXTENSION_031", "Bu eklenti için bağlantı testi yok.", (int)HttpStatusCode.BadRequest);
+        public static AppException CompanyExtensionDisabled => new("EXTENSION_032", "Eklenti şirkette kapalı; test etmeden önce açın.", (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionWebhookNotFound => new("EXTENSION_033", "Bildirim adresi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ExtensionWebhookUnauthorized => new("EXTENSION_034", "Bildirim adresinin anahtarı, kullanıcı adı ya da şifresi hatalı.", (int)HttpStatusCode.Unauthorized);
+        public static AppException ExtensionWebhookNotSupported => new("EXTENSION_035", "Bu eklenti bildirim (webhook) gönderemiyor.", (int)HttpStatusCode.BadRequest);
+        public static AppException ExtensionToolClosed => new("EXTENSION_036", "Bu araç henüz kullanıma açılmadı; şirket için açılamaz.", (int)HttpStatusCode.Conflict);
 
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        // ── Request ──
-        public static AppException RequestCategoryNotFound => new("REQUEST_CATEGORY_001", "Talep kategorisi bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException RequestPriorityNotFound => new("REQUEST_PRIORITY_001", "Talep önceliği bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException RequestStatusNotFound => new("REQUEST_STATUS_001", "Talep durumu bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException UserRequestNotFound => new("USER_REQUEST_001", "Kullanıcı talebi bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Segment ──
         public static AppException SegmentNotFound => new("SEGMENT_001", "Segment bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -297,9 +304,6 @@ namespace Domain.Exceptions
         // ── UserType ──
         public static AppException UserTypeNotFound => new("USERTYPE_001", "Kullanıcı tipi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserTypeCodeAlreadyExists => new("USERTYPE_002", "Bu kodda bir kullanıcı tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
-
-        // ── QdrantSetting ──
-        public static AppException QdrantSettingNotFound => new("QDRANT_001", "Qdrant ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserTypeNameAlreadyExists => new("USERTYPE_003", "Bu isimde bir kullanıcı tipi zaten mevcut.", (int)HttpStatusCode.Conflict);
 
         // ── IntegrationCustomer ──
@@ -354,6 +358,14 @@ namespace Domain.Exceptions
         public static AppException TicimaxOrderIdOrNoRequired => new("TICIMAX_007", "Sipariş ID'si veya sipariş numarası zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException TicimaxOrderNotFoundInApi => new("TICIMAX_008", "Ticimax'ta sipariş bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException TicimaxInvalidDateRange => new("TICIMAX_009", "startDate, endDate değerinden büyük olamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxInvalidOrderStatus(string? status) => new("TICIMAX_010", $"Geçersiz sipariş durumu: {status}.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxGiftVoucherCodeRequired => new("TICIMAX_011", "Hediye çeki kodu zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxDateRangeRequired => new("TICIMAX_012", "startDate ve endDate zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxProductNotFound => new("TICIMAX_013", "Ticimax'ta ürün bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException TicimaxStockItemsRequired => new("TICIMAX_014", "Güncellenecek en az bir ürün (barkod ya da ürün kodu ve yeni stok adedi) zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxTooManyStockItems(int max) => new("TICIMAX_015", $"Tek seferde en fazla {max} ürünün stoğu güncellenebilir.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxInvalidStockQuantity(string? key) => new("TICIMAX_016", $"Geçersiz stok adedi ({key}): 0 ya da daha büyük bir sayı olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxVariantNotResolved(string key, int matchCount) => new("TICIMAX_017", matchCount == 0 ? $"'{key}' ile eşleşen ürün varyasyonu bulunamadı." : $"'{key}' birden çok varyasyonla eşleşti ({matchCount}); barkod ile belirtin.", (int)HttpStatusCode.BadRequest);
 
         /// <summary>
         /// Ticimax API'den dönen dinamik hata mesajları için factory method.
@@ -372,6 +384,19 @@ namespace Domain.Exceptions
         public static AppException IkasTooManyProductCodes(int maxCount) => new("IKAS_008", $"Tek istekte en fazla {maxCount} ürün kodu veya barkod sorgulanabilir.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasProductDateRangeRequired => new("IKAS_009", "Tarih bazlı ürün sorgusu için startDate veya endDate zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasProductDateScanLimitExceeded(int maxCount) => new("IKAS_010", $"Tarih aralığı taranırken {maxCount} ürün sınırına ulaşıldı; aralığı daraltın.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasTooManyUpdateItems(int maxCount) => new("IKAS_011", $"Tek seferde en fazla {maxCount} ürün güncellenebilir.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasUpdateCodeRequired => new("IKAS_012", "Her kayıt için barkod ya da ürün kodu (code) zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasUpdateValueRequired(string code) => new("IKAS_013", $"'{code}' için yeni değer gönderilmedi.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasVariantNotResolved(string code, int matchCount) => new("IKAS_014", matchCount == 0 ? $"'{code}' ile eşleşen ürün varyantı bulunamadı." : $"'{code}' birden çok varyantla eşleşti ({matchCount}); varyantın kendi barkodunu kullanın.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasStockLocationNotResolved(string locationNames) => new("IKAS_015", $"Depo belirlenemedi; stockLocationId gönderin. Depolar: {locationNames}.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasInvalidDiscountPrice(string code) => new("IKAS_016", $"'{code}' için indirimli fiyat satış fiyatından küçük olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasOrderNumberRequired => new("IKAS_017", "Sipariş numarası zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasOrderNotFound(string orderNumber) => new("IKAS_018", $"İkas'ta {orderNumber} numaralı sipariş bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException IkasOrderNotShippable(string orderNumber, string status) => new("IKAS_019", $"{orderNumber} numaralı siparişin durumu ({status}) gönderime uygun değil.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasNothingToFulfill(string orderNumber) => new("IKAS_020", $"{orderNumber} numaralı siparişte gönderilmeyi bekleyen ürün yok; paket zaten oluşturulmuşsa paket durumunu güncelleyin.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasInvalidPackageStatus(string? status, string allowed) => new("IKAS_021", $"Geçersiz paket durumu: {status}. Kullanılabilecek durumlar: {allowed}.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasPackageNotResolved(string packageNumbers) => new("IKAS_022", $"Paket belirlenemedi; packageNumber gönderin. Siparişteki paketler: {packageNumbers}.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasSummaryDateRangeRequired => new("IKAS_023", "startDate ve endDate zorunludur.", (int)HttpStatusCode.BadRequest);
 
         // ── Shopify ──
         /// <summary>
@@ -511,6 +536,9 @@ namespace Domain.Exceptions
         public static AppException OrderTrackingLinkNotFound => new("ORDERTRACK_008", "Sipariş bağlantısı geçersiz ya da kullanıma kapatılmış.", (int)HttpStatusCode.NotFound);
         public static AppException OrderTrackingLinkExpired => new("ORDERTRACK_009", "Sipariş bağlantısının süresi dolmuş.", (int)HttpStatusCode.Gone);
         public static AppException OrderTrackingLinkTokenRequired => new("ORDERTRACK_010", "Sipariş bağlantısı anahtarı zorunludur.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>Şirket siteyi Sipariş Takip &amp; İade'de kapatmış: müşteri paneli ve yeni sipariş bağlantısı çalışmaz.</summary>
+        public static AppException OrderTrackingSiteNotInUse => new("ORDERTRACK_011", "Bu e-ticaret sitesi sipariş takip uygulamasında kullanıma kapalı.", (int)HttpStatusCode.NotFound);
 
         // ── Müşteri doğrulama kodu (SMS) ──
         public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);

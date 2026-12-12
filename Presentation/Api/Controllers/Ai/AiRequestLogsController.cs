@@ -24,12 +24,15 @@ public class AiRequestLogsController : ControllerBase
     private readonly IAiRequestLogService _aiRequestLogService;
     private readonly ICompanyAccessService _companyAccess;
     private readonly IRoleUserService _roleUserService;
+    private readonly IAiAppUsageReportService _appUsageReportService;
 
     public AiRequestLogsController(
         IAiRequestLogService aiRequestLogService,
         ICompanyAccessService companyAccess,
-        IRoleUserService roleUserService)
+        IRoleUserService roleUserService,
+        IAiAppUsageReportService appUsageReportService)
     {
+        _appUsageReportService = appUsageReportService;
         _aiRequestLogService = aiRequestLogService;
         _companyAccess = companyAccess;
         _roleUserService = roleUserService;
@@ -148,6 +151,17 @@ public class AiRequestLogsController : ControllerBase
     {
         var data = await _aiRequestLogService.GetUsageReportAsync(await ScopeFilterAsync(filter, cancellationToken));
         return Ok(ApiResponse<AiUsageReportResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Uygulama bazında AI kullanımı: toplam, uygulamalar (içindeki ekran / iş dökümüyle), günlük seyir. Sistem
+    /// Yöneticisi'ne ayrıca şirket dökümü ve maliyet döner; diğer kullanıcılar yalnız kendi şirketini, maliyetsiz görür.
+    /// </summary>
+    [HttpPost("reports/apps")]
+    public async Task<ActionResult<ApiResponse<AiAppUsageReportResponse>>> GetAppUsageReportAsync([FromBody] AiAppUsageReportRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _appUsageReportService.GetReportAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<AiAppUsageReportResponse>.Success(data));
     }
 
     /// <summary>

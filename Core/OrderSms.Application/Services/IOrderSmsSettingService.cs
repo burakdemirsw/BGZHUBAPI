@@ -12,16 +12,10 @@ public interface IOrderSmsSettingService
     Task<OrderSmsSettingsResponse> GetAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Ayarı kaydeder. Uygulama kapalıdan açığa geçerse tarama o andan başlar (önceki siparişlere SMS gitmez).
+    /// Ayarı kaydeder. Uygulama kapalıdan açığa geçerse gönderim o andan başlar (önceki siparişlere SMS gitmez).
     /// </summary>
     Task<OrderSmsSettingsResponse> SaveAsync(Guid userId, SaveOrderSmsSettingsRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Uygulamanın çalışmaya hazır olup olmadığı, son tarama ve gönderim sayıları.</summary>
+    /// <summary>Uygulamanın çalışmaya hazır olup olmadığı, bildirim (webhook) durumu ve gönderim sayıları.</summary>
     Task<OrderSmsStatusResponse> GetStatusAsync(Guid userId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Ticimax bildiriminin (webhook) kullanıcı adını (yoksa) ve yeni şifresini oluşturur; şifre yalnız bu yanıtta döner.
-    /// Eski şifre geçersiz olur, Ticimax panelindeki şifre de güncellenmelidir. Ayar yoksa kapalı olarak açılır.
-    /// </summary>
-    Task<OrderSmsWebhookCredentialsResponse> GenerateWebhookCredentialsAsync(Guid userId, CancellationToken cancellationToken = default);
 }

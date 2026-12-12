@@ -24,6 +24,22 @@ public class OrderSmsCompanyExtensionRef
     public Guid ExtensionId { get; set; }
     public bool IsEnabled { get; set; }
     public int Priority { get; set; }
+
+    /// <summary>Son bağlantı testinin sonucu; null: test edilmedi ya da bağlantı bilgisi testten sonra değişti.</summary>
+    public bool? IsConnectionTestPassed { get; set; }
+
+    /// <summary>Bağlantı testi gelmeden önce kullanımda olan bağlantı; test edilene kadar hazır sayılır.</summary>
+    public bool IsLegacyConnection { get; set; }
+}
+
+/// <summary>dbo.CompanyExtensionWebhooks — sitenin bildirim (webhook) bilgileri oluşturuldu mu diye okunur.</summary>
+public class OrderSmsWebhookRef
+{
+    public Guid Id { get; set; }
+    public Guid CompanyExtensionId { get; set; }
+
+    /// <summary>Şifrenin özeti; doluysa bildirim bilgileri oluşturulmuştur.</summary>
+    public string? PasswordHash { get; set; }
 }
 
 /// <summary>dbo.ExtensionDefinitions — eklentinin kodu, adı ve kategorisi için okunur.</summary>

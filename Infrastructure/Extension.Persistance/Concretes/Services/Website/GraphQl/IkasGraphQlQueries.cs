@@ -128,6 +128,35 @@ internal static class IkasGraphQlQueries
         }
         """;
 
+    private const string ShipmentFields = """
+            id
+            orderNumber
+            status
+            orderPackageStatus
+            orderPackages {
+              id
+              orderPackageNumber
+              orderPackageFulfillStatus
+              trackingInfo { cargoCompany trackingNumber trackingLink }
+            }
+    """;
+
+    public const string FulfillOrderMutation = $$"""
+        mutation ($input: FulFillOrderInput!) {
+          fulfillOrder(input: $input) {
+        {{ShipmentFields}}
+          }
+        }
+        """;
+
+    public const string UpdateOrderPackageStatusMutation = $$"""
+        mutation ($input: UpdateOrderPackageStatusInput!) {
+          updateOrderPackageStatus(input: $input) {
+        {{ShipmentFields}}
+          }
+        }
+        """;
+
     /// <summary>
     /// Filtre ve sayfalama bilgisine göre listOrder sorgusunu oluşturur.
     /// </summary>
@@ -138,6 +167,7 @@ internal static class IkasGraphQlQueries
         var orderedAtFilter = BuildOrderedAtFilter(query.StartDate, query.EndDate);
         var packageStatusFilter = BuildEnumInFilter("orderPackageStatus", query.OrderPackageStatuses);
         var paymentStatusFilter = BuildEnumInFilter("orderPaymentStatus", query.OrderPaymentStatuses);
+        var statusFilter = BuildEnumInFilter("status", query.OrderStatuses);
 
         return $$"""
 query {
@@ -147,6 +177,7 @@ query {
     {{orderedAtFilter}}
     {{packageStatusFilter}}
     {{paymentStatusFilter}}
+    {{statusFilter}}
     pagination: {
       page: {{query.Page}}
       limit: {{query.Limit}}
@@ -279,6 +310,7 @@ query {
 """;
     }
 
+    // Enum değerleri sorguya tırnaksız yazılır; yalnız büyük harf ve alt çizgiden oluşan kodlar kabul edilir.
     private static string BuildEnumInFilter(string fieldName, IReadOnlyList<string>? values)
     {
         if (values is not { Count: > 0 }) return string.Empty;
@@ -286,6 +318,7 @@ query {
         var enumValues = values
             .Where(v => !string.IsNullOrWhiteSpace(v))
             .Select(v => v.Trim().ToUpperInvariant())
+            .Where(v => v.All(c => c is (>= 'A' and <= 'Z') or '_'))
             .ToArray();
 
         return enumValues.Length == 0 ? string.Empty : $"{fieldName}: {{ in: [{string.Join(", ", enumValues)}] }}";

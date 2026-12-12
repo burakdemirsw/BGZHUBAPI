@@ -15,6 +15,9 @@ public interface IStorefrontProductService
     /// </summary>
     Task<IReadOnlyList<StorefrontCatalogSearchHit>> SearchAsync(Guid companyExtensionId, string query, int limit, CancellationToken cancellationToken = default);
 
+    /// <summary>Ürünün dizindeki adı, linki ve görseli (dış sisteme gidilmez); dizinde yoksa null.</summary>
+    Task<StorefrontCatalogProductSummary?> FindSummaryAsync(Guid companyExtensionId, string? externalProductId, CancellationToken cancellationToken = default);
+
     /// <summary>Ürünü dış sistemden canlı fiyat ve stokla okur; bulunamazsa null.</summary>
     Task<StorefrontCatalogProductModel?> GetProductAsync(Guid companyId, Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default);
 }

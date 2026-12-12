@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Ai.Application.DTOs.AiRequestLog;
+using Ai.Application.Repositories;
+using Ai.Application.Services;
+using Application.DTOs.ExchangeRate;
+using Application.DTOs.RoleUser;
+using Application.Repositories;
+using Application.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ai.Persistance.Concretes.Services
+{
+    /// <inheritdoc />
+    public class AiAppUsageReportService(
+        IAiRequestLogRepository logRepository,
+        ICompanyRepository companyRepository,
+        ICompanyAccessService companyAccess,
+        IRoleUserService roleUserService) : IAiAppUsageReportService
+    {
+        private const int DefaultPeriodDays = 30;
+        private const int MaxPeriodDays = 366;
+
+        /// <summary>Veritabanından gelen toplam: şirket + kaynak + gün. Logların gövdeleri okunmaz.</summary>
+        private sealed record UsageRow(
+            Guid CompanyId,
+            string? Source,
+            DateTime Day,
+            int RequestCount,
+            int FailedCount,
+            long InputTokens,
+            long OutputTokens,
+            long TotalTokens,
+            decimal CostUsd,
+            decimal LocalCost)
+        {
+            public string AppCode { get; } = AiRequestSources.AppCodeOf(Source);
+        }
+
+        /// <inheritdoc />
+        public async Task<AiAppUsageReportResponse> GetReportAsync(Guid userId, AiAppUsageReportRequest request, CancellationToken cancellationToken = default)
+        {
+            var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
+            // Sistem Yöneticisi için istenen şirket (boşsa hepsi), diğerleri için her zaman kendi şirketi.
+            var companyId = await companyAccess.ResolveCompanyScopeAsync(userId, request.CompanyId, cancellationToken);
+            var (startDate, endDate) = ResolvePeriod(request);
+
+            // Şirket dökümü seçimden bağımsızdır: Sistem Yöneticisi'nde bütün şirketler okunur, seçim bellekte uygulanır.
+            var rows = await ReadRowsAsync(isSystemAdmin ? null : companyId, startDate, endDate, cancellationToken);
+            var selected = companyId is { } id ? rows.Where(r => r.CompanyId == id).ToList() : rows;
+
+            return new AiAppUsageReportResponse(
+                startDate,
+                endDate,
+                isSystemAdmin,
+                isSystemAdmin ? companyId : null,
+                CurrencyCodes.LocalCurrencyCode,
+                Sum(selected, isSystemAdmin),
+                ToApps(selected, isSystemAdmin),
+                ToDays(selected),
+                isSystemAdmin ? await ToCompaniesAsync(rows, cancellationToken) : []);
+        }
+
+        private static (DateOnly Start, DateOnly End) ResolvePeriod(AiAppUsageReportRequest request)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var end = request.EndDate ?? today;
+            var start = request.StartDate ?? end.AddDays(1 - DefaultPeriodDays);
+            if (start > end)
+                (start, end) = (end, start);
+            var earliest = end.AddDays(1 - MaxPeriodDays);
+            return (start < earliest ? earliest : start, end);
+        }
+
+        private async Task<List<UsageRow>> ReadRowsAsync(Guid? companyId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken)
+        {
+            // Log tarihleri sunucu saatiyle yazılır (AiRequestLogService.CreateAsync).
+            var from = startDate.ToDateTime(TimeOnly.MinValue);
+            var to = endDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
+
+            var groups = await logRepository
+                .GetWhere(x => x.CreatedDate >= from && x.CreatedDate < to && (companyId == null || x.CompanyId == companyId), tracking: false)
+                .GroupBy(x => new { x.CompanyId, x.Source, Day = x.CreatedDate.Date })
+                .Select(g => new
+                {
+                    g.Key.CompanyId,
+                    g.Key.Source,
+                    g.Key.Day,
+                    RequestCount = g.Count(),
+                    FailedCount = g.Sum(x => x.IsSuccess ? 0 : 1),
+                    InputTokens = g.Sum(x => (long?)x.InputTokens) ?? 0,
+                    OutputTokens = g.Sum(x => (long?)x.OutputTokens) ?? 0,
+                    TotalTokens = g.Sum(x => (long?)x.TotalTokens) ?? 0,
+                    CostUsd = g.Sum(x => x.CostUsd) ?? 0,
+                    LocalCost = g.Sum(x => x.LocalCost) ?? 0,
+                })
+                .ToListAsync(cancellationToken);
+
+            return groups
+                .Select(g => new UsageRow(
+                    g.CompanyId, g.Source, g.Day, g.RequestCount, g.FailedCount, g.InputTokens, g.OutputTokens, g.TotalTokens, g.CostUsd, g.LocalCost))
+                .ToList();
+        }
+
+        private static AiAppUsageTotals Sum(IReadOnlyCollection<UsageRow> rows, bool includeCost) => new(
+            rows.Sum(r => r.RequestCount),
+            rows.Sum(r => r.FailedCount),
+            rows.Sum(r => r.InputTokens),
+            rows.Sum(r => r.OutputTokens),
+            rows.Sum(r => r.TotalTokens),
+            includeCost ? rows.Sum(r => r.CostUsd) : null,
+            includeCost ? rows.Sum(r => r.LocalCost) : null);
+
+        private static List<AiAppUsageAppResponse> ToApps(IReadOnlyCollection<UsageRow> rows, bool includeCost) => rows
+            .GroupBy(r => r.AppCode)
+            .Select(app => new AiAppUsageAppResponse(
+                app.Key,
+                Sum(app.ToList(), includeCost),
+                app.GroupBy(r => r.Source ?? string.Empty)
+                    .Select(source => new AiAppUsageSourceResponse(source.Key, Sum(source.ToList(), includeCost)))
+                    .OrderByDescending(s => s.Totals.TotalTokens)
+                    .ToList()))
+            .OrderByDescending(a => a.Totals.TotalTokens)
+            .ToList();
+
+        private static List<AiAppUsageDayResponse> ToDays(IReadOnlyCollection<UsageRow> rows) => rows
+            .GroupBy(r => r.Day)
+            .OrderBy(day => day.Key)
+            .Select(day => new AiAppUsageDayResponse(DateOnly.FromDateTime(day.Key), ToAppCounts(day)))
+            .ToList();
+
+        private async Task<List<AiAppUsageCompanyResponse>> ToCompaniesAsync(IReadOnlyCollection<UsageRow> rows, CancellationToken cancellationToken)
+        {
+            var companyIds = rows.Select(r => r.CompanyId).Distinct().ToList();
+            if (companyIds.Count == 0)
+                return [];
+
+            var names = await companyRepository
+                .GetWhere(c => companyIds.Contains(c.Id), tracking: false)
+                .Select(c => new { c.Id, c.Name })
+                .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
+
+            return rows
+                .GroupBy(r => r.CompanyId)
+                .Select(company => new AiAppUsageCompanyResponse(
+                    company.Key,
+                    names.GetValueOrDefault(company.Key, "Silinmiş şirket"),
+                    Sum(company.ToList(), includeCost: true),
+                    DateOnly.FromDateTime(company.Max(r => r.Day)),
+                    ToAppCounts(company)))
+                .OrderByDescending(c => c.Totals.TotalTokens)
+                .ToList();
+        }
+
+        private static List<AiAppUsageDayAppResponse> ToAppCounts(IEnumerable<UsageRow> rows) => rows
+            .GroupBy(r => r.AppCode)
+            .Select(app => new AiAppUsageDayAppResponse(app.Key, app.Sum(r => r.RequestCount), app.Sum(r => r.TotalTokens)))
+            .OrderByDescending(a => a.TotalTokens)
+            .ToList();
+    }
+}

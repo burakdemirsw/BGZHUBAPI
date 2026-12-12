@@ -17,8 +17,9 @@
       CompanyId taşıyan her tablo ayrıca dbo.Companies (Id)'ye FK verir; kullanıcı kolonları dbo.Users (Id)'ye,
       adres kolonları WmsCountry / WmsState / WmsCity / WmsDistrict'e kod üzerinden FK verir.
       Silme davranışı NO ACTION: WMS kaydı olan şirket/kullanıcı silinemez.
-      Adreste il/ilçe ham metin olarak saklanmaz: eşleşmeyen ad aktarım sırasında WmsCity / WmsDistrict'e
-      açılır ve adres yalnızca kodu taşır (mahalle hariç: QuarterName'in kod tablosu yoktur).
+      Adreste il/ilçe ham metin olarak saklanmaz, adres yalnızca kodu taşır. Eşleşmeyen il aktarım sırasında
+      WmsCity'ye açılır; eşleşmeyen ilçe AÇILMAZ, adı adres satırında kalır ve günlüğe uyarı yazılır. Mahalle adreste
+      metindir (QuarterName); seçim listesi WmsQuarter'dadır.
       Vergi dairesi de metin değildir; TaxOfficeCode ile WmsTaxOffice'e bağlanır.
     - Varyant: ItemCode + ColorCode (Color) + ItemDim1Code (WmsItemDim1, beden). Renk/boyut kolonları NULL olabilir;
       NULL = varyantsız. SQL Server kompozit FK'yı herhangi bir kolon NULL ise kontrol etmez.
@@ -63,8 +64,8 @@ GO
 
    Kodlar ve açıklamalar Nebim'den alınır (SeedWmsGeography.sql). Zincir:
    Ülke → Eyalet/Bölge → İl → İlçe. Tüm şirketler için ortaktır, CompanyId taşımaz.
-   Adres tabloları bu tablolara kod üzerinden FK verir; mahalle ayrı tablo değil,
-   adreste QuarterName metin alanıdır (Nebim'de de öyle).
+   Adres tabloları bu tablolara kod üzerinden FK verir; mahalle adreste QuarterName metin
+   alanıdır (Nebim'de de öyle). Mahalle / köy listesi WmsQuarter'dadır (SeedWmsQuarters.sql).
    ═══════════════════════════════════════════════════════════════════════ */
 
 IF OBJECT_ID(N'dbo.WmsCountry', N'U') IS NULL
@@ -224,6 +225,39 @@ BEGIN
         CONSTRAINT FK_WmsDistrictDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
+GO
+
+/*
+    Türkiye mahalle ve köy listesi. QuarterCode: TR.M<kaynak no> mahalle, TR.K<kaynak no> köy. TownName: mahalle bir
+    beldedeyse beldenin adı (aynı ilçedeki aynı adlı mahalleler bununla ayrılır). Veri SeedWmsQuarters.sql ile yüklenir.
+*/
+IF OBJECT_ID(N'dbo.WmsQuarter', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsQuarter
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsQuarter PRIMARY KEY DEFAULT NEWID(),
+        QuarterCode                 NVARCHAR(30)     NOT NULL,
+        DistrictCode                NVARCHAR(30)     NOT NULL,
+        QuarterName                 NVARCHAR(100)    NOT NULL,
+        TownName                    NVARCHAR(100)    NULL,
+        PostalCode                  NVARCHAR(10)     NULL,
+        IsVillage                   BIT              NOT NULL DEFAULT 0,
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsQuarter_QuarterCode UNIQUE (QuarterCode),
+        CONSTRAINT FK_WmsQuarter_District FOREIGN KEY (DistrictCode) REFERENCES dbo.WmsDistrict (DistrictCode),
+        CONSTRAINT FK_WmsQuarter_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsQuarter_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.WmsQuarter') AND name = N'IX_WmsQuarter_DistrictCode_QuarterName')
+    CREATE INDEX IX_WmsQuarter_DistrictCode_QuarterName
+        ON dbo.WmsQuarter (DistrictCode, QuarterName) INCLUDE (TownName, PostalCode, IsVillage, IsActive);
 GO
 
 /*

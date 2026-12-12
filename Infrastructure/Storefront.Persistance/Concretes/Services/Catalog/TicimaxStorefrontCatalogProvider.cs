@@ -19,6 +19,10 @@ public class TicimaxStorefrontCatalogProvider(ITicimaxService ticimaxService) : 
 {
     private const string DefaultCurrency = "TRY";
 
+    // Ticimax her ürün görselini aynı adla iki klasörde tutar: asıl (buyuk) ve liste görünümündeki küçük kopya (thumb).
+    private const string LargeImageFolder = "/UrunResimleri/buyuk/";
+    private const string SmallImageFolder = "/UrunResimleri/thumb/";
+
     /// <inheritdoc />
     public string ProviderCode => StorefrontCodes.SourceProviders.Ticimax;
 
@@ -39,14 +43,20 @@ public class TicimaxStorefrontCatalogProvider(ITicimaxService ticimaxService) : 
         var products = await ticimaxService.GetProductsAsync(
             companyId, new TicimaxProductQuery(ProductCardId: productCardId, PageSize: 1), cancellationToken);
         var product = products.FirstOrDefault(p => p.Id == productCardId);
-        return product is null ? null : Map(product);
+        return product is null ? null : Map(product) with { DescriptionHtml = NullIfEmpty(product.Description) };
     }
+
+    /// <inheritdoc />
+    public string GetSmallImageUrl(string imageUrl)
+        => imageUrl.Replace(LargeImageFolder, SmallImageFolder, StringComparison.OrdinalIgnoreCase);
 
     private static StorefrontCatalogProductModel Map(TicimaxProductResponse product)
     {
         var variants = product.Variants.Select(MapVariant).ToList();
-        var imageUrl = product.Images.FirstOrDefault(i => !string.IsNullOrWhiteSpace(i))
-            ?? variants.Select(v => v.ImageUrl).FirstOrDefault(i => !string.IsNullOrWhiteSpace(i));
+        // Ürün kartında görsel yoksa varyantların görselleri kullanılır.
+        var imageUrls = CleanImages(product.Images);
+        if (imageUrls.Count == 0)
+            imageUrls = CleanImages(variants.Select(v => v.ImageUrl));
 
         return new StorefrontCatalogProductModel(
             product.Id.ToString(),
@@ -54,10 +64,13 @@ public class TicimaxStorefrontCatalogProvider(ITicimaxService ticimaxService) : 
             NullIfEmpty(product.Brand),
             NullIfEmpty(product.MainCategory),
             NullIfEmpty(product.Url),
-            imageUrl,
+            imageUrls,
             product.IsActive,
             variants);
     }
+
+    private static List<string> CleanImages(IEnumerable<string?> images)
+        => images.Select(NullIfEmpty).OfType<string>().Distinct().ToList();
 
     private static StorefrontCatalogVariantModel MapVariant(TicimaxVariantResponse variant)
     {

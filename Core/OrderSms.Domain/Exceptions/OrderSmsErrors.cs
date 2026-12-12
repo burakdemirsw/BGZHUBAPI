@@ -32,7 +32,5 @@ public static class OrderSmsErrors
     public static AppException TargetUnavailable => new("ORDERSMS_021", "E-ticaret sitesi ve SMS terminali seçili ve şirkette açık olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException SourceNotSelected => new("ORDERSMS_022", "Önce siparişlerin okunacağı e-ticaret sitesini seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException LookbackInvalid(int min, int max) => new("ORDERSMS_024", $"Geriye bakma süresi {min} ile {max} saat arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
-    public static AppException WebhookUnauthorized => new("ORDERSMS_025", "Bildirimin kullanıcı adı ya da şifresi hatalı.", (int)HttpStatusCode.Unauthorized);
-    public static AppException WebhookPayloadInvalid => new("ORDERSMS_026", "Bildirimde sipariş numarası ya da sipariş durumu yok; Ticimax'te işlem olarak \"Sipariş Durumu Değiştirildi\" seçilmelidir.", (int)HttpStatusCode.BadRequest);
     public static AppException ReportRangeInvalid(int maxDays) => new("ORDERSMS_023", $"Rapor aralığı en fazla {maxDays} gün olabilir ve başlangıç bitişten sonra olamaz.", (int)HttpStatusCode.BadRequest);
 }

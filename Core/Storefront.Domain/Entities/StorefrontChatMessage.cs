@@ -4,7 +4,8 @@ using Domain.Entities.Common;
 namespace Storefront.Domain.Entities;
 
 /// <summary>
-/// dbo.StorefrontChatMessages — sohbet mesajı; asistan mesajında gösterilen kartlar <see cref="CardsJson"/>'dadır.
+/// dbo.StorefrontChatMessages — sohbet mesajı; asistan mesajında gösterilen kartlar, ziyaretçi mesajında yazarken baktığı
+/// ürün (viewed_product) <see cref="CardsJson"/>'dadır.
 /// Temsilcinin panelden yazdığı mesajda <see cref="SenderUserId"/> yazan kullanıcıdır.
 /// </summary>
 public class StorefrontChatMessage : BaseEntity

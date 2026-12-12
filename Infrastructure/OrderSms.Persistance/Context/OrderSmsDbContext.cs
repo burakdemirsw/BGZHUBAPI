@@ -28,6 +28,9 @@ public class OrderSmsDbContext : DbContext
     /// <summary>Şirketlerin eklentileri — yalnız okuma.</summary>
     public DbSet<OrderSmsCompanyExtensionRef> CompanyExtensions => Set<OrderSmsCompanyExtensionRef>();
 
+    /// <summary>Eklenti bağlantılarının bildirim (webhook) bilgileri — yalnız okuma.</summary>
+    public DbSet<OrderSmsWebhookRef> CompanyExtensionWebhooks => Set<OrderSmsWebhookRef>();
+
     /// <summary>Eklenti tanımları — yalnız okuma.</summary>
     public DbSet<OrderSmsExtensionRef> ExtensionDefinitions => Set<OrderSmsExtensionRef>();
 
@@ -54,6 +57,12 @@ public class OrderSmsDbContext : DbContext
         modelBuilder.Entity<OrderSmsCompanyExtensionRef>(entity =>
         {
             entity.ToTable("CompanyExtensions", "dbo");
+            entity.HasKey(e => e.Id);
+        });
+
+        modelBuilder.Entity<OrderSmsWebhookRef>(entity =>
+        {
+            entity.ToTable("CompanyExtensionWebhooks", "dbo");
             entity.HasKey(e => e.Id);
         });
 
@@ -85,7 +94,7 @@ public class OrderSmsDbContext : DbContext
         var changed = ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => e.Entity)
-            .FirstOrDefault(e => e is OrderSmsUserRef or OrderSmsCompanyRef or OrderSmsCompanyExtensionRef or OrderSmsExtensionRef);
+            .FirstOrDefault(e => e is OrderSmsUserRef or OrderSmsCompanyRef or OrderSmsCompanyExtensionRef or OrderSmsWebhookRef or OrderSmsExtensionRef);
 
         if (changed is not null)
             throw new InvalidOperationException(

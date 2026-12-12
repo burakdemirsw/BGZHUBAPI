@@ -24,7 +24,8 @@ namespace Extension.Application.Services
         /// <summary>
         /// Kod içinde tanımlı (MarketplaceToolRouter) function tool'ları ExtensionDefinitions ile eşleştirip
         /// ExtensionFunctionTools tablosuna global (CompanyId = null) kayıt olarak ekler; mevcut kayıtların açıklama ve parametre şemasını günceller.
-        /// extensionId verilirse yalnızca o extension senkronize edilir.
+        /// extensionId verilirse yalnızca o extension senkronize edilir. API açılışında kendiliğinden çalışır
+        /// (ExtensionFunctionToolSyncHostedService). Tip (okuma / yazma) açıklamadan okunur; yeni yazma aracı kapalı başlar.
         /// </summary>
         Task<ExtensionFunctionToolSyncResponse> SyncFromCodeAsync(Guid? extensionId = null);
     }

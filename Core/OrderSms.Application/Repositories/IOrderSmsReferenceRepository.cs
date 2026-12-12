@@ -8,6 +8,8 @@ namespace OrderSms.Application.Repositories;
 
 /// <summary>Eklentinin uygulamanın ihtiyaç duyduğu bilgileri.</summary>
 /// <param name="IsUsable">Eklenti şirkette açık ve tanımı aktif mi.</param>
+/// <param name="IsConnectionReady">Bağlantı testi açısından hazır mı; testi olmayan eklentide (SMS terminali) hep true.</param>
+/// <param name="IsConnectionTestPassed">Son bağlantı testinin sonucu; test edilmediyse null.</param>
 public sealed record OrderSmsCompanyExtensionInfo(
     Guid CompanyExtensionId,
     Guid CompanyId,
@@ -15,10 +17,12 @@ public sealed record OrderSmsCompanyExtensionInfo(
     string Code,
     string Name,
     string CategoryCode,
-    bool IsUsable);
+    bool IsUsable,
+    bool IsConnectionReady,
+    bool? IsConnectionTestPassed);
 
 /// <summary>
-/// Ana sistem tablolarından (Users, Companies, CompanyExtensions, ExtensionDefinitions) salt okunur bilgiler.
+/// Ana sistem tablolarından (Users, Companies, CompanyExtensions, CompanyExtensionWebhooks, ExtensionDefinitions) salt okunur bilgiler.
 /// Yazma ana sistemin işidir.
 /// </summary>
 public interface IOrderSmsReferenceRepository
@@ -52,6 +56,9 @@ public interface IOrderSmsReferenceRepository
     /// <summary>Şirket eklentisinin kodu, adı ve kullanılabilirliği; yoksa null.</summary>
     Task<OrderSmsCompanyExtensionInfo?> GetCompanyExtensionAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
 
+    /// <summary>Eklenti bağlantısının bildirim (webhook) bilgileri oluşturulmuş mu.</summary>
+    Task<bool> IsWebhookConfiguredAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
+
     /// <summary>Uygulamadaki aktif kargo firmaları; şirkette açık olanlar önce.</summary>
     Task<List<OrderSmsCargoOption>> GetCargoOptionsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
@@ -59,8 +66,8 @@ public interface IOrderSmsReferenceRepository
     Task<Dictionary<Guid, string>> GetExtensionNamesAsync(IReadOnlyCollection<Guid> extensionIds, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Taranacak şirketler: uygulama açık, e-ticaret sitesi ve SMS terminali şirkette açık. companyId verilirse yalnız o şirket
-    /// (uygulama kapalı olsa da; elle tarama için).
+    /// SMS gönderilecek şirketler: uygulama açık, e-ticaret sitesi ve SMS terminali şirkette açık. companyId verilirse yalnız
+    /// o şirket (uygulama kapalı olsa da; elle tarama için).
     /// </summary>
     Task<List<OrderSmsDispatchTarget>> GetDispatchTargetsAsync(Guid? companyId = null, CancellationToken cancellationToken = default);
 }

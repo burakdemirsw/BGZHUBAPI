@@ -16,6 +16,12 @@ public interface IStorefrontChatService
     /// <summary>Oturumu açar ya da geçerli token'la sürdürür; geçmiş mesajlarla döner.</summary>
     Task<StorefrontChatSessionResponse> StartSessionAsync(StartStorefrontChatSessionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>Ziyaretçinin sohbet başında girdiği cep telefonunu oturuma yazar (widget ayarı açıksa mesajdan önce zorunlu).</summary>
+    Task<StorefrontChatPhoneResponse> SetPhoneAsync(SetStorefrontChatPhoneRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>Adres formunun ilçe / mahalle listesi.</summary>
+    Task<StorefrontAddressOptionsResponse> GetAddressOptionsAsync(StorefrontAddressOptionsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Ziyaretçi mesajını kaydeder ve sohbetin cevabını döner.</summary>
     Task<SendStorefrontChatMessageResponse> SendMessageAsync(SendStorefrontChatMessageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 

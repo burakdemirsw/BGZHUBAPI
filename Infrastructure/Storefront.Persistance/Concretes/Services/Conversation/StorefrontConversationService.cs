@@ -88,6 +88,7 @@ public class StorefrontConversationService(
                     .Where(c => c.CustomerId == s.CustomerId && c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Mobile)
                     .Select(c => c.CommAddress)
                     .FirstOrDefault(),
+                s.VisitorPhone,
                 HasOpenCart = carts.Any(c => c.SessionId == s.Id && c.StatusCode == StorefrontCodes.CartStatuses.Open && c.Lines.Any()),
                 Order = orders
                     .Where(o => o.SessionId == s.Id)
@@ -100,7 +101,7 @@ public class StorefrontConversationService(
         var items = rows.Select(r => new StorefrontConversationListItemResponse(
                 r.Id,
                 NullIfBlank(r.CustomerName),
-                r.CustomerPhone,
+                r.CustomerPhone ?? VisitorPhone(r.VisitorPhone),
                 r.LastMessagePreview,
                 r.LastMessageRoleCode is { } role ? StorefrontConversationRules.RoleName(role) : null,
                 r.LastMessageDate,
@@ -172,6 +173,7 @@ public class StorefrontConversationService(
             customers.Any(c => c.Id == s.CustomerId && (c.FirstName + " " + c.LastName).Contains(term))
             || communications.Any(c => c.CustomerId == s.CustomerId
                 && (c.CommAddress.Contains(term) || (hasDigits && c.NormalizedAddress.Contains(digits))))
+            || (hasDigits && s.VisitorPhone != null && s.VisitorPhone.Contains(digits))
             || orders.Any(o => o.SessionId == s.Id && o.ExternalOrderNumber != null && o.ExternalOrderNumber.Contains(term))
             || messages.Any(m => m.SessionId == s.Id && m.Content.Contains(term)));
     }
@@ -213,17 +215,22 @@ public class StorefrontConversationService(
             messages.Select(m => StorefrontConversationRules.ToMessageResponse(m, userNames)).ToList());
     }
 
+    /// <summary>
+    /// Sohbetin müşterisi; sipariş bilgisi girilmediyse yalnız sohbet başında girilen telefonla döner (yoksa null).
+    /// </summary>
     private async Task<StorefrontConversationCustomerResponse?> GetCustomerAsync(StorefrontChatSession session, CancellationToken cancellationToken)
     {
+        var visitorPhone = VisitorPhone(session.VisitorPhone);
+        var visitorOnly = visitorPhone is null ? null : new StorefrontConversationCustomerResponse(null, visitorPhone, null, false);
         if (session.CustomerId is not { } customerId)
-            return null;
+            return visitorOnly;
 
         var customer = await customerRepository
             .GetWhere(c => c.Id == customerId, tracking: false)
             .Select(c => new { c.FirstName, c.LastName })
             .FirstOrDefaultAsync(cancellationToken);
         if (customer is null)
-            return null;
+            return visitorOnly;
 
         var contacts = await communicationRepository
             .GetWhere(c => c.CustomerId == customerId, tracking: false)
@@ -412,4 +419,7 @@ public class StorefrontConversationService(
             session.UnreadCount);
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Sohbet başında girilen telefon (5XXXXXXXXX), müşteri kaydındaki gibi başında 0 ile.</summary>
+    private static string? VisitorPhone(string? normalized) => string.IsNullOrEmpty(normalized) ? null : "0" + normalized;
 }

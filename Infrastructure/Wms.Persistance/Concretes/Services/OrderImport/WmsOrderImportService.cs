@@ -49,7 +49,6 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         // Kod üretiminde çakışma kontrolü için tüm kodlar (pasifler dahil; UNIQUE kısıtı hepsini kapsar).
         private HashSet<string>? _stateCodes;
         private HashSet<string>? _cityCodes;
-        private HashSet<string>? _districtCodes;
         private HashSet<string>? _taxOfficeCodes;
         // Kod tablosuna / eşleme tablosuna satır eklendi mi: transaction geri alınırsa önbellek DB ile tutarsız kalır.
         private bool _isLookupPending;
@@ -452,8 +451,6 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 _cityCodes = (await _context.Set<WmsCity>().AsNoTracking().Select(c => c.CityCode).ToListAsync(ct))
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                _districtCodes = (await _context.Set<WmsDistrict>().AsNoTracking().Select(d => d.DistrictCode).ToListAsync(ct))
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
             }
 
             if (_taxOffices is null)
@@ -479,6 +476,10 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 _cities = new Dictionary<string, (string, string)>();
                 foreach (var city in cities)
                     _cities.TryAdd(WmsImportText.NormalizeKey(city.CityDescription), (city.CityCode, city.StateCode));
+
+                // Pazaryerleri resmî adı gönderir, kod tablosunda il "Afyon" adıyladır; ilçeleri bulunabilsin diye aynı ile bağlanır.
+                if (_cities.TryGetValue("AFYON", out var afyon))
+                    _cities["AFYONKARAHISAR"] = afyon;
 
                 var districts = await (from d in _context.Set<WmsDistrict>().AsNoTracking()
                                        join dd in _context.Set<WmsDistrictDesc>().AsNoTracking() on d.DistrictCode equals dd.DistrictCode
@@ -695,17 +696,35 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             return (country, stateCode, cityCode, districtCode);
         }
 
+        /// <summary>
+        /// Adres satırı. İlçe kod tablosunda bulunamadıysa sağlayıcının gönderdiği ilçe adı satırın sonuna yazılır;
+        /// yoksa adres yalnızca kodu taşıdığı için ilçe bilgisi kaybolurdu.
+        /// </summary>
+        private static string AddressLineWithDistrict(WmsImportAddress address, string? districtCode)
+        {
+            const int maxLength = 1000;
+            var line = WmsImportText.Trim(address.AddressLine);
+            var district = WmsImportText.Truncate(address.DistrictName, 100);
+            if (districtCode is not null || district is null
+                || WmsImportText.NormalizeKey(line).Contains(WmsImportText.NormalizeKey(district), StringComparison.Ordinal))
+                return WmsImportText.Truncate(line, maxLength) ?? "-";
+
+            return line is null ? district : $"{WmsImportText.Truncate(line, maxLength - district.Length - 2)}, {district}";
+        }
+
         // ══════════════════════════════════════════════════════════════════════════════
-        // COĞRAFYA KOD TABLOLARI (eksik ülke/il/ilçe açma)
+        // COĞRAFYA KOD TABLOLARI (eksik ülke/il açma)
         // ══════════════════════════════════════════════════════════════════════════════
 
         /// <summary>
-        /// Sipariş adreslerindeki ülke/il/ilçe kod tablolarında yoksa açar. Pazaryerleri il/ilçe adını
-        /// seed'deki yazımla birebir göndermediği (ör. "Şanlıurfa", "Afyonkarahisar") ve yurt dışı
-        /// adresleri hiç tanımlı olmadığı için eşleşmeyen adresler kodsuz bırakılmaz; deterministik
-        /// kodla tabloya eklenir ve sonraki siparişler aynı kodu bulur.
+        /// Sipariş adreslerindeki ülke ve il kod tablolarında yoksa açar: yurt dışı adresleri tanımlı olmadığı
+        /// için eşleşmeyen adresler ülkesiz / ilsiz bırakılmaz; deterministik kodla tabloya eklenir ve sonraki
+        /// siparişler aynı kodu bulur.
         ///
-        /// FK zinciri ülke → il grubu → il → ilçe olduğundan ve üretilen EF konfigürasyonlarında ilişki
+        /// İlçe açılmaz: ilçe listesi sabittir ve müşteriler ilçe alanına "Ev", "Ofis" ya da açık adres yazabiliyor.
+        /// Tanınmayan ilçe günlüğe uyarı yazılır, adı adres satırında kalır (<see cref="AddressLineWithDistrict"/>).
+        ///
+        /// FK zinciri ülke → il grubu → il olduğundan ve üretilen EF konfigürasyonlarında ilişki
         /// tanımı bulunmadığından her seviye bir üstü yazıldıktan sonra eklenir (<see cref="FlushAsync"/>).
         /// Yazma aktarımın transaction'ı içindedir; commit edilmezse önbellek bir sonraki denemede yenilenir.
         /// </summary>
@@ -760,24 +779,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 if (districtKey.Length == 0 || _districts!.ContainsKey(city.CityCode + "|" + districtKey))
                     continue;
 
-                if (!ctx.Settings.IsCreateMissingGeography)
-                {
-                    ctx.Warn($"İlçe WmsDistrict'te yok ve otomatik açma kapalı: {cityName} / {districtName}", WmsLogPhases.Geography, WmsLogCodes.MappingMissing);
-                    continue;
-                }
-
-                var districtCode = BuildCode(city.CityCode + ".", districtName!, 30, _districtCodes!);
-                AddGeographyRow(ctx, new WmsDistrict { DistrictCode = districtCode, CityCode = city.CityCode, IsActive = true });
-                _districtCodes!.Add(districtCode);
-                _districts[city.CityCode + "|" + districtKey] = districtCode;
-                await FlushAsync(ct);
-                AddGeographyRow(ctx, new WmsDistrictDesc
-                {
-                    DistrictCode = districtCode,
-                    LangCode = TrLang,
-                    DistrictDescription = WmsImportText.Truncate(districtName, 100)!
-                });
-                ctx.Warn($"İlçe WmsDistrict'te yoktu, açıldı: {cityName} / {districtName} ({districtCode})", WmsLogPhases.Geography, WmsLogCodes.CodeTableRowCreated);
+                ctx.Warn($"İlçe WmsDistrict'te yok, adres ilçe kodsuz yazıldı: {cityName} / {WmsImportText.Truncate(districtName, 100)}", WmsLogPhases.Geography, WmsLogCodes.MappingMissing);
             }
 
             // Son seviyenin açıklama kayıtları bekliyor olabilir; adres yazımından önce tabloya inmeleri gerekir.
@@ -941,7 +943,6 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             _districts = null;
             _stateCodes = null;
             _cityCodes = null;
-            _districtCodes = null;
             _taxOffices = null;
             _taxOfficeCodes = null;
             _statusMappings = null;
@@ -1222,7 +1223,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 CustomerCode = customer.CustomerCode,
                 AddressTypeCode = typeCode,
                 ExternalAddressId = WmsImportText.Truncate(address.ExternalAddressId, 100),
-                Address = addressLine,
+                Address = AddressLineWithDistrict(address, geo.DistrictCode),
                 CountryCode = geo.CountryCode,
                 StateCode = geo.StateCode,
                 CityCode = geo.CityCode,
@@ -1697,7 +1698,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             entity.LastName = WmsImportText.Truncate(lastName, 60);
             entity.CompanyName = WmsImportText.Truncate(address.CompanyName, 200);
             entity.Phone = WmsImportText.Truncate(address.Phone, 50);
-            entity.Address = WmsImportText.Truncate(address.AddressLine, 1000) ?? "-";
+            entity.Address = AddressLineWithDistrict(address, geo.DistrictCode);
             entity.CountryCode = geo.CountryCode;
             entity.StateCode = geo.StateCode;
             entity.CityCode = geo.CityCode;

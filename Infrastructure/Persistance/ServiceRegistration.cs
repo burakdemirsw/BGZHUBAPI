@@ -63,6 +63,13 @@ namespace Persistance
             services.AddSingleton<ILocationCacheService, LocationCacheService>();
 
             services.AddHttpClient();
+
+            // Görsel arama: fotoğraf → vektör (CLIP, ONNX), vektör veritabanı (Qdrant) ve dışarıdan yüklenen fotoğrafın
+            // temizlenmesi. Model ve bağlantı tek kez yüklenir; model dosyası ya da Qdrant adresi yoksa özellik kapalı kalır.
+            services.AddSingleton<IEmbeddingService, OnnxEmbeddingService>();
+            services.AddOptions<QdrantOptions>().BindConfiguration(QdrantOptions.SectionName);
+            services.AddSingleton<IImageVectorStore, QdrantImageVectorStore>();
+            services.AddSingleton<IImageNormalizer, SkiaImageNormalizer>();
             services.AddScoped<IAwsS3SettingRepository, AwsS3SettingRepository>();
             services.AddScoped<IMailSettingRepository, MailSettingRepository>();
             services.AddScoped<IMailSettingService, MailSettingService>();
@@ -70,8 +77,6 @@ namespace Persistance
             services.AddScoped<INetGsmSettingRepository, NetGsmSettingRepository>();
 
             services.AddScoped<IRegisterInvitationRepository, RegisterInvitationRepository>();
-
-            services.AddScoped<ITaxOfficeRepository, TaxOfficeRepository>();
 
             services.AddScoped<INotificationRepository, NotificationRepository>();
             services.AddScoped<INotificationUserRepository, NotificationUserRepository>();
@@ -156,6 +161,14 @@ namespace Persistance
             // Sürüm notları (dbo.ReleaseNotes): yayın aracı yazar, Sürüm Notları sayfası okur, Sistem Yöneticisi düzeltir
             services.AddScoped<IReleaseNoteRepository, ReleaseNoteRepository>();
             services.AddScoped<IReleaseNoteService, ReleaseNoteService>();
+
+            // Ana sayfa (/home): referans firmalar (dbo.SiteReferences) ve eklentilerdeki firmalar
+            services.AddScoped<ISiteReferenceRepository, SiteReferenceRepository>();
+            services.AddScoped<ISiteReferenceService, SiteReferenceService>();
+            services.AddScoped<IHomeContentService, HomeContentService>();
+
+            // Veritabanı Şeması sayfası (yalnız okur, yalnız Sistem Yöneticisi)
+            services.AddScoped<IDatabaseSchemaService, DatabaseSchemaService>();
 
             // Yayın uçlarına izinsiz istek atan IP'ler (dbo.BlockedIps); her istekte BlockedIpMiddleware bakar
             services.AddScoped<IBlockedIpRepository, BlockedIpRepository>();

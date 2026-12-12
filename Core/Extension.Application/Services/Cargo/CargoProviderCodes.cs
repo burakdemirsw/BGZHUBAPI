@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 
 namespace Extension.Application.Services.Cargo
 {
@@ -59,24 +57,6 @@ namespace Extension.Application.Services.Cargo
         }
 
         /// <summary>Kodu karşılaştırmaya hazırlar: aksanları ve harf/rakam dışındaki karakterleri atar.</summary>
-        private static string Normalize(string? providerCode)
-        {
-            if (string.IsNullOrWhiteSpace(providerCode))
-                return string.Empty;
-
-            var decomposed = providerCode.Trim().TrimStart('@').Normalize(NormalizationForm.FormD);
-            var builder = new StringBuilder(decomposed.Length);
-
-            foreach (var character in decomposed)
-            {
-                if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
-                    continue;
-
-                if (char.IsLetterOrDigit(character))
-                    builder.Append(char.ToLowerInvariant(character));
-            }
-
-            return builder.ToString();
-        }
+        private static string Normalize(string? providerCode) => ExtensionCodeNormalizer.Normalize(providerCode);
     }
 }

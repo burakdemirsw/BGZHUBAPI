@@ -24,7 +24,6 @@
   </ItemGroup>
 	<ItemGroup>
 		<Content Include="Common\**\*.json" CopyToOutputDirectory="PreserveNewest" />
-		<Content Include="Common\**\*.onnx" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Core\Domain\Domain.csproj" />

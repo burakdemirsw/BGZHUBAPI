@@ -15,7 +15,8 @@ namespace Extension.Application.Services
     public interface IOrderTrackingLinkService
     {
         /// <summary>
-        /// Siparişe bağlantı açar. Sipariş sağlayıcıda doğrulanır (yoksa <c>AppErrors.OrderTracking*</c>);
+        /// Siparişe bağlantı açar. Site uygulamada kapatılmışsa <c>AppErrors.OrderTrackingSiteNotInUse</c>;
+        /// sipariş sağlayıcıda doğrulanır (yoksa <c>AppErrors.OrderTracking*</c>);
         /// süre şirket ayarından (<c>order_tracking_link_lifetime_days</c>) okunur.
         /// <c>IsSendSms</c> true ise bağlantı siparişin telefonuna gönderilir; SMS hatası bağlantıyı geri almaz.
         /// </summary>
@@ -50,7 +51,7 @@ namespace Extension.Application.Services
             string? smsProviderCode,
             CancellationToken cancellationToken = default);
 
-        /// <summary>Şirkette etkin olan ve sipariş okuması desteklenen sağlayıcılar.</summary>
+        /// <summary>Şirkette etkin, sipariş okuması desteklenen ve uygulamada kullanılan sağlayıcılar.</summary>
         Task<List<OrderTrackingLinkProviderResponse>> GetProvidersAsync(
             Guid companyId,
             CancellationToken cancellationToken = default);

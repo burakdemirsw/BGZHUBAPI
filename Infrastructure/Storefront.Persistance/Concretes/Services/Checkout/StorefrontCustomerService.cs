@@ -24,10 +24,12 @@ public class StorefrontCustomerService(
     IStorefrontRepository<StorefrontCustomerSource> sourceRepository,
     IStorefrontRepository<StorefrontCustomerAddressSource> addressSourceRepository,
     StorefrontOrderGatewayResolver gatewayResolver,
+    IStorefrontGeographyService geographyService,
     ILogger<StorefrontCustomerService> logger) : IStorefrontCustomerService
 {
     private const int MaxNameLength = 100;
     private const int MaxCityLength = 100;
+    private const int MaxQuarterLength = 150;
     private const int MaxAddressLength = 500;
     private const int MaxZipLength = 10;
     private const string CountryName = "Türkiye";
@@ -117,11 +119,18 @@ public class StorefrontCustomerService(
         var city = StorefrontContactRules.Required(input.City, "İl", MaxCityLength);
         var district = StorefrontContactRules.Required(input.District, "İlçe", MaxCityLength);
         var line = StorefrontContactRules.Required(input.Address, "Adres", MaxAddressLength);
-        var zip = StorefrontContactRules.Optional(input.ZipCode, "Posta kodu", MaxZipLength);
+        var quarter = StorefrontContactRules.Optional(input.Quarter, "Mahalle", MaxQuarterLength);
+
+        // İl, ilçe ve mahalle listedeki yazımıyla saklanır; "kadikoy" ve "KADIKÖY" aynı adres olur.
+        var location = await geographyService.ResolveAsync(city, district, quarter, cancellationToken);
+        (city, district, quarter) = (location.City, location.District, location.Quarter);
+        var zip = StorefrontContactRules.Optional(input.ZipCode, "Posta kodu", MaxZipLength) ?? location.PostalCode;
 
         var hash = StorefrontContactRules.Hash(string.Join('|',
             firstName.ToLowerInvariant(), lastName.ToLowerInvariant(), phone,
-            city.ToLowerInvariant(), district.ToLowerInvariant(), line.ToLowerInvariant(), zip ?? string.Empty));
+            city.ToLowerInvariant(), district.ToLowerInvariant(), line.ToLowerInvariant(), zip ?? string.Empty)
+            // Mahallesiz adresin özeti değişmez: önceden kaydedilen adres yeniden girilince ikinci kez açılmaz.
+            + (quarter is null ? string.Empty : $"|{quarter.ToLowerInvariant()}"));
         var now = DateTime.UtcNow;
 
         // Aynı adres yeniden girildiyse yeni kayıt açılmaz (dış sistemde de ikinci kez eklenmez).
@@ -147,6 +156,7 @@ public class StorefrontCustomerService(
                 CountryCode = "TR",
                 CityName = city,
                 DistrictName = district,
+                QuarterName = quarter,
                 Address = line,
                 ZipCode = zip,
                 AddressHash = hash,
@@ -277,7 +287,7 @@ public class StorefrontCustomerService(
             CountryName,
             address.CityName,
             address.DistrictName,
-            address.Address,
+            StorefrontAddressText.FullLine(address),
             address.ZipCode);
 
     /// <summary>

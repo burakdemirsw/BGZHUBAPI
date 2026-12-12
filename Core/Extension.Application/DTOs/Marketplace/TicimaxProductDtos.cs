@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Extension.Application.DTOs.Marketplace;
 
@@ -90,7 +91,8 @@ public sealed record TicimaxVariantStockResponse(
     List<TicimaxVariantAttributeResponse> Attributes);
 
 /// <summary>
-/// Ticimax ürün kartı özeti.
+/// Ticimax ürün kartı özeti. <c>Description</c> sitedeki ürün açıklamasıdır (HTML); uzun olduğundan JSON'a yazılmaz
+/// (panel uçları ve AI Sohbet araçları şişmez), yalnız kod içinden okunur.
 /// </summary>
 public sealed record TicimaxProductResponse(
     int Id,
@@ -102,7 +104,8 @@ public sealed record TicimaxProductResponse(
     string? Url,
     DateTime CreatedDate,
     List<string> Images,
-    List<TicimaxVariantResponse> Variants);
+    List<TicimaxVariantResponse> Variants,
+    [property: JsonIgnore] string? Description = null);
 
 /// <summary>
 /// Ticimax varyasyon (stok kalemi) bilgisi.

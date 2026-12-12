@@ -21,6 +21,12 @@ public class StorefrontChatSession : BaseEntity
     public DateTime LastActivityDate { get; set; }
     public DateTime ExpireDate { get; set; }
 
+    /// <summary>
+    /// Ziyaretçinin sohbet başında girdiği cep telefonu (5XXXXXXXXX; doğrulanmaz). Widget'ta
+    /// <see cref="StorefrontWidget.IsPhoneRequiredBeforeChat"/> açıksa bu dolmadan mesaj ve kart işlemi kabul edilmez.
+    /// </summary>
+    public string? VisitorPhone { get; set; }
+
     /// <summary>Bu oturumda SMS koduyla doğrulanan cep telefonu (5XXXXXXXXX).</summary>
     public string? VerifiedPhone { get; set; }
     /// <summary>Bekleyen doğrulama kodunun SHA-256 özeti; kodun kendisi saklanmaz.</summary>

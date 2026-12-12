@@ -19,7 +19,7 @@ namespace Extension.Persistance.Concretes.Services.Website;
 /// <summary>
 /// Ticimax için temel select (okuma) operasyonları.
 /// </summary>
-public class TicimaxService(
+public partial class TicimaxService(
     IMarketplaceCredentialProvider credentialProvider,
     IExtensionRequestLogRepository extensionRequestLogRepository,
     ILogger<TicimaxService> logger) : ITicimaxService
@@ -500,7 +500,8 @@ public class TicimaxService(
             urun.UrunSayfaAdresi,
             urun.EklemeTarihi,
             urun.Resimler ?? [],
-            (urun.Varyasyonlar ?? []).Select(MapToVariantResponse).ToList());
+            (urun.Varyasyonlar ?? []).Select(MapToVariantResponse).ToList(),
+            urun.Aciklama);
 
     private static TicimaxVariantResponse MapToVariantResponse(Varyasyon varyasyon) =>
         new(

@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging;
 using Extension.Persistance.Concretes.Services.Website.GraphQl;
 
 namespace Extension.Persistance.Concretes.Services.Website;
-public class IkasService(
+public partial class IkasService(
     IHttpClientFactory httpClientFactory,
     IMarketplaceCredentialProvider credentialProvider,
     IExtensionRequestLogContextAccessor contextAccessor,

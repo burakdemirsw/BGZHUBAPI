@@ -18,8 +18,12 @@ public class StorefrontWidget : BaseEntity
     public string Position { get; set; } = "right";
     public string Title { get; set; } = string.Empty;
     public string? WelcomeMessage { get; set; }
+    /// <summary>Sohbet düğmesinin yanında çıkan balonun yazısı; boşsa balon çıkmaz.</summary>
+    public string? LauncherText { get; set; }
     public string? AccentColor { get; set; }
     public bool IsPhoneVerificationEnabled { get; set; }
+    /// <summary>Ziyaretçi sohbete yazmadan önce cep telefonunu girer (varsayılan açık); telefon oturuma yazılır.</summary>
+    public bool IsPhoneRequiredBeforeChat { get; set; } = true;
     public string? BankTransferInfo { get; set; }
     /// <summary>Siparişin gönderileceği Ticimax kargo firması (KargoFirmaId).</summary>
     public int? ShippingCompanyExternalId { get; set; }

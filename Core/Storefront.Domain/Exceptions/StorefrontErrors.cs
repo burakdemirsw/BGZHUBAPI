@@ -27,6 +27,8 @@ public static class StorefrontErrors
     public static AppException MessageRequired => new("STOREFRONT_103", "Mesaj boş olamaz.", (int)HttpStatusCode.BadRequest);
     public static AppException MessageTooLong(int maxLength) => new("STOREFRONT_104", $"Mesaj en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException SessionMessageLimitReached => new("STOREFRONT_105", "Bu sohbette mesaj sınırına ulaşıldı; yeni bir sohbet başlatın.", (int)HttpStatusCode.TooManyRequests);
+    /// <summary>Widget'ta "sohbetten önce telefon" açık, oturumda telefon yok; widget bu kodla telefon formunu gösterir.</summary>
+    public static AppException PhoneRequiredBeforeChat => new("STOREFRONT_129", "Sohbete başlamak için cep telefonunuzu girin.", (int)HttpStatusCode.BadRequest);
 
     // ── Ürün dizini (panel); STOREFRONT_009-011 ve 013 eski mağaza bilgileri ekranınındı (artık ortak Bilgi Bankası) ──
     public static AppException CatalogProviderNotSupported(string code) => new("STOREFRONT_012", $"Bu e-ticaret eklentisinden ürün okunamıyor: {code}", (int)HttpStatusCode.BadRequest);
@@ -42,6 +44,9 @@ public static class StorefrontErrors
     public static AppException ConversationNotFound => new("STOREFRONT_019", "Sohbet bulunamadı.", (int)HttpStatusCode.NotFound);
     public static AppException ConversationExpired => new("STOREFRONT_020", "Bu sohbetin süresi doldu; ziyaretçi yeni mesajı göremez.", (int)HttpStatusCode.BadRequest);
     public static AppException OperatorMessageTooLong(int maxLength) => new("STOREFRONT_021", $"Mesaj en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+
+    // ── Müşteriler (panel) ──
+    public static AppException CustomerNotFound => new("STOREFRONT_022", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
 
     // ── Sepet (sohbet içi) ──
     public static AppException ActionInvalid(string action) => new("STOREFRONT_106", $"Bilinmeyen işlem: {action}", (int)HttpStatusCode.BadRequest);
@@ -68,5 +73,9 @@ public static class StorefrontErrors
     public static AppException VerificationSendFailed => new("STOREFRONT_125", "Doğrulama kodu gönderilemedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
     public static AppException CheckoutAddressRequired => new("STOREFRONT_126", "Önce teslimat adresinizi girin.", (int)HttpStatusCode.BadRequest);
     public static AppException CheckoutPaymentRequired => new("STOREFRONT_127", "Önce ödeme yöntemini seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException StockCheckFailed => new("STOREFRONT_133", "Stok şu anda kontrol edilemiyor, bu yüzden sipariş verilmedi. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
     public static AppException OrderGatewayNotSupported(string code) => new("STOREFRONT_128", $"Bu e-ticaret eklentisine sipariş gönderilemiyor: {code}", (int)HttpStatusCode.BadRequest);
+    public static AppException CityUnknown => new("STOREFRONT_130", "İli listeden seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException DistrictUnknown(string city) => new("STOREFRONT_131", $"İlçeyi listeden seçin ({city}).", (int)HttpStatusCode.BadRequest);
+    public static AppException QuarterUnknown(string district) => new("STOREFRONT_132", $"Mahalleyi listeden seçin ({district}).", (int)HttpStatusCode.BadRequest);
 }

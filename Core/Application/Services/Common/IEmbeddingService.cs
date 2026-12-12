@@ -47,6 +47,11 @@ namespace Application.Services
         Task<float[]> GenerateEmbeddingFromBytesAsync(byte[] imageBytes, CancellationToken ct = default);
 
         /// <summary>
+        /// Model dosyası sunucuda var mı; yoksa embedding üretilemez.
+        /// </summary>
+        bool IsAvailable { get; }
+
+        /// <summary>
         /// Embedding boyutunu döner (CLIP: 512).
         /// </summary>
         int EmbeddingDimension { get; }

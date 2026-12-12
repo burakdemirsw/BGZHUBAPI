@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using OrderSms.Application.DTOs;
@@ -7,13 +6,17 @@ using OrderSms.Application.DTOs;
 namespace OrderSms.Application.Services;
 
 /// <summary>
-/// Gönderim akışı: e-ticaret sitesinden durumu değişen siparişleri okur, şirketin o durum için açık metnini
-/// doldurur ve SMS terminaliyle gönderir. Aynı sipariş + durum için SMS bir kez açılır.
+/// Gönderim akışının bildirim (webhook) dışındaki işlemleri: takip turu, elle tarama, yeniden gönderme ve deneme SMS'i.
+/// Aynı sipariş + durum için SMS bir kez açılır.
 /// </summary>
 public interface IOrderSmsDispatchService
 {
-    /// <summary>Arka plan işi: uygulaması açık bütün şirketleri tarar, başarısız kayıtları yeniden dener.</summary>
-    Task<IReadOnlyList<OrderSmsRunResult>> RunDueAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Takip turu (bildirim tüketicisi belirli aralıkla çağırır): uygulaması açık şirketlerde kuyruğun kaçırdığı ve
+    /// başarısız bildirimleri işler, başarısız SMS'leri yeniden dener, takip numarası bekleyenlere bakar. Sipariş
+    /// taraması yapmaz.
+    /// </summary>
+    Task RunFollowUpsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Panelden elle tarama (uygulama kapalı olsa da çalışır; site ve SMS terminali seçili olmalıdır). Sipariş numarası

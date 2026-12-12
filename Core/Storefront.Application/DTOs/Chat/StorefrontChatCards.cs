@@ -7,8 +7,8 @@ namespace Storefront.Application.DTOs.Chat;
 
 /// <summary>
 /// Asistan mesajında gösterilen düğmeli kart. JSON'da "type" alanı kartın türünü verir (product, cart_added, cart,
-/// customer_form, phone_verification, address_form, payment_options, order_summary, order_result); widget kartı bu
-/// değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
+/// customer_form, phone_verification, address_form, payment_options, order_summary, order_result; ziyaretçi mesajında
+/// viewed_product); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
 /// Fiyatlar KDV dahildir ve dış sistemden canlı okunmuştur; AI fiyat üretmez.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -21,23 +21,38 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontPaymentOptionsCard), StorefrontCodes.CardTypes.PaymentOptions)]
 [JsonDerivedType(typeof(StorefrontOrderSummaryCard), StorefrontCodes.CardTypes.OrderSummary)]
 [JsonDerivedType(typeof(StorefrontOrderResultCard), StorefrontCodes.CardTypes.OrderResult)]
+[JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
 public abstract record StorefrontChatCard;
 
 /// <summary>
-/// Ürün kartı: "Sepete ekle" (action: add_to_cart, productId + variantId) ve "Ürünü İncele" (productUrl).
-/// Birden çok varyant varsa widget seçim kutusu gösterir; stokta olmayan varyant seçilemez.
+/// Ürün kartı: "Sepete ekle" (action: add_to_cart, productId + variantId) ve "Ürünü İncele" (sohbet penceresinin içinde
+/// ürün detayı: ImageUrls galerisi, varyantlar, kategori / marka; oradan "Sitede aç" productUrl'e gider).
+/// Birden çok varyant varsa widget seçim kutusu gösterir; stokta olmayan varyant seçilemez. Bu alanlar eklenmeden önce
+/// kaydedilen kartlarda category ve imageUrls yoktur.
 /// </summary>
 public sealed record StorefrontProductCard(
     string ProductId,
     string Name,
     string? Brand,
+    string? Category,
     string? ImageUrl,
+    IReadOnlyList<string> ImageUrls,
     string? ProductUrl,
     decimal Price,
     decimal? ListPrice,
     string CurrencyCode,
     bool IsInStock,
     IReadOnlyList<StorefrontProductCardVariant> Variants) : StorefrontChatCard;
+
+/// <summary>
+/// Ziyaretçi mesajının kartı: mesajı yazarken detayına baktığı ürün. Asistana (ve temsilciye) "bunun kumaşı" gibi
+/// soruların hangi ürün için olduğunu söyler; ürün dizinden bulunur, adı istekten alınmaz.
+/// </summary>
+public sealed record StorefrontViewedProductCard(
+    string ProductId,
+    string Name,
+    string? ImageUrl,
+    string? ProductUrl) : StorefrontChatCard;
 
 /// <summary>Ürün kartındaki seçilebilir varyant (örn. "Siyah / M").</summary>
 public sealed record StorefrontProductCardVariant(
@@ -61,13 +76,14 @@ public sealed record StorefrontCartAddedCard(
 
 /// <summary>
 /// Sepet kartı: satırda adet artır / azalt (update_cart_quantity), çıkar (remove_from_cart) ve sepet boş değilse
-/// "Siparişi tamamla" (start_checkout).
+/// "Siparişi tamamla" (start_checkout). Changes yalnız "Siparişi tamamla"daki stok kontrolü sepeti değiştirdiyse doludur.
 /// </summary>
 public sealed record StorefrontCartCard(
     IReadOnlyList<StorefrontCartCardLine> Lines,
     int ItemCount,
     decimal Total,
-    string CurrencyCode) : StorefrontChatCard;
+    string CurrencyCode,
+    IReadOnlyList<string>? Changes = null) : StorefrontChatCard;
 
 /// <summary>Sepet kartının satırı.</summary>
 public sealed record StorefrontCartCardLine(
@@ -114,7 +130,8 @@ public sealed record StorefrontAddressFormCard(
     string? City,
     string? District,
     string? Address,
-    string? ZipCode) : StorefrontChatCard;
+    string? ZipCode,
+    string? Quarter = null) : StorefrontChatCard;
 
 /// <summary>Ödeme yöntemi seçimi (action: select_payment, paymentMethodCode).</summary>
 public sealed record StorefrontPaymentOptionsCard(
@@ -127,7 +144,9 @@ public sealed record StorefrontPaymentOption(string Code, string Name, string? D
 /// <summary>
 /// Sipariş özeti: "Siparişi onayla" (action: confirm_order, confirmationKey + isteğe bağlı note) ve düzenleme
 /// düğmeleri (edit_customer, edit_address, edit_payment). ConfirmationKey özetin içeriğinden üretilir; özet onaydan
-/// önce değişirse (fiyat, stok, adres) sipariş verilmez, güncel özet döner.
+/// önce değişirse (fiyat, stok, adres) sipariş verilmez, güncel özet döner. StockCheckedDate stoğun siteden okunduğu an
+/// (UTC); Changes o kontrolde sepette değişenler (tükenen ürün, düşen adet, yeni fiyat), değişiklik yoksa boştur. Bu
+/// alanlar eklenmeden önce kaydedilen kartlarda ikisi de yoktur.
 /// </summary>
 public sealed record StorefrontOrderSummaryCard(
     IReadOnlyList<StorefrontCartCardLine> Lines,
@@ -142,6 +161,8 @@ public sealed record StorefrontOrderSummaryCard(
     string PaymentMethodCode,
     string PaymentMethodName,
     string? Notice,
+    DateTime? StockCheckedDate,
+    IReadOnlyList<string>? Changes,
     string ConfirmationKey) : StorefrontChatCard;
 
 /// <summary>

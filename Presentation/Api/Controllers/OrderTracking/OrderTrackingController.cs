@@ -22,6 +22,9 @@ namespace Api.Controllers.OrderTracking;
 ///
 /// Şirket, sağlayıcı, sipariş ve belge numarası rotada taşınmaz; hepsi istek modelinde gelir.
 /// Bu yüzden okuma uçları da <c>POST</c>'tur ve rotalar sabit segmentlerden oluşur.
+///
+/// Müşteri panelinin siparişle çalışan uçları önce sitenin uygulamada kullanıldığını denetler
+/// (<see cref="IOrderTrackingSiteSelectionService"/>); <c>link/*</c> uçları denetlemez, gönderilmiş bağlantı çalışır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
@@ -34,6 +37,7 @@ public class OrderTrackingController : ControllerBase
     private readonly IWmsReturnClaimService _returnClaimService;
     private readonly IWmsReturnClaimCargoService _returnClaimCargoService;
     private readonly IOrderTrackingLinkService _orderTrackingLinkService;
+    private readonly IOrderTrackingSiteSelectionService _siteSelectionService;
 
     public OrderTrackingController(
         IOrderTrackingService orderTrackingService,
@@ -41,7 +45,8 @@ public class OrderTrackingController : ControllerBase
         IWmsOrderTrackingSettingResolver settingResolver,
         IWmsReturnClaimService returnClaimService,
         IWmsReturnClaimCargoService returnClaimCargoService,
-        IOrderTrackingLinkService orderTrackingLinkService)
+        IOrderTrackingLinkService orderTrackingLinkService,
+        IOrderTrackingSiteSelectionService siteSelectionService)
     {
         _orderTrackingService = orderTrackingService;
         _returnCatalogService = returnCatalogService;
@@ -49,6 +54,7 @@ public class OrderTrackingController : ControllerBase
         _returnClaimService = returnClaimService;
         _returnClaimCargoService = returnClaimCargoService;
         _orderTrackingLinkService = orderTrackingLinkService;
+        _siteSelectionService = siteSelectionService;
     }
 
     /// <summary>Bağlantıyı açan personel; token'da kullanıcı yoksa boş kalır.</summary>
@@ -81,6 +87,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         var data = await _orderTrackingService.GetOrderAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
 
@@ -96,6 +104,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         var data = await _orderTrackingService.GetOrderDetailAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
 
@@ -114,6 +124,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         var references = await _returnClaimCargoService.GetOpenCargoReferencesByOrderAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
         var data = await TrackReturnCargosAsync(request.CompanyId, references, cancellationToken);
@@ -130,6 +142,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         // SMS sağlayıcısı şirketin takip ekranı ayarından gelir; boşsa aktif SMS extension'ı kullanılır.
         var setting = await _settingResolver.ResolveAsync(request.CompanyId, cancellationToken);
         var data = await _orderTrackingService.SendVerificationCodeAsync(
@@ -147,6 +161,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] VerifyOrderTrackingRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         var data = await _orderTrackingService.VerifyAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, request.Key, cancellationToken);
 
@@ -215,6 +231,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] CreateWmsReturnClaimRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         var data = await _returnClaimService.CreateAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, request,
             HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
@@ -231,6 +249,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         var data = await _returnClaimService.GetByOrderAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
 
@@ -246,6 +266,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         var data = await _returnClaimService.GetDetailByOrderAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
 
@@ -261,6 +283,8 @@ public class OrderTrackingController : ControllerBase
         [FromBody] OrderTrackingOrderRequest request,
         CancellationToken cancellationToken)
     {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
         var data = await _returnClaimCargoService.GetByOrderAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
 

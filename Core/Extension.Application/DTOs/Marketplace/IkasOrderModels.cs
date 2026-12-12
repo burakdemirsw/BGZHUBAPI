@@ -13,6 +13,8 @@ public enum IkasOrderPackageFulfillStatus
     CANCELLED
 }
 
+// Eksik durum kodu yanıtın tamamının okunamamasına (boş sipariş listesine) yol açar; ikas yeni kod eklerse buraya da
+// eklenir. Sayısal değerler kaymasın diye yeni kodlar sona yazılır.
 public enum OrderPackageFulfillStatusEnum
 {
     CANCELLED,
@@ -27,7 +29,12 @@ public enum OrderPackageFulfillStatusEnum
     REFUND_REJECTED,
     REFUND_REQUESTED,
     REFUND_REQUEST_ACCEPTED,
-    UNABLE_TO_DELIVER
+    UNABLE_TO_DELIVER,
+    PLANNED,
+    RETURN_DELIVERED,
+    RETURN_IN_TRANSIT,
+    RETURN_PARCEL_WAITING,
+    RETURN_REJECTED
 }
 
 public enum OrderStatusEnum
@@ -78,7 +85,12 @@ public enum OrderLineItemStatusEnum
     REFUND_REQUESTED,
     REFUND_REQUEST_ACCEPTED,
     UNABLE_TO_DELIVER,
-    UNFULFILLED
+    UNFULFILLED,
+    PLANNED,
+    RETURN_DELIVERED,
+    RETURN_IN_TRANSIT,
+    RETURN_PARCEL_WAITING,
+    RETURN_REJECTED
 }
 
 public sealed record IkasOrderPackageStatusOption(

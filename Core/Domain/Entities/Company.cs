@@ -32,6 +32,5 @@ namespace Domain.Entities
         public virtual ICollection<CompanySetting> CompanySettings { get; set; } = [];
         // Extension iliskileri Extension.Domain katmaninda yasar; Domain oraya bagimli olamayacagi icin navigation tutulmaz.
         public virtual ICollection<Shortcut> Shortcuts { get; set; } = [];
-        public virtual ICollection<QdrantCollection> QdrantCollections { get; set; } = [];
     }
 }

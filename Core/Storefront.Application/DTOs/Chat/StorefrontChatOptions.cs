@@ -28,4 +28,6 @@ public class StorefrontChatOptions
     public int SearchResultLimit { get; set; } = 8;
     /// <summary>Bilgi Bankası kayıtlarının (talimat + mağaza bilgisi) AI talimatına giren en fazla karakteri.</summary>
     public int MaxKnowledgeLength { get; set; } = 12000;
+    /// <summary>Ürün ayrıntısında AI'a verilen ürün açıklamasının en fazla karakteri.</summary>
+    public int MaxProductDescriptionLength { get; set; } = 3000;
 }

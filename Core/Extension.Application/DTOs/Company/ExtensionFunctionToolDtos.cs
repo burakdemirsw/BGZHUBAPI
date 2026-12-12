@@ -18,7 +18,10 @@ public record ExtensionFunctionToolResponse(
     int TimeoutSeconds,
     int SortOrder,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    string ToolType = "READ",
+    bool IsAllowedByDefault = true,
+    string? DisplayName = null);
 
 public record CreateExtensionFunctionToolRequest(
     Guid ExtensionId,

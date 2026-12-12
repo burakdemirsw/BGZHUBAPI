@@ -37,6 +37,12 @@ public record UpdateExtensionDefinitionRequest(
     string? Mention = null,
     IReadOnlyList<string>? TypeCodes = null);
 
+/// <summary>
+/// Şirketin eklenti kaydı. Bağlantı testi alanları: <c>IsConnectionTestRequired</c> eklentinin testi var mı (ERP, web
+/// sitesi, pazaryeri); <c>IsConnectionTestPassed</c> son testin sonucu (null: test edilmedi ya da bağlantı bilgisi testten
+/// sonra değişti); <c>IsLegacyConnection</c> test gelmeden önce kullanımda olan kayıt (test edilene kadar hazır sayılır);
+/// <c>IsReady</c> eklentiden veri çekilebilir mi.
+/// </summary>
 public record CompanyExtensionResponse(
     Guid Id,
     Guid CompanyId,
@@ -47,7 +53,29 @@ public record CompanyExtensionResponse(
     int Priority,
     DateTime CreatedDate,
     DateTime UpdatedDate,
-    bool IsChatEnabled = true);
+    bool IsChatEnabled = true,
+    bool IsConnectionTestRequired = false,
+    bool? IsConnectionTestPassed = null,
+    DateTime? ConnectionTestDate = null,
+    string? ConnectionTestMessage = null,
+    bool IsLegacyConnection = false,
+    bool IsReady = true);
+
+/// <summary>Şirketin kayıtlı bağlantı bilgileriyle sağlayıcıya küçük bir okuma isteği atar; sonuç kayda yazılır.</summary>
+public record TestCompanyExtensionConnectionRequest(
+    Guid CompanyId,
+    Guid ExtensionId);
+
+/// <summary>
+/// Bağlantı testinin sonucu. <c>Message</c> müşterinin okuyacağı metindir (başarıda kısa özet, hatada nedeni);
+/// <c>IsReady</c> test sonrası eklentiden veri çekilebilir mi.
+/// </summary>
+public record CompanyExtensionConnectionTestResponse(
+    Guid ExtensionId,
+    bool IsPassed,
+    string Message,
+    DateTime TestDate,
+    bool IsReady);
 
 /// <param name="IsChatEnabled">AI Sohbet'te kullanılsın mı; boşsa evet.</param>
 public record CreateCompanyExtensionRequest(

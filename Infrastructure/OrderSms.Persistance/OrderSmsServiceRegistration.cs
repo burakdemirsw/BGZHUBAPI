@@ -1,5 +1,5 @@
 using System;
-using Application.Services.BackgroundJobs;
+using Extension.Application.Services.Webhook;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,17 +44,21 @@ public static class OrderSmsServiceRegistration
         services.AddScoped<IOrderSmsMessageService, OrderSmsMessageService>();
         services.AddScoped<IOrderSmsReportService, OrderSmsReportService>();
 
-        // Şirket başına tur kendi kapsamında çalışır (OrderSmsDispatchService yeni scope açıp bunu çözer).
-        services.AddScoped<OrderSmsJobSettings>();
+        // Şirket başına takip turu kendi kapsamında çalışır (OrderSmsDispatchService yeni scope açıp bunu çözer).
         services.AddScoped<OrderSmsCompanyDispatcher>();
         services.AddScoped<IOrderSmsDispatchService, OrderSmsDispatchService>();
 
-        // Ticimax bildirimi (webhook): istek kaydedip kuyruğa alır, tüketici SMS'i ayrı scope'ta gönderir.
+        // Telefon bildirimleri: tipler API açılırken yazılır; takip turu ve elle tarama site / SMS sorunlarını bildirir.
+        services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, OrderSmsPushNotificationTypeProvider>();
+        services.AddScoped<IOrderSmsPushNotifier, OrderSmsPushNotifier>();
+
+        // SMS sitenin bildirimiyle (webhook) gider; zamanlanmış iş yoktur. İstek bildirimi kaydedip kuyruğa alır,
+        // tüketici SMS'i ayrı scope'ta gönderir ve takip turunu (yeniden denemeler) çalıştırır.
         services.AddScoped<IOrderSmsWebhookService, OrderSmsWebhookService>();
+        // Ticimax sipariş bildirimi eklenti katmanından (api/integrations/ticimax/webhook/order/…) buraya gelir.
+        services.AddScoped<IExtensionWebhookHandler, TicimaxOrderSmsWebhookHandler>();
         services.AddSingleton<OrderSmsWebhookQueue>();
         services.AddSingleton<IOrderSmsWebhookQueue>(provider => provider.GetRequiredService<OrderSmsWebhookQueue>());
         services.AddHostedService<OrderSmsWebhookWorker>();
-
-        services.AddScoped<IScheduledJob, OrderSmsDispatchJob>();
     }
 }

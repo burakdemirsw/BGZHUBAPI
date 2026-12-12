@@ -18,9 +18,6 @@ namespace Persistance.Context
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<NotificationType> NotificationTypes { get; set; }
         public DbSet<NotificationUser> NotificationUsers { get; set; }
-        public DbSet<RequestCategory> RequestCategories { get; set; }
-        public DbSet<RequestPriority> RequestPriorities { get; set; }
-        public DbSet<RequestStatus> RequestStatuses { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<RoleUser> RoleUsers { get; set; }
         public DbSet<App> Applications { get; set; }
@@ -28,8 +25,6 @@ namespace Persistance.Context
         public DbSet<User> Users { get; set; }
         public DbSet<UserCompany> UserCompanies { get; set; }
         public DbSet<UserInvoice> UserInvoices { get; set; }
-        public DbSet<UserRequest> UserRequests { get; set; }
-        public DbSet<UserRequestMessage> UserRequestMessages { get; set; }
          public DbSet<Menu> Menus { get; set; }
         public DbSet<RoleMenu> RoleMenus { get; set; }
         public DbSet<MailSetting> MailSettings { get; set; }
@@ -38,6 +33,7 @@ namespace Persistance.Context
         public DbSet<DeployAllowedIp> DeployAllowedIps { get; set; }
         public DbSet<DeployNotifyEmail> DeployNotifyEmails { get; set; }
         public DbSet<ReleaseNote> ReleaseNotes { get; set; }
+        public DbSet<SiteReference> SiteReferences { get; set; }
         public DbSet<ExchangeRate> ExchangeRates { get; set; }
         public DbSet<PushServerKey> PushServerKeys { get; set; }
         public DbSet<PushSubscription> PushSubscriptions { get; set; }
@@ -66,7 +62,6 @@ namespace Persistance.Context
         public DbSet<AppLog> AppLogs { get; set; }
         public DbSet<Prompt> Prompts { get; set; }
         public DbSet<PromptAiAssistant> PromptAiAssistants { get; set; }
-        public DbSet<TaxOffice> TaxOffices { get; set; }
         public DbSet<Tag> Tags { get; set; }
         public DbSet<ConversationTag> ConversationTags { get; set; }
         public DbSet<ConversationNote> ConversationNotes { get; set; }
@@ -112,7 +107,10 @@ namespace Persistance.Context
         public DbSet<BackgroundJobExtensionSetting> BackgroundJobExtensionSettings { get; set; }
         public DbSet<ExtensionFunctionTool> ExtensionFunctionTools { get; set; }
         public DbSet<ExtensionChatFeature> ExtensionChatFeatures { get; set; }
+        public DbSet<CompanyExtensionToolPermission> CompanyExtensionToolPermissions { get; set; }
         public DbSet<CompanyExtension> CompanyExtensions { get; set; }
+        public DbSet<CompanyExtensionWebhook> CompanyExtensionWebhooks { get; set; }
+        public DbSet<ExtensionWebhookEvent> ExtensionWebhookEvents { get; set; }
         public DbSet<CompanyExtensionSetting> CompanyExtensionSettings { get; set; }
         public DbSet<ConversationMessageExtension> ConversationMessageExtensions { get; set; }
         public DbSet<ConversationToolCall> ConversationToolCalls { get; set; }
@@ -163,12 +161,6 @@ namespace Persistance.Context
         public DbSet<CloudinarySetting> CloudinarySettings { get; set; }
         public DbSet<AwsS3Setting> AwsS3Settings { get; set; }
 
-        // Qdrant Settings
-        public DbSet<QdrantSetting> QdrantSettings { get; set; }
-
-        // Qdrant Collections (companyId bazlı collection takibi)
-        public DbSet<QdrantCollection> QdrantCollections { get; set; }
-
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<AppLog>().ToTable("AppLogs");
@@ -197,9 +189,6 @@ namespace Persistance.Context
             });
 
             modelBuilder.Entity<NotificationType>().ToTable("NotificationTypes", "dbo");
-            modelBuilder.Entity<RequestCategory>().ToTable("RequestCategories");
-            modelBuilder.Entity<RequestPriority>().ToTable("RequestPriorities");
-            modelBuilder.Entity<RequestStatus>().ToTable("RequestStatuses");
             modelBuilder.Entity<Role>().ToTable("Roles");
             modelBuilder.Entity<RoleUser>().ToTable("RoleUsers");
             modelBuilder.Entity<User>(entity =>
@@ -212,8 +201,6 @@ namespace Persistance.Context
             });
             modelBuilder.Entity<UserCompany>().ToTable("UserCompanies");
             modelBuilder.Entity<UserInvoice>().ToTable("UserInvoices");
-            modelBuilder.Entity<UserRequest>().ToTable("UserRequests");
-            modelBuilder.Entity<UserRequestMessage>().ToTable("UserRequestMessages");
             modelBuilder.Entity<Menu>(entity =>
             {
                 entity.ToTable("Menus");
@@ -254,6 +241,15 @@ namespace Persistance.Context
                 entity.Property(r => r.Version).IsRequired().HasMaxLength(30);
                 entity.Property(r => r.Content).IsRequired();
                 entity.HasIndex(r => new { r.Target, r.Version }).IsUnique();
+            });
+            // Tablo: Migrations/2026-12-12/AddSiteReferences.sql
+            modelBuilder.Entity<SiteReference>(entity =>
+            {
+                entity.ToTable("SiteReferences");
+                entity.Property(r => r.Name).IsRequired().HasMaxLength(100);
+                entity.Property(r => r.SiteUrl).HasMaxLength(500);
+                entity.Property(r => r.LogoUrl).HasMaxLength(500);
+                entity.HasIndex(r => r.Name).IsUnique();
             });
             // Tablo: Migrations/Ai/2026-12-11/AddAiLocalCost.sql (API açılırken yoksa kurulur)
             modelBuilder.Entity<ExchangeRate>(entity =>
@@ -400,17 +396,6 @@ namespace Persistance.Context
             // AddressType configuration
 
             // CustomerDescription configuration
-
-            // TaxOffice configuration
-            modelBuilder.Entity<TaxOffice>(entity =>
-            {
-                entity.ToTable("TaxOffices");
-                entity.HasKey(x => x.Id);
-                entity.Property(x => x.TaxOfficeDescription).IsRequired().HasMaxLength(200);
-                entity.Property(x => x.IsBlocked).IsRequired();
-                entity.Property(x => x.CreatedDate).IsRequired();
-                entity.Property(x => x.UpdatedDate).IsRequired();
-            });
 
             // CustomerAddress configuration
 
@@ -1080,50 +1065,6 @@ namespace Persistance.Context
                 .HasForeignKey(ui => ui.DistrictId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // UserRequest relationships
-            modelBuilder.Entity<UserRequest>()
-                .HasOne(ur => ur.User)
-                .WithMany(u => u.UserRequests)
-                .HasForeignKey(ur => ur.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserRequest>()
-                .HasOne(ur => ur.AssignedUser)
-                .WithMany(u => u.AssignedUserRequests)
-                .HasForeignKey(ur => ur.AssignedUserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserRequest>()
-                .HasOne(ur => ur.Category)
-                .WithMany(rc => rc.UserRequests)
-                .HasForeignKey(ur => ur.CategoryId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserRequest>()
-                .HasOne(ur => ur.Status)
-                .WithMany(rs => rs.UserRequests)
-                .HasForeignKey(ur => ur.StatusId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserRequest>()
-                .HasOne(ur => ur.Priority)
-                .WithMany(rp => rp.UserRequests)
-                .HasForeignKey(ur => ur.PriorityId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // UserRequestMessage relationships
-            modelBuilder.Entity<UserRequestMessage>()
-                .HasOne(m => m.Request)
-                .WithMany(ur => ur.Messages)
-                .HasForeignKey(m => m.RequestId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<UserRequestMessage>()
-                .HasOne(m => m.SenderUser)
-                .WithMany(u => u.UserRequestMessages)
-                .HasForeignKey(m => m.SenderUserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
             // ══════════════════════════════════════════════════════════════════════════════
             // PRODUCT & PRODUCT EMBEDDING CONFIGURATION
             // ══════════════════════════════════════════════════════════════════════════════
@@ -1530,6 +1471,10 @@ namespace Persistance.Context
                 entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.TimeoutSeconds).IsRequired().HasDefaultValue(30);
                 entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
+                // Tip, varsayılan izin ve görünen ad: Migrations/Extension/2026-12-12/AddExtensionToolPermissions.sql
+                entity.Property(e => e.ToolType).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.IsAllowedByDefault).IsRequired();
+                entity.Property(e => e.DisplayName).HasMaxLength(200);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
@@ -1552,6 +1497,33 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.CompanyId)
                     .HasDatabaseName("IX_ExtensionFunctionTools_CompanyId");
+            });
+
+            // Şirketin AI aracı izni; tablo: Migrations/Extension/2026-12-12/AddExtensionToolPermissions.sql
+            modelBuilder.Entity<CompanyExtensionToolPermission>(entity =>
+            {
+                entity.ToTable("CompanyExtensionToolPermissions");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.ExtensionFunctionToolId).IsRequired();
+                entity.Property(e => e.IsAllowed).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Tool)
+                    .WithMany()
+                    .HasForeignKey(e => e.ExtensionFunctionToolId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.CompanyId, e.ExtensionFunctionToolId })
+                    .IsUnique()
+                    .HasDatabaseName("UX_CompanyExtensionToolPermissions_CompanyId_ToolId");
             });
 
             // AI Sohbet "Neler yapabilirim?" listesi; tablo: Migrations/Extension/2026-12-12/AddExtensionChatFeatures.sql
@@ -1589,6 +1561,8 @@ namespace Persistance.Context
                 entity.Property(e => e.IsEnabled).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.IsChatEnabled).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.Priority).IsRequired().HasDefaultValue(0);
+                entity.Property(e => e.ConnectionTestMessage).HasMaxLength(1000);
+                entity.Property(e => e.IsLegacyConnection).IsRequired().HasDefaultValue(false);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
@@ -1608,6 +1582,56 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => new { e.CompanyId, e.IsEnabled, e.Priority })
                     .HasDatabaseName("idx_CompanyExtensions_CompanyId_IsEnabled_Priority");
+            });
+
+            // Bağlantının bildirim (webhook) kimliği: bağlantı başına tek kayıt; bağlantı silinince kimliği de silinir.
+            modelBuilder.Entity<CompanyExtensionWebhook>(entity =>
+            {
+                entity.ToTable("CompanyExtensionWebhooks");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Token).IsRequired().HasMaxLength(64);
+                entity.Property(e => e.UserName).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(64);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.CompanyExtension)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyExtensionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne<Company>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyExtensionId).IsUnique().HasDatabaseName("UQ_CompanyExtensionWebhooks_CompanyExtensionId");
+                entity.HasIndex(e => e.Token).IsUnique().HasDatabaseName("UQ_CompanyExtensionWebhooks_Token");
+                entity.HasIndex(e => e.UserName).IsUnique().HasDatabaseName("UQ_CompanyExtensionWebhooks_UserName");
+            });
+
+            // Gelen bildirimlerin kaydı; bağlantıya FK yok (kayıt bağlantı silinince de kalır, 30 günde silinir).
+            modelBuilder.Entity<ExtensionWebhookEvent>(entity =>
+            {
+                entity.ToTable("ExtensionWebhookEvents");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ProviderCode).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Resource).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.ExternalId).HasMaxLength(100);
+                entity.Property(e => e.Payload).HasMaxLength(4000);
+                entity.Property(e => e.ResultMessage).HasMaxLength(1000);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne<Company>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyExtensionId, e.CreatedDate }).HasDatabaseName("IX_ExtensionWebhookEvents_CompanyExtension_Created");
+                entity.HasIndex(e => e.CreatedDate).HasDatabaseName("IX_ExtensionWebhookEvents_Created");
             });
 
             modelBuilder.Entity<CompanyExtensionSetting>(entity =>
@@ -3003,64 +3027,6 @@ namespace Persistance.Context
                 entity.Property(e => e.IsBlocked).IsRequired();
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
-            });
-
-            modelBuilder.Entity<QdrantSetting>(entity =>
-            {
-                entity.ToTable("QdrantSettings");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.Host).IsRequired().HasMaxLength(500);
-                entity.Property(e => e.Port).IsRequired();
-                entity.Property(e => e.ApiKey).IsRequired().HasMaxLength(500);
-                entity.Property(e => e.UseHttps).IsRequired();
-                entity.Property(e => e.CollectionName).IsRequired().HasMaxLength(200);
-                entity.Property(e => e.EmbeddingDimension).IsRequired();
-                entity.Property(e => e.IsActive).IsRequired();
-                entity.Property(e => e.IsBlocked).IsRequired();
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-            });
-
-            // ══════════════════════════════════════════════════════════════════════════════
-            // QDRANT COLLECTION CONFIGURATION (CompanyId bazlı collection takibi)
-            // ══════════════════════════════════════════════════════════════════════════════
-
-            modelBuilder.Entity<QdrantCollection>(entity =>
-            {
-                entity.ToTable("QdrantCollections");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.CompanyId).IsRequired();
-                entity.Property(e => e.CollectionName).IsRequired().HasMaxLength(300);
-                entity.Property(e => e.CollectionType).IsRequired().HasMaxLength(50);
-                entity.Property(e => e.EmbeddingDimension).IsRequired().HasDefaultValue(512);
-                entity.Property(e => e.PointCount).IsRequired().HasDefaultValue(0L);
-                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
-                entity.Property(e => e.IsBlocked).IsRequired().HasDefaultValue(false);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne(e => e.Company)
-                    .WithMany(c => c.QdrantCollections)
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                // Bir şirketin aynı tipte sadece bir collection'ı olabilir
-                entity.HasIndex(e => new { e.CompanyId, e.CollectionType })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_QdrantCollections_CompanyId_CollectionType");
-
-                // CollectionName Qdrant'ta unique olmalı
-                entity.HasIndex(e => e.CollectionName)
-                    .IsUnique()
-                    .HasDatabaseName("UQ_QdrantCollections_CollectionName");
-
-                entity.HasIndex(e => e.CompanyId)
-                    .HasDatabaseName("idx_QdrantCollections_CompanyId");
-
-                entity.HasIndex(e => e.IsActive)
-                    .HasDatabaseName("idx_QdrantCollections_IsActive");
             });
 
             base.OnModelCreating(modelBuilder);

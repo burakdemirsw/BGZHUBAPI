@@ -1,0 +1,59 @@
+using System;
+
+namespace Storefront.Application.DTOs.Order;
+
+/// <summary>
+/// E-Ticaret AI Asistanı'nın telefon bildirimi tipleri (dbo.PushNotificationTypes.Code). Tipler
+/// StorefrontPushNotificationTypeProvider'da tanımlıdır; şirket Bildirim Ayarları'ndan aç / kapatır.
+/// </summary>
+public static class StorefrontPushTypes
+{
+    /// <summary>Uygulama Tanımları'ndaki uygulama kodu.</summary>
+    public const string AppCode = "STOREFRONT_ASSISTANT";
+
+    /// <summary>Ayarlar ekranı; ürün listesi bildirimi burayı açar ve onu görenler alır.</summary>
+    public const string SettingsMenuUrl = "/storefront/settings";
+
+    /// <summary>
+    /// Sohbetler ekranı; sipariş bildirimleri siparişin verildiği sohbeti açar (<c>?id=</c> sohbet) ve bu menüyü görenler
+    /// alır.
+    /// </summary>
+    public const string ConversationsUrl = "/storefront/conversations";
+
+    /// <summary>Sipariş siteye gönderildi ama sonucu alınamadı; mağaza kontrol etmeli.</summary>
+    public const string OrderUncertain = "SF_ORDER_UNCERTAIN";
+
+    /// <summary>Asistan üzerinden verilen sipariş sitede oluştu.</summary>
+    public const string NewOrder = "SF_NEW_ORDER";
+
+    /// <summary>Site siparişi kabul etmedi ya da üye / adres yazılamadı.</summary>
+    public const string OrderFailed = "SF_ORDER_FAILED";
+
+    /// <summary>Ürün listesi siteden okunamıyor (yalnız sorun ilk başladığında).</summary>
+    public const string CatalogSyncFailed = "SF_CATALOG_SYNC_FAILED";
+}
+
+/// <summary>Bildirimin konusu olan asistan siparişi.</summary>
+/// <param name="CompanyId">Siparişin şirketi.</param>
+/// <param name="OrderId">Sipariş kaydı (aynı siparişin bildirimleri telefonda birbirinin yerine geçer).</param>
+/// <param name="SessionId">Siparişin verildiği sohbet; bildirime dokununca açılır.</param>
+/// <param name="OrderNumber">Sitedeki sipariş numarası (gönderildiyse).</param>
+/// <param name="GrandTotal">Sipariş tutarı.</param>
+/// <param name="CurrencyCode">Para birimi (TRY bildirimde TL yazılır).</param>
+/// <param name="PaymentName">Ödeme yönteminin adı.</param>
+/// <param name="IsBankTransfer">Ödeme havale / EFT ile yapılacak (ödeme bekleniyor).</param>
+/// <param name="CustomerName">Müşterinin adı soyadı.</param>
+/// <param name="CustomerMobile">Müşteriye dönülebilsin diye bildirim metninde gösterilir (gönderim kaydına yazılmaz).</param>
+/// <param name="ErrorMessage">Sipariş oluşturulamadıysa nedeni.</param>
+public sealed record StorefrontOrderPush(
+    Guid CompanyId,
+    Guid OrderId,
+    Guid SessionId,
+    string? OrderNumber,
+    decimal GrandTotal,
+    string CurrencyCode,
+    string PaymentName,
+    bool IsBankTransfer,
+    string CustomerName,
+    string? CustomerMobile,
+    string? ErrorMessage);

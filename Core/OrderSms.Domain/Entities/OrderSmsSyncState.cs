@@ -4,7 +4,7 @@ using Domain.Entities.Common;
 namespace OrderSms.Domain.Entities;
 
 /// <summary>
-/// dbo.OrderSmsSyncStates — e-ticaret eklentisi başına taramanın kaldığı yer. Tarama penceresi
+/// dbo.OrderSmsSyncStates — e-ticaret eklentisi başına elle taramanın kaldığı yer. Tarama penceresi
 /// <see cref="LastSyncedDate"/>'ten şimdiye kadardır; tarama başarısız olursa pencere ilerlemez.
 /// </summary>
 public class OrderSmsSyncState : BaseEntity

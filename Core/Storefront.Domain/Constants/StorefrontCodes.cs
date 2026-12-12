@@ -29,6 +29,18 @@ public static class StorefrontCodes
         public const byte Operator = 3;
     }
 
+    /// <summary>dbo.StorefrontCatalogImages.StatusCode</summary>
+    public static class ImageStatuses
+    {
+        /// <summary>Taranmayı bekliyor.</summary>
+        public const byte Pending = 1;
+        public const byte Indexed = 2;
+        /// <summary>İndirilemedi ya da okunamadı; sınırlı sayıda yeniden denenir.</summary>
+        public const byte Failed = 3;
+        /// <summary>Ürünün görselleri arasında artık yok; vektörüyle birlikte silinecek.</summary>
+        public const byte Removed = 4;
+    }
+
     /// <summary>Panelin canlı bildirimindeki olay türü (StorefrontChatHub → "StorefrontChatActivity").</summary>
     public static class ActivityKinds
     {
@@ -94,6 +106,8 @@ public static class StorefrontCodes
         public const string PaymentOptions = "payment_options";
         public const string OrderSummary = "order_summary";
         public const string OrderResult = "order_result";
+        /// <summary>Ziyaretçi mesajında: yazarken detayına baktığı ürün.</summary>
+        public const string ViewedProduct = "viewed_product";
     }
 
     /// <summary>Kart düğmelerinin gönderdiği işlemler (POST storefront-chat/action).</summary>

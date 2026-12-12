@@ -31,9 +31,6 @@ namespace Domain.Entities
         public virtual ICollection<RoleUser> RoleUsers { get; set; }
         public virtual ICollection<UserCompany> UserCompanies { get; set; }
         public virtual ICollection<UserInvoice> UserInvoices { get; set; }
-        public virtual ICollection<UserRequest> UserRequests { get; set; }
-        public virtual ICollection<UserRequest> AssignedUserRequests { get; set; }
-        public virtual ICollection<UserRequestMessage> UserRequestMessages { get; set; }
         public virtual ICollection<NotificationUser> NotificationUsers { get; set; }
     }
 }

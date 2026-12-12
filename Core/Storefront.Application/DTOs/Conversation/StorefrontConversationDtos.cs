@@ -83,7 +83,10 @@ public record StorefrontConversationStateResponse(
     DateTime? AiPausedDate,
     int UnreadCount);
 
-/// <summary>Sohbetin müşterisi (sohbette sipariş bilgisi girildiyse). IsPhoneVerified: telefon SMS koduyla doğrulandı.</summary>
+/// <summary>
+/// Sohbetin müşterisi (sohbette sipariş bilgisi girildiyse; girilmediyse yalnız sohbet başındaki telefon dolu).
+/// IsPhoneVerified: telefon SMS koduyla doğrulandı.
+/// </summary>
 public record StorefrontConversationCustomerResponse(
     string? FullName,
     string? Phone,

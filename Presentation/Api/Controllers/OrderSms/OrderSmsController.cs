@@ -12,7 +12,7 @@ using OrderSms.Application.Services;
 namespace Api.Controllers.OrderSms;
 
 /// <summary>
-/// Panel: E-Ticaret SMS uygulaması. E-ticaret sitesinde durumu değişen siparişlere seçili SMS terminalinden otomatik SMS;
+/// Panel: E-Ticaret SMS uygulaması. E-ticaret sitesinin bildirimiyle (webhook) durumu değişen siparişlere seçili SMS terminalinden otomatik SMS;
 /// sitenin her sipariş durumu için ayrı metin yazılır. Şirket istekte gelmez, oturumdaki kullanıcıdan okunur; başka
 /// şirketin kaydı bulunamadı döner.
 /// </summary>
@@ -42,7 +42,7 @@ public class OrderSmsController(
         return Ok(ApiResponse<OrderSmsSettingsResponse>.Success(data));
     }
 
-    /// <summary>Ayarı kaydeder. Uygulama açılırsa tarama o andan başlar; önceki siparişlere SMS gitmez.</summary>
+    /// <summary>Ayarı kaydeder. Uygulama açılırsa gönderim o andan başlar; önceki siparişlere SMS gitmez.</summary>
     [HttpPost("settings/save")]
     public async Task<ActionResult<ApiResponse<OrderSmsSettingsResponse>>> SaveSettingsAsync(
         [FromBody] SaveOrderSmsSettingsRequest request,
@@ -52,7 +52,7 @@ public class OrderSmsController(
         return Ok(ApiResponse<OrderSmsSettingsResponse>.Success(data));
     }
 
-    /// <summary>Uygulamanın çalışmaya hazır olup olmadığı, son tarama ve gönderim sayıları.</summary>
+    /// <summary>Uygulamanın çalışmaya hazır olup olmadığı, bildirim (webhook) durumu ve gönderim sayıları.</summary>
     [HttpGet("status")]
     public async Task<ActionResult<ApiResponse<OrderSmsStatusResponse>>> GetStatusAsync(CancellationToken cancellationToken)
     {
@@ -70,7 +70,7 @@ public class OrderSmsController(
         return Ok(ApiResponse<OrderSmsTestResponse>.Success(data));
     }
 
-    /// <summary>Şimdi tarar; sipariş numarası verilirse yalnız o sipariş değerlendirilir.</summary>
+    /// <summary>Elle tarama (kaçan bildirimler için); sipariş numarası verilirse yalnız o sipariş değerlendirilir.</summary>
     [HttpPost("run")]
     public async Task<ActionResult<ApiResponse<OrderSmsRunResult>>> RunAsync(
         [FromBody] RunOrderSmsRequest request,

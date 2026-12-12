@@ -63,7 +63,12 @@ namespace Wms.Persistance
             services.AddScoped<IWmsItemService, WmsItemService>();
             services.AddScoped<IWmsReturnCatalogService, WmsReturnCatalogService>();
             services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();
+            // Uygulamada kullanılan e-ticaret siteleri: sözleşme Extension'da, sipariş bağlantısı servisi de kullanır.
+            services.AddScoped<Extension.Application.Services.IOrderTrackingSiteSelectionService, WmsOrderTrackingSiteSelectionService>();
             services.AddScoped<IWmsReturnClaimService, WmsReturnClaimService>();
+            // Telefon bildirimleri (Sipariş Takip & İade): tipler API açılırken yazılır, yeni talep bildirimi.
+            services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, OrderTrackingPushNotificationTypeProvider>();
+            services.AddScoped<IWmsReturnClaimPushNotifier, WmsReturnClaimPushNotifier>();
             // Sipariş satırlarının talep edilmiş adedi: sözleşme Extension'da, sipariş takip servisi kullanır.
             services.AddScoped<Extension.Application.Services.IOrderReturnClaimQuantityService, WmsOrderReturnClaimQuantityService>();
             // İade paketinin kargo gönderisi: firma ICargoSenderService (Extension) ile seçilir.

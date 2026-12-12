@@ -3,8 +3,8 @@ using System;
 namespace OrderSms.Application.DTOs;
 
 /// <summary>
-/// Elle tarama. Sipariş numarası verilirse yalnız o sipariş şimdiki durumuyla değerlendirilir; verilmezse son taramadan
-/// bu yana durumu değişen siparişler taranır (arka plan işinin yaptığının aynısı).
+/// Elle tarama. Sipariş numarası verilirse yalnız o sipariş şimdiki durumuyla değerlendirilir; verilmezse son elle
+/// taramadan bu yana durumu değişen siparişler taranır (kaçan bildirimleri yakalamak için).
 /// </summary>
 public sealed record RunOrderSmsRequest(string? OrderNumber);
 
@@ -23,7 +23,7 @@ public sealed record OrderSmsRunResult(
     int RetriedCount,
     string? ErrorMessage);
 
-/// <summary>Arka plan işinin tarayacağı şirket: uygulama açık, site ve SMS terminali şirkette açık.</summary>
+/// <summary>SMS gönderilecek şirket: uygulama açık, site ve SMS terminali şirkette açık.</summary>
 /// <param name="LookbackHours">Şirketin geriye bakma süresi: tarama penceresi ve bildirim bundan eskiye gitmez.</param>
 public sealed record OrderSmsDispatchTarget(
     Guid CompanyId,
@@ -35,29 +35,23 @@ public sealed record OrderSmsDispatchTarget(
     int LookbackHours);
 
 /// <summary>
-/// Arka plan işinin (dbo.BackgroundJobs: ORDER_SMS_DISPATCH) varsayılanları; appsettings → OrderSmsDispatch.
-/// Çalışma anındaki değerler panelden değiştirilebilen iş parametreleridir.
+/// Gönderim akışının ayarları; appsettings → OrderSmsDispatch (bölüm yoksa buradaki varsayılanlar). SMS sitenin
+/// bildirimiyle (webhook) gider; zamanlanmış iş (dbo.BackgroundJobs) yoktur.
 /// </summary>
 public sealed class OrderSmsDispatchOptions
 {
     public const string SectionName = "OrderSmsDispatch";
 
-    /// <summary>İş ilk kayıtta açık mı (şirket bazında açma ayrıca E-Ticaret SMS ayarındadır).</summary>
-    public bool Enabled { get; set; } = true;
+    /// <summary>
+    /// Takip turunun aralığı (sn, en az 30): kuyruğun kaçırdığı / başarısız bildirimler, başarısız SMS'ler ve takip
+    /// numarası bekleyen kayıtlar bu aralıkla yeniden ele alınır. Sipariş taraması yapılmaz.
+    /// </summary>
+    public int FollowUpSeconds { get; set; } = 120;
 
-    /// <summary>İşin çalışma aralığı (sn).</summary>
-    public int PollSeconds { get; set; } = 120;
-
-    /// <summary>Tarama penceresi bir önceki pencereyle bu kadar dakika örtüşür (sitedeki gecikmeli yazımlar kaçmasın).</summary>
+    /// <summary>Elle taramanın penceresi bir önceki pencereyle bu kadar dakika örtüşür (sitedeki gecikmeli yazımlar kaçmasın).</summary>
     public int OverlapMinutes { get; set; } = 5;
 
-    /// <summary>
-    /// Ticimax bildirimi çalışan sitede (son 24 saatte bildirim geldi) tarama yalnız yedektir ve bu aralıkla (dk) yapılır;
-    /// kaçan bildirimleri yakalar. Geriye bakma süresi şirket ayarındadır (OrderSmsSettings.LookbackHours).
-    /// </summary>
-    public int WebhookFallbackScanMinutes { get; set; } = 30;
-
-    /// <summary>Bir şirkette bir turda okunacak en fazla sipariş.</summary>
+    /// <summary>Elle taramada bir seferde okunacak en fazla sipariş.</summary>
     public int MaxOrdersPerRun { get; set; } = 500;
 
     /// <summary>Başarısız SMS en fazla bu kadar denenir.</summary>

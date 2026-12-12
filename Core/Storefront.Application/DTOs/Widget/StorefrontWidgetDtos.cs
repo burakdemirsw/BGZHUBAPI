@@ -21,7 +21,9 @@ public record StorefrontWidgetResponse(
     int? ShippingCompanyExternalId,
     bool IsActive,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    bool IsPhoneRequiredBeforeChat,
+    string? LauncherText);
 
 /// <summary>Widget'ın bağlanabileceği e-ticaret eklentisi.</summary>
 public record StorefrontSourceOptionResponse(
@@ -42,6 +44,8 @@ public record StorefrontWidgetPageResponse(
 /// <summary>
 /// Widget ayarını kaydeder (yoksa açar, varsa günceller). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
 /// AllowedDomains: "www.ornek.com", "https://ornek.com/" gibi yazımlar alan adına çevrilir.
+/// IsPhoneRequiredBeforeChat verilmezse kayıtlı değer korunur (yeni widget'ta açık). LauncherText: sohbet düğmesinin
+/// yanında çıkan balonun yazısı (en fazla 80 karakter; boşsa balon çıkmaz).
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -53,4 +57,6 @@ public record SaveStorefrontWidgetRequest(
     bool IsPhoneVerificationEnabled,
     string? BankTransferInfo,
     int? ShippingCompanyExternalId,
-    bool IsActive);
+    bool IsActive,
+    bool? IsPhoneRequiredBeforeChat = null,
+    string? LauncherText = null);

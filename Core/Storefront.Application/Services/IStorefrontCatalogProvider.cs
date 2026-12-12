@@ -20,4 +20,10 @@ public interface IStorefrontCatalogProvider
 
     /// <summary>Tek ürün, canlı fiyat ve stokla; bulunamazsa null.</summary>
     Task<StorefrontCatalogProductModel?> GetProductAsync(Guid companyId, string externalProductId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün görselinin sitedeki küçük kopyasının adresi; resimle arama taraması bunu indirir (asıl görsel onlarca kat büyüktür).
+    /// Platformda küçük kopya yoksa ya da adres tanınmıyorsa aynı adres döner.
+    /// </summary>
+    string GetSmallImageUrl(string imageUrl);
 }

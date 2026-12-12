@@ -30,6 +30,7 @@ public class StorefrontCatalogService(
     IStorefrontRepository<StorefrontCatalogSyncState> stateRepository,
     IServiceScopeFactory scopeFactory,
     IBackgroundJobService backgroundJobService,
+    IStorefrontImageIndexService imageIndexService,
     IOptions<StorefrontCatalogSyncOptions> options) : IStorefrontCatalogService
 {
     /// <summary>Sağlayıcı sayfa boyutu (Ticimax en fazla 100).</summary>
@@ -51,7 +52,7 @@ public class StorefrontCatalogService(
         var state = await stateRepository
             .GetWhere(s => s.CompanyExtensionId == widget.CompanyExtensionId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
-        return ToStatus(state);
+        return await ToStatusAsync(state, widget.CompanyExtensionId, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -65,7 +66,7 @@ public class StorefrontCatalogService(
         state.UpdatedDate = DateTime.UtcNow;
         await stateRepository.SaveChangesAsync();
 
-        return ToStatus(state);
+        return await ToStatusAsync(state, widget.CompanyExtensionId, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -140,7 +141,7 @@ public class StorefrontCatalogService(
         return state;
     }
 
-    private static StorefrontCatalogStatusResponse ToStatus(StorefrontCatalogSyncState? state) => new(
+    private async Task<StorefrontCatalogStatusResponse> ToStatusAsync(StorefrontCatalogSyncState? state, Guid companyExtensionId, CancellationToken cancellationToken) => new(
         state?.ProductCount ?? 0,
         state?.LastSyncedDate,
         state?.LastRunDate,
@@ -151,7 +152,8 @@ public class StorefrontCatalogService(
             _ => null,
         },
         state?.LastErrorMessage,
-        state?.LastRunDate is null);
+        state?.LastRunDate is null,
+        await imageIndexService.GetStatusAsync(companyExtensionId, cancellationToken));
 
     private static StorefrontCatalogSyncOptions CopyDefaults(StorefrontCatalogSyncOptions source) => new()
     {
@@ -170,6 +172,8 @@ internal sealed class StorefrontCatalogSyncRunner(
     IEnumerable<IStorefrontCatalogProvider> providers,
     IStorefrontCatalogRepository catalogRepository,
     IStorefrontRepository<StorefrontCatalogSyncState> stateRepository,
+    IStorefrontImageIndexService imageIndexService,
+    IStorefrontPushNotifier pushNotifier,
     ILogger<StorefrontCatalogSyncRunner> logger)
 {
     public async Task<StorefrontCatalogSyncResult> RunAsync(StorefrontCatalogTarget target, int maxPages, CancellationToken cancellationToken)
@@ -193,6 +197,8 @@ internal sealed class StorefrontCatalogSyncRunner(
                     target.CompanyExtensionId,
                     items.Select(i => ToRow(target, i, now)).ToList(),
                     cancellationToken);
+                // Ürün kaydedildikten sonra: görsel taraması yalnız dizindeki ürünlere bakar.
+                await imageIndexService.QueueAsync(target, items, cancellationToken);
 
                 if (items.Count < StorefrontCatalogService.PageSize)
                 {
@@ -221,17 +227,23 @@ internal sealed class StorefrontCatalogSyncRunner(
         }
 
         var productCount = await catalogRepository.CountActiveAsync(target.CompanyExtensionId, cancellationToken);
-        await SaveStateAsync(target, startedAt, succeeded, productCount, message, cancellationToken);
+        var previousStatus = await SaveStateAsync(target, startedAt, succeeded, productCount, message, cancellationToken);
+
+        // Telefon bildirimi yalnız sorun başlarken gider; senkron düzelmedikçe her turda tekrarlanmaz.
+        if (!succeeded && previousStatus != StorefrontCodes.SyncStatuses.Failed)
+            await pushNotifier.NotifyCatalogSyncFailedAsync(target.CompanyId, target.CompanyExtensionId, message, cancellationToken);
 
         return new StorefrontCatalogSyncResult(target.CompanyExtensionId, succeeded, productCount, message);
     }
 
-    private async Task SaveStateAsync(StorefrontCatalogTarget target, DateTime startedAt, bool succeeded, int productCount, string? message, CancellationToken cancellationToken)
+    /// <summary>Turun sonucunu yazar; önceki turun durumunu döner (ilk turda boş).</summary>
+    private async Task<byte?> SaveStateAsync(StorefrontCatalogTarget target, DateTime startedAt, bool succeeded, int productCount, string? message, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var state = await stateRepository
             .GetWhere(s => s.CompanyExtensionId == target.CompanyExtensionId)
             .FirstOrDefaultAsync(cancellationToken);
+        var previousStatus = state?.LastRunStatus;
         if (state is null)
         {
             state = new StorefrontCatalogSyncState
@@ -253,6 +265,7 @@ internal sealed class StorefrontCatalogSyncRunner(
         state.UpdatedDate = now;
 
         await stateRepository.SaveChangesAsync();
+        return previousStatus;
     }
 
     private static StorefrontCatalogProduct ToRow(StorefrontCatalogTarget target, StorefrontCatalogProductModel item, DateTime now)

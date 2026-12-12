@@ -74,7 +74,11 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
             ["REFUND_REQUEST_ACCEPTED"] = "İade Talebi Kabul Edildi",
             ["REFUND_REJECTED"]         = "İade Talebi Reddedildi",
             ["PARTIALLY_REFUNDED"]      = "Kısmen İade Edildi",
-            ["REFUNDED"]                = "İade Edildi"
+            ["REFUNDED"]                = "İade Edildi",
+            ["RETURN_PARCEL_WAITING"]   = "İade Kargosu Bekleniyor",
+            ["RETURN_IN_TRANSIT"]       = "İade Kargoda",
+            ["RETURN_DELIVERED"]        = "İade Teslim Alındı",
+            ["RETURN_REJECTED"]         = "İade Reddedildi"
         };
 
         internal static string? Resolve(string? code)

@@ -1,25 +1,28 @@
+using System;
+
 namespace OrderSms.Application.DTOs;
 
 /// <summary>
-/// Ticimax "Sipariş Durumu Değiştirildi" bildirimi (webhook). Ticimax gövdede <c>user</c>, <c>pass</c> ve <c>data</c>
-/// (Siparis: ID, SiparisDurumu, SiparisNo, Tutar, UyeID, UyeMail, UyeCep) gönderir; Api katmanı JSON ya da form gövdesini
-/// buna çevirir.
+/// E-ticaret sitesinden gelen sipariş bildirimi. Bildirim eklenti katmanında doğrulanıp kaydedilir
+/// (<c>api/integrations/ticimax/webhook/order/{token}</c>) ve E-Ticaret SMS'e bununla verilir.
 /// </summary>
-/// <param name="UserName">Ticimax'te webhook'a girilen kullanıcı adı (<c>user</c>); şirketi bulur.</param>
-/// <param name="Password">Ticimax'te webhook'a girilen şifre (<c>pass</c>).</param>
-/// <param name="OrderId">data.ID</param>
-/// <param name="OrderNumber">data.SiparisNo</param>
-/// <param name="StatusCode">data.SiparisDurumu (WebSiparis.Durum ile aynı kodlar).</param>
-/// <param name="Payload">data'nın kendisi (şifresiz), kayıt için.</param>
-public sealed record TicimaxOrderWebhookRequest(
-    string? UserName,
-    string? Password,
+/// <param name="CompanyId">Bildirimin şirketi.</param>
+/// <param name="SourceCompanyExtensionId">Bildirimi gönderen site bağlantısı.</param>
+/// <param name="ProviderCode">Site (ticimax).</param>
+/// <param name="OrderId">Sitenin sipariş kimliği (Ticimax data.ID).</param>
+/// <param name="OrderNumber">Sipariş numarası (data.SiparisNo).</param>
+/// <param name="StatusCode">Siparişin yeni durumu (data.SiparisDurumu; WebSiparis.Durum ile aynı kodlar).</param>
+/// <param name="Payload">Bildirimin verisi (şifre ve kişisel bilgiler çıkarılmış), kayıt için.</param>
+public sealed record OrderSmsWebhookNotice(
+    Guid CompanyId,
+    Guid SourceCompanyExtensionId,
+    string ProviderCode,
     string? OrderId,
     string? OrderNumber,
     string? StatusCode,
     string? Payload);
 
-/// <summary>Bildirim alındı. <see cref="IsAccepted"/> false ise kaydedildi ama SMS için işlenmeyecek (ör. uygulama kapalı).</summary>
+/// <summary>Bildirime cevap. <see cref="IsAccepted"/> false ise SMS için işlenmeyecek (ör. uygulama kapalı, site seçili değil).</summary>
 public sealed record OrderSmsWebhookAckResponse(
     bool IsAccepted,
     string Message);

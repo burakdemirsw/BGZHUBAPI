@@ -13,7 +13,7 @@ public static class BackgroundJobCodes
     public const string WmsOrderSync = "WMS_ORDER_SYNC";
     public const string ExchangeRateSync = "EXCHANGE_RATE_SYNC";
     public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";
-    public const string OrderSmsDispatch = "ORDER_SMS_DISPATCH";
+    public const string StorefrontImageIndex = "STOREFRONT_IMAGE_INDEX";
 }
 
 /// <summary>BackgroundJobSettingDefinitions.DataType değerleri.</summary>

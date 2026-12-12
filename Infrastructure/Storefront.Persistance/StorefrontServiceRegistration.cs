@@ -13,7 +13,11 @@ using Storefront.Persistance.Concretes.Services.Catalog;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Conversation;
+using Storefront.Persistance.Concretes.Services.Customer;
+using Storefront.Persistance.Concretes.Services.ImageSearch;
+using Storefront.Persistance.Concretes.Services.Geography;
 using Storefront.Persistance.Concretes.Services.Order;
+using Storefront.Persistance.Concretes.Services.Push;
 using Storefront.Persistance.Context;
 
 namespace Storefront.Persistance;
@@ -35,6 +39,7 @@ public static class StorefrontServiceRegistration
 
         services.AddScoped(typeof(IStorefrontRepository<>), typeof(StorefrontRepository<>));
         services.AddScoped<IStorefrontReferenceRepository, StorefrontReferenceRepository>();
+        services.AddScoped<IStorefrontGeographyRepository, StorefrontGeographyRepository>();
 
         // Panelin kendi adresleri (Cors:AllowedOrigins) önizleme için her widget'ta izinlidir.
         var panelOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -50,6 +55,9 @@ public static class StorefrontServiceRegistration
         // Panel: sohbetleri listeleme / cevaplama. Canlı bildirim (IStorefrontChatNotifier) SignalR'a bağlı olduğu için
         // Api katmanında (Program.cs) kaydedilir.
         services.AddScoped<IStorefrontConversationService, StorefrontConversationService>();
+        // Panel: sohbetten kaydolan müşteriler ve ürün dizini (salt okunur listeler).
+        services.AddScoped<IStorefrontCustomerPanelService, StorefrontCustomerPanelService>();
+        services.AddScoped<IStorefrontProductPanelService, StorefrontProductPanelService>();
 
         // Ürün okuma: platform başına bir uyarlayıcı; eklentinin koduyla seçilir.
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();
@@ -61,12 +69,30 @@ public static class StorefrontServiceRegistration
         // Sipariş tamamlama: platform başına bir sipariş uyarlayıcısı (üye, adres, sipariş yazar).
         services.AddScoped<IStorefrontOrderGateway, TicimaxStorefrontOrderGateway>();
         services.AddScoped<StorefrontOrderGatewayResolver>();
+        services.AddScoped<IStorefrontGeographyService, StorefrontGeographyService>();
         services.AddScoped<IStorefrontCustomerService, StorefrontCustomerService>();
         services.AddScoped<IStorefrontPhoneVerificationService, StorefrontPhoneVerificationService>();
         services.AddScoped<IStorefrontPaymentMethodService, StorefrontPaymentMethodService>();
         services.AddScoped<IStorefrontOrderPlacementService, StorefrontOrderPlacementService>();
         services.AddScoped<IStorefrontCheckoutService, StorefrontCheckoutService>();
 
+        // Telefon bildirimleri: tipler API açılırken yazılır; sipariş sonucu ve ürün listesi sorunları bildirilir.
+        services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, StorefrontPushNotificationTypeProvider>();
+        services.AddScoped<IStorefrontPushNotifier, StorefrontPushNotifier>();
+
         services.AddScoped<IScheduledJob, StorefrontCatalogSyncJob>();
+
+        // Resimle arama: ürün görselleri arka planda taranır (model ve Qdrant bağlantısı ana kayıtta: IEmbeddingService,
+        // IImageVectorStore); ikisinden biri yoksa tarama ve arama kapalıdır.
+        services.Configure<StorefrontImageIndexOptions>(configuration.GetSection(StorefrontImageIndexOptions.SectionName));
+        services.AddHttpClient(StorefrontImageIndexService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.MaxResponseContentBufferSize = 15 * 1024 * 1024;
+        });
+        services.AddScoped<IStorefrontCatalogImageRepository, StorefrontCatalogImageRepository>();
+        services.AddScoped<IStorefrontImageIndexService, StorefrontImageIndexService>();
+        services.AddScoped<IStorefrontImageSearchService, StorefrontImageSearchService>();
+        services.AddScoped<IScheduledJob, StorefrontImageIndexJob>();
     }
 }

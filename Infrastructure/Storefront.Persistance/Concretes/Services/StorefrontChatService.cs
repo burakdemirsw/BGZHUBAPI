@@ -26,6 +26,8 @@ public class StorefrontChatService(
     IStorefrontAssistantService assistantService,
     IStorefrontCartService cartService,
     IStorefrontCheckoutService checkoutService,
+    IStorefrontProductService productService,
+    IStorefrontGeographyService geographyService,
     IStorefrontChatNotifier notifier,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
@@ -43,7 +45,7 @@ public class StorefrontChatService(
     public async Task<StorefrontChatConfigResponse> GetConfigAsync(StorefrontChatConfigRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
-        return new StorefrontChatConfigResponse(widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor);
+        return new StorefrontChatConfigResponse(widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor, widget.LauncherText);
     }
 
     /// <inheritdoc />
@@ -61,7 +63,7 @@ public class StorefrontChatService(
                 Touch(existing, now);
                 await sessionRepository.SaveChangesAsync();
                 var history = await GetRecentMessagesAsync(existing.Id, cancellationToken);
-                return new StorefrontChatSessionResponse(request.SessionToken.Trim(), existing.ExpireDate, false, history);
+                return new StorefrontChatSessionResponse(request.SessionToken.Trim(), existing.ExpireDate, false, history, NeedsPhone(widget, existing));
             }
         }
 
@@ -82,7 +84,40 @@ public class StorefrontChatService(
         await sessionRepository.AddAsync(session);
         await sessionRepository.SaveChangesAsync();
 
-        return new StorefrontChatSessionResponse(token, session.ExpireDate, true, []);
+        return new StorefrontChatSessionResponse(token, session.ExpireDate, true, [], NeedsPhone(widget, session));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontChatPhoneResponse> SetPhoneAsync(SetStorefrontChatPhoneRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var phone = StorefrontContactRules.NormalizeMobile(request.Phone);
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var now = DateTime.UtcNow;
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
+            ?? throw StorefrontErrors.SessionNotFound;
+
+        session.VisitorPhone = phone;
+        Touch(session, now);
+        await sessionRepository.SaveChangesAsync();
+
+        return new StorefrontChatPhoneResponse(StorefrontContactRules.FormatMobile(phone));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontAddressOptionsResponse> GetAddressOptionsAsync(StorefrontAddressOptionsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        return new StorefrontAddressOptionsResponse(await geographyService.GetOptionsAsync(request.City, request.District, cancellationToken));
+    }
+
+    /// <summary>Widget'ta "sohbetten önce telefon" açıksa ve oturumda telefon yoksa ziyaretçi önce telefonunu girmeli.</summary>
+    private static bool NeedsPhone(StorefrontWidget widget, StorefrontChatSession session)
+        => widget.IsPhoneRequiredBeforeChat && string.IsNullOrEmpty(session.VisitorPhone);
+
+    private static void EnsurePhone(StorefrontWidget widget, StorefrontChatSession session)
+    {
+        if (NeedsPhone(widget, session))
+            throw StorefrontErrors.PhoneRequiredBeforeChat;
     }
 
     /// <inheritdoc />
@@ -99,15 +134,18 @@ public class StorefrontChatService(
         var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
             ?? throw StorefrontErrors.SessionNotFound;
 
+        EnsurePhone(widget, session);
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
 
+        var viewedProduct = await FindViewedProductAsync(widget, request.ProductId, cancellationToken);
         var message = new StorefrontChatMessage
         {
             Id = Guid.NewGuid(),
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Visitor,
             Content = text,
+            CardsJson = viewedProduct is null ? null : SerializeCards([viewedProduct]),
             CreatedDate = now,
             UpdatedDate = now,
         };
@@ -140,6 +178,7 @@ public class StorefrontChatService(
         var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
             ?? throw StorefrontErrors.SessionNotFound;
 
+        EnsurePhone(widget, session);
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
 
@@ -188,6 +227,21 @@ public class StorefrontChatService(
     private static Guid RequireLineId(StorefrontChatActionRequest request)
         => request.LineId is { } id && id != Guid.Empty ? id : throw StorefrontErrors.CartLineNotFound;
 
+    /// <summary>Mesaj yazılırken detayı açık olan ürünün kartı; ürün mağazanın dizininde yoksa null (mesaj yine gider).</summary>
+    private async Task<StorefrontViewedProductCard?> FindViewedProductAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)
+    {
+        var product = await productService.FindSummaryAsync(widget.CompanyExtensionId, productId, cancellationToken);
+        return product is null
+            ? null
+            : new StorefrontViewedProductCard(
+                product.ProductId,
+                product.Name,
+                StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
+                StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains));
+    }
+
+    private static string SerializeCards(IReadOnlyList<StorefrontChatCard> cards) => JsonSerializer.Serialize(cards, CardJson);
+
     /// <summary>Asistan mesajını kartlarıyla kaydeder (oturumdaki bekleyen değişikliklerle birlikte).</summary>
     private async Task<StorefrontChatMessage> AddAssistantMessageAsync(StorefrontChatSession session, string text, IReadOnlyList<StorefrontChatCard> cards)
     {
@@ -198,7 +252,7 @@ public class StorefrontChatService(
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Assistant,
             Content = text,
-            CardsJson = cards.Count == 0 ? null : JsonSerializer.Serialize(cards, CardJson),
+            CardsJson = cards.Count == 0 ? null : SerializeCards(cards),
             CreatedDate = now,
             UpdatedDate = now,
         };

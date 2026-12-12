@@ -11,7 +11,7 @@ public sealed class OrderSmsWebhookQueue : IOrderSmsWebhookQueue
 {
     private const int Capacity = 10_000;
 
-    // Dolarsa en eski bildirim düşer; düşen bildirim kayıtta "bekliyor" kalır ve arka plan işi işler. Bildirimi alan
+    // Dolarsa en eski bildirim düşer; düşen bildirim kayıtta "bekliyor" kalır ve takip turu işler. Bildirimi alan
     // istek hiçbir zaman beklemez.
     private readonly Channel<Guid> _channel = Channel.CreateBounded<Guid>(
         new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.DropOldest });
