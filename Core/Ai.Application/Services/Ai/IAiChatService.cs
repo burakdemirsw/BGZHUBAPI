@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.Ai;
+using Ai.Application.DTOs.Report;
 
 namespace Ai.Application.Services
 {
@@ -106,7 +107,7 @@ namespace Ai.Application.Services
 
     /// <summary>
     /// Frontend'in render edeceği içerik bloğu. <c>TotalCount</c>: sipariş bloğunda bulunan toplam kayıt; <c>Orders</c> bunun
-    /// yalnız ekranda gösterilen ilk kayıtlarıdır.
+    /// yalnız ekranda gösterilen ilk kayıtlarıdır. <c>SavedReportId</c>: rapor bloğunda adıyla açılan kayıtlı rapor.
     /// </summary>
     public record AiChatContentBlock(
         string Type,
@@ -117,16 +118,18 @@ namespace Ai.Application.Services
         List<AiChatImageData>? Images = null,
         List<MarketplaceOrderCard>? Orders = null,
         List<CargoTrackingCard>? Cargos = null,
-        int? TotalCount = null);
+        int? TotalCount = null,
+        Guid? SavedReportId = null);
 
     /// <summary>
-    /// Tablo gösterim verisi.
+    /// Tablo gösterim verisi. <c>Totals</c>: özel raporun genel toplam satırı.
     /// </summary>
     public record AiChatTableData(
         List<string> Columns,
         List<Dictionary<string, string?>> Rows,
         int? TotalRowCount = null,
-        bool IsTruncated = false);
+        bool IsTruncated = false,
+        Dictionary<string, string?>? Totals = null);
 
     /// <summary>
     /// Görsel gösterim verisi.
@@ -155,11 +158,16 @@ namespace Ai.Application.Services
     /// <param name="Arguments">Aracın çağrı argümanları (JSON); liste günlere bölünerek okunduysa birden çok.</param>
     public record AiChatExportSource(string ToolName, string RouteType, List<string> Arguments);
 
+    /// <summary>Yanıttaki özel rapor; kaydedilirken ve Excel'e aktarılırken sunucu tarifi buradan okur.</summary>
+    /// <param name="SavedReportId">Yanıtta açılan kayıtlı rapor; yeni hazırlanan raporda null.</param>
+    public record AiChatReport(string Title, AiReportDefinition Definition, Guid? SavedReportId = null);
+
     /// <summary>
     /// Kalıcı olarak saklanan AI render verisi.
     /// </summary>
     /// <param name="HasExcel">Yanıttaki liste Excel'e aktarılabilir (<paramref name="Export"/> dolu).</param>
     /// <param name="Export">Dışa aktarma isteğinde sunucunun okuduğu çağrı bilgisi.</param>
+    /// <param name="Report">Yanıttaki özel raporun tarifi.</param>
     public record AiChatRenderPayload(
         string ResponseType,
         List<AiChatContentBlock>? Blocks,
@@ -168,7 +176,8 @@ namespace Ai.Application.Services
         string? ImageUrl,
         bool HasExcel,
         string? ExcelUrl,
-        AiChatExportSource? Export = null);
+        AiChatExportSource? Export = null,
+        AiChatReport? Report = null);
 
     /// <summary>
     /// Ürün arama isteği (AI function tool).

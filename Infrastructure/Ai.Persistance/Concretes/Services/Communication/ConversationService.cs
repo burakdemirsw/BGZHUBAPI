@@ -441,6 +441,19 @@ namespace Ai.Persistance.Concretes.Services.Communication
             }
         }
 
+        /// <inheritdoc />
+        public async Task MarkMessageSeenAsync(Guid userId, Guid conversationId, Guid messageId)
+        {
+            await GetAccessibleConversationCompanyIdAsync(userId, conversationId);
+
+            var affectedRows = await _context.Messages
+                .Where(m => m.Id == messageId && m.ConversationId == conversationId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.IsRead, true));
+
+            if (affectedRows == 0)
+                throw AppErrors.MessageNotFound;
+        }
+
         public async Task<List<MessageReactionReasonResponse>> GetMessageReactionReasonsAsync(Guid conversationId, Guid messageId)
         {
             var messageExists = await _context.Messages

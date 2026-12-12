@@ -12,8 +12,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>
-/// AI Sohbet → Özel Sorgular: AI'ın Nebim sorularını cevaplamak için yazdığı sorgular. Kullanıcı yalnız kendi şirketinin
-/// sorgularını görür ve kapatır.
+/// Nebim → Özel Sorgular: AI'ın Nebim için yazdığı ve kullanıcının kaydettirdiği sorgular. Kullanıcı yalnız kendi şirketinin
+/// sorgularını görür, kapatır ve siler.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
@@ -47,5 +47,13 @@ public class NebimCustomQueriesController(INebimCustomQueryService queryService)
     {
         await queryService.SetActiveAsync(CurrentUserId, id, request.IsActive, cancellationToken);
         return Ok(ApiResponse<object>.NoContent(request.IsActive ? "Sorgu açıldı." : "Sorgu kapatıldı."));
+    }
+
+    /// <summary>Sorguyu siler; kayıtlı bir raporun okuduğu sorgu silinmez (409).</summary>
+    [HttpPost("{id:guid}/delete")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await queryService.DeleteAsync(CurrentUserId, id, cancellationToken);
+        return Ok(ApiResponse<object>.NoContent("Sorgu silindi."));
     }
 }

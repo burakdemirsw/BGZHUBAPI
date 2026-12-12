@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Mail;
+using System.Threading;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
 using Application.DTOs.MailSetting;
@@ -112,10 +114,6 @@ namespace Persistance.Concretes.Services
             if (setting.IsBlocked)
                 throw AppErrors.MailSettingBlocked;
 
-            var password = !string.IsNullOrWhiteSpace(setting.ApplicationPassword)
-                ? setting.ApplicationPassword
-                : setting.Password;
-
             using var message = new MailMessage
             {
                 From = new MailAddress(setting.UserName),
@@ -125,6 +123,41 @@ namespace Persistance.Concretes.Services
             };
             message.To.Add(request.To);
 
+            return await DeliverAsync(setting, message, CancellationToken.None);
+        }
+
+        /// <inheritdoc />
+        public async Task<SendMailResponse> SendFromDefaultAsync(OutgoingMail mail, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(mail);
+
+            var setting = await _mailSettingRepository
+                .GetWhere(ms => ms.IsFirst && !ms.IsBlocked, tracking: false)
+                .FirstOrDefaultAsync(cancellationToken) ?? throw AppErrors.MailDefaultAccountMissing;
+
+            using var message = new MailMessage
+            {
+                From = new MailAddress(setting.UserName, mail.SenderName),
+                Subject = mail.Subject,
+                Body = mail.HtmlBody,
+                IsBodyHtml = true
+            };
+            message.To.Add(new MailAddress(mail.To));
+            if (!string.IsNullOrWhiteSpace(mail.ReplyTo))
+                message.ReplyToList.Add(new MailAddress(mail.ReplyTo));
+            // Ek, MailMessage ile birlikte kapatılır.
+            if (mail.Attachment is { } attachment)
+                message.Attachments.Add(new Attachment(new MemoryStream(attachment.Content), attachment.FileName, attachment.ContentType));
+
+            return await DeliverAsync(setting, message, cancellationToken);
+        }
+
+        private static async Task<SendMailResponse> DeliverAsync(MailSetting setting, MailMessage message, CancellationToken cancellationToken)
+        {
+            var password = !string.IsNullOrWhiteSpace(setting.ApplicationPassword)
+                ? setting.ApplicationPassword
+                : setting.Password;
+
             using var client = new SmtpClient(setting.SmtpAddress, setting.SmtpPort)
             {
                 Credentials = new NetworkCredential(setting.UserName, password),
@@ -133,7 +166,7 @@ namespace Persistance.Concretes.Services
 
             try
             {
-                await client.SendMailAsync(message);
+                await client.SendMailAsync(message, cancellationToken);
                 return new SendMailResponse(true, "Mail başarıyla gönderildi.");
             }
             catch (SmtpException ex)

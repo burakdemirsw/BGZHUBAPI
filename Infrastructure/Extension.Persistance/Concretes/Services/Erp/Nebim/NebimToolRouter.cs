@@ -1,7 +1,6 @@
 ﻿using Ai.Application.DTOs.Ai;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -16,7 +15,6 @@ using Extension.Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
@@ -28,26 +26,22 @@ namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 public sealed class NebimToolRouter : INebimToolRouter
 {
     private const int MaxSchemaDescriptionLength = 600;
-    private const string IntegratorRouteType = "integrator";
     private const string QueryCacheKeyPrefix = "nebim:queries:";
 
     private readonly INebimQueryRepository _nebimQueryRepository;
-    private readonly INebimIntegratorService _nebimIntegratorService;
+    private readonly NebimProcedureRunner _procedureRunner;
     private readonly IMemoryCache _cache;
-    private readonly ILogger<NebimToolRouter> _logger;
     private readonly TimeSpan _cacheDuration;
 
     public NebimToolRouter(
         INebimQueryRepository nebimQueryRepository,
-        INebimIntegratorService nebimIntegratorService,
+        NebimProcedureRunner procedureRunner,
         IMemoryCache cache,
-        IOptions<AiChatProcessingOptions> options,
-        ILogger<NebimToolRouter> logger)
+        IOptions<AiChatProcessingOptions> options)
     {
         _nebimQueryRepository = nebimQueryRepository;
-        _nebimIntegratorService = nebimIntegratorService;
+        _procedureRunner = procedureRunner;
         _cache = cache;
-        _logger = logger;
         _cacheDuration = TimeSpan.FromSeconds(Math.Max(1, options.Value.ConfigCacheSeconds));
     }
 
@@ -93,32 +87,13 @@ public sealed class NebimToolRouter : INebimToolRouter
             .FirstOrDefault(q => string.Equals(q.ToolName, toolName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Active Nebim query not found for tool: {toolName}");
 
-        var stopwatch = Stopwatch.StartNew();
-        try
-        {
-            var rawResponseJson = await ExecuteIntegratorQueryAsync(companyId, query, argumentsJson, cancellationToken);
-            var (responseJson, totalCount) = NebimPagingColumnReader.Extract(rawResponseJson);
-
-            var rowCount = TryResolveRowCount(responseJson);
-            stopwatch.Stop();
-
-            return new NebimToolExecutionResponse(true, query.ToolName, query.QueryKey, IntegratorRouteType, responseJson, rowCount, (int)stopwatch.ElapsedMilliseconds, null)
-            {
-                TotalCount = totalCount
-            };
-        }
-        catch (Exception ex)
-        {
-            stopwatch.Stop();
-            _logger.LogError(ex, "Nebim sorgusu başarısız. CompanyId={CompanyId}, Tool={ToolName}", companyId, query.ToolName);
-            return new NebimToolExecutionResponse(false, query.ToolName, query.QueryKey, IntegratorRouteType, "{}", null, (int)stopwatch.ElapsedMilliseconds, ex.Message);
-        }
+        return await _procedureRunner.RunAsync(companyId, query.ToolName, query.QueryKey, () => BuildRequest(query, argumentsJson), cancellationToken);
     }
 
     /// <summary>
-    /// ProcedureName alanını Nebim'de tanımlı ProcName olarak kullanıp Integrator RunProc ile çalıştırır.
+    /// ProcedureName alanını Nebim'de tanımlı ProcName olarak kullanır; argümanları sorgunun parametrelerine yazar.
     /// </summary>
-    private async Task<string> ExecuteIntegratorQueryAsync(Guid companyId, NebimQuery query, string argumentsJson, CancellationToken cancellationToken)
+    private static NebimRunProcRequest BuildRequest(NebimQuery query, string argumentsJson)
     {
         using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
         var arguments = document.RootElement;
@@ -138,9 +113,7 @@ public sealed class NebimToolRouter : INebimToolRouter
         if (string.IsNullOrWhiteSpace(query.ProcedureName))
             throw AppErrors.NebimProcNameRequired;
 
-        var request = new NebimRunProcRequest(query.ProcedureName.Trim(), parameters);
-        var responseJson = await _nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
-        return NebimResponseNormalizer.Normalize(responseJson);
+        return new NebimRunProcRequest(query.ProcedureName.Trim(), parameters);
     }
 
     private static string? TryGetArgumentValue(JsonElement arguments, string jsonName)
@@ -156,27 +129,6 @@ public sealed class NebimToolRouter : INebimToolRouter
             JsonValueKind.False => "0",
             _ => property.GetRawText()
         };
-    }
-
-    private static int? TryResolveRowCount(string responseJson)
-    {
-        if (string.IsNullOrWhiteSpace(responseJson))
-            return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(responseJson);
-            return document.RootElement.ValueKind switch
-            {
-                JsonValueKind.Array => document.RootElement.GetArrayLength(),
-                JsonValueKind.Object when document.RootElement.TryGetProperty("count", out var countElement) && countElement.TryGetInt32(out var count) => count,
-                _ => null
-            };
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     private static OpenAiTool MapToOpenAiTool(NebimQuery query)

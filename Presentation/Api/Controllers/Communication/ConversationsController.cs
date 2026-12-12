@@ -19,12 +19,18 @@ public class ConversationsController : ControllerBase
     private readonly IConversationService _conversationService;
     private readonly IAiChatService _aiChatService;
     private readonly IWebHostEnvironment _webHostEnvironment;
+    private readonly IHostApplicationLifetime _applicationLifetime;
 
-    public ConversationsController(IConversationService conversationService, IAiChatService aiChatService, IWebHostEnvironment webHostEnvironment)
+    public ConversationsController(
+        IConversationService conversationService,
+        IAiChatService aiChatService,
+        IWebHostEnvironment webHostEnvironment,
+        IHostApplicationLifetime applicationLifetime)
     {
         _conversationService = conversationService;
         _aiChatService = aiChatService;
         _webHostEnvironment = webHostEnvironment;
+        _applicationLifetime = applicationLifetime;
     }
     /// <summary>
     /// Yeni bir konuşma oluşturur ve oluşturulan konuşmanın tam detayını döner.
@@ -79,12 +85,13 @@ public class ConversationsController : ControllerBase
     /// <summary>
     /// Conversation içine kullanıcı mesajını kaydeder, AI yanıtını üretir ve güncel konuşma detayını döner.
     /// Yanıt beklemek istemeyen istemciler için reply-async kullanılmalıdır.
+    /// İstemci bağlantıyı kapatsa da (uygulama kapandı, telefon uyudu) cevap üretilip kaydedilir; görülmeyen cevabın
+    /// bildirimi gider.
     /// </summary>
     [HttpPost("{conversationId:guid}/reply")]
     public async Task<ActionResult<ApiResponse<ConversationReplyResponse>>> ReplyAsync(
         Guid conversationId,
-        [FromBody] ConversationReplyRequest request,
-        CancellationToken cancellationToken)
+        [FromBody] ConversationReplyRequest request)
     {
         var validationError = ValidateReplyRequest(request);
         if (validationError is not null)
@@ -92,7 +99,9 @@ public class ConversationsController : ControllerBase
 
         var userId = GetUserIdFromClaims();
         var companyId = await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, conversationId);
-        var aiResponse = await _aiChatService.SendMessageAsync(BuildAiChatRequest(conversationId, companyId, request, userId), cancellationToken);
+        // İsteğin iptali bilerek kullanılmaz: kullanıcı uygulamadan çıkınca cevap yarıda kalmamalı
+        var aiResponse = await _aiChatService.SendMessageAsync(
+            BuildAiChatRequest(conversationId, companyId, request, userId), _applicationLifetime.ApplicationStopping);
 
         if (!aiResponse.Success)
         {
@@ -130,6 +139,16 @@ public class ConversationsController : ControllerBase
         var data = await _aiChatService.EnqueueMessageAsync(BuildAiChatRequest(conversationId, companyId, request, userId), cancellationToken);
 
         return Accepted(ApiResponse<AiChatEnqueueResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Cevap kullanıcının ekranında göründü; mesaj okundu işaretlenir ve "Cevabınız hazır" bildirimi gönderilmez.
+    /// </summary>
+    [HttpPost("{conversationId:guid}/messages/{messageId:guid}/seen")]
+    public async Task<ActionResult<ApiResponse<object>>> MarkMessageSeenAsync(Guid conversationId, Guid messageId)
+    {
+        await _conversationService.MarkMessageSeenAsync(GetUserIdFromClaims(), conversationId, messageId);
+        return Ok(ApiResponse<object>.NoContent("Mesaj görüldü olarak işaretlendi."));
     }
 
     /// <summary>

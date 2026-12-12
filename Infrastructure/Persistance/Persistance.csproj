@@ -62,6 +62,10 @@
     <EmbeddedResource Include="Migrations\Ai\2026-12-12\MoveAppKnowledgeToKnowledgeBase.sql" LogicalName="KnowledgeBase.AppMove.sql" />
     <!-- AI uygulamalarının modeli (uygulama + şirket bazında) ve asistandan bir kerelik taşıma -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddAiAppModelSettings.sql" LogicalName="AiAppModelSettings.Tables.sql" />
+    <!-- AI Sohbet'ten kaydedilen özel raporlar, mail zamanlaması ve gönderim kaydı -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddAiReports.sql" LogicalName="AiReports.Tables.sql" />
+    <!-- Kaydedilen Nebim özel sorgusunun sıralaması -->
+    <EmbeddedResource Include="Migrations\Extension\2026-12-13\AddNebimCustomQueryOrderBy.sql" LogicalName="NebimCustomQueries.OrderBy.sql" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Concretes\Services\E-Commerce\**" />

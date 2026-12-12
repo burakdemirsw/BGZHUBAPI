@@ -52,6 +52,9 @@ internal static class AiToolResultPreviewBuilder
         if (!execution.Success)
             return JsonSerializer.Serialize(new { success = false, toolName = execution.ToolName, error = execution.Error ?? "Tool execution failed." });
 
+        if (!string.IsNullOrEmpty(execution.ModelResultJson))
+            return execution.ModelResultJson;
+
         if (string.IsNullOrWhiteSpace(execution.ResponseJson))
             return JsonSerializer.Serialize(new ToolResultEnvelope(true, execution.ToolName, execution.RowCount, "none", null, null, false));
 

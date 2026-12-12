@@ -35,6 +35,7 @@ public record PushTestResponse(bool IsSent);
 /// <param name="Url">Dokununca açılan sayfa (uygulama içi adres, / ile başlar).</param>
 /// <param name="Tag">Aynı etiketli yeni bildirim telefonda öncekinin yerine geçer; boşsa her bildirim ayrı durur.</param>
 /// <param name="ReferenceKeys">Bildirimin konusu olan kayıtlar (ör. soru kimlikleri); gönderim kaydına yazılır.</param>
+/// <param name="RecipientUserIds">Verilirse bildirim yetkili alıcılardan yalnız bu kullanıcılara gider (kişiye özel bildirim).</param>
 public record PushNotificationMessage(
     Guid CompanyId,
     string TypeCode,
@@ -42,7 +43,8 @@ public record PushNotificationMessage(
     string? Body,
     string Url,
     string? Tag = null,
-    IReadOnlyCollection<string>? ReferenceKeys = null);
+    IReadOnlyCollection<string>? ReferenceKeys = null,
+    IReadOnlyCollection<Guid>? RecipientUserIds = null);
 
 /// <summary>Şirkette bir tipin geçerli durumu: açık mı ve ayarın değeri (şirket değeri, yoksa tipin varsayılanı).</summary>
 public record PushNotificationTypeState(bool IsEnabled, int? ParameterValue);

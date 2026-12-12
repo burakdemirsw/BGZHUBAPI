@@ -61,7 +61,7 @@ namespace Persistance.Concretes.Services
                 return 0;
 
             // Alıcı yoksa kayıt da yazılmaz: sonradan bildirimi açan kullanıcıya (ör. süre bildirimi) yine gidebilsin
-            var userIds = await FindRecipientsAsync(message.CompanyId, type.MenuUrl, cancellationToken);
+            var userIds = await FindRecipientsAsync(message.CompanyId, type.MenuUrl, message.RecipientUserIds, cancellationToken);
             if (userIds.Count == 0)
                 return 0;
 
@@ -102,9 +102,11 @@ namespace Persistance.Concretes.Services
 
         /// <summary>
         /// Şirketin aktif kullanıcılarından rolünde tipin menüsü bulunan ve en az bir cihazında bildirim açık olanlar.
-        /// Menü adresi yetki kontrolündeki gibi başında / olan ve olmayan biçimiyle eşlenir.
+        /// Menü adresi yetki kontrolündeki gibi başında / olan ve olmayan biçimiyle eşlenir. Kullanıcı listesi verilirse
+        /// yalnız onların arasından seçilir.
         /// </summary>
-        private async Task<List<Guid>> FindRecipientsAsync(Guid companyId, string menuUrl, CancellationToken cancellationToken)
+        private async Task<List<Guid>> FindRecipientsAsync(Guid companyId, string menuUrl,
+            IReadOnlyCollection<Guid>? onlyUserIds, CancellationToken cancellationToken)
         {
             var url = menuUrl.TrimStart('/').ToLowerInvariant();
             var urlWithSlash = "/" + url;
@@ -114,10 +116,17 @@ namespace Persistance.Concretes.Services
                 .Select(rm => rm.RoleId);
             var subscribedUserIds = _subscriptionRepository.GetAll(tracking: false).Select(s => s.UserId);
 
-            return await _userRepository
+            var users = _userRepository
                 .GetWhere(u => u.CompanyId == companyId && !u.IsBlocked
                     && subscribedUserIds.Contains(u.Id)
-                    && u.RoleUsers.Any(ru => roleIds.Contains(ru.RoleId)), tracking: false)
+                    && u.RoleUsers.Any(ru => roleIds.Contains(ru.RoleId)), tracking: false);
+            if (onlyUserIds is not null)
+            {
+                var allowedUserIds = onlyUserIds.ToList();
+                users = users.Where(u => allowedUserIds.Contains(u.Id));
+            }
+
+            return await users
                 .Select(u => u.Id)
                 .ToListAsync(cancellationToken);
         }

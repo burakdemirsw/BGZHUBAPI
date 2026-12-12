@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.Ai;
 using Ai.Application.DTOs.AiToolGap;
+using Ai.Application.DTOs.Chat;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.DTOs.Message;
 using Extension.Application;
@@ -13,6 +14,7 @@ using Extension.Application.DTOs.Company;
 using Extension.Application.DTOs.Nebim;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.Reports;
 using Extension.Application.Services;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
@@ -39,7 +41,7 @@ public class AiChatService : IAiChatService
     // AI özel sorgu yazarken tabloyu inceler, sorguyu kaydeder, hatayı düzeltir ve çalıştırır; bir soru birkaç araç turu sürebilir.
     private const int MaxToolExecutionRounds = 20;
     internal const string NebimExtensionCode = "nebim";
-    private const string ClosedCustomQueryMessage = "Bu sorgu Özel Sorgular ekranından kapatılmış, kullanma. Soruyu başka bir adla yeni sorgu yazarak cevapla.";
+    private const string ClosedCustomQueryMessage = "Bu sorgu Özel Sorgular ekranından kapatılmış, kullanma. Soruyu " + NebimCustomQueryTools.RunOnce + " ile yeni sorgu yazarak cevapla.";
 
     private const string TokenLimitMessage =
         "Bu soru için araç kullanımı sınırına ulaşıldı. Yeni araç çağırma; şu ana kadarki sonuçlarla cevap ver. Sonuçlar soruyu tam cevaplamıyorsa neyin eksik kaldığını açıkça söyle.";
@@ -56,11 +58,16 @@ public class AiChatService : IAiChatService
     private readonly IMarketplaceToolRouter _marketplaceToolRouter;
     private readonly IMarketplaceListReader _marketplaceListReader;
     private readonly IExtensionToolPermissionService _toolPermissionService;
+    private readonly IAiReportChatTool _reportChatTool;
+    private readonly IAiSavedReportChatTool _savedReportChatTool;
+    private readonly IKnowledgeBaseChatTool _knowledgeBaseChatTool;
+    private readonly INebimCustomQueryChatTool _customQueryChatTool;
     private readonly IAiToolGapService _aiToolGapService;
     private readonly IAiChatContextService _contextService;
     private readonly IAiAppModelService _appModelService;
     private readonly IAiChatConcurrencyLimiter _concurrencyLimiter;
     private readonly IAiChatQueueService _queueService;
+    private readonly IAiChatAnswerPushQueue _answerPushQueue;
     private readonly IExtensionRequestLogContextAccessor _extensionRequestLogContextAccessor;
     private readonly AiChatProcessingOptions _processingOptions;
     private readonly ILogger<AiChatService> _logger;
@@ -76,11 +83,16 @@ public class AiChatService : IAiChatService
         IMarketplaceToolRouter marketplaceToolRouter,
         IMarketplaceListReader marketplaceListReader,
         IExtensionToolPermissionService toolPermissionService,
+        IAiReportChatTool reportChatTool,
+        IAiSavedReportChatTool savedReportChatTool,
+        IKnowledgeBaseChatTool knowledgeBaseChatTool,
+        INebimCustomQueryChatTool customQueryChatTool,
         IAiToolGapService aiToolGapService,
         IAiChatContextService contextService,
         IAiAppModelService appModelService,
         IAiChatConcurrencyLimiter concurrencyLimiter,
         IAiChatQueueService queueService,
+        IAiChatAnswerPushQueue answerPushQueue,
         IExtensionRequestLogContextAccessor extensionRequestLogContextAccessor,
         IOptions<AiChatProcessingOptions> processingOptions,
         ILogger<AiChatService> logger)
@@ -95,11 +107,16 @@ public class AiChatService : IAiChatService
         _marketplaceToolRouter = marketplaceToolRouter;
         _marketplaceListReader = marketplaceListReader;
         _toolPermissionService = toolPermissionService;
+        _reportChatTool = reportChatTool;
+        _savedReportChatTool = savedReportChatTool;
+        _knowledgeBaseChatTool = knowledgeBaseChatTool;
+        _customQueryChatTool = customQueryChatTool;
         _aiToolGapService = aiToolGapService;
         _contextService = contextService;
         _appModelService = appModelService;
         _concurrencyLimiter = concurrencyLimiter;
         _queueService = queueService;
+        _answerPushQueue = answerPushQueue;
         _extensionRequestLogContextAccessor = extensionRequestLogContextAccessor;
         _processingOptions = processingOptions.Value;
         _logger = logger;
@@ -236,6 +253,13 @@ public class AiChatService : IAiChatService
             await BuildSavedQueriesInstructionAsync(request.CompanyId, toolSelection, cancellationToken));
         var (instructions, input) = _openAiClientService.BuildOpenAiMessages(systemPrompt, turn.History, effectiveMessage, turn.File, turn.FileType);
         var toolDefinitions = BuildToolDefinitions(toolSelection, marketplaceTools);
+        if (await _reportChatTool.GetToolAsync(request.CompanyId, toolDefinitions, isNebim, cancellationToken) is { } reportTool)
+            toolDefinitions.Add(reportTool);
+        if (await _savedReportChatTool.GetToolAsync(request.CompanyId, request.UserId, cancellationToken) is { } savedReportTool)
+            toolDefinitions.Add(savedReportTool);
+        toolDefinitions.Add(_knowledgeBaseChatTool.GetTool());
+        toolDefinitions.AddRange(_customQueryChatTool.GetTools(toolSelection));
+
         var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, Source: AiRequestSources.AiChat);
 
         var outcome = await RunToolLoopAsync(
@@ -263,6 +287,9 @@ public class AiChatService : IAiChatService
         conversation.LastMessageDate = assistantMessage.CreatedDate;
         _conversationRepository.Update(conversation);
         await _conversationRepository.SaveChangesAsync();
+
+        if (request.UserId is { } askedByUserId)
+            _answerPushQueue.Enqueue(new AiChatAnswerPush(request.CompanyId, askedByUserId, request.ConversationId, assistantMessage.Id, effectiveMessage));
 
         outcome.PendingAiMessages.Add(BuildAiMessageRequest(
             request.ConversationId,
@@ -359,7 +386,7 @@ public class AiChatService : IAiChatService
                     Arguments = toolArguments
                 });
 
-                var toolExecution = await HandleToolCallAsync(toolCall, request, outcome.ToolExecutions, extensionCode, offeredTools, cancellationToken);
+                var toolExecution = await HandleToolCallAsync(toolCall, request, outcome.ToolExecutions, gapScope.ExtensionId, extensionCode, offeredTools, cancellationToken);
                 outcome.ToolExecutions.Add(toolExecution);
 
                 if (AiToolGapDetector.DetectExecutionGap(toolExecution) is { } executionGap)
@@ -406,6 +433,7 @@ public class AiChatService : IAiChatService
         OpenAiToolCall toolCall,
         AiChatRequest request,
         IReadOnlyList<NebimToolExecutionResponse> previousExecutions,
+        Guid activeExtensionId,
         string activeExtensionCode,
         IReadOnlyDictionary<string, OpenAiTool> offeredTools,
         CancellationToken cancellationToken)
@@ -424,6 +452,19 @@ public class AiChatService : IAiChatService
         }
 
         var resolvedArguments = AiToolArgumentResolver.Resolve(toolCall.Function!.Arguments, previousExecutions, _logger);
+
+        if (_reportChatTool.IsReportTool(functionName))
+            return await _reportChatTool.ExecuteAsync(request.CompanyId, resolvedArguments, cancellationToken);
+
+        if (_savedReportChatTool.IsSavedReportTool(functionName))
+            return await _savedReportChatTool.ExecuteAsync(request.CompanyId, request.UserId, resolvedArguments, cancellationToken);
+
+        if (_knowledgeBaseChatTool.IsRememberTool(functionName))
+            return await _knowledgeBaseChatTool.ExecuteAsync(request.UserId, activeExtensionId, resolvedArguments, cancellationToken);
+
+        if (_customQueryChatTool.IsCustomQueryChatTool(functionName))
+            return await _customQueryChatTool.ExecuteAsync(
+                new NebimCustomQueryChatContext(request.CompanyId, request.UserId, request.ConversationId, previousExecutions), functionName, resolvedArguments, cancellationToken);
 
         var isNebim = string.Equals(activeExtensionCode, NebimExtensionCode, StringComparison.OrdinalIgnoreCase);
         if (!isNebim && _marketplaceToolRouter.CanHandle(functionName))
@@ -447,7 +488,7 @@ public class AiChatService : IAiChatService
             };
         }
 
-        // Kapatılan sorgu Nebim'de durur; modelin onu listeden bulup çalıştırması burada engellenir.
+        // Kapatılan sorgunun kaydı durur; modelin onu eski bir sohbetten hatırlayıp çalıştırması burada engellenir.
         if (NebimCustomQueryTools.IsRun(functionName)
             && await _nebimCustomQueryService.IsClosedAsync(request.CompanyId, resolvedArguments, cancellationToken))
             return new NebimToolExecutionResponse(false, functionName, functionName, string.Empty, "{}", null, null, ClosedCustomQueryMessage);
@@ -461,12 +502,12 @@ public class AiChatService : IAiChatService
             IsExportable = !isPreparation && ExtensionToolTypes.FromDescription(offeredTool.Description) == ExtensionToolTypes.Read
         };
 
-        await _nebimCustomQueryService.RecordAsync(request.CompanyId, request.UserId, execution, cancellationToken);
-        return execution;
+        await _nebimCustomQueryService.RecordRunAsync(request.CompanyId, execution, cancellationToken);
+        return execution with { DisplayName = await _nebimCustomQueryService.GetDisplayNameAsync(request.CompanyId, execution, cancellationToken) };
     }
 
     /// <summary>
-    /// Daha önce cevap getirmiş özel sorgular: model aynı tür soruda tablo inceleyip sorguyu baştan yazmasın.
+    /// Kullanıcıların kaydettirdiği özel sorgular: model aynı tür soruda tablo inceleyip sorguyu baştan yazmasın.
     /// Özel sorgu çalıştırılamıyorsa (Nebim değil, araç kapalı) <c>null</c>.
     /// </summary>
     private async Task<string?> BuildSavedQueriesInstructionAsync(Guid companyId, NebimToolSelectionResponse toolSelection, CancellationToken cancellationToken)
@@ -475,7 +516,8 @@ public class AiChatService : IAiChatService
             return null;
 
         return AiChatInstructionBuilder.BuildSavedQueriesInstruction(
-            await _nebimCustomQueryService.GetCatalogAsync(companyId, cancellationToken));
+            await _nebimCustomQueryService.GetCatalogAsync(companyId, cancellationToken),
+            toolSelection.CandidateToolNames.Exists(NebimCustomQueryTools.IsRunOnce));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

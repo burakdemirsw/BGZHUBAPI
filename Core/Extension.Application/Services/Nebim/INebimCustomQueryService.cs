@@ -7,23 +7,38 @@ using Extension.Application.DTOs.Nebim;
 namespace Extension.Application.Services.Nebim;
 
 /// <summary>
-/// AI'ın yazdığı Nebim özel sorgularının kaydı (dbo.NebimCustomQueries): sohbette kaydetme ve yeniden kullanma, ekranda
-/// listeleme ve kapatma.
+/// Kullanıcının kaydettirdiği Nebim özel sorguları (dbo.NebimCustomQueries): sohbette kaydetme ve adıyla çalıştırma, ekranda
+/// listeleme, kapatma ve silme. Sorgunun metni yalnız burada durur, müşterinin Nebim veritabanına yazılmaz.
 /// </summary>
 public interface INebimCustomQueryService
 {
     /// <summary>
-    /// Sohbette çalışan özel sorgu aracının sonucunu kayda geçirir: kaydedilen sorgu eklenir / güncellenir, kayıt döndüren
-    /// sorgunun son çalışma zamanı yazılır. Diğer araçlarda bir şey yapmaz. Hata sohbeti bozmasın diye fırlatılmaz, loglanır.
+    /// Sorguyu denetleyip kaydeder ya da günceller. Geçersiz sorgu, kullanılan ad ve aynı bilgileri gösteren başka bir kayıt
+    /// hata fırlatmaz; neden, sonuçla döner ve kayıt yapılmaz.
     /// </summary>
-    Task RecordAsync(Guid companyId, Guid? userId, NebimToolExecutionResponse execution, CancellationToken cancellationToken = default);
+    Task<NebimCustomQuerySaveResult> SaveAsync(Guid companyId, Guid? userId, SaveNebimCustomQueryRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Sohbette cevap getirmiş ve açık olan sorgular (en son kullanılanlar), ada göre sıralı.</summary>
+    /// <summary>
+    /// Kayıt döndüren kayıtlı sorgunun son çalışma zamanını yazar; diğer araçlarda bir şey yapmaz. Hata sohbeti bozmasın diye
+    /// fırlatılmaz, loglanır.
+    /// </summary>
+    Task RecordRunAsync(Guid companyId, NebimToolExecutionResponse execution, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Çalıştırılan özel sorgunun sohbette görünen adı: kayıtlı sorguda açıklamasının ilk cümlesi, kaydedilmemişte AI'ın
+    /// verdiği başlık. Diğer araçlarda ve adı bulunamayan sorguda <c>null</c>. Hata fırlatılmaz, loglanır.
+    /// </summary>
+    Task<string?> GetDisplayNameAsync(Guid companyId, NebimToolExecutionResponse execution, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbete sunulan kayıtlı sorgular (açık olanlardan en son kullanılanlar), ada göre sıralı.</summary>
     Task<NebimCustomQueryCatalog> GetCatalogAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     /// <summary>Çalıştırılmak istenen sorgu ekrandan kapatılmış mı.</summary>
     /// <param name="argumentsJson"><c>run_custom_query</c> aracının argümanları.</param>
     Task<bool> IsClosedAsync(Guid companyId, string argumentsJson, CancellationToken cancellationToken = default);
+
+    /// <summary>Şirketin bu addaki sorgusu, metniyle (kapatılmış olsa da); yoksa <c>null</c>.</summary>
+    Task<NebimCustomQueryText?> FindTextAsync(Guid companyId, string? name, CancellationToken cancellationToken = default);
 
     /// <summary>Kullanıcının şirketindeki sorgular, en yeni önce.</summary>
     Task<List<NebimCustomQueryResponse>> GetListAsync(Guid userId, CancellationToken cancellationToken = default);
@@ -32,4 +47,7 @@ public interface INebimCustomQueryService
 
     /// <summary>Sorguyu sohbette kullanıma açar / kapatır.</summary>
     Task SetActiveAsync(Guid userId, Guid id, bool isActive, CancellationToken cancellationToken = default);
+
+    /// <summary>Sorguyu siler. Kayıtlı bir özel raporun okuduğu sorgu silinmez.</summary>
+    Task DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken = default);
 }

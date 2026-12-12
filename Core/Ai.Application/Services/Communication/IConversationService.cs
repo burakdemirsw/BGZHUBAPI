@@ -53,6 +53,12 @@ namespace Ai.Application.Services
         Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked, string? reason = null, string? description = null);
 
         /// <summary>
+        /// Cevabı kullanıcı ekranda gördü: mesajı okundu işaretler, "Cevabınız hazır" bildirimi gönderilmez.
+        /// Konuşma başka şirketinse <c>AppErrors.ConversationNotFound</c>, mesaj yoksa <c>AppErrors.MessageNotFound</c>.
+        /// </summary>
+        Task MarkMessageSeenAsync(Guid userId, Guid conversationId, Guid messageId);
+
+        /// <summary>
         /// Mesaja ait like/dislike gerekçelerini döner.
         /// </summary>
         Task<List<MessageReactionReasonResponse>> GetMessageReactionReasonsAsync(Guid conversationId, Guid messageId);

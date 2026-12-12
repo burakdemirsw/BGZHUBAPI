@@ -1,0 +1,37 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Ai.Application.DTOs.Chat;
+using Ai.Application.DTOs.Report;
+
+namespace Ai.Application.Services;
+
+/// <summary>
+/// AI Sohbet'ten kaydedilen özel raporlar. Kullanıcı kendi raporlarını ve şirketinde paylaşılanları görür; raporu yalnız
+/// yazan değiştirir ve siler. Başka şirketin raporu bulunamadı sayılır.
+/// </summary>
+public interface IAiReportService
+{
+    /// <summary>Yanıttaki rapor ya da listenin kaydetme penceresindeki ilk değerleri.</summary>
+    Task<AiReportDraftResponse> GetDraftAsync(Guid userId, AiReportMessageRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Yanıttaki özel raporun Excel dosyası; kaydetmek gerekmez.</summary>
+    Task<AiChatExportFile> ExportMessageAsync(Guid userId, AiReportMessageRequest request, CancellationToken cancellationToken = default);
+
+    Task<AiReportResponse> SaveAsync(Guid userId, SaveAiReportRequest request, CancellationToken cancellationToken = default);
+
+    Task<List<AiReportResponse>> GetReportsAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<AiReportResponse> GetReportAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default);
+
+    Task<AiReportResponse> UpdateAsync(Guid userId, Guid reportId, UpdateAiReportRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Raporu zamanlamasıyla birlikte siler.</summary>
+    Task DeleteAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default);
+
+    /// <summary>Kaynak listeleri okuyup raporu hesaplar.</summary>
+    Task<AiReportResultResponse> RunAsync(Guid userId, Guid reportId, RunAiReportRequest request, CancellationToken cancellationToken = default);
+
+    Task<AiChatExportFile> ExportAsync(Guid userId, Guid reportId, RunAiReportRequest request, CancellationToken cancellationToken = default);
+}

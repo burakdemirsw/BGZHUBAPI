@@ -14,6 +14,7 @@ internal static class ExportWorkbookWriter
     internal const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private const string InfoSheetName = "Bilgi";
+    private const string DefaultSheetName = "Rapor";
     private const string DateFormat = "dd.mm.yyyy";
     private const string DateTimeFormat = "dd.mm.yyyy hh:mm";
     private const string MoneyFormat = "#,##0.00";
@@ -27,18 +28,20 @@ internal static class ExportWorkbookWriter
     private const int WidthSampleRows = 500;
 
     /// <param name="preparedAt">Türkiye saatiyle hazırlanma zamanı.</param>
-    internal static byte[] Write(ExportSheet sheet, string title, DateTime preparedAt, bool isTruncated)
+    /// <param name="period">Listenin dönemi; boşsa bilgi sayfasına yazılmaz.</param>
+    /// <param name="totals">Listenin altına kalın yazılan genel toplam satırı (kolonlarla aynı sırada).</param>
+    internal static byte[] Write(ExportSheet sheet, string title, DateTime preparedAt, bool isTruncated, string? period = null, object?[]? totals = null)
     {
         using var workbook = new XLWorkbook();
-        WriteList(workbook.Worksheets.Add(ToSheetName(title)), sheet);
-        WriteInfo(workbook.Worksheets.Add(InfoSheetName), sheet, title, preparedAt, isTruncated);
+        WriteList(workbook.Worksheets.Add(ToSheetName(title)), sheet, totals);
+        WriteInfo(workbook.Worksheets.Add(InfoSheetName), sheet, title, preparedAt, isTruncated, period);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
     }
 
-    private static void WriteList(IXLWorksheet worksheet, ExportSheet sheet)
+    private static void WriteList(IXLWorksheet worksheet, ExportSheet sheet, object?[]? totals)
     {
         for (var index = 0; index < sheet.Columns.Count; index++)
         {
@@ -49,12 +52,13 @@ internal static class ExportWorkbookWriter
         }
 
         for (var rowIndex = 0; rowIndex < sheet.Rows.Count; rowIndex++)
+            WriteRow(worksheet, rowIndex + 2, sheet.Rows[rowIndex]);
+
+        if (totals is not null)
         {
-            for (var columnIndex = 0; columnIndex < sheet.Columns.Count; columnIndex++)
-            {
-                if (sheet.Rows[rowIndex][columnIndex] is { } value)
-                    worksheet.Cell(rowIndex + 2, columnIndex + 1).Value = ToCellValue(value);
-            }
+            // Süzgecin dışında kalır; liste sıralanınca toplam satırı yerinden oynamaz.
+            WriteRow(worksheet, sheet.Rows.Count + 2, totals);
+            worksheet.Row(sheet.Rows.Count + 2).Style.Font.Bold = true;
         }
 
         worksheet.Row(1).Style.Font.Bold = true;
@@ -62,7 +66,16 @@ internal static class ExportWorkbookWriter
         worksheet.Range(1, 1, sheet.Rows.Count + 1, sheet.Columns.Count).SetAutoFilter();
     }
 
-    private static void WriteInfo(IXLWorksheet worksheet, ExportSheet sheet, string title, DateTime preparedAt, bool isTruncated)
+    private static void WriteRow(IXLWorksheet worksheet, int rowNumber, object?[] cells)
+    {
+        for (var columnIndex = 0; columnIndex < cells.Length; columnIndex++)
+        {
+            if (cells[columnIndex] is { } value)
+                worksheet.Cell(rowNumber, columnIndex + 1).Value = ToCellValue(value);
+        }
+    }
+
+    private static void WriteInfo(IXLWorksheet worksheet, ExportSheet sheet, string title, DateTime preparedAt, bool isTruncated, string? period)
     {
         var lines = new List<(string Name, XLCellValue Value)>
         {
@@ -71,6 +84,9 @@ internal static class ExportWorkbookWriter
             ("Kayıt adedi", sheet.RecordCount),
             ("Satır adedi", sheet.Rows.Count)
         };
+
+        if (period is not null)
+            lines.Insert(1, ("Dönem", period));
 
         if (isTruncated)
             lines.Add(("Uyarı", "Liste çok uzun olduğu için tamamı alınamadı. Tarih aralığını daraltıp yeniden indirin."));
@@ -136,6 +152,9 @@ internal static class ExportWorkbookWriter
     private static string ToSheetName(string title)
     {
         var name = string.Concat(title.Where(character => !@"[]*?/\:'".Contains(character))).Trim();
+        if (name.Length == 0)
+            return DefaultSheetName;
+
         return name.Length <= MaxSheetNameLength ? name : name[..MaxSheetNameLength];
     }
 }

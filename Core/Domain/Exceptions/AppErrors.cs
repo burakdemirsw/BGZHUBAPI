@@ -92,6 +92,7 @@ namespace Domain.Exceptions
         // ── MailSetting ──
         public static AppException MailSettingNotFound => new("MAIL_001", "Mail ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException MailSettingBlocked => new("MAIL_002", "Mail ayarı engellenmiştir.", (int)HttpStatusCode.Forbidden);
+        public static AppException MailDefaultAccountMissing => new("MAIL_003", "Mail gönderimi şu an kapalı: gönderen mail hesabı tanımlı değil. Sistem yöneticinize başvurun.", (int)HttpStatusCode.ServiceUnavailable);
 
         // ── ReleaseNote ──
         public static AppException ReleaseNoteNotFound => new("RELNOTE_001", "Sürüm notu bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -163,6 +164,15 @@ namespace Domain.Exceptions
         public static AppException AiChatExportToolUnavailable => new("AI_030", "Bu listeye artık erişilemiyor: eklenti kapatılmış ya da izni kaldırılmış.", (int)HttpStatusCode.BadRequest);
         public static AppException AiChatExportFailed => new("AI_031", "Liste şu an alınamadı. Birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
         public static AppException AiChatExportEmpty => new("AI_032", "Listede artık kayıt yok; Excel hazırlanmadı.", (int)HttpStatusCode.BadRequest);
+
+        // ── AI Sohbet özel raporları ──
+        public static AppException AiReportNotFound => new("AI_033", "Rapor bulunamadı; silinmiş ya da paylaşımı kapatılmış olabilir.", (int)HttpStatusCode.NotFound);
+        public static AppException AiReportSourceNotFound => new("AI_034", "Bu yanıtta kaydedilecek bir rapor ya da liste yok.", (int)HttpStatusCode.NotFound);
+        public static AppException AiReportInvalidRequest(string message) => new("AI_035", message, (int)HttpStatusCode.BadRequest);
+        public static AppException AiReportEmpty => new("AI_036", "Bu dönemde raporda kayıt yok.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiReportExternalRecipients(string addresses) => new("AI_037", $"Şirketinizin kullanıcısı olmayan adresler var: {addresses}. Göndermek için onaylayın.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiReportMailLimitReached(int limit) => new("AI_038", $"Şirketinizin günlük rapor maili sınırına ({limit}) ulaşıldı. Yarın yeniden deneyin.", (int)HttpStatusCode.TooManyRequests);
+        public static AppException AiReportMailFailed => new("AI_039", "Rapor maili gönderilemedi. Adresleri denetleyip birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
 
         // ── AiRequestLog ──
         public static AppException AiRequestLogNotFound => new("AI_011", "AI istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -545,6 +555,7 @@ namespace Domain.Exceptions
         public static AppException NebimIntegratorConnectionFailed => new("NEBIM_001", "Nebim Integrator bağlantısı kurulamadı.", (int)HttpStatusCode.BadGateway);
         public static AppException NebimProcNameRequired => new("NEBIM_002", "Çalıştırılacak sorgu adı (ProcName) zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException NebimCustomQueryNotFound => new("NEBIM_003", "Özel sorgu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException NebimCustomQueryInUse(int reportCount) => new("NEBIM_004", $"Bu sorguyu {reportCount} kayıtlı rapor kullanıyor; silinirse raporlar açılmaz. Sohbette kullanılmasını istemiyorsanız sorguyu kapatın.", (int)HttpStatusCode.Conflict);
 
         /// <summary>
         /// Nebim Integrator'dan dönen dinamik hata mesajları için factory method.

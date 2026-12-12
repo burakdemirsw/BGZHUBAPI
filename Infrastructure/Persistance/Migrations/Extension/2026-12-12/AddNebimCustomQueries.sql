@@ -1,11 +1,12 @@
 /*
     AI Sohbet'te AI'ın yazdığı Nebim özel sorgularının kaydı (dbo.NebimCustomQueries).
 
-    Sorgunun kendisi Nebim veritabanındadır (dbo.ai_custom_<Name>). Bu tablo iki iş içindir:
-      - Cevap getiren sorgu (LastRunDate dolu) AI'a hazır liste olarak verilir; aynı tür soruda tablolar yeniden
-        incelenmez, sorgu baştan yazılmaz.
-      - Özel Sorgular ekranı (/ai-chat/custom-queries): sorgu listelenir, SQL'i görülür, yanlışsa kapatılır
-        (IsActive = 0: sohbette kullanılmaz, Nebim'den silinmez).
+    Sorgunun metni yalnız bu tablodadır ve her çalışmada Nebim'e buradan gönderilir (1.0.0.35 ve öncesi sorguyu ayrıca
+    Nebim'e dbo.ai_custom_<Name> olarak basıyordu). Sıralaması OrderBy kolonundadır (2026-12-13/AddNebimCustomQueryOrderBy.sql).
+      - Kayıtlı sorgu (LastRunDate dolu) AI'a hazır liste olarak verilir; aynı tür soruda tablolar yeniden incelenmez, sorgu
+        baştan yazılmaz.
+      - Özel Sorgular ekranı (/ai-chat/custom-queries): sorgu listelenir, SQL'i görülür, kapatılır (IsActive = 0: sohbette
+        kullanılmaz) ya da silinir.
 
     Var olan sorgular sohbet kayıtlarından (dbo.AiMessages: save_custom_query / run_custom_query çağrıları ve sonuçları)
     eklenir; tabloda olan sorguya dokunulmaz. API yayınlanana kadar yazılan sorgular için yayından sonra bir kez daha
@@ -23,7 +24,7 @@ BEGIN
     (
         Id            UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_NebimCustomQueries PRIMARY KEY DEFAULT NEWID(),
         CompanyId     UNIQUEIDENTIFIER NOT NULL,
-        Name          NVARCHAR(100)    NOT NULL, -- Nebim'deki ad, ai_custom_ ön eki olmadan
+        Name          NVARCHAR(100)    NOT NULL, -- kısa ad, ör. saatlik_siparis_adedi
         Description   NVARCHAR(1000)   NOT NULL,
         SqlText       NVARCHAR(MAX)    NOT NULL,
         Parameters    NVARCHAR(1000)   NULL,     -- virgülle ayrılmış adlar

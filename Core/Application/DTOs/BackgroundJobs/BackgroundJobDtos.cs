@@ -14,6 +14,7 @@ public static class BackgroundJobCodes
     public const string ExchangeRateSync = "EXCHANGE_RATE_SYNC";
     public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";
     public const string StorefrontImageIndex = "STOREFRONT_IMAGE_INDEX";
+    public const string AiReportMail = "AI_REPORT_MAIL";
 
     /// <summary>
     /// İşin ait olduğu uygulamanın kodu (<see cref="BackgroundJobApps"/>). Yeni iş eklenince buraya da yazılır;
@@ -24,6 +25,7 @@ public static class BackgroundJobCodes
         MarketplaceQuestionSync or MarketplaceQuestionAutoAnswer or MarketplaceQuestionDeadlinePush => BackgroundJobApps.MarketplaceQuestions,
         StorefrontCatalogSync or StorefrontImageIndex => BackgroundJobApps.StorefrontAssistant,
         WmsOrderSync => BackgroundJobApps.Wms,
+        AiReportMail => BackgroundJobApps.AiChat,
         ExchangeRateSync => BackgroundJobApps.Shared,
         _ => null,
     };
@@ -35,6 +37,7 @@ public static class BackgroundJobApps
     public const string MarketplaceQuestions = "MARKETPLACE_QUESTIONS";
     public const string StorefrontAssistant = "STOREFRONT_ASSISTANT";
     public const string Wms = "WMS";
+    public const string AiChat = "AI_CHAT";
 
     /// <summary>Tek bir uygulamaya ait olmayan, bütün uygulamaların kullandığı işler (ör. döviz kuru).</summary>
     public const string Shared = "SYSTEM";

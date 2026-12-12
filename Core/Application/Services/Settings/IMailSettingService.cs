@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.MailSetting;
 
@@ -20,6 +21,12 @@ namespace Application.Services
         /// Belirtilen mail ayarı üzerinden mail gönderir.
         /// </summary>
         Task<SendMailResponse> SendMailAsync(SendMailRequest request);
+
+        /// <summary>
+        /// Varsayılan hesaptan (IsFirst) tek alıcıya mail gönderir; ek ve yanıt adresi taşıyabilir. Yalnız uygulamanın
+        /// kendi servisleri kullanır, HTTP ucu yoktur.
+        /// </summary>
+        Task<SendMailResponse> SendFromDefaultAsync(OutgoingMail mail, CancellationToken cancellationToken = default);
 
         // ══════════════════════════════════════════════════════════════════════════════
         // TEMPLATE MAIL METOTLARI

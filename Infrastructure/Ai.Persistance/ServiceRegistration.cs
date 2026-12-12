@@ -7,8 +7,12 @@ using Ai.Persistance.Concretes.Repositories;
 using Ai.Persistance.Concretes.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices;
 using Ai.Persistance.Concretes.Services.AiChatServices.Export;
+using Ai.Persistance.Concretes.Services.AiChatServices.Push;
 using Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 using Ai.Persistance.Concretes.Services.Communication;
+using Ai.Persistance.Concretes.Services.Reports;
+using Application.Services;
+using Application.Services.BackgroundJobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -58,8 +62,27 @@ namespace Ai.Persistance
             services.AddScoped<IAiToolGapReasonRepository, AiToolGapReasonRepository>();
             services.AddScoped<IAiToolGapRepository, AiToolGapRepository>();
             services.AddScoped<IAiToolGapService, AiToolGapService>();
+            services.AddScoped<IKnowledgeBaseChatTool, KnowledgeBaseChatTool>();
+            services.AddScoped<NebimLastQueryReader>();
+            services.AddScoped<INebimCustomQueryChatTool, NebimCustomQueryChatTool>();
             services.AddScoped<IAiChatService, AiChatService>();
             services.AddScoped<IAiChatExportService, AiChatExportService>();
+            services.AddScoped<IAiChatListReader, AiChatListReader>();
+
+            // AI Sohbet'in özel raporları: hazırlama aracı, kaydetme, mail ve zamanlama
+            services.AddScoped<IAiReportRepository, AiReportRepository>();
+            services.AddScoped<IAiReportScheduleRepository, AiReportScheduleRepository>();
+            services.AddScoped<IAiReportDeliveryRepository, AiReportDeliveryRepository>();
+            services.AddScoped<IAiReportRunner, AiReportRunner>();
+            services.AddScoped<IAiReportChatTool, AiReportChatTool>();
+            services.AddScoped<IAiSavedReportChatTool, AiSavedReportChatTool>();
+            services.AddScoped<AiReportAccess>();
+            services.AddScoped<AiReportMailer>();
+            services.AddScoped<AiReportScheduleSender>();
+            services.AddScoped<IAiReportService, AiReportService>();
+            services.AddScoped<IAiReportMailService, AiReportMailService>();
+            services.AddScoped<IScheduledJob, AiReportMailJob>();
+
             services.AddScoped<IAiAppModelSettingRepository, AiAppModelSettingRepository>();
             services.AddScoped<IAiAppModelService, AiAppModelService>();
 
@@ -89,6 +112,14 @@ namespace Ai.Persistance
             services.AddScoped<IAiChatValidationService, AiChatValidationService>();
             services.AddSingleton<IAiChatQueueService, AiChatQueueService>();
             services.AddHostedService<AiChatBackgroundService>();
+
+            // Telefon bildirimi: kullanıcının görmediği cevap
+            services.AddScoped<IPushNotificationTypeProvider, AiChatPushNotificationTypeProvider>();
+            services.AddScoped<IAiChatPushNotifier, AiChatPushNotifier>();
+            services.AddSingleton<AiChatAnswerPushQueue>();
+            services.AddSingleton<IAiChatAnswerPushQueue>(sp => sp.GetRequiredService<AiChatAnswerPushQueue>());
+            services.AddHostedService<AiChatAnswerPushWorker>();
+
             services.AddScoped<IAiChatValidator, SubscriptionValidator>();
             services.AddScoped<IAiChatValidator, EscalateToHumanValidator>();
             services.AddScoped<IAiChatValidator, WorkHoursValidator>();

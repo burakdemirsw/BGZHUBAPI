@@ -7,6 +7,7 @@ using Extension.Application.DTOs.Marketplace;
 using Extension.Application.DTOs.Nebim;
 using Ai.Application.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices.Export;
+using Ai.Persistance.Concretes.Services.Reports;
 using TicimaxOrderService;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
@@ -74,7 +75,8 @@ internal static class AiChatRenderPayloadBuilder
             primaryImage?.Url,
             HasExcel: export is not null,
             ExcelUrl: null,
-            export);
+            export,
+            ReadReport(renderExecutions.LastOrDefault()));
 
         return new RenderResult(payload, JsonSerializer.Serialize(payload));
     }
@@ -88,6 +90,12 @@ internal static class AiChatRenderPayloadBuilder
             ? BuildTableFromArray(arrayElement, rowCount, maxRows)
             : null;
     }
+
+    /// <summary>Özel raporun tarifi; başka aracın sonucunda null.</summary>
+    private static AiChatReport? ReadReport(NebimToolExecutionResponse? execution)
+        => execution is { RouteType: AiReportChatResponse.RouteType, ArgumentsJson: { } reportJson }
+            ? JsonSerializer.Deserialize<AiChatReport>(reportJson)
+            : null;
 
     private static List<NebimToolExecutionResponse> SelectRenderToolExecutions(List<NebimToolExecutionResponse> toolExecutions)
     {
@@ -117,6 +125,19 @@ internal static class AiChatRenderPayloadBuilder
         if (!execution.Success || string.IsNullOrWhiteSpace(execution.ResponseJson))
             return;
 
+        if (execution.RouteType == AiReportChatResponse.RouteType)
+        {
+            var report = ReadReport(execution);
+            blocks.Add(new AiChatContentBlock(
+                Type: AiReportChatResponse.RouteType,
+                Title: report?.Title,
+                Order: order++,
+                Table: JsonSerializer.Deserialize<AiChatTableData>(execution.ResponseJson),
+                TotalCount: execution.TotalCount,
+                SavedReportId: report?.SavedReportId));
+            return;
+        }
+
         // Sipariş/kargo kartı üretilebiliyorsa ham tablo yerine tek tip kart gösterilir.
         if (string.Equals(execution.RouteType, MarketplaceSelectRouteType, StringComparison.OrdinalIgnoreCase))
         {
@@ -125,7 +146,7 @@ internal static class AiChatRenderPayloadBuilder
             {
                 blocks.Add(new AiChatContentBlock(
                     Type: "order",
-                    Title: execution.ToolName,
+                    Title: execution.DisplayName,
                     Order: order++,
                     Orders: orderCards.Take(MaxRenderPayloadOrderCards).ToList(),
                     TotalCount: Math.Max(execution.TotalCount ?? 0, orderCards.Count)));
@@ -135,7 +156,7 @@ internal static class AiChatRenderPayloadBuilder
             var cargoCards = TryBuildCargoTrackingCards(execution.ToolName, execution.ResponseJson);
             if (cargoCards is { Count: > 0 })
             {
-                blocks.Add(new AiChatContentBlock(Type: "cargo", Title: execution.ToolName, Order: order++, Cargos: cargoCards));
+                blocks.Add(new AiChatContentBlock(Type: "cargo", Title: execution.DisplayName, Order: order++, Cargos: cargoCards));
                 return;
             }
         }
@@ -146,14 +167,14 @@ internal static class AiChatRenderPayloadBuilder
 
             var table = TryBuildTableData(document.RootElement, execution.TotalCount ?? execution.RowCount, MaxRenderPayloadTableRows);
             if (table is not null)
-                blocks.Add(new AiChatContentBlock(Type: "table", Title: execution.ToolName, Order: order++, Table: table));
+                blocks.Add(new AiChatContentBlock(Type: "table", Title: execution.DisplayName, Order: order++, Table: table));
 
             var images = ExtractImages(document.RootElement);
             if (images.Count > 0)
             {
                 blocks.Add(new AiChatContentBlock(
                     Type: images.Count == 1 ? "image" : "imageGallery",
-                    Title: execution.ToolName,
+                    Title: execution.DisplayName,
                     Order: order++,
                     Images: images));
             }

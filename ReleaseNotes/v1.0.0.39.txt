@@ -1,0 +1,22 @@
+Sürüm 1.0.0.39 - 13.12.2026 01:17
+
+AI Sohbet
+- Yapay zekâya kalıcı kural öğretebilirsiniz: "Hediye paketi ürün değil, raporlara katma, bunu hatırla" gibi yazdığınızda kaydedeceği
+  metni gösterir, onaylarsanız Bilgi Bankası'na ekler. Kural şirketinizdeki herkesin sorularında geçerli olur; Bilgi Bankası
+  ekranından düzeltilebilir ya da silinebilir.
+- Yapay zekânın hazırladığı tabloyu sohbetten düzeltebilirsiniz: "raporu güncelle, hediye paketini çıkar" ya da "raporu güncelle, tutarı
+  da göster" yazmanız yeterli. Kayıtlı bir sorguyu düzelttiyseniz aynı soru yeniden sorulunca düzeltilmiş hâli gelir.
+- Yapay zekânın Nebim sorularınız için yazdığı sorgular artık kendiliğinden kaydedilmiyor, Nebim veritabanınıza da bir şey eklenmiyor.
+  Cevabı saklamak isterseniz "bunu kaydet" yazmanız yeterli; sorgu Özel Sorgular ekranına eklenir ve sonraki sorularda kullanılır.
+- Kaydetmek istediğiniz sorgunun benzeri varsa yapay zekâ önce soruyor: var olanı mı güncellesin, yeni mi kaydetsin.
+- Yapay zekânın yazdığı sorguyla gelen tablonun üstünde sorgunun ne gösterdiği yazıyor (örn. "Tarih aralığında saate göre
+  satış siparişi adedi").
+- Yapay zekâ artık özel rapor hazırlıyor: "Geçen hafta pazaryerine göre satış raporu hazırla" gibi bir istekte siparişleri,
+  iadeleri ya da ürünleri baştan sona okuyor, süzüyor, grupluyor ve topluyor. Birden çok pazaryeri tek raporda birleşebiliyor.
+- Hazırlanan raporlar ve listeler kaydedilebiliyor. Kaydedilen rapor her açıldığında verisi yeniden okunuyor; raporu yalnız
+  yazan kişi görüyor, isterse şirketiyle paylaşıyor.
+- Kaydedilen rapor sohbette adıyla açılabiliyor: "Aylık Satış raporunu getir" ya da "Aylık Satış raporunu geçen ay için getir"
+  yazmak yeterli. "Hangi raporlarım var?" diye de sorulabiliyor.
+- Cevap hazırlanırken uygulamadan çıksanız da cevap yarıda kalmıyor, sohbete kaydediliyor. Cevabı görmediyseniz soruyu soran kişiye
+  "Cevabınız hazır" bildirimi gidiyor.
+- Raporlar mail ile gönderilebiliyor; istenirse her gün, her hafta ya da her ay belirlenen saatte kendiliğinden gidiyor.

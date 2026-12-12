@@ -49,6 +49,9 @@ namespace Persistance.Context
         public DbSet<AiToolGapReason> AiToolGapReasons { get; set; }
         public DbSet<AiToolGap> AiToolGaps { get; set; }
         public DbSet<AiAppModelSetting> AiAppModelSettings { get; set; }
+        public DbSet<AiReport> AiReports { get; set; }
+        public DbSet<AiReportSchedule> AiReportSchedules { get; set; }
+        public DbSet<AiReportDelivery> AiReportDeliveries { get; set; }
         public DbSet<KnowledgeBaseType> KnowledgeBaseTypes { get; set; }
         public DbSet<KnowledgeBaseEntry> KnowledgeBaseEntries { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
@@ -1404,6 +1407,63 @@ namespace Persistance.Context
                     .HasDatabaseName("UQ_AiAppModelSettings_App_Company");
             });
 
+            // AI Sohbet'ten kaydedilen özel raporlar: tarif saklanır, sonuç saklanmaz.
+            modelBuilder.Entity<AiReport>(entity =>
+            {
+                entity.ToTable("AiReports");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.DefinitionJson).IsRequired();
+                entity.Property(e => e.FixedRange).HasMaxLength(50);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.CreatedUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.CreatedUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyId, e.CreatedUserId })
+                    .HasDatabaseName("IX_AiReports_Company_User");
+            });
+
+            modelBuilder.Entity<AiReportSchedule>(entity =>
+            {
+                entity.ToTable("AiReportSchedules");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Frequency).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.Recipients).IsRequired().HasMaxLength(3000);
+                entity.Property(e => e.Note).HasMaxLength(500);
+
+                entity.HasOne(e => e.Report)
+                    .WithOne(r => r.Schedule)
+                    .HasForeignKey<AiReportSchedule>(e => e.ReportId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.ReportId).IsUnique().HasDatabaseName("UQ_AiReportSchedules_Report");
+                entity.HasIndex(e => new { e.IsActive, e.NextRunDate }).HasDatabaseName("IX_AiReportSchedules_Due");
+            });
+
+            // Rapor silinse de gönderim kaydı kalır; bu yüzden rapora FK yoktur.
+            modelBuilder.Entity<AiReportDelivery>(entity =>
+            {
+                entity.ToTable("AiReportDeliveries");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.Recipients).IsRequired().HasMaxLength(3000);
+                entity.Property(e => e.ErrorMessage).HasMaxLength(500);
+
+                entity.HasIndex(e => new { e.ReportId, e.CreatedDate }).HasDatabaseName("IX_AiReportDeliveries_Report");
+                entity.HasIndex(e => new { e.CompanyId, e.CreatedDate }).HasDatabaseName("IX_AiReportDeliveries_Company");
+            });
+
             // Ortak bilgi bankası: tipler bütün uygulamalar için tek liste; kayıtlar uygulama + şirket (boşsa genel) ile ayrılır.
             modelBuilder.Entity<KnowledgeBaseType>(entity =>
             {
@@ -1595,7 +1655,8 @@ namespace Persistance.Context
                     .HasDatabaseName("UX_NebimQueryParameters_Query_Param");
             });
 
-            // AI'ın yazdığı Nebim özel sorguları; tablo: Migrations/Extension/2026-12-12/AddNebimCustomQueries.sql
+            // Kaydedilen Nebim özel sorguları; tablo: Migrations/Extension/2026-12-12/AddNebimCustomQueries.sql,
+            // OrderBy: Migrations/Extension/2026-12-13/AddNebimCustomQueryOrderBy.sql
             modelBuilder.Entity<NebimCustomQuery>(entity =>
             {
                 entity.ToTable("NebimCustomQueries");
@@ -1606,6 +1667,7 @@ namespace Persistance.Context
                 entity.Property(e => e.Description).IsRequired().HasMaxLength(1000);
                 entity.Property(e => e.SqlText).IsRequired();
                 entity.Property(e => e.Parameters).HasMaxLength(1000);
+                entity.Property(e => e.OrderBy).HasMaxLength(200);
                 entity.Property(e => e.IsActive).IsRequired();
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();

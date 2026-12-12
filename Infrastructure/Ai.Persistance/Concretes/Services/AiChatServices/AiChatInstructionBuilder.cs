@@ -5,6 +5,7 @@ using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
 using Extension.Application.DTOs.Company;
 using Extension.Application.DTOs.Nebim;
+using Extension.Application.Services.Nebim;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
@@ -56,10 +57,11 @@ internal static class AiChatInstructionBuilder
     }
 
     /// <summary>
-    /// Nebim'de daha önce yazılıp cevap getirmiş özel sorguları modele bildirir. Listenin nasıl kullanılacağı Bilgi
-    /// Bankası'ndaki talimattadır. Sorgu yoksa <c>null</c>.
+    /// Kullanıcıların kaydettirdiği özel sorguları modele bildirir. Sorgu yazma ve kaydetme adımları Bilgi Bankası'ndaki
+    /// talimattadır. Sorgu yoksa <c>null</c>.
     /// </summary>
-    internal static string? BuildSavedQueriesInstruction(NebimCustomQueryCatalog catalog)
+    /// <param name="canUpdate">Kullanıcı isteyince sorgu bu turda güncellenebilir mi.</param>
+    internal static string? BuildSavedQueriesInstruction(NebimCustomQueryCatalog catalog, bool canUpdate)
     {
         ArgumentNullException.ThrowIfNull(catalog);
 
@@ -68,15 +70,21 @@ internal static class AiChatInstructionBuilder
 
         var lines = new List<string>
         {
-            "KAYITLI SORGULAR: Aşağıdaki özel sorgular daha önce cevap getirdi. Soruya uyan varsa list_custom_queries, describe_tables " +
-            "ve save_custom_query çağırmadan doğrudan run_custom_query ile o adı ve sorunun değerlerini vererek çalıştır."
+            "KAYITLI SORGULAR: Aşağıdaki özel sorguları kullanıcılar kaydettirdi. Soruya uyan varsa describe_tables ve yeni sorgu yazmadan " +
+            "doğrudan run_custom_query ile o adı ve sorunun değerlerini vererek çalıştır. " +
+            "Birden çok sorgu uyuyorsa, açıklamasında Bilgi Bankası'ndaki kuralı (ör. raporlara alınmayan ürün kodu) uyguladığı yazanı seç."
         };
+
+        // Sorgu kuraldan önce yazılmış olabilir: tablo sorgunun ham sonucudur, kural ancak sorgu güncellenince tabloya yansır.
+        if (canUpdate)
+            lines.Add($"Sonuçta kurala uymayan kayıt çıkarsa cevabı kurala göre yaz ve kullanıcıya \"raporu güncelle\" derse tablonun da düzeleceğini söyle. " +
+                $"Kullanıcı raporu güncellemeni isterse {NebimCustomQueryTools.Read} ile başla ve sorguyu aynı adla güncelle.");
 
         lines.AddRange(catalog.Queries.Select(query =>
             $"- {query.Name}: {ToSingleLine(query.Description)} | parametreler: {query.Parameters ?? "yok"} | kolonlar: {query.ResultColumns}"));
 
         if (catalog.HasMore)
-            lines.Add("Liste en son kullanılanlardır; diğerleri list_custom_queries ile bulunur.");
+            lines.Add("Liste en son kullanılanlardır; diğerleri Özel Sorgular ekranındadır ve adı söylenirse çalıştırılabilir.");
 
         return string.Join("\n", lines);
     }

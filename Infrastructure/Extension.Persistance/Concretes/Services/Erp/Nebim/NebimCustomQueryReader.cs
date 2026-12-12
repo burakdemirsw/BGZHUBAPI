@@ -1,46 +1,37 @@
-using System;
 using System.Linq;
 using System.Text.Json.Nodes;
-using Extension.Application.DTOs.Nebim;
+using System.Text.RegularExpressions;
 using Extension.Application.Services.Nebim;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 
 /// <summary>
-/// Özel sorgu araçlarının çağrı argümanlarından ve Nebim yanıtından kayda geçecek bilgiyi okur.
+/// Özel sorgu araçlarının argümanlarını ve Nebim'in tek satırlık yanıtını okur; alan adlarında büyük / küçük harf ayrılmaz.
 /// </summary>
 internal static class NebimCustomQueryReader
 {
-    internal sealed record SavedQuery(string Name, string Description, string SqlText, string? Parameters, string? ResultColumns);
+    private const int DisplayNameMaxLength = 120;
 
-    /// <summary>
-    /// Kaydedilen sorgu; Nebim sorguyu reddettiyse (araç çalışır ama <c>Success</c> false döner) null.
-    /// </summary>
-    internal static SavedQuery? ReadSaved(NebimToolExecutionResponse execution)
-    {
-        var result = ReadFirstRow(execution.ResponseJson);
-        if (result is null || ReadText(result, "Success")?.ToLowerInvariant() is not ("true" or "1"))
-            return null;
-
-        var arguments = ReadFirstRow(execution.ArgumentsJson);
-        var name = NebimCustomQueryTools.NormalizeName(ReadText(result, "ProcedureName") ?? ReadText(arguments, "Name"));
-        var sqlText = ReadText(arguments, "SqlText");
-        if (name.Length == 0 || sqlText is null)
-            return null;
-
-        return new SavedQuery(
-            name,
-            ReadText(arguments, "Description") ?? name,
-            sqlText,
-            ReadText(result, "Parameters"),
-            ReadText(result, "ResultColumns"));
-    }
+    // "vb. hariç" gibi kısaltmalarda bölünmesin diye cümle sonu ancak büyük harf izliyorsa sayılır.
+    private static readonly Regex SentenceEnd = new(@"(?<=[.!?])\s+(?=\p{Lu})", RegexOptions.Compiled);
 
     /// <summary><c>run_custom_query</c> argümanlarındaki sorgu adı; okunamazsa boş.</summary>
     internal static string ReadQueryName(string? argumentsJson)
         => NebimCustomQueryTools.NormalizeName(ReadText(ReadFirstRow(argumentsJson), "Name"));
 
-    private static JsonObject? ReadFirstRow(string? json)
+    /// <summary>Sorgunun açıklamasından sohbette başlık olacak ad: ilk cümle, uzunsa kelime sınırından kısaltılır.</summary>
+    internal static string ToDisplayName(string description)
+    {
+        var sentence = SentenceEnd.Split(description.Trim(), 2)[0].TrimEnd('.');
+        if (sentence.Length <= DisplayNameMaxLength)
+            return sentence;
+
+        var end = sentence.LastIndexOf(' ', DisplayNameMaxLength);
+        return sentence[..(end > 0 ? end : DisplayNameMaxLength)] + "…";
+    }
+
+    /// <summary>JSON nesnesi ya da nesne dizisinin ilk satırı; boş ve başka biçimde <c>null</c>.</summary>
+    internal static JsonObject? ReadFirstRow(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
             return null;
@@ -53,9 +44,10 @@ internal static class NebimCustomQueryReader
         };
     }
 
-    private static string? ReadText(JsonObject? row, string name)
+    /// <summary>Alanın metni; boş ve olmayan alanda <c>null</c>.</summary>
+    internal static string? ReadText(JsonObject? row, string name)
     {
-        var value = row?.FirstOrDefault(column => column.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value?.ToString().Trim();
+        var value = row?.FirstOrDefault(column => column.Key.Equals(name, System.StringComparison.OrdinalIgnoreCase)).Value?.ToString().Trim();
         return string.IsNullOrEmpty(value) ? null : value;
     }
 }

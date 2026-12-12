@@ -81,7 +81,10 @@ namespace Extension.Persistance
             services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
             services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
             services.AddScoped<INebimIntegratorService, NebimIntegratorService>();
-            services.AddScoped<INebimToolRouter, NebimToolRouter>();
+            services.AddScoped<NebimProcedureRunner>();
+            services.AddScoped<NebimQueryRunner>();
+            services.AddScoped<NebimToolRouter>();
+            services.AddScoped<INebimToolRouter, NebimCustomQueryToolRouter>();
             services.AddScoped<INebimQueryCatalogService, NebimQueryCatalogService>();
             // AI'ın sohbette yazdığı özel sorgular: cevap getiren sorgu sonraki sorularda baştan yazılmaz
             services.AddScoped<INebimCustomQueryRepository, NebimCustomQueryRepository>();

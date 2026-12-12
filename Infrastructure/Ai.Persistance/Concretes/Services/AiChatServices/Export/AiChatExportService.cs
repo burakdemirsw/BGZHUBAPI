@@ -1,7 +1,5 @@
 using System;
-using System.Globalization;
 using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,11 +7,6 @@ using Ai.Application.DTOs.Chat;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
 using Domain.Exceptions;
-using Extension.Application.DTOs.Marketplace;
-using Extension.Application.Services;
-using Extension.Application.Services.Marketplace;
-using Extension.Application.Services.Nebim;
-using Extension.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -21,16 +14,13 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices.Export;
 
 /// <summary>
 /// Yanıtın listesini, kayıtlı çağrı bilgisinden (<see cref="AiChatExportSource"/>) yeniden okuyup Excel'e yazar. Araç ve
-/// argümanlar istemciden alınmaz; aracın hâlâ açık ve okuma aracı olduğu her indirmede yeniden denetlenir.
+/// argümanlar istemciden alınmaz; aracın hâlâ açık ve okuma aracı olduğunu <see cref="IAiChatListReader"/> her indirmede
+/// yeniden denetler.
 /// </summary>
 public sealed class AiChatExportService(
     IConversationService conversationService,
     IMessageRepository messageRepository,
-    IAiChatContextService contextService,
-    IMarketplaceToolRouter marketplaceToolRouter,
-    IMarketplaceListReader marketplaceListReader,
-    INebimToolRouter nebimToolRouter,
-    IExtensionToolPermissionService toolPermissionService,
+    IAiChatListReader listReader,
     ILogger<AiChatExportService> logger) : IAiChatExportService
 {
     private const int MaxConcurrentExports = 4;
@@ -50,9 +40,7 @@ public sealed class AiChatExportService(
         await ExportSlots.WaitAsync(cancellationToken);
         try
         {
-            var list = source.RouteType == AiChatRenderPayloadBuilder.MarketplaceSelectRouteType
-                ? await ReadMarketplaceListAsync(companyId, source, cancellationToken)
-                : await ReadErpListAsync(companyId, source, cancellationToken);
+            var list = await listReader.ReadAsync(companyId, source.ToolName, source.Arguments, cancellationToken);
 
             if (!list.Success)
             {
@@ -60,7 +48,9 @@ public sealed class AiChatExportService(
                 throw AppErrors.AiChatExportFailed;
             }
 
-            return list.Records.Count == 0 ? throw AppErrors.AiChatExportEmpty : BuildFile(list);
+            return list.Records.Count == 0
+                ? throw AppErrors.AiChatExportEmpty
+                : ExportFileBuilder.Build(ExportSheetBuilder.Build(list), list.Title, DateTime.UtcNow + TurkeyOffset, list.IsTruncated);
         }
         finally
         {
@@ -78,68 +68,5 @@ public sealed class AiChatExportService(
         return string.IsNullOrWhiteSpace(payloadJson)
             ? null
             : JsonSerializer.Deserialize<AiChatRenderPayload>(payloadJson)?.Export;
-    }
-
-    private async Task<MarketplaceListResult> ReadMarketplaceListAsync(Guid companyId, AiChatExportSource source, CancellationToken cancellationToken)
-    {
-        // Eklenti kapatılmış ya da aracın izni kaldırılmış olabilir.
-        var extensions = await contextService.GetActiveExtensionsAsync(companyId, cancellationToken);
-        var extension = extensions.FirstOrDefault(candidate => MarketplaceExtensionTools
-            .Resolve(marketplaceToolRouter, candidate)
-            .Any(tool => tool.Name.Equals(source.ToolName, StringComparison.OrdinalIgnoreCase)));
-
-        if (extension is null || !marketplaceListReader.CanRead(source.ToolName))
-            throw AppErrors.AiChatExportToolUnavailable;
-
-        var access = await toolPermissionService.GetToolAccessAsync(companyId, extension.ExtensionId, cancellationToken);
-        if (!access.AllowedToolNames.Contains(source.ToolName))
-            throw AppErrors.AiChatExportToolUnavailable;
-
-        return await marketplaceListReader.ReadAllAsync(companyId, source.ToolName, source.Arguments, cancellationToken);
-    }
-
-    private async Task<MarketplaceListResult> ReadErpListAsync(Guid companyId, AiChatExportSource source, CancellationToken cancellationToken)
-    {
-        var extensions = await contextService.GetActiveExtensionsAsync(companyId, cancellationToken);
-        var hasErp = extensions.Any(extension => extension.Code.Equals(AiChatService.NebimExtensionCode, StringComparison.OrdinalIgnoreCase));
-
-        var tool = hasErp
-            ? (await nebimToolRouter.GetToolsByNamesAsync(companyId, [source.ToolName], cancellationToken)).FirstOrDefault()
-            : null;
-
-        if (tool is null || ExtensionToolTypes.FromDescription(tool.Description) == ExtensionToolTypes.Write)
-            throw AppErrors.AiChatExportToolUnavailable;
-
-        return await ErpListReader.ReadAllAsync(nebimToolRouter, companyId, tool, source.Arguments, cancellationToken);
-    }
-
-    private static AiChatExportFile BuildFile(MarketplaceListResult list)
-    {
-        var preparedAt = DateTime.UtcNow + TurkeyOffset;
-        var sheet = ExportSheetBuilder.Build(list);
-        var content = ExportWorkbookWriter.Write(sheet, list.Title, preparedAt, list.IsTruncated);
-
-        return new AiChatExportFile(
-            $"{ToFileName(list.Title)}-{preparedAt.ToString("yyyy-MM-dd-HHmm", CultureInfo.InvariantCulture)}.xlsx",
-            ExportWorkbookWriter.ContentType,
-            content,
-            sheet.RecordCount,
-            sheet.Rows.Count,
-            list.IsTruncated);
-    }
-
-    /// <summary>"Trendyol Siparişleri" → "trendyol-siparisleri".</summary>
-    private static string ToFileName(string title)
-    {
-        var name = new StringBuilder(title.Length);
-        foreach (var character in title.Replace('ı', 'i').Normalize(NormalizationForm.FormD))
-        {
-            if (char.IsAsciiLetterOrDigit(character))
-                name.Append(char.ToLowerInvariant(character));
-            else if (character == ' ')
-                name.Append('-');
-        }
-
-        return name.ToString();
     }
 }
