@@ -118,6 +118,7 @@ public sealed class OrderSmsPushNotifier(
                                         && m.ErrorCode != OrderSmsCodes.ErrorCodes.PhoneMissing
                                         && m.ErrorCode != OrderSmsCodes.ErrorCodes.TrackingTimeout
                                         && m.ErrorCode != OrderSmsCodes.ErrorCodes.TemplateDisabled
+                                        && m.ErrorCode != OrderSmsCodes.ErrorCodes.ChannelDisabled
                                         && (m.TryCount >= maxTry || m.ErrorCode == SmsSettingErrorCode), tracking: false);
 
     private static string? Shorten(string? value)

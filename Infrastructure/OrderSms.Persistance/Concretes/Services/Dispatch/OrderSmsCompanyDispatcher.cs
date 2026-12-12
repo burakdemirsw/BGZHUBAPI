@@ -21,15 +21,17 @@ namespace OrderSms.Persistance.Concretes.Services.Dispatch;
 /// <summary>
 /// Tek şirketin gönderimi (kendi DI kapsamında çalışır). SMS sitenin bildirimiyle (webhook) açılır: bildirimdeki durum
 /// için şirketin o sitede açtığı metin (dbo.OrderSmsTemplates) doldurulur ve SMS terminaliyle gönderilir. Aynı sipariş +
-/// durum için kayıt bir kez açılır ve SMS'ten önce yazılır; böylece sonuç yazılamasa bile ikinci bir SMS gitmez. Takip
-/// turu kaçan / başarısız bildirimleri işler, başarısız kayıtları yeniden dener, takip numarası bekleyenlere bakar.
-/// Sipariş taraması yalnız panelden elle yapılır.
+/// durum için kayıt bir kez açılır ve SMS'ten önce yazılır; böylece sonuç yazılamasa bile ikinci bir SMS gitmez.
+/// Kaynağında SMS kapalı siparişe (ör. pazaryeri) kayıt açılmaz. Takip turu kaçan / başarısız bildirimleri işler,
+/// başarısız kayıtları yeniden dener, takip numarası bekleyenlere bakar. Sipariş taraması yalnız panelden elle yapılır.
 /// </summary>
 public sealed class OrderSmsCompanyDispatcher(
     IEnumerable<IOrderSmsOrderSource> sources,
     IOrderSmsRepository<OrderSmsProviderStatus> statusRepository,
     IOrderSmsRepository<OrderSmsTemplate> templateRepository,
     IOrderSmsRepository<OrderSmsCargoMapping> cargoMappingRepository,
+    IOrderSmsRepository<OrderSmsProviderChannel> channelRepository,
+    IOrderSmsRepository<OrderSmsChannelSetting> channelSettingRepository,
     IOrderSmsRepository<OrderSmsSyncState> stateRepository,
     IOrderSmsRepository<OrderSmsMessage> messageRepository,
     IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
@@ -47,8 +49,8 @@ public sealed class OrderSmsCompanyDispatcher(
     /// <summary>Bir turda işlenecek en fazla bekleyen / başarısız bildirim.</summary>
     private const int MaxWebhookEventsPerRun = 100;
 
-    /// <summary>Kargo eşlemesinin "son görülme" zamanı her siparişte değil, en çok bu aralıkla yazılır.</summary>
-    private static readonly TimeSpan CargoSeenRefreshInterval = TimeSpan.FromHours(1);
+    /// <summary>Kargo eşlemesinin ve sipariş kaynağının "son görülme" zamanı her siparişte değil, en çok bu aralıkla yazılır.</summary>
+    private static readonly TimeSpan SeenRefreshInterval = TimeSpan.FromHours(1);
 
     /// <summary>
     /// Takip turu: kuyruğun kaçırdığı ve yeniden denenecek bildirimleri işler, başarısız SMS'leri yeniden dener, takip
@@ -141,7 +143,7 @@ public sealed class OrderSmsCompanyDispatcher(
     {
         var source = FindSource(target.SourceProviderCode)
                      ?? throw OrderSmsErrors.SourceNotSupported(target.SourceProviderCode);
-        var order = await source.GetOrderAsync(target.CompanyId, orderNumber, cancellationToken)
+        var order = await source.GetOrderAsync(target.CompanyId, orderNumber, cancellationToken: cancellationToken)
                     ?? throw OrderSmsErrors.OrderNotFound(orderNumber);
 
         var context = await LoadContextAsync(target, options, cancellationToken);
@@ -228,6 +230,11 @@ public sealed class OrderSmsCompanyDispatcher(
     /// </summary>
     private async Task<OrderOutcome> ProcessAsync(RunContext context, OrderSmsSourceOrder order, bool applyAgeLimit, CancellationToken cancellationToken)
     {
+        // Kaynak önce: SMS gitmeyecek pazaryeri siparişinin kargo firması eşleme listesine de eklenmez.
+        var channel = await TouchChannelAsync(context, order);
+        if (!channel.IsSmsEnabled)
+            return new OrderOutcome(OrderOutcomeKind.ChannelClosed, ChannelName: channel.Name);
+
         await TouchCargoMappingAsync(context, order);
 
         var statusCode = order.ProviderStatusCode?.Trim() ?? string.Empty;
@@ -258,6 +265,7 @@ public sealed class OrderSmsCompanyDispatcher(
             ExternalOrderId = Truncate(order.ExternalOrderId, 50),
             ProviderStatusCode = statusCode,
             ProviderStatusName = Truncate(status.StatusName, 100),
+            ChannelKey = channel.Key,
             CustomerName = Truncate(order.CustomerName, 200),
             PhoneNumber = OrderSmsPhoneNumber.Normalize(order.PhoneNumber),
             SmsProviderCode = context.Target.SmsProviderCode,
@@ -423,7 +431,7 @@ public sealed class OrderSmsCompanyDispatcher(
         if (!context.Templates.ContainsKey(status.StatusCode))
             return WebhookResult.Skipped($"{status.StatusName} durumu için SMS kapalı.");
 
-        var order = await source.GetOrderAsync(target.CompanyId, webhookEvent.OrderNumber, cancellationToken);
+        var order = await source.GetOrderAsync(target.CompanyId, webhookEvent.OrderNumber, webhookEvent.ExternalOrderId, cancellationToken);
         if (order is null)
             return WebhookResult.Skipped("Sipariş e-ticaret sitesinde bulunamadı; SMS gönderilmedi.");
 
@@ -439,6 +447,7 @@ public sealed class OrderSmsCompanyDispatcher(
             OrderOutcomeKind.Sent => WebhookResult.Processed("SMS gönderildi.", outcome.MessageId),
             OrderOutcomeKind.Failed => WebhookResult.Processed("SMS gönderilemedi; nedeni Gönderim Kayıtları'nda.", outcome.MessageId),
             OrderOutcomeKind.Waiting => WebhookResult.Processed("Takip numarası bekleniyor; numara gelince SMS gider.", outcome.MessageId),
+            OrderOutcomeKind.ChannelClosed => WebhookResult.Skipped($"{outcome.ChannelName}: bu sipariş kaynağına SMS kapalı."),
             OrderOutcomeKind.TooOld => WebhookResult.Skipped($"Sipariş, {status.StatusName} SMS'i için belirlenen süreden eski; SMS gönderilmedi."),
             OrderOutcomeKind.Duplicate => WebhookResult.Skipped("Bu sipariş durumu için SMS daha önce açıldı."),
             _ => WebhookResult.Skipped($"{status.StatusName} durumu için SMS kapalı."),
@@ -474,8 +483,8 @@ public sealed class OrderSmsCompanyDispatcher(
 
     /// <summary>
     /// Başarısız kayıtları kayıttaki metin ve numarayla yeniden gönderir. Numarası olmayan, takip süresi dolan ya da
-    /// deneme hakkı biten kayıt; metni kapatılmış durum ve geriye bakma süresinden (LookbackHours) eski kayıt yeniden
-    /// denenmez.
+    /// deneme hakkı biten kayıt; metni kapatılmış durum, SMS'i kapatılmış sipariş kaynağı ve geriye bakma süresinden
+    /// (LookbackHours) eski kayıt yeniden denenmez.
     /// </summary>
     private async Task RetryFailedAsync(RunContext context, RunCounter counter, CancellationToken cancellationToken)
     {
@@ -492,6 +501,7 @@ public sealed class OrderSmsCompanyDispatcher(
                            && m.ErrorCode != OrderSmsCodes.ErrorCodes.PhoneMissing
                            && m.ErrorCode != OrderSmsCodes.ErrorCodes.TrackingTimeout
                            && m.ErrorCode != OrderSmsCodes.ErrorCodes.TemplateDisabled
+                           && m.ErrorCode != OrderSmsCodes.ErrorCodes.ChannelDisabled
                            && m.Message != null
                            && m.PhoneNumber != null
                            && m.LastTryDate <= retryBefore
@@ -504,6 +514,8 @@ public sealed class OrderSmsCompanyDispatcher(
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!context.Templates.ContainsKey(message.ProviderStatusCode))
+                continue;
+            if (message.ChannelKey is { } channelKey && !ResolveChannel(context, channelKey, null).IsSmsEnabled)
                 continue;
 
             await SendAsync(message, context.Target.SmsProviderCode, cancellationToken);
@@ -553,10 +565,19 @@ public sealed class OrderSmsCompanyDispatcher(
                 continue;
             }
 
+            // Kaydın kaynağı açılırken yazıldı; kaynak sonradan kapatıldıysa beklemeye gerek kalmaz.
+            if (message.ChannelKey is { } channelKey && ResolveChannel(context, channelKey, null) is { IsSmsEnabled: false } closed)
+            {
+                Fail(message, OrderSmsCodes.ErrorCodes.ChannelDisabled,
+                    $"{closed.Name}: bu sipariş kaynağına SMS kapatıldı; SMS gönderilmedi.");
+                await messageRepository.SaveChangesAsync();
+                continue;
+            }
+
             OrderSmsSourceOrder? order;
             try
             {
-                order = await source.GetOrderAsync(context.Target.CompanyId, message.OrderNumber, cancellationToken);
+                order = await source.GetOrderAsync(context.Target.CompanyId, message.OrderNumber, message.ExternalOrderId, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -603,6 +624,70 @@ public sealed class OrderSmsCompanyDispatcher(
 
     #endregion
 
+    #region Sipariş kaynağı
+
+    private static OrderSmsChannel ResolveChannel(RunContext context, string key, string? name)
+        => OrderSmsChannelList.Resolve(key, name, context.Channels.GetValueOrDefault(key), context.ChannelSettings.GetValueOrDefault(key));
+
+    /// <summary>
+    /// Siparişin kaynağını bulur. İlk kez görülen kaynak için karar verilmemiş satır açar (panelde görünür, bilinmeyen
+    /// kaynakta SMS kapalıdır); varsa son görülme anını tazeler.
+    /// </summary>
+    private async Task<OrderSmsChannel> TouchChannelAsync(RunContext context, OrderSmsSourceOrder order)
+    {
+        var key = OrderSmsChannelKey.Normalize(order.ChannelName);
+        var name = Truncate(order.ChannelName, OrderSmsChannelKey.MaxLength);
+        var now = DateTime.UtcNow;
+
+        if (context.ChannelSettings.TryGetValue(key, out var setting))
+        {
+            if (setting.LastSeenDate is null || setting.LastSeenDate < now - SeenRefreshInterval)
+            {
+                setting.LastSeenDate = now;
+                setting.UpdatedDate = now;
+                await channelSettingRepository.SaveChangesAsync();
+            }
+
+            return ResolveChannel(context, key, name);
+        }
+
+        setting = new OrderSmsChannelSetting
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = context.Target.CompanyId,
+            SourceCompanyExtensionId = context.Target.SourceCompanyExtensionId,
+            ChannelKey = key,
+            ChannelName = name ?? key,
+            LastSeenDate = now,
+            CreatedDate = now,
+            UpdatedDate = now,
+        };
+
+        await channelSettingRepository.AddAsync(setting);
+        try
+        {
+            await channelSettingRepository.SaveChangesAsync();
+            context.ChannelSettings[key] = setting;
+        }
+        catch (DbUpdateException ex)
+        {
+            // Aynı anda başka bildirim ya da panel açtıysa o satır okunur: şirketin kararı orada olabilir.
+            channelSettingRepository.Remove(setting);
+            logger.LogDebug(ex, "E-Ticaret SMS: sipariş kaynağı açılamadı. Key={Key}", key);
+
+            var sourceId = context.Target.SourceCompanyExtensionId;
+            var existing = await channelSettingRepository
+                .GetWhere(s => s.SourceCompanyExtensionId == sourceId && s.ChannelKey == key)
+                .FirstOrDefaultAsync();
+            if (existing is not null)
+                context.ChannelSettings[key] = existing;
+        }
+
+        return ResolveChannel(context, key, name);
+    }
+
+    #endregion
+
     #region Kargo eşlemesi ve metin
 
     /// <summary>
@@ -620,7 +705,7 @@ public sealed class OrderSmsCompanyDispatcher(
 
         if (context.CargoMappings.TryGetValue(code, out var mapping))
         {
-            var isStale = mapping.LastSeenDate is null || mapping.LastSeenDate < now - CargoSeenRefreshInterval;
+            var isStale = mapping.LastSeenDate is null || mapping.LastSeenDate < now - SeenRefreshInterval;
             var isRenamed = !string.Equals(mapping.ExternalCargoName, name, StringComparison.Ordinal) && order.CargoName is not null;
             if (!isStale && !isRenamed)
                 return;
@@ -719,6 +804,15 @@ public sealed class OrderSmsCompanyDispatcher(
             .GetWhere(c => c.SourceCompanyExtensionId == target.SourceCompanyExtensionId)
             .ToDictionaryAsync(c => c.ExternalCargoCode, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
+        var channels = await channelRepository
+            .GetWhere(c => c.ProviderCode == target.SourceProviderCode && c.IsActive, tracking: false)
+            .ToDictionaryAsync(c => c.ChannelKey, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+        // Kaynak satırları da izlenir (son görülme anı, ilk kez görülen kaynaklar).
+        var channelSettings = await channelSettingRepository
+            .GetWhere(c => c.SourceCompanyExtensionId == target.SourceCompanyExtensionId)
+            .ToDictionaryAsync(c => c.ChannelKey, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
         var cargoIds = cargoMappings.Values
             .Where(c => c.CargoExtensionId.HasValue)
             .Select(c => c.CargoExtensionId!.Value)
@@ -730,6 +824,8 @@ public sealed class OrderSmsCompanyDispatcher(
             options,
             statuses,
             templates,
+            channels,
+            channelSettings,
             cargoMappings,
             await referenceRepository.GetExtensionNamesAsync(cargoIds, cancellationToken),
             await referenceRepository.GetCompanyNameAsync(target.CompanyId, cancellationToken),
@@ -802,13 +898,16 @@ public sealed class OrderSmsCompanyDispatcher(
 
     /// <summary>
     /// Bir turun okunmuş tanımları. <see cref="Statuses"/>: sitenin durum kodu → durum; <see cref="Templates"/>: durum
-    /// kodu → şirketin açık metni.
+    /// kodu → şirketin açık metni; <see cref="Channels"/>: sitenin bilinen sipariş kaynakları; <see cref="ChannelSettings"/>:
+    /// şirketin kaynak kararları.
     /// </summary>
     private sealed record RunContext(
         OrderSmsDispatchTarget Target,
         OrderSmsDispatchOptions Options,
         Dictionary<string, OrderSmsProviderStatus> Statuses,
         Dictionary<string, string> Templates,
+        Dictionary<string, OrderSmsProviderChannel> Channels,
+        Dictionary<string, OrderSmsChannelSetting> ChannelSettings,
         Dictionary<string, OrderSmsCargoMapping> CargoMappings,
         Dictionary<Guid, string> CargoNames,
         string? BrandName,
@@ -844,12 +943,14 @@ public sealed class OrderSmsCompanyDispatcher(
         Sent,
         Failed,
         Waiting,
+        ChannelClosed,
         NoTemplate,
         TooOld,
         Duplicate,
     }
 
-    private sealed record OrderOutcome(OrderOutcomeKind Kind, Guid? MessageId = null);
+    /// <param name="ChannelName">Yalnız <see cref="OrderOutcomeKind.ChannelClosed"/>: SMS'i kapalı sipariş kaynağı.</param>
+    private sealed record OrderOutcome(OrderOutcomeKind Kind, Guid? MessageId = null, string? ChannelName = null);
 
     /// <summary>Bildirimin kayda yazılacak sonucu (<see cref="OrderSmsCodes.WebhookEventStatuses"/>).</summary>
     private sealed record WebhookResult(byte StatusCode, string Message, Guid? MessageId)

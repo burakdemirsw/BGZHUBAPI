@@ -23,6 +23,7 @@ public class OrderSmsController(
     IOrderSmsSettingService settingService,
     IOrderSmsTemplateService templateService,
     IOrderSmsCargoMappingService cargoMappingService,
+    IOrderSmsChannelService channelService,
     IOrderSmsMessageService messageService,
     IOrderSmsReportService reportService,
     IOrderSmsDispatchService dispatchService) : ControllerBase
@@ -142,6 +143,28 @@ public class OrderSmsController(
     {
         await cargoMappingService.DeleteAsync(CurrentUserId, request.Id, cancellationToken);
         return Ok(ApiResponse<bool>.Success(true));
+    }
+
+    #endregion
+
+    #region Sipariş kaynakları
+
+    /// <summary>Seçili e-ticaret sitesinin sipariş kaynakları (sitenin kendisi, pazaryerleri …) ve SMS açık mı.</summary>
+    [HttpGet("channels")]
+    public async Task<ActionResult<ApiResponse<OrderSmsChannelsResponse>>> GetChannelsAsync(CancellationToken cancellationToken)
+    {
+        var data = await channelService.GetAllAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<OrderSmsChannelsResponse>.Success(data));
+    }
+
+    /// <summary>Bir sipariş kaynağının SMS'ini açar / kapatır.</summary>
+    [HttpPost("channels/save")]
+    public async Task<ActionResult<ApiResponse<OrderSmsChannelResponse>>> SaveChannelAsync(
+        [FromBody] SaveOrderSmsChannelRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await channelService.SaveAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<OrderSmsChannelResponse>.Success(data));
     }
 
     #endregion

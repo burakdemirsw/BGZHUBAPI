@@ -1154,7 +1154,19 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   bulmadığı için sağlayıcı kodu her gönderimde açıkça verilir (`OrderSmsCodes.SmsProviders`: netgsm, telsam).
 - **Kaynak katmanı** `IOrderSmsOrderSource` (`TicimaxOrderSmsSource`): `ITicimaxService.GetOrdersByStatusDateAsync`
   (`DurumTarihiBas/Son`, Türkiye saati, 100'lük sayfa); dönen sipariş durum tarihine göre yeniden süzülür. Site hatası
-  fırlatılır, boş liste "sipariş yok" demektir. Yeni site = yeni kaynak sınıfı + DI + `OrderSmsProviderStatuses` satırları.
+  fırlatılır, boş liste "sipariş yok" demektir. Tek sipariş `ITicimaxService.FindOrderAsync` ile (önce sitedeki sipariş
+  kimliği, olmazsa numara) okunur; `GetOrderByOrderNumberAsync` servis hatasını yuttuğu için burada kullanılmaz (hata
+  "sipariş yok" sayılıp SMS kaçar). Yeni site = yeni kaynak sınıfı + DI + `OrderSmsProviderStatuses` ve
+  `OrderSmsProviderChannels` satırları.
+- **Sipariş kaynağı** (`Migrations/OrderSms/2026-12-12/AddOrderSmsChannels.sql`): siparişin siteye nereden geldiği
+  (Ticimax `SiparisKaynagi`: TicimaxWeb, NativeIOS, Hepsiburada …). Kodda adı **channel**'dır ("source" e-ticaret
+  sitesidir). `OrderSmsProviderChannels` bilinen kaynaklar (`IsMarketplace`, `IsSmsEnabledByDefault`; yalnız sitenin kendi
+  kaynaklarında 1), `OrderSmsChannelSettings` şirketin kararı (`SourceCompanyExtensionId + ChannelKey` tekil;
+  `IsSmsEnabled` null = karar yok, varsayılan geçerli). **Pazaryerleri, siparişte ilk kez görülen bilinmeyen kaynak ve
+  kaynağı yazmayan sipariş şirket açana kadar kapalıdır.** Kural tek yerdedir: `OrderSmsChannelList.Resolve`; anahtar
+  `OrderSmsChannelKey.Normalize` (küçük harf, yalnız harf / rakam, Türkçe karaktersiz). Dispatcher siparişi okuyunca
+  kaynağın satırını açar / son görülmesini yazar, kapalıysa SMS kaydı açmaz (bildirim "atlandı" olur); sonradan kapatılan
+  kaynağın yeniden denemesi ve takip numarası beklemesi durur (`OrderSmsMessages.ChannelKey`).
 - **Gönderim** (`OrderSmsCompanyDispatcher`, şirket başına ayrı scope): SMS'i sitenin bildirimi (webhook) açar; sipariş
   taraması yalnız panelden elle yapılır ("Şimdi Tara"; pencere `LastSyncedDate ?? ActivatedDate` − 5 dk, en fazla şirketin
   `LookbackHours`'u kadar geriye (Ayarlar → Geriye bakma süresi) ve hiçbir zaman `ActivatedDate`'ten öncesine gitmez:
@@ -1194,7 +1206,8 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   `POST test-sms` (`orderStatusCode` verilirse o durumun metni örnek değerlerle), `POST run` (uygulama kapalıyken yalnız
   sipariş numarasıyla), `GET templates` (seçili sitenin bütün durumları; site seçilmediyse boş), `POST templates/save`,
   `POST templates/save-all` (kurulum sihirbazı; önce hepsi doğrulanır, tek `SaveChanges`), `GET cargo-mappings`,
-  `POST cargo-mappings/save|delete`, `POST messages/paged` (`orderStatusCode` filtresi; tarihler Türkiye günü),
+  `POST cargo-mappings/save|delete`, `GET channels`, `POST channels/save` (`channelKey`, `isSmsEnabled`; yalnız listedeki
+  kaynak), `POST messages/paged` (`orderStatusCode` filtresi; tarihler Türkiye günü),
   `POST messages/retry`, `POST report` (`OrderSmsReportService`; Türkiye günü, varsayılan 30, en fazla 366 gün; toplamlar,
   günlük seyir, durum / hata nedeni (ilk 10) / SMS firması kırılımı).
   Client: `/order-sms/setup` (Kurulum Sihirbazı: site → terminal → durumlar ve metinler → arka plan servisi → uygulamayı açma),

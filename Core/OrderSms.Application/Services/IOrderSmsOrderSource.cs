@@ -27,9 +27,13 @@ public interface IOrderSmsOrderSource
         int maxOrders,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Siparişi numarasıyla okur; sitede yoksa null. Site hatası fırlatılır.</summary>
+    /// <summary>
+    /// Siparişi okur; sitede yoksa null. Site hatası fırlatılır. Sitedeki sipariş kimliği
+    /// (<paramref name="externalOrderId"/>) biliniyorsa önce onunla, bulunamazsa numarasıyla aranır.
+    /// </summary>
     Task<OrderSmsSourceOrder?> GetOrderAsync(
         Guid companyId,
         string orderNumber,
+        string? externalOrderId = null,
         CancellationToken cancellationToken = default);
 }

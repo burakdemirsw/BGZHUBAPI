@@ -1,0 +1,6 @@
+Sürüm 1.0.0.30 - 12.12.2026 21:15
+
+E-Ticaret SMS
+- Pazaryerlerinden gelen siparişlere (Trendyol, Hepsiburada, N11, Amazon, Çiçeksepeti…) artık SMS gitmiyor. Hangi sipariş
+  kaynağına SMS gideceği Ayarlar ekranından seçiliyor; siparişlerde ilk kez görülen kaynak siz açana kadar kapalı kalıyor.
+- Siteniz kısa süre cevap vermezse siparişin SMS'i artık atlanmıyor, yeniden deneniyor.

@@ -10,6 +10,7 @@ namespace OrderSms.Application.DTOs;
 /// <param name="ExternalOrderId">Sitedeki sipariş kimliği (Ticimax sipariş ID).</param>
 /// <param name="ProviderStatusCode">Sitenin durum kodu metin olarak; SMS metni bu duruma göre seçilir.</param>
 /// <param name="PhoneNumber">SMS gidecek numara (ham); doğrulama ve biçim gönderimde yapılır.</param>
+/// <param name="ChannelName">Siparişin siteye nereden geldiği (Ticimax SiparisKaynagi: TicimaxWeb, NativeIOS, Trendyol …); yazmıyorsa null.</param>
 /// <param name="CargoCode">Sitedeki kargo firmasının kimliği (Ticimax KargoFirmaID); kargo eşlemesi bununla yapılır.</param>
 public sealed record OrderSmsSourceOrder(
     string OrderNumber,
@@ -18,6 +19,7 @@ public sealed record OrderSmsSourceOrder(
     string ProviderStatusCode,
     string? ProviderStatusName,
     DateTime? StatusChangedDate,
+    string? ChannelName,
     string? CustomerName,
     string? PhoneNumber,
     decimal? TotalAmount,

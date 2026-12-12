@@ -9,7 +9,7 @@ namespace OrderSms.Application.DTOs;
 public sealed record RunOrderSmsRequest(string? OrderNumber);
 
 /// <summary>Bir şirketin tarama özeti.</summary>
-/// <param name="SkippedCount">Durumunun açık metni olmayan, sipariş yaşı sınırını aşan ya da daha önce SMS'i açılmış siparişler.</param>
+/// <param name="SkippedCount">Durumunun açık metni olmayan, kaynağında (ör. pazaryeri) SMS kapalı olan, sipariş yaşı sınırını aşan ya da daha önce SMS'i açılmış siparişler.</param>
 /// <param name="WaitingCount">Takip numarası beklenen siparişler.</param>
 /// <param name="RetriedCount">Bu turda yeniden denenen kayıtlar.</param>
 /// <param name="ErrorMessage">Tarama hiç yapılamadıysa (site hatası vb.) nedeni.</param>

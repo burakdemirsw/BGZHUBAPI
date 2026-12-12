@@ -41,6 +41,7 @@ public static class OrderSmsServiceRegistration
         services.AddScoped<IOrderSmsSettingService, OrderSmsSettingService>();
         services.AddScoped<IOrderSmsTemplateService, OrderSmsTemplateService>();
         services.AddScoped<IOrderSmsCargoMappingService, OrderSmsCargoMappingService>();
+        services.AddScoped<IOrderSmsChannelService, OrderSmsChannelService>();
         services.AddScoped<IOrderSmsMessageService, OrderSmsMessageService>();
         services.AddScoped<IOrderSmsReportService, OrderSmsReportService>();
 

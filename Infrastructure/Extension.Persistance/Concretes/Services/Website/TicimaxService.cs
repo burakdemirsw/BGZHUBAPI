@@ -84,6 +84,36 @@ public partial class TicimaxService(
         if (query.StartDate > query.EndDate)
             throw AppErrors.TicimaxInvalidDateRange;
 
+        var filtre = BuildSelectOrderFilter(new TicimaxOrderQuery(), includeDetails: false);
+        filtre.DurumTarihiBas = query.StartDate;
+        filtre.DurumTarihiSon = query.EndDate;
+        var sayfalama = BuildSelectOrderPaging(new TicimaxOrderQuery(Page: query.Page, PageSize: query.PageSize));
+
+        return await SelectOrdersOrThrowAsync(companyId, filtre, sayfalama, cancellationToken);
+    }
+
+    /// <summary>
+    /// Tek siparişi ID ya da numarasıyla okur; servis hatası fırlatılır.
+    /// </summary>
+    public async Task<WebSiparis?> FindOrderAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (query.OrderId is not > 0 && string.IsNullOrWhiteSpace(query.OrderNumber))
+            throw new ArgumentException("Sipariş ID'si ya da numarası verilmelidir.", nameof(query));
+
+        var single = query with { OrderNumber = query.OrderNumber?.Trim(), Page = 1, PageSize = 1 };
+        var orders = await SelectOrdersOrThrowAsync(
+            companyId, BuildSelectOrderFilter(single, includeDetails: false), BuildSelectOrderPaging(single), cancellationToken);
+        return orders.FirstOrDefault();
+    }
+
+    // ExecuteSelectSiparisAsync'ten farklı olarak hata yutulmaz: "sipariş yok" ile "servis hatası" ayırt edilebilmeli.
+    private async Task<List<WebSiparis>> SelectOrdersOrThrowAsync(
+        Guid companyId,
+        WebSiparisFiltre filtre,
+        WebSiparisSayfalama sayfalama,
+        CancellationToken cancellationToken)
+    {
         try
         {
             var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
@@ -91,16 +121,11 @@ public partial class TicimaxService(
             var webServiceCode = credentials.Require("web_service_code");
 
             using var client = CreateClient(siteUrl);
-            var filtre = BuildSelectOrderFilter(new TicimaxOrderQuery(), includeDetails: false);
-            filtre.DurumTarihiBas = query.StartDate;
-            filtre.DurumTarihiSon = query.EndDate;
-            var sayfalama = BuildSelectOrderPaging(new TicimaxOrderQuery(Page: query.Page, PageSize: query.PageSize));
-
             return await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama) ?? [];
         }
         catch (Exception ex) when (ex is not (AppException or InvalidOperationException or OperationCanceledException))
         {
-            logger.LogError(ex, "Ticimax durum tarihli sipariş select başarısız. CompanyId={CompanyId}", companyId);
+            logger.LogError(ex, "Ticimax sipariş select başarısız. CompanyId={CompanyId}", companyId);
             throw AppErrors.TicimaxApiError(ex.Message);
         }
     }

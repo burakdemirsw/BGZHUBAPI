@@ -57,6 +57,32 @@ internal sealed class OrderSmsCargoMappingConfiguration : IEntityTypeConfigurati
     }
 }
 
+// Migrations/OrderSms/2026-12-12/AddOrderSmsChannels.sql
+internal sealed class OrderSmsProviderChannelConfiguration : IEntityTypeConfiguration<OrderSmsProviderChannel>
+{
+    public void Configure(EntityTypeBuilder<OrderSmsProviderChannel> entity)
+    {
+        entity.ToTable("OrderSmsProviderChannels", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.ProviderCode).HasMaxLength(50).IsRequired();
+        entity.Property(e => e.ChannelKey).HasMaxLength(100).IsRequired();
+        entity.Property(e => e.ChannelName).HasMaxLength(100).IsRequired();
+        entity.HasIndex(e => new { e.ProviderCode, e.ChannelKey }).IsUnique();
+    }
+}
+
+internal sealed class OrderSmsChannelSettingConfiguration : IEntityTypeConfiguration<OrderSmsChannelSetting>
+{
+    public void Configure(EntityTypeBuilder<OrderSmsChannelSetting> entity)
+    {
+        entity.ToTable("OrderSmsChannelSettings", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.ChannelKey).HasMaxLength(100).IsRequired();
+        entity.Property(e => e.ChannelName).HasMaxLength(100).IsRequired();
+        entity.HasIndex(e => new { e.SourceCompanyExtensionId, e.ChannelKey }).IsUnique();
+    }
+}
+
 internal sealed class OrderSmsSyncStateConfiguration : IEntityTypeConfiguration<OrderSmsSyncState>
 {
     public void Configure(EntityTypeBuilder<OrderSmsSyncState> entity)
@@ -78,6 +104,7 @@ internal sealed class OrderSmsMessageConfiguration : IEntityTypeConfiguration<Or
         entity.Property(e => e.ExternalOrderId).HasMaxLength(50);
         entity.Property(e => e.ProviderStatusCode).HasMaxLength(50).IsRequired();
         entity.Property(e => e.ProviderStatusName).HasMaxLength(100);
+        entity.Property(e => e.ChannelKey).HasMaxLength(100);
         entity.Property(e => e.CustomerName).HasMaxLength(200);
         entity.Property(e => e.PhoneNumber).HasMaxLength(20);
         entity.Property(e => e.Message).HasMaxLength(1000);

@@ -80,9 +80,19 @@ public sealed class TicimaxOrderSmsSource(ITicimaxService ticimaxService) : IOrd
     public async Task<OrderSmsSourceOrder?> GetOrderAsync(
         Guid companyId,
         string orderNumber,
+        string? externalOrderId = null,
         CancellationToken cancellationToken = default)
     {
-        var order = await ticimaxService.GetOrderByOrderNumberAsync(companyId, orderNumber, cancellationToken);
+        if (int.TryParse(externalOrderId, NumberStyles.None, CultureInfo.InvariantCulture, out var orderId) && orderId > 0)
+        {
+            var byId = await ticimaxService.FindOrderAsync(companyId, new TicimaxOrderQuery(OrderId: orderId), cancellationToken);
+
+            // Kimlik başka bir siparişinse (bildirimdeki ID alanı sipariş kimliği değilse) numarayla aranır.
+            if (byId is not null && string.Equals(Trim(byId.SiparisNo), orderNumber.Trim(), StringComparison.OrdinalIgnoreCase))
+                return Map(byId);
+        }
+
+        var order = await ticimaxService.FindOrderAsync(companyId, new TicimaxOrderQuery(OrderNumber: orderNumber), cancellationToken);
         return order is null ? null : Map(order);
     }
 
@@ -107,6 +117,7 @@ public sealed class TicimaxOrderSmsSource(ITicimaxService ticimaxService) : IOrd
             order.Durum.ToString(CultureInfo.InvariantCulture),
             Trim(order.SiparisDurumu),
             ToUtc(GetStatusChangedDate(order)),
+            Trim(order.SiparisKaynagi),
             customerName,
             phone,
             GetGrandTotal(order),

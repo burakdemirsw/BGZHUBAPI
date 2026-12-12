@@ -99,6 +99,9 @@ public static class OrderSmsCodes
 
         /// <summary>Takip numarası beklenirken durumun SMS metni kapatıldı.</summary>
         public const string TemplateDisabled = "ORDERSMS_TEMPLATE";
+
+        /// <summary>Takip numarası beklenirken siparişin kaynağında (ör. pazaryeri) SMS kapatıldı.</summary>
+        public const string ChannelDisabled = "ORDERSMS_CHANNEL";
     }
 
     /// <summary>SMS metnindeki yer tutucular. Panel bu listeyi gösterir, metin bunlarla doldurulur.</summary>

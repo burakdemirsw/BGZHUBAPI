@@ -23,6 +23,13 @@ public interface ITicimaxService
     Task<WebSiparis?> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Tek siparişi ID ya da numarasıyla (ürün / ödeme detayı olmadan) okur; sitede yoksa null. <see cref="GetOrderByOrderIdAsync"/>
+    /// ve <see cref="GetOrderByOrderNumberAsync"/>'ten farklı olarak servis hatası yutulmaz (<c>TICIMAX_API</c> fırlatılır):
+    /// "sipariş yok" ile "servis hatası" ayırt edilebilmeli.
+    /// </summary>
+    Task<WebSiparis?> FindOrderAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Siparişleri tarih aralığı ve sayfalama ile (ürün ve ödeme detaylarıyla) listeler; en yeni sipariş önce gelir.
     /// </summary>
     Task<List<WebSiparis>> GetOrdersAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default);

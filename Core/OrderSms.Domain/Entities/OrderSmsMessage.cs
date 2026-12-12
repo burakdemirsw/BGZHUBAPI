@@ -26,6 +26,9 @@ public class OrderSmsMessage : BaseEntity
     /// <summary>Durumun gönderim anındaki adı; katalog sonradan değişse de iz kalır.</summary>
     public string? ProviderStatusName { get; set; }
 
+    /// <summary>Siparişin kaynağı (<see cref="OrderSmsChannelSetting.ChannelKey"/>); eski kayıtlarda null.</summary>
+    public string? ChannelKey { get; set; }
+
     public string? CustomerName { get; set; }
 
     /// <summary>Gönderilen numara (ülke kodsuz 10 hane).</summary>
