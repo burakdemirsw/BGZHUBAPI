@@ -10,6 +10,7 @@ using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services
 {
@@ -24,7 +25,9 @@ namespace Persistance.Concretes.Services
         private readonly IPushSubscriptionRepository _subscriptionRepository;
         private readonly IUserRepository _userRepository;
         private readonly IRoleMenuRepository _roleMenuRepository;
+        private readonly INotificationInboxService _inboxService;
         private readonly IPushQueue _queue;
+        private readonly ILogger<PushNotificationPublisher> _logger;
 
         public PushNotificationPublisher(
             IPushNotificationTypeRepository typeRepository,
@@ -33,7 +36,9 @@ namespace Persistance.Concretes.Services
             IPushSubscriptionRepository subscriptionRepository,
             IUserRepository userRepository,
             IRoleMenuRepository roleMenuRepository,
-            IPushQueue queue)
+            INotificationInboxService inboxService,
+            IPushQueue queue,
+            ILogger<PushNotificationPublisher> logger)
         {
             _typeRepository = typeRepository;
             _settingRepository = settingRepository;
@@ -41,7 +46,9 @@ namespace Persistance.Concretes.Services
             _subscriptionRepository = subscriptionRepository;
             _userRepository = userRepository;
             _roleMenuRepository = roleMenuRepository;
+            _inboxService = inboxService;
             _queue = queue;
+            _logger = logger;
         }
 
         /// <inheritdoc />
@@ -66,6 +73,8 @@ namespace Persistance.Concretes.Services
                 return 0;
 
             await WriteLogAsync(message, userIds.Count, cancellationToken);
+            // Cihaza gitmeden önce yazılır: bildirim gelince zili yenileyen ekran kaydı bulur
+            await AddToInboxAsync(userIds, message, cancellationToken);
             _queue.Enqueue(new PushJob(userIds, message.Title, message.Body ?? string.Empty, message.Url, message.Tag));
             return userIds.Count;
         }
@@ -131,12 +140,26 @@ namespace Persistance.Concretes.Services
                 .ToListAsync(cancellationToken);
         }
 
+        /// <summary>Bildirimi alıcıların uygulama içindeki listesine ekler; eklenemezse cihaza yine gider.</summary>
+        private async Task AddToInboxAsync(List<Guid> userIds, PushNotificationMessage message, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _inboxService.AddAsync(userIds, message, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "Bildirim uygulama içindeki listeye eklenemedi. CompanyId={CompanyId} TypeCode={TypeCode}",
+                    message.CompanyId, message.TypeCode);
+            }
+        }
+
         private async Task WriteLogAsync(PushNotificationMessage message, int recipientCount, CancellationToken cancellationToken)
         {
             var now = DateTime.UtcNow;
-            var title = Truncate(message.Title, WebPushPolicy.TitleMaxLength);
+            var title = WebPushPolicy.Truncate(message.Title, WebPushPolicy.TitleMaxLength);
             var keys = message.ReferenceKeys is { Count: > 0 }
-                ? message.ReferenceKeys.Select(k => (string?)Truncate(k, ReferenceKeyMaxLength)).Distinct()
+                ? message.ReferenceKeys.Select(k => (string?)WebPushPolicy.Truncate(k, ReferenceKeyMaxLength)).Distinct()
                 : [null];
 
             await _logRepository.AddRangeAsync(keys.Select(key => new PushNotificationLog
@@ -152,8 +175,5 @@ namespace Persistance.Concretes.Services
             }).ToList());
             await _logRepository.SaveChangesAsync();
         }
-
-        private static string Truncate(string value, int maxLength) =>
-            value.Length > maxLength ? value[..(maxLength - 1)] + "…" : value;
     }
 }

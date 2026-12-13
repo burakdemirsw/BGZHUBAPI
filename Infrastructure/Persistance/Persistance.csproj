@@ -51,6 +51,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Migrations\2026-12-12\RenameModuleCodeToAppCode.sql" LogicalName="AppCode.Rename.sql" />
     <EmbeddedResource Include="Migrations\2026-12-12\AddPushNotifications.sql" LogicalName="PushNotifications.Tables.sql" />
+    <EmbeddedResource Include="Migrations\2026-12-13\AddNotificationInbox.sql" LogicalName="NotificationInbox.Tables.sql" />
   </ItemGroup>
   <!-- AI loglarının kaynağı ve yerel para (TRY) maliyeti, kur tablosu: yoksa API açılırken AiCostSchemaInstaller kurar -->
   <ItemGroup>

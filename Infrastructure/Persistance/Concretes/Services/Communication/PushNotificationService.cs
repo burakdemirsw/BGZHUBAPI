@@ -172,7 +172,7 @@ namespace Persistance.Concretes.Services
 
                 var detail = await response.Content.ReadAsStringAsync(cancellationToken);
                 _logger.LogWarning("Telefon bildirimi reddedildi ({Host}, {Status}): {Detail}", host, (int)response.StatusCode,
-                    Truncate(detail, 300));
+                    WebPushPolicy.Truncate(detail, 300));
                 return false;
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -218,9 +218,9 @@ namespace Persistance.Concretes.Services
         private static byte[] BuildPayload(string title, string? body, string url, string? tag) =>
             JsonSerializer.SerializeToUtf8Bytes(new
             {
-                title = Truncate(title, WebPushPolicy.TitleMaxLength),
-                body = Truncate(body ?? string.Empty, WebPushPolicy.BodyMaxLength),
-                url = url.StartsWith('/') ? url : "/" + url,
+                title = WebPushPolicy.Truncate(title, WebPushPolicy.TitleMaxLength),
+                body = WebPushPolicy.Truncate(body ?? string.Empty, WebPushPolicy.BodyMaxLength),
+                url = WebPushPolicy.NormalizeUrl(url),
                 tag
             });
 
@@ -232,9 +232,6 @@ namespace Persistance.Concretes.Services
             string.IsNullOrWhiteSpace(tag)
                 ? null
                 : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(tag)))[..32].ToLowerInvariant();
-
-        private static string Truncate(string value, int maxLength) =>
-            value.Length > maxLength ? value[..(maxLength - 1)] + "…" : value;
 
         private static string HashEndpoint(string endpoint) =>
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint)));

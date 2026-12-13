@@ -41,6 +41,7 @@ namespace Persistance.Context
         public DbSet<PushNotificationType> PushNotificationTypes { get; set; }
         public DbSet<CompanyPushNotificationSetting> CompanyPushNotificationSettings { get; set; }
         public DbSet<PushNotificationLog> PushNotificationLogs { get; set; }
+        public DbSet<NotificationInboxItem> NotificationInboxItems { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<MessageReactionReason> MessageReactionReasons { get; set; }
         public DbSet<AiMessage> AiMessages { get; set; }
@@ -344,6 +345,17 @@ namespace Persistance.Context
                 entity.Property(l => l.Title).IsRequired().HasMaxLength(120);
                 entity.HasIndex(l => new { l.CompanyId, l.TypeCode, l.ReferenceKey }).HasDatabaseName("IX_PushNotificationLogs_Company_Type_Reference");
                 entity.HasOne<Company>().WithMany().HasForeignKey(l => l.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<NotificationInboxItem>(entity =>
+            {
+                entity.ToTable("NotificationInboxItems");
+                entity.Property(n => n.Title).IsRequired().HasMaxLength(WebPushPolicy.TitleMaxLength);
+                entity.Property(n => n.Body).HasMaxLength(WebPushPolicy.BodyMaxLength);
+                entity.Property(n => n.Url).IsRequired().HasMaxLength(500);
+                entity.Property(n => n.Tag).HasMaxLength(200);
+                entity.HasIndex(n => new { n.UserId, n.CreatedDate }).HasDatabaseName("IX_NotificationInboxItems_User_Created");
+                entity.HasOne(n => n.User).WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<Message>().ToTable("Messages");

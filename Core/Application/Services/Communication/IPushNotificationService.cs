@@ -52,8 +52,8 @@ namespace Application.Services
         Task<PushNotificationTypeState> GetTypeStateAsync(Guid companyId, string typeCode, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Bildirimi yayınlar: tip şirkette kapalıysa ya da alıcı yoksa bir şey yapmaz; yoksa gönderim kaydı yazılır ve
-        /// bildirim kuyruğa girer. Gönderilen kullanıcı sayısını döner.
+        /// Bildirimi yayınlar: tip şirkette kapalıysa ya da alıcı yoksa bir şey yapmaz; yoksa gönderim kaydı yazılır,
+        /// bildirim alıcıların uygulama içindeki listesine (<see cref="INotificationInboxService"/>) eklenir ve kuyruğa girer. Gönderilen kullanıcı sayısını döner.
         /// </summary>
         Task<int> PublishAsync(PushNotificationMessage message, CancellationToken cancellationToken = default);
 

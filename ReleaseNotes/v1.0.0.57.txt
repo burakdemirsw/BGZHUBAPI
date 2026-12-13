@@ -1,0 +1,4 @@
+Sürüm 1.0.0.57 - 13.12.2026 23:04
+
+Bildirimler
+- Cihazlara gönderilen bildirimler artık kullanıcının uygulama içindeki bildirim listesine de kaydedilir.

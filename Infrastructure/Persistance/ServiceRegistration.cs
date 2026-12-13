@@ -106,6 +106,9 @@ namespace Persistance
             services.AddScoped<ICompanyPushNotificationSettingRepository, CompanyPushNotificationSettingRepository>();
             services.AddScoped<IPushNotificationLogRepository, PushNotificationLogRepository>();
             services.AddScoped<IPushNotificationService, PushNotificationService>();
+            // Cihaza giden her bildirim kullanıcının uygulama içindeki listesine de yazılır (zil simgesi)
+            services.AddScoped<INotificationInboxRepository, NotificationInboxRepository>();
+            services.AddScoped<INotificationInboxService, NotificationInboxService>();
             services.AddScoped<IPushNotificationPublisher, PushNotificationPublisher>();
             services.AddScoped<IPushNotificationSettingService, PushNotificationSettingService>();
             services.AddHttpClient(PushNotificationService.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
