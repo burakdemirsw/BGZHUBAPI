@@ -16,8 +16,9 @@ namespace Api.Controllers.Storefront;
 /// Müşteriye açık site chatbotu uçları: e-ticaret sitesine gömülen widget bunları çağırır.
 /// Uçlar <c>[AllowAnonymous]</c> ile tek tek işaretlenir (sınıf düzeyinde kullanılmaz, bkz. OrderTrackingController).
 /// Siteler farklı alan adlarından çağırdığı için ayrı CORS kuralı (<see cref="CorsPolicyName"/>) ve IP başına istek
-/// sınırı (<see cref="RateLimitPolicyName"/>) uygulanır; asıl site kontrolü servis katmanında widget'ın izinli
-/// alan adlarıyla yapılır.
+/// sınırı uygulanır; asıl site kontrolü servis katmanında widget'ın izinli alan adlarıyla yapılır. Ziyaretçinin
+/// işlemleri <see cref="RateLimitPolicyName"/>, widget'ın kendiliğinden attığı istekler
+/// <see cref="BackgroundRateLimitPolicyName"/> ile ayrı sayılır: açık sohbetlerin yoklaması mesaj göndermeyi engellemez.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
@@ -28,10 +29,15 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
 {
     public const string CorsPolicyName = "StorefrontWidget";
     public const string RateLimitPolicyName = "storefront-chat";
+    /// <summary>Widget'ın kendiliğinden attığı, AI ve site çağrısı yapmayan istekler (ayar, yoklama, yazıyor bilgisi).</summary>
+    public const string BackgroundRateLimitPolicyName = "storefront-chat-background";
+    /// <summary>Beden önerisi her ürün sayfası açılışında da sorulur; mesaj sınırından ayrı sayılır.</summary>
+    public const string SizeAdviceRateLimitPolicyName = "storefront-size-advice";
 
     /// <summary>Widget'ın görünüm ayarları (başlık, açılış mesajı, konum, renk).</summary>
     [AllowAnonymous]
     [HttpPost("config")]
+    [EnableRateLimiting(BackgroundRateLimitPolicyName)]
     public async Task<ActionResult<ApiResponse<StorefrontChatConfigResponse>>> GetConfigAsync(
         [FromBody] StorefrontChatConfigRequest request,
         CancellationToken cancellationToken)
@@ -68,6 +74,7 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     /// </summary>
     [AllowAnonymous]
     [HttpPost("size-advice")]
+    [EnableRateLimiting(SizeAdviceRateLimitPolicyName)]
     public async Task<ActionResult<ApiResponse<StorefrontSizeAdviceResponse>>> GetSizeAdviceAsync(
         [FromBody] StorefrontSizeAdviceRequest request,
         CancellationToken cancellationToken)
@@ -79,6 +86,7 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     /// <summary>Adres formunun listesi: ilin ilçeleri ya da (district verilirse) ilçenin mahalle ve köyleri.</summary>
     [AllowAnonymous]
     [HttpPost("address-options")]
+    [EnableRateLimiting(BackgroundRateLimitPolicyName)]
     public async Task<ActionResult<ApiResponse<StorefrontAddressOptionsResponse>>> GetAddressOptionsAsync(
         [FromBody] StorefrontAddressOptionsRequest request,
         CancellationToken cancellationToken)
@@ -101,6 +109,7 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     /// <summary>Oturumun son mesajları.</summary>
     [AllowAnonymous]
     [HttpPost("history")]
+    [EnableRateLimiting(BackgroundRateLimitPolicyName)]
     public async Task<ActionResult<ApiResponse<SendStorefrontChatMessageResponse>>> GetHistoryAsync(
         [FromBody] StorefrontChatHistoryRequest request,
         CancellationToken cancellationToken)
@@ -112,6 +121,7 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     /// <summary>Ziyaretçi yazıyor: panelin açık Sohbetler ekranında birkaç saniye görünür, kaydedilmez.</summary>
     [AllowAnonymous]
     [HttpPost("typing")]
+    [EnableRateLimiting(BackgroundRateLimitPolicyName)]
     public async Task<ActionResult<ApiResponse<bool>>> NotifyTypingAsync(
         [FromBody] StorefrontChatTypingRequest request,
         CancellationToken cancellationToken)
@@ -183,6 +193,7 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     /// <summary>Temsilcinin mesajındaki bağlantının önizlemesi (başlık, açıklama, görsel); önizlenemiyorsa data boştur.</summary>
     [AllowAnonymous]
     [HttpPost("link-preview")]
+    [EnableRateLimiting(BackgroundRateLimitPolicyName)]
     public async Task<ActionResult<ApiResponse<StorefrontLinkPreviewResponse?>>> GetLinkPreviewAsync(
         [FromBody] StorefrontChatLinkPreviewRequest request,
         CancellationToken cancellationToken)

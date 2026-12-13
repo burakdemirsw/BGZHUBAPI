@@ -1,0 +1,5 @@
+Sürüm 1.0.0.67 - 14.12.2026 01:24
+
+E-Ticaret AI Asistanı
+- Sohbette mesaj gönderirken ya da "Bedenimi göster" gibi düğmelere basınca gereksiz yere çıkan "Çok fazla istek
+  gönderildi" uyarısı giderildi; aynı internet bağlantısını kullanan müşteriler artık birbirini engellemez.

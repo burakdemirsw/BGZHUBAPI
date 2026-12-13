@@ -62,7 +62,8 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Müşteriye açık site chatbotu ve sipariş takip kullanım verisi uçları: IP başına dakikada en fazla 60 istek (ayrı sayılır).
+// Müşteriye açık uçlar: IP başına dakikada istek sınırı; her kural ayrı sayılır. Aynı IP'yi birden çok müşteri paylaşabilir
+// (mobil operatör, mağaza / ofis ağı).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -73,6 +74,9 @@ builder.Services.AddRateLimiter(options =>
             cancellationToken);
     };
     options.AddPolicy(StorefrontChatController.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
+    // Açık her sohbet dakikada en az 12 kez yoklar; ziyaretçinin mesajıyla aynı sayaçta olsaydı 5 açık sohbet sınırı doldururdu
+    options.AddPolicy(StorefrontChatController.BackgroundRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 600));
+    options.AddPolicy(StorefrontChatController.SizeAdviceRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
     options.AddPolicy(OrderTrackingController.UsageRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
     // API belgesinin girişi: şifre denemesi yapılamasın
     options.AddPolicy(ApiDocsAccess.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));

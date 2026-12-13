@@ -1075,8 +1075,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   (token verilir ve geçerliyse oturum sürer), `phone`, `message`, `history`. Her istek anahtar + Origin ile doğrulanır: Origin widget'ın
   alan adı ya da alt alan adı olmalı; panelin kendi adresleri (`Cors:AllowedOrigins`) önizleme için her widget'ta izinlidir;
   anahtar yanlış / widget pasif / site izinsiz durumlarında aynı `STOREFRONT_101` döner. CORS: ayrı politika
-  (`StorefrontWidget`: her Origin, yalnız POST, çerezsiz); istek sınırı: `storefront-chat` politikası, IP başına dakikada 60
-  (aşımda 429 + ApiResponse). Sınırlar `StorefrontChat` ayar bölümünde (`MaxMessageLength`, `MaxMessagesPerSession`, `HistoryLimit`).
+  (`StorefrontWidget`: her Origin, yalnız POST, çerezsiz); istek sınırı IP başına dakikada (aşımda 429 + ApiResponse), üç ayrı
+  sayaç: ziyaretçinin işlemleri (`storefront-chat`, 60; yeni uç yazılmazsa buna girer), widget'ın kendiliğinden attığı istekler
+  (`storefront-chat-background`, 600: `config`, `history`, `typing`, `address-options`, `link-preview`) ve `size-advice` (60).
+  Widget'ın kendiliğinden / aralıklı attığı yeni uç `[EnableRateLimiting(BackgroundRateLimitPolicyName)]` alır; işlemlerle aynı
+  sayaçta olursa aynı ağdaki birkaç açık sohbet (mobil operatörde IP ortaktır) herkesin mesajını engeller.
+  Diğer sınırlar `StorefrontChat` ayar bölümünde (`MaxMessageLength`, `MaxMessagesPerSession`, `HistoryLimit`).
 - **Sohbetten önce telefon** (`Migrations/Storefront/2026-12-12/AddStorefrontPhoneBeforeChat.sql`): widget ayarı
   `StorefrontWidgets.IsPhoneRequiredBeforeChat` (varsayılan 1; `save` isteğinde verilmezse kayıtlı değer korunur). Açıksa
   `session` cevabında `IsPhoneRequired` döner, ziyaretçi `POST storefront-chat/phone` ile cep telefonunu girer
