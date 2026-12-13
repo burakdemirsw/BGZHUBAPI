@@ -72,6 +72,13 @@ public class StorefrontChatSession : BaseEntity
     /// <summary>Mesai dışı bilgisinin son gönderildiği zaman; aynı kapalı sürede ikinci kez gönderilmez.</summary>
     public DateTime? OutOfHoursNoticeDate { get; set; }
 
+    // ── Ziyaretçinin sohbete verdiği puan (sohbet başına tek puan; yeniden verilirse son hâli kalır) ──
+    /// <summary>1-5; puan verilmediyse null.</summary>
+    public byte? RatingScore { get; set; }
+    /// <summary>Puanla birlikte yazılan isteğe bağlı yorum.</summary>
+    public string? RatingComment { get; set; }
+    public DateTime? RatedDate { get; set; }
+
     public virtual StorefrontWidget? Widget { get; set; }
     public virtual ICollection<StorefrontChatMessage> Messages { get; set; } = [];
 }

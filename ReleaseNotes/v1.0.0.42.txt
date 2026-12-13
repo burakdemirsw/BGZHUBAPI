@@ -1,0 +1,15 @@
+Sürüm 1.0.0.42 - 13.12.2026 03:30
+
+E-Ticaret AI Asistanı
+- Ziyaretçi sohbeti 1-5 yıldızla puanlayabiliyor, isterse yorum da yazıyor. Puan, sipariş alınınca ya da müşteri son cevaptan sonra
+  3 dakika yazmayınca kendiliğinden sorulur; müşteri kapatırsa o sohbette yeniden sorulmaz. Sohbetin başlığındaki yıldızla istediği
+  zaman puan verebilir ya da puanını değiştirebilir. Sitenizdeki kurulum kodunu değiştirmeniz gerekmez.
+- Müşteri siparişinin ya da kargosunun durumunu sorunca asistan mağazanızın sipariş takip sayfasını açan düğmeyi gösteriyor (siteniz
+  Sipariş Takip & İade'de açıksa). Kendi eklediğiniz sayfaları da konusu geçince aynı şekilde gösterir.
+- Fare sohbet düğmesinin üstüne gelince yönlendirmeler düğmenin çevresinde açılıyor: sipariş takip, belirlediğiniz sayfalar ve hazır
+  sorular. Telefonda aynı seçenekler balonun altında durur. Düğmeye ya da balona basınca yine sohbet açılır. Seçenekleri Ayarlar
+  ekranındaki Yönlendirmeler bölümünden değiştirebilirsiniz.
+- Sohbet penceresinin altında "Powered by bogazicisoft.com" yazısı görünüyor.
+
+Ana Sayfa
+- Satıştaki paketler ve fiyatları giriş yapmadan ana sayfada görülebiliyor.

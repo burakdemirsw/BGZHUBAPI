@@ -40,7 +40,22 @@ public record HomeIntegrationResponse(string Name, string? LogoUrl);
 /// <summary>Ana sayfada görünen referans firma.</summary>
 public record HomeReferenceResponse(string Name, string? SiteUrl, string? LogoUrl, bool IsLogoLight);
 
+/// <summary>Ana sayfadaki fiyat listesinde görünen paket; limitlerde 0 = sınırsız, fiyat KDV hariçtir.</summary>
+/// <param name="IsCustomPrice">Fiyat yerine "Teklif alın" yazılır.</param>
+public record HomePlanResponse(
+    string Name,
+    string Description,
+    decimal PriceMonthly,
+    decimal PriceYearly,
+    string CurrencyCode,
+    int MaxMessageCount,
+    int MaxUserCount,
+    int MaxConnectedWebsites,
+    bool IsCustomPrice,
+    IReadOnlyList<string> AppCodes);
+
 /// <summary>Ana sayfanın veritabanından gelen bölümleri (giriş istemez).</summary>
 public record HomeContentResponse(
     IReadOnlyList<HomeIntegrationResponse> Integrations,
-    IReadOnlyList<HomeReferenceResponse> References);
+    IReadOnlyList<HomeReferenceResponse> References,
+    IReadOnlyList<HomePlanResponse> Plans);

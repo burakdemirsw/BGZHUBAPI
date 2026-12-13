@@ -25,6 +25,9 @@ public interface IStorefrontReferenceRepository
     /// <summary>Eklentinin sağlayıcı kodu (örn. "ticimax"); eklenti yoksa null.</summary>
     Task<string?> GetExtensionCodeAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
 
+    /// <summary>Eklenti tanımı (kimliği ve sağlayıcı kodu); eklenti yoksa ya da kapalıysa null.</summary>
+    Task<StorefrontExtensionRef?> GetEnabledExtensionAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Ürün dizini senkronlanacak eklentiler: aktif widget'ı olan şirketlerin, açık ve desteklenen eklentileri.
     /// companyId verilirse yalnız o şirket.

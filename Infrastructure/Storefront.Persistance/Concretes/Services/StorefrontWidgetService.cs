@@ -19,7 +19,8 @@ namespace Storefront.Persistance.Concretes.Services;
 public partial class StorefrontWidgetService(
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontReferenceRepository referenceRepository,
-    IStorefrontCatalogService catalogService) : IStorefrontWidgetService
+    IStorefrontCatalogService catalogService,
+    IStorefrontShortcutService shortcutService) : IStorefrontWidgetService
 {
     private const int MaxTitleLength = 100;
     private const int MaxWelcomeMessageLength = 500;
@@ -42,7 +43,9 @@ public partial class StorefrontWidgetService(
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, SupportedProviderCodes, cancellationToken);
         var catalog = widget is null ? null : await catalogService.GetStatusAsync(userId, cancellationToken);
 
-        return new StorefrontWidgetPageResponse(widget is null ? null : ToResponse(widget), sources, catalog);
+        var orderTrackingUrl = widget is null ? null : await shortcutService.GetOrderTrackingUrlAsync(widget, cancellationToken);
+
+        return new StorefrontWidgetPageResponse(widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl);
     }
 
     /// <inheritdoc />
@@ -99,6 +102,8 @@ public partial class StorefrontWidgetService(
         if (request.WorkingHours is { } workingHours)
             StorefrontWorkingHours.Apply(widget, workingHours);
         StorefrontWorkingHours.ApplyVisibility(widget, request.VisibilityMode);
+        if (request.Shortcuts is { } shortcuts)
+            shortcutService.Apply(widget, shortcuts);
         widget.MaxAiCostPerChat = request.MaxAiCostPerChat is { } maxCost ? Math.Round(maxCost, 2) : null;
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
@@ -155,7 +160,7 @@ public partial class StorefrontWidgetService(
     private static string? Truncate(string? value, int maxLength)
         => string.IsNullOrEmpty(value) ? null : value.Length <= maxLength ? value : value[..maxLength];
 
-    private static StorefrontWidgetResponse ToResponse(StorefrontWidget w) => new(
+    private StorefrontWidgetResponse ToResponse(StorefrontWidget w) => new(
         w.Id,
         w.CompanyExtensionId,
         w.PublicKey,
@@ -174,7 +179,8 @@ public partial class StorefrontWidgetService(
         w.LauncherText,
         StorefrontWorkingHours.ToSettings(w),
         w.MaxAiCostPerChat,
-        w.VisibilityMode);
+        w.VisibilityMode,
+        shortcutService.GetSettings(w));
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

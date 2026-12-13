@@ -8,7 +8,7 @@
  *
  * - Bağımlılığı yoktur. Görünüm Shadow DOM içinde çizilir; sitenin stilleri widget'ı, widget'ın stilleri siteyi etkilemez.
  * - Sunucudan gelen metin her zaman metin olarak basılır (innerHTML yalnız sabit SVG simgeleri ve stil için kullanılır).
- * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history. Fiyat istekte gönderilmez; sunucu canlı okur.
+ * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history | rate. Fiyat istekte gönderilmez; sunucu canlı okur.
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
  *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
  *   durumda telefon kartını yeniden gösterir. Numara sitede kayıtlı bir üyeninse (phone cevabında isRecognized) siparişte
@@ -30,6 +30,12 @@
  *   kontrolün saati (stockCheckedDate), sepet ve özet kartında kontrolde değişenler (changes) yazar. Stoğa widget karar vermez.
  * - Sohbet o ziyarette (sekmede) açılmadıysa açma düğmesi hareketlenir; ayarda balon yazısı (launcherText) varsa birkaç
  *   saniye sonra düğmeden balon çıkar. Balon × ile kapatılınca ya da sohbet açılınca o sekmede bir daha çıkmaz.
+ * - Yönlendirmeler: config.shortcuts (type, label, url, message, isShownInLauncher). Fare açma düğmesinin üstüne gelince
+ *   (ya da klavyeyle odaklanınca) isShownInLauncher olanlar düğmenin çevresinde yelpaze gibi açılır (sf-fan); düğmeye ve
+ *   balona basınca yine sohbet açılır. Dokunmatik ekranda üstüne gelme olmadığından aynı düğmeler balonun altında durur.
+ *   Yönlendirme ya bir sayfa açar (order_tracking: sipariş takip, link) ya da sohbeti açıp hazır soruyu sorar (message;
+ *   telefon bekleniyorsa girildikten sonra). Hepsi yeni sohbetin başında da durur. Asistanın yönlendirmesi mesajda "link"
+ *   kartı olarak gelir.
  * - Açma düğmesi sitenin kendi sabit düğmelerinin (WhatsApp, yukarı çık, çerez çubuğu, alt menü) üstüne binmez: duracağı
  *   alan düzenli ölçülür, doluysa düğme engelin üstüne kayar, engel kalkınca yerine iner (placeLauncher).
  * - Masaüstünde başlıktaki düğmeyle tam ekrana geçilir (sekmede hatırlanır, sohbet kapanınca normale döner);
@@ -44,6 +50,10 @@
  *   Seçilen görsel tarayıcıda küçültülüp JPEG'e çevrilir (dosyadaki konum vb. bilgiler gitmez) ve mesajla birlikte
  *   gönderilir (message photo: base64); yazı zorunlu değildir. Sunucu fotoğrafa benzeyen ürünleri arar; fotoğraf
  *   mesajda "photo" kartı olarak görünür.
+ * - Puanlama: sohbetin sonunda (siparişi alınınca ya da son cevaptan sonra ziyaretçi 3 dakika yazmayınca) sohbetin altında
+ *   1-5 yıldız + isteğe bağlı yorum kartı çıkar (rate); başlıktaki yıldızla her zaman açılabilir. Kart mesaj değildir,
+ *   kaydedilmez: ziyaretçi yazmaya devam edince kalkar. Kapatılırsa o sohbette kendiliğinden bir daha çıkmaz. Sohbet başına
+ *   tek puan vardır (session cevabında rating); yeniden verilirse öncekinin yerine geçer.
  */
 (() => {
   'use strict';
@@ -107,6 +117,11 @@
   const PHOTO_BUSY_LABEL = 'Fotoğraf inceleniyor…';
   const DEFAULT_PLACEHOLDER = 'Bir şey sorun…';
   const PRODUCT_PLACEHOLDER = 'Bu ürün hakkında sorun…';
+  /** Son cevaptan bu kadar süre sonra ziyaretçi yazmadıysa sohbet bitmiş sayılır ve puan istenir. */
+  const RATING_IDLE_MS = 3 * 60 * 1000;
+  const MAX_RATING_COMMENT_LENGTH = 500;
+  /** Puanların adı; sıra 1'den 5'e. */
+  const RATING_LABELS = ['Çok kötü', 'Kötü', 'Orta', 'İyi', 'Çok iyi'];
   /** Ne beklendiği yazılan işlemler (action → metin); diğerlerinde yalnız "yazıyor" göstergesi çıkar. */
   const BUSY_LABELS = {
     start_checkout: 'Stok kontrol ediliyor…',
@@ -159,6 +174,8 @@
     wallet: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>',
     receipt: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
     camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+    star: '<path d="m12 2.8 2.83 5.74 6.33.92-4.58 4.47 1.08 6.3L12 17.25l-5.66 2.98 1.08-6.3-4.58-4.47 6.33-.92z"/>',
+    truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
   };
 
@@ -205,7 +222,7 @@ button:disabled { cursor: default; }
 
 /* Düğmeden çıkan balon: düğmenin ortasından büyüyerek açılır */
 .sf-teaser {
-  position: fixed; bottom: calc(30px + var(--sf-lift, 0px)); transition: bottom .25s ease; right: 96px; z-index: 2147483000; display: flex; align-items: center; isolation: isolate;
+  position: fixed; bottom: calc(30px + var(--sf-lift, 0px)); transition: bottom .25s ease; right: 96px; z-index: 2147483000; display: flex; flex-wrap: wrap; align-items: center; isolation: isolate;
   max-width: min(300px, calc(100vw - 120px)); background: var(--sf-bg); color: var(--sf-text); border-radius: 18px 18px 6px 18px;
   box-shadow: 0 18px 40px -12px rgba(16, 24, 40, .35), 0 0 0 1px rgba(16, 24, 40, .06);
   transform-origin: calc(100% + 42px) calc(100% - 24px); animation: sf-teaser-in .55s cubic-bezier(.18, 1.25, .4, 1) both;
@@ -230,10 +247,49 @@ button:disabled { cursor: default; }
 }
 .sf-teaser-close:hover { background: var(--sf-soft); color: var(--sf-text); }
 .sf-teaser-close .sf-icon svg { width: 16px; height: 16px; }
-.sf-teaser-body:focus-visible, .sf-teaser-close:focus-visible { outline: 3px solid var(--sf-accent-ring); outline-offset: 2px; }
+.sf-teaser .sf-shortcuts { flex: 0 0 100%; padding: 0 12px 12px; }
+.sf-teaser-body:focus-visible, .sf-teaser-close:focus-visible, .sf-shortcut:focus-visible { outline: 3px solid var(--sf-accent-ring); outline-offset: 2px; }
 .sf-left .sf-teaser { right: auto; left: 96px; border-radius: 18px 18px 18px 6px; transform-origin: -42px calc(100% - 24px); }
 .sf-left .sf-teaser::after { right: auto; left: -6px; }
 .sf-open .sf-teaser { display: none; }
+
+/* Yelpaze: fare açma düğmesinin üstündeyken yönlendirmeler düğmenin ortasından yaprak gibi açılır; ucu düğmenin altında kalır */
+.sf-fan {
+  position: fixed; bottom: calc(54px + var(--sf-lift, 0px)); right: 54px; z-index: 2147482999; width: 0; height: 0;
+  visibility: hidden; transition: visibility 0s .2s;
+}
+.sf-petal {
+  position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 320px; min-height: 48px;
+  padding: 7px 92px 7px 18px; border: 2px solid var(--sf-accent); border-radius: 26px 130px 130px 26px / 50%; background: var(--sf-bg); color: var(--sf-text);
+  font-size: 13.5px; font-weight: 600; line-height: 1.25; text-align: left; text-decoration: none; overflow-wrap: anywhere; box-shadow: var(--sf-shadow-md);
+  transform-origin: right top; transform: rotate(0deg) translateY(-50%) scaleX(.3); opacity: 0; transition: transform .2s ease-in, opacity .15s ease-in, background .15s ease, color .15s ease;
+}
+.sf-petal .sf-icon { flex: none; color: var(--sf-accent); transition: color .15s ease; }
+.sf-petal .sf-icon svg { width: 18px; height: 18px; }
+.sf-petal:hover, .sf-petal:focus-visible { z-index: 1; background: var(--sf-accent); color: var(--sf-accent-text); outline: none; }
+.sf-petal:hover .sf-icon, .sf-petal:focus-visible .sf-icon { color: inherit; }
+.sf-fan-on .sf-fan { visibility: visible; transition: none; }
+.sf-fan-on .sf-petal {
+  transform: rotate(var(--sf-angle)) translateY(-50%); opacity: 1;
+  transition: transform .38s cubic-bezier(.18, 1.2, .4, 1) var(--sf-delay), opacity .2s ease-out var(--sf-delay), background .15s ease, color .15s ease;
+}
+.sf-fan-on .sf-teaser { visibility: hidden; }
+.sf-left .sf-fan { right: auto; left: 54px; }
+.sf-left .sf-petal { right: auto; left: 0; padding: 7px 18px 7px 92px; border-radius: 130px 26px 26px 130px / 50%; transform-origin: left top; }
+
+/* Yönlendirme düğmeleri: balonda alt alta (yalnız dokunmatik ekranda), sohbetin başında yan yana */
+.sf-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sf-teaser .sf-shortcuts { flex-direction: column; flex-wrap: nowrap; }
+.sf-thread > .sf-shortcuts { padding-left: 40px; }
+.sf-shortcut {
+  min-height: 40px; max-width: 100%; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--sf-accent-ring);
+  border-radius: 12px; background: var(--sf-accent-soft); color: var(--sf-accent); font-size: 13.5px; font-weight: 600; line-height: 1.3;
+  text-align: left; text-decoration: none; overflow-wrap: anywhere; transition: border-color .15s ease, background .15s ease;
+}
+.sf-shortcut:hover { border-color: var(--sf-accent); }
+.sf-shortcut .sf-icon { flex: none; }
+.sf-shortcut .sf-icon svg { width: 16px; height: 16px; }
+.sf-busy .sf-thread > .sf-shortcuts button { pointer-events: none; opacity: .55; }
 .sf-badge {
   position: absolute; top: -3px; right: -3px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
   background: #e5484d; color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; box-shadow: 0 0 0 2px #fff;
@@ -401,6 +457,10 @@ button:disabled { cursor: default; }
 .sf-send .sf-icon svg { width: 18px; height: 18px; }
 .sf-footnote { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 880px; margin: 8px auto 0; color: var(--sf-muted); font-size: 11px; }
 .sf-footnote .sf-icon svg { width: 12px; height: 12px; }
+.sf-powered { margin-top: 3px; color: var(--sf-muted); font-size: 11px; text-align: center; }
+.sf-powered a { color: inherit; font-weight: 600; text-decoration: none; }
+.sf-powered a:hover { text-decoration: underline; }
+.sf-powered a:focus-visible { border-radius: 3px; outline: 2px solid var(--sf-accent-ring); outline-offset: 2px; }
 
 /* Fotoğraf: ekleme düğmesi, gönderilmeyi bekleyen fotoğraf, mesajdaki fotoğraf */
 .sf-composer-box.sf-has-attach { padding-left: 5px; }
@@ -616,6 +676,26 @@ textarea.sf-input { resize: vertical; }
 .sf-result-sent .sf-result-icon { background: var(--sf-gradient); color: var(--sf-accent-text); box-shadow: 0 8px 18px -8px var(--sf-accent-shadow); }
 .sf-result-failed .sf-result-icon { background: var(--sf-danger-soft); color: var(--sf-danger); }
 
+/* Puanlama: sohbetin altındaki kart ve başlıktaki yıldız */
+.sf-rating { align-self: center; width: 100%; max-width: 440px; animation: sf-rise .3s ease-out; }
+.sf-rating-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sf-rating-close { margin: -6px -6px -6px 0; color: var(--sf-muted); }
+.sf-rating-close:hover { background: var(--sf-soft); color: var(--sf-text); }
+.sf-stars { display: flex; justify-content: center; }
+.sf-star { position: relative; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; color: #d1d5db; transition: color .15s, transform .15s; }
+label.sf-star { cursor: pointer; }
+label.sf-star:hover { transform: scale(1.12); }
+.sf-star .sf-icon svg { width: 32px; height: 32px; fill: currentColor; stroke-width: 1.5; }
+.sf-star-on { color: #f5a524; }
+.sf-star input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.sf-star:focus-within { outline: 3px solid var(--sf-accent-ring); outline-offset: -3px; }
+.sf-rating-label { min-height: 21px; text-align: center; font-weight: 600; }
+.sf-rating-details { display: flex; flex-direction: column; gap: 10px; }
+.sf-rating-done { align-items: center; text-align: center; }
+.sf-rating-done .sf-star { width: 30px; height: 30px; }
+.sf-rating-done .sf-star .sf-icon svg { width: 24px; height: 24px; }
+.sf-rated .sf-icon svg { fill: currentColor; }
+
 /* Tam ekran (masaüstü) */
 .sf-full .sf-panel, .sf-full.sf-left .sf-panel, .sf-full.sf-lifted .sf-panel {
   top: 0; right: 0; bottom: 0; left: 0; width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; animation: sf-fade .2s ease-out;
@@ -638,6 +718,7 @@ textarea.sf-input { resize: vertical; }
 }
 
 /* Dokunmatik cihazda yazı 16px: iPhone Safari daha küçük yazıda alana odaklanınca sayfayı yakınlaştırır */
+@media (hover: hover) { .sf-teaser .sf-shortcuts { display: none; } }
 @media (pointer: coarse) { .sf-input, .sf-select, .sf-composer textarea { font-size: 16px; } }
 
 /* Telefon: sohbet her zaman tam ekran */
@@ -646,6 +727,8 @@ textarea.sf-input { resize: vertical; }
   .sf-launcher { bottom: calc(16px + var(--sf-lift, 0px)); }
   .sf-spot { bottom: 16px; }
   .sf-left .sf-launcher, .sf-left .sf-spot { right: auto; left: 16px; }
+  .sf-fan { bottom: calc(44px + var(--sf-lift, 0px)); right: 44px; }
+  .sf-left .sf-fan { right: auto; left: 44px; }
   .sf-teaser { bottom: calc(20px + var(--sf-lift, 0px)); right: 84px; max-width: calc(100vw - 100px); transform-origin: calc(100% + 40px) calc(100% - 24px); }
   .sf-left .sf-teaser { right: auto; left: 84px; transform-origin: -40px calc(100% - 24px); }
   .sf-panel, .sf-left .sf-panel, .sf-lifted .sf-panel {
@@ -741,6 +824,7 @@ textarea.sf-input { resize: vertical; }
     if (previous && previous !== data.sessionToken) forgetChat(previous);
     setToken(data.sessionToken);
     showWorkingHours(data.workingHours);
+    setRating(data.rating);
     return data;
   }
 
@@ -1022,9 +1106,10 @@ textarea.sf-input { resize: vertical; }
 
   /**
    * view: 'chat' (sohbet) ya da 'list' ("Mesajlar"); ilk açılışta belirlenir. phoneRequired: sohbetten önce telefon
-   * bekleniyor (yazma alanı kapalı). confirmDelete: listede silme onayı açık olan sohbetin token'ı.
+   * bekleniyor (yazma alanı kapalı). confirmDelete: listede silme onayı açık olan sohbetin token'ı. rating: açık sohbete
+   * verilen puan ({ score, comment }; verilmediyse null).
    */
-  const state = { open: false, full: false, view: null, loaded: false, loading: false, busy: false, phoneRequired: false, confirmDelete: null };
+  const state = { open: false, full: false, view: null, loaded: false, loading: false, busy: false, phoneRequired: false, confirmDelete: null, rating: null };
   const isChatVisible = () => state.open && state.view === 'chat';
   let ui = null;
   /** Ekrandaki mesajlar (yoklamada aynı mesaj iki kez çizilmesin) ve en yenisinin tarihi (sunucunun verdiği biçimde). */
@@ -1036,10 +1121,20 @@ textarea.sf-input { resize: vertical; }
   let lastAnswer = null;
   let reportedAnswer = null;
   let polling = false;
+  /** Sohbetteki son hareketin (mesaj, yazma) anı; puan bundan bir süre sonra istenir. */
+  let activeAt = 0;
 
   /** Asistanın simgesi; başlıktaki çevrimiçi noktasıyla. */
   function avatar(online) {
     return el('div', { class: 'sf-avatar', 'aria-hidden': 'true' }, icon('spark'), online ? el('span', { class: 'sf-online' }) : null);
+  }
+
+  /** Sohbetin ve "Mesajlar" ekranının altındaki yazı: asistan bilgisi, altında yapımcının bağlantısı. */
+  function footnote() {
+    return [
+      el('div', { class: 'sf-footnote' }, icon('spark'), 'Yapay zekâ destekli asistan'),
+      el('div', { class: 'sf-powered' }, 'Powered by ', el('a', { href: 'https://bogazicisoft.com/', target: '_blank', rel: 'noopener' }, 'bogazicisoft.com')),
+    ];
   }
 
   function render(config) {
@@ -1072,7 +1167,7 @@ textarea.sf-input { resize: vertical; }
     const composerBox = el('div', { class: `sf-composer-box${canSendPhoto ? ' sf-has-attach' : ''}` }, attach, textarea, send);
     const composer = el('form', { class: 'sf-composer', onsubmit: (e) => { e.preventDefault(); sendMessage(); } },
       photoDraft, composerBox, fileInput,
-      el('div', { class: 'sf-footnote' }, icon('spark'), 'Yapay zekâ destekli asistan'));
+      footnote());
     // Tam ekran ve kapatma düğmeleri iki görünümün başlığında da vardır.
     const expands = [];
     const headActions = () => {
@@ -1082,13 +1177,16 @@ textarea.sf-input { resize: vertical; }
         expand,
         el('button', { type: 'button', class: 'sf-icon-btn', 'aria-label': 'Sohbeti kapat', title: 'Kapat', onclick: () => toggle(false) }, icon('close')));
     };
+    const rate = el('button', { type: 'button', class: 'sf-icon-btn sf-rate', hidden: true, onclick: () => showRating(true) }, icon('star'));
+    const chatActions = headActions();
+    chatActions.prepend(rate);
     const header = el('header', { class: 'sf-header sf-chat-header' },
       el('button', { type: 'button', class: 'sf-icon-btn sf-back', 'aria-label': 'Mesajlar', title: 'Mesajlar', onclick: () => showView('list') }, icon('left')),
       avatar(true),
       el('div', { class: 'sf-head-text' },
         el('div', { class: 'sf-title', title }, title),
         el('div', { class: 'sf-subtitle' }, 'Çevrimiçi · Hemen yanıt verir')),
-      headActions());
+      chatActions);
     const hours = el('div', { class: 'sf-hours', hidden: true });
     const stage = el('div', { class: 'sf-stage' }, header, hours, messages);
     const chatView = el('div', { class: 'sf-view' }, stage, composer);
@@ -1102,7 +1200,7 @@ textarea.sf-input { resize: vertical; }
         el('div', { class: 'sf-head-text' }, el('div', { class: 'sf-title' }, 'Mesajlar'), chatCount),
         headActions()),
       el('div', { class: 'sf-chats' }, chats),
-      el('div', { class: 'sf-list-foot' }, newChat, el('div', { class: 'sf-footnote' }, icon('spark'), 'Yapay zekâ destekli asistan')));
+      el('div', { class: 'sf-list-foot' }, newChat, footnote()));
 
     const panel = el('section', { class: 'sf-panel', role: 'dialog', 'aria-label': title, hidden: true }, chatView, listView);
 
@@ -1118,6 +1216,7 @@ textarea.sf-input { resize: vertical; }
       }
     });
     textarea.addEventListener('input', () => {
+      activeAt = Date.now();
       autosize(textarea);
       updateSend();
     });
@@ -1133,9 +1232,11 @@ textarea.sf-input { resize: vertical; }
 
     ui = {
       root, spot, panel, launcher, chatView, stage, header, hours, messages, thread, textarea, send, expands,
-      listView, chats, chatCount, newChat, composerBox, attach, fileInput, photoDraft,
+      listView, chats, chatCount, newChat, composerBox, attach, fileInput, photoDraft, rate,
+      // rating: sohbetin altındaki puanlama kartı (ya da puan sonrası teşekkür).
+      rating: null,
       // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
-      typing: null, phoneGate: null, teaser: null, sheet: null, lastDay: null, photo: null, title, config: config || {},
+      typing: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, lastDay: null, photo: null, title, config: config || {},
     };
 
     // Sayfa değişse de (ör. "Ürünü İncele") açık sohbet açık, tam ekransa tam ekran kalır.
@@ -1146,6 +1247,7 @@ textarea.sf-input { resize: vertical; }
       startAttention();
       renderBadge();
     }
+    startFan();
     startPlacement();
   }
 
@@ -1276,7 +1378,8 @@ textarea.sf-input { resize: vertical; }
       el('button', { type: 'button', class: 'sf-teaser-body', onclick: () => toggle(true) },
         el('span', { class: 'sf-teaser-icon', 'aria-hidden': 'true' }, icon('spark')),
         el('span', null, text)),
-      el('button', { type: 'button', class: 'sf-teaser-close', 'aria-label': 'Kapat', title: 'Kapat', onclick: () => stopAttention() }, icon('close')));
+      el('button', { type: 'button', class: 'sf-teaser-close', 'aria-label': 'Kapat', title: 'Kapat', onclick: () => stopAttention() }, icon('close')),
+      shortcutButtons(inLauncher, () => stopAttention()));
     ui.teaser = teaser;
     ui.root.append(teaser);
   }
@@ -1293,9 +1396,105 @@ textarea.sf-input { resize: vertical; }
     setTimeout(() => teaser.remove(), 200);
   }
 
+  // ---------------------------------------------------------------------------------------------------------------
+  // Yönlendirmeler
+  // ---------------------------------------------------------------------------------------------------------------
+
+  const SHORTCUT_ICONS = { order_tracking: 'truck', link: 'external', message: 'chat' };
+
+  /** Süzgece uyan yönlendirmelerin düğmeleri. onOpen: sayfa açan düğmeye basılınca. */
+  function shortcutNodes(className, filter, onOpen) {
+    return list(ui.config.shortcuts).filter(filter).map((shortcut) => {
+      const content = [icon(SHORTCUT_ICONS[shortcut.type] || 'external'), el('span', null, shortcut.label)];
+      if (shortcut.type === 'message') {
+        return shortcut.message ? el('button', { type: 'button', class: className, onclick: () => ask(shortcut.message) }, content) : null;
+      }
+      const href = safeUrl(shortcut.url);
+      return href ? el('a', { class: className, href, target: '_blank', rel: 'noopener', onclick: onOpen }, content) : null;
+    }).filter(Boolean);
+  }
+
+  const inLauncher = (shortcut) => shortcut.isShownInLauncher;
+
+  function shortcutButtons(filter, onOpen) {
+    const buttons = shortcutNodes('sf-shortcut', filter, onOpen);
+    return buttons.length ? el('div', { class: 'sf-shortcuts' }, buttons) : null;
+  }
+
+  /** Yaprakların yatayla açısı: ilki en okunur yerde (yatay), sonrakiler yukarı doğru; komşular arası en çok FAN_STEP derece. */
+  const FAN_STEP = 27;
+  const FAN_MAX_ANGLE = 80;
+  /** Fare düğmeden yaprağa geçerken yelpaze kapanmasın. */
+  const FAN_CLOSE_MS = 300;
+
+  /** Açma düğmesinin çevresindeki yelpazeyi kurar; gösterilecek yönlendirme yoksa düğme eskisi gibi çalışır. */
+  function startFan() {
+    const petals = shortcutNodes('sf-petal', inLauncher, () => { setFan(false); stopAttention(); });
+    if (!petals.length) return;
+    const step = petals.length > 1 ? Math.min(FAN_STEP, FAN_MAX_ANGLE / (petals.length - 1)) : 0;
+    const side = ui.root.classList.contains('sf-left') ? -1 : 1;
+    petals.forEach((petal, index) => {
+      petal.style.setProperty('--sf-angle', `${side * step * index}deg`);
+      petal.style.setProperty('--sf-delay', `${index * 40}ms`);
+    });
+    const fan = el('div', { class: 'sf-fan', role: 'group', 'aria-label': 'Hızlı seçenekler' }, petals);
+    ui.launcher.after(fan);
+
+    let closing = null;
+    const open = () => { clearTimeout(closing); setFan(!state.open); };
+    const close = () => { clearTimeout(closing); closing = setTimeout(() => setFan(false), FAN_CLOSE_MS); };
+    [ui.launcher, fan].forEach((node) => {
+      // Dokunmada da pointerenter gelir; orada düğme doğrudan sohbeti açar.
+      node.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') open(); });
+      node.addEventListener('pointerleave', close);
+      node.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) open(); });
+      node.addEventListener('focusout', close);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Escape') setFan(false); });
+    });
+  }
+
+  function setFan(open) {
+    ui.root.classList.toggle('sf-fan-on', open);
+  }
+
+  /** Yeni sohbetin başındaki düğmeler. Telefon beklenirken yalnız sayfa açanlar: soru telefondan sonra sorulabilir. */
+  function showShortcuts(linksOnly) {
+    if (ui.shortcuts) ui.shortcuts.remove();
+    ui.shortcuts = shortcutButtons((shortcut) => !linksOnly || shortcut.type !== 'message');
+    if (ui.shortcuts) appendNode(ui.shortcuts);
+  }
+
+  /** Sohbet hazır olunca (yüklenince, telefon girilince) sorulacak hazır soru. */
+  let question = null;
+
+  /** Sohbeti açar ve hazır soruyu ziyaretçinin mesajı olarak gönderir. */
+  function ask(text) {
+    question = text;
+    if (state.open) showView('chat');
+    else {
+      state.view = 'chat';
+      toggle(true);
+    }
+    sendQuestion();
+  }
+
+  function sendQuestion() {
+    if (!question || state.busy || !state.loaded || state.phoneRequired) return;
+    // Yazılmakta olan mesaj kaybolmaz; hazır sorudan sonra yazma alanına geri konur.
+    const draft = ui.textarea.value;
+    ui.textarea.value = question;
+    question = null;
+    sendMessage();
+    if (draft) {
+      ui.textarea.value = draft;
+      autosize(ui.textarea);
+    }
+  }
+
   function toggle(open) {
     const next = typeof open === 'boolean' ? open : !state.open;
     state.open = next;
+    setFan(false);
     if (!next && state.full) setFull(false);
     ui.panel.hidden = !next;
     ui.root.classList.toggle('sf-open', next);
@@ -1425,16 +1624,20 @@ textarea.sf-input { resize: vertical; }
   /** Ekrandaki sohbeti bırakır; seçilen sohbet (token boşsa yenisi) sohbet görünümü açılınca yüklenir. */
   function switchChat(token) {
     clearTimeout(pollTimer);
+    question = null;
     closeDetails(true);
     setToken(token);
     state.loaded = false;
     clearThread();
+    setRating(null);
     setPhoneRequired(false);
   }
 
   function clearThread() {
     ui.thread.textContent = '';
     ui.phoneGate = null;
+    ui.shortcuts = null;
+    ui.rating = null;
     ui.lastDay = null;
     seenIds.clear();
     shown.clear();
@@ -1518,12 +1721,15 @@ textarea.sf-input { resize: vertical; }
           el('div', { class: 'sf-hero-text' }, 'Ürünlerimiz hakkında sorularınızı yanıtlar, size uygun ürünü bulur; siparişinizi de buradan verebilirsiniz.')));
         // Telefon bekleniyorsa açılış mesajı telefon girildikten sonra gelir.
         if (!needsPhone) addWelcome();
+        showShortcuts(needsPhone);
       } else {
         history.forEach((message) => addMessage(message, false));
         trackChat(sessionToken, history, isChatVisible());
         syncPreview();
       }
       state.loaded = true;
+      activeAt = lastCreated ? messageDate(lastCreated).getTime() : Date.now();
+      updateRate();
       markStale();
       if (needsPhone) showPhoneGate();
       else setPhoneRequired(false);
@@ -1534,6 +1740,7 @@ textarea.sf-input { resize: vertical; }
       setBusy(false);
       scrollToBottom();
       schedulePoll();
+      sendQuestion();
     }
   }
 
@@ -1721,8 +1928,10 @@ textarea.sf-input { resize: vertical; }
       ui.phoneGate = null;
       setPhoneRequired(false);
       // Yeni sohbette açılış mesajı şimdi gelir; geçmişi olan sohbete eklenmez.
-      if (!ui.thread.querySelector('.sf-msg')) addWelcome();
+      const isNew = !ui.thread.querySelector('.sf-msg');
+      if (isNew) addWelcome();
       if (saved && saved.isRecognized) addMessage({ role: 'assistant', text: RECOGNIZED_TEXT }, true);
+      if (isNew) showShortcuts(false);
     } catch (e) {
       error.textContent = e.message;
       error.hidden = false;
@@ -1730,11 +1939,16 @@ textarea.sf-input { resize: vertical; }
       setBusy(false);
       scrollToBottom();
       if (!isMobile()) focusInput();
+      sendQuestion();
     }
   }
 
+  /** Sohbetin sonunda duran, mesaj olmayan öğeler (puanlama kartı, yazıyor göstergesi); yeni mesaj bunların üstüne gelir. */
+  const isTail = (node) => !!node && (node === ui.rating || node === ui.typing);
+
   function appendNode(node) {
-    if (ui.typing && ui.typing.isConnected) ui.thread.insertBefore(node, ui.typing);
+    const tail = [ui.rating, ui.typing].find((item) => item && item !== node && item.isConnected);
+    if (tail) ui.thread.insertBefore(node, tail);
     else ui.thread.append(node);
   }
 
@@ -1783,9 +1997,9 @@ textarea.sf-input { resize: vertical; }
       // Mesajı kalmayan günün ayırıcısı da kalkar.
       if (before && before.classList.contains('sf-day')) {
         const next = before.nextElementSibling;
-        if (!next || next.classList.contains('sf-day') || next === ui.typing) {
+        if (!next || next.classList.contains('sf-day') || isTail(next)) {
           before.remove();
-          if (!next || next === ui.typing) ui.lastDay = null;
+          if (!next || isTail(next)) ui.lastDay = null;
         }
       }
       return message;
@@ -1819,6 +2033,10 @@ textarea.sf-input { resize: vertical; }
     if (state.open && state.view === 'list') renderChats();
     renderBadge();
     markStale();
+    activeAt = Date.now();
+    updateRate();
+    // Siparişi alınan ziyaretçinin işi bitmiştir; beklemeden puan istenir.
+    if (list(messages).some((message) => list(message.cards).some((card) => card.type === 'order_result' && card.status === 'sent'))) askRating();
     // Uzun kartlarda cevabın başı görünsün.
     if (firstAnswer) ui.messages.scrollTop = Math.max(0, firstAnswer.offsetTop - 12);
     else scrollToBottom();
@@ -1859,6 +2077,7 @@ textarea.sf-input { resize: vertical; }
     const product = ui.sheet ? ui.sheet.product : unsent && unsent.text === text ? unsent.product : null;
     unsent = null;
     closeDetails();
+    closeRating();
     ui.textarea.value = '';
     autosize(ui.textarea);
     setPhoto(null);
@@ -1943,6 +2162,7 @@ textarea.sf-input { resize: vertical; }
       if (!state.busy && token === sessionToken) {
         removeDeleted(data && data.recent, knownIds);
         if (incoming.length) appendMessages(incoming);
+        else if (isIdle()) askRating();
       }
     } catch (e) {
       failed = true;
@@ -1951,6 +2171,149 @@ textarea.sf-input { resize: vertical; }
       polling = false;
       if (!stopped) schedulePoll(failed);
     }
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Sohbeti puanlama
+  // ---------------------------------------------------------------------------------------------------------------
+
+  const hasVisitorMessage = () => Array.from(shown.values()).some((item) => item.message.role === 'visitor');
+
+  function setRating(rating) {
+    state.rating = rating && rating.score ? rating : null;
+    updateRate();
+  }
+
+  /** Başlıktaki yıldız: ziyaretçi bir şey yazdıysa görünür, puan verildiyse doludur. */
+  function updateRate() {
+    const label = state.rating ? `Puanınız: ${state.rating.score} / 5 (değiştirmek için tıklayın)` : 'Sohbeti puanla';
+    ui.rate.hidden = !state.loaded || !hasVisitorMessage();
+    ui.rate.classList.toggle('sf-rated', !!state.rating);
+    ui.rate.setAttribute('aria-label', label);
+    ui.rate.setAttribute('title', label);
+  }
+
+  /**
+   * Sohbet bitmiş görünüyor: ziyaretçi sohbete bakıyor, son cevabı almış ve bir süredir yazmıyor. Cevap bekleyen, yazısı
+   * yarım kalan ya da sipariş formunu dolduran ziyaretçiye puan sorulmaz.
+   */
+  function isIdle() {
+    if (!isChatVisible() || ui.sheet || Date.now() - activeAt < RATING_IDLE_MS) return false;
+    if (ui.textarea.value.trim() || ui.photo) return false;
+    const messages = Array.from(shown.values(), (item) => item.message);
+    const last = messages[messages.length - 1];
+    if (!last || last.role === 'visitor') return false;
+    const answer = messages.filter((message) => message.role === 'assistant').pop();
+    return !list(answer && answer.cards).some((card) => STATEFUL_CARDS.indexOf(card.type) >= 0 && card.type !== 'order_result');
+  }
+
+  /** Puanı kendiliğinden ister: puan verilmiş ya da bu sohbette kart kapatılmışsa istemez. */
+  function askRating() {
+    const chat = readChats().find((item) => item.token === sessionToken);
+    if (state.rating || state.phoneRequired || ui.rating || !hasVisitorMessage() || (chat && chat.ratingOff)) return;
+    showRating(false);
+  }
+
+  function closeRating() {
+    if (!ui.rating) return;
+    ui.rating.remove();
+    ui.rating = null;
+  }
+
+  /** Ziyaretçi kartı kapattı: bu sohbette kendiliğinden bir daha çıkmaz, başlıktaki yıldızdan açılabilir. */
+  function dismissRating() {
+    closeRating();
+    const chats = readChats();
+    const chat = chats.find((item) => item.token === sessionToken);
+    if (chat) {
+      chat.ratingOff = true;
+      writeChats(chats);
+    }
+    if (!isMobile()) focusInput();
+  }
+
+  /** Puanlama kartını sohbetin altına koyar. requested: ziyaretçi yıldıza bastı; kart görünür yapılır ve odaklanır. */
+  function showRating(requested) {
+    const atBottom = ui.messages.scrollHeight - ui.messages.scrollTop - ui.messages.clientHeight < 40;
+    if (requested) closeDetails(true);
+    closeRating();
+    const card = ratingCard();
+    appendNode(card);
+    ui.rating = card;
+    if (requested || atBottom) scrollToBottom();
+    if (requested) (card.querySelector('input:checked') || card.querySelector('input')).focus({ preventScroll: true });
+  }
+
+  function ratingCard() {
+    const previous = state.rating;
+    const error = errorBox();
+    const label = el('div', { class: 'sf-rating-label', 'aria-live': 'polite' });
+    const comment = el('textarea', { class: 'sf-input', name: 'comment', rows: 2, maxlength: MAX_RATING_COMMENT_LENGTH, 'aria-label': 'Yorumunuz' }, (previous && previous.comment) || '');
+    const submit = el('button', { type: 'submit', class: 'sf-btn sf-btn-primary' }, 'Gönder');
+    const details = el('div', { class: 'sf-rating-details' }, comment, error, el('div', { class: 'sf-actions' }, submit));
+    let score = 0;
+
+    const stars = RATING_LABELS.map((name, index) => {
+      const radio = el('input', { type: 'radio', name: 'score', value: index + 1, 'aria-label': `${index + 1} yıldız, ${name}` });
+      radio.addEventListener('change', () => select(index + 1));
+      return el('label', { class: 'sf-star', title: name }, radio, icon('star'));
+    });
+
+    function select(value) {
+      const first = !score;
+      score = value;
+      stars.forEach((star, index) => star.classList.toggle('sf-star-on', index < value));
+      label.textContent = RATING_LABELS[value - 1];
+      comment.placeholder = value <= 3 ? 'Neyi daha iyi yapabilirdik? (isteğe bağlı)' : 'Eklemek istediğiniz bir şey var mı? (isteğe bağlı)';
+      details.hidden = false;
+      if (first && form.isConnected) scrollToBottom();
+    }
+
+    const form = el('form', { class: 'sf-card sf-form sf-rating', novalidate: true },
+      el('div', { class: 'sf-rating-head' },
+        el('div', { class: 'sf-card-title' }, icon('star'), 'Sohbeti değerlendirin'),
+        el('button', { type: 'button', class: 'sf-icon-btn sf-rating-close', 'aria-label': 'Şimdi değil', title: 'Şimdi değil', onclick: () => dismissRating() }, icon('close'))),
+      el('div', { class: 'sf-muted' }, 'Aldığınız yardımdan ne kadar memnun kaldınız?'),
+      el('div', { class: 'sf-stars', role: 'radiogroup', 'aria-label': 'Puanınız' }, stars),
+      label, details);
+    details.hidden = true;
+    if (previous) {
+      stars[previous.score - 1].querySelector('input').checked = true;
+      select(previous.score);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!score || submit.disabled) return;
+      // Bu arada başka sohbete geçilirse puan yine gönderildiği sohbete yazılır, ekran değişmez.
+      const token = sessionToken;
+      submit.disabled = true;
+      error.hidden = true;
+      try {
+        const saved = await post('rate', { publicKey, sessionToken: token, score, comment: comment.value.trim() || null });
+        if (token !== sessionToken) return;
+        setRating(saved);
+        if (ui.rating !== form) return;
+        const thanks = ratingThanks(saved.score);
+        form.replaceWith(thanks);
+        ui.rating = thanks;
+        scrollToBottom();
+      } catch (err) {
+        error.textContent = err.message;
+        error.hidden = false;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  function ratingThanks(score) {
+    return el('div', { class: 'sf-card sf-rating sf-rating-done', role: 'status' },
+      el('div', { class: 'sf-stars', role: 'img', 'aria-label': `${score} / 5` },
+        RATING_LABELS.map((name, index) => el('span', { class: `sf-star${index < score ? ' sf-star-on' : ''}` }, icon('star')))),
+      el('strong', null, 'Değerlendirmeniz için teşekkürler!'),
+      el('div', { class: 'sf-muted' }, 'Başka bir sorunuz olursa yazmaya devam edebilirsiniz.'));
   }
 
   /** Pencere kapalıyken okunmamış mesaj sayısı (bütün sohbetler), açma düğmesinin köşesinde. */
@@ -1978,6 +2341,7 @@ textarea.sf-input { resize: vertical; }
   async function runAction(action, extra, errorBox) {
     if (state.busy || !state.loaded) return;
     if (errorBox) errorBox.hidden = true;
+    closeRating();
     setBusy(true, BUSY_LABELS[action]);
     try {
       const data = await call('action', Object.assign({ action }, extra));
@@ -2731,6 +3095,13 @@ textarea.sf-input { resize: vertical; }
         el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('start_checkout', {}, error) }, 'Tekrar dene')) : null);
   }
 
+  /** Asistanın yönlendirdiği sayfa (sipariş takip, iade koşulları vb.). */
+  function linkCard(card) {
+    const href = safeUrl(card.url);
+    return el('div', { class: 'sf-actions' },
+      href ? el('a', { class: 'sf-btn sf-btn-primary', href, target: '_blank', rel: 'noopener' }, card.label, icon('external')) : null);
+  }
+
   function viewedProductCard(card) {
     return el('div', { class: 'sf-viewed', title: card.name },
       image(card.imageUrl, 'sf-viewed-img'),
@@ -2762,6 +3133,7 @@ textarea.sf-input { resize: vertical; }
     payment_options: paymentOptionsCard,
     order_summary: orderSummaryCard,
     order_result: orderResultCard,
+    link: linkCard,
   };
 
   // ---------------------------------------------------------------------------------------------------------------

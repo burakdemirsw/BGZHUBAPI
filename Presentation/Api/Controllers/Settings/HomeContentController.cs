@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>
-/// Ana sayfanın (/home) içeriği: eklentilerdeki firmalar ve referanslar. Sayfa giriş istemediği için uç da istemez;
-/// yalnız ad, logo ve site adresi döner, cevap 5 dakika önbellekten gelir.
+/// Ana sayfanın (/home) içeriği: eklentilerdeki firmalar, referanslar ve satıştaki paketler. Sayfa giriş istemediği
+/// için uç da istemez; yalnız herkese açık bilgi döner, cevap 5 dakika önbellekten gelir.
 /// </summary>
 [AllowAnonymous]
 [ApiController]
@@ -22,7 +22,7 @@ public class HomeContentController : ControllerBase
         _homeContentService = homeContentService;
     }
 
-    /// <summary>Aktif eklentiler (kategori sırasıyla) ve aktif referanslar (kendi sırasıyla).</summary>
+    /// <summary>Aktif eklentiler (kategori sırasıyla) aktif referanslar ve satıştaki paketler (kendi sıralarıyla).</summary>
     [HttpPost("get")]
     public async Task<ActionResult<ApiResponse<HomeContentResponse>>> GetAsync(CancellationToken cancellationToken)
     {

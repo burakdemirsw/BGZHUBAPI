@@ -7,7 +7,7 @@ namespace Storefront.Application.DTOs.Chat;
 
 /// <summary>
 /// Asistan mesajında gösterilen düğmeli kart. JSON'da "type" alanı kartın türünü verir (product, cart_added, cart,
-/// customer_form, phone_verification, address_form, payment_options, order_summary, order_result; ziyaretçi mesajında
+/// customer_form, phone_verification, address_form, payment_options, order_summary, order_result, link; ziyaretçi mesajında
 /// viewed_product ve photo); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
 /// Fiyatlar KDV dahildir ve dış sistemden canlı okunmuştur; AI fiyat üretmez.
 /// </summary>
@@ -22,6 +22,7 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontSavedAddressesCard), StorefrontCodes.CardTypes.SavedAddresses)]
 [JsonDerivedType(typeof(StorefrontOrderSummaryCard), StorefrontCodes.CardTypes.OrderSummary)]
 [JsonDerivedType(typeof(StorefrontOrderResultCard), StorefrontCodes.CardTypes.OrderResult)]
+[JsonDerivedType(typeof(StorefrontLinkCard), StorefrontCodes.CardTypes.Link)]
 [JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
 [JsonDerivedType(typeof(StorefrontPhotoCard), StorefrontCodes.CardTypes.Photo)]
 public abstract record StorefrontChatCard;
@@ -45,6 +46,9 @@ public sealed record StorefrontProductCard(
     string CurrencyCode,
     bool IsInStock,
     IReadOnlyList<StorefrontProductCardVariant> Variants) : StorefrontChatCard;
+
+/// <summary>Ziyaretçiyi bir sayfaya yönlendiren düğme; adres firmanın ayarından ya da sunucudan gelir, AI adres üretmez.</summary>
+public sealed record StorefrontLinkCard(string Label, string Url) : StorefrontChatCard;
 
 /// <summary>
 /// Ziyaretçi mesajının kartı: mesajı yazarken detayına baktığı ürün. Asistana (ve temsilciye) "bunun kumaşı" gibi

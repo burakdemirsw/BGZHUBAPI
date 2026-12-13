@@ -16,6 +16,11 @@ internal static partial class StorefrontConversationRules
 {
     public const int PreviewMaxLength = 200;
 
+    /// <summary>Ziyaretçinin sohbete verebileceği puan aralığı ve yorumunun en fazla uzunluğu.</summary>
+    public const int MinRatingScore = 1;
+    public const int MaxRatingScore = 5;
+    public const int MaxRatingCommentLength = 500;
+
     /// <summary>Fotoğraf kartının CardsJson'daki izi (kartlar camelCase ve boşluksuz yazılır).</summary>
     public const string PhotoCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Photo + "\"";
 

@@ -57,10 +57,14 @@ public class StorefrontConversationService(
             await ApplyTab(companySessions, StorefrontConversationTabs.Online, onlineSince).CountAsync(cancellationToken),
             await ApplyTab(companySessions, StorefrontConversationTabs.Waiting, onlineSince).CountAsync(cancellationToken),
             await ApplyTab(companySessions, StorefrontConversationTabs.Unread, onlineSince).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Ordered, onlineSince).CountAsync(cancellationToken));
+            await ApplyTab(companySessions, StorefrontConversationTabs.Ordered, onlineSince).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Rated, onlineSince).CountAsync(cancellationToken));
 
         var query = ApplySearch(ApplyDates(ApplyTab(companySessions, request.Tab, onlineSince), request.StartDate, request.EndDate), request.Search);
         var totalCount = await query.CountAsync(cancellationToken);
+        var ratingAverage = NormalizeTab(request.Tab) == StorefrontConversationTabs.Rated
+            ? await query.AverageAsync(s => (double?)s.RatingScore, cancellationToken)
+            : null;
 
         var customers = customerRepository.GetAll(tracking: false);
         var communications = communicationRepository.GetAll(tracking: false);
@@ -92,6 +96,7 @@ public class StorefrontConversationService(
                 s.VisitorPhone,
                 s.VisitorName,
                 s.IsCustomerRecognized,
+                s.RatingScore,
                 HasOpenCart = carts.Any(c => c.SessionId == s.Id && c.StatusCode == StorefrontCodes.CartStatuses.Open && c.Lines.Any()),
                 Order = orders
                     .Where(o => o.SessionId == s.Id)
@@ -117,21 +122,25 @@ public class StorefrontConversationService(
                 r.Order is null ? null : StorefrontConversationRules.OrderStatusName(r.Order.StatusCode),
                 r.Order?.ExternalOrderNumber,
                 r.Origin,
-                r.VisitorReadDate))
+                r.VisitorReadDate,
+                r.RatingScore))
             .ToList();
 
-        return new StorefrontConversationListResponse(items, totalCount, counts);
+        return new StorefrontConversationListResponse(items, totalCount, counts, ratingAverage);
     }
+
+    private static string? NormalizeTab(string? tab) => tab?.Trim().ToLowerInvariant();
 
     private IQueryable<StorefrontChatSession> ApplyTab(IQueryable<StorefrontChatSession> query, string? tab, DateTime onlineSince)
     {
         var orders = orderRepository.GetAll(tracking: false);
-        return tab?.Trim().ToLowerInvariant() switch
+        return NormalizeTab(tab) switch
         {
             StorefrontConversationTabs.Online => query.Where(s => s.LastSeenDate >= onlineSince),
             StorefrontConversationTabs.Waiting => query.Where(s => s.IsAiPaused && s.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor),
             StorefrontConversationTabs.Unread => query.Where(s => s.UnreadCount > 0),
             StorefrontConversationTabs.Ordered => query.Where(s => orders.Any(o => o.SessionId == s.Id && o.StatusCode == StorefrontCodes.OrderStatuses.Sent)),
+            StorefrontConversationTabs.Rated => query.Where(s => s.RatingScore != null),
             _ => query,
         };
     }
@@ -218,6 +227,9 @@ public class StorefrontConversationService(
             await GetCustomerAsync(session, cancellationToken),
             await GetOpenCartAsync(session.Id, cancellationToken),
             await GetOrdersAsync(session.Id, cancellationToken),
+            session.RatingScore is { } score
+                ? new StorefrontConversationRatingResponse(score, session.RatingComment, session.RatedDate ?? session.UpdatedDate)
+                : null,
             messages.Select(m => StorefrontConversationRules.ToMessageResponse(m, userNames)).ToList());
     }
 

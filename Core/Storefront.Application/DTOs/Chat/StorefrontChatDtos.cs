@@ -16,6 +16,7 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// CanSendPhoto: ziyaretçi fotoğraf gönderebilir (sunucuda resimle arama açık); değilse widget fotoğraf düğmesini göstermez.
 /// IsVisible: sohbet düğmesi şu an gösterilir (görünme saatleri). VisibilityChangesInSeconds: bunun kaç saniye sonra
 /// değişeceği (hep aynı kalacaksa null); ziyaretçinin saati yanlış olabileceğinden tarih yerine süre döner.
+/// Shortcuts: balonda ve sohbetin başında gösterilen yönlendirme düğmeleri (sipariş takip, sayfa, hazır soru).
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -25,7 +26,8 @@ public record StorefrontChatConfigResponse(
     string? LauncherText,
     bool CanSendPhoto = false,
     bool IsVisible = true,
-    int? VisibilityChangesInSeconds = null);
+    int? VisibilityChangesInSeconds = null,
+    IReadOnlyList<StorefrontShortcutResponse>? Shortcuts = null);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -33,7 +35,8 @@ public record StartStorefrontChatSessionRequest(string PublicKey, string? Sessio
 /// <summary>
 /// Oturum: token yalnız bu cevapta açık döner, sunucuda özeti tutulur. IsPhoneRequired: ziyaretçi sohbete yazmadan
 /// önce cep telefonunu girmeli (widget ayarı açık ve oturumda telefon yok); widget bunu storefront-chat/phone ile gönderir.
-/// WorkingHours: müşteri temsilcisi mesai bilgisi (ayar kapalıysa null).
+/// WorkingHours: müşteri temsilcisi mesai bilgisi (ayar kapalıysa null). Rating: ziyaretçinin bu sohbete daha önce verdiği
+/// puan (vermediyse null).
 /// </summary>
 public record StorefrontChatSessionResponse(
     string SessionToken,
@@ -41,7 +44,8 @@ public record StorefrontChatSessionResponse(
     bool IsNew,
     IReadOnlyList<StorefrontChatMessageResponse> Messages,
     bool IsPhoneRequired,
-    StorefrontWorkingHoursInfo? WorkingHours = null);
+    StorefrontWorkingHoursInfo? WorkingHours = null,
+    StorefrontChatRatingResponse? Rating = null);
 
 /// <summary>
 /// Ziyaretçinin sohbet başında girdiği cep telefonu (05XX XXX XX XX, +90 ile ya da boşluksuz da yazılabilir) ve tek kutudaki
@@ -67,6 +71,15 @@ public record SendStorefrontChatMessageRequest(string PublicKey, string SessionT
 /// o tarihe kadarki cevaplar "Görüldü" olur (sohbet ekranda değilse boş).
 /// </summary>
 public record StorefrontChatHistoryRequest(string PublicKey, string SessionToken, DateTime? After = null, DateTime? ReadUntil = null);
+
+/// <summary>
+/// Ziyaretçinin sohbete verdiği puan (1-5) ve isteğe bağlı yorumu. Sohbet başına tek puan vardır; yeniden gönderilirse
+/// öncekinin yerine geçer.
+/// </summary>
+public record RateStorefrontChatRequest(string PublicKey, string SessionToken, int Score, string? Comment = null);
+
+/// <summary>Sohbetin kayıtlı puanı ve yorumu.</summary>
+public record StorefrontChatRatingResponse(int Score, string? Comment);
 
 /// <summary>
 /// Sohbet mesajı. Role: visitor / assistant / operator (panelden yazan müşteri temsilcisi). Cards: asistanın

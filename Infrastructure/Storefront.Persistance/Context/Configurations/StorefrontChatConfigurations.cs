@@ -20,6 +20,7 @@ internal sealed class StorefrontChatSessionConfiguration : IEntityTypeConfigurat
         entity.Property(e => e.PhoneCodeHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
         entity.Property(e => e.PhoneCodePhone).HasMaxLength(20);
         entity.Property(e => e.LastMessagePreview).HasMaxLength(200);
+        entity.Property(e => e.RatingComment).HasMaxLength(500);
         entity.HasIndex(e => e.TokenHash).IsUnique();
 
         entity.HasOne(e => e.Widget).WithMany().HasForeignKey(e => e.WidgetId).OnDelete(DeleteBehavior.Restrict);

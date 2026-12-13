@@ -31,6 +31,10 @@ public static class StorefrontErrors
     public static AppException PhoneRequiredBeforeChat => new("STOREFRONT_129", "Sohbete başlamak için ad soyad ve cep telefonunuzu girin.", (int)HttpStatusCode.BadRequest);
     public static AppException VisitorNameInvalid => new("STOREFRONT_139", "Adınızı ve soyadınızı birlikte yazın.", (int)HttpStatusCode.BadRequest);
 
+    // ── Sohbeti puanlama ──
+    public static AppException RatingScoreInvalid(int min, int max) => new("STOREFRONT_140", $"Puan {min} ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException RatingNotAvailable => new("STOREFRONT_141", "Puan vermek için önce sohbete bir mesaj yazın.", (int)HttpStatusCode.BadRequest);
+
     // ── Fotoğraf (sohbet içi) ──
     public static AppException PhotoUnavailable => new("STOREFRONT_134", "Fotoğraf gönderimi şu anda kullanılamıyor.", (int)HttpStatusCode.BadRequest);
     public static AppException PhotoInvalid => new("STOREFRONT_135", "Fotoğraf okunamadı; JPEG, PNG ya da WebP bir görsel gönderin.", (int)HttpStatusCode.BadRequest);
@@ -66,6 +70,15 @@ public static class StorefrontErrors
     public static AppException OutOfHoursMessageTooLong(int maxLength) => new("STOREFRONT_028", $"Mesai dışı mesajı en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException VisibilityHoursRequired => new("STOREFRONT_029", "Sohbetin görüneceği saatler için en az bir gün ve saatini girin.", (int)HttpStatusCode.BadRequest);
     public static AppException VisibilityModeInvalid => new("STOREFRONT_031", "Sohbetin görüneceği zaman yalnız 'always', 'within' ya da 'outside' olabilir.", (int)HttpStatusCode.BadRequest);
+
+    // ── Yönlendirmeler (panel) ──
+    public static AppException ShortcutLimitExceeded(int max) => new("STOREFRONT_032", $"En fazla {max} yönlendirme eklenebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ShortcutLauncherLimitExceeded(int max) => new("STOREFRONT_033", $"Sohbet düğmesinde en fazla {max} yönlendirme gösterilebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ShortcutTypeInvalid => new("STOREFRONT_034", "Yönlendirmenin türü yalnız 'order_tracking', 'link' ya da 'message' olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ShortcutLabelInvalid(int maxLength) => new("STOREFRONT_035", $"Yönlendirme düğmesinin yazısı boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ShortcutUrlInvalid(string label) => new("STOREFRONT_036", $"\"{label}\" yönlendirmesinin adresi geçersiz; https:// ile başlayan bir adres girin.", (int)HttpStatusCode.BadRequest);
+    public static AppException ShortcutMessageInvalid(string label, int maxLength) => new("STOREFRONT_037", $"\"{label}\" yönlendirmesinin sorusu boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ShortcutOrderTrackingRepeated => new("STOREFRONT_038", "Sipariş takip yönlendirmesi bir kez eklenebilir.", (int)HttpStatusCode.BadRequest);
 
     // ── Sohbet başına harcama sınırı (panel) ──
     public static AppException MaxAiCostPerChatInvalid(decimal max) => new("STOREFRONT_030", $"Sohbet başına en fazla harcama 0,01 ile {max:0} TL arasında olmalıdır; sınır istemiyorsanız boş bırakın.", (int)HttpStatusCode.BadRequest);

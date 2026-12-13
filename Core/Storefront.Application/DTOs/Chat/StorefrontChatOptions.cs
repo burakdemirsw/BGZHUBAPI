@@ -23,6 +23,11 @@ public class StorefrontChatOptions
     /// <summary>Bir oturumda gönderilebilecek fotoğraf sayısı.</summary>
     public int MaxPhotosPerSession { get; set; } = 20;
     public string[] PanelOrigins { get; set; } = [];
+    /// <summary>
+    /// Müşteriye açık sayfaların (sipariş takip) adresi. İstek mağazanın sitesinden geldiği için adres isteğin kaynağından
+    /// çözülemez.
+    /// </summary>
+    public string ClientBaseUrl { get; set; } = "https://hub.raftakip.com";
 
     /// <summary>AI'a bağlam olarak verilen son mesaj sayısı.</summary>
     public int AssistantHistoryLimit { get; set; } = 20;

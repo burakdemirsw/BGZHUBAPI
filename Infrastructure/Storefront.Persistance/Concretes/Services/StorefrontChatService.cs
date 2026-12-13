@@ -30,6 +30,7 @@ public class StorefrontChatService(
     IStorefrontMemberService memberService,
     IStorefrontProductService productService,
     IStorefrontGeographyService geographyService,
+    IStorefrontShortcutService shortcutService,
     IStorefrontChatNotifier notifier,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
@@ -50,7 +51,7 @@ public class StorefrontChatService(
         var (isVisible, changesInSeconds) = StorefrontWorkingHours.GetVisibility(widget, DateTime.UtcNow);
         return new StorefrontChatConfigResponse(
             widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor, widget.LauncherText, photoService.IsEnabled,
-            isVisible, changesInSeconds);
+            isVisible, changesInSeconds, await shortcutService.GetButtonsAsync(widget, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -69,7 +70,7 @@ public class StorefrontChatService(
                 await sessionRepository.SaveChangesAsync();
                 var history = await GetRecentMessagesAsync(existing.Id, cancellationToken);
                 return new StorefrontChatSessionResponse(request.SessionToken.Trim(), existing.ExpireDate, false, history,
-                    NeedsPhone(widget, existing), StorefrontWorkingHours.For(widget)?.GetInfo(now));
+                    NeedsPhone(widget, existing), StorefrontWorkingHours.For(widget)?.GetInfo(now), ToRating(existing));
             }
         }
 
@@ -383,6 +384,35 @@ public class StorefrontChatService(
             await GetMessagesAfterAsync(session.Id, after, cancellationToken),
             await GetRecentAsync(session.Id, cancellationToken));
     }
+
+    /// <inheritdoc />
+    public async Task<StorefrontChatRatingResponse> RateAsync(RateStorefrontChatRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        if (request.Score is < StorefrontConversationRules.MinRatingScore or > StorefrontConversationRules.MaxRatingScore)
+            throw StorefrontErrors.RatingScoreInvalid(StorefrontConversationRules.MinRatingScore, StorefrontConversationRules.MaxRatingScore);
+        var comment = StorefrontContactRules.Optional(request.Comment, "Yorum", StorefrontConversationRules.MaxRatingCommentLength);
+
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var now = DateTime.UtcNow;
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
+            ?? throw StorefrontErrors.SessionNotFound;
+        if (session.MessageCount == 0)
+            throw StorefrontErrors.RatingNotAvailable;
+
+        session.RatingScore = (byte)request.Score;
+        session.RatingComment = comment;
+        session.RatedDate = now;
+        session.LastSeenDate = now;
+        session.UpdatedDate = now;
+        await sessionRepository.SaveChangesAsync();
+        // Açık panel ekranları sohbeti yeniden okur; puan sohbete mesaj olarak yazılmaz.
+        await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.State, null));
+
+        return new StorefrontChatRatingResponse(request.Score, comment);
+    }
+
+    private static StorefrontChatRatingResponse? ToRating(StorefrontChatSession session)
+        => session.RatingScore is { } score ? new StorefrontChatRatingResponse(score, session.RatingComment) : null;
 
     /// <summary>Duran son mesajların kimlikleri (en fazla HistoryLimit); widget ekranındaki silinmiş mesajı bununla bulur.</summary>
     private async Task<StorefrontRecentMessages> GetRecentAsync(Guid sessionId, CancellationToken cancellationToken)

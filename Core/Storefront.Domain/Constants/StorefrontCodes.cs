@@ -46,7 +46,7 @@ public static class StorefrontCodes
     {
         /// <summary>Sohbete yeni mesaj yazıldı (ziyaretçi, AI ya da temsilci).</summary>
         public const string Message = "message";
-        /// <summary>Sohbetin durumu değişti (AI durduruldu / açıldı, okundu).</summary>
+        /// <summary>Sohbetin durumu değişti (AI durduruldu / açıldı, okundu, mesaj silindi, puan verildi).</summary>
         public const string State = "state";
         /// <summary>Ziyaretçi sohbetteki cevapları gördü.</summary>
         public const string Seen = "seen";
@@ -93,6 +93,17 @@ public static class StorefrontCodes
         public const string Outside = "outside";
     }
 
+    /// <summary>dbo.StorefrontWidgets.ShortcutsJson → type: yönlendirme düğmesine basınca ne olacağı.</summary>
+    public static class ShortcutTypes
+    {
+        /// <summary>Şirketin sipariş takip sayfası açılır; adresi sunucu üretir.</summary>
+        public const string OrderTracking = "order_tracking";
+        /// <summary>Girilen sayfa açılır.</summary>
+        public const string Link = "link";
+        /// <summary>Sohbet açılır ve hazır soru sorulur.</summary>
+        public const string Message = "message";
+    }
+
     /// <summary>Müşteri / adres kaynağı (dbo.StorefrontCustomerSources.SourceProvider).</summary>
     public static class SourceProviders
     {
@@ -120,6 +131,8 @@ public static class StorefrontCodes
         public const string PaymentOptions = "payment_options";
         public const string OrderSummary = "order_summary";
         public const string OrderResult = "order_result";
+        /// <summary>Bir sayfaya yönlendiren düğme (sipariş takip, iade koşulları vb.).</summary>
+        public const string Link = "link";
         /// <summary>Ziyaretçi mesajında: yazarken detayına baktığı ürün.</summary>
         public const string ViewedProduct = "viewed_product";
         /// <summary>Ziyaretçi mesajında: gönderdiği fotoğraf.</summary>

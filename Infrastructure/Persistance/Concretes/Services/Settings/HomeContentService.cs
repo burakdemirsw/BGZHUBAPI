@@ -21,15 +21,18 @@ namespace Persistance.Concretes.Services
 
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ISiteReferenceRepository _siteReferenceRepository;
+        private readonly IPlanRepository _planRepository;
         private readonly IMemoryCache _cache;
 
         public HomeContentService(
             IExtensionDefinitionRepository extensionDefinitionRepository,
             ISiteReferenceRepository siteReferenceRepository,
+            IPlanRepository planRepository,
             IMemoryCache cache)
         {
             _extensionDefinitionRepository = extensionDefinitionRepository;
             _siteReferenceRepository = siteReferenceRepository;
+            _planRepository = planRepository;
             _cache = cache;
         }
 
@@ -53,7 +56,16 @@ namespace Persistance.Concretes.Services
                 .Select(r => new HomeReferenceResponse(r.Name, r.SiteUrl, r.LogoUrl, r.IsLogoLight))
                 .ToListAsync(cancellationToken);
 
-            var content = new HomeContentResponse(integrations, references);
+            // Deneme paketi satılmadığı için fiyat listesinde yer almaz.
+            var plans = await _planRepository
+                .GetWhere(p => p.IsActive && !p.IsTrial, tracking: false)
+                .OrderBy(p => p.SortOrder)
+                .Select(p => new HomePlanResponse(
+                    p.Name, p.Description, p.PriceMonthly, p.PriceYearly, p.CurrencyCode, p.MaxMessageCount, p.MaxUserCount,
+                    p.MaxConnectedWebsites, p.IsCustomPrice, p.PlanApps.OrderBy(a => a.AppCode).Select(a => a.AppCode).ToList()))
+                .ToListAsync(cancellationToken);
+
+            var content = new HomeContentResponse(integrations, references, plans);
             _cache.Set(CacheKey, content, CacheDuration);
             return content;
         }

@@ -40,6 +40,11 @@ public class StorefrontWidget : BaseEntity
     public string VisibilityMode { get; set; } = "always";
     /// <summary>Bir sohbette yapay zekâya harcanabilecek en fazla tutar (TL); boşsa sınır yoktur.</summary>
     public decimal? MaxAiCostPerChat { get; set; }
+    /// <summary>
+    /// Yönlendirmeler (JSON): balondaki ve sohbetin başındaki düğmeler ile asistanın gösterdiği sayfalar. Boşsa hiç
+    /// kaydedilmemiştir (yalnız sipariş takip); "[]" firmanın bütün yönlendirmeleri kaldırdığını söyler.
+    /// </summary>
+    public string? ShortcutsJson { get; set; }
     public bool IsActive { get; set; } = true;
     public Guid? CreatedUserId { get; set; }
     public Guid? LastUpdatedUserId { get; set; }

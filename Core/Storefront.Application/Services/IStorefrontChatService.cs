@@ -28,6 +28,9 @@ public interface IStorefrontChatService
     /// <summary>Oturumun son mesajları (eskiden yeniye).</summary>
     Task<SendStorefrontChatMessageResponse> GetHistoryAsync(StorefrontChatHistoryRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>Ziyaretçinin sohbete verdiği puanı (1-5) ve yorumunu kaydeder; daha önce puan verdiyse değiştirir.</summary>
+    Task<StorefrontChatRatingResponse> RateAsync(RateStorefrontChatRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Kart düğmesinin işlemini (sepete ekle, sepeti göster, adet değiştir, çıkar) çalıştırır; sonucu asistan mesajı olarak döner.</summary>
     Task<SendStorefrontChatMessageResponse> ExecuteActionAsync(StorefrontChatActionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 }

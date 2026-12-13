@@ -15,7 +15,7 @@ using Persistance.Context;
 
 namespace Persistance.Concretes.Services.Subscription
 {
-    public class PlanService(AIMessageDbContext context) : IPlanService
+    public class PlanService(AIMessageDbContext context, IHomeContentService homeContentService) : IPlanService
     {
         private const int MaxNameLength = 100;
         private const int MaxAppCodeLength = 50;
@@ -72,6 +72,7 @@ namespace Persistance.Concretes.Services.Subscription
 
             context.Plans.Add(entity);
             await context.SaveChangesAsync();
+            homeContentService.Invalidate();
 
             return MapToResponse(entity);
         }
@@ -89,6 +90,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.IsActive = request.IsActive;
 
             await context.SaveChangesAsync();
+            homeContentService.Invalidate();
         }
 
         public async Task DeleteAsync(Guid id)
@@ -99,6 +101,7 @@ namespace Persistance.Concretes.Services.Subscription
 
             context.Plans.Remove(entity);
             await context.SaveChangesAsync();
+            homeContentService.Invalidate();
         }
 
         private static void Apply(Plan entity, CreatePlanRequest request)

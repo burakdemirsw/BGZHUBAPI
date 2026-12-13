@@ -94,6 +94,17 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<SendStorefrontChatMessageResponse>.Success(data));
     }
 
+    /// <summary>Ziyaretçinin sohbete verdiği puan (1-5) ve isteğe bağlı yorumu.</summary>
+    [AllowAnonymous]
+    [HttpPost("rate")]
+    public async Task<ActionResult<ApiResponse<StorefrontChatRatingResponse>>> RateAsync(
+        [FromBody] RateStorefrontChatRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.RateAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontChatRatingResponse>.Success(data));
+    }
+
     /// <summary>
     /// Kart düğmesinin işlemi: add_to_cart, view_cart, update_cart_quantity, remove_from_cart. Sonuç asistan mesajı
     /// (kartıyla) olarak döner ve geçmişe yazılır. Fiyat istekten alınmaz.

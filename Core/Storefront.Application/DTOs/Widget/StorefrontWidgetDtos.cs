@@ -26,7 +26,8 @@ public record StorefrontWidgetResponse(
     string? LauncherText,
     StorefrontWorkingHoursSettings WorkingHours,
     decimal? MaxAiCostPerChat,
-    string VisibilityMode);
+    string VisibilityMode,
+    IReadOnlyList<StorefrontShortcutSetting> Shortcuts);
 
 /// <summary>Widget'ın bağlanabileceği e-ticaret eklentisi.</summary>
 public record StorefrontSourceOptionResponse(
@@ -37,12 +38,13 @@ public record StorefrontSourceOptionResponse(
 
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
-/// yoksa null).
+/// yoksa null), müşteriye açık sipariş takip sayfası (site Sipariş Takip &amp; İade'de kullanılmıyorsa null).
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
     IReadOnlyList<StorefrontSourceOptionResponse> Sources,
-    StorefrontCatalogStatusResponse? Catalog);
+    StorefrontCatalogStatusResponse? Catalog,
+    string? OrderTrackingUrl);
 
 /// <summary>
 /// Widget ayarını kaydeder (yoksa açar, varsa günceller). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
@@ -53,6 +55,7 @@ public record StorefrontWidgetPageResponse(
 /// MaxAiCostPerChat: bir sohbette yapay zekâya harcanabilecek en fazla tutar (TL); boşsa sınır yoktur.
 /// VisibilityMode: sohbet sitede her zaman (always), yalnız mesai saatlerinde (within) ya da yalnız mesai dışında (outside)
 /// görünür; saatler WorkingHours günleridir. Verilmezse kayıtlı değer korunur.
+/// Shortcuts (yönlendirmeler) verilmezse kayıtlı değer korunur; boş liste bütün yönlendirmeleri kaldırır.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -69,4 +72,5 @@ public record SaveStorefrontWidgetRequest(
     string? LauncherText = null,
     StorefrontWorkingHoursSettings? WorkingHours = null,
     decimal? MaxAiCostPerChat = null,
-    string? VisibilityMode = null);
+    string? VisibilityMode = null,
+    IReadOnlyList<StorefrontShortcutSetting>? Shortcuts = null);

@@ -675,7 +675,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
   reponun `ReleaseNotes/` klasöründedir: madde `sonraki-surum.txt`'ye yazılır, `api.js` yayında `v<sürüm>.txt`'ye taşır.
   Tablo: `Migrations/2026-12-11/AddReleaseNotes.sql` (gömülü, `DeploySchema` kurar).
 - **Ana sayfa içeriği**: `POST api/HomeContent/get` (giriş istemez, 5 dk önbellek) aktif eklentilerin adını ve logosunu,
-  aktif referansları döner (`IHomeContentService`). Referanslar `dbo.SiteReferences`
+  aktif referansları ve satıştaki paketleri (deneme paketi hariç) döner (`IHomeContentService`). Referanslar `dbo.SiteReferences`
   (`Migrations/2026-12-12/AddSiteReferences.sql`), yönetimi `SiteReferencesController` (`list` / `save` / `delete`, yalnız
   Sistem Yöneticisi): `save`'de `OrderIndex` istenen sıradır, diğerleri kayar; logo adresi https olmalı.
 - **Uygulama bazında AI kullanımı**: `POST api/AiRequestLogs/reports/apps` (`IAiAppUsageReportService`). Kaynak → uygulama
@@ -1026,6 +1026,17 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   (en fazla 80; `config` cevabında `LauncherText`). Sohbet o sekmede açılmadıysa düğme hareketlenir (`sf-attn`: simge
   sallanır, halka dalgalanır; sınırlı tekrar); yazı varsa 2,5 sn sonra düğmeden balon çıkar (`sf-teaser`), tıklayınca
   sohbet açılır. × ya da sohbetin açılması `sessionStorage` `teaser = off` yazar: o sekmede bir daha çıkmaz.
+- **Yönlendirmeler** (`Migrations/Storefront/2026-12-13/AddStorefrontShortcuts.sql`, API'den önce çalıştırılır):
+  `StorefrontWidgets.ShortcutsJson`, en fazla 6 öğe; `type`: `order_tracking` (sipariş takip sayfası), `link` (yalnız https),
+  `message` (sohbette sorulacak hazır soru). `NULL` hiç kaydedilmedi demektir (yalnız "Siparişim nerede?"), `[]` firma hepsini
+  kaldırdı. Doğrulama ve adres `StorefrontShortcutService`'tedir; widget `config.shortcuts` ile alır.
+  - Sipariş takip adresini sunucu üretir: `StorefrontChat:ClientBaseUrl` (varsayılan `https://hub.raftakip.com`) +
+    `order-tracking/{companyId}/{ExtensionDefinitions.Id}`. İstek mağazanın sitesinden geldiği için `IClientAppUrlResolver`
+    kullanılmaz. Site Sipariş Takip & İade'de seçili değilse düğme gösterilmez.
+  - Widget: fare açma düğmesinin üstüne gelince `isShownInLauncher` olanlar (en fazla 4) çevresinde yelpaze gibi açılır (`sf-fan`);
+    dokunmatik ekranda balonun altında durur. Düğmeye ve balona basınca sohbet açılır. Hepsi yeni sohbetin başında da vardır.
+  - Asistan `show_link` aracıyla sayfanın düğmesini gösterir (`link` kartı); adres modelden değil ayardan gelir. Sipariş / kargo
+    durumu sorulunca sipariş takip düğmesi, firma düğmeyi listeden kaldırmış olsa da gösterilir.
 - **Mesai saatleri** (`Migrations/Storefront/2026-12-13/AddStorefrontWorkingHours.sql`): müşteri temsilcisi mesaisi, widget ayarı
   (`StorefrontWidgets.IsWorkingHoursEnabled` varsayılan 0, `WorkingHoursJson` açık günler `{day 1-7, openTime, closeTime}`
   Türkiye saati, `OutOfHoursMessage`; `save` isteğinde `WorkingHours` verilmezse kayıtlı değer korunur, hatalar
@@ -1189,7 +1200,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
 - **Sohbetler** (panel, client `views/storefront/conversations`; `/storefront/conversations?id=<SessionId>` tek sohbeti açar,
   push bildirimleri bu adrese gider): `StorefrontConversationsController` (`api/StorefrontConversations`, yetki ister, hepsi
   `POST`, şirket kullanıcıdan, başka şirketin oturumu STOREFRONT_019) → `IStorefrontConversationService`: `list` (sayfalı;
-  `Tab` all / online / waiting / unread / ordered + sekme sayıları, `Search` müşteri adı / iletişim adresi (≥ 4 rakam
+  `Tab` all / online / waiting / unread / ordered / rated + sekme sayıları, `Search` müşteri adı / iletişim adresi (≥ 4 rakam
   telefon) / dış sipariş no / mesaj içeriği, `StartDate` / `EndDate` Türkiye günü, son mesaj tarihine göre), `detail`
   (son 500 mesaj, müşteri, açık sepet, siparişler), `read` (okunmamışı sıfırlar), `send` (temsilci mesajı: en fazla 2000
   karakter (021), süresi dolan oturuma yazılmaz (020), AI açıksa durdurur), `delete-message` (`Id` + `MessageId`: kim yazdıysa yazsın mesajı
@@ -1207,6 +1218,13 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   ziyaretçinin gördüğü son cevabın tarihidir; mesaj başına kayıt yoktur, `CreatedDate` <= bu tarih olan AI / temsilci mesajı
   görülmüştür. Widget sohbet ekranda açıkken `history` isteğinde `readUntil` ile bildirir (`AdvanceVisitorRead`: geri
   alınmaz, şimdiden ileri olmaz), ilerleyince panele `seen` olayı gider. Eski oturumda null = bilinmiyor; panel bir şey yazmaz.
+  **Sohbet puanı** (`Migrations/Storefront/2026-12-13/AddStorefrontRating.sql`): ziyaretçi `POST storefront-chat/rate`
+  `{score 1-5, comment?}` ile puan verir → `StorefrontChatSessions.RatingScore` / `RatingComment` (500) / `RatedDate`. Sohbet
+  başına tek puandır, yeniden verilirse öncekinin yerine geçer; mesaj olarak yazılmaz, AI görmez. Kodlar `STOREFRONT_140`
+  (aralık), `141` (sohbete henüz yazılmamış). `session` cevabında `Rating` döner. Kartı widget ne zaman göstereceğine kendisi
+  karar verir: sipariş alınınca ya da son hareketten 3 dk sonra (`isIdle`; sipariş formu açıkken sorulmaz), kapatılırsa o
+  sohbette bir daha kendiliğinden çıkmaz (`chats` kaydında `ratingOff`), başlıktaki yıldızla her zaman açılır. Panelde puan
+  detayda ve satırda; `rated` sekmesinde `RatingAverage` süzülen sohbetlerin ortalamasıdır. Puan gelince `state` olayı gider.
   Menü: `Migrations/Storefront/2026-12-12/AddStorefrontConversationsMenu.sql` (tablo scriptinden sonra; "Sohbetler",
   başlığın en üstünde, roller `/storefront/settings`'ten kopyalanır).
 - **Müşteriler ve Ürünler** (panel, salt okunur; client `/storefront/customers`, `/storefront/products`):

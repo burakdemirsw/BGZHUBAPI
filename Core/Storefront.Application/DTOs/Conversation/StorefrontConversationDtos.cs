@@ -6,7 +6,7 @@ namespace Storefront.Application.DTOs.Conversation;
 
 /// <summary>
 /// Sohbetler listesinin sekmesi: all (tümü), online (sohbet penceresi şu an açık), waiting (AI durduruldu, son mesaj
-/// ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü).
+/// ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü), rated (ziyaretçi puan verdi).
 /// </summary>
 public static class StorefrontConversationTabs
 {
@@ -15,6 +15,7 @@ public static class StorefrontConversationTabs
     public const string Waiting = "waiting";
     public const string Unread = "unread";
     public const string Ordered = "ordered";
+    public const string Rated = "rated";
 }
 
 /// <summary>
@@ -31,7 +32,7 @@ public record StorefrontConversationListRequest(
 
 /// <summary>
 /// Listedeki sohbet satırı. Role: son mesajı yazan (visitor / assistant / operator). VisitorReadDate: ziyaretçi bu tarihe
-/// kadarki cevapları gördü (null: bilinmiyor).
+/// kadarki cevapları gördü (null: bilinmiyor). RatingScore: ziyaretçinin verdiği puan (1-5; vermediyse null).
 /// </summary>
 public record StorefrontConversationListItemResponse(
     Guid Id,
@@ -49,7 +50,8 @@ public record StorefrontConversationListItemResponse(
     string? OrderStatus,
     string? OrderNumber,
     string? Origin,
-    DateTime? VisitorReadDate);
+    DateTime? VisitorReadDate,
+    int? RatingScore);
 
 /// <summary>Sekmelerin sayıları (arama ve tarihten bağımsız, şirketin bütün sohbetleri).</summary>
 public record StorefrontConversationCountsResponse(
@@ -57,12 +59,15 @@ public record StorefrontConversationCountsResponse(
     int Online,
     int Waiting,
     int Unread,
-    int Ordered);
+    int Ordered,
+    int Rated);
 
+/// <summary>RatingAverage: süzülen sohbetlerin ortalama puanı; yalnız rated sekmesinde dolar.</summary>
 public record StorefrontConversationListResponse(
     IReadOnlyList<StorefrontConversationListItemResponse> Items,
     int TotalCount,
-    StorefrontConversationCountsResponse Counts);
+    StorefrontConversationCountsResponse Counts,
+    double? RatingAverage = null);
 
 /// <summary>Tek sohbetle yapılan işlemler (detay, okundu).</summary>
 public record StorefrontConversationIdRequest(Guid Id);
@@ -123,6 +128,12 @@ public record StorefrontConversationOrderResponse(
     string? ErrorMessage,
     DateTime CreatedDate);
 
+/// <summary>Ziyaretçinin sohbete verdiği puan (1-5) ve isteğe bağlı yorumu.</summary>
+public record StorefrontConversationRatingResponse(
+    int Score,
+    string? Comment,
+    DateTime RatedDate);
+
 /// <summary>
 /// Sohbet detayı. IsExpired: oturumun süresi doldu, ziyaretçi yeni mesajı göremez (cevap yazılamaz). VisitorReadDate:
 /// ziyaretçi bu tarihe kadarki cevapları gördü (null: bilinmiyor).
@@ -139,6 +150,7 @@ public record StorefrontConversationDetailResponse(
     StorefrontConversationCustomerResponse? Customer,
     StorefrontConversationCartResponse? Cart,
     IReadOnlyList<StorefrontConversationOrderResponse> Orders,
+    StorefrontConversationRatingResponse? Rating,
     IReadOnlyList<StorefrontConversationMessageResponse> Messages);
 
 /// <summary>Temsilcinin panelden yazdığı mesaj; ilk temsilci mesajı sohbette AI'yı durdurur.</summary>
