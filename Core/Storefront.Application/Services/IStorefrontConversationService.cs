@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Conversation;
@@ -31,6 +32,18 @@ public interface IStorefrontConversationService
 
     /// <summary>Sohbette AI'yı durdurur ya da yeniden açar.</summary>
     Task<StorefrontConversationStateResponse> SetAiPausedAsync(Guid userId, SetStorefrontConversationAiRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbetin atanabileceği kullanıcılar: oturumdaki kullanıcının şirketinin engelli olmayan kullanıcıları.</summary>
+    Task<List<StorefrontAssigneeResponse>> GetAssigneesAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sohbeti kullanıcıya atar ya da atamayı kaldırır. Şirkette olmayan / engelli kullanıcı STOREFRONT_041. Atama yalnız
+    /// bilgidir: AI'yı durdurmaz, başkasının cevap yazmasını engellemez.
+    /// </summary>
+    Task<StorefrontConversationStateResponse> AssignAsync(Guid userId, AssignStorefrontConversationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbeti arşive kaldırır ya da çıkarır. Ziyaretçi yeniden yazınca sohbet arşivden kendiliğinden çıkar.</summary>
+    Task<StorefrontConversationStateResponse> SetArchivedAsync(Guid userId, SetStorefrontConversationArchivedRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Canlı bildirim grubunun şirketi (StorefrontChatHub bağlanırken); kullanıcı şirketsizse null.</summary>
     Task<Guid?> GetCompanyIdAsync(Guid userId, CancellationToken cancellationToken = default);

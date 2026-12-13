@@ -9,6 +9,7 @@ using Extension.Application.DTOs.OrderTracking;
 using Extension.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Collections.Generic;
 using Wms.Application.DTOs.Return;
 using Wms.Application.Services;
@@ -33,6 +34,8 @@ namespace Api.Controllers.OrderTracking;
 [Route("order-tracking")]
 public class OrderTrackingController : ControllerBase
 {
+    public const string UsageRateLimitPolicyName = "order-tracking-usage";
+
     private readonly IOrderTrackingService _orderTrackingService;
     private readonly IWmsReturnCatalogService _returnCatalogService;
     private readonly IWmsOrderTrackingSettingResolver _settingResolver;
@@ -40,6 +43,7 @@ public class OrderTrackingController : ControllerBase
     private readonly IWmsReturnClaimCargoService _returnClaimCargoService;
     private readonly IOrderTrackingLinkService _orderTrackingLinkService;
     private readonly IOrderTrackingSiteSelectionService _siteSelectionService;
+    private readonly IOrderTrackingUsageService _usageService;
 
     public OrderTrackingController(
         IOrderTrackingService orderTrackingService,
@@ -48,7 +52,8 @@ public class OrderTrackingController : ControllerBase
         IWmsReturnClaimService returnClaimService,
         IWmsReturnClaimCargoService returnClaimCargoService,
         IOrderTrackingLinkService orderTrackingLinkService,
-        IOrderTrackingSiteSelectionService siteSelectionService)
+        IOrderTrackingSiteSelectionService siteSelectionService,
+        IOrderTrackingUsageService usageService)
     {
         _orderTrackingService = orderTrackingService;
         _returnCatalogService = returnCatalogService;
@@ -57,6 +62,7 @@ public class OrderTrackingController : ControllerBase
         _returnClaimCargoService = returnClaimCargoService;
         _orderTrackingLinkService = orderTrackingLinkService;
         _siteSelectionService = siteSelectionService;
+        _usageService = usageService;
     }
 
     /// <summary>Bağlantıyı açan personel; token'da kullanıcı yoksa boş kalır.</summary>
@@ -291,6 +297,34 @@ public class OrderTrackingController : ControllerBase
             request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
 
         return Ok(ApiResponse<List<WmsReturnClaimCargoResponse>>.Success(data, data.Count));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // Kullanım verileri: müşterilerin sipariş takip sayfasında yaptıkları
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Müşteri sayfada bir işlem yaptı (sayfayı açtı, siparişini gördü, iade talebi açtı ...). Sayfa cevabı beklemez.
+    /// </summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(UsageRateLimitPolicyName)]
+    [HttpPost("usage")]
+    public async Task<ActionResult<ApiResponse<bool>>> RecordUsageAsync(
+        [FromBody] OrderTrackingUsageRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _usageService.RecordAsync(request, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
+    }
+
+    /// <summary>Son günlerde sayfayı kaç kişinin açtığı, siparişini gördüğü ve iade talebi açtığı. Yetki ister.</summary>
+    [HttpPost("usage/stats")]
+    public async Task<ActionResult<ApiResponse<OrderTrackingUsageStatsResponse>>> GetUsageStatsAsync(
+        [FromBody] OrderTrackingUsageStatsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _usageService.GetStatsAsync(CurrentUserId ?? Guid.Empty, request, cancellationToken);
+        return Ok(ApiResponse<OrderTrackingUsageStatsResponse>.Success(data));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

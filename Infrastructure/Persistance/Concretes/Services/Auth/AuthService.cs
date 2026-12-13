@@ -3,6 +3,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using Application.DTOs.Auth;
 using Application.DTOs.RoleUser;
 using Application.DTOs.RegisterInvitation;
 using Application.Helpers;
@@ -33,6 +34,7 @@ namespace Persistance.Concretes.Services
         private readonly IAppService _appService;
         private readonly IPushNotificationService _pushNotificationService;
         private readonly ISubscriptionLifecycleService _subscriptionLifecycle;
+        private readonly ITwoFactorLoginService _twoFactorLogin;
         private readonly ILogger<AuthService> _logger;
         private readonly IConfiguration _configuration;
         private readonly IPasswordHasher<User> _passwordHasher;
@@ -48,6 +50,7 @@ namespace Persistance.Concretes.Services
             IAppService appService,
             IPushNotificationService pushNotificationService,
             ISubscriptionLifecycleService subscriptionLifecycle,
+            ITwoFactorLoginService twoFactorLogin,
             ILogger<AuthService> logger,
             IConfiguration configuration)
         {
@@ -61,12 +64,13 @@ namespace Persistance.Concretes.Services
             _appService = appService;
             _pushNotificationService = pushNotificationService;
             _subscriptionLifecycle = subscriptionLifecycle;
+            _twoFactorLogin = twoFactorLogin;
             _logger = logger;
             _configuration = configuration;
             _passwordHasher = new PasswordHasher<User>();
         }
 
-        public async Task<(Token token, User user, Domain.Entities.Subscription? subscription)> LoginAsync(string email, string password, string? applicationCode = null)
+        public async Task<LoginResult> LoginAsync(string email, string password, string? applicationCode = null)
         {
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
                 throw AppErrors.InvalidCredentials;
@@ -87,6 +91,30 @@ namespace Persistance.Concretes.Services
             if (!string.IsNullOrWhiteSpace(applicationCode))
                 await _appService.EnsureUserCanAccessAsync(user.Id, applicationCode);
 
+            if (await _twoFactorLogin.IsRequiredAsync(user))
+                return new LoginResult(null, await _twoFactorLogin.StartAsync(user));
+
+            return new LoginResult(await OpenSessionAsync(user), null);
+        }
+
+        /// <inheritdoc />
+        public async Task<LoginSession> CompleteTwoFactorLoginAsync(Guid challengeId, string? code)
+        {
+            var userId = await _twoFactorLogin.VerifyAsync(challengeId, code);
+
+            var user = await _userRepository.GetSingleAsync(u => u.Id == userId, tracking: true)
+                ?? throw AppErrors.TwoFactorExpired;
+
+            // Kod beklenirken engellenmiş olabilir
+            if (user.IsBlocked)
+                throw AppErrors.UserBlocked;
+
+            return await OpenSessionAsync(user);
+        }
+
+        /// <summary>Kimliği doğrulanmış kullanıcıya token verir ve son giriş tarihini yazar.</summary>
+        private async Task<LoginSession> OpenSessionAsync(User user)
+        {
             var token = await _tokenService.CreateAccessTokenAsync(user);
             await UpdateRefreshTokenAsync(user, token);
 
@@ -97,7 +125,7 @@ namespace Persistance.Concretes.Services
             await _userRepository.SaveChangesAsync();
 
             var subscription = await GetActiveSubscriptionOrDefaultAsync(user.CompanyId);
-            return (token, user, subscription);
+            return new LoginSession(token, user, subscription);
         }
 
         public async Task<(Token token, User user)> RegisterAsync(User user, string password, string? applicationCode = null)

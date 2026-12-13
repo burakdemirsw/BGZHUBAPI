@@ -54,8 +54,9 @@ public class StorefrontChatService(
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
         var (isVisible, changesInSeconds) = StorefrontWorkingHours.GetVisibility(widget, DateTime.UtcNow);
         return new StorefrontChatConfigResponse(
-            widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor, widget.LauncherText, photoService.IsEnabled,
-            isVisible, changesInSeconds, await shortcutService.GetButtonsAsync(widget, cancellationToken));
+            widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor,
+            widget.IsLauncherTextEnabled ? widget.LauncherText : null, photoService.IsEnabled,
+            isVisible, changesInSeconds, await shortcutService.GetButtonsAsync(widget, cancellationToken), widget.ThemeCode);
     }
 
     /// <inheritdoc />
@@ -421,6 +422,32 @@ public class StorefrontChatService(
     }
 
     /// <inheritdoc />
+    public async Task<StorefrontMessageFeedbackResponse> SetFeedbackAsync(SetStorefrontMessageFeedbackRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var now = DateTime.UtcNow;
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
+            ?? throw StorefrontErrors.SessionNotFound;
+        // Yalnız bu sohbetin AI cevabı değerlendirilir; temsilcinin ve ziyaretçinin mesajı değerlendirilmez.
+        var message = await messageRepository
+            .GetWhere(m => m.Id == request.MessageId && m.SessionId == session.Id && m.RoleCode == StorefrontCodes.MessageRoles.Assistant)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw StorefrontErrors.FeedbackMessageNotFound;
+
+        if (message.IsLiked != request.IsLiked)
+        {
+            message.IsLiked = request.IsLiked;
+            message.UpdatedDate = now;
+            session.LastSeenDate = now;
+            await messageRepository.SaveChangesAsync();
+            // Açık panel ekranları sohbeti yeniden okur.
+            await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.State, null));
+        }
+
+        return new StorefrontMessageFeedbackResponse(message.Id, message.IsLiked);
+    }
+
+    /// <inheritdoc />
     public async Task RecordClickAsync(StorefrontClickRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
@@ -517,7 +544,8 @@ public class StorefrontChatService(
         StorefrontConversationRules.RoleName(m.RoleCode),
         m.Content,
         StorefrontConversationRules.ParseCards(m.CardsJson),
-        m.CreatedDate);
+        m.CreatedDate,
+        m.IsLiked);
 
     private static string? Truncate(string? value, int maxLength)
         => string.IsNullOrEmpty(value) ? null : value.Length <= maxLength ? value : value[..maxLength];

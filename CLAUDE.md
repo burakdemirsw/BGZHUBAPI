@@ -207,10 +207,20 @@ AuthService.LoginAsync()
   ├── ApplicationCode gönderildiyse (opsiyonel; boşsa yalnızca e-posta/şifre):
   │     ├── aktif uygulama mı? → değilse throw InvalidApplication (400)
   │     └── kullanıcının aktif ApplicationUsers bağı var mı? → yoksa throw ApplicationAccessDenied (403)
+  ├── Şirket ayarı two_factor_auth_enabled açık mı? → evet: ITwoFactorLoginService.StartAsync e-postaya 6 haneli kod atar,
+  │     token VERİLMEZ, yanıtta yalnız `twoFactor` (challengeId, maskedEmail, süreler) dolu gelir
   ├── Token oluştur
   ├── RefreshToken güncelle + LastLoginDate set et
   └── Token dön
+
+POST /api/auth/two-factor/verify (Public; challengeId + code)  → kod doğruysa oturum açılır, login ile aynı yanıt
+POST /api/auth/two-factor/resend (Public; challengeId)         → yeni kod + yeni challengeId, eski kod geçersiz olur
 ```
+İki adımlı giriş kodları `dbo.UserLoginCodes`'tadır (`Migrations/2026-12-13/AddTwoFactorLogin.sql`): kodun yalnız HMAC özeti
+saklanır; 10 dk geçerli, bir kez kullanılır, kod başına 5 / kullanıcı başına saatte 15 hatalı deneme, yeniden gönderme 60 sn
+(`TwoFactorLoginService` sabitleri). Deneme sayısı kod karşılaştırılmadan önce atomik artırılır. Mail varsayılan hesaptan
+(`MailSettings.IsFirst`) gider; gidemezse giriş tamamlanamaz (503). Süresi dolan giriş 410 döner. Şifreyle oturum açan yeni bir uç
+yazılırsa bu adımı atlamaz.
 
 **Refresh Token:**
 ```
@@ -230,7 +240,7 @@ AuthService.RefreshTokenLoginAsync()
 | `Password` alanı | Entity'de var ama her zaman `string.Empty` set edilir |
 | Token config | `appsettings.json` → `Token:SecurityKey`, `Audience`, `Issuer`, `AccessTokenExpirationMinutes`, `RefreshTokenExpirationMinutes` |
 | Authorization | Tüm CRUD controller'larda `[Authorize(AuthenticationSchemes = "Admin")]` |
-| Public endpoint'ler | Sadece `AuthController` → login, register, refresh-token |
+| Public endpoint'ler | Sadece `AuthController` → login, two-factor/verify, two-factor/resend, register, refresh-token |
 | JWT Claims | `NameIdentifier` (UserId), `Email`, `Name` (Ad Soyad) |
 
 ### Servis Konumu
@@ -625,6 +635,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
 | `ExtensionToolPermissionsController` (`api/ExtensionToolPermissions`) | `ExtensionToolPermissionService` | ExtensionFunctionTool (`ToolType`, `IsAllowedByDefault`, `DisplayName`), CompanyExtensionToolPermission | AI Sohbet Araç İzinleri: eklentilerin AI tool'ları (okuma / yazma) ve sohbette kullanılabilenler. `GET` kullanıcının şirketi için liste (Sistem Yöneticisi bütün eklentileri, diğerleri şirketinde açık olanları görür; tool adı yalnız Sistem Yöneticisi'ne döner), `set` şirketin izni (şirket token'daki kullanıcıdan; genel kapalı tool açılamaz, `EXTENSION_036`), `global` tool'u bütün şirketler için aç / kapa + varsayılan (`[SystemAdminRequired]`). |
 | `NebimCustomQueriesController` (`api/NebimCustomQueries`) | `NebimCustomQueryService` | NebimCustomQuery (`dbo.NebimCustomQueries`) | AI Sohbet Özel Sorgular: AI'ın Nebim soruları için yazdığı, kullanıcının sohbette kaydettirdiği sorgular; liste, sorgu metni, sohbette aç / kapat, sil (`{id}/delete`; özel raporun kullandığı sorgu silinmez, `NEBIM_004`). Şirket token'daki kullanıcıdan alınır |
 | `KnowledgeBaseController` (`api/KnowledgeBase`) | `KnowledgeBaseService` | KnowledgeBaseType, KnowledgeBaseEntry | Ortak Bilgi Bankası: AI uygulamalarının bilgi ve talimatları tek tabloda (`dbo.KnowledgeBaseEntries`), uygulama başına tablo açılmaz. Kayıt `AppCode` (`KnowledgeBaseApps`: `AI_CHAT`, `MARKETPLACE_QUESTIONS`, `STOREFRONT_ASSISTANT`) + `CompanyId` (boş = genel, bütün şirketlerde geçer) + `TypeId` + opsiyonel `ExtensionId` (yalnız o eklentiyle sorulan soruda) + `Condition` (yalnız talimatta; uygulamanın koşulları `AppConditions`'ta, AI_CHAT: `no_tool`) + `SortOrder` (boşsa 10'ar arayla sona). Tip (`dbo.KnowledgeBaseTypes`, `AppCode` boşsa bütün uygulamalarda): `Usage` knowledge / instruction / policy (`KnowledgeBaseUsages`); sistem tipleri "Bilgi", "Talimat" ve "Politika". **Politika** (platform politikası): Sistem Yöneticisi'nin uygulama için yazdığı kural; kayıt hep geneldir (`create` `IsGeneral`'ı zorlar, şirket kaydı politikaya çevrilemez), şirket kullanıcısı `list`'te salt okunur görür. Her uygulamada AI'a **en başta**, talimat ve bilgilerden önce aynı başlıkla verilir (`KnowledgeBasePolicyPrompt`; çelişirse politika geçerlidir): AI Sohbet `AiAssistantBaseKnowledgeBuilder`, E-Ticaret AI Asistanı `BuildInstructionsAsync` (kuralların da önünde, `MaxKnowledgeLength`'e sayılmaz), Soru & Cevap `MarketplaceQuestionAiPromptBuilder.BuildInstructions` (`GetActivePoliciesAsync`; JSON çıktı bölümü yine en sonda). Platform kuralı yeni uygulamada da buraya politika olarak yazılır; koda sabit kural yazılmaz (eski `dbo.Prompts` / `PromptAiAssistants` / `PromptTypes` yapısı kaldırıldı; menüleri `Migrations/2026-12-12/RemovePromptMenus.sql`, tabloları `Migrations/2026-12-12/DropReplacedTables.sql`). Uçlar hep `POST`, uygulama gövdede: `meta` `{appCode}` (tipler — talimat tipi yalnız Sistem Yöneticisi'ne —, koşullar, seçilebilen eklentiler, `IsSystemAdmin`), `list` `{appCode}` (genel + kullanıcının şirketinin kayıtları; satırda `CanEdit`), `create` (`IsGeneral` ile genel kayıt), `update`, `delete` `{id}`. Şirket token'daki kullanıcıdan; başka şirketin kaydı bulunamadı (`KNOWLEDGE_001`) sayılır. Genel kayıtları ve talimatları yalnız `RoleNames.SystemAdmin` değiştirir (`SystemAdminRequired`); diğer kullanıcı yalnız şirketinin bilgi kayıtlarını yönetir. AI Sohbet ve E-Ticaret AI Asistanı `GetPromptEntriesAsync` ile aktif tipteki aktif kayıtları okur (önce genel, sonra `SortOrder`); Soru & Cevap kayıtlarını kendi servisi (`MarketplaceQuestionKnowledgeSourceService`: şirket kayıtları + uygulamanın politikaları) yönetir ve okur. Yeni uygulama bilgi bankasına geçerken: koduna `KnowledgeBaseApps`'e, koşul / eklenti filtresi gerekiyorsa `AppConditions` / `AppExtensionFilters`'a eklenir; client'ta aynı sayfa (`views/knowledge-base`) route'un `data.appCode`'u ile kullanılır. Eski `AiKnowledge` yapısı kaldırıldı (tabloları `Migrations/2026-12-12/DropReplacedTables.sql`). Tablolar + 10 genel AI_CHAT talimatı: `Migrations/Ai/2026-12-12/AddKnowledgeBase.sql` (gömülü, `AiCostSchemaInstaller` kurar; uygulamanın hiç kaydı yoksa ekler, şirkete taşınan kayıt geri gelmez); Soru & Cevap (`MarketplaceQuestionKnowledgeSources` / `Types`) ve E-Ticaret AI Asistanı (`StorefrontKnowledgeEntries`) kayıtları bir kerelik buraya taşındı (`Migrations/Ai/2026-12-12/MoveAppKnowledgeToKnowledgeBase.sql`, gömülü, tablolardan sonra; taşınan tabloya `MovedToKnowledgeBase` genişletilmiş özelliği yazılır, bir daha taşınmaz; eski tablolar `Migrations/2026-12-12/DropReplacedTables.sql` ile silinir, yoksa taşıma adımı atlanır). Kolonun eski adı `ModuleCode`'du; `Migrations/2026-12-12/RenameModuleCodeToAppCode.sql` (gömülü `AppCode.Rename.sql`, idempotent `sp_rename`) `KnowledgeBaseTypes`, `KnowledgeBaseEntries` ve `PushNotificationTypes`'taki kolonu, kısıtı ve indeksi `AppCode` adına çevirir; `AiCostSchemaInstaller` ve `PushNotificationSchemaInstaller` tablo scriptlerinden önce çalıştırır. Menü: `Migrations/2026-12-12/AddAiChatKnowledgeBaseMenu.sql`, `Migrations/2026-12-12/AddKnowledgeTypeMenus.sql` (üç uygulamanın menü düzeni: AI Ayarları → Bilgi Bankası → Bilgi Kaynağı Tipleri → Kurulum). Client: `/ai-chat/knowledge`, `/storefront/knowledge` (aynı sayfa), `/marketplace-questions/knowledge-sources` (Soru & Cevap'ın kendi sayfası). |
+| `ExcelSheetsController` (`api/ExcelSheets`) | `ExcelSheetService` | — | Ekranlardaki "Excel'den Aktar" için ortak uçlar; kolonların anlamını bilmez, hiçbir şey kaydetmez (kaydı ekran kendi ekleme ucuyla yapar). `POST template` `{sheetName, columns}` boş şablon (seçim listeleri gizli sayfada, açıklama ve örnekler ikinci sayfada), `POST read` (form, `File`) ilk görünen sayfanın başlıkları ve dolu satırları metin olarak. Yalnız .xlsx; en fazla 5 MB, 500 satır, 30 kolon (`EXCEL_001`). Client: `components/excel-import`; ilk kullanan Bilgi Bankası. |
 | `KnowledgeBaseTypesController` (`api/KnowledgeBaseTypes`) | `KnowledgeBaseTypeService` | KnowledgeBaseType | Bilgi Bankası tipleri, bütün şirketler için ortak. Uçlar `POST`: `list` `{appCode}` (uygulamanın tipleri + ortak tipler, pasifler dahil; `IsShared`; `RecordCount` = tipteki kayıt sayısı bütün şirket ve uygulamalarda, yalnız Sistem Yöneticisi'ne dolu), `[SystemAdminRequired]` `create` (`AppCode` + `IsShared`: true ise `AppCode` boş yazılır, bütün uygulamalarda geçer), `update` (uygulama / ortaklık değişmez), `delete` `{id}`. Ad tipin geçtiği uygulamalarda benzersiz; `IsSystem` tipler (Bilgi, Talimat, Politika) silinmez, kullanımı değişmez, pasif olmaz; kaydı olan tipin kullanımı değişmez, silinmez (`KNOWLEDGE_002`; bulunamadı `KNOWLEDGE_004`). Kayıt değişince `IKnowledgeBaseCacheSignal.Changed()`. Client: `/ai-chat/knowledge-types`, `/marketplace-questions/knowledge-types`, `/storefront/knowledge-types` (aynı sayfa `views/knowledge-base/knowledge-types`, `data.appCode`; yalnız Sistem Yöneticisi menüsü). |
 | `AiToolGapsController` | `AiToolGapService` | AiToolGap, AiToolGapReason | Tool yetersizlik kayıtları (`paged`, çözüm işaretleme) + tür kataloğu (`reasons/*`, IsActive ile kayıt aç/kapa) |
 | `ExtensionRequestLogsController` | `ExtensionRequestLogService` | ExtensionRequestLog (okuma) | Extension yazma çağrılarının logu (okumalar yazılmaz, bkz. "Eklenti istek logu"): `paged` (şirket/sağlayıcı/tool/başarı/konuşma/tarih filtresi), `by-conversation`, `failed`, `reports/usage` (sağlayıcı/tool/gün kırılımı, SQL'de gruplanır; JSON gövdeleri yalnızca `GET {id}`'de döner) |
@@ -855,6 +866,14 @@ Satır **yoksa** şirkette etkin bütün siteler, değer **boşsa** hiçbiri kul
 Siparişle çalışan yeni bir müşteri ucu eklenirse aynı denetimi çağırır. Migration:
 `Migrations/Wms/2026-12-12/AddWmsEcommerceExtensionSetting.sql` (tanım), `AddOrderTrackingSetupMenus.sql` (menüler).
 
+**Kullanım verileri (2026-12-13)** — müşterinin sipariş takip sayfasında yaptığı her işlem `dbo.OrderTrackingUsageEvents`'e
+yazılır (`Migrations/Extension/2026-12-13/AddOrderTrackingUsageEvents.sql`, API'den önce çalıştırılır; `IOrderTrackingUsageService`).
+Sayfa `POST order-tracking/usage` ile bildirir (müşteriye açık, IP başına dakikada 60): bağlantıda şirket / site anahtardan
+çözülür, panelde istekteki site şirketin kullandığı sitelerden değilse kayıt yapılmaz. `EventType` / `Source` kodları
+`OrderTrackingUsageCodes`'tadır; yeni işlem eklenirse tablodaki CHECK de güncellenir. Kişi = tarayıcıda üretilen rastgele
+`VisitorId`; ad, telefon, IP ve sipariş numarası yazılmaz. Panel `POST order-tracking/usage/stats` `{companyId, days}` ile
+okur (gün Türkiye günü; client: `/otp/customer-panel`).
+
 **Migration sırası** (kurulu DB):
 `Extension/2026-09-29/AddVerificationCodes.sql` → `Extension/2026-09-29/AddNetGsmExtension.sql` → `Extension/2026-09-29/AddTelsamExtension.sql` → `Wms/2026-09-29/AddWmsReturnClaimReasons.sql` → `Wms/2026-09-29/AddWmsAfterReturnClaimActions.sql` → `Wms/2026-09-29/AddWmsReturnClaims.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoCompanies.sql` → `Wms/2026-09-29/AddWmsBeforeReturnClaimInstructions.sql` → `Wms/2026-09-29/AddWmsOrderTrackingSettings.sql` → `Wms/2026-09-29/MergeWmsClaimStatusDesc.sql` → `Wms/2026-09-29/RenameWmsClaimStatus.sql` → `Wms/2026-09-29/RenameWmsReturnClaimTables.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargos.sql` → `Wms/2026-09-29/DropWmsReturnClaimCargoWarehouse.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoReference.sql` → `Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` → `Wms/2026-09-30/AddWmsReturnClaimIban.sql` → `Wms/2026-09-30/AddWmsReturnClaimValidDayLimitSetting.sql` → `Wms/2026-09-30/DeactivateWmsReturnClaimTransitStatuses.sql` → `Wms/2026-09-30/AlterWmsReturnClaimLineItemCodes.sql` → `Wms/2026-09-30/DropWmsReturnClaimSourceColumns.sql` → `2026-10-10/AddReturnClaimRequestDayLimitSetting.sql` (çekirdek şirket ayarı: `order_tracking` kategorisi + `return_claim_request_day_limit`) → `Wms/2026-10-10/AddWmsAfterReturnClaimActionIsBlocked.sql` → `2026-10-13/UpdateReturnClaimRequestDayLimitDefault.sql` (`return_claim_request_day_limit` varsayılanı 15 → 30) → `Extension/2026-10-13/AddOrderTrackingLinks.sql` (`dbo.OrderTrackingLinks` + `order_tracking_link_lifetime_days` ayarı; `order_tracking` kategorisini de kendisi ekler, 2026-10-10 çalışmamış veritabanında da hata vermez) → `Wms/2026-11-18/DropWmsReturnClaimOpenOrderIndex.sql` (iade satır/adet bazına geçti: `UQ_WmsReturnClaims_OpenOrder` kaldırılır) → `Wms/2026-11-18/AddWmsReturnClaimCreatedSmsSetting.sql` (`return_claim_created_sms` şablonu)
 
@@ -1026,6 +1045,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   (en fazla 80; `config` cevabında `LauncherText`). Sohbet o sekmede açılmadıysa düğme hareketlenir (`sf-attn`: simge
   sallanır, halka dalgalanır; sınırlı tekrar); yazı varsa 2,5 sn sonra düğmeden balon çıkar (`sf-teaser`), tıklayınca
   sohbet açılır. × ya da sohbetin açılması `sessionStorage` `teaser = off` yazar: o sekmede bir daha çıkmaz.
+  `IsLauncherTextEnabled` (`Migrations/Storefront/2026-12-13/AddStorefrontLauncherTextEnabled.sql`, API'den önce
+  çalıştırılır; varsayılan 1) kapalıysa `config` yazıyı `null` döner, balon çıkmaz; yazı kayıtlı kalır, düğme hareketi sürer.
+- **Temalar** (`Migrations/Storefront/2026-12-13/AddStorefrontTheme.sql`, API'den önce çalıştırılır): `StorefrontWidgets.ThemeCode`
+  `classic` (Klasik, varsayılan) / `boutique` (Butik: düz başlık, keskin köşe, ince yazı, simgesiz) / `soft` (Yumuşak) / `dark`
+  (Koyu). `save` isteğinde verilmezse kayıtlı değer korunur, bilinmeyen değer `STOREFRONT_040`. Renk `AccentColor`'dan gelir; koyu
+  temada zeminde okunmayan renk widget'ta açılır (`applyAccent`). Yeni tema dört yerde tanımlanır: `StorefrontCodes.WidgetThemes`,
+  widget.js `THEMES` + `sf-theme-*` stilleri, panelde `storefront-widget-themes.ts` ve küçük örneğin biçimi
+  (`storefront-theme-picker.scss`). Widget'a yeni kart / öğe eklenince dört temada da bakılır; sabit renk yerine `--sf-*`
+  değişkenleri kullanılır.
 - **Yönlendirmeler** (`Migrations/Storefront/2026-12-13/AddStorefrontShortcuts.sql`, API'den önce çalıştırılır):
   `StorefrontWidgets.ShortcutsJson`, en fazla 6 öğe; `type`: `order_tracking` (sipariş takip sayfası), `link` (yalnız https),
   `message` (sohbette sorulacak hazır soru). `NULL` hiç kaydedilmedi demektir (yalnız "Siparişim nerede?"), `[]` firma hepsini
@@ -1245,6 +1273,23 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   karar verir: sipariş alınınca ya da son hareketten 3 dk sonra (`isIdle`; sipariş formu açıkken sorulmaz), kapatılırsa o
   sohbette bir daha kendiliğinden çıkmaz (`chats` kaydında `ratingOff`), başlıktaki yıldızla her zaman açılır. Panelde puan
   detayda ve satırda; `rated` sekmesinde `RatingAverage` süzülen sohbetlerin ortalamasıdır. Puan gelince `state` olayı gider.
+  **Cevap değerlendirme** (`Migrations/Storefront/2026-12-13/AddStorefrontMessageFeedback.sql`, API'den önce çalıştırılır):
+  ziyaretçi AI cevabının altındaki Yeterli / Yetersiz ile `POST storefront-chat/feedback` `{messageId, isLiked}` gönderir →
+  `StorefrontChatMessages.IsLiked` (null değerlendirmeyi kaldırır). Yalnız o oturumun asistan mesajı (`STOREFRONT_142`); AI
+  görmez. Widget düğmeleri açılış mesajında ve düğme işleminin sonucunda (sepet, sipariş adımı kartları) göstermez
+  (`canRate`). Panelde mesajın altında, satırda `DislikedCount`, `disliked` sekmesinde. Değişince `state` olayı gider.
+  **Atama ve arşiv** (`Migrations/Storefront/2026-12-13/AddStorefrontAssignmentAndArchive.sql`, API'den önce çalıştırılır):
+  `assignees` (`GET`; şirketin engelli olmayan kullanıcıları), `assign` (`{id, assigneeId}`; null atamayı kaldırır, listede
+  olmayan kullanıcı `STOREFRONT_041`), `archive` (`{id, isArchived}`). Oturumda `AssignedUserId` / `AssignedByUserId` /
+  `AssignedDate`, `IsArchived` / `ArchivedByUserId` / `ArchivedDate`; ikisi de `state` olayı gönderir. Atama yalnız bilgidir
+  (AI'yı durdurmaz, cevap yazmayı kısıtlamaz); `mine` sekmesi oturumdaki kullanıcıya atananlardır. Arşivdeki sohbet yalnız
+  `archived` sekmesinde listelenir ve sayılır (puan ortalaması dahil); `ApplyMessage` temsilci dışındaki mesajda arşivden çıkarır.
+  **Bilgi Bankası önerisi**: `suggest-knowledge` `{ids}` (1-20 sohbet, `STOREFRONT_042`) seçilen sohbetleri mevcut bilgi
+  kayıtlarıyla AI'a inceletir (`IStorefrontKnowledgeSuggestionService`, talimat ve çıktı çözümü `StorefrontKnowledgePromptBuilder`;
+  model uygulamanın AI Ayarları'ndan). Hiçbir şey kaydetmez: panel onaylanan öneriyi `KnowledgeBase/create` ile ekler. Öneri
+  `answer` (yalnız temsilcinin söylediği bilgi) ya da `missing` (cevabı olmayan konu; metni kullanıcı yazar) türündedir;
+  asistanın ve ziyaretçinin sözü doğrulanmış bilgi sayılmaz. İstek kaynağı `storefront-knowledge`; `SourceRecordId`
+  yazılmaz (yazılırsa sohbet başına harcama sınırından düşer).
   Menü: `Migrations/Storefront/2026-12-12/AddStorefrontConversationsMenu.sql` (tablo scriptinden sonra; "Sohbetler",
   başlığın en üstünde, roller `/storefront/settings`'ten kopyalanır).
 - **Müşteriler ve Ürünler** (panel, salt okunur; client `/storefront/customers`, `/storefront/products`):

@@ -106,6 +106,17 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<StorefrontChatRatingResponse>.Success(data));
     }
 
+    /// <summary>Ziyaretçinin asistanın bir cevabını değerlendirmesi: yeterli, yetersiz ya da (boş) değerlendirmeyi kaldırma.</summary>
+    [AllowAnonymous]
+    [HttpPost("feedback")]
+    public async Task<ActionResult<ApiResponse<StorefrontMessageFeedbackResponse>>> SetFeedbackAsync(
+        [FromBody] SetStorefrontMessageFeedbackRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.SetFeedbackAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontMessageFeedbackResponse>.Success(data));
+    }
+
     /// <summary>
     /// Sohbet düğmesine, yönlendirmeye ya da ürün düğmesine tıklandı (paneldeki tıklama verileri). Widget cevabı beklemez.
     /// </summary>

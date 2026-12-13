@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.DTOs.Conversation;
 using Storefront.Application.DTOs.Widget;
 using Storefront.Application.Repositories;
 using Storefront.Domain.Entities;
@@ -34,6 +35,18 @@ public class StorefrontReferenceRepository(StorefrontDbContext context) : IStore
             .ToListAsync(cancellationToken);
 
         return users.ToDictionary(u => u.Id, u => $"{u.Name} {u.LastName}".Trim());
+    }
+
+    /// <inheritdoc />
+    public async Task<List<StorefrontAssigneeResponse>> GetAssigneesAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        var users = await context.Users.AsNoTracking()
+            .Where(u => u.CompanyId == companyId && !u.IsBlocked)
+            .OrderBy(u => u.Name).ThenBy(u => u.LastName)
+            .Select(u => new { u.Id, u.Name, u.LastName })
+            .ToListAsync(cancellationToken);
+
+        return users.Select(u => new StorefrontAssigneeResponse(u.Id, $"{u.Name} {u.LastName}".Trim())).ToList();
     }
 
     /// <inheritdoc />

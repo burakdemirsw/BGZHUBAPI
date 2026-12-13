@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +20,9 @@ namespace Api.Controllers.Storefront;
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
 [Route("api/[controller]")]
-public class StorefrontConversationsController(IStorefrontConversationService conversationService) : ControllerBase
+public class StorefrontConversationsController(
+    IStorefrontConversationService conversationService,
+    IStorefrontKnowledgeSuggestionService knowledgeSuggestionService) : ControllerBase
 {
     private Guid CurrentUserId =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
@@ -83,6 +86,44 @@ public class StorefrontConversationsController(IStorefrontConversationService co
         CancellationToken cancellationToken)
     {
         var data = await conversationService.SetAiPausedAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
+    }
+
+    /// <summary>Sohbetin atanabileceği kullanıcılar (şirketin aktif kullanıcıları).</summary>
+    [HttpGet("assignees")]
+    public async Task<ActionResult<ApiResponse<List<StorefrontAssigneeResponse>>>> GetAssigneesAsync(CancellationToken cancellationToken)
+    {
+        var data = await conversationService.GetAssigneesAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<List<StorefrontAssigneeResponse>>.Success(data));
+    }
+
+    /// <summary>Sohbeti kullanıcıya atar; assigneeId null ise atamayı kaldırır.</summary>
+    [HttpPost("assign")]
+    public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> AssignAsync(
+        [FromBody] AssignStorefrontConversationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.AssignAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
+    }
+
+    /// <summary>Seçilen sohbetlerden AI ile Bilgi Bankası önerisi çıkarır; hiçbir şey kaydetmez.</summary>
+    [HttpPost("suggest-knowledge")]
+    public async Task<ActionResult<ApiResponse<SuggestStorefrontKnowledgeResponse>>> SuggestKnowledgeAsync(
+        [FromBody] SuggestStorefrontKnowledgeRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await knowledgeSuggestionService.SuggestAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<SuggestStorefrontKnowledgeResponse>.Success(data));
+    }
+
+    /// <summary>Sohbeti arşive kaldırır (isArchived: true) ya da arşivden çıkarır.</summary>
+    [HttpPost("archive")]
+    public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> SetArchivedAsync(
+        [FromBody] SetStorefrontConversationArchivedRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.SetArchivedAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
     }
 }

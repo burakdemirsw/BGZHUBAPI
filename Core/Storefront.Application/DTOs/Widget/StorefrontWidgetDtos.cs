@@ -28,7 +28,9 @@ public record StorefrontWidgetResponse(
     decimal? MaxAiCostPerChat,
     string VisibilityMode,
     IReadOnlyList<StorefrontShortcutSetting> Shortcuts,
-    int CriticalStock);
+    int CriticalStock,
+    bool IsLauncherTextEnabled,
+    string ThemeCode);
 
 /// <summary>Widget'ın bağlanabileceği e-ticaret eklentisi.</summary>
 public record StorefrontSourceOptionResponse(
@@ -51,7 +53,8 @@ public record StorefrontWidgetPageResponse(
 /// Widget ayarını kaydeder (yoksa açar, varsa günceller). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
 /// AllowedDomains: "www.ornek.com", "https://ornek.com/" gibi yazımlar alan adına çevrilir.
 /// IsPhoneRequiredBeforeChat verilmezse kayıtlı değer korunur (yeni widget'ta açık). LauncherText: sohbet düğmesinin
-/// yanında çıkan balonun yazısı (en fazla 80 karakter; boşsa balon çıkmaz).
+/// yanında çıkan balonun yazısı (en fazla 80 karakter; boşsa balon çıkmaz). IsLauncherTextEnabled: balon sayfa açılınca
+/// kendiliğinden çıksın; verilmezse kayıtlı değer korunur (yeni widget'ta açık).
 /// WorkingHours (müşteri temsilcisi mesai saatleri) verilmezse kayıtlı değer korunur.
 /// MaxAiCostPerChat: bir sohbette yapay zekâya harcanabilecek en fazla tutar (TL); boşsa sınır yoktur.
 /// VisibilityMode: sohbet sitede her zaman (always), yalnız mesai saatlerinde (within) ya da yalnız mesai dışında (outside)
@@ -59,6 +62,7 @@ public record StorefrontWidgetPageResponse(
 /// Shortcuts (yönlendirmeler) verilmezse kayıtlı değer korunur; boş liste bütün yönlendirmeleri kaldırır.
 /// CriticalStock: sohbette satılabilir stok bulunurken sitedeki stoktan her varyant için düşülen adet (0: düşülmez).
 /// Verilmezse kayıtlı değer korunur.
+/// ThemeCode: sohbet penceresinin hazır görünümü (classic, boutique, soft, dark). Verilmezse kayıtlı değer korunur.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -77,4 +81,6 @@ public record SaveStorefrontWidgetRequest(
     decimal? MaxAiCostPerChat = null,
     string? VisibilityMode = null,
     IReadOnlyList<StorefrontShortcutSetting>? Shortcuts = null,
-    int? CriticalStock = null);
+    int? CriticalStock = null,
+    bool? IsLauncherTextEnabled = null,
+    string? ThemeCode = null);

@@ -139,6 +139,10 @@ namespace Extension.Persistance
             services.AddScoped<IOrderTrackingLinkRepository, OrderTrackingLinkRepository>();
             services.AddScoped<IOrderTrackingLinkService, OrderTrackingLinkService>();
 
+            // Sipariş takip sayfasının kullanım verileri.
+            services.AddScoped<IOrderTrackingUsageEventRepository, OrderTrackingUsageEventRepository>();
+            services.AddScoped<IOrderTrackingUsageService, OrderTrackingUsageService>();
+
             // E-fatura entegratörü
             services.AddScoped<ITrendyolEFaturamService, TrendyolEFaturamService>();
 

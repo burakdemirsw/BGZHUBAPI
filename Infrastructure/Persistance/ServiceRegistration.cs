@@ -39,6 +39,8 @@ namespace Persistance
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IUserService, UserService>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IUserLoginCodeRepository, UserLoginCodeRepository>();
+            services.AddScoped<ITwoFactorLoginService, TwoFactorLoginService>();
             services.AddScoped<IRoleRepository, RoleRepository>();
             services.AddScoped<IRoleService, RoleService>();
             services.AddScoped<IMenuRepository, MenuRepository>();
@@ -189,6 +191,9 @@ namespace Persistance
 
             // Şirket verisine erişim: kendi şirketi ya da Sistem Yöneticisi
             services.AddScoped<ICompanyAccessService, CompanyAccessService>();
+
+            // Ekranlardaki "Excel'den Aktar": şablon ve dosya okuma (durumsuz, kayıt yapmaz)
+            services.AddScoped<IExcelSheetService, ExcelSheetService>();
         }
     }
 }

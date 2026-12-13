@@ -12,11 +12,13 @@ public record StorefrontClientContext(string? Origin, string? Ip, string? UserAg
 public record StorefrontChatConfigRequest(string PublicKey);
 
 /// <summary>
-/// Widget'ın görünümü (müşteriye açık; iç ayar dönmez). LauncherText: sohbet düğmesinden çıkan balonun yazısı.
+/// Widget'ın görünümü (müşteriye açık; iç ayar dönmez). LauncherText: sohbet düğmesinden çıkan balonun yazısı
+/// (balon ayardan kapatıldıysa null).
 /// CanSendPhoto: ziyaretçi fotoğraf gönderebilir (sunucuda resimle arama açık); değilse widget fotoğraf düğmesini göstermez.
 /// IsVisible: sohbet düğmesi şu an gösterilir (görünme saatleri). VisibilityChangesInSeconds: bunun kaç saniye sonra
 /// değişeceği (hep aynı kalacaksa null); ziyaretçinin saati yanlış olabileceğinden tarih yerine süre döner.
 /// Shortcuts: balonda ve sohbetin başında gösterilen yönlendirme düğmeleri (sipariş takip, sayfa, hazır soru).
+/// ThemeCode: pencerenin hazır görünümü (StorefrontCodes.WidgetThemes).
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -27,7 +29,8 @@ public record StorefrontChatConfigResponse(
     bool CanSendPhoto = false,
     bool IsVisible = true,
     int? VisibilityChangesInSeconds = null,
-    IReadOnlyList<StorefrontShortcutResponse>? Shortcuts = null);
+    IReadOnlyList<StorefrontShortcutResponse>? Shortcuts = null,
+    string? ThemeCode = null);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -82,15 +85,24 @@ public record RateStorefrontChatRequest(string PublicKey, string SessionToken, i
 public record StorefrontChatRatingResponse(int Score, string? Comment);
 
 /// <summary>
+/// Ziyaretçinin asistanın bir cevabını değerlendirmesi. IsLiked: true yeterli, false yetersiz, null değerlendirmeyi kaldırır.
+/// </summary>
+public record SetStorefrontMessageFeedbackRequest(string PublicKey, string SessionToken, Guid MessageId, bool? IsLiked);
+
+/// <summary>Cevabın kayıtlı değerlendirmesi (true yeterli, false yetersiz, null yok).</summary>
+public record StorefrontMessageFeedbackResponse(Guid MessageId, bool? IsLiked);
+
+/// <summary>
 /// Sohbet mesajı. Role: visitor / assistant / operator (panelden yazan müşteri temsilcisi). Cards: asistanın
-/// gösterdiği butonlu kartlar (yoksa null).
+/// gösterdiği butonlu kartlar (yoksa null). IsLiked: ziyaretçinin cevabı değerlendirmesi (true yeterli, false yetersiz).
 /// </summary>
 public record StorefrontChatMessageResponse(
     Guid Id,
     string Role,
     string Text,
     JsonElement? Cards,
-    DateTime CreatedDate);
+    DateTime CreatedDate,
+    bool? IsLiked = null);
 
 /// <summary>
 /// Mesaj gönderiminin sonucu: kaydedilen ziyaretçi mesajı ve (varsa) asistanın cevapları, sırasıyla. Sohbeti temsilci

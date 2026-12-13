@@ -53,14 +53,17 @@ public class StorefrontConversationService(
         var companySessions = sessionRepository.GetWhere(s => s.CompanyId == companyId && s.LastMessageDate != null, tracking: false);
 
         var counts = new StorefrontConversationCountsResponse(
-            await companySessions.CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Online, onlineSince).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Waiting, onlineSince).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Unread, onlineSince).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Ordered, onlineSince).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Rated, onlineSince).CountAsync(cancellationToken));
+            await ApplyTab(companySessions, StorefrontConversationTabs.All, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Online, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Waiting, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Unread, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Ordered, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Rated, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Disliked, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Mine, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Archived, onlineSince, userId).CountAsync(cancellationToken));
 
-        var query = ApplySearch(ApplyDates(ApplyTab(companySessions, request.Tab, onlineSince), request.StartDate, request.EndDate), request.Search);
+        var query = ApplySearch(ApplyDates(ApplyTab(companySessions, request.Tab, onlineSince, userId), request.StartDate, request.EndDate), request.Search);
         var totalCount = await query.CountAsync(cancellationToken);
         var ratingAverage = NormalizeTab(request.Tab) == StorefrontConversationTabs.Rated
             ? await query.AverageAsync(s => (double?)s.RatingScore, cancellationToken)
@@ -70,6 +73,7 @@ public class StorefrontConversationService(
         var communications = communicationRepository.GetAll(tracking: false);
         var carts = cartRepository.GetAll(tracking: false);
         var orders = orderRepository.GetAll(tracking: false);
+        var messages = messageRepository.GetAll(tracking: false);
 
         var rows = await query
             .OrderByDescending(s => s.LastMessageDate)
@@ -97,6 +101,8 @@ public class StorefrontConversationService(
                 s.VisitorName,
                 s.IsCustomerRecognized,
                 s.RatingScore,
+                s.AssignedUserId,
+                DislikedCount = messages.Count(m => m.SessionId == s.Id && m.IsLiked == false),
                 HasOpenCart = carts.Any(c => c.SessionId == s.Id && c.StatusCode == StorefrontCodes.CartStatuses.Open && c.Lines.Any()),
                 Order = orders
                     .Where(o => o.SessionId == s.Id)
@@ -105,6 +111,9 @@ public class StorefrontConversationService(
                     .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
+
+        var assigneeNames = await referenceRepository.GetUserNamesAsync(
+            rows.Where(r => r.AssignedUserId != null).Select(r => r.AssignedUserId!.Value).Distinct().ToList(), cancellationToken);
 
         var items = rows.Select(r => new StorefrontConversationListItemResponse(
                 r.Id,
@@ -123,7 +132,9 @@ public class StorefrontConversationService(
                 r.Order?.ExternalOrderNumber,
                 r.Origin,
                 r.VisitorReadDate,
-                r.RatingScore))
+                r.RatingScore,
+                r.DislikedCount,
+                UserName(r.AssignedUserId, assigneeNames)))
             .ToList();
 
         return new StorefrontConversationListResponse(items, totalCount, counts, ratingAverage);
@@ -131,9 +142,15 @@ public class StorefrontConversationService(
 
     private static string? NormalizeTab(string? tab) => tab?.Trim().ToLowerInvariant();
 
-    private IQueryable<StorefrontChatSession> ApplyTab(IQueryable<StorefrontChatSession> query, string? tab, DateTime onlineSince)
+    /// <summary>Sekmenin süzgeci; arşivdeki sohbet yalnız archived sekmesindedir.</summary>
+    private IQueryable<StorefrontChatSession> ApplyTab(IQueryable<StorefrontChatSession> query, string? tab, DateTime onlineSince, Guid userId)
     {
+        if (NormalizeTab(tab) == StorefrontConversationTabs.Archived)
+            return query.Where(s => s.IsArchived);
+
+        query = query.Where(s => !s.IsArchived);
         var orders = orderRepository.GetAll(tracking: false);
+        var messages = messageRepository.GetAll(tracking: false);
         return NormalizeTab(tab) switch
         {
             StorefrontConversationTabs.Online => query.Where(s => s.LastSeenDate >= onlineSince),
@@ -141,6 +158,8 @@ public class StorefrontConversationService(
             StorefrontConversationTabs.Unread => query.Where(s => s.UnreadCount > 0),
             StorefrontConversationTabs.Ordered => query.Where(s => orders.Any(o => o.SessionId == s.Id && o.StatusCode == StorefrontCodes.OrderStatuses.Sent)),
             StorefrontConversationTabs.Rated => query.Where(s => s.RatingScore != null),
+            StorefrontConversationTabs.Disliked => query.Where(s => messages.Any(m => m.SessionId == s.Id && m.IsLiked == false)),
+            StorefrontConversationTabs.Mine => query.Where(s => s.AssignedUserId == userId),
             _ => query,
         };
     }
@@ -211,8 +230,7 @@ public class StorefrontConversationService(
         messages.Reverse();
 
         var userIds = messages.Where(m => m.SenderUserId != null).Select(m => m.SenderUserId!.Value).ToHashSet();
-        if (session.AiPausedByUserId is { } pausedBy)
-            userIds.Add(pausedBy);
+        userIds.UnionWith(StateUserIds(session));
         var userNames = await referenceRepository.GetUserNamesAsync(userIds, cancellationToken);
 
         return new StorefrontConversationDetailResponse(
@@ -330,7 +348,7 @@ public class StorefrontConversationService(
             await NotifyStateAsync(session);
         }
 
-        return ToState(session, await GetPausedByNameAsync(session, cancellationToken));
+        return ToState(session, await GetStateUserNamesAsync(session, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -374,7 +392,7 @@ public class StorefrontConversationService(
         await messageRepository.SaveChangesAsync();
 
         var userNames = await referenceRepository.GetUserNamesAsync(
-            new[] { userId, session.AiPausedByUserId ?? userId }.Distinct().ToList(), cancellationToken);
+            StateUserIds(session).Append(userId).Distinct().ToList(), cancellationToken);
         var response = StorefrontConversationRules.ToMessageResponse(message, userNames);
         await notifier.NotifyAsync(companyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.Message, response));
 
@@ -409,7 +427,7 @@ public class StorefrontConversationService(
         // Açık diğer paneller sohbeti yeniden okur; ziyaretçinin penceresi silineni yoklarken öğrenir (StorefrontRecentMessages).
         await NotifyStateAsync(session);
 
-        return ToState(session, await GetPausedByNameAsync(session, cancellationToken));
+        return ToState(session, await GetStateUserNamesAsync(session, cancellationToken));
     }
 
     /// <summary>Okunmamış sayısı son ziyaretçi mesajlarını sayar; mesaj onlardan biri mi?</summary>
@@ -442,7 +460,56 @@ public class StorefrontConversationService(
             await NotifyStateAsync(session);
         }
 
-        return ToState(session, await GetPausedByNameAsync(session, cancellationToken));
+        return ToState(session, await GetStateUserNamesAsync(session, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<List<StorefrontAssigneeResponse>> GetAssigneesAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        return await referenceRepository.GetAssigneesAsync(companyId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontConversationStateResponse> AssignAsync(Guid userId, AssignStorefrontConversationRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var session = await FindSessionAsync(companyId, request.Id, tracking: true, cancellationToken);
+
+        if (session.AssignedUserId != request.AssigneeId)
+        {
+            if (request.AssigneeId is { } assigneeId
+                && (await referenceRepository.GetAssigneesAsync(companyId, cancellationToken)).All(a => a.Id != assigneeId))
+                throw StorefrontErrors.AssigneeInvalid;
+
+            var now = DateTime.UtcNow;
+            session.AssignedUserId = request.AssigneeId;
+            session.AssignedByUserId = request.AssigneeId is null ? null : userId;
+            session.AssignedDate = request.AssigneeId is null ? null : now;
+            session.UpdatedDate = now;
+            await sessionRepository.SaveChangesAsync();
+            await NotifyStateAsync(session);
+        }
+
+        return ToState(session, await GetStateUserNamesAsync(session, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontConversationStateResponse> SetArchivedAsync(Guid userId, SetStorefrontConversationArchivedRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var session = await FindSessionAsync(companyId, request.Id, tracking: true, cancellationToken);
+
+        if (session.IsArchived != request.IsArchived)
+        {
+            var now = DateTime.UtcNow;
+            StorefrontConversationRules.SetArchived(session, request.IsArchived ? userId : null, now);
+            session.UpdatedDate = now;
+            await sessionRepository.SaveChangesAsync();
+            await NotifyStateAsync(session);
+        }
+
+        return ToState(session, await GetStateUserNamesAsync(session, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -464,10 +531,18 @@ public class StorefrontConversationService(
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw StorefrontErrors.ConversationNotFound;
 
-    private async Task<IReadOnlyDictionary<Guid, string>> GetPausedByNameAsync(StorefrontChatSession session, CancellationToken cancellationToken)
-        => session.AiPausedByUserId is { } userId
-            ? await referenceRepository.GetUserNamesAsync([userId], cancellationToken)
-            : new Dictionary<Guid, string>();
+    /// <summary>Sohbetin durumunda adı görünen kullanıcılar: AI'yı durduran, atanan, atayan, arşivleyen.</summary>
+    private static IEnumerable<Guid> StateUserIds(StorefrontChatSession session)
+        => new[] { session.AiPausedByUserId, session.AssignedUserId, session.AssignedByUserId, session.ArchivedByUserId }
+            .Where(id => id is not null)
+            .Select(id => id!.Value)
+            .Distinct();
+
+    private async Task<IReadOnlyDictionary<Guid, string>> GetStateUserNamesAsync(StorefrontChatSession session, CancellationToken cancellationToken)
+        => await referenceRepository.GetUserNamesAsync(StateUserIds(session).ToList(), cancellationToken);
+
+    private static string? UserName(Guid? userId, IReadOnlyDictionary<Guid, string> userNames)
+        => userId is { } id && userNames.TryGetValue(id, out var name) ? name : null;
 
     private Task NotifyStateAsync(StorefrontChatSession session)
         => notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.State, null));
@@ -476,9 +551,16 @@ public class StorefrontConversationService(
         => new(
             session.Id,
             session.IsAiPaused,
-            session.AiPausedByUserId is { } userId && userNames.TryGetValue(userId, out var name) ? name : null,
+            UserName(session.AiPausedByUserId, userNames),
             session.AiPausedDate,
-            session.UnreadCount);
+            session.UnreadCount,
+            session.AssignedUserId,
+            UserName(session.AssignedUserId, userNames),
+            UserName(session.AssignedByUserId, userNames),
+            session.AssignedDate,
+            session.IsArchived,
+            UserName(session.ArchivedByUserId, userNames),
+            session.ArchivedDate);
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

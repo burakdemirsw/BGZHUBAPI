@@ -8,7 +8,7 @@
  *
  * - Bağımlılığı yoktur. Görünüm Shadow DOM içinde çizilir; sitenin stilleri widget'ı, widget'ın stilleri siteyi etkilemez.
  * - Sunucudan gelen metin her zaman metin olarak basılır (innerHTML yalnız sabit SVG simgeleri ve stil için kullanılır).
- * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history | rate | click. Fiyat istekte gönderilmez; sunucu canlı okur.
+ * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history | rate | feedback | click. Fiyat istekte gönderilmez; sunucu canlı okur.
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
  *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
  *   durumda telefon kartını yeniden gösterir. Numara sitede kayıtlı bir üyeninse (phone cevabında isRecognized) siparişte
@@ -45,6 +45,8 @@
  *   tarayıcıdan anlaşılamaz (X-Frame-Options); bu yüzden "Yeni sekmede aç" hep görünür.
  * - Açma düğmesi sitenin kendi sabit düğmelerinin (WhatsApp, yukarı çık, çerez çubuğu, alt menü) üstüne binmez: duracağı
  *   alan düzenli ölçülür, doluysa düğme engelin üstüne kayar, engel kalkınca yerine iner (placeLauncher).
+ * - Temalar: config.themeCode (classic / boutique / soft / dark; bilinmeyen değer classic) pencerenin hazır görünümünü seçer.
+ *   Renk yine accentColor'dan gelir; koyu temada okunmayan renk açılır.
  * - Masaüstünde başlıktaki düğmeyle tam ekrana geçilir (sekmede hatırlanır, sohbet kapanınca normale döner);
  *   telefonda sohbet zaten tam ekrandır.
  * - Mesai saatleri: ayarda açıksa session cevabındaki workingHours (isOpen, summary, nextOpening) başlığın altındaki şeritte
@@ -61,6 +63,8 @@
  *   1-5 yıldız + isteğe bağlı yorum kartı çıkar (rate); başlıktaki yıldızla her zaman açılabilir. Kart mesaj değildir,
  *   kaydedilmez: ziyaretçi yazmaya devam edince kalkar. Kapatılırsa o sohbette kendiliğinden bir daha çıkmaz. Sohbet başına
  *   tek puan vardır (session cevabında rating); yeniden verilirse öncekinin yerine geçer.
+ * - Cevap değerlendirme: asistanın her cevabının altında Yeterli / Yetersiz düğmeleri durur (feedback, mesajda isLiked); seçili
+ *   düğmeye yeniden basınca değerlendirme kalkar. Açılış mesajında ve düğme işleminin sonucunda (sepet, sipariş adımı) yoktur.
  */
 (() => {
   'use strict';
@@ -99,6 +103,19 @@
   const apiBase = (script.getAttribute('data-api') || script.src.replace(/\/storefront\/widget\.js(?:[?#].*)?$/i, '')).replace(/\/+$/, '');
 
   const DEFAULT_ACCENT = '#0b6bcb';
+  const DEFAULT_THEME = 'classic';
+  /** Koyu temanın pencere zemini; vurgu rengi bunun üstünde okunur hâle getirilir. */
+  const DARK_SURFACE = '#1c1e23';
+  /**
+   * Hazır görünümler (config.themeCode). Biçimleri CSS'teki sf-theme-* kurallarındadır. sendIcon: gönder simgesi.
+   * hasNewChat: başlıkta "Yeni sohbet" düğmesi. darkSurface: vurgu rengi bu koyu zeminde okunacak kadar açılır.
+   */
+  const THEMES = {
+    classic: { sendIcon: 'send' },
+    boutique: { sendIcon: 'up', hasNewChat: true },
+    soft: { sendIcon: 'send' },
+    dark: { sendIcon: 'send', darkSurface: DARK_SURFACE },
+  };
   const DEFAULT_WELCOME = 'Merhaba! Ürünlerimizle ilgili size nasıl yardımcı olabilirim?';
   const GENERIC_ERROR = 'Bir sorun oluştu; lütfen biraz sonra tekrar deneyin.';
   const CONFIG_TTL_MS = 10 * 60 * 1000;
@@ -165,6 +182,8 @@
   const ICONS = {
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
+    up: '<path d="M12 20V4"/><path d="m6 10 6-6 6 6"/>',
+    plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
     left: '<path d="m15 18-6-6 6-6"/>',
     right: '<path d="m9 18 6-6-6-6"/>',
     external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
@@ -185,6 +204,8 @@
     receipt: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
     camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
     star: '<path d="m12 2.8 2.83 5.74 6.33.92-4.58 4.47 1.08 6.3L12 17.25l-5.66 2.98 1.08-6.3-4.58-4.47 6.33-.92z"/>',
+    like: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
+    dislike: '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>',
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
   };
@@ -430,6 +451,21 @@ button:disabled { cursor: default; }
 .sf-bubble a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .sf-msg-assistant .sf-bubble a { color: var(--sf-accent); }
 .sf-meta { margin-top: -3px; padding: 0 6px; color: var(--sf-muted); font-size: 11px; }
+.sf-meta-row { display: flex; align-items: center; flex-wrap: wrap; margin: -10px 0 -8px; }
+.sf-meta-row .sf-meta { margin-top: 0; }
+.sf-feedback { display: inline-flex; }
+/* Dokunma alanı 36px'tir; satırın eksi boşluğu mesajların arasını açmaz. */
+.sf-feedback-btn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 7px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--sf-muted); font-size: 11.5px; transition: color .15s ease;
+}
+.sf-feedback-btn .sf-icon svg { width: 14px; height: 14px; }
+.sf-feedback-btn:hover { color: var(--sf-text); }
+.sf-feedback-btn:focus-visible { outline: 2px solid var(--sf-accent-ring); outline-offset: -4px; }
+.sf-feedback-btn[aria-pressed="true"] { color: var(--sf-accent); font-weight: 600; }
+.sf-feedback-btn[aria-pressed="true"] .sf-icon svg { fill: var(--sf-accent-soft); }
+.sf-feedback-btn.sf-feedback-no[aria-pressed="true"] { color: var(--sf-danger); }
+.sf-feedback-btn.sf-feedback-no[aria-pressed="true"] .sf-icon svg { fill: var(--sf-danger-soft); }
 .sf-system {
   align-self: center; max-width: 92%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px;
   padding: 8px 12px; border-radius: 12px; background: var(--sf-danger-soft); color: var(--sf-danger); font-size: 12.5px; text-align: center;
@@ -722,6 +758,94 @@ label.sf-star:hover { transform: scale(1.12); }
 .sf-rating-done .sf-star { width: 30px; height: 30px; }
 .sf-rating-done .sf-star .sf-icon svg { width: 24px; height: 24px; }
 .sf-rated .sf-icon svg { fill: currentColor; }
+
+/* ---- Temalar (config.themeCode): Klasik yukarıdaki görünümdür, diğerleri yalnız farklarını yazar. Başlığın ve yazma
+   alanının üst / alt iç boşluğu değiştirilmez: telefonda ekranın çentik payı oradadır. ---- */
+
+/* Butik: düz renk başlık, keskin köşeler, ince yazı; asistan simgesi yok */
+.sf-theme-boutique {
+  --sf-text: #0a0a0a; --sf-muted: #616161; --sf-border: #d4d4d4; --sf-soft: #f6f6f6; --sf-gradient: var(--sf-accent);
+  --sf-shadow-sm: none; --sf-shadow-md: none;
+  font-family: "Helvetica Neue", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: 300;
+}
+.sf-theme-boutique :is(.sf-teaser, .sf-teaser::after, .sf-bubble, .sf-typing, .sf-card, .sf-btn, .sf-shortcut, .sf-input, .sf-select, .sf-send, .sf-attach,
+  .sf-icon-btn, .sf-chip, .sf-option, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
+  .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-system, .sf-sheet, .sf-page,
+  .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
+.sf-theme-boutique .sf-panel { border-radius: 0; }
+.sf-theme-boutique :is(.sf-btn-primary, .sf-btn-primary:hover, .sf-send, .sf-avatar, .sf-teaser-icon, .sf-tag, .sf-result-icon) { box-shadow: none; }
+.sf-theme-boutique .sf-header::before, .sf-theme-boutique .sf-header::after { content: none; }
+.sf-theme-boutique .sf-chat-header { padding-left: 10px; }
+.sf-theme-boutique .sf-chat-header .sf-title { font-size: 16px; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; }
+.sf-theme-boutique :is(.sf-chat-header .sf-avatar, .sf-chat-header .sf-subtitle, .sf-list-header .sf-avatar, .sf-hero, .sf-msg > .sf-avatar, .sf-typing-row > .sf-avatar, .sf-chat .sf-avatar) { display: none; }
+.sf-theme-boutique .sf-list-header { background: var(--sf-bg); }
+.sf-theme-boutique .sf-icon svg { stroke-width: 1.4; }
+.sf-theme-boutique .sf-messages { background: var(--sf-bg); }
+.sf-theme-boutique .sf-thread { padding-left: 16px; padding-right: 16px; }
+.sf-theme-boutique .sf-msg .sf-bubble { padding: 12px 14px; }
+.sf-theme-boutique :is(.sf-msg-assistant, .sf-msg-operator) .sf-bubble, .sf-theme-boutique .sf-typing { border: 1px solid var(--sf-border); }
+.sf-theme-boutique .sf-msg-visitor .sf-bubble { box-shadow: none; }
+.sf-theme-boutique .sf-meta, .sf-theme-boutique .sf-sender, .sf-theme-boutique .sf-feedback-btn:first-child { padding-left: 0; }
+.sf-theme-boutique :is(strong, .sf-title, .sf-card-title, .sf-chat-title, .sf-product-name, .sf-line-name, .sf-detail-name, .sf-option-name, .sf-total, .sf-sheet-head, .sf-page-title) { font-weight: 500; }
+.sf-theme-boutique :is(.sf-price, .sf-detail .sf-price) { font-weight: 400; }
+/* Küçük gri yazı ince yazıda silik kalır. */
+.sf-theme-boutique :is(.sf-muted, .sf-meta, .sf-hours, .sf-subtitle, .sf-chat-sub, .sf-feedback-btn, .sf-footnote, .sf-powered) { font-weight: 400; }
+.sf-theme-boutique :is(.sf-btn, .sf-shortcut, .sf-chip, .sf-petal, .sf-teaser-body) { font-weight: 400; letter-spacing: .04em; }
+.sf-theme-boutique .sf-thread > .sf-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-left: 0; }
+.sf-theme-boutique .sf-thread > .sf-shortcuts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.sf-theme-boutique .sf-shortcut {
+  min-height: 48px; justify-content: center; padding: 8px 12px; border-color: var(--sf-border); background: var(--sf-bg); color: var(--sf-text);
+  font-size: 13px; text-align: center;
+}
+.sf-theme-boutique .sf-shortcut:hover { border-color: var(--sf-accent); }
+.sf-theme-boutique .sf-thread .sf-shortcut .sf-icon { display: none; }
+.sf-theme-boutique .sf-composer { border-top-color: transparent; }
+.sf-theme-boutique .sf-composer-box { padding: 8px 0 0; border: 0; border-top: 1px solid var(--sf-text); background: transparent; }
+.sf-theme-boutique .sf-composer-box:focus-within { border-color: var(--sf-accent); background: transparent; box-shadow: none; }
+.sf-theme-boutique .sf-send { width: 44px; height: 44px; }
+.sf-theme-boutique .sf-send:not(:disabled):hover { transform: none; opacity: .85; }
+.sf-theme-boutique .sf-attach { height: 44px; }
+.sf-theme-boutique .sf-product:hover { transform: none; border-color: var(--sf-accent); }
+
+/* Yumuşak: açık renk başlık, çok yuvarlak hatlar */
+.sf-theme-soft { --sf-soft: #f7f8fa; --sf-border: #eaecf0; --sf-gradient: var(--sf-accent); }
+.sf-theme-soft .sf-chat-header { background: linear-gradient(var(--sf-accent-soft), var(--sf-accent-soft)), var(--sf-bg); color: var(--sf-text); }
+.sf-theme-soft .sf-header::before, .sf-theme-soft .sf-header::after { content: none; }
+.sf-theme-soft .sf-header .sf-avatar { border-radius: 50%; background: var(--sf-accent); color: var(--sf-accent-text); box-shadow: none; }
+.sf-theme-soft .sf-online { box-shadow: 0 0 0 2px var(--sf-bg); }
+.sf-theme-soft .sf-chat-header .sf-subtitle { color: var(--sf-muted); opacity: 1; }
+.sf-theme-soft .sf-header .sf-icon-btn { border-radius: 50%; }
+.sf-theme-soft .sf-chat-header .sf-icon-btn:hover { background: var(--sf-accent-soft); }
+.sf-theme-soft .sf-messages { background: var(--sf-bg); }
+.sf-theme-soft .sf-msg .sf-bubble { padding: 11px 16px; border-radius: 22px; }
+.sf-theme-soft .sf-msg-assistant .sf-bubble, .sf-theme-soft .sf-typing { background: var(--sf-accent-soft); border-radius: 22px 22px 22px 6px; box-shadow: none; }
+.sf-theme-soft .sf-msg-operator .sf-bubble { background: var(--sf-soft); border-radius: 22px 22px 22px 6px; box-shadow: none; }
+.sf-theme-soft .sf-msg-visitor .sf-bubble { border-radius: 22px 22px 6px 22px; box-shadow: none; }
+.sf-theme-soft :is(.sf-btn, .sf-shortcut, .sf-chip) { border-radius: 999px; }
+.sf-theme-soft .sf-card { border-radius: 22px; }
+.sf-theme-soft :is(.sf-input, .sf-select, .sf-option) { border-radius: 16px; }
+.sf-theme-soft .sf-composer { border-top-color: transparent; }
+
+/* Koyu: koyu zemin; vurgu rengi zeminde okunacak kadar açılır (applyAccent) */
+.sf-theme-dark {
+  --sf-text: #f1f3f5; --sf-muted: #a3a9b4; --sf-border: #343841; --sf-bg: ${DARK_SURFACE}; --sf-soft: #121317; --sf-gradient: var(--sf-accent);
+  --sf-danger: #ff8f87; --sf-danger-soft: rgba(255, 110, 100, .14); --sf-success: #5dd39e; --sf-success-soft: rgba(93, 211, 158, .12);
+  --sf-shadow-sm: none; --sf-shadow-md: 0 10px 24px -8px rgba(0, 0, 0, .6); color-scheme: dark;
+}
+.sf-theme-dark .sf-panel { box-shadow: 0 24px 56px -12px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .1); }
+.sf-theme-dark .sf-teaser { box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .1); }
+.sf-theme-dark .sf-chat-header { background: var(--sf-bg); color: var(--sf-text); border-bottom: 1px solid var(--sf-border); }
+.sf-theme-dark .sf-header::before, .sf-theme-dark .sf-header::after { content: none; }
+.sf-theme-dark .sf-header .sf-avatar { background: var(--sf-accent); color: var(--sf-accent-text); box-shadow: none; }
+.sf-theme-dark .sf-online { box-shadow: 0 0 0 2px var(--sf-bg); }
+.sf-theme-dark :is(.sf-msg-visitor .sf-bubble, .sf-btn-primary, .sf-send, .sf-avatar) { box-shadow: none; }
+.sf-theme-dark :is(.sf-msg-assistant, .sf-msg-operator) .sf-bubble, .sf-theme-dark .sf-typing { background: #24272e; }
+.sf-theme-dark .sf-msg-operator .sf-avatar { background: #24272e; }
+.sf-theme-dark :is(.sf-btn-danger, .sf-tag:not(.sf-tag-muted)) { background: #c62828; color: #fff; }
+.sf-theme-dark .sf-gallery-nav { color: #111827; }
+.sf-theme-dark .sf-star:not(.sf-star-on) { color: #4b505b; }
+.sf-theme-dark .sf-sheet-head::before { background: #4b505b; }
+.sf-theme-dark :is(.sf-messages, .sf-chats, .sf-sheet-body, .sf-carousel) { scrollbar-color: rgba(255, 255, 255, .25) transparent; }
 
 /* Tam ekran (masaüstü) */
 .sf-full .sf-panel, .sf-full.sf-left .sf-panel, .sf-full.sf-lifted .sf-panel {
@@ -1155,15 +1279,32 @@ label.sf-star:hover { transform: scale(1.12); }
     textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
   }
 
-  function applyAccent(root, hex) {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
+  const hexToRgb = (hex) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+
+  /** İki rengin ([r, g, b]) okunurluk oranı (WCAG; 1-21). */
+  function contrast(first, second) {
+    const [light, dark] = [first, second].map((rgb) => {
+      const [r, g, b] = rgb.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }).sort((x, y) => y - x);
+    return (light + 0.05) / (dark + 0.05);
+  }
+
+  /** Rengi koyu zeminde okunana dek beyaza yaklaştırır. */
+  function lightenFor(rgb, surface) {
+    let color = rgb;
+    while (contrast(color, surface) < 4.5) color = color.map((c) => Math.min(255, Math.ceil(c + (255 - c) * 0.08)));
+    return color;
+  }
+
+  /** Firmanın rengini uygular; darkSurface (koyu tema) verilirse renk açılır, üstündeki yazı zeminin rengini alır. */
+  function applyAccent(root, hex, darkSurface) {
+    const [r, g, b] = darkSurface ? lightenFor(hexToRgb(hex), hexToRgb(darkSurface)) : hexToRgb(hex);
     const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     const shade = (c) => Math.round(c * 0.78);
-    root.style.setProperty('--sf-accent', hex);
+    root.style.setProperty('--sf-accent', `rgb(${r}, ${g}, ${b})`);
     root.style.setProperty('--sf-accent-dark', `rgb(${shade(r)}, ${shade(g)}, ${shade(b)})`);
-    root.style.setProperty('--sf-accent-text', luminance > 0.65 ? '#1f2328' : '#ffffff');
+    root.style.setProperty('--sf-accent-text', darkSurface || (luminance > 0.65 ? '#1f2328' : '#ffffff'));
     root.style.setProperty('--sf-accent-soft', `rgba(${r}, ${g}, ${b}, .1)`);
     root.style.setProperty('--sf-accent-ring', `rgba(${r}, ${g}, ${b}, .22)`);
     root.style.setProperty('--sf-accent-shadow', `rgba(${r}, ${g}, ${b}, .4)`);
@@ -1217,14 +1358,16 @@ label.sf-star:hover { transform: scale(1.12); }
     style.textContent = CSS;
 
     const title = (config && config.title) || 'Sohbet';
-    const root = el('div', { class: `sf-root ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${local.get('seen') ? ' sf-seen' : ''}` });
-    applyAccent(root, /^#[0-9a-f]{6}$/i.test((config && config.accentColor) || '') ? config.accentColor : DEFAULT_ACCENT);
+    const themeCode = config && THEMES[config.themeCode] ? config.themeCode : DEFAULT_THEME;
+    const theme = THEMES[themeCode];
+    const root = el('div', { class: `sf-root sf-theme-${themeCode} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${local.get('seen') ? ' sf-seen' : ''}` });
+    applyAccent(root, /^#[0-9a-f]{6}$/i.test((config && config.accentColor) || '') ? config.accentColor : DEFAULT_ACCENT, theme.darkSurface);
 
     const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => { if (!state.open) trackClick('launcher'); toggle(); } }, icon('chat'));
     const thread = el('div', { class: 'sf-thread' });
     const messages = el('div', { class: 'sf-messages', role: 'log', 'aria-live': 'polite' }, thread);
     const textarea = el('textarea', { rows: 1, maxlength: MAX_MESSAGE_LENGTH, placeholder: DEFAULT_PLACEHOLDER, 'aria-label': 'Mesajınız' });
-    const send = el('button', { type: 'submit', class: 'sf-send', 'aria-label': 'Gönder', title: 'Gönder', disabled: true }, icon('send'));
+    const send = el('button', { type: 'submit', class: 'sf-send', 'aria-label': 'Gönder', title: 'Gönder', disabled: true }, icon(theme.sendIcon));
     // Fotoğraf düğmesi yalnız mağazada resimle arama çalışıyorsa görünür.
     const canSendPhoto = !!(config && config.canSendPhoto);
     const fileInput = el('input', { type: 'file', accept: 'image/*', hidden: true, tabindex: -1, 'aria-hidden': 'true', onchange: () => pickPhoto() });
@@ -1249,11 +1392,15 @@ label.sf-star:hover { transform: scale(1.12); }
     const rate = el('button', { type: 'button', class: 'sf-icon-btn sf-rate', hidden: true, onclick: () => showRating(true) }, icon('star'));
     const chatActions = headActions();
     chatActions.prepend(rate);
+    if (theme.hasNewChat) {
+      rate.after(el('button', { type: 'button', class: 'sf-icon-btn', 'aria-label': 'Yeni sohbet', title: 'Yeni sohbet', onclick: () => startNewChat() }, icon('plus')));
+    }
     const header = el('header', { class: 'sf-header sf-chat-header' },
       el('button', { type: 'button', class: 'sf-icon-btn sf-back', 'aria-label': 'Mesajlar', title: 'Mesajlar', onclick: () => showView('list') }, icon('left')),
       avatar(true),
       el('div', { class: 'sf-head-text' },
-        el('div', { class: 'sf-title', title }, title),
+        // lang: temanın büyük harfe çevirdiği başlıkta i → İ olsun.
+        el('div', { class: 'sf-title', title, lang: 'tr' }, title),
         el('div', { class: 'sf-subtitle' }, 'Çevrimiçi · Hemen yanıt verir')),
       chatActions);
     const hours = el('div', { class: 'sf-hours', hidden: true });
@@ -2507,12 +2654,53 @@ label.sf-star:hover { transform: scale(1.12); }
       if (STATEFUL_CARDS.indexOf(card.type) >= 0) view.setAttribute('data-stateful', '');
       body.append(view);
     });
-    body.append(el('div', { class: 'sf-meta' }, timeLabel(date || new Date())));
+    const meta = el('div', { class: 'sf-meta' }, timeLabel(date || new Date()));
+    body.append(canRate(message) ? el('div', { class: 'sf-meta-row' }, meta, feedbackButtons(message)) : meta);
 
     const role = visitor ? 'sf-msg-visitor' : operator ? 'sf-msg-operator' : 'sf-msg-assistant';
     return el('div', { class: `sf-msg ${role}${fresh && !visitor ? ' sf-msg-new' : ''}` },
       visitor ? null : operator ? el('div', { class: 'sf-avatar', 'aria-hidden': 'true' }, icon('user')) : avatar(false),
       body);
+  }
+
+  /** Asistanın yazdığı cevap değerlendirilir; kaydı olmayan açılış mesajı ve düğme işleminin sonucu (sepet, sipariş adımı) değil. */
+  function canRate(message) {
+    return message.role === 'assistant' && !!message.id && !!message.text
+      && !list(message.cards).some((card) => card.type === 'cart_added' || STATEFUL_CARDS.indexOf(card.type) >= 0);
+  }
+
+  /** Cevabın altındaki Yeterli / Yetersiz düğmeleri; seçili olana yeniden basınca değerlendirme kalkar. */
+  function feedbackButtons(message) {
+    let saving = false;
+    const button = (value, label, iconName, className) => {
+      const node = el('button', { type: 'button', class: `sf-feedback-btn ${className}`, onclick: () => save(message.isLiked === value ? null : value) }, icon(iconName), label);
+      return { value, node };
+    };
+    const buttons = [button(true, 'Yeterli', 'like', 'sf-feedback-yes'), button(false, 'Yetersiz', 'dislike', 'sf-feedback-no')];
+
+    function show(isLiked) {
+      message.isLiked = isLiked;
+      buttons.forEach(({ value, node }) => node.setAttribute('aria-pressed', String(isLiked === value)));
+    }
+
+    async function save(isLiked) {
+      if (saving) return;
+      const previous = message.isLiked;
+      const token = sessionToken;
+      saving = true;
+      show(isLiked);
+      try {
+        await post('feedback', { publicKey, sessionToken: token, messageId: message.id, isLiked });
+      } catch (e) {
+        show(previous);
+        if (token === sessionToken) appendSystem(e.message);
+      } finally {
+        saving = false;
+      }
+    }
+
+    show(typeof message.isLiked === 'boolean' ? message.isLiked : null);
+    return el('div', { class: 'sf-feedback', role: 'group', 'aria-label': 'Bu cevap yeterli mi?' }, buttons.map(({ node }) => node));
   }
 
   const errorBox = () => el('div', { class: 'sf-error', role: 'alert', hidden: true });

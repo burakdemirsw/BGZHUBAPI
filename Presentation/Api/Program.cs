@@ -23,6 +23,7 @@ using OrderSms.Persistance;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Api.Common.Models;
+using Api.Controllers.OrderTracking;
 using Api.Controllers.Storefront;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -59,7 +60,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Müşteriye açık site chatbotu uçları: IP başına dakikada en fazla 60 istek.
+// Müşteriye açık site chatbotu ve sipariş takip kullanım verisi uçları: IP başına dakikada en fazla 60 istek (ayrı sayılır).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -69,7 +70,10 @@ builder.Services.AddRateLimiter(options =>
             ApiResponse<object>.Fail("Çok fazla istek gönderildi; biraz sonra tekrar deneyin.", StatusCodes.Status429TooManyRequests),
             cancellationToken);
     };
-    options.AddPolicy(StorefrontChatController.RateLimitPolicyName, httpContext =>
+    options.AddPolicy(StorefrontChatController.RateLimitPolicyName, LimitPerIp);
+    options.AddPolicy(OrderTrackingController.UsageRateLimitPolicyName, LimitPerIp);
+
+    static RateLimitPartition<string> LimitPerIp(HttpContext httpContext) =>
         RateLimitPartition.GetFixedWindowLimiter(
             ClientIp.Get(httpContext)?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
@@ -77,7 +81,7 @@ builder.Services.AddRateLimiter(options =>
                 PermitLimit = 60,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
-            }));
+            });
 });
 
 // SignalR

@@ -46,7 +46,7 @@ public static class StorefrontCodes
     {
         /// <summary>Sohbete yeni mesaj yazıldı (ziyaretçi, AI ya da temsilci).</summary>
         public const string Message = "message";
-        /// <summary>Sohbetin durumu değişti (AI durduruldu / açıldı, okundu, mesaj silindi, puan verildi).</summary>
+        /// <summary>Sohbetin durumu değişti (AI durduruldu / açıldı, okundu, atandı, arşivlendi, mesaj silindi, puan verildi, cevap değerlendirildi).</summary>
         public const string State = "state";
         /// <summary>Ziyaretçi sohbetteki cevapları gördü.</summary>
         public const string Seen = "seen";
@@ -81,6 +81,24 @@ public static class StorefrontCodes
     {
         public const string Right = "right";
         public const string Left = "left";
+    }
+
+    /// <summary>
+    /// dbo.StorefrontWidgets.ThemeCode: sohbet penceresinin hazır görünümü. Görünümleri widget.js (THEMES ve sf-theme-*
+    /// stilleri) çizer; yeni tema orada, burada ve panelin tema seçiminde tanımlanır.
+    /// </summary>
+    public static class WidgetThemes
+    {
+        /// <summary>Gradyanlı başlık, yuvarlak balonlar.</summary>
+        public const string Classic = "classic";
+        /// <summary>Düz renk başlık, keskin köşeler, ince yazı; simgesiz.</summary>
+        public const string Boutique = "boutique";
+        /// <summary>Açık renk başlık, çok yuvarlak hatlar.</summary>
+        public const string Soft = "soft";
+        /// <summary>Koyu zemin.</summary>
+        public const string Dark = "dark";
+
+        public static readonly string[] All = [Classic, Boutique, Soft, Dark];
     }
 
     /// <summary>dbo.StorefrontWidgets.VisibilityMode: sohbetin sitede göründüğü zaman (mesai saatlerine göre).</summary>

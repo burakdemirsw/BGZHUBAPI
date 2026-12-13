@@ -17,6 +17,7 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.WelcomeMessage).HasMaxLength(500);
         entity.Property(e => e.LauncherText).HasMaxLength(80);
         entity.Property(e => e.AccentColor).HasMaxLength(7);
+        entity.Property(e => e.ThemeCode).HasMaxLength(20).IsRequired();
         entity.Property(e => e.BankTransferInfo).HasMaxLength(1000);
         entity.Property(e => e.WorkingHoursJson).HasMaxLength(1000);
         entity.Property(e => e.OutOfHoursMessage).HasMaxLength(300);

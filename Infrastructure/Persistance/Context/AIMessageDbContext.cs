@@ -125,6 +125,7 @@ namespace Persistance.Context
 
         // Müşteriye gönderilen sipariş bağlantıları (SMS doğrulamasız erişim)
         public DbSet<OrderTrackingLink> OrderTrackingLinks { get; set; }
+        public DbSet<OrderTrackingUsageEvent> OrderTrackingUsageEvents { get; set; }
 
         // Background Jobs (zamanlanmış işlerin SQL'den yönetimi)
         public DbSet<BackgroundJob> BackgroundJobs { get; set; }
@@ -148,6 +149,9 @@ namespace Persistance.Context
 
         // Register Invitations
         public DbSet<RegisterInvitation> RegisterInvitations { get; set; }
+
+        // İki adımlı giriş kodları
+        public DbSet<UserLoginCode> UserLoginCodes { get; set; }
 
         // File Storage Settings
         public DbSet<CloudinarySetting> CloudinarySettings { get; set; }
@@ -190,6 +194,13 @@ namespace Persistance.Context
                 entity.Property(u => u.MailConfirmToken).HasMaxLength(50);
                 entity.Property(u => u.PhotoUrl).HasMaxLength(500);
                 entity.Property(u => u.PhoneNumber).HasMaxLength(20);
+            });
+            modelBuilder.Entity<UserLoginCode>(entity =>
+            {
+                entity.ToTable("UserLoginCodes");
+                entity.Property(c => c.CodeHash).IsRequired().HasMaxLength(100);
+                entity.HasIndex(c => new { c.UserId, c.CreatedDate }).HasDatabaseName("IX_UserLoginCodes_User_CreatedDate");
+                entity.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             });
             modelBuilder.Entity<Menu>(entity =>
             {
@@ -2139,6 +2150,19 @@ namespace Persistance.Context
                 // Personel listesi: şirketin bağlantıları en yeniden eskiye.
                 entity.HasIndex(e => new { e.CompanyId, e.CreatedDate })
                     .HasDatabaseName("idx_OrderTrackingLinks_Company");
+            });
+
+            // Sipariş takip sayfasının kullanım verileri.
+            modelBuilder.Entity<OrderTrackingUsageEvent>(entity =>
+            {
+                entity.ToTable("OrderTrackingUsageEvents");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.EventType).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.Source).IsRequired().HasMaxLength(20);
+
+                entity.HasIndex(e => new { e.CompanyId, e.CreatedDate })
+                    .HasDatabaseName("idx_OrderTrackingUsageEvents_Company");
             });
 
             // ══════════════════════════════════════════════════════════════════════════════

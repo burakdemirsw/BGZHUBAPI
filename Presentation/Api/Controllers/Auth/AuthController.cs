@@ -1,4 +1,5 @@
 using Api.Common.Models;
+using Application.DTOs.Auth;
 using Application.Services;
 using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -11,14 +12,17 @@ namespace Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly ITwoFactorLoginService _twoFactorLogin;
 
-    public AuthController(IAuthService authService)
+    public AuthController(IAuthService authService, ITwoFactorLoginService twoFactorLogin)
     {
         _authService = authService;
+        _twoFactorLogin = twoFactorLogin;
     }
 
     /// <summary>
-    /// Kullanıcı girişi yapar, AccessToken ve RefreshToken döner.
+    /// Kullanıcı girişi yapar, AccessToken ve RefreshToken döner. Şirkette iki adımlı doğrulama açıksa token yerine
+    /// <c>twoFactor</c> dolu gelir; giriş <c>two-factor/verify</c> ile tamamlanır.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("login")]
@@ -27,10 +31,39 @@ public class AuthController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
             return BadRequest(ApiResponse<AuthResponse>.Fail("Email ve şifre zorunludur.", 400));
 
-        var (token, user, _) = await _authService.LoginAsync(request.Email, request.Password, request.ApplicationCode);
+        var result = await _authService.LoginAsync(request.Email, request.Password, request.ApplicationCode);
 
-        var data = MapAuthResponse(user, token, token.RefreshToken);
+        var data = result.Session is { } session
+            ? MapAuthResponse(session.User, session.Token, session.Token.RefreshToken)
+            : AuthResponse.TwoFactorRequired(result.TwoFactor!);
         return Ok(ApiResponse<AuthResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// İki adımlı girişte e-postaya gelen kodu doğrular, AccessToken ve RefreshToken döner.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("two-factor/verify")]
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> VerifyTwoFactorAsync([FromBody] VerifyTwoFactorRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Code))
+            return BadRequest(ApiResponse<AuthResponse>.Fail("Doğrulama kodu zorunludur.", 400));
+
+        var session = await _authService.CompleteTwoFactorLoginAsync(request.ChallengeId, request.Code);
+
+        var data = MapAuthResponse(session.User, session.Token, session.Token.RefreshToken);
+        return Ok(ApiResponse<AuthResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// İki adımlı girişte yeni kod gönderir; önceki kod geçersiz olur, sonraki doğrulama yeni <c>challengeId</c> ile yapılır.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("two-factor/resend")]
+    public async Task<ActionResult<ApiResponse<TwoFactorChallengeResponse>>> ResendTwoFactorAsync([FromBody] ResendTwoFactorRequest request)
+    {
+        var challenge = await _twoFactorLogin.ResendAsync(request.ChallengeId);
+        return Ok(ApiResponse<TwoFactorChallengeResponse>.Success(challenge));
     }
 
     /// <summary>
@@ -101,6 +134,10 @@ public record RegisterRequest(
 
 public record RefreshTokenRequest(string RefreshToken);
 
+public record VerifyTwoFactorRequest(Guid ChallengeId, string Code);
+
+public record ResendTwoFactorRequest(Guid ChallengeId);
+
 public record AuthResponse(
     Guid UserId,
     Guid? CompanyId,
@@ -109,4 +146,10 @@ public record AuthResponse(
     DateTime Expiration,
     string Name,
     string LastName,
-    DateTime LastLoginDate);
+    DateTime LastLoginDate,
+    TwoFactorChallengeResponse? TwoFactor = null)
+{
+    /// <summary>Oturum açılmadı, e-postadaki kod bekleniyor: yalnız <see cref="TwoFactor"/> doludur, kullanıcı bilgisi dönmez.</summary>
+    public static AuthResponse TwoFactorRequired(TwoFactorChallengeResponse challenge) => new(
+        Guid.Empty, null, string.Empty, string.Empty, default, string.Empty, string.Empty, default, challenge);
+}

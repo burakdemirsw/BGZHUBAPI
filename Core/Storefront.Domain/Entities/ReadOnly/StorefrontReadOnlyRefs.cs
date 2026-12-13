@@ -10,6 +10,8 @@ public class StorefrontUserRef
     /// <summary>Panelde temsilci mesajının ve AI'yı durduranın adı için okunur.</summary>
     public string? Name { get; set; }
     public string? LastName { get; set; }
+    /// <summary>Engelli kullanıcıya sohbet atanamaz.</summary>
+    public bool IsBlocked { get; set; }
 }
 
 /// <summary>dbo.CompanyExtensions — widget'ın bağlanacağı e-ticaret eklentisini doğrulamak için okunur.</summary>

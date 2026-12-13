@@ -15,6 +15,8 @@ public class StorefrontChatMessage : BaseEntity
     public string Content { get; set; } = string.Empty;
     public string? CardsJson { get; set; }
     public Guid? SenderUserId { get; set; }
+    /// <summary>Ziyaretçi asistanın cevabını değerlendirdi: true yeterli, false yetersiz; değerlendirmediyse null.</summary>
+    public bool? IsLiked { get; set; }
 
     public virtual StorefrontChatSession? Session { get; set; }
 }

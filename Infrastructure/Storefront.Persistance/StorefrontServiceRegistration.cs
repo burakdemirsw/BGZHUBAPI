@@ -57,6 +57,7 @@ public static class StorefrontServiceRegistration
         // Panel: sohbetleri listeleme / cevaplama. Canlı bildirim (IStorefrontChatNotifier) SignalR'a bağlı olduğu için
         // Api katmanında (Program.cs) kaydedilir.
         services.AddScoped<IStorefrontConversationService, StorefrontConversationService>();
+        services.AddScoped<IStorefrontKnowledgeSuggestionService, StorefrontKnowledgeSuggestionService>();
         // Panel: sohbetten kaydolan müşteriler ve ürün dizini (salt okunur listeler).
         services.AddScoped<IStorefrontCustomerPanelService, StorefrontCustomerPanelService>();
         services.AddScoped<IStorefrontProductPanelService, StorefrontProductPanelService>();

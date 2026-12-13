@@ -20,7 +20,11 @@ public class StorefrontWidget : BaseEntity
     public string? WelcomeMessage { get; set; }
     /// <summary>Sohbet düğmesinin yanında çıkan balonun yazısı; boşsa balon çıkmaz.</summary>
     public string? LauncherText { get; set; }
+    /// <summary>Balon sayfa açılınca kendiliğinden çıksın (varsayılan açık); kapalıyken yazı kayıtlı kalır.</summary>
+    public bool IsLauncherTextEnabled { get; set; } = true;
     public string? AccentColor { get; set; }
+    /// <summary>Sohbet penceresinin hazır görünümü (StorefrontCodes.WidgetThemes); renk <see cref="AccentColor"/>'dan gelir.</summary>
+    public string ThemeCode { get; set; } = "classic";
     public bool IsPhoneVerificationEnabled { get; set; }
     /// <summary>Ziyaretçi sohbete yazmadan önce cep telefonunu girer (varsayılan açık); telefon oturuma yazılır.</summary>
     public bool IsPhoneRequiredBeforeChat { get; set; } = true;

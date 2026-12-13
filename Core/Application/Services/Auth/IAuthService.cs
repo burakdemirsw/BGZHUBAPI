@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Application.DTOs.Auth;
 using Application.DTOs.RegisterInvitation;
 using Application.DTOs.User;
 using Domain.Entities;
@@ -10,9 +11,14 @@ namespace Application.Services
     {
         /// <summary>
         /// E-posta/şifre ile giriş yapar. <paramref name="applicationCode"/> verilirse kullanıcının o uygulamaya aktif erişimi olmalıdır;
-        /// verilmezse yalnızca e-posta/şifre kontrol edilir.
+        /// verilmezse yalnızca e-posta/şifre kontrol edilir. Kullanıcının şirketinde iki adımlı doğrulama açıksa oturum
+        /// açılmaz: e-postaya kod gönderilir ve giriş <see cref="CompleteTwoFactorLoginAsync"/> ile tamamlanır.
         /// </summary>
-        Task<(Token token, User user, Subscription? subscription)> LoginAsync(string email, string password, string? applicationCode = null);
+        Task<LoginResult> LoginAsync(string email, string password, string? applicationCode = null);
+
+        /// <summary>E-postaya gönderilen kodu doğrular ve oturumu açar.</summary>
+        Task<LoginSession> CompleteTwoFactorLoginAsync(Guid challengeId, string? code);
+
         /// <summary>
         /// Yeni kullanıcı kaydı yapar. <paramref name="applicationCode"/> verilirse kullanıcı o uygulamaya bağlanır
         /// (uygulama yoksa veya pasifse kayıt açılmaz).

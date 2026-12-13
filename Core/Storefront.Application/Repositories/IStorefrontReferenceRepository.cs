@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.DTOs.Conversation;
 using Storefront.Application.DTOs.Widget;
 
 namespace Storefront.Application.Repositories;
@@ -18,6 +19,9 @@ public interface IStorefrontReferenceRepository
 
     /// <summary>Kullanıcıların görünen adı ("Ad Soyad"); bulunamayan kullanıcı sözlükte yer almaz.</summary>
     Task<Dictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Şirketin engelli olmayan kullanıcıları (ada göre); sohbet yalnız bunlara atanabilir.</summary>
+    Task<List<StorefrontAssigneeResponse>> GetAssigneesAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     /// <summary>Şirketin, widget'ın bağlanabileceği e-ticaret eklentileri (desteklenen sağlayıcı kodlarıyla sınırlı).</summary>
     Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(Guid companyId, IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default);

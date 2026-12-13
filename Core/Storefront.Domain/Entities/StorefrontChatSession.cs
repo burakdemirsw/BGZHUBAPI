@@ -72,6 +72,19 @@ public class StorefrontChatSession : BaseEntity
     /// <summary>Mesai dışı bilgisinin son gönderildiği zaman; aynı kapalı sürede ikinci kez gönderilmez.</summary>
     public DateTime? OutOfHoursNoticeDate { get; set; }
 
+    /// <summary>Sohbetle ilgilenecek panel kullanıcısı; atanmadıysa null. AI'yı ve kimin cevap yazabileceğini etkilemez.</summary>
+    public Guid? AssignedUserId { get; set; }
+    public Guid? AssignedByUserId { get; set; }
+    public DateTime? AssignedDate { get; set; }
+
+    /// <summary>
+    /// Panelde arşive kaldırıldı: yalnız "Arşiv" görünümünde listelenir. Ziyaretçi yeniden yazınca ya da işlem yapınca
+    /// kendiliğinden arşivden çıkar; ziyaretçi arşivlendiğini görmez.
+    /// </summary>
+    public bool IsArchived { get; set; }
+    public Guid? ArchivedByUserId { get; set; }
+    public DateTime? ArchivedDate { get; set; }
+
     // ── Ziyaretçinin sohbete verdiği puan (sohbet başına tek puan; yeniden verilirse son hâli kalır) ──
     /// <summary>1-5; puan verilmediyse null.</summary>
     public byte? RatingScore { get; set; }

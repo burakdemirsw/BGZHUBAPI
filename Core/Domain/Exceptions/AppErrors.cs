@@ -18,6 +18,16 @@ namespace Domain.Exceptions
         public static AppException SystemAdminRequired => new("AUTH_007", "Bu işlemi yalnız Sistem Yöneticisi yapabilir.", (int)HttpStatusCode.Forbidden);
         public static AppException IpBlocked => new("AUTH_008", "Erişim engellendi.", (int)HttpStatusCode.Forbidden);
 
+        // ── İki adımlı giriş (e-posta kodu) ──
+        public static AppException TwoFactorCodeInvalid => new("AUTH_009", "Doğrulama kodu hatalı. Kodu kontrol edip yeniden deneyin.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>Yarım kalan giriş artık geçerli değil (410): istemci e-posta / şifre adımına döner.</summary>
+        public static AppException TwoFactorExpired => new("AUTH_010", "Doğrulama süresi doldu. Lütfen yeniden giriş yapın.", (int)HttpStatusCode.Gone);
+        public static AppException TwoFactorAttemptsExceeded => new("AUTH_011", "Bu kod için deneme hakkı bitti. Yeni kod isteyin.", (int)HttpStatusCode.TooManyRequests);
+        public static AppException TwoFactorTooFrequent => new("AUTH_012", "Yeni kod istemeden önce biraz bekleyin.", (int)HttpStatusCode.TooManyRequests);
+        public static AppException TwoFactorLocked => new("AUTH_013", "Çok fazla hatalı kod girildi. Lütfen bir saat sonra yeniden deneyin.", (int)HttpStatusCode.TooManyRequests);
+        public static AppException TwoFactorMailFailed => new("AUTH_014", "Doğrulama kodu e-postanıza gönderilemedi. Biraz sonra yeniden deneyin; sürerse yöneticinize başvurun.", (int)HttpStatusCode.ServiceUnavailable);
+
         // ── User ──
         public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserMailAlreadyConfirmed => new("USER_002", "Kullanıcı e-postası zaten onaylanmış.", (int)HttpStatusCode.BadRequest);
@@ -153,6 +163,9 @@ namespace Domain.Exceptions
         public static AppException KnowledgeBaseInvalidRequest(string message) => new("KNOWLEDGE_002", message, (int)HttpStatusCode.BadRequest);
         public static AppException KnowledgeBaseAccessDenied => new("KNOWLEDGE_003", "Kullanıcının şirketi bulunamadı; bilgi bankası açılamaz.", (int)HttpStatusCode.Forbidden);
         public static AppException KnowledgeBaseTypeNotFound => new("KNOWLEDGE_004", "Bilgi bankası tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        // ── Excel (ekranlardaki "Excel'den Aktar") ──
+        public static AppException ExcelInvalidRequest(string message) => new("EXCEL_001", message, (int)HttpStatusCode.BadRequest);
 
         // ── AiAppModel (AI uygulamalarının modeli) ──
         public static AppException AiAppModelInvalid => new("AI_026", "Seçilen model kullanılamıyor; listeden aktif bir model seçin.", (int)HttpStatusCode.BadRequest);

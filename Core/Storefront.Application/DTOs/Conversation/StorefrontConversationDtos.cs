@@ -6,7 +6,9 @@ namespace Storefront.Application.DTOs.Conversation;
 
 /// <summary>
 /// Sohbetler listesinin sekmesi: all (tümü), online (sohbet penceresi şu an açık), waiting (AI durduruldu, son mesaj
-/// ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü), rated (ziyaretçi puan verdi).
+/// ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü), rated (ziyaretçi puan verdi),
+/// disliked (ziyaretçi en az bir cevabı yetersiz buldu), mine (oturumdaki kullanıcıya atanan), archived (arşive kaldırılan).
+/// Arşivdeki sohbet yalnız archived sekmesinde listelenir ve sayılır.
 /// </summary>
 public static class StorefrontConversationTabs
 {
@@ -16,6 +18,9 @@ public static class StorefrontConversationTabs
     public const string Unread = "unread";
     public const string Ordered = "ordered";
     public const string Rated = "rated";
+    public const string Disliked = "disliked";
+    public const string Mine = "mine";
+    public const string Archived = "archived";
 }
 
 /// <summary>
@@ -33,6 +38,7 @@ public record StorefrontConversationListRequest(
 /// <summary>
 /// Listedeki sohbet satırı. Role: son mesajı yazan (visitor / assistant / operator). VisitorReadDate: ziyaretçi bu tarihe
 /// kadarki cevapları gördü (null: bilinmiyor). RatingScore: ziyaretçinin verdiği puan (1-5; vermediyse null).
+/// DislikedCount: ziyaretçinin yetersiz bulduğu cevap sayısı. AssignedUserName: sohbetin atandığı kullanıcı (atanmadıysa null).
 /// </summary>
 public record StorefrontConversationListItemResponse(
     Guid Id,
@@ -51,7 +57,9 @@ public record StorefrontConversationListItemResponse(
     string? OrderNumber,
     string? Origin,
     DateTime? VisitorReadDate,
-    int? RatingScore);
+    int? RatingScore,
+    int DislikedCount,
+    string? AssignedUserName);
 
 /// <summary>Sekmelerin sayıları (arama ve tarihten bağımsız, şirketin bütün sohbetleri).</summary>
 public record StorefrontConversationCountsResponse(
@@ -60,7 +68,10 @@ public record StorefrontConversationCountsResponse(
     int Waiting,
     int Unread,
     int Ordered,
-    int Rated);
+    int Rated,
+    int Disliked,
+    int Mine,
+    int Archived);
 
 /// <summary>RatingAverage: süzülen sohbetlerin ortalama puanı; yalnız rated sekmesinde dolar.</summary>
 public record StorefrontConversationListResponse(
@@ -74,7 +85,8 @@ public record StorefrontConversationIdRequest(Guid Id);
 
 /// <summary>
 /// Sohbet mesajı. Role: visitor / assistant / operator; SenderName yalnız temsilci mesajında doludur. Cards: asistanın
-/// gösterdiği kartlar (widget'taki JSON'un aynısı; yoksa null).
+/// gösterdiği kartlar (widget'taki JSON'un aynısı; yoksa null). IsLiked: ziyaretçinin AI cevabını değerlendirmesi (true
+/// yeterli, false yetersiz; değerlendirmediyse null).
 /// </summary>
 public record StorefrontConversationMessageResponse(
     Guid Id,
@@ -82,15 +94,23 @@ public record StorefrontConversationMessageResponse(
     string Text,
     JsonElement? Cards,
     string? SenderName,
-    DateTime CreatedDate);
+    DateTime CreatedDate,
+    bool? IsLiked);
 
-/// <summary>Sohbette AI'nın ve okunmamışın durumu.</summary>
+/// <summary>Sohbette AI'nın, okunmamışın, atamanın ve arşivin durumu.</summary>
 public record StorefrontConversationStateResponse(
     Guid Id,
     bool IsAiPaused,
     string? AiPausedByName,
     DateTime? AiPausedDate,
-    int UnreadCount);
+    int UnreadCount,
+    Guid? AssignedUserId,
+    string? AssignedUserName,
+    string? AssignedByName,
+    DateTime? AssignedDate,
+    bool IsArchived,
+    string? ArchivedByName,
+    DateTime? ArchivedDate);
 
 /// <summary>
 /// Sohbetin müşterisi (sohbette sipariş bilgisi girildiyse; girilmediyse yalnız sohbet başındaki telefon dolu).
@@ -165,6 +185,15 @@ public record DeleteStorefrontConversationMessageRequest(Guid Id, Guid MessageId
 
 /// <summary>AI'yı sohbette durdurur (IsAiPaused true) ya da yeniden açar ("AI'ya devret").</summary>
 public record SetStorefrontConversationAiRequest(Guid Id, bool IsAiPaused);
+
+/// <summary>Sohbetin atanabileceği kullanıcı.</summary>
+public record StorefrontAssigneeResponse(Guid Id, string FullName);
+
+/// <summary>Sohbeti kullanıcıya atar; AssigneeId null ise atamayı kaldırır.</summary>
+public record AssignStorefrontConversationRequest(Guid Id, Guid? AssigneeId);
+
+/// <summary>Sohbeti arşive kaldırır (IsArchived true) ya da arşivden çıkarır.</summary>
+public record SetStorefrontConversationArchivedRequest(Guid Id, bool IsArchived);
 
 /// <summary>
 /// Panelin canlı bildirimi (StorefrontChatHub, olay "StorefrontChatActivity"). Kind: message (Message dolu) / state /

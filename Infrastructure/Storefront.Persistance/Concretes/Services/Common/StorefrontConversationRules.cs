@@ -46,12 +46,25 @@ internal static partial class StorefrontConversationRules
         _ => "sending",
     };
 
-    /// <summary>Yeni mesajı oturumun özetine işler: son mesaj ve (ziyaretçi yazdıysa) okunmamış sayısı.</summary>
+    /// <summary>
+    /// Yeni mesajı oturumun özetine işler: son mesaj ve (ziyaretçi yazdıysa) okunmamış sayısı. Ziyaretçi yazdıysa ya da
+    /// yaptığı işleme asistan cevap verdiyse arşivdeki sohbet listeye döner; temsilcinin mesajı arşivden çıkarmaz.
+    /// </summary>
     public static void ApplyMessage(StorefrontChatSession session, StorefrontChatMessage message)
     {
         SetLastMessage(session, message);
         if (message.RoleCode == StorefrontCodes.MessageRoles.Visitor)
             session.UnreadCount++;
+        if (session.IsArchived && message.RoleCode != StorefrontCodes.MessageRoles.Operator)
+            SetArchived(session, archivedByUserId: null, message.CreatedDate);
+    }
+
+    /// <summary>Sohbeti arşive kaldırır; archivedByUserId null ise arşivden çıkarır.</summary>
+    public static void SetArchived(StorefrontChatSession session, Guid? archivedByUserId, DateTime now)
+    {
+        session.IsArchived = archivedByUserId is not null;
+        session.ArchivedByUserId = archivedByUserId;
+        session.ArchivedDate = archivedByUserId is null ? null : now;
     }
 
     /// <summary>Oturumun son mesaj özetini yazar; mesaj kalmadıysa (hepsi silindi) boşalır ve sohbet listelenmez.</summary>
@@ -109,7 +122,8 @@ internal static partial class StorefrontConversationRules
             message.Content,
             ParseCards(message.CardsJson),
             message.SenderUserId is { } userId && userNames.TryGetValue(userId, out var name) ? name : null,
-            message.CreatedDate);
+            message.CreatedDate,
+            message.IsLiked);
 
     public static JsonElement? ParseCards(string? json)
     {

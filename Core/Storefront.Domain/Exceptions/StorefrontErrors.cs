@@ -34,6 +34,7 @@ public static class StorefrontErrors
     // ── Sohbeti puanlama ──
     public static AppException RatingScoreInvalid(int min, int max) => new("STOREFRONT_140", $"Puan {min} ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException RatingNotAvailable => new("STOREFRONT_141", "Puan vermek için önce sohbete bir mesaj yazın.", (int)HttpStatusCode.BadRequest);
+    public static AppException FeedbackMessageNotFound => new("STOREFRONT_142", "Bu cevap artık değerlendirilemiyor.", (int)HttpStatusCode.NotFound);
 
     // ── Fotoğraf (sohbet içi) ──
     public static AppException PhotoUnavailable => new("STOREFRONT_134", "Fotoğraf gönderimi şu anda kullanılamıyor.", (int)HttpStatusCode.BadRequest);
@@ -56,6 +57,11 @@ public static class StorefrontErrors
     public static AppException ConversationExpired => new("STOREFRONT_020", "Bu sohbetin süresi doldu; ziyaretçi yeni mesajı göremez.", (int)HttpStatusCode.BadRequest);
     public static AppException OperatorMessageTooLong(int maxLength) => new("STOREFRONT_021", $"Mesaj en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ConversationMessageNotFound => new("STOREFRONT_025", "Mesaj bulunamadı; daha önce silinmiş olabilir.", (int)HttpStatusCode.NotFound);
+    public static AppException AssigneeInvalid => new("STOREFRONT_041", "Sohbet yalnız şirketinizdeki aktif bir kullanıcıya atanabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException KnowledgeSuggestionSelectionInvalid(int max) => new("STOREFRONT_042", $"Analiz için en az 1, en fazla {max} sohbet seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException KnowledgeSuggestionNothingToAnalyze => new("STOREFRONT_043", "Seçilen sohbetlerde incelenecek yazışma yok.", (int)HttpStatusCode.BadRequest);
+    public static AppException KnowledgeSuggestionModelMissing => new("STOREFRONT_044", "AI modeli tanımlı değil; AI Ayarları'ndan model seçilmeli.", (int)HttpStatusCode.BadRequest);
+    public static AppException KnowledgeSuggestionFailed => new("STOREFRONT_045", "Sohbetler analiz edilemedi; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
 
     // ── Müşteriler (panel) ──
     public static AppException CustomerNotFound => new("STOREFRONT_022", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -82,6 +88,9 @@ public static class StorefrontErrors
 
     // ── Sohbet başına harcama sınırı (panel) ──
     public static AppException MaxAiCostPerChatInvalid(decimal max) => new("STOREFRONT_030", $"Sohbet başına en fazla harcama 0,01 ile {max:0} TL arasında olmalıdır; sınır istemiyorsanız boş bırakın.", (int)HttpStatusCode.BadRequest);
+
+    // ── Tema (panel) ──
+    public static AppException WidgetThemeInvalid => new("STOREFRONT_040", "Seçilen sohbet teması geçersiz.", (int)HttpStatusCode.BadRequest);
 
     // ── Kritik stok (panel) ──
     public static AppException CriticalStockInvalid(int max) => new("STOREFRONT_039", $"Kritik stok 0 ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);

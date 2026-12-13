@@ -1,0 +1,18 @@
+Sürüm 1.0.0.46 - 13.12.2026 14:19
+
+E-Ticaret AI Asistanı
+- Ziyaretçi asistanın her cevabını "Yeterli" ya da "Yetersiz" olarak işaretleyebiliyor; yeniden basınca işaret kalkıyor.
+  Sitenizdeki kurulum kodunu değiştirmeniz gerekmez.
+- Sitedeki sohbet penceresine dört tema geldi: Klasik, Butik, Yumuşak ve Koyu. Tema ayarlardan seçilir; mevcut
+  sohbetler Klasik temada kalır. Sitenizdeki kurulum kodunu değiştirmeniz gerekmez.
+- Sitede kendiliğinden çıkan karşılama balonu ayarlardan kapatılabiliyor. Sitenizdeki kurulum kodunu değiştirmeniz gerekmez.
+- Sohbetler bir kişiye atanabiliyor ve arşive kaldırılabiliyor; ziyaretçi yeniden yazınca sohbet arşivden kendiliğinden çıkıyor.
+- Seçtiğiniz sohbetler yapay zekâ ile incelenip Bilgi Bankası için öneri çıkarılabiliyor; onayınız olmadan hiçbir öneri kaydedilmez.
+
+Sipariş Takip & İade
+- Müşterinin sipariş takip sayfasını açması, siparişini görmesi, kargo takibine gitmesi ve iade talebi açması artık
+  sayılıyor; sonuçlar Müşteri Paneli ekranında görünür. Ad, telefon ve sipariş numarası bu sayıma yazılmaz.
+
+Giriş
+- İki adımlı doğrulama: şirket ayarlarında açıksa girişte kullanıcının e-postasına 6 haneli kod gönderilir ve oturum kod
+  girilince açılır. Hatalı deneme sayısı sınırlıdır.

@@ -32,6 +32,9 @@ public interface IStorefrontChatService
     /// <summary>Ziyaretçinin sohbete verdiği puanı (1-5) ve yorumunu kaydeder; daha önce puan verdiyse değiştirir.</summary>
     Task<StorefrontChatRatingResponse> RateAsync(RateStorefrontChatRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>Ziyaretçinin asistanın bir cevabını yeterli / yetersiz bulduğunu kaydeder ya da değerlendirmesini kaldırır.</summary>
+    Task<StorefrontMessageFeedbackResponse> SetFeedbackAsync(SetStorefrontMessageFeedbackRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Sohbet düğmesine, yönlendirmeye ya da ürün düğmesine yapılan tıklamayı kaydeder; sohbet oturumu gerekmez.</summary>
     Task RecordClickAsync(StorefrontClickRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 

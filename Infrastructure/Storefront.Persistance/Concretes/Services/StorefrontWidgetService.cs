@@ -57,6 +57,7 @@ public partial class StorefrontWidgetService(
         var title = request.Title?.Trim() ?? string.Empty;
         var position = request.Position?.Trim().ToLowerInvariant() ?? string.Empty;
         var accentColor = string.IsNullOrWhiteSpace(request.AccentColor) ? null : request.AccentColor.Trim();
+        var themeCode = string.IsNullOrWhiteSpace(request.ThemeCode) ? null : request.ThemeCode.Trim().ToLowerInvariant();
 
         if (title.Length == 0)
             throw StorefrontErrors.WidgetTitleRequired;
@@ -64,6 +65,8 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.WidgetPositionInvalid;
         if (accentColor is not null && !HexColorRegex().IsMatch(accentColor))
             throw StorefrontErrors.WidgetColorInvalid;
+        if (themeCode is not null && !StorefrontCodes.WidgetThemes.All.Contains(themeCode))
+            throw StorefrontErrors.WidgetThemeInvalid;
         if (request.MaxAiCostPerChat is < MinAiCostLimit or > MaxAiCostLimit)
             throw StorefrontErrors.MaxAiCostPerChatInvalid(MaxAiCostLimit);
         if (request.CriticalStock is < 0 or > MaxCriticalStock)
@@ -97,7 +100,9 @@ public partial class StorefrontWidgetService(
         widget.Title = Truncate(title, MaxTitleLength)!;
         widget.WelcomeMessage = Truncate(request.WelcomeMessage?.Trim(), MaxWelcomeMessageLength);
         widget.LauncherText = Truncate(request.LauncherText?.Trim(), MaxLauncherTextLength);
+        widget.IsLauncherTextEnabled = request.IsLauncherTextEnabled ?? widget.IsLauncherTextEnabled;
         widget.AccentColor = accentColor;
+        widget.ThemeCode = themeCode ?? widget.ThemeCode;
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
         widget.IsPhoneRequiredBeforeChat = request.IsPhoneRequiredBeforeChat ?? widget.IsPhoneRequiredBeforeChat;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
@@ -185,7 +190,9 @@ public partial class StorefrontWidgetService(
         w.MaxAiCostPerChat,
         w.VisibilityMode,
         shortcutService.GetSettings(w),
-        w.CriticalStock);
+        w.CriticalStock,
+        w.IsLauncherTextEnabled,
+        w.ThemeCode);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();
