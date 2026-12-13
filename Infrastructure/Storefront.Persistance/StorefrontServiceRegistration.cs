@@ -95,6 +95,8 @@ public static class StorefrontServiceRegistration
         services.AddScoped<StorefrontOrderPanelReader>();
         services.AddScoped<IStorefrontOrderPanelService, StorefrontOrderPanelService>();
         services.AddScoped<IStorefrontDraftOrderPanelService, StorefrontDraftOrderPanelService>();
+        // Panel: sohbette bırakılan stok / fiyat haberi istekleri (salt okunur liste).
+        services.AddScoped<IStorefrontProductAlertPanelService, StorefrontProductAlertPanelService>();
 
         // Ürün okuma: platform başına bir uyarlayıcı; eklentinin koduyla seçilir.
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();

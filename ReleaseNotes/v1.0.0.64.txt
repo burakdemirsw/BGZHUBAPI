@@ -1,0 +1,4 @@
+Sürüm 1.0.0.64 - 14.12.2026 00:49
+
+E-Ticaret AI Asistanı - Haber Bekleyenler
+- "Gelince haber ver" ve "fiyatı düşünce haber ver" istekleri artık listelenebiliyor; hangi ürünü kaç kişinin beklediği de görülüyor.
