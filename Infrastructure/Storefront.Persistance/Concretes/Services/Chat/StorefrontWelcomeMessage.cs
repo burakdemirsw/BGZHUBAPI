@@ -1,0 +1,58 @@
+using System.Collections.Generic;
+
+namespace Storefront.Persistance.Concretes.Services.Chat;
+
+/// <summary>
+/// Asistanın bir mağazada ziyaretçi için yapabildikleri; hazır açılış mesajı bunlardan kurulur. HasOrderTrackingPage: sohbetin
+/// başında sipariş takip düğmesi var (sipariş durumu sohbette gösterilemiyorsa asistan o sayfaya yönlendirir).
+/// </summary>
+internal sealed record StorefrontWelcomeFeatures(
+    bool CanOrder,
+    bool CanSearchByPhoto,
+    bool CanShowOrderStatus,
+    bool HasOrderTrackingPage,
+    bool CanAlertStock,
+    bool CanAlertPrice);
+
+/// <summary>
+/// Mağaza açılış mesajı yazmadıysa sohbetin ilk mesajı: asistanın o mağazada yapabildiklerini sayar. Yalnız açık olan
+/// özelliğin satırı yazılır; ziyaretçinin kullanacağı yeni bir özellik eklenince satırı buraya da eklenir. Metin widget'ta
+/// satır sonlarıyla gösterilir; madde telefonda (375px) ikinci satıra taşmasın diye 36 karakteri geçmez.
+/// </summary>
+internal static class StorefrontWelcomeMessage
+{
+    private const string Intro = "Merhaba! Sizin için şunları yapabilirim:";
+    private const string Outro = "Size nasıl yardımcı olabilirim?";
+    private const string Bullet = "• ";
+
+    public static string Build(StorefrontWelcomeFeatures features)
+    {
+        var lines = new List<string> { Intro };
+        foreach (var skill in Skills(features))
+            lines.Add(Bullet + skill);
+
+        lines.Add(string.Empty);
+        lines.Add(Outro);
+        return string.Join('\n', lines);
+    }
+
+    private static IEnumerable<string> Skills(StorefrontWelcomeFeatures features)
+    {
+        yield return "Ürün bulur, sorularınızı yanıtlarım";
+        if (features.CanSearchByPhoto)
+            yield return "Fotoğraftan ürün ararım";
+        yield return "Boy ve kilonuza göre beden öneririm";
+        if (features.CanOrder)
+            yield return "Siparişinizi buradan alırım";
+
+        if (features.CanShowOrderStatus)
+            yield return "Siparişinizin durumunu gösteririm";
+        else if (features.HasOrderTrackingPage)
+            yield return "Sipariş takibine yönlendiririm";
+
+        if (features.CanAlertStock)
+            yield return "Ürün gelince SMS ile haber veririm";
+        if (features.CanAlertPrice)
+            yield return "Fiyatı düşünce SMS ile haber veririm";
+    }
+}

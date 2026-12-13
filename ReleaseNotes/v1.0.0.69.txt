@@ -1,0 +1,15 @@
+Sürüm 1.0.0.69 - 14.12.2026 02:34
+
+E-Ticaret AI Asistanı
+- Sitedeki sohbetin açılış mesajı artık asistanın neler yapabildiğini sayar: ürün bulma, fotoğraftan arama, beden önerisi,
+  sipariş, sipariş durumu, stok ve fiyat haberi. Listede yalnız mağazada açık olan özellikler yer alır; kendi açılış
+  mesajını yazan mağazada o mesaj görünmeye devam eder.
+- Sohbetten sipariş alınmayan mağazada sohbetin başındaki tanıtım yazısı artık sipariş verilebileceğini söylemez.
+- Sohbet penceresinin üstünde sürekli duran müşteri temsilcisi saatleri ve "Şu an mesai dışı" yazısı kaldırıldı; asistan
+  saatleri müşteri sorduğunda söyler.
+- Cep telefonu numarası engellenebilir: engelli numarayla sitedeki sohbete yazılamaz ve sohbetten sipariş verilemez. Numara
+  hiç yazmamış olsa da eklenebilir; engel kaldırılınca sohbet yeniden açılır.
+- Sitedeki sohbet, ad ve telefon yazılıp "Sohbete başla"ya basılınca artık hemen açılır; önceden yaklaşık 10 saniye
+  bekletiyordu. Sitenin üyesi olan ziyaretçiye "Tekrar hoş geldiniz" yazısı birkaç saniye sonra sohbetin içinde görünür.
+- "Sohbete başla" düğmesine basılınca düğmede "Açılıyor…" yazısı ve dönen bir işaret görünür; ziyaretçi basışının
+  alındığını anlar.

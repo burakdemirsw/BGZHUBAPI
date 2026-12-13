@@ -20,6 +20,13 @@ public interface IStorefrontMemberService
     Task<bool> RecognizeAsync(StorefrontWidget widget, StorefrontChatSession session, string? clientIp, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sıradaki aramayı yapar (isteğin dışında, kendi kapsamında çağrılır): oturumu okur, telefonu hâlâ aynıysa ve müşterisi
+    /// yoksa <see cref="RecognizeAsync"/> ile tanır. Tanınırsa açık panel ekranlarına bildirir; ziyaretçi sonucu sohbetin
+    /// yoklamasında öğrenir.
+    /// </summary>
+    Task RecognizeQueuedAsync(StorefrontMemberLookup lookup, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Müşterinin sitedeki kayıtlı adresleri (en fazla 5, en son eklenen önce). Üyenin telefonu müşterininkiyle aynı
     /// değilse ya da site cevap vermezse boş döner; ziyaretçi adresini formla girer.
     /// </summary>

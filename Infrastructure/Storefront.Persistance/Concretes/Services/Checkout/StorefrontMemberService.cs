@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Storefront.Application.DTOs.Conversation;
 using Storefront.Application.DTOs.Order;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
+using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Common;
 
@@ -15,7 +18,9 @@ namespace Storefront.Persistance.Concretes.Services.Checkout;
 /// <inheritdoc />
 public class StorefrontMemberService(
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
+    IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontCustomerService customerService,
+    IStorefrontChatNotifier notifier,
     StorefrontOrderGatewayResolver gatewayResolver,
     ILogger<StorefrontMemberService> logger) : IStorefrontMemberService
 {
@@ -33,8 +38,17 @@ public class StorefrontMemberService(
             if (await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not { } gateway)
                 return false;
 
-            var member = await gateway.FindMemberByPhoneAsync(widget.CompanyId, session.VisitorPhone, cancellationToken);
+            var phone = session.VisitorPhone;
+            var member = await gateway.FindMemberByPhoneAsync(widget.CompanyId, phone, cancellationToken);
             if (member is null)
+                return false;
+
+            // Sitenin araması saniyeler sürer: bu sırada ziyaretçi başka bir istekte numarayı değiştirmiş ya da bilgilerini
+            // formla girmiş olabilir; o durumda bulunan üye oturuma bağlanmaz.
+            var isWaiting = await sessionRepository
+                .GetWhere(s => s.Id == session.Id && s.CustomerId == null && s.VisitorPhone == phone, tracking: false)
+                .AnyAsync(cancellationToken);
+            if (!isWaiting)
                 return false;
 
             // Sitede adı eksik üye, ziyaretçinin sohbet başında yazdığı adla tamamlanır.
@@ -42,7 +56,7 @@ public class StorefrontMemberService(
                 && StorefrontContactRules.SplitName(session.VisitorName, StorefrontContactRules.MaxNamePartLength) is { } name)
                 member = member with { FirstName = name.FirstName, LastName = name.LastName };
 
-            var customer = await customerService.SaveMemberAsync(widget, gateway.ProviderCode, session.VisitorPhone, member, clientIp, cancellationToken);
+            var customer = await customerService.SaveMemberAsync(widget, gateway.ProviderCode, phone, member, clientIp, cancellationToken);
             if (customer is null)
                 return false;
 
@@ -56,6 +70,26 @@ public class StorefrontMemberService(
             logger.LogWarning(ex, "Storefront ziyaretçisi sitedeki üyelerde aranamadı, sohbet üyesiz sürüyor: SessionId={SessionId}", session.Id);
             return false;
         }
+    }
+
+    /// <inheritdoc />
+    public async Task RecognizeQueuedAsync(StorefrontMemberLookup lookup, CancellationToken cancellationToken = default)
+    {
+        var session = await sessionRepository
+            .GetWhere(s => s.Id == lookup.SessionId)
+            .FirstOrDefaultAsync(cancellationToken);
+        // Arama sırada beklerken numara değişmiş, müşteri formla girilmiş ya da ziyaretçi engellenmiş olabilir.
+        if (session is null || session.IsBlocked || session.CustomerId is not null || session.VisitorPhone != lookup.Phone)
+            return;
+
+        var widget = await widgetRepository
+            .GetWhere(w => w.Id == session.WidgetId, tracking: false)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (widget is null || !await RecognizeAsync(widget, session, lookup.ClientIp, cancellationToken))
+            return;
+
+        // Sohbet panelde açıksa müşteri bilgisi yenilensin (ziyaretçi bu arada yazmış olabilir).
+        await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.State, null));
     }
 
     /// <inheritdoc />

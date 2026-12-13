@@ -12,7 +12,8 @@ public record StorefrontClientContext(string? Origin, string? Ip, string? UserAg
 public record StorefrontChatConfigRequest(string PublicKey);
 
 /// <summary>
-/// Widget'ın görünümü (müşteriye açık; iç ayar dönmez). LauncherText: sohbet düğmesinden çıkan balonun yazısı
+/// Widget'ın görünümü (müşteriye açık; iç ayar dönmez). WelcomeMessage: sohbetin ilk mesajı; mağaza yazmadıysa asistanın
+/// o mağazada yapabildiklerini sayan hazır metin (satır sonlu). LauncherText: sohbet düğmesinden çıkan balonun yazısı
 /// (balon ayardan kapatıldıysa null).
 /// CanSendPhoto: ziyaretçi fotoğraf gönderebilir (sunucuda resimle arama açık); değilse widget fotoğraf düğmesini göstermez.
 /// CanSendVoice: ziyaretçi sesli mesaj gönderebilir (sunucuda yazıya dökme açık); MaxVoiceSeconds kaydın en uzun süresidir.
@@ -49,8 +50,8 @@ public record StartStorefrontChatSessionRequest(string PublicKey, string? Sessio
 /// <summary>
 /// Oturum: token yalnız bu cevapta açık döner, sunucuda özeti tutulur. IsPhoneRequired: ziyaretçi sohbete yazmadan
 /// önce cep telefonunu girmeli (widget ayarı açık ve oturumda telefon yok); widget bunu storefront-chat/phone ile gönderir.
-/// WorkingHours: müşteri temsilcisi mesai bilgisi (ayar kapalıysa null). Rating: ziyaretçinin bu sohbete daha önce verdiği
-/// puan (vermediyse null). IsBlocked: mağaza bu ziyaretçiyi engelledi; widget yazma alanını kapatır.
+/// Rating: ziyaretçinin bu sohbete daha önce verdiği puan (vermediyse null). IsBlocked: mağaza bu ziyaretçiyi engelledi;
+/// widget yazma alanını kapatır.
 /// </summary>
 public record StorefrontChatSessionResponse(
     string SessionToken,
@@ -58,7 +59,6 @@ public record StorefrontChatSessionResponse(
     bool IsNew,
     IReadOnlyList<StorefrontChatMessageResponse> Messages,
     bool IsPhoneRequired,
-    StorefrontWorkingHoursInfo? WorkingHours = null,
     StorefrontChatRatingResponse? Rating = null,
     bool IsBlocked = false);
 
@@ -70,9 +70,11 @@ public record SetStorefrontChatPhoneRequest(string PublicKey, string SessionToke
 
 /// <summary>
 /// Kaydedilen telefon, okunur biçimde ("0532 123 45 67"). IsRecognized: numara sitede kayıtlı bir üyenin; siparişte ad ve
-/// e-posta istenmez, kayıtlı adresi sorulur. Üyenin bilgisi bu cevapta dönmez (telefon doğrulanmamıştır).
+/// e-posta istenmez, kayıtlı adresi sorulur. Üye bu istekte aranmaz (arama arka plandadır, sonucu storefront-chat/history
+/// verir); burada yalnız oturum aynı numarayla önceden tanınmışsa true döner. Üyenin bilgisi dönmez (telefon doğrulanmamıştır). IsBlocked: mağaza
+/// bu numarayı engelledi; widget yazma alanını kapatır.
 /// </summary>
-public record StorefrontChatPhoneResponse(string Phone, bool IsRecognized = false);
+public record StorefrontChatPhoneResponse(string Phone, bool IsRecognized = false, bool IsBlocked = false);
 
 /// <summary>
 /// Ziyaretçinin yazdığı mesaj. ProductId: yazarken detayı açık olan ürün (yoksa boş); dizinde bulunmazsa yok sayılır.
@@ -154,12 +156,15 @@ public record StorefrontChatTypingRequest(string PublicKey, string SessionToken)
 /// Mesaj gönderiminin sonucu: kaydedilen ziyaretçi mesajı ve (varsa) asistanın cevapları, sırasıyla. Sohbeti temsilci
 /// devraldıysa ve mesai dışındaysa cevap yerine mesai dışı bilgisi (role: operator) gelir. Recent yalnız yoklamada
 /// (After verilen geçmiş isteği) dolar; IsOperatorTyping (temsilci şu an yazıyor) ve IsBlocked (ziyaretçi engellendi) de öyle.
+/// IsRecognized yalnız geçmiş isteğinde dolar: girilen telefon sitede kayıtlı bir üyenin (arama telefon kaydedildikten sonra
+/// arka planda yapılır; widget sonucu buradan öğrenir).
 /// </summary>
 public record SendStorefrontChatMessageResponse(
     IReadOnlyList<StorefrontChatMessageResponse> Messages,
     StorefrontRecentMessages? Recent = null,
     bool IsOperatorTyping = false,
-    bool IsBlocked = false);
+    bool IsBlocked = false,
+    bool IsRecognized = false);
 
 /// <summary>
 /// Sohbette duran son mesajlar. Panelden silinen mesaj Ids'te olmaz; widget, ekranında olup burada olmayanı kaldırır. Since:

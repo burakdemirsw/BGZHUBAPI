@@ -38,7 +38,8 @@ public class StorefrontChatService(
     IStorefrontPriceAlertService priceAlertService,
     IStorefrontOrderStatusService orderStatusService,
     IStorefrontSizeAdviceService sizeAdviceService,
-    IStorefrontMemberService memberService,
+    IStorefrontMemberLookupQueue memberLookupQueue,
+    IStorefrontBlockedPhoneService blockedPhoneService,
     IStorefrontProductService productService,
     IStorefrontGeographyService geographyService,
     IStorefrontShortcutService shortcutService,
@@ -66,14 +67,29 @@ public class StorefrontChatService(
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
         var (isVisible, changesInSeconds) = StorefrontWorkingHours.GetVisibility(widget, DateTime.UtcNow);
+        var shortcuts = await shortcutService.GetButtonsAsync(widget, cancellationToken);
+        var canOrder = await CanOrderAsync(widget, cancellationToken);
+        var welcomeMessage = string.IsNullOrWhiteSpace(widget.WelcomeMessage)
+            ? DefaultWelcomeMessage(widget, shortcuts, canOrder)
+            : widget.WelcomeMessage;
         return new StorefrontChatConfigResponse(
-            widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor,
+            widget.Title, welcomeMessage, widget.Position, widget.AccentColor,
             widget.IsLauncherTextEnabled ? widget.LauncherText : null, photoService.IsEnabled,
-            isVisible, changesInSeconds, await shortcutService.GetButtonsAsync(widget, cancellationToken), widget.ThemeCode,
-            widget.PrivacyNoticeUrl, await CanOrderAsync(widget, cancellationToken),
+            isVisible, changesInSeconds, shortcuts, widget.ThemeCode,
+            widget.PrivacyNoticeUrl, canOrder,
             await voiceService.IsTranscriptionEnabledAsync(cancellationToken), _options.MaxVoiceSeconds,
             widget.LauncherStyle, widget.IsSizeFinderEnabled);
     }
+
+    /// <summary>Mağaza açılış mesajı yazmadıysa giden hazır mesaj: asistanın bu mağazada açık olan özelliklerini sayar.</summary>
+    private string DefaultWelcomeMessage(StorefrontWidget widget, IReadOnlyList<StorefrontShortcutResponse> shortcuts, bool canOrder)
+        => StorefrontWelcomeMessage.Build(new StorefrontWelcomeFeatures(
+            CanOrder: canOrder,
+            CanSearchByPhoto: photoService.IsEnabled,
+            CanShowOrderStatus: orderStatusService.IsEnabled(widget),
+            HasOrderTrackingPage: shortcuts.Any(s => s.Type == StorefrontCodes.ShortcutTypes.OrderTracking),
+            CanAlertStock: stockAlertService.IsEnabled(widget),
+            CanAlertPrice: priceAlertService.IsEnabled(widget)));
 
     /// <summary>Sepet ve sipariş düğmeleri sipariş alınamayan platformda kabul edilmez.</summary>
     private async Task<bool> CanOrderAsync(StorefrontWidget widget, CancellationToken cancellationToken)
@@ -95,7 +111,7 @@ public class StorefrontChatService(
                 await sessionRepository.SaveChangesAsync();
                 var history = await GetRecentMessagesAsync(existing.Id, cancellationToken);
                 return new StorefrontChatSessionResponse(request.SessionToken.Trim(), existing.ExpireDate, false, history,
-                    NeedsPhone(widget, existing), StorefrontWorkingHours.For(widget)?.GetInfo(now), ToRating(existing), existing.IsBlocked);
+                    NeedsPhone(widget, existing), ToRating(existing), existing.IsBlocked);
             }
         }
 
@@ -118,8 +134,7 @@ public class StorefrontChatService(
         await sessionRepository.AddAsync(session);
         await sessionRepository.SaveChangesAsync();
 
-        return new StorefrontChatSessionResponse(token, session.ExpireDate, true, [], NeedsPhone(widget, session),
-            StorefrontWorkingHours.For(widget)?.GetInfo(now));
+        return new StorefrontChatSessionResponse(token, session.ExpireDate, true, [], NeedsPhone(widget, session));
     }
 
     /// <inheritdoc />
@@ -145,27 +160,37 @@ public class StorefrontChatService(
         Touch(session, now);
         await sessionRepository.SaveChangesAsync();
 
-        // Numara sitede kayıtlıysa sohbet o üyeyle sürer; site cevap vermese de telefon kaydedilmiştir.
-        var recognized = session.IsCustomerRecognized || await memberService.RecognizeAsync(widget, session, client.Ip, cancellationToken);
-        return new StorefrontChatPhoneResponse(StorefrontContactRules.FormatMobile(phone), recognized);
+        // Numara sitede kayıtlıysa sohbet o üyeyle sürer. Sitenin araması saniyeler sürdüğü için istek onu beklemez: arama
+        // sıraya yazılır (StorefrontMemberLookupWorker), sonucu widget yoklamada öğrenir (history → IsRecognized).
+        // Engelli numara sohbeti kullanamayacağı için sitede aranmaz.
+        if (!session.IsBlocked && session.CustomerId is null)
+            memberLookupQueue.Enqueue(new StorefrontMemberLookup(session.Id, phone, client.Ip));
+        return new StorefrontChatPhoneResponse(StorefrontContactRules.FormatMobile(phone), session.IsCustomerRecognized && !session.IsBlocked, session.IsBlocked);
     }
 
-    /// <summary>Engellenen kişi yeni bir sohbet açıp aynı telefonu yazarsa yeni sohbeti de engellenir.</summary>
+    /// <summary>Engelli numara listesindeki telefonu yazan kişinin yeni sohbeti de engellenir.</summary>
     private async Task ApplyPhoneBlockAsync(StorefrontChatSession session, CancellationToken cancellationToken)
     {
         if (session.IsBlocked)
             return;
 
-        var block = await sessionRepository
-            .GetWhere(s => s.CompanyId == session.CompanyId && s.IsBlocked && s.VisitorPhone == session.VisitorPhone, tracking: false)
-            .Select(s => new { s.BlockedByUserId, s.BlockedDate })
-            .FirstOrDefaultAsync(cancellationToken);
+        var block = await blockedPhoneService.FindAsync(session.CompanyId, session.VisitorPhone, cancellationToken);
         if (block is null)
             return;
 
         session.IsBlocked = true;
-        session.BlockedByUserId = block.BlockedByUserId;
-        session.BlockedDate = block.BlockedDate;
+        session.BlockedByUserId = block.CreatedByUserId;
+        session.BlockedDate = block.CreatedDate;
+    }
+
+    /// <summary>
+    /// Sohbetten önce telefon istenmiyorsa numara ilk kez kart formunda (sipariş bilgileri, haber ver, sipariş durumu)
+    /// yazılır; engelli numarayla bu işlemler yapılamaz.
+    /// </summary>
+    private async Task EnsurePhoneAllowedAsync(Guid companyId, StorefrontChatActionRequest request, CancellationToken cancellationToken)
+    {
+        if (await blockedPhoneService.FindAsync(companyId, request.Customer?.Phone ?? request.Phone, cancellationToken) is not null)
+            throw StorefrontErrors.VisitorNotAllowed;
     }
 
     private static void EnsureNotBlocked(StorefrontChatSession session)
@@ -306,6 +331,8 @@ public class StorefrontChatService(
         EnsurePhone(widget, session);
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
+
+        await EnsurePhoneAllowedAsync(widget.CompanyId, request, cancellationToken);
 
         // "Gelince haber ver", beden önerisi ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
         var action = request.Action?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -514,7 +541,8 @@ public class StorefrontChatService(
         }
 
         if (request.After is not { } after)
-            return new SendStorefrontChatMessageResponse(await GetRecentMessagesAsync(session.Id, cancellationToken), IsBlocked: session.IsBlocked);
+            return new SendStorefrontChatMessageResponse(await GetRecentMessagesAsync(session.Id, cancellationToken),
+                IsBlocked: session.IsBlocked, IsRecognized: session.IsCustomerRecognized);
 
         var messages = await GetMessagesAfterAsync(session.Id, after, cancellationToken);
         if (messages.Any(m => m.Role != StorefrontConversationRules.RoleName(StorefrontCodes.MessageRoles.Visitor)))
@@ -524,7 +552,8 @@ public class StorefrontChatService(
             messages,
             await GetRecentAsync(session.Id, cancellationToken),
             typingTracker.IsOperatorTyping(session.Id),
-            session.IsBlocked);
+            session.IsBlocked,
+            session.IsCustomerRecognized);
     }
 
     /// <summary>Ziyaretçinin gördüğü cevapların görülme anını yazar (önceden görülenlerin saati değişmez).</summary>

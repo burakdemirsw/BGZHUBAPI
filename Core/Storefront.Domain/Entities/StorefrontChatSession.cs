@@ -92,8 +92,8 @@ public class StorefrontChatSession : BaseEntity
     /// <summary>Temsilci elle "okunmadı" işaretledi; sohbet yeniden okununca ya da cevap yazılınca kalkar.</summary>
     public bool IsMarkedUnread { get; set; }
     /// <summary>
-    /// Ziyaretçi engellendi: yeni mesajı ve kart işlemi kabul edilmez. Engel, şirkette aynı telefonla açılan bütün sohbetlere
-    /// uygulanır (StorefrontConversationService).
+    /// Ziyaretçi engellendi: yeni mesajı ve kart işlemi kabul edilmez. Telefonu bilinen kişinin engeli
+    /// <see cref="StorefrontBlockedPhone"/> listesindedir, bu işaret listeye göre yazılır (IStorefrontBlockedPhoneService).
     /// </summary>
     public bool IsBlocked { get; set; }
     public Guid? BlockedByUserId { get; set; }

@@ -31,29 +31,8 @@ public partial class StorefrontConversationService
         var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
         var session = await FindSessionAsync(companyId, request.Id, tracking: true, cancellationToken);
 
-        // Kişi başka cihazdan açtığı sohbetle engeli aşamasın (telefonu biliniyorsa)
-        var sessions = string.IsNullOrEmpty(session.VisitorPhone)
-            ? [session]
-            : await sessionRepository
-                .GetWhere(s => s.CompanyId == companyId && s.VisitorPhone == session.VisitorPhone)
-                .ToListAsync(cancellationToken);
-
-        var now = DateTime.UtcNow;
-        var changed = sessions.Where(s => s.IsBlocked != request.IsBlocked).ToList();
-        foreach (var item in changed)
-        {
-            item.IsBlocked = request.IsBlocked;
-            item.BlockedByUserId = request.IsBlocked ? userId : null;
-            item.BlockedDate = request.IsBlocked ? now : null;
-            item.UpdatedDate = now;
-        }
-
-        if (changed.Count > 0)
-        {
-            await sessionRepository.SaveChangesAsync();
-            foreach (var item in changed)
-                await NotifyStateAsync(item);
-        }
+        // Kişi başka cihazdan açtığı sohbetle engeli aşamasın: telefonu biliniyorsa engelli numaralara yazılır
+        await blockedPhoneService.SetSessionBlockedAsync(session, request.IsBlocked, userId, cancellationToken);
 
         return ToState(session, await GetStateUserNamesAsync(session, cancellationToken));
     }

@@ -12,8 +12,8 @@ namespace Storefront.Persistance.Concretes.Services.Common;
 
 /// <summary>
 /// Müşteri temsilcisi mesai saatleri (Türkiye saati). Ayarın saklanışı, şu an açık mı, bir sonraki mesai ve ziyaretçiye
-/// gösterilen metinler tek yerdedir; widget, AI talimatı ve mesai dışı mesajı aynı kuralları kullanır. Sohbetin sitede
-/// göründüğü saatler de bu günlerden hesaplanır (<see cref="GetVisibility"/>).
+/// giden metinler tek yerdedir; AI talimatı ve mesai dışı mesajı aynı kuralları kullanır. Sohbetin sitede göründüğü
+/// saatler de bu günlerden hesaplanır (<see cref="GetVisibility"/>).
 /// </summary>
 internal sealed class StorefrontWorkingHours
 {

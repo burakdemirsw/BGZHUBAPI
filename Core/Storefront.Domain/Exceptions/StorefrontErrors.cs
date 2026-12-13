@@ -90,6 +90,10 @@ public static class StorefrontErrors
     public static AppException QuickReplyShortCodeExists(string shortCode) => new("STOREFRONT_058", $"/{shortCode} kısayolu başka bir hızlı yanıtta kullanılıyor.", (int)HttpStatusCode.Conflict);
     public static AppException QuickReplyNotFound => new("STOREFRONT_059", "Hızlı yanıt bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
 
+    // ── Engelli numaralar (panel) ──
+    public static AppException BlockedPhoneExists(string phone) => new("STOREFRONT_077", $"{phone} zaten engelli numaralar listesinde.", (int)HttpStatusCode.Conflict);
+    public static AppException BlockedPhoneNotFound => new("STOREFRONT_078", "Numara listede bulunamadı; engeli kaldırılmış olabilir.", (int)HttpStatusCode.NotFound);
+
     // ── Mesaj işlemleri, ürün kartı, sesli mesaj ve toplu işlem (Sohbetler) ──
     public static AppException ReactionInvalid => new("STOREFRONT_060", "Bu emoji tepki olarak kullanılamıyor.", (int)HttpStatusCode.BadRequest);
     public static AppException ReactionNotAllowed => new("STOREFRONT_061", "Yalnız ziyaretçinin mesajına tepki verilebilir.", (int)HttpStatusCode.BadRequest);

@@ -62,6 +62,18 @@ internal sealed class StorefrontChatSessionLabelConfiguration : IEntityTypeConfi
     }
 }
 
+internal sealed class StorefrontBlockedPhoneConfiguration : IEntityTypeConfiguration<StorefrontBlockedPhone>
+{
+    public void Configure(EntityTypeBuilder<StorefrontBlockedPhone> entity)
+    {
+        entity.ToTable("StorefrontBlockedPhones", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.Phone).HasMaxLength(20).IsRequired();
+        entity.Property(e => e.Note).HasMaxLength(200);
+        entity.HasIndex(e => new { e.CompanyId, e.Phone }).IsUnique();
+    }
+}
+
 internal sealed class StorefrontQuickReplyConfiguration : IEntityTypeConfiguration<StorefrontQuickReply>
 {
     public void Configure(EntityTypeBuilder<StorefrontQuickReply> entity)

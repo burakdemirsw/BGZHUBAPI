@@ -51,8 +51,8 @@ public interface IStorefrontConversationService
     Task<StorefrontConversationStateResponse> SetMutedAsync(Guid userId, SetStorefrontConversationMutedRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Ziyaretçiyi engeller ya da engeli kaldırır: engelli ziyaretçi sohbete yazamaz. Telefonu biliniyorsa şirkette aynı
-    /// telefonla açılan bütün sohbetlere uygulanır.
+    /// Ziyaretçiyi engeller ya da engeli kaldırır: engelli ziyaretçi sohbete yazamaz. Telefonu biliniyorsa engelli numaralar
+    /// listesine yazılır / listeden çıkar ve o telefonla açılan bütün sohbetlere uygulanır (IStorefrontBlockedPhoneService).
     /// </summary>
     Task<StorefrontConversationStateResponse> SetBlockedAsync(Guid userId, SetStorefrontConversationBlockedRequest request, CancellationToken cancellationToken = default);
 

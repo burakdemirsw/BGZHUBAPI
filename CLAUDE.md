@@ -1116,9 +1116,14 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   formunda bağlantıyı gösterir (`privacyNotice`). Onay kutusu değildir, onay kaydı tutulmaz. Kişisel bilgi isteyen yeni
   form da bu satırı alır.
 - **Sitedeki üyeyi tanıma** (`Migrations/Storefront/2026-12-13/AddStorefrontMemberRecognition.sql`; `IStorefrontMemberService`):
-  telefon girilince (`phone`; o an bulunamadıysa `start_checkout`'ta yeniden) numara sitedeki üyelerde aranır
-  (`IStorefrontOrderGateway.FindMemberByPhoneAsync`, 8 sn sınır; hata sohbeti durdurmaz). Bulunan üye müşteri olarak
-  kaydedilip oturuma bağlanır (`IsCustomerRecognized = 1`), `phone` cevabında yalnız `IsRecognized` döner. Siparişte müşteri
+  telefon girilince numara sitedeki üyelerde aranır (`IStorefrontOrderGateway.FindMemberByPhoneAsync`, 8 sn sınır; hata
+  sohbeti durdurmaz). **`phone` isteği aramayı beklemez**: site 8-10 sn'de cevap veriyor, bekleyen ziyaretçi sohbete
+  giremeden ayrılıyordu. Arama kuyruğa yazılır (`IStorefrontMemberLookupQueue` → `StorefrontMemberLookupWorker`, aynı anda en
+  çok 4 arama, `RecognizeQueuedAsync`); arka planda bulunamadıysa `start_checkout`'ta yeniden aranır (orada beklenir).
+  Bulunan üye müşteri olarak kaydedilip oturuma bağlanır (`IsCustomerRecognized = 1`); arama sürerken telefon değiştiyse
+  sonuç yazılmaz. Widget tanındığını `history` cevabındaki `IsRecognized`'dan öğrenip "Tekrar hoş geldiniz" yazar (`phone`
+  cevabındaki `IsRecognized` yalnız önceden tanınmış oturumda doludur). `phone` adımına siteye giden başka bir çağrı
+  eklenecekse o da kuyruğa yazılır, istek içinde beklenmez. Siparişte müşteri
   formu atlanır; adres adımında sitedeki adresler sorulur (`saved_addresses` kartı: `use_saved_address` + `savedAddressId` /
   `new_address`; okunamazsa `STOREFRONT_138`). Seçilen adresin sitedeki kaydı kullanılır, üyeye ikinci kez eklenmez.
   Formla girilen müşteride de telefon aynıysa adresler sorulur; e-postayla eşleşen üyenin adresi önerilmez.
@@ -1126,6 +1131,13 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `StorefrontMaskRules` ile maskelenir, düzenleme formları boş açılır; SMS ile doğrulanan oturumda açıktır. İşaretler:
   `StorefrontChatSessions.IsCustomerRecognized` (ad / e-posta) ve `StorefrontCarts.IsSavedAddress` (adres). Yeni kart ya da
   alan bu kişisel bilgileri taşıyacaksa aynı kurala uyar.
+- **Açılış mesajı**: `config` cevabındaki `WelcomeMessage` hep doludur. Mağaza yazdıysa (`StorefrontWidgets.WelcomeMessage`,
+  en fazla 500) o, yazmadıysa asistanın o mağazada yapabildiklerini sayan hazır metin döner (`StorefrontWelcomeMessage`:
+  giriş + madde madde özellikler + soru, satır sonlu). Yalnız açık olan özelliğin satırı yazılır (sipariş `CanOrder`,
+  fotoğrafla arama, sipariş durumu ya da takip düğmesi, stok / fiyat haberi); beden önerisi her mağazada yazar (mağazanın
+  giyim sattığını söyleyen hazır bilgi yok). Ziyaretçinin kullanacağı yeni bir özellik eklenince satırı
+  `StorefrontWelcomeFeatures` + `Skills`'e de eklenir. Mesaj kaydedilmez; widget'ta yeni sohbetin başında (telefon
+  isteniyorsa telefondan sonra) gösterilir.
 - **Dikkat çekme / balon** (`Migrations/Storefront/2026-12-12/AddStorefrontLauncherText.sql`): `StorefrontWidgets.LauncherText`
   (en fazla 80; `config` cevabında `LauncherText`). Sohbet o sekmede açılmadıysa düğme hareketlenir (`sf-attn`: simge
   sallanır, halka dalgalanır; sınırlı tekrar); yazı varsa 2,5 sn sonra düğmeden balon çıkar (`sf-teaser`), tıklayınca
@@ -1174,9 +1186,10 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
 - **Mesai saatleri** (`Migrations/Storefront/2026-12-13/AddStorefrontWorkingHours.sql`): müşteri temsilcisi mesaisi, widget ayarı
   (`StorefrontWidgets.IsWorkingHoursEnabled` varsayılan 0, `WorkingHoursJson` açık günler `{day 1-7, openTime, closeTime}`
   Türkiye saati, `OutOfHoursMessage`; `save` isteğinde `WorkingHours` verilmezse kayıtlı değer korunur, hatalar
-  `STOREFRONT_026`–`028`). Bütün kural ve metinler `StorefrontWorkingHours`'ta. Üç yerde kullanılır: `session` cevabı
-  `WorkingHours` (widget başlığın altındaki şeritte gösterir), AI talimatı (saatler + şu an açık mı + sonraki mesai) ve
-  temsilcinin devraldığı (`IsAiPaused`) sohbete mesai dışında yazan ziyaretçiye giden otomatik mesaj. Bu mesaj temsilci
+  `STOREFRONT_026`–`028`). Bütün kural ve metinler `StorefrontWorkingHours`'ta. İki yerde kullanılır: AI talimatı (saatler +
+  şu an açık mı + sonraki mesai; asistan yalnız sorulunca ya da müşteri hizmetlerine yönlendirirken söyler) ve temsilcinin
+  devraldığı (`IsAiPaused`) sohbete mesai dışında yazan ziyaretçiye giden otomatik mesaj. Widget penceresinde sürekli mesai
+  yazısı gösterilmez ("şu an mesai dışı" sohbetin kapalı olduğunu düşündürüyor). Otomatik mesaj temsilci
   mesajıdır ama `SenderUserId` boştur, bir kapalı sürede bir kez gider (`StorefrontChatSessions.OutOfHoursNoticeDate`) ve
   `ApplyMessage` çağrılmaz: sohbet "Cevap Bekleyen"de kalmalıdır.
 - **Görünme saatleri** (`Migrations/Storefront/2026-12-13/AddStorefrontVisibility.sql`): `StorefrontWidgets.VisibilityMode`
@@ -1493,9 +1506,20 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `STOREFRONT_ATTACHMENT_EXTENSIONS`'a eklenir. `typing` iki yönlüdür ve kaydedilmez: ziyaretçininki panele `typing` olayı
   olarak gider, temsilcininki bellekte (`IStorefrontTypingTracker`, 8 sn) durur ve `history` cevabında döner. `pin` / `mute`
   / `unread` / `block` / `set-labels` şirkette ortaktır, kişiye özel değildir (`StorefrontConversationService.Flags.cs`).
-  Sessizde yeni mesaj bildirimi gitmez, sipariş bildirimi gider. Engel aynı telefonla açılan bütün sohbetlere uygulanır;
-  telefonunu vermeyen kişi yeni sohbet açarak aşabilir; engelliye temsilci de yazamaz (`STOREFRONT_047`). Etiketler
+  Sessizde yeni mesaj bildirimi gitmez, sipariş bildirimi gider. Engelliye temsilci de yazamaz (`STOREFRONT_047`); `block`
+  numarayı engelli numaralar listesine yazar / listeden çıkarır (aşağıda). Etiketler
   `labels` (`save` / `delete`), `IsList` olan panelde solda listedir; hızlı yanıtlar `quick-replies` (`save` / `delete`).
+  **Engelli numaralar** (`Migrations/Storefront/2026-12-14/AddStorefrontBlockedPhones.sql`; API'den önce, yayından sonra bir
+  kez daha çalıştırılır: eski API sohbetten engelleneni listeye yazmaz): `dbo.StorefrontBlockedPhones` (şirkette tekil
+  `Phone`, `Note`) telefon engelinin tek kaynağıdır; `StorefrontChatSessions.IsBlocked` ondan türer ve yalnız
+  `IStorefrontBlockedPhoneService` ile (bir de telefon yazılınca `ApplyPhoneBlockAsync`'te) değiştirilir.
+  `StorefrontBlockedPhonesController` (`api/StorefrontBlockedPhones`, yetki ister): liste, `add` `{phone, note}`
+  (`STOREFRONT_077` zaten listede), `remove` `{id}` (`STOREFRONT_078`). Hiç yazmamış numara da eklenir. Numaranın sohbetleri:
+  başında o telefon yazılan ya da müşterisinin cebi o olan oturumlar; ekleme hepsini kapatır, kaldırma açar (oturumun öteki
+  numarası hâlâ listedeyse engel sürer). Telefonu bilinmeyen sohbette `block` yalnız o oturumu kapatır; o kişi yeni sohbet
+  açarak aşabilir. Listedeki numara yazılınca `storefront-chat/phone` `IsBlocked` döner; telefon sohbetten önce
+  istenmiyorsa numara kart formunda (sipariş, haber ver, sipariş durumu) yakalanır (`EnsurePhoneAllowedAsync`). `Note`
+  ziyaretçiye dönmez.
   **Mesaj işlemleri** (`Migrations/Storefront/2026-12-13/AddStorefrontMessageFeatures.sql`, AddStorefrontConversationTools'tan
   sonra, API'den önce çalıştırılır): `StorefrontMessagesController` (`api/StorefrontMessages`, yetki ister) →
   `IStorefrontMessageService`: `reaction` (temsilci yalnız ziyaretçinin, ziyaretçi `storefront-chat/reaction` ile yalnız cevabın

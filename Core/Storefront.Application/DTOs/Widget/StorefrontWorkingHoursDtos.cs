@@ -15,7 +15,7 @@ public record StorefrontWorkingHoursSettings(
     string? OutOfHoursMessage);
 
 /// <summary>
-/// Ziyaretçiye gösterilen mesai bilgisi. Summary: "Pazartesi–Cuma 09:00–18:00"; NextOpening: kapalıyken bir sonraki mesainin
-/// başlangıcı ("yarın 09:00"), açıkken null.
+/// Asistana verilen mesai bilgisi (ziyaretçi sorunca söyler). Summary: "Pazartesi–Cuma 09:00–18:00"; NextOpening: kapalıyken
+/// bir sonraki mesainin başlangıcı ("yarın 09:00"), açıkken null.
 /// </summary>
 public record StorefrontWorkingHoursInfo(bool IsOpen, string Summary, string? NextOpening);

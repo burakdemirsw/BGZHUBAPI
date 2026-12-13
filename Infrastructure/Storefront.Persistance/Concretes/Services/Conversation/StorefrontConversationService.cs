@@ -30,6 +30,7 @@ public partial class StorefrontConversationService(
     IStorefrontRepository<StorefrontChatLabel> labelRepository,
     IStorefrontRepository<StorefrontChatSessionLabel> sessionLabelRepository,
     IStorefrontReferenceRepository referenceRepository,
+    IStorefrontBlockedPhoneService blockedPhoneService,
     IStorefrontChatAttachmentService attachmentService,
     IStorefrontTypingTracker typingTracker,
     IAiCreditService aiCreditService,

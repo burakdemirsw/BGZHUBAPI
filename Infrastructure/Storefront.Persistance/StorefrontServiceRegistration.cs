@@ -86,6 +86,7 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontChatAttachmentService, StorefrontChatAttachmentService>();
         services.AddScoped<IStorefrontChatLabelService, StorefrontChatLabelService>();
         services.AddScoped<IStorefrontQuickReplyService, StorefrontQuickReplyService>();
+        services.AddScoped<IStorefrontBlockedPhoneService, StorefrontBlockedPhoneService>();
         // "Temsilci yazıyor" bilgisi bellekte tutulur; panel ve widget uçları aynı örneği kullanır.
         services.AddSingleton<IStorefrontTypingTracker, StorefrontTypingTracker>();
         services.AddScoped<IStorefrontKnowledgeSuggestionService, StorefrontKnowledgeSuggestionService>();
@@ -132,6 +133,10 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontGeographyService, StorefrontGeographyService>();
         services.AddScoped<IStorefrontCustomerService, StorefrontCustomerService>();
         services.AddScoped<IStorefrontMemberService, StorefrontMemberService>();
+        // Sitedeki üyeyi tanıma: telefonu kaydeden istek aramayı sıraya yazar, tüketici sitede arar (ziyaretçi beklemez).
+        services.AddSingleton<StorefrontMemberLookupQueue>();
+        services.AddSingleton<IStorefrontMemberLookupQueue>(provider => provider.GetRequiredService<StorefrontMemberLookupQueue>());
+        services.AddHostedService<StorefrontMemberLookupWorker>();
         services.AddScoped<IStorefrontPhoneVerificationService, StorefrontPhoneVerificationService>();
         services.AddScoped<IStorefrontPaymentMethodService, StorefrontPaymentMethodService>();
         services.AddScoped<IStorefrontOrderPlacementService, StorefrontOrderPlacementService>();

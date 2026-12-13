@@ -330,7 +330,7 @@ public class StorefrontAssistantService(
         builder.AppendLine("MÜŞTERİ TEMSİLCİSİ MESAİ SAATLERİ");
         builder.AppendLine($"- Mesai saatleri (Türkiye saati): {info.Summary}. Yazılmayan günler kapalıdır.");
         builder.AppendLine($"- Şu an: {StorefrontWorkingHours.NowText(now)}; {(info.IsOpen ? "mesai saatleri içinde" : $"mesai saatleri dışında, bir sonraki mesai: {info.NextOpening}")}.");
-        builder.AppendLine("- Mesai saati, temsilciyle görüşme ya da mağazaya ulaşma sorulursa veya ziyaretçiyi müşteri hizmetlerine yönlendiriyorsan bu saatleri söyle; mesai dışındaysa bir sonraki mesainin ne zaman başladığını da belirt. Sormadıkça her cevapta tekrarlama.");
+        builder.AppendLine("- Bu saatleri yalnız ziyaretçi mesai saatini, temsilciyle görüşmeyi ya da mağazaya ulaşmayı sorarsa veya onu müşteri hizmetlerine yönlendiriyorsan söyle; mesai dışındaysa bir sonraki mesainin ne zaman başladığını da belirt. Bunların dışında mesai saatlerinden ya da şu an mesai dışı olduğundan kendiliğinden söz etme; ziyaretçi sohbetin kapalı olduğunu sanmasın.");
         builder.AppendLine($"- Bu saatler müşteri temsilcileri içindir; sen her saat ürün sorularını {(canOrder ? "yanıtlar, sipariş için yardımcı olursun" : "yanıtlarsın")}. Temsilcinin belirli bir saatte arayacağı ya da yazacağı sözünü verme. Mağaza bilgilerinde farklı bir mesai saati yazıyorsa buradaki geçerlidir.");
     }
 
