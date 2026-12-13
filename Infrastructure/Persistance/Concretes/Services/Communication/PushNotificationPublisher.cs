@@ -22,10 +22,10 @@ namespace Persistance.Concretes.Services
         private readonly IPushNotificationTypeRepository _typeRepository;
         private readonly ICompanyPushNotificationSettingRepository _settingRepository;
         private readonly IPushNotificationLogRepository _logRepository;
-        private readonly IPushSubscriptionRepository _subscriptionRepository;
         private readonly IUserRepository _userRepository;
         private readonly IRoleMenuRepository _roleMenuRepository;
         private readonly INotificationInboxService _inboxService;
+        private readonly INotificationInboxNotifier _inboxNotifier;
         private readonly IPushQueue _queue;
         private readonly ILogger<PushNotificationPublisher> _logger;
 
@@ -33,20 +33,20 @@ namespace Persistance.Concretes.Services
             IPushNotificationTypeRepository typeRepository,
             ICompanyPushNotificationSettingRepository settingRepository,
             IPushNotificationLogRepository logRepository,
-            IPushSubscriptionRepository subscriptionRepository,
             IUserRepository userRepository,
             IRoleMenuRepository roleMenuRepository,
             INotificationInboxService inboxService,
+            INotificationInboxNotifier inboxNotifier,
             IPushQueue queue,
             ILogger<PushNotificationPublisher> logger)
         {
             _typeRepository = typeRepository;
             _settingRepository = settingRepository;
             _logRepository = logRepository;
-            _subscriptionRepository = subscriptionRepository;
             _userRepository = userRepository;
             _roleMenuRepository = roleMenuRepository;
             _inboxService = inboxService;
+            _inboxNotifier = inboxNotifier;
             _queue = queue;
             _logger = logger;
         }
@@ -67,13 +67,13 @@ namespace Persistance.Concretes.Services
             if (type is null || !(await ResolveStateAsync(message.CompanyId, type, cancellationToken)).IsEnabled)
                 return 0;
 
-            // Alıcı yoksa kayıt da yazılmaz: sonradan bildirimi açan kullanıcıya (ör. süre bildirimi) yine gidebilsin
+            // Alıcı yoksa kayıt da yazılmaz: ekran sonradan bir role açılırsa bildirim (ör. süre bildirimi) yine gidebilsin
             var userIds = await FindRecipientsAsync(message.CompanyId, type.MenuUrl, message.RecipientUserIds, cancellationToken);
             if (userIds.Count == 0)
                 return 0;
 
             await WriteLogAsync(message, userIds.Count, cancellationToken);
-            // Cihaza gitmeden önce yazılır: bildirim gelince zili yenileyen ekran kaydı bulur
+            // Listeye bütün alıcılar için yazılır; cihaza yalnız bildirimi açmış olanlara gider (DeliverAsync cihazları bulur)
             await AddToInboxAsync(userIds, message, cancellationToken);
             _queue.Enqueue(new PushJob(userIds, message.Title, message.Body ?? string.Empty, message.Url, message.Tag));
             return userIds.Count;
@@ -110,7 +110,7 @@ namespace Persistance.Concretes.Services
         }
 
         /// <summary>
-        /// Şirketin aktif kullanıcılarından rolünde tipin menüsü bulunan ve en az bir cihazında bildirim açık olanlar.
+        /// Şirketin aktif kullanıcılarından rolünde tipin menüsü bulunanlar (cihazında bildirim açık olmasa da).
         /// Menü adresi yetki kontrolündeki gibi başında / olan ve olmayan biçimiyle eşlenir. Kullanıcı listesi verilirse
         /// yalnız onların arasından seçilir.
         /// </summary>
@@ -123,11 +123,9 @@ namespace Persistance.Concretes.Services
                 .GetWhere(rm => !rm.IsBlocked && !rm.Menu.IsBlocked
                     && (rm.Menu.Url.ToLower() == url || rm.Menu.Url.ToLower() == urlWithSlash), tracking: false)
                 .Select(rm => rm.RoleId);
-            var subscribedUserIds = _subscriptionRepository.GetAll(tracking: false).Select(s => s.UserId);
 
             var users = _userRepository
                 .GetWhere(u => u.CompanyId == companyId && !u.IsBlocked
-                    && subscribedUserIds.Contains(u.Id)
                     && u.RoleUsers.Any(ru => roleIds.Contains(ru.RoleId)), tracking: false);
             if (onlyUserIds is not null)
             {
@@ -140,12 +138,13 @@ namespace Persistance.Concretes.Services
                 .ToListAsync(cancellationToken);
         }
 
-        /// <summary>Bildirimi alıcıların uygulama içindeki listesine ekler; eklenemezse cihaza yine gider.</summary>
+        /// <summary>Bildirimi alıcıların uygulama içindeki listesine ekler ve açık sayfalarına haber verir; eklenemezse cihaza yine gider.</summary>
         private async Task AddToInboxAsync(List<Guid> userIds, PushNotificationMessage message, CancellationToken cancellationToken)
         {
             try
             {
                 await _inboxService.AddAsync(userIds, message, cancellationToken);
+                await _inboxNotifier.NotifyAsync(userIds);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {

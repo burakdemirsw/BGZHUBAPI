@@ -10,7 +10,7 @@ namespace Application.Services
 {
     /// <summary>
     /// Kullanıcının uygulama içindeki bildirim listesi (zil simgesi). Kayıtları <see cref="IPushNotificationPublisher"/>
-    /// yazar: cihaza giden her bildirim alıcının listesine de girer.
+    /// yazar: her bildirim, cihazında bildirim açık olmasa da bütün alıcıların listesine girer.
     /// </summary>
     public interface INotificationInboxService
     {

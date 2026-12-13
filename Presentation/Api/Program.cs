@@ -154,6 +154,8 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IChatNotificationService, ChatNotificationService>();
 // E-Ticaret AI Asistanı Sohbetler ekranının canlı bildirimi (StorefrontChatHub)
 builder.Services.AddScoped<Storefront.Application.Services.IStorefrontChatNotifier, StorefrontChatNotifier>();
+// Zil simgesinin canlı yenilenmesi (PresenceHub, kullanıcı grubu)
+builder.Services.AddScoped<INotificationInboxNotifier, NotificationInboxNotifier>();
 // Mesaj Merkezi ekranının canlı bildirimi (InboxHub)
 builder.Services.AddScoped<Inbox.Application.Services.IInboxNotifier, InboxNotifier>();
 

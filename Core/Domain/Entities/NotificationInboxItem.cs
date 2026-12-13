@@ -6,7 +6,7 @@ using Domain.Entities.Common;
 namespace Domain.Entities
 {
     /// <summary>
-    /// Kullanıcıya giden bildirimin uygulama içindeki kaydı (zil simgesi). Cihaza giden bildirimle aynı metni taşır;
+    /// Kullanıcının bildiriminin uygulama içindeki kaydı (zil simgesi). Cihaza giden bildirimle aynı metni taşır;
     /// her alıcı için ayrı satırdır.
     /// </summary>
     public class NotificationInboxItem : BaseEntity

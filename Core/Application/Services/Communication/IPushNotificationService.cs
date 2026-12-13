@@ -44,7 +44,8 @@ namespace Application.Services
 
     /// <summary>
     /// Uygulamaların bildirim yayınladığı tek giriş noktası. Tipin sistemde ve şirkette açık olup olmadığını, alıcıları
-    /// (şirketin tipin menüsüne yetkili, aktif ve cihazında bildirim açık kullanıcıları) yayıncı çözer.
+    /// (şirketin tipin menüsüne yetkili, aktif kullanıcıları) yayıncı çözer; bildirim hepsinin uygulama içindeki
+    /// listesine (zil simgesi), ayrıca bildirimi açılmış cihazlarına gider.
     /// </summary>
     public interface IPushNotificationPublisher
     {
@@ -53,7 +54,7 @@ namespace Application.Services
 
         /// <summary>
         /// Bildirimi yayınlar: tip şirkette kapalıysa ya da alıcı yoksa bir şey yapmaz; yoksa gönderim kaydı yazılır,
-        /// bildirim alıcıların uygulama içindeki listesine (<see cref="INotificationInboxService"/>) eklenir ve kuyruğa girer. Gönderilen kullanıcı sayısını döner.
+        /// bildirim alıcıların uygulama içindeki listesine (<see cref="INotificationInboxService"/>) eklenir ve kuyruğa girer. Alıcı sayısını döner.
         /// </summary>
         Task<int> PublishAsync(PushNotificationMessage message, CancellationToken cancellationToken = default);
 

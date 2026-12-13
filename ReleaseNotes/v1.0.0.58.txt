@@ -1,0 +1,5 @@
+Sürüm 1.0.0.58 - 13.12.2026 23:23
+
+Bildirimler
+- Bildirimler artık cihazında bildirim açmamış kullanıcıların uygulama içindeki listesine de yazılır ve açık sayfalara
+  anında haber verilir.

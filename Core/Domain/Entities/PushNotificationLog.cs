@@ -19,7 +19,7 @@ namespace Domain.Entities
 
         public string Title { get; set; } = string.Empty;
 
-        /// <summary>Bildirimin gönderildiği kullanıcı sayısı (cihazı olan, yetkili kullanıcılar).</summary>
+        /// <summary>Bildirimin alıcı sayısı (yetkili kullanıcılar; cihazında bildirim açık olmayanlar dahil).</summary>
         public int RecipientCount { get; set; }
     }
 }

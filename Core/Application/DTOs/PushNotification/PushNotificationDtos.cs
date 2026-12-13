@@ -25,7 +25,7 @@ public record PushTestResponse(bool IsSent);
 // ══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Uygulamanın yayınladığı bildirim. Alıcıları (şirketin tipin menüsüne yetkili, aktif, cihazında bildirim açık
+/// Uygulamanın yayınladığı bildirim. Alıcıları (şirketin tipin menüsüne yetkili, aktif
 /// kullanıcıları) ve şirketin tip ayarını yayıncı çözer; uygulama cihaz bilmez.
 /// </summary>
 /// <param name="CompanyId">Bildirimin şirketi.</param>

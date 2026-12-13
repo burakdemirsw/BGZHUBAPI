@@ -17,6 +17,9 @@ namespace Api.Hubs;
 [Authorize(AuthenticationSchemes = "Admin")]
 public class PresenceHub : Hub
 {
+    /// <summary>Kullanıcının bildirim listesine (zil simgesi) yeni kayıt eklendi; içerik gönderilmez.</summary>
+    public const string NotificationReceivedEvent = "NotificationReceived";
+
     private const int MaxPageLength = 100;
 
     private readonly IPresenceTracker _presenceTracker;
