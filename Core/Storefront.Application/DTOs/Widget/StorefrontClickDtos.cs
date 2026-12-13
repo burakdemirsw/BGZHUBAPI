@@ -4,11 +4,11 @@ using System.Collections.Generic;
 namespace Storefront.Application.DTOs.Widget;
 
 /// <summary>
-/// Ziyaretçinin tıklaması (müşteriye açık). ProductAction: ürün düğmesi (product_details / product_cart / product_site),
+/// Ziyaretçinin tıklaması (müşteriye açık). ProductAction: ürün düğmesi (product_details / product_cart / product_site / product_size),
 /// ProductId: o ürünün sitedeki numarası.
 /// Url / Message: o adresi / hazır soruyu taşıyan yönlendirme. Üçü de boşsa sohbeti açmıştır; Placement footer ise
 /// "Powered by" bağlantısına tıklamıştır. VisitorId: widget'ın
-/// tarayıcıda ürettiği rastgele değer. Placement: launcher / teaser / chat / assistant / product_card / product_sheet / footer.
+/// tarayıcıda ürettiği rastgele değer. Placement: launcher / teaser / chat / assistant / product_card / product_sheet / footer / product_page.
 /// </summary>
 public sealed record StorefrontClickRequest(string PublicKey, Guid VisitorId, string Placement, string? Url = null, string? Message = null, string? ProductAction = null, string? ProductId = null);
 
@@ -36,7 +36,7 @@ public sealed record StorefrontClickItemResponse(
 
 /// <summary>
 /// Düğmelerine tıklanan ürün; ad, adres ve görsel ürün dizininden gelir. Details: "Ürünü İncele", Cart: "Sepete ekle",
-/// Site: "Sitede aç" tıklamaları. ClickCount üçünün toplamıdır.
+/// Site: "Sitede aç", Size: ürün sayfasındaki "Bedenimi Bul" tıklamaları. ClickCount hepsinin toplamıdır.
 /// </summary>
 public sealed record StorefrontClickProductResponse(
     string Name,
@@ -46,7 +46,8 @@ public sealed record StorefrontClickProductResponse(
     int ClickCount,
     int DetailsClickCount,
     int CartClickCount,
-    int SiteClickCount);
+    int SiteClickCount,
+    int SizeClickCount);
 
 /// <summary>
 /// Dönemin tıklamaları. Total: hepsi, Shortcuts: yalnız yönlendirmeler (birden çok yere tıklayan kişi toplamlarda bir kez

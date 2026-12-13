@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,7 +35,7 @@ public class StorefrontSizeAdviceService(
         {
             SizeGenders.Male => true,
             SizeGenders.Female => false,
-            _ => GarmentType.IsMale(product.Name, product.Category) ?? await IsMaleStoreAsync(widget, cancellationToken),
+            _ => await IsMaleAsync(widget, product.Name, product.Category, cancellationToken),
         };
         var advice = SizeAdvisor.Advise(
             new SizeAdviceProduct(
@@ -68,28 +69,56 @@ public class StorefrontSizeAdviceService(
     }
 
     /// <inheritdoc />
-    public async Task<StorefrontActionResult> HandleFormAsync(
-        StorefrontWidget widget, StorefrontChatActionRequest request, CancellationToken cancellationToken = default)
+    public async Task<StorefrontSizeFormCard?> FindPageFormAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(request.ProductId))
+        var id = productId?.Trim();
+        if (string.IsNullOrEmpty(id))
+            return null;
+
+        var product = await productRepository
+            .GetWhere(p => p.CompanyExtensionId == widget.CompanyExtensionId && p.ExternalProductId == id && p.IsActive, tracking: false)
+            .Select(p => new { p.Name, p.Category, p.ImageUrl, p.SearchText })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (product is null || GarmentType.Of(product.Name, product.Category) == GarmentKind.Unsupported || !HasSizes(product.SearchText))
+            return null;
+
+        return new StorefrontSizeFormCard(id, product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
+            await IsMaleAsync(widget, product.Name, product.Category, cancellationToken) is null, null, null);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontSizeAdvice> AdviseAsync(
+        StorefrontWidget widget, string? productId, StorefrontSizeInput input, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(productId))
             throw StorefrontErrors.ProductNotFound;
 
-        var product = await productService.GetProductAsync(widget, request.ProductId.Trim(), cancellationToken);
+        var product = await productService.GetProductAsync(widget, productId.Trim(), cancellationToken);
         if (product is not { IsActive: true })
             throw StorefrontErrors.ProductNotFound;
 
-        var advice = await AdviseAsync(widget, product, request.Size ?? new StorefrontSizeInput(), cancellationToken);
-        return advice.Card is null
-            ? throw StorefrontErrors.SizeAdviceUnavailable(advice.Summary)
-            : new StorefrontActionResult(advice.Summary, advice.Card);
+        var advice = await AdviseAsync(widget, product, input, cancellationToken);
+        return advice.Card is null ? throw StorefrontErrors.SizeAdviceUnavailable(advice.Summary) : advice;
     }
+
+    /// <inheritdoc />
+    public async Task<StorefrontActionResult> HandleFormAsync(
+        StorefrontWidget widget, StorefrontChatActionRequest request, CancellationToken cancellationToken = default)
+    {
+        var advice = await AdviseAsync(widget, request.ProductId, request.Size ?? new StorefrontSizeInput(), cancellationToken);
+        return new StorefrontActionResult(advice.Summary, advice.Card!);
+    }
+
+    /// <summary>Dizindeki arama metni varyant değerlerini de taşır; içinde beden adı ("m", "38") yoksa ürün bedensiz ya da tek bedendir.</summary>
+    private static bool HasSizes(string searchText)
+        => searchText.Split(' ').Any(word => SizeScale.Parse(word, isMale: false) is { IsOneSize: false } || SizeScale.Parse(word, isMale: true) is { IsOneSize: false });
 
     /// <summary>Kartta yalnız önerilen ve diğer bedenin seçenekleri olur; önerilen beden önce gelir.</summary>
     private static StorefrontSizeResultCard ToCard(StorefrontWidget widget, StorefrontCatalogProductModel product, SizeChoice choice, bool isMale)
     {
         string?[] labels = [choice.Size, choice.AlternativeSize];
         var variants = product.ActiveVariants
-            .Select(v => (Variant: v, Index: SizeScale.FromLabel(v.Label, isMale) is { } size ? System.Array.IndexOf(labels, size.Label) : -1))
+            .Select(v => (Variant: v, Index: SizeScale.FromLabel(v.Label, isMale) is { } size ? Array.IndexOf(labels, size.Label) : -1))
             .Where(v => v.Index >= 0)
             .OrderBy(v => v.Index)
             .Select(v => v.Variant)
@@ -107,6 +136,9 @@ public class StorefrontSizeAdviceService(
             variants.Any(v => v.IsAvailable && SizeScale.FromLabel(v.Label, isMale)!.Label == choice.Size),
             variants.Count == 0 ? null : StorefrontProductCards.Create(product with { Variants = variants }, widget.AllowedDomains));
     }
+
+    private async Task<bool?> IsMaleAsync(StorefrontWidget widget, string? name, string? category, CancellationToken cancellationToken)
+        => GarmentType.IsMale(name, category) ?? await IsMaleStoreAsync(widget, cancellationToken);
 
     /// <summary>Ürünün cinsiyeti yazmıyorsa mağazanın ne sattığına bakılır; ikisini de satan mağazada null (ziyaretçiye sorulur).</summary>
     private async Task<bool?> IsMaleStoreAsync(StorefrontWidget widget, CancellationToken cancellationToken)

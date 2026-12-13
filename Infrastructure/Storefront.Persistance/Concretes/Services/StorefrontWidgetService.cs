@@ -149,6 +149,7 @@ public partial class StorefrontWidgetService(
         widget.IsTransferFollowUpEnabled = request.IsTransferFollowUpEnabled ?? widget.IsTransferFollowUpEnabled;
         widget.IsTransferSmsEnabled = request.IsTransferSmsEnabled ?? widget.IsTransferSmsEnabled;
         widget.TransferReminderHours = request.TransferReminderHours ?? widget.TransferReminderHours;
+        widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
         // SMS gönderen özellikler kapatılınca seçim silinmez; yeniden açılınca hazır gelir.
         if (needsAlertTerminal)
             widget.StockAlertSmsCompanyExtensionId = request.StockAlertSmsCompanyExtensionId;
@@ -266,7 +267,8 @@ public partial class StorefrontWidgetService(
         w.IsPriceAlertEnabled,
         w.IsTransferFollowUpEnabled,
         w.IsTransferSmsEnabled,
-        w.TransferReminderHours);
+        w.TransferReminderHours,
+        w.IsSizeFinderEnabled);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

@@ -23,6 +23,7 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// PrivacyNoticeUrl: KVKK aydınlatma metni; kişisel bilgi istenen formlarda bağlantısı gösterilir (girilmediyse null).
 /// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar.
 /// CanOrder: sohbetten sepete ekleme ve sipariş yapılabilir; değilse ürün kartında "Sepete ekle" yerine ürün sayfası açılır.
+/// IsSizeFinderEnabled: widget ürün sayfasına "Bedenimi Bul" düğmesini koyar (ürün uygunsa; storefront-chat/size-advice söyler).
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -39,7 +40,8 @@ public record StorefrontChatConfigResponse(
     bool CanOrder = true,
     bool CanSendVoice = false,
     int MaxVoiceSeconds = 0,
-    string? LauncherStyle = null);
+    string? LauncherStyle = null,
+    bool IsSizeFinderEnabled = false);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);

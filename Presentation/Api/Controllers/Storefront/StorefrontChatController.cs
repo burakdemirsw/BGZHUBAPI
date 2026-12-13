@@ -62,6 +62,20 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<StorefrontChatPhoneResponse>.Success(data));
     }
 
+    /// <summary>
+    /// Ürün sayfasındaki "Bedenimi Bul": size verilmezse ürüne beden önerilebiliyorsa formu, verilirse önerilen bedeni döner.
+    /// Sohbet oturumu ve telefon gerekmez; ölçüler kaydedilmez.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("size-advice")]
+    public async Task<ActionResult<ApiResponse<StorefrontSizeAdviceResponse>>> GetSizeAdviceAsync(
+        [FromBody] StorefrontSizeAdviceRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetSizeAdviceAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontSizeAdviceResponse>.Success(data));
+    }
+
     /// <summary>Adres formunun listesi: ilin ilçeleri ya da (district verilirse) ilçenin mahalle ve köyleri.</summary>
     [AllowAnonymous]
     [HttpPost("address-options")]

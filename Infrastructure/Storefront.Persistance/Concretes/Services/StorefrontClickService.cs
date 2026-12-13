@@ -36,6 +36,7 @@ public class StorefrontClickService(
         StorefrontCodes.ClickPlacements.ProductCard,
         StorefrontCodes.ClickPlacements.ProductSheet,
         StorefrontCodes.ClickPlacements.Footer,
+        StorefrontCodes.ClickPlacements.ProductPage,
     ];
 
     private static readonly string[] ProductActions =
@@ -43,6 +44,7 @@ public class StorefrontClickService(
         StorefrontCodes.ClickTypes.ProductDetails,
         StorefrontCodes.ClickTypes.ProductCart,
         StorefrontCodes.ClickTypes.ProductSite,
+        StorefrontCodes.ClickTypes.ProductSize,
     ];
 
     /// <summary>Yönlendirme olmayan tıklamalar; her biri tek satırdır.</summary>
@@ -194,6 +196,7 @@ public class StorefrontClickService(
                 DetailsCount = g.Count(c => c.ClickType == StorefrontCodes.ClickTypes.ProductDetails),
                 CartCount = g.Count(c => c.ClickType == StorefrontCodes.ClickTypes.ProductCart),
                 SiteCount = g.Count(c => c.ClickType == StorefrontCodes.ClickTypes.ProductSite),
+                SizeCount = g.Count(c => c.ClickType == StorefrontCodes.ClickTypes.ProductSize),
             })
             .OrderByDescending(r => r.VisitorCount)
             .ThenByDescending(r => r.ClickCount)
@@ -214,7 +217,7 @@ public class StorefrontClickService(
                 var product = products[r.ProductId!];
                 return new StorefrontClickProductResponse(
                     product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains), product.ImageUrl,
-                    r.VisitorCount, r.ClickCount, r.DetailsCount, r.CartCount, r.SiteCount);
+                    r.VisitorCount, r.ClickCount, r.DetailsCount, r.CartCount, r.SiteCount, r.SizeCount);
             })
             .ToList();
     }

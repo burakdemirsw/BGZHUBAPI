@@ -1,0 +1,5 @@
+Sürüm 1.0.0.65 - 14.12.2026 00:56
+
+E-Ticaret AI Asistanı - Bedenimi Bul
+- Sitenizdeki ürün sayfasında beden seçeneklerinin altına "Bedenimi Bul" düğmesi geldi: müşteri boyunu ve kilosunu yazınca
+  önerilen bedeni nedenleriyle görür. Telefon istenmez, AI kredisi harcanmaz. Ayakkabı, aksesuar ve tek beden üründe çıkmaz.

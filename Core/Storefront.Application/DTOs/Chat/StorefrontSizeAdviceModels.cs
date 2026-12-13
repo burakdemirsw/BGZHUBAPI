@@ -22,6 +22,15 @@ public sealed record StorefrontSizeInput(
 public sealed record StorefrontSizeAdvice(string Status, string Summary, StorefrontChatCard? Card = null);
 
 /// <summary>
+/// Ürün sayfasındaki "Bedenimi Bul" (oturum ve telefon istemez). Size verilmezse yalnız bu ürüne beden önerilip önerilemediğine
+/// bakılır; verilirse beden hesaplanır. ProductId: ürünün sitedeki numarası.
+/// </summary>
+public sealed record StorefrontSizeAdviceRequest(string PublicKey, string? ProductId, StorefrontSizeInput? Size = null);
+
+/// <summary>Form: doldurulacak form (bu ürüne beden önerilemiyorsa ya da özellik kapalıysa ikisi de null). Result: önerilen beden.</summary>
+public sealed record StorefrontSizeAdviceResponse(StorefrontSizeFormCard? Form = null, StorefrontSizeResultCard? Result = null);
+
+/// <summary>
 /// Beden önerisi formu (action: recommend_size, productId ve size alanıyla). AsksGender: ürünün kadın mı erkek mi
 /// olduğu anlaşılamadı, ziyaretçi seçer.
 /// </summary>

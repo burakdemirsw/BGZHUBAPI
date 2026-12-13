@@ -1141,8 +1141,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     durumu sorulunca sipariş takip düğmesi, firma düğmeyi listeden kaldırmış olsa da gösterilir.
 - **Tıklama verileri** (`Migrations/Storefront/2026-12-13/AddStorefrontClicks.sql`, sonra `AddStorefrontPoweredByClicks.sql`, API'den önce çalıştırılır; `IStorefrontClickService`):
   widget sohbet düğmesine, balona, yönlendirmelere, ürün düğmelerine ve alttaki "Powered by" bağlantısına her tıklamayı `POST storefront-chat/click` ile bildirir
-  (`dbo.StorefrontClicks`: `ClickType` `chat_open`, `product_details` / `product_cart` / `product_site`, `powered_by` ya da yönlendirmenin
-  türü, `Placement` `launcher` / `teaser` / `chat` / `assistant` / `product_card` / `product_sheet` / `footer`; `footer`'da yalnız
+  (`dbo.StorefrontClicks`: `ClickType` `chat_open`, `product_details` / `product_cart` / `product_site`, `product_size`, `powered_by` ya da yönlendirmenin
+  türü, `Placement` `launcher` / `teaser` / `chat` / `assistant` / `product_card` / `product_sheet` / `footer` / `product_page`; `footer`'da yalnız
   "Powered by" bağlantısı durur). Yeni tür / yer tablodaki CHECK kısıtlarına da eklenir. Ürün düğmesinde
   `Target` ürünün sitedeki numarasıdır (`ExternalProductId`, ürün dizininde aranır; bulunamazsa boş); panel en çok tıklanan
   10 ürünü (`TopProducts`) bundan çıkarır. Panel `POST api/StorefrontWidgets/click-stats` `{days}` ile okur (kişi = ayrı `VisitorId`, gün Türkiye günü).
@@ -1253,6 +1253,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     Yeni açıklama biçimi bu sınıfa, yeni beden adı `SizeScale`'e, yeni ürün türü `GarmentType`'a eklenir.
   - Beden önerilemeyen ürün (aksesuar, ayakkabı) `STOREFRONT_158`, geçersiz boy / kilo `STOREFRONT_157`. Girilen ölçüler ayrı
     saklanmaz; sonuç kartındaki yaklaşık ölçüler sohbet geçmişinde kalır.
+  - **Ürün sayfasındaki "Bedenimi Bul"** (`Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`, API'den önce çalıştırılır;
+    `StorefrontWidget.IsSizeFinderEnabled`, varsayılan açık): widget düğmeyi sitenin beden seçeneklerinin altına koyar ve aynı formu
+    küçük bir pencerede açar. Uç `storefront-chat/size-advice` oturum ve telefon istemez, sohbete yazmaz. `size` verilmezse yalnız ürün
+    dizinine bakılır (`FindPageFormAsync`; her sayfa açılışında çağrılır, site okunmaz): aksesuar, ayakkabı ve tek beden üründe düğme
+    çıkmaz. Ürün sayfası tanıma ve düğmenin yeri platforma göre `widget.js` → `PRODUCT_PAGES`'tadır (bugün yalnız Ticimax);
+    yeni platform oraya eklenir. Tıklaması `product_size` / `product_page` olarak sayılır.
 - **Resimle arama** (`Migrations/Storefront/2026-12-12/AddStorefrontCatalogImages.sql`): ziyaretçi sohbete fotoğraf gönderir,
   fotoğrafa benzeyen ürünler bulunur. Görsel sunucuda ONNX modeliyle sayı dizisine çevrilir (`IEmbeddingService` →
   `OnnxEmbeddingService`), diziler Qdrant'ta durur (`IImageVectorStore` → `QdrantImageVectorStore`, koleksiyon eklenti + model

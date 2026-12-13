@@ -72,6 +72,8 @@ public class StorefrontWidget : BaseEntity
     public bool IsOrderStatusEnabled { get; set; }
     /// <summary>Sipariş durumu için doğrulama kodunu gönderen terminal (şirketin NetGSM / Telsam eklentisi); özellik açıkken zorunludur.</summary>
     public Guid? OrderStatusSmsCompanyExtensionId { get; set; }
+    /// <summary>Sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünsün (varsayılan açık).</summary>
+    public bool IsSizeFinderEnabled { get; set; } = true;
     /// <summary>
     /// Yönlendirmeler (JSON): balondaki ve sohbetin başındaki düğmeler ile asistanın gösterdiği sayfalar. Boşsa hiç
     /// kaydedilmemiştir (yalnız sipariş takip); "[]" firmanın bütün yönlendirmeleri kaldırdığını söyler.

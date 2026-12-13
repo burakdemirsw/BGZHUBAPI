@@ -198,6 +198,8 @@ public static class StorefrontCodes
         public const string ProductCart = "product_cart";
         /// <summary>"Sitede aç": ürünün sitedeki sayfası.</summary>
         public const string ProductSite = "product_site";
+        /// <summary>Ürün sayfasındaki "Bedenimi Bul".</summary>
+        public const string ProductSize = "product_size";
         /// <summary>Sohbetin altındaki "Powered by bogazicisoft.com" bağlantısı.</summary>
         public const string PoweredBy = "powered_by";
     }
@@ -219,6 +221,8 @@ public static class StorefrontCodes
         public const string ProductSheet = "product_sheet";
         /// <summary>Sohbetin ve "Mesajlar" ekranının altı; burada yalnız "Powered by" bağlantısı durur.</summary>
         public const string Footer = "footer";
+        /// <summary>Sitenin ürün sayfası ("Bedenimi Bul" düğmesi).</summary>
+        public const string ProductPage = "product_page";
     }
 
     /// <summary>Müşteri / adres kaynağı (dbo.StorefrontCustomerSources.SourceProvider).</summary>

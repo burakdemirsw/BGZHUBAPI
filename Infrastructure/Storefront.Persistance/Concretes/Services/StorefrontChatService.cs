@@ -72,7 +72,7 @@ public class StorefrontChatService(
             isVisible, changesInSeconds, await shortcutService.GetButtonsAsync(widget, cancellationToken), widget.ThemeCode,
             widget.PrivacyNoticeUrl, await CanOrderAsync(widget, cancellationToken),
             await voiceService.IsTranscriptionEnabledAsync(cancellationToken), _options.MaxVoiceSeconds,
-            widget.LauncherStyle);
+            widget.LauncherStyle, widget.IsSizeFinderEnabled);
     }
 
     /// <summary>Sepet ve sipariş düğmeleri sipariş alınamayan platformda kabul edilmez.</summary>
@@ -179,6 +179,22 @@ public class StorefrontChatService(
     {
         await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
         return new StorefrontAddressOptionsResponse(await geographyService.GetOptionsAsync(request.City, request.District, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontSizeAdviceResponse> GetSizeAdviceAsync(StorefrontSizeAdviceRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        if (!widget.IsSizeFinderEnabled)
+            return new StorefrontSizeAdviceResponse();
+        if (request.Size is null)
+            return new StorefrontSizeAdviceResponse(Form: await sizeAdviceService.FindPageFormAsync(widget, request.ProductId, cancellationToken));
+
+        var advice = await sizeAdviceService.AdviseAsync(widget, request.ProductId, request.Size, cancellationToken);
+        // Ziyaretçi zaten ürünün sayfasında: kartın "Sepete ekle" seçenekleri gösterilmez.
+        return advice.Card is StorefrontSizeResultCard result
+            ? new StorefrontSizeAdviceResponse(Result: result with { Product = null })
+            : new StorefrontSizeAdviceResponse(Form: advice.Card as StorefrontSizeFormCard);
     }
 
     /// <summary>

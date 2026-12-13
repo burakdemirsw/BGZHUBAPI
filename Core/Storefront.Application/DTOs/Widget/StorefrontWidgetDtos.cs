@@ -40,7 +40,8 @@ public record StorefrontWidgetResponse(
     bool IsPriceAlertEnabled,
     bool IsTransferFollowUpEnabled,
     bool IsTransferSmsEnabled,
-    int TransferReminderHours);
+    int TransferReminderHours,
+    bool IsSizeFinderEnabled);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -93,6 +94,7 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// terminali) zorunludur.
 /// IsOrderStatusEnabled: asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir; açıkken
 /// OrderStatusSmsCompanyExtensionId (kodu gönderen SMS terminali) zorunludur. Verilmezse ikisi de korunur.
+/// IsSizeFinderEnabled: sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünür. Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -123,4 +125,5 @@ public record SaveStorefrontWidgetRequest(
     bool? IsPriceAlertEnabled = null,
     bool? IsTransferFollowUpEnabled = null,
     bool? IsTransferSmsEnabled = null,
-    int? TransferReminderHours = null);
+    int? TransferReminderHours = null,
+    bool? IsSizeFinderEnabled = null);
