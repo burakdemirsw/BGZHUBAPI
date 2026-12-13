@@ -18,6 +18,10 @@ public class StorefrontPaymentMethodService(
     /// <inheritdoc />
     public async Task<IReadOnlyList<StorefrontPaymentMethodOption>> GetAvailableAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
     {
+        // Sipariş alınamayan platformda ödeme yöntemi de sunulmaz.
+        if (await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not { } gateway)
+            return [];
+
         var methods = await methodRepository
             .GetWhere(m => m.IsActive, tracking: false)
             .OrderBy(m => m.SortOrder)
@@ -26,8 +30,6 @@ public class StorefrontPaymentMethodService(
         var mappings = await mappingRepository
             .GetWhere(m => m.CompanyId == widget.CompanyId && m.CompanyExtensionId == widget.CompanyExtensionId, tracking: false)
             .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
-
-        var gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, cancellationToken);
 
         var options = new List<StorefrontPaymentMethodOption>();
         foreach (var method in methods)

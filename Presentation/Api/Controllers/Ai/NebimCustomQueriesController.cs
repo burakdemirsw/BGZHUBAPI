@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>
-/// Nebim → Özel Sorgular: AI'ın Nebim için yazdığı ve kullanıcının kaydettirdiği sorgular. Kullanıcı yalnız kendi şirketinin
+/// AI Sohbet → Nebim → Özel Sorgular: AI'ın Nebim için yazdığı ve kullanıcının kaydettirdiği sorgular. Kullanıcı yalnız kendi şirketinin
 /// sorgularını görür, kapatır ve siler.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]

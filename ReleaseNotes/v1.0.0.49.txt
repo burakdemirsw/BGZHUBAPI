@@ -1,0 +1,20 @@
+Sürüm 1.0.0.49 - 13.12.2026 15:41
+
+E-Ticaret AI Asistanı
+- Sitedeki sohbet penceresi temsilcinin gönderdiği fotoğraf, video ve belgeyi, alıntıladığı mesajı ve yazmakta olduğunu
+  gösterir.
+- Temsilciler sohbeti sabitleyebilir, sessize alabilir, okunmadı işaretleyebilir, etiketleyebilir ve kişiyi
+  engelleyebilir; hızlı yanıtlar firmada ortak saklanır.
+- Müşteriler sitedeki sohbet penceresinden sesli mesaj gönderebilir; mesaj yazıya dökülür, asistan onu okuyup cevap verir.
+- Müşteriler temsilcinin ve asistanın mesajına emoji ile tepki verebilir; temsilcinin tepkisini de görür.
+- Sohbet penceresi kalın ve italik yazıyı, bağlantıların önizlemesini ve düzenlenen mesajı gösterir.
+- Sitedeki sohbet düğmesi yuvarlak simge yerine sohbetin başlığını taşıyan bir çubuk olarak da gösterilebilir.
+- ikas siteleri de bağlanabilir: asistan ikas'taki ürünleri, fiyatı ve stoğu okur, soruları yanıtlar ve ürünün sitedeki
+  sayfasını açar. ikas'ta sohbetten sipariş henüz alınmaz.
+
+AI Raporları
+- AI kullanım ve maliyet raporlarında tutarlar yalnız Sistem Yöneticisi'ne gönderilir; diğer kullanıcılar cevap ve token
+  sayılarını görmeye devam eder.
+
+Aktif Kullanıcılar
+- Kullanıcının o anda bulunduğu ekranın adı da izleniyor; hangi kayda baktığı bildirilmez.

@@ -155,6 +155,28 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<SendStorefrontChatMessageResponse>.Success(data));
     }
 
+    /// <summary>Ziyaretçinin bir cevaba bıraktığı emoji; boş değer tepkiyi kaldırır.</summary>
+    [AllowAnonymous]
+    [HttpPost("reaction")]
+    public async Task<ActionResult<ApiResponse<StorefrontChatReactionResponse>>> SetReactionAsync(
+        [FromBody] SetStorefrontChatReactionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.SetReactionAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontChatReactionResponse>.Success(data));
+    }
+
+    /// <summary>Temsilcinin mesajındaki bağlantının önizlemesi (başlık, açıklama, görsel); önizlenemiyorsa data boştur.</summary>
+    [AllowAnonymous]
+    [HttpPost("link-preview")]
+    public async Task<ActionResult<ApiResponse<StorefrontLinkPreviewResponse?>>> GetLinkPreviewAsync(
+        [FromBody] StorefrontChatLinkPreviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetLinkPreviewAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontLinkPreviewResponse?>.Success(data));
+    }
+
     private StorefrontClientContext GetClientContext() => new(
         Request.Headers.Origin.ToString(),
         ClientIp.Get(HttpContext)?.ToString(),

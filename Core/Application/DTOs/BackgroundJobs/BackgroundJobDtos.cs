@@ -15,6 +15,7 @@ public static class BackgroundJobCodes
     public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";
     public const string StorefrontImageIndex = "STOREFRONT_IMAGE_INDEX";
     public const string AiReportMail = "AI_REPORT_MAIL";
+    public const string InboxSync = "INBOX_SYNC";
 
     /// <summary>
     /// İşin ait olduğu uygulamanın kodu (<see cref="BackgroundJobApps"/>). Yeni iş eklenince buraya da yazılır;
@@ -26,7 +27,7 @@ public static class BackgroundJobCodes
         StorefrontCatalogSync or StorefrontImageIndex => BackgroundJobApps.StorefrontAssistant,
         WmsOrderSync => BackgroundJobApps.Wms,
         AiReportMail => BackgroundJobApps.AiChat,
-        ExchangeRateSync => BackgroundJobApps.Shared,
+        ExchangeRateSync or InboxSync => BackgroundJobApps.Shared,
         _ => null,
     };
 }
@@ -39,7 +40,7 @@ public static class BackgroundJobApps
     public const string Wms = "WMS";
     public const string AiChat = "AI_CHAT";
 
-    /// <summary>Tek bir uygulamaya ait olmayan, bütün uygulamaların kullandığı işler (ör. döviz kuru).</summary>
+    /// <summary>Tek bir uygulamaya ait olmayan, bütün uygulamaların kullandığı işler (ör. döviz kuru, Mesaj Merkezi eşitlemesi).</summary>
     public const string Shared = "SYSTEM";
 }
 

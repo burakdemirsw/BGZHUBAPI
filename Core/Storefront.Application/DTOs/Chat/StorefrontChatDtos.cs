@@ -15,11 +15,14 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// Widget'ın görünümü (müşteriye açık; iç ayar dönmez). LauncherText: sohbet düğmesinden çıkan balonun yazısı
 /// (balon ayardan kapatıldıysa null).
 /// CanSendPhoto: ziyaretçi fotoğraf gönderebilir (sunucuda resimle arama açık); değilse widget fotoğraf düğmesini göstermez.
+/// CanSendVoice: ziyaretçi sesli mesaj gönderebilir (sunucuda yazıya dökme açık); MaxVoiceSeconds kaydın en uzun süresidir.
 /// IsVisible: sohbet düğmesi şu an gösterilir (görünme saatleri). VisibilityChangesInSeconds: bunun kaç saniye sonra
 /// değişeceği (hep aynı kalacaksa null); ziyaretçinin saati yanlış olabileceğinden tarih yerine süre döner.
 /// Shortcuts: balonda ve sohbetin başında gösterilen yönlendirme düğmeleri (sipariş takip, sayfa, hazır soru).
 /// ThemeCode: pencerenin hazır görünümü (StorefrontCodes.WidgetThemes).
 /// PrivacyNoticeUrl: KVKK aydınlatma metni; kişisel bilgi istenen formlarda bağlantısı gösterilir (girilmediyse null).
+/// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar.
+/// CanOrder: sohbetten sepete ekleme ve sipariş yapılabilir; değilse ürün kartında "Sepete ekle" yerine ürün sayfası açılır.
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -32,7 +35,11 @@ public record StorefrontChatConfigResponse(
     int? VisibilityChangesInSeconds = null,
     IReadOnlyList<StorefrontShortcutResponse>? Shortcuts = null,
     string? ThemeCode = null,
-    string? PrivacyNoticeUrl = null);
+    string? PrivacyNoticeUrl = null,
+    bool CanOrder = true,
+    bool CanSendVoice = false,
+    int MaxVoiceSeconds = 0,
+    string? LauncherStyle = null);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -67,9 +74,26 @@ public record StorefrontChatPhoneResponse(string Phone, bool IsRecognized = fals
 
 /// <summary>
 /// Ziyaretçinin yazdığı mesaj. ProductId: yazarken detayı açık olan ürün (yoksa boş); dizinde bulunmazsa yok sayılır.
-/// Photo: ziyaretçinin gönderdiği fotoğraf, base64 (JPEG / PNG / WebP); fotoğraf varsa Text boş olabilir.
+/// Photo: ziyaretçinin gönderdiği fotoğraf, base64 (JPEG / PNG / WebP); fotoğraf varsa Text boş olabilir. Voice: sesli mesaj,
+/// base64 (WebM / MP4 / OGG), VoiceSeconds süresi; ses varsa mesajın metni kaydın yazıya dökülmüş hâlidir, Text ve Photo
+/// kullanılmaz.
 /// </summary>
-public record SendStorefrontChatMessageRequest(string PublicKey, string SessionToken, string? Text, string? ProductId = null, string? Photo = null);
+public record SendStorefrontChatMessageRequest(
+    string PublicKey, string SessionToken, string? Text, string? ProductId = null, string? Photo = null, string? Voice = null, int? VoiceSeconds = null);
+
+/// <summary>
+/// Ziyaretçinin bir cevaba bıraktığı emoji (StorefrontReactions); Emoji boşsa tepki kalkar.
+/// </summary>
+public record SetStorefrontChatReactionRequest(string PublicKey, string SessionToken, Guid MessageId, string? Emoji);
+
+/// <summary>Mesajın kayıtlı tepkisi (yoksa null).</summary>
+public record StorefrontChatReactionResponse(Guid MessageId, string? Emoji);
+
+/// <summary>Temsilcinin mesajındaki ilk bağlantının önizlemesini ister; adres istekte gelmez, mesajdan okunur.</summary>
+public record StorefrontChatLinkPreviewRequest(string PublicKey, string SessionToken, Guid MessageId);
+
+/// <summary>Bağlantının önizlemesi: sayfanın kendi başlığı, açıklaması ve görseli. SiteName sitenin adı ya da alan adıdır.</summary>
+public record StorefrontLinkPreviewResponse(string Url, string Title, string? Description, string? ImageUrl, string SiteName);
 
 /// <summary>
 /// Oturumun mesaj geçmişini ister. After verilirse yalnız o tarihten sonra yazılan mesajlar döner (widget sohbet
@@ -98,7 +122,8 @@ public record StorefrontMessageFeedbackResponse(Guid MessageId, bool? IsLiked);
 /// <summary>
 /// Sohbet mesajı. Role: visitor / assistant / operator (panelden yazan müşteri temsilcisi). Cards: asistanın
 /// gösterdiği butonlu kartlar, temsilcinin gönderdiği dosya (yoksa null). IsLiked: ziyaretçinin cevabı değerlendirmesi (true
-/// yeterli, false yetersiz). ReplyTo: temsilcinin alıntıladığı mesaj (alıntı yoksa null).
+/// yeterli, false yetersiz). ReplyTo: temsilcinin alıntıladığı mesaj (alıntı yoksa null). VisitorReaction / OperatorReaction:
+/// mesaja bırakılan emojiler. EditedDate: temsilci mesajı düzenlediyse tarihi.
 /// </summary>
 public record StorefrontChatMessageResponse(
     Guid Id,
@@ -107,7 +132,10 @@ public record StorefrontChatMessageResponse(
     JsonElement? Cards,
     DateTime CreatedDate,
     bool? IsLiked = null,
-    StorefrontMessageQuote? ReplyTo = null);
+    StorefrontMessageQuote? ReplyTo = null,
+    string? VisitorReaction = null,
+    string? OperatorReaction = null,
+    DateTime? EditedDate = null);
 
 /// <summary>
 /// Alıntılanan mesajın kısa hâli. Role: visitor / assistant / operator. Mesaj sonradan silindiyse Role ve Text null'dır.
@@ -130,9 +158,14 @@ public record SendStorefrontChatMessageResponse(
 
 /// <summary>
 /// Sohbette duran son mesajlar. Panelden silinen mesaj Ids'te olmaz; widget, ekranında olup burada olmayanı kaldırır. Since:
-/// listedeki en eski mesajın tarihi; bundan öncekiler bilinmez (null: liste sohbetin tamamıdır).
+/// listedeki en eski mesajın tarihi; bundan öncekiler bilinmez (null: liste sohbetin tamamıdır). Changes: bunlardan temsilcinin
+/// düzenlediği ya da tepki verdiği mesajlar; widget ekrandaki mesajı bununla günceller (listede olmayan mesajda temsilcinin
+/// tepkisi yoktur).
 /// </summary>
-public record StorefrontRecentMessages(IReadOnlyList<Guid> Ids, DateTime? Since);
+public record StorefrontRecentMessages(IReadOnlyList<Guid> Ids, DateTime? Since, IReadOnlyList<StorefrontMessageChange>? Changes = null);
+
+/// <summary>Sohbette duran mesajın sonradan değişen yanı. Text yalnız mesaj düzenlendiyse (EditedDate dolu) gelir.</summary>
+public record StorefrontMessageChange(Guid Id, string? Text, DateTime? EditedDate, string? OperatorReaction);
 
 /// <summary>
 /// Kart düğmesinin işlemi. Fiyat istekte gelmez; dış sistemden canlı okunur.

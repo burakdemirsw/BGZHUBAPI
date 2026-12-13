@@ -19,6 +19,7 @@ using Ai.Persistance;
 using Extension.Persistance;
 using Wms.Persistance;
 using Storefront.Persistance;
+using Inbox.Persistance;
 using OrderSms.Persistance;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
@@ -129,6 +130,9 @@ builder.Services.AddStorefrontServices(connectionString, builder.Configuration);
 // E-Ticaret SMS: e-ticaret sitesinden sipariş durumu okur, SMS terminaliyle bildirir; ayrı DbContext ve kayıt merkezi.
 builder.Services.AddOrderSmsServices(connectionString, builder.Configuration);
 
+// Mesaj Merkezi (Inbox): bütün kanalların ortak gelen kutusu; pazaryeri soruları ve site sohbetini adaptörlerle okur.
+builder.Services.AddInboxServices(connectionString, builder.Configuration);
+
 
 
 // Client app settings (frontend URL resolution)
@@ -148,6 +152,8 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IChatNotificationService, ChatNotificationService>();
 // E-Ticaret AI Asistanı Sohbetler ekranının canlı bildirimi (StorefrontChatHub)
 builder.Services.AddScoped<Storefront.Application.Services.IStorefrontChatNotifier, StorefrontChatNotifier>();
+// Mesaj Merkezi ekranının canlı bildirimi (InboxHub)
+builder.Services.AddScoped<Inbox.Application.Services.IInboxNotifier, InboxNotifier>();
 
 // JWT Authentication
 builder.Services
@@ -310,6 +316,7 @@ app.MapControllers();
 // SignalR Hub endpoints
 app.MapHub<PresenceHub>("/hubs/presence");
 app.MapHub<StorefrontChatHub>("/hubs/storefront-chat");
+app.MapHub<InboxHub>("/hubs/inbox");
 
 // Root (/) yönlendirmesi -> Scalar UI
 app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();

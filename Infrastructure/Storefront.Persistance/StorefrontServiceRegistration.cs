@@ -12,6 +12,7 @@ using Storefront.Persistance.Concretes.Services;
 using Storefront.Persistance.Concretes.Services.Catalog;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
+using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.Conversation;
 using Storefront.Persistance.Concretes.Services.Customer;
 using Storefront.Persistance.Concretes.Services.ImageSearch;
@@ -57,6 +58,18 @@ public static class StorefrontServiceRegistration
         // Panel: sohbetleri listeleme / cevaplama. Canlı bildirim (IStorefrontChatNotifier) SignalR'a bağlı olduğu için
         // Api katmanında (Program.cs) kaydedilir.
         services.AddScoped<IStorefrontConversationService, StorefrontConversationService>();
+        services.AddScoped<IStorefrontConversationBulkService, StorefrontConversationBulkService>();
+        services.AddScoped<IStorefrontMessageService, StorefrontMessageService>();
+        // Sesli mesaj: saklanır ve yazıya dökülür (ISpeechToTextService, AI katmanı).
+        services.AddScoped<IStorefrontVoiceService, StorefrontVoiceService>();
+        // Bağlantı önizleme: adres mesajdan geldiği için yalnız internetteki adreslere bağlanan istemci kullanılır.
+        services.AddScoped<IStorefrontLinkPreviewService, StorefrontLinkPreviewService>();
+        services.AddHttpClient(StorefrontLinkPreviewService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; LinkPreview/1.0)");
+            client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml");
+        }).ConfigurePrimaryHttpMessageHandler(StorefrontPublicHttpHandler.Create);
         services.AddScoped<IStorefrontChatAttachmentService, StorefrontChatAttachmentService>();
         services.AddScoped<IStorefrontChatLabelService, StorefrontChatLabelService>();
         services.AddScoped<IStorefrontQuickReplyService, StorefrontQuickReplyService>();
@@ -73,12 +86,14 @@ public static class StorefrontServiceRegistration
 
         // Ürün okuma: platform başına bir uyarlayıcı; eklentinin koduyla seçilir.
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();
+        services.AddScoped<IStorefrontCatalogProvider, IkasStorefrontCatalogProvider>();
         services.AddScoped<IStorefrontCatalogService, StorefrontCatalogService>();
         services.AddScoped<IStorefrontProductService, StorefrontProductService>();
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
 
-        // Sipariş tamamlama: platform başına bir sipariş uyarlayıcısı (üye, adres, sipariş yazar).
+        // Sipariş tamamlama: platform başına bir sipariş uyarlayıcısı (üye, adres, sipariş yazar). Uyarlayıcısı olmayan
+        // platformda (ikas) asistan ürün danışmanıdır: sepet ve sipariş kapalıdır.
         services.AddScoped<IStorefrontOrderGateway, TicimaxStorefrontOrderGateway>();
         services.AddScoped<StorefrontOrderGatewayResolver>();
         services.AddScoped<IStorefrontGeographyService, StorefrontGeographyService>();

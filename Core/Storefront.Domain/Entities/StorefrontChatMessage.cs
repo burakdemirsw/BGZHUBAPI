@@ -23,5 +23,20 @@ public class StorefrontChatMessage : BaseEntity
     /// </summary>
     public Guid? ReplyToMessageId { get; set; }
 
+    /// <summary>Temsilcinin ziyaretçi mesajına bıraktığı emoji (StorefrontReactions); yoksa null.</summary>
+    public string? OperatorReaction { get; set; }
+    /// <summary>Ziyaretçinin cevaba bıraktığı emoji (StorefrontReactions); yoksa null.</summary>
+    public string? VisitorReaction { get; set; }
+    /// <summary>Temsilcinin mesajı son düzenlediği an; düzenlenmediyse null.</summary>
+    public DateTime? EditedDate { get; set; }
+    /// <summary>Panelde yıldızlandı (şirketteki herkes görür; ziyaretçi görmez).</summary>
+    public bool IsStarred { get; set; }
+    /// <summary>Başka bir sohbetten iletildi.</summary>
+    public bool IsForwarded { get; set; }
+    /// <summary>Cevabın ziyaretçinin tarayıcısına ulaştığı an. Bu bilgi tutulmadan önce yazılan mesajda null'dır.</summary>
+    public DateTime? DeliveredDate { get; set; }
+    /// <summary>Ziyaretçinin cevabı gördüğü an. Bu bilgi tutulmadan önce görülen mesajda null'dır.</summary>
+    public DateTime? ReadDate { get; set; }
+
     public virtual StorefrontChatSession? Session { get; set; }
 }

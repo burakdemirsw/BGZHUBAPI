@@ -29,7 +29,10 @@ public class StorefrontMemberService(
 
         try
         {
-            var gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, cancellationToken);
+            // Üye yalnız sipariş için aranır; sipariş alınamayan platformda sohbet üyesiz sürer.
+            if (await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not { } gateway)
+                return false;
+
             var member = await gateway.FindMemberByPhoneAsync(widget.CompanyId, session.VisitorPhone, cancellationToken);
             if (member is null)
                 return false;

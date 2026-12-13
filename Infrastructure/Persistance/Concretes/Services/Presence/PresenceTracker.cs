@@ -27,16 +27,25 @@ public class PresenceTracker : IPresenceTracker
     // Ayrılan kullanıcının kaydı bağlantısız kalır (ReconnectGrace için); kullanıcı başına tek kayıttır
     private readonly Dictionary<Guid, UserPresence> _users = [];
 
+    private sealed class ConnectionState
+    {
+        public string? Page { get; set; }
+        public DateTime LastUsedAt { get; set; }
+    }
+
     private sealed class UserPresence
     {
-        public HashSet<string> ConnectionIds { get; } = [];
+        public Dictionary<string, ConnectionState> Connections { get; } = [];
         public Guid? CompanyId { get; set; }
         public required OnlineUserDto UserInfo { get; set; }
         public DateTime ConnectedAt { get; set; }
         public DateTime LastActivityAt { get; set; }
         public DateTime DisconnectedAt { get; set; }
 
-        public bool IsOnline => ConnectionIds.Count > 0;
+        public bool IsOnline => Connections.Count > 0;
+
+        /// <summary>En son kullanılan sekmenin ekranı</summary>
+        public string? CurrentPage => Connections.Values.MaxBy(c => c.LastUsedAt)?.Page;
     }
 
     public Task<bool> UserConnectedAsync(Guid userId, Guid? companyId, string connectionId, OnlineUserDto userInfo)
@@ -59,7 +68,7 @@ public class PresenceTracker : IPresenceTracker
 
             presence.CompanyId = companyId;
             presence.UserInfo = userInfo;
-            presence.ConnectionIds.Add(connectionId);
+            presence.Connections[connectionId] = new ConnectionState { LastUsedAt = now };
             return Task.FromResult(isFirstConnection);
         }
     }
@@ -68,7 +77,7 @@ public class PresenceTracker : IPresenceTracker
     {
         lock (_lock)
         {
-            if (!_users.TryGetValue(userId, out var presence) || !presence.ConnectionIds.Remove(connectionId))
+            if (!_users.TryGetValue(userId, out var presence) || !presence.Connections.Remove(connectionId))
                 return Task.FromResult(false);
 
             if (presence.IsOnline)
@@ -79,12 +88,25 @@ public class PresenceTracker : IPresenceTracker
         }
     }
 
-    public Task RecordActivityAsync(Guid userId)
+    public Task RecordActivityAsync(Guid userId, string connectionId)
     {
         lock (_lock)
         {
-            if (_users.TryGetValue(userId, out var presence))
-                presence.LastActivityAt = DateTime.UtcNow;
+            if (_users.TryGetValue(userId, out var presence) && presence.Connections.TryGetValue(connectionId, out var connection))
+                presence.LastActivityAt = connection.LastUsedAt = DateTime.UtcNow;
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task SetCurrentPageAsync(Guid userId, string connectionId, string? page)
+    {
+        lock (_lock)
+        {
+            if (_users.TryGetValue(userId, out var presence) && presence.Connections.TryGetValue(connectionId, out var connection))
+            {
+                connection.Page = page;
+                connection.LastUsedAt = DateTime.UtcNow;
+            }
         }
         return Task.CompletedTask;
     }
@@ -96,7 +118,7 @@ public class PresenceTracker : IPresenceTracker
             return Task.FromResult(_users
                 .Where(u => u.Value.IsOnline)
                 .Select(u => new UserPresenceInfo(
-                    u.Key, u.Value.ConnectedAt, u.Value.LastActivityAt, u.Value.ConnectionIds.Count))
+                    u.Key, u.Value.ConnectedAt, u.Value.LastActivityAt, u.Value.Connections.Count, u.Value.CurrentPage))
                 .ToList());
         }
     }
@@ -127,6 +149,6 @@ public class PresenceTracker : IPresenceTracker
     public Task<List<string>> GetConnectionsForUserAsync(Guid userId)
     {
         lock (_lock)
-            return Task.FromResult(_users.TryGetValue(userId, out var presence) ? presence.ConnectionIds.ToList() : []);
+            return Task.FromResult(_users.TryGetValue(userId, out var presence) ? presence.Connections.Keys.ToList() : []);
     }
 }

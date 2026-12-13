@@ -617,7 +617,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
 |------------|---------|-----------|--------|
 | `AuthController` | `AuthService` | User, Token | Public (no auth), register sonrası mail |
 | `UsersController` | `UserService` | User | |
-| `ActiveUsersController` (`api/ActiveUsers`) | `ActiveUserService`, `PresenceTracker` | User | Aktif Kullanıcılar: paneli şu anda açık olan kullanıcılar (bütün şirketler), `[SystemAdminRequired]` `POST list`. Veri tabloda değil bellektedir: oturumu açık her panel sekmesi `/hubs/presence`'a bağlanır, `ReportActivity` ile son hareketi (en çok dakikada bir) bildirir; API yeniden başlayınca liste boşalır, istemciler kendiliğinden yeniden bağlanır. 5 dk hareketsiz kullanıcı `IsIdle`; 1 dk içinde geri dönen (sayfa yenileme) aynı oturum sayılır. Bellek tek sunucu içindir. Menü: `Migrations/2026-12-13/AddActiveUsersMenu.sql`. Client: `/system/active-users`, bağlantı `PresenceService` (`app.ts`). |
+| `ActiveUsersController` (`api/ActiveUsers`) | `ActiveUserService`, `PresenceTracker` | User | Aktif Kullanıcılar: paneli şu anda açık olan kullanıcılar (bütün şirketler), `[SystemAdminRequired]` `POST list`. Veri tabloda değil bellektedir: oturumu açık her panel sekmesi `/hubs/presence`'a bağlanır, `ReportActivity` ile son hareketi (en çok dakikada bir), `ReportPage` ile açık ekranın adını (route `data.title`; adres ya da kayıt bilgisi gönderilmez) bildirir, birden çok sekmede en son kullanılanın ekranı görünür; API yeniden başlayınca liste boşalır, istemciler kendiliğinden yeniden bağlanır. 5 dk hareketsiz kullanıcı `IsIdle`; 1 dk içinde geri dönen (sayfa yenileme) aynı oturum sayılır. Bellek tek sunucu içindir. Menü: `Migrations/2026-12-13/AddActiveUsersMenu.sql`. Client: `/system/active-users`, bağlantı `PresenceService` (`app.ts`). |
 | `RolesController` | `RoleService` | Role | |
 | `MenusController` | `MenuService` | Menu | |
 | `RoleMenusController` | `RoleMenuService` | RoleMenu | Rol-Menü ilişkisi |
@@ -991,7 +991,7 @@ sitesine gizli gömerse site trafiği açılış sayılmasın.
 - **DB**: `AddDbContextPool` kullanılır. Yük testinde `ConnectionStrings:DefaultConnection` içine `Max Pool Size` (örn. 300) eklenmesi ve `MaxConcurrentChats` ile uyumlu tutulması gerekir.
 
 ### Site Chatbotu — Storefront uygulaması (2026-12-12)
-E-ticaret sitesine (ilk platform yalnız Ticimax) script ile gömülen müşteri sohbeti: ürün bilgisi, firmanın ön bilgileriyle
+E-ticaret sitesine (Ticimax; ikas yalnız ürün danışmanı, bkz. "ikas ve ürün danışmanı") script ile gömülen müşteri sohbeti: ürün bilgisi, firmanın ön bilgileriyle
 cevap, sohbet içinde butonlu kartlarla sepet / müşteri / adres onayı ve sipariş. **Ayrı uygulamadır**: WMS gibi kendi üç projesi
 (`Core/Storefront.Domain`, `Core/Storefront.Application`, `Infrastructure/Storefront.Persistance`) ve kendi bağlamı
 (`StorefrontDbContext`, aynı veritabanı) vardır; AI sohbet (`Conversations` / `Messages`) ve WMS tablolarını kullanmaz
@@ -1055,6 +1055,10 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   sohbet açılır. × ya da sohbetin açılması `sessionStorage` `teaser = off` yazar: o sekmede bir daha çıkmaz.
   `IsLauncherTextEnabled` (`Migrations/Storefront/2026-12-13/AddStorefrontLauncherTextEnabled.sql`, API'den önce
   çalıştırılır; varsayılan 1) kapalıysa `config` yazıyı `null` döner, balon çıkmaz; yazı kayıtlı kalır, düğme hareketi sürer.
+- **Sohbet düğmesinin biçimi** (`Migrations/Storefront/2026-12-13/AddStorefrontLauncherStyle.sql`, API'den önce çalıştırılır):
+  `StorefrontWidgets.LauncherStyle` `round` (yuvarlak simge, varsayılan) / `bar` (sohbet başlığı + simge olan çubuk; widget'ta
+  `sf-bar`). `save` isteğinde verilmezse kayıtlı değer korunur, bilinmeyen değer `STOREFRONT_068`. Çubukta balon ve
+  yönlendirmeler düğmenin yanında değil üstünde açılır; düğmeye / balona yeni öğe eklenince iki biçimde de bakılır.
 - **Temalar** (`Migrations/Storefront/2026-12-13/AddStorefrontTheme.sql`, API'den önce çalıştırılır): `StorefrontWidgets.ThemeCode`
   `classic` (Klasik, varsayılan) / `boutique` (Butik: düz başlık, keskin köşe, ince yazı, simgesiz) / `soft` (Yumuşak) / `dark`
   (Koyu). `save` isteğinde verilmezse kayıtlı değer korunur, bilinmeyen değer `STOREFRONT_040`. Renk `AccentColor`'dan gelir; koyu
@@ -1123,6 +1127,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   durum `StorefrontCatalogSyncStates` (`LastRunDate` boş = sırada). Tarama sona ulaşırsa görülmeyen ürünler pasife alınır,
   hata olursa alınmaz (Ticimax hatası `AppException` fırlatır, boş liste dönmez). Platform uyarlayıcısı
   `IStorefrontCatalogProvider` (`TicimaxStorefrontCatalogProvider`; fiyat = indirimli varsa o, KDV hariçse KDV eklenir).
+  Taramanın bittiğini uyarlayıcı söyler (`StorefrontCatalogPage.HasNext`); "sayfada az ürün var, son sayfadır" denmez:
+  ikas silinmiş ürünleri ayıkladığı için ara sayfa da eksik olabilir, erken biten tarama kalan ürünleri pasife alır.
   Arama metnindeki ürün linki ya da ürün numarası (`#17719 var mı`, "ürün no 17719") ürünü doğrudan bulur
   (`StorefrontProductReference`); "sipariş no …" ve tek başına kısa sayı (beden) ürün numarası sayılmaz.
 - **Resimle arama** (`Migrations/Storefront/2026-12-12/AddStorefrontCatalogImages.sql`): ziyaretçi sohbete fotoğraf gönderir,
@@ -1294,6 +1300,34 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `AssignedDate`, `IsArchived` / `ArchivedByUserId` / `ArchivedDate`; ikisi de `state` olayı gönderir. Atama yalnız bilgidir
   (AI'yı durdurmaz, cevap yazmayı kısıtlamaz); `mine` sekmesi oturumdaki kullanıcıya atananlardır. Arşivdeki sohbet yalnız
   `archived` sekmesinde listelenir ve sayılır (puan ortalaması dahil); `ApplyMessage` temsilci dışındaki mesajda arşivden çıkarır.
+  **Temsilci araçları** (`Migrations/Storefront/2026-12-13/AddStorefrontConversationTools.sql`, API'den önce çalıştırılır):
+  `send` `replyToMessageId` (alıntı; yalnız aynı sohbetin mesajı, `StorefrontMessageQuotes`) ve `clientMessageId` alır
+  (mesajın kimliği olur; aynı değerle yeniden gönderilen ikinci kez yazılmaz). `send-file` (multipart) dosya gönderir:
+  `IStorefrontChatAttachmentService` uzantıya ve dosyanın başındaki baytlara bakar, en fazla 25 MB
+  (`StorefrontChatOptions.MaxAttachmentBytes`); kart `attachment`. Yeni tür hem `AllowedTypes`'a hem client'taki
+  `STOREFRONT_ATTACHMENT_EXTENSIONS`'a eklenir. `typing` iki yönlüdür ve kaydedilmez: ziyaretçininki panele `typing` olayı
+  olarak gider, temsilcininki bellekte (`IStorefrontTypingTracker`, 8 sn) durur ve `history` cevabında döner. `pin` / `mute`
+  / `unread` / `block` / `set-labels` şirkette ortaktır, kişiye özel değildir (`StorefrontConversationService.Flags.cs`).
+  Sessizde yeni mesaj bildirimi gitmez, sipariş bildirimi gider. Engel aynı telefonla açılan bütün sohbetlere uygulanır;
+  telefonunu vermeyen kişi yeni sohbet açarak aşabilir; engelliye temsilci de yazamaz (`STOREFRONT_047`). Etiketler
+  `labels` (`save` / `delete`), `IsList` olan panelde solda listedir; hızlı yanıtlar `quick-replies` (`save` / `delete`).
+  **Mesaj işlemleri** (`Migrations/Storefront/2026-12-13/AddStorefrontMessageFeatures.sql`, AddStorefrontConversationTools'tan
+  sonra, API'den önce çalıştırılır): `StorefrontMessagesController` (`api/StorefrontMessages`, yetki ister) →
+  `IStorefrontMessageService`: `reaction` (temsilci yalnız ziyaretçinin, ziyaretçi `storefront-chat/reaction` ile yalnız cevabın
+  mesajına; emojiler `StorefrontReactions`, aynısı client'ta `STOREFRONT_REACTIONS` ve widget'ta), `edit` (yalnız yazan kişi;
+  sesli mesajın metni düzenlenmez), `star`, `forward` (en fazla 5 sohbet; sepet / form gibi kartlar gitmez, hedefte AI durur),
+  `product` (temsilcinin ürün kartı; fiyat ve stok siteden canlı), `voice`, `link-preview`. Mesajı değiştiren uç panele
+  `message_changed` olayı gönderir; widget değişikliği yoklarken son mesajlardan öğrenir. `DeliveredDate` / `ReadDate` mesaj
+  başınadır (`delivered` / `seen` olayı), eski mesajda null = saati bilinmiyor.
+  **Toplu işlem**: `bulk` ve `export` (1-100 sohbet, `IStorefrontConversationBulkService`); yeni işlem `Actions` sözlüğüne eklenir,
+  uygulanamayan sohbet diğerlerini durdurmaz. Excel / metin dosyasını client üretir.
+  **Sesli mesaj**: ziyaretçi ve temsilci en fazla 120 sn (`StorefrontChatOptions.MaxVoiceSeconds`); tür ilk baytlardan anlaşılır
+  (WebM / MP4 / OGG). Kayıt saklanır (`voice` kartı), yazıya dökülmüş hâli mesajın metnidir, AI onu okur. Yazıya dökme
+  `ISpeechToTextService` (OpenAI anahtarı ister); anahtar yoksa temsilcininki yazısız gider. İstek kaynağı `storefront-voice`,
+  maliyeti sohbetin harcamasına yazılır.
+  **Bağlantı önizlemesi**: `IStorefrontLinkPreviewService` yalnız mesajdaki ilk http(s) adresini okur; `StorefrontPublicHttpHandler`
+  iç ağ adreslerine (yönlendirmeyle gelinen dahil) bağlanmaz, bu istemci dışında dış adres açılmaz. Panel ziyaretçinin
+  bağlantısını ancak temsilci isteyince önizler. Konum, kişi kartı ve çıkartma kartları yalnız gösterilir; gönderen kanal henüz yoktur.
   **Bilgi Bankası önerisi**: `suggest-knowledge` `{ids}` (1-20 sohbet, `STOREFRONT_042`) seçilen sohbetleri mevcut bilgi
   kayıtlarıyla AI'a inceletir (`IStorefrontKnowledgeSuggestionService`, talimat ve çıktı çözümü `StorefrontKnowledgePromptBuilder`;
   model uygulamanın AI Ayarları'ndan). Hiçbir şey kaydetmez: panel onaylanan öneriyi `KnowledgeBase/create` ile ekler. Öneri
@@ -1321,6 +1355,21 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   kararı). API Nebim'e sipariş yazmaz: sipariş Nebim'e Ticimax üzerinden gider. 2026-12-13'ten önceki siparişler "Web"dir.
   E-Ticaret SMS tanımadığı kaynağa SMS göndermediği için kaynak değişirse `OrderSmsProviderChannels`'a da eklenir
   (`Migrations/OrderSms/2026-12-13/AddBgzhubOrderSmsChannel.sql`; API yayınından önce çalıştırılır).
+- **ikas ve ürün danışmanı** (2026-12-13, kullanıcı 1. aşamayı onayladı): ikas sitesinde asistan ürünü bulur, anlatır ve
+  sitedeki sayfasını açar; sepet ve sipariş yoktur, ikas'a hiçbir şey yazılmaz.
+  - "Sipariş alınabiliyor mu" ayrı bir ayar değildir: platformun `IStorefrontOrderGateway`'i kayıtlı mı diye bakılır
+    (`StorefrontOrderGatewayResolver.FindAsync` / `CanOrder`). Kayıtlı değilse widget ayarında `CanOrder = false` döner
+    ("Sepete ekle" yerine "Sitede aç"), asistan `AppendAdvisorRules` ile çalışır ve `view_cart` aracını almaz, sohbet işlemleri
+    `STOREFRONT_144`, ödeme yöntemleri ekranı `STOREFRONT_128` verir, sitedeki üye aranmaz. ikas gateway'i yazılınca hepsi açılır.
+  - Ürün okuma: `IkasStorefrontCatalogProvider` → `IIkasService.GetSiteProductsAsync` / `GetSiteProductAsync`
+    (`IkasService.Site.cs`). Görünürlük, fiyat listesi ve depolar ikas'ın STOREFRONT satış kanalından gelir (birden çoksa ilki;
+    kanalda depo yoksa bütün depolar). Ürün adresi `/{slug}`, görsel `cdn.myikas.com/images/{merchantId}/{imageId}/image_1080.jpeg`
+    (küçüğü `image_360`). Okunamayan cevap boş liste değil hatadır.
+  - `ExtensionDefinitions.Code` `İkas` yazılı olabilir; `StorefrontReferenceRepository` kodu normalize edip döner.
+  - **Canlı ikas mağazasında henüz denenmedi**: görsel adresindeki `merchantId`'nin `getMerchant.id` olduğu ve mağaza / satış
+    kanalı okuma izni ilk taramada kontrol edilir.
+  - 2. aşama (sipariş; ayrıca onay ister) için: stoksuz satılan varyantta (`SellsWithoutStock`) sepet sınırı hâlâ
+    `StockQuantity`'dir, KDV oranı 0 döner (ürün listesinde yok), paket (BUNDLE) ürünün stoğu ayrıca ele alınmalıdır.
 - **Durum**: Faz 1 (tablolar + uçlar), Faz 2 (AI cevabı, ürün dizini, ürün / sepet kartları, mağaza bilgileri), Faz 3
   (sohbette sipariş tamamlama, Ticimax üye / adres / sipariş yazma), Faz 4 (widget script'i) ve Faz 5 (panel ekranları,
   ödeme eşlemesi uçları, menü) tamam. Sonraki faz: Raf Takip'te uçtan uca test. Kural: fiyat ve stok her zaman Ticimax'ten okunur, modelden alınmaz;

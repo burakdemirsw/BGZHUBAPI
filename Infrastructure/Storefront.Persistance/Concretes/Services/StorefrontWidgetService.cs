@@ -11,6 +11,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services;
@@ -20,7 +21,8 @@ public partial class StorefrontWidgetService(
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontReferenceRepository referenceRepository,
     IStorefrontCatalogService catalogService,
-    IStorefrontShortcutService shortcutService) : IStorefrontWidgetService
+    IStorefrontShortcutService shortcutService,
+    StorefrontOrderGatewayResolver gatewayResolver) : IStorefrontWidgetService
 {
     private const int MaxTitleLength = 100;
     private const int MaxWelcomeMessageLength = 500;
@@ -32,9 +34,6 @@ public partial class StorefrontWidgetService(
     private const decimal MaxAiCostLimit = 10000m;
     private const int MaxCriticalStock = 1000;
 
-    /// <summary>Widget'ın bağlanabileceği sağlayıcılar; yeni platform eklendikçe genişler.</summary>
-    private static readonly string[] SupportedProviderCodes = [StorefrontCodes.SourceProviders.Ticimax];
-
     /// <inheritdoc />
     public async Task<StorefrontWidgetPageResponse> GetAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -42,7 +41,9 @@ public partial class StorefrontWidgetService(
         var widget = await widgetRepository
             .GetWhere(w => w.CompanyId == companyId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
-        var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, SupportedProviderCodes, cancellationToken);
+        var sources = (await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
+            .Select(s => s with { CanOrder = gatewayResolver.CanOrder(s.Code) })
+            .ToList();
         var catalog = widget is null ? null : await catalogService.GetStatusAsync(userId, cancellationToken);
 
         var orderTrackingUrl = widget is null ? null : await shortcutService.GetOrderTrackingUrlAsync(widget, cancellationToken);
@@ -59,6 +60,7 @@ public partial class StorefrontWidgetService(
         var position = request.Position?.Trim().ToLowerInvariant() ?? string.Empty;
         var accentColor = string.IsNullOrWhiteSpace(request.AccentColor) ? null : request.AccentColor.Trim();
         var themeCode = string.IsNullOrWhiteSpace(request.ThemeCode) ? null : request.ThemeCode.Trim().ToLowerInvariant();
+        var launcherStyle = string.IsNullOrWhiteSpace(request.LauncherStyle) ? null : request.LauncherStyle.Trim().ToLowerInvariant();
 
         if (title.Length == 0)
             throw StorefrontErrors.WidgetTitleRequired;
@@ -68,6 +70,8 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.WidgetColorInvalid;
         if (themeCode is not null && !StorefrontCodes.WidgetThemes.All.Contains(themeCode))
             throw StorefrontErrors.WidgetThemeInvalid;
+        if (launcherStyle is not null && !StorefrontCodes.LauncherStyles.All.Contains(launcherStyle))
+            throw StorefrontErrors.LauncherStyleInvalid;
         if (request.MaxAiCostPerChat is < MinAiCostLimit or > MaxAiCostLimit)
             throw StorefrontErrors.MaxAiCostPerChatInvalid(MaxAiCostLimit);
         if (request.CriticalStock is < 0 or > MaxCriticalStock)
@@ -75,7 +79,7 @@ public partial class StorefrontWidgetService(
 
         var privacyNoticeUrl = NormalizePrivacyNoticeUrl(request.PrivacyNoticeUrl);
 
-        var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, SupportedProviderCodes, cancellationToken);
+        var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken);
         if (!sources.Any(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled))
             throw StorefrontErrors.SourceExtensionInvalid;
 
@@ -106,6 +110,7 @@ public partial class StorefrontWidgetService(
         widget.IsLauncherTextEnabled = request.IsLauncherTextEnabled ?? widget.IsLauncherTextEnabled;
         widget.AccentColor = accentColor;
         widget.ThemeCode = themeCode ?? widget.ThemeCode;
+        widget.LauncherStyle = launcherStyle ?? widget.LauncherStyle;
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
         widget.IsPhoneRequiredBeforeChat = request.IsPhoneRequiredBeforeChat ?? widget.IsPhoneRequiredBeforeChat;
         if (request.PrivacyNoticeUrl is not null)
@@ -210,7 +215,8 @@ public partial class StorefrontWidgetService(
         w.CriticalStock,
         w.IsLauncherTextEnabled,
         w.ThemeCode,
-        w.PrivacyNoticeUrl);
+        w.PrivacyNoticeUrl,
+        w.LauncherStyle);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

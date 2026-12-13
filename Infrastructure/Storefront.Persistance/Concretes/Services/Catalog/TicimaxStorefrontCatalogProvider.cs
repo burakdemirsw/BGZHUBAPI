@@ -27,11 +27,12 @@ public class TicimaxStorefrontCatalogProvider(ITicimaxService ticimaxService) : 
     public string ProviderCode => StorefrontCodes.SourceProviders.Ticimax;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StorefrontCatalogProductModel>> GetPageAsync(Guid companyId, int page, int pageSize, CancellationToken cancellationToken = default)
+    public async Task<StorefrontCatalogPage> GetPageAsync(Guid companyId, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         var products = await ticimaxService.GetProductsAsync(
             companyId, new TicimaxProductQuery(IsActive: null, Page: page, PageSize: pageSize), cancellationToken);
-        return products.Select(Map).ToList();
+        // Ticimax sonraki sayfa bilgisini vermez: eksik gelen sayfa son sayfadır.
+        return new StorefrontCatalogPage(products.Select(Map).ToList(), products.Count >= pageSize);
     }
 
     /// <inheritdoc />

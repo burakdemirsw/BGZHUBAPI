@@ -52,6 +52,10 @@ public static class StorefrontCodes
         public const string Seen = "seen";
         /// <summary>Ziyaretçi şu an yazıyor (kaydedilmez; ekranda birkaç saniye gösterilir).</summary>
         public const string Typing = "typing";
+        /// <summary>Sohbetteki bir mesaj değişti: tepki, düzenleme, yıldız (mesajın son hâli gelir).</summary>
+        public const string MessageChanged = "message_changed";
+        /// <summary>Temsilcinin mesajları ziyaretçinin tarayıcısına ulaştı.</summary>
+        public const string Delivered = "delivered";
     }
 
     /// <summary>dbo.StorefrontCarts.StatusCode</summary>
@@ -83,6 +87,17 @@ public static class StorefrontCodes
     {
         public const string Right = "right";
         public const string Left = "left";
+    }
+
+    /// <summary>dbo.StorefrontWidgets.LauncherStyle: sitedeki sohbet düğmesinin biçimi (widget.js çizer).</summary>
+    public static class LauncherStyles
+    {
+        /// <summary>Yalnız simge olan yuvarlak düğme.</summary>
+        public const string Round = "round";
+        /// <summary>Sohbetin başlığı ve simge olan dikdörtgen çubuk.</summary>
+        public const string Bar = "bar";
+
+        public static readonly string[] All = [Round, Bar];
     }
 
     /// <summary>
@@ -157,6 +172,10 @@ public static class StorefrontCodes
     public static class SourceProviders
     {
         public const string Ticimax = "ticimax";
+        public const string Ikas = "ikas";
+
+        /// <summary>Sohbetin bağlanabileceği siteler (ürün okunur). Sipariş alınıp alınmadığı ayrıdır: sipariş uyarlayıcısı olan platformda alınır.</summary>
+        public static readonly string[] Supported = [Ticimax, Ikas];
     }
 
     /// <summary>dbo.StorefrontCatalogSyncStates.LastRunStatus</summary>
@@ -188,6 +207,14 @@ public static class StorefrontCodes
         public const string Photo = "photo";
         /// <summary>Temsilci mesajında: gönderdiği fotoğraf, video ya da belge.</summary>
         public const string Attachment = "attachment";
+        /// <summary>Sesli mesaj (ziyaretçi ya da temsilci); yazıya dökülmüş hâli mesajın metnindedir.</summary>
+        public const string Voice = "voice";
+        /// <summary>Konum (site sohbetinden gönderilmez; WhatsApp gibi kanallardan gelen mesaj için).</summary>
+        public const string Location = "location";
+        /// <summary>Kişi kartı (site sohbetinden gönderilmez; WhatsApp gibi kanallardan gelen mesaj için).</summary>
+        public const string Contact = "contact";
+        /// <summary>Çıkartma (site sohbetinden gönderilmez; WhatsApp gibi kanallardan gelen mesaj için).</summary>
+        public const string Sticker = "sticker";
     }
 
     /// <summary>Temsilcinin gönderdiği dosyanın türü (attachment kartının kind alanı).</summary>

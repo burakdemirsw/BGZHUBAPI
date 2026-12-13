@@ -36,6 +36,8 @@ internal sealed class StorefrontChatMessageConfiguration : IEntityTypeConfigurat
         entity.ToTable("StorefrontChatMessages", "dbo");
         entity.HasKey(e => e.Id);
         entity.Property(e => e.Content).HasMaxLength(4000).IsRequired();
+        entity.Property(e => e.OperatorReaction).HasMaxLength(16);
+        entity.Property(e => e.VisitorReaction).HasMaxLength(16);
     }
 }
 

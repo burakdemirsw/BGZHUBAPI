@@ -26,6 +26,12 @@ public class StorefrontChatOptions
     public int MaxAttachmentBytes { get; set; } = 25 * 1024 * 1024;
     /// <summary>Temsilcinin gönderdiği fotoğrafın saklanan kopyasının uzun kenarı (piksel).</summary>
     public int AttachmentImageMaxDimension { get; set; } = 2048;
+    /// <summary>Sesli mesajın en uzun süresi (saniye); widget ve panel bu süre dolunca kaydı durdurur.</summary>
+    public int MaxVoiceSeconds { get; set; } = 120;
+    /// <summary>Sesli mesajın en büyük boyutu (bayt).</summary>
+    public int MaxVoiceBytes { get; set; } = 6 * 1024 * 1024;
+    /// <summary>Bir oturumda ziyaretçinin gönderebileceği sesli mesaj sayısı.</summary>
+    public int MaxVoicesPerSession { get; set; } = 30;
     public string[] PanelOrigins { get; set; } = [];
     /// <summary>
     /// Müşteriye açık sayfaların (sipariş takip) adresi. İstek mağazanın sitesinden geldiği için adres isteğin kaynağından

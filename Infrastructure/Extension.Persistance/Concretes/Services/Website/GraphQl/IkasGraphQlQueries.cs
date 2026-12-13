@@ -94,6 +94,46 @@ internal static class IkasGraphQlQueries
         }
         """;
 
+    // Sitenin satış kanalı (fiyat listesi, depolar) ve görsel adreslerinde geçen mağaza kimliği.
+    public const string SiteInfoQuery = """
+        query {
+          getMerchant { id }
+          listSalesChannel { id type deleted priceListId stockLocations { id } }
+        }
+        """;
+
+    // Sıra eklenme tarihidir: "-updatedAt" ile taranırken güncellenen ürün okunmuş bir sayfaya geçer ve atlanırdı.
+    public const string ListSiteProductsQuery = """
+        query ($id: StringFilterInput, $pagination: PaginationInput, $withDescription: Boolean!) {
+          listProduct(id: $id, pagination: $pagination, sort: "createdAt") {
+            hasNext
+            data {
+              id
+              name
+              deleted
+              description @include(if: $withDescription)
+              brand { name }
+              categories { id name parentId }
+              metaData { slug }
+              salesChannels { id status }
+              productVariantTypes { variantTypeId }
+              variants {
+                id
+                sku
+                barcodeList
+                isActive
+                sellIfOutOfStock
+                deleted
+                prices { sellPrice discountPrice currency currencyCode priceListId }
+                stocks { stockLocationId stockCount }
+                images { imageId isMain isVideo order }
+                variantValueIds { variantTypeId variantValueId }
+              }
+            }
+          }
+        }
+        """;
+
     // listProduct varyant tip/değer adlarını taşımadığı için adlar ayrıca çözülür.
     public const string ListVariantTypesQuery = """
         query ($id: StringFilterInput) {

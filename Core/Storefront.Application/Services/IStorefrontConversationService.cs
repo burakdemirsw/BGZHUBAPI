@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Conversation;
 
 namespace Storefront.Application.Services;
@@ -29,6 +30,13 @@ public interface IStorefrontConversationService
 
     /// <summary>Temsilcinin gönderdiği fotoğraf, video ya da belge; istekteki metin dosyanın açıklamasıdır (boş olabilir).</summary>
     Task<SendStorefrontConversationMessageResponse> SendFileAsync(Guid userId, SendStorefrontConversationMessageRequest request, StorefrontAttachmentFile file, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Hazır kartları (ürün, sesli mesaj, iletilen mesajın kartları) temsilci mesajı olarak gönderir. Kartları sunucu üretir;
+    /// istekten kart alınmaz.
+    /// </summary>
+    Task<SendStorefrontConversationMessageResponse> SendCardsAsync(
+        Guid userId, SendStorefrontConversationMessageRequest request, IReadOnlyList<StorefrontChatCard> cards, bool isForwarded, CancellationToken cancellationToken = default);
 
     /// <summary>Temsilci yazıyor: ziyaretçinin sohbet penceresinde birkaç saniye görünür. Kaydedilmez.</summary>
     Task NotifyTypingAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default);

@@ -36,7 +36,6 @@ public partial class StorefrontConversationService(
     private const int MaxSearchLength = 100;
     /// <summary>Telefonla aramada en az bu kadar rakam girilmişse rakamlar ayrıca aranır.</summary>
     private const int MinPhoneSearchDigits = 4;
-    private const int MaxOperatorMessageLength = 2000;
     /// <summary>Detayda gösterilen son mesaj sayısı.</summary>
     private const int DetailMessageLimit = 500;
     /// <summary>Tarih süzgeci Türkiye günüdür; kayıtlar UTC tutulur.</summary>
@@ -70,7 +69,8 @@ public partial class StorefrontConversationService(
             await ApplyTab(companySessions, StorefrontConversationTabs.Rated, onlineSince, userId).CountAsync(cancellationToken),
             await ApplyTab(companySessions, StorefrontConversationTabs.Disliked, onlineSince, userId).CountAsync(cancellationToken),
             await ApplyTab(companySessions, StorefrontConversationTabs.Mine, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Archived, onlineSince, userId).CountAsync(cancellationToken));
+            await ApplyTab(companySessions, StorefrontConversationTabs.Archived, onlineSince, userId).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Starred, onlineSince, userId).CountAsync(cancellationToken));
 
         var labelCounts = await GetLabelCountsAsync(companySessions, cancellationToken);
 
@@ -211,6 +211,7 @@ public partial class StorefrontConversationService(
             StorefrontConversationTabs.Ordered => query.Where(s => orders.Any(o => o.SessionId == s.Id && o.StatusCode == StorefrontCodes.OrderStatuses.Sent)),
             StorefrontConversationTabs.Rated => query.Where(s => s.RatingScore != null),
             StorefrontConversationTabs.Disliked => query.Where(s => messages.Any(m => m.SessionId == s.Id && m.IsLiked == false)),
+            StorefrontConversationTabs.Starred => query.Where(s => messages.Any(m => m.SessionId == s.Id && m.IsStarred)),
             StorefrontConversationTabs.Mine => query.Where(s => s.AssignedUserId == userId),
             _ => query,
         };
@@ -419,12 +420,16 @@ public partial class StorefrontConversationService(
     public Task<SendStorefrontConversationMessageResponse> SendFileAsync(Guid userId, SendStorefrontConversationMessageRequest request, StorefrontAttachmentFile file, CancellationToken cancellationToken = default)
         => AddOperatorMessageAsync(userId, request, file, cancellationToken);
 
+    /// <inheritdoc />
+    public Task<SendStorefrontConversationMessageResponse> SendCardsAsync(
+        Guid userId, SendStorefrontConversationMessageRequest request, IReadOnlyList<StorefrontChatCard> cards, bool isForwarded, CancellationToken cancellationToken = default)
+        => AddOperatorMessageAsync(userId, request, file: null, cancellationToken, cards, isForwarded);
+
     private async Task<SendStorefrontConversationMessageResponse> AddOperatorMessageAsync(
-        Guid userId, SendStorefrontConversationMessageRequest request, StorefrontAttachmentFile? file, CancellationToken cancellationToken)
+        Guid userId, SendStorefrontConversationMessageRequest request, StorefrontAttachmentFile? file, CancellationToken cancellationToken,
+        IReadOnlyList<StorefrontChatCard>? readyCards = null, bool isForwarded = false)
     {
-        var text = request.Text?.Trim() ?? string.Empty;
-        if (text.Length > MaxOperatorMessageLength)
-            throw StorefrontErrors.OperatorMessageTooLong(MaxOperatorMessageLength);
+        var text = StorefrontConversationRules.ReadOperatorText(request.Text);
 
         var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
         var session = await FindSessionAsync(companyId, request.Id, tracking: true, cancellationToken);
@@ -433,16 +438,14 @@ public partial class StorefrontConversationService(
         if (await FindSentMessageAsync(session.Id, request.ClientMessageId, cancellationToken) is { } sent)
             return await ToSendResponseAsync(session, sent, cancellationToken);
 
-        // Süresi dolan oturumun token'ı geçersizdir; ziyaretçi bu mesajı hiç göremez.
-        if (session.ExpireDate <= DateTime.UtcNow)
-            throw StorefrontErrors.ConversationExpired;
-        if (session.IsBlocked)
-            throw StorefrontErrors.VisitorBlocked;
+        StorefrontConversationRules.EnsureWritable(session);
         if (request.ReplyToMessageId is { } replyToId
             && !await messageRepository.GetWhere(m => m.Id == replyToId && m.SessionId == session.Id, tracking: false).AnyAsync(cancellationToken))
             throw StorefrontErrors.ReplyMessageNotFound;
 
-        StorefrontChatCard[] cards = file is null ? [] : [await attachmentService.StoreAsync(companyId, session.Id, file, cancellationToken)];
+        IReadOnlyList<StorefrontChatCard> cards = file is null
+            ? readyCards ?? []
+            : [await attachmentService.StoreAsync(companyId, session.Id, file, cancellationToken)];
 
         // Tarih dosya yüklendikten sonra alınır; widget yalnız son gördüğünden yeni tarihli mesajları ister.
         var now = DateTime.UtcNow;
@@ -452,9 +455,10 @@ public partial class StorefrontConversationService(
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Operator,
             Content = text,
-            CardsJson = cards.Length == 0 ? null : JsonSerializer.Serialize(cards, CardJson),
+            CardsJson = cards.Count == 0 ? null : JsonSerializer.Serialize(cards, CardJson),
             SenderUserId = userId,
             ReplyToMessageId = request.ReplyToMessageId,
+            IsForwarded = isForwarded,
             CreatedDate = now,
             UpdatedDate = now,
         };

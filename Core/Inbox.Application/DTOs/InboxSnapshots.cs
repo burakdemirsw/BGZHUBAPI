@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace Inbox.Application.DTOs;
+
+// ══════════════════════════════════════════════════════════════
+// Kanal adaptörlerinin ürettiği ortak model. Adaptör kaynağı okur, Mesaj Merkezi tablolarına yazmaz.
+// ══════════════════════════════════════════════════════════════
+
+/// <summary>Kaynakta değişen kayıt ve değişme tarihi.</summary>
+public sealed record InboxSourceChange(Guid SourceId, DateTime UpdatedDate);
+
+/// <summary>Konuşmanın geldiği hesap.</summary>
+public sealed record InboxChannelSnapshot(string ChannelCode, string ExternalAccountId, Guid? CompanyExtensionId, string DisplayName, bool IsActive);
+
+/// <summary>Kişinin kanaldaki hesabı. ExternalUserId kanal içinde tekildir.</summary>
+public sealed record InboxContactSnapshot(string ExternalUserId, bool IsVerified, Guid? StorefrontCustomerId = null);
+
+/// <summary>Kaynağın kendi tuttuğu panel durumu (site sohbeti).</summary>
+public sealed record InboxPanelState(
+    int UnreadCount,
+    bool IsMarkedUnread,
+    Guid? AssignedUserId,
+    bool IsAiPaused,
+    bool IsArchived,
+    bool IsPinned,
+    bool IsMuted,
+    bool IsBlocked);
+
+public sealed record InboxMessageSnapshot(Guid Id, byte RoleCode, string Content, DateTime SentDate)
+{
+    public Guid? SenderUserId { get; init; }
+    public string? CardsJson { get; init; }
+    /// <summary>Listede görünen kısa metin; boşsa Content'ten üretilir (yazısı olmayan kart / dosya mesajı için).</summary>
+    public string? Preview { get; init; }
+    public Guid? ReplyToMessageId { get; init; }
+    public byte? DeliveryStatus { get; init; }
+    public string? ErrorMessage { get; init; }
+    public bool? IsLiked { get; init; }
+}
+
+/// <summary>Kaynak kaydın Mesaj Merkezi'ndeki karşılığı.</summary>
+public sealed record InboxConversationSnapshot(
+    Guid Id,
+    Guid CompanyId,
+    InboxChannelSnapshot Channel,
+    byte TypeCode,
+    byte StatusCode,
+    DateTime CreatedDate,
+    IReadOnlyList<InboxMessageSnapshot> Messages)
+{
+    public string? ExternalThreadId { get; init; }
+    public DateTime? ReplyDeadline { get; init; }
+    public DateTime? UrgentDate { get; init; }
+    public InboxContactSnapshot? Contact { get; init; }
+    public string? ContactName { get; init; }
+    public string? ContactPhone { get; init; }
+    public string? SubjectTitle { get; init; }
+    public string? SubjectImageUrl { get; init; }
+    public string? SubjectUrl { get; init; }
+    public DateTime? ContactReadDate { get; init; }
+    /// <summary>Kaynak panel durumunu kendisi tutuyorsa dolu; null ise durum Mesaj Merkezi'nde tutulur.</summary>
+    public InboxPanelState? PanelState { get; init; }
+}
+
+/// <summary>Temsilcinin göndereceği dosya. Content başa sarılabilir olmalıdır.</summary>
+public sealed record InboxOutgoingFile(string FileName, long Length, Stream Content);
+
+/// <summary>
+/// Temsilcinin cevabı. ClientMessageId: ekranın ürettiği mesaj kimliği; kanal destekliyorsa aynı kimlikle yeniden gönderilen
+/// mesaj ikinci kez yazılmaz.
+/// </summary>
+public sealed record InboxOutgoingMessage(string Text, Guid? ReplyToMessageId = null, Guid? ClientMessageId = null, InboxOutgoingFile? File = null);
+
+public enum InboxStateChangeKind
+{
+    Read,
+    Unread,
+    Assign,
+    Archive,
+    Pin,
+    AiPause,
+}
+
+/// <summary>Konuşmanın panel durumundaki tek değişiklik. Value: yeni değer (arşivde / sabit / AI durduruldu); atamada AssigneeId.</summary>
+public sealed record InboxStateChange(InboxStateChangeKind Kind, bool Value = true, Guid? AssigneeId = null);

@@ -50,6 +50,10 @@ public class AiRequestLogsController : ControllerBase
     private async Task<AiReportFilterRequest> ScopeFilterAsync(AiReportFilterRequest filter, CancellationToken cancellationToken) =>
         filter with { CompanyId = await ResolveCompanyScopeAsync(filter.CompanyId, cancellationToken) };
 
+    // AI maliyeti yalnız Sistem Yöneticisi'ne döner; diğer kullanıcıların raporunda maliyet alanları boştur
+    private Task<bool> CanViewCostsAsync(CancellationToken cancellationToken) =>
+        _roleUserService.IsInRoleAsync(CurrentUserId, RoleNames.SystemAdmin, cancellationToken);
+
     /// <summary>
     /// Oturumdaki kullanıcının logları yönetip yönetemeyeceğini (bütün şirketler, silme) döner; ekran Sil düğmesini buna
     /// göre gösterir (API de bunu zorlar).
@@ -107,7 +111,7 @@ public class AiRequestLogsController : ControllerBase
     {
         var companyId = await ResolveCompanyScopeAsync(null, cancellationToken);
         var data = await _aiRequestLogService.GetByConversationIdAsync(conversationId, companyId);
-        if (!await _roleUserService.IsInRoleAsync(CurrentUserId, RoleNames.SystemAdmin, cancellationToken))
+        if (!await CanViewCostsAsync(cancellationToken))
             data = data.Select(log => log with { CostUsd = null, LocalCost = null }).ToList();
         return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
     }
@@ -139,7 +143,8 @@ public class AiRequestLogsController : ControllerBase
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// AI kullanım raporu - toplam istek, başarı oranı, token kullanımı, model bazlı ve günlük dağılım.
+    /// AI kullanım raporu - toplam istek, başarı oranı, token kullanımı, model bazlı ve günlük dağılım. Maliyet alanları
+    /// yalnız Sistem Yöneticisi'ne dolu gelir.
     /// </summary>
     /// <remarks>
     /// Filtreler:
@@ -153,6 +158,8 @@ public class AiRequestLogsController : ControllerBase
     public async Task<ActionResult<ApiResponse<AiUsageReportResponse>>> GetUsageReportAsync([FromQuery] AiReportFilterRequest filter, CancellationToken cancellationToken)
     {
         var data = await _aiRequestLogService.GetUsageReportAsync(await ScopeFilterAsync(filter, cancellationToken));
+        if (!await CanViewCostsAsync(cancellationToken))
+            data = data.WithoutCosts();
         return Ok(ApiResponse<AiUsageReportResponse>.Success(data));
     }
 
@@ -198,7 +205,8 @@ public class AiRequestLogsController : ControllerBase
     }
 
     /// <summary>
-    /// AI maliyet raporu - toplam maliyet, model bazlı ve günlük maliyet dağılımı.
+    /// AI maliyet raporu - toplam maliyet, model bazlı ve günlük maliyet dağılımı. Maliyet alanları yalnız Sistem
+    /// Yöneticisi'ne dolu gelir; diğer kullanıcılara istek ve token sayıları döner.
     /// </summary>
     /// <remarks>
     /// Filtreler:
@@ -212,6 +220,8 @@ public class AiRequestLogsController : ControllerBase
     public async Task<ActionResult<ApiResponse<AiCostReportResponse>>> GetCostReportAsync([FromQuery] AiReportFilterRequest filter, CancellationToken cancellationToken)
     {
         var data = await _aiRequestLogService.GetCostReportAsync(await ScopeFilterAsync(filter, cancellationToken));
+        if (!await CanViewCostsAsync(cancellationToken))
+            data = data.WithoutCosts();
         return Ok(ApiResponse<AiCostReportResponse>.Success(data));
     }
 }

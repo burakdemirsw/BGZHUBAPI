@@ -34,11 +34,20 @@
     <ProjectReference Include="..\..\Infrastructure\Ai.Persistance\Ai.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Storefront.Persistance\Storefront.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\OrderSms.Persistance\OrderSms.Persistance.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\Inbox.Persistance\Inbox.Persistance.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Folder Include="Controllers\Common\" />
     <Folder Include="Controllers\Webhook\DTOs\Role\" />
   </ItemGroup>
+
+  <!-- SkiaSharp'ın native hata ayıklama dosyaları (~300 MB) publish'e girmez: API çalışırken kullanılmaz, yayın paketini
+       sunucunun istek sınırının üstüne çıkarır (HTTP 413) -->
+  <Target Name="ExcludeSkiaSharpSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.pdb'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

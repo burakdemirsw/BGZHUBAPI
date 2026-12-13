@@ -50,6 +50,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
     private readonly IBackgroundJobService _backgroundJobService;
     private readonly IBackgroundJobExtensionSettingService _jobExtensionSettingService;
     private readonly IMarketplaceQuestionPushNotifier _pushNotifier;
+    private readonly IEnumerable<IMarketplaceQuestionChangeListener> _changeListeners;
     private readonly MarketplaceQuestionSyncOptions _defaultOptions;
 
     // appsettings + dbo.BackgroundJobSettings birleşimi; scope boyunca bir kez çözülür.
@@ -67,6 +68,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         IBackgroundJobService backgroundJobService,
         IBackgroundJobExtensionSettingService jobExtensionSettingService,
         IMarketplaceQuestionPushNotifier pushNotifier,
+        IEnumerable<IMarketplaceQuestionChangeListener> changeListeners,
         IOptions<MarketplaceQuestionSyncOptions> options,
         ILogger<MarketplaceQuestionSyncService> logger)
     {
@@ -80,6 +82,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         _backgroundJobService = backgroundJobService;
         _jobExtensionSettingService = jobExtensionSettingService;
         _pushNotifier = pushNotifier;
+        _changeListeners = changeListeners;
         _defaultOptions = options.Value;
         _logger = logger;
     }
@@ -458,6 +461,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
             .Include(q => q.Answers)
             .ToDictionaryAsync(q => q.ExternalQuestionId, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
+        var changedIds = new List<Guid>();
         foreach (var source in questions)
         {
             scan.ProcessedCount++;
@@ -492,6 +496,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
                     scan.CreatedCount++;
                     scan.CreatedIds.Add(question.Id);
                 }
+                changedIds.Add(question.Id);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -502,6 +507,10 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         }
 
         await _questionRepository.SaveChangesAsync();
+        if (changedIds.Count == 0)
+            return;
+        foreach (var listener in _changeListeners)
+            listener.OnQuestionsChanged(changedIds);
     }
 
     private static void Apply(MarketplaceQuestion question, MarketplaceQuestionImport source, string? statusCode, string payloadHash, DateTime now)

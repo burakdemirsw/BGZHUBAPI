@@ -45,6 +45,7 @@ public sealed class MarketplaceQuestionAnswerService(
     IEnumerable<IMarketplaceQuestionAnswerSender> answerSenders,
     IEnumerable<IMarketplaceQuestionProductContextProvider> productContextProviders,
     IMarketplaceQuestionPushNotifier pushNotifier,
+    IEnumerable<IMarketplaceQuestionChangeListener> changeListeners,
     ILogger<MarketplaceQuestionAnswerService> logger) : IMarketplaceQuestionAnswerService
 {
     // Trendyol en az 10 karakter ister; diğer sağlayıcılar için de anlamlı bir alt sınırdır.
@@ -170,6 +171,7 @@ public sealed class MarketplaceQuestionAnswerService(
             await MarkLastAttemptSentAsync(question.Id, isUnchanged, cancellationToken);
 
         await questionRepository.SaveChangesAsync();
+        NotifyChanged(question.Id);
         return await questionService.GetByIdAsync(question.Id, cancellationToken);
     }
 
@@ -403,6 +405,7 @@ public sealed class MarketplaceQuestionAnswerService(
                 await aiDraftRepository.AddAsync(entity);
                 await aiAttemptRepository.AddAsync(attempt);
                 await aiDraftRepository.SaveChangesAsync();
+                NotifyChanged(question.Id);
             }
             catch (DbUpdateException ex)
             {
@@ -631,6 +634,7 @@ public sealed class MarketplaceQuestionAnswerService(
 
             // Her soru ayrı kaydedilir: gönderilen cevap sonraki soru hata verse de kaybolmaz.
             await questionRepository.SaveChangesAsync();
+            NotifyChanged(question.Id);
         }
 
         var remaining = await pending.CountAsync(cancellationToken);
@@ -955,6 +959,13 @@ public sealed class MarketplaceQuestionAnswerService(
         {
             logger.LogWarning(ex, "Soru {QuestionId} yeniden senkronlanamadı.", question.Id);
         }
+    }
+
+    /// <summary>Cevaplanan soruyu, değişikliği izleyen uygulamalara (ör. Mesaj Merkezi) bildirir; beklemez.</summary>
+    private void NotifyChanged(Guid questionId)
+    {
+        foreach (var listener in changeListeners)
+            listener.OnQuestionsChanged([questionId]);
     }
 
     /// <summary>Soru kullanıcının kendi şirketine ait değilse 403 fırlatır.</summary>

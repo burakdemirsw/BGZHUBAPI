@@ -35,6 +35,12 @@ public interface IStorefrontChatService
     /// <summary>Ziyaretçinin asistanın bir cevabını yeterli / yetersiz bulduğunu kaydeder ya da değerlendirmesini kaldırır.</summary>
     Task<StorefrontMessageFeedbackResponse> SetFeedbackAsync(SetStorefrontMessageFeedbackRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>Ziyaretçi bir cevaba (asistan / temsilci) emoji bırakır ya da (boşsa) kaldırır.</summary>
+    Task<StorefrontChatReactionResponse> SetReactionAsync(SetStorefrontChatReactionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>Temsilcinin mesajındaki ilk bağlantının önizlemesi; yoksa null.</summary>
+    Task<StorefrontLinkPreviewResponse?> GetLinkPreviewAsync(StorefrontChatLinkPreviewRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Ziyaretçi yazıyor: panelin açık Sohbetler ekranlarına iletilir, kaydedilmez. Engellenen ziyaretçininki iletilmez.</summary>
     Task NotifyTypingAsync(StorefrontChatTypingRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 

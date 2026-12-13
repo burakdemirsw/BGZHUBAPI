@@ -9,7 +9,7 @@ namespace Storefront.Application.DTOs.Conversation;
 /// <summary>
 /// Sohbetler listesinin sekmesi: all (tümü), online (sohbet penceresi şu an açık), waiting (AI durduruldu, son mesaj
 /// ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü), rated (ziyaretçi puan verdi),
-/// disliked (ziyaretçi en az bir cevabı yetersiz buldu), mine (oturumdaki kullanıcıya atanan), archived (arşive kaldırılan).
+/// disliked (ziyaretçi en az bir cevabı yetersiz buldu), starred (yıldızlı mesajı var), mine (oturumdaki kullanıcıya atanan), archived (arşive kaldırılan).
 /// Arşivdeki sohbet yalnız archived sekmesinde listelenir ve sayılır.
 /// </summary>
 public static class StorefrontConversationTabs
@@ -21,6 +21,7 @@ public static class StorefrontConversationTabs
     public const string Ordered = "ordered";
     public const string Rated = "rated";
     public const string Disliked = "disliked";
+    public const string Starred = "starred";
     public const string Mine = "mine";
     public const string Archived = "archived";
 }
@@ -81,7 +82,8 @@ public record StorefrontConversationCountsResponse(
     int Rated,
     int Disliked,
     int Mine,
-    int Archived);
+    int Archived,
+    int Starred);
 
 /// <summary>Etiketin sohbet sayısı (arşivdekiler hariç); sohbeti olmayan etiket listede yoktur.</summary>
 public record StorefrontChatLabelCountResponse(Guid LabelId, int Count);
@@ -101,7 +103,9 @@ public record StorefrontConversationIdRequest(Guid Id);
 /// Sohbet mesajı. Role: visitor / assistant / operator; SenderName yalnız temsilci mesajında doludur. Cards: asistanın
 /// gösterdiği kartlar ve temsilcinin gönderdiği dosya (widget'taki JSON'un aynısı; yoksa null). ReplyTo: temsilcinin
 /// alıntıladığı mesaj (yoksa null). IsLiked: ziyaretçinin AI cevabını değerlendirmesi (true
-/// yeterli, false yetersiz; değerlendirmediyse null).
+/// yeterli, false yetersiz; değerlendirmediyse null). SenderUserId: mesajı yazan temsilci (yalnız kendi mesajını düzenleyebilir).
+/// OperatorReaction / VisitorReaction: temsilcinin ve ziyaretçinin bıraktığı emoji. DeliveredDate / ReadDate: cevabın
+/// ziyaretçiye ulaştığı ve görüldüğü an (tutulmaya başlamadan önceki mesajlarda null).
 /// </summary>
 public record StorefrontConversationMessageResponse(
     Guid Id,
@@ -111,7 +115,15 @@ public record StorefrontConversationMessageResponse(
     string? SenderName,
     DateTime CreatedDate,
     bool? IsLiked,
-    StorefrontMessageQuote? ReplyTo = null);
+    StorefrontMessageQuote? ReplyTo = null,
+    Guid? SenderUserId = null,
+    string? OperatorReaction = null,
+    string? VisitorReaction = null,
+    DateTime? EditedDate = null,
+    bool IsStarred = false,
+    bool IsForwarded = false,
+    DateTime? DeliveredDate = null,
+    DateTime? ReadDate = null);
 
 /// <summary>Sohbette AI'nın, okunmamışın, atamanın, arşivin, sabitlemenin, sessizin ve engelin durumu.</summary>
 public record StorefrontConversationStateResponse(
@@ -251,7 +263,8 @@ public record SaveStorefrontQuickReplyRequest(Guid? Id, string? Title, string? S
 
 /// <summary>
 /// Panelin canlı bildirimi (StorefrontChatHub, olay "StorefrontChatActivity"). Kind: message (Message dolu) / state /
-/// seen (ziyaretçi cevapları gördü, VisitorReadDate dolu) / typing (ziyaretçi yazıyor). IsMuted: sohbet sessizde, panel ses
+/// seen (ziyaretçi cevapları gördü, VisitorReadDate dolu) / typing (ziyaretçi yazıyor) / message_changed (Message mesajın son
+/// hâli) / delivered (temsilcinin mesajları ziyaretçiye ulaştı). IsMuted: sohbet sessizde, panel ses
 /// çalmaz.
 /// Yalnız sohbetin şirketindeki panel kullanıcılarına gider.
 /// </summary>

@@ -40,7 +40,8 @@ public record UserPresenceInfo(
     Guid UserId,
     DateTime ConnectedAt,
     DateTime LastActivityAt,
-    int ConnectionCount);
+    int ConnectionCount,
+    string? CurrentPage);
 
 /// <summary>
 /// Aktif Kullanıcılar ekranının satırı: paneli şu anda açık olan kullanıcı. Tarihler UTC.
@@ -49,6 +50,7 @@ public record UserPresenceInfo(
 /// <param name="LastActivityAt">Son tıklama / yazma anı (istemci en çok dakikada bir bildirir)</param>
 /// <param name="IsIdle">Panel açık ama bir süredir kullanılmıyor</param>
 /// <param name="ConnectionCount">Açık sekme / cihaz sayısı</param>
+/// <param name="CurrentPage">Bulunduğu ekranın adı (birden çok sekmede en son kullanılanınki); bilinmiyorsa boş</param>
 public record ActiveUserResponse(
     Guid UserId,
     string FullName,
@@ -58,4 +60,5 @@ public record ActiveUserResponse(
     DateTime ConnectedAt,
     DateTime LastActivityAt,
     bool IsIdle,
-    int ConnectionCount);
+    int ConnectionCount,
+    string? CurrentPage);

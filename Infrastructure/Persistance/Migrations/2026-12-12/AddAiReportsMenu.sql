@@ -2,7 +2,7 @@
     Kenar menü, AI Sohbet başlığında (Eklentiler'in grubu):
       - Özel Raporlar  /ai-chat/saved-reports  (sohbetten kaydedilen raporlar; açma, Excel, mail, zamanlama;
         dbo.AiReports). Raporun kendi sayfası /ai-chat/saved-reports/:id aynı menüyle açılır.
-    Raporlar yalnız ERP'den değil pazaryeri ve sitelerden de hazırlanır; bu yüzden "Nebim" başlığında durmaz, oraya
+    Raporlar yalnız ERP'den değil pazaryeri ve sitelerden de hazırlanır; bu yüzden "Nebim" grubunda durmaz, oraya
     eklenmiş kayıt AI Sohbet'e alınır.
     Sayfayı AI Sohbet Eklentileri'ni (/ai-chat/extensions) gören roller görür. Yetkiyi API verir (kullanıcı kendi
     raporlarını ve şirketinde paylaşılanları görür); menü yalnız gösterir. Rapor bildirimleri de bu menüyü gören
@@ -35,7 +35,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/ai-chat/saved-reports')
     VALUES (NEWID(), @parentId, N'Özel Raporlar', N'Sohbetten kaydedilen raporlar: açma, Excel, mail ile gönderme ve zamanlama',
             N'/ai-chat/saved-reports', N'fa-solid fa-table-list', @orderIndex, NULL, 0, 0, @now, @now, 0);
 ELSE
-    -- Nebim başlığına eklenmiş kayıt
+    -- Nebim grubuna eklenmiş kayıt
     UPDATE m
     SET ParentId = @parentId, OrderIndex = @orderIndex, UpdatedDate = @now
     FROM dbo.Menus m

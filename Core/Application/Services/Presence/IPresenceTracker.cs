@@ -23,7 +23,12 @@ public interface IPresenceTracker
     /// <summary>
     /// Kullanıcı paneli kullandığında (tıklama, yazma) çağrılır; son hareket zamanını günceller
     /// </summary>
-    Task RecordActivityAsync(Guid userId);
+    Task RecordActivityAsync(Guid userId, string connectionId);
+
+    /// <summary>
+    /// Kullanıcının o sekmede açtığı ekranın adı. Son hareket zamanını değiştirmez (yeniden bağlanınca da gönderilir).
+    /// </summary>
+    Task SetCurrentPageAsync(Guid userId, string connectionId, string? page);
 
     /// <summary>
     /// Bütün şirketlerde şu anda bağlı olan kullanıcılar

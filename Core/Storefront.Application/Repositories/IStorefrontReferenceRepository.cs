@@ -26,7 +26,10 @@ public interface IStorefrontReferenceRepository
     /// <summary>Şirketin, widget'ın bağlanabileceği e-ticaret eklentileri (desteklenen sağlayıcı kodlarıyla sınırlı).</summary>
     Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(Guid companyId, IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default);
 
-    /// <summary>Eklentinin sağlayıcı kodu (örn. "ticimax"); eklenti yoksa null.</summary>
+    /// <summary>
+    /// Eklentinin sağlayıcı kodu, StorefrontCodes.SourceProviders yazımıyla ("ticimax", "ikas"); eklenti yoksa null. Veritabanında
+    /// kod "İkas" gibi yazılmış olabilir: SQL eşleştirir ama C# eşleştirmez, bu yüzden kodlar burada düzeltilerek döner.
+    /// </summary>
     Task<string?> GetExtensionCodeAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
 
     /// <summary>Eklenti tanımı (kimliği ve sağlayıcı kodu); eklenti yoksa ya da kapalıysa null.</summary>

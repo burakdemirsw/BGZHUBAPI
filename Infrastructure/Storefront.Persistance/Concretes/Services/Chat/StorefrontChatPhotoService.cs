@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Services;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
@@ -19,7 +20,6 @@ public class StorefrontChatPhotoService(
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatPhotoService> logger) : IStorefrontChatPhotoService
 {
-    private const string DataUriMarker = "base64,";
     private const int BytesPerMegabyte = 1024 * 1024;
 
     private readonly StorefrontChatOptions _options = options.Value;
@@ -30,21 +30,13 @@ public class StorefrontChatPhotoService(
     /// <inheritdoc />
     public StorefrontVisitorPhoto Read(string base64)
     {
-        // Tarayıcı "data:image/jpeg;base64,..." biçiminde de gönderebilir.
-        var text = base64.AsSpan().Trim();
-        var marker = text.IndexOf(DataUriMarker, StringComparison.OrdinalIgnoreCase);
-        if (marker >= 0)
-            text = text[(marker + DataUriMarker.Length)..];
-
-        // Çözmeden önce boyut: base64'te her 4 karakter 3 bayttır.
-        if ((long)text.Length * 3 / 4 > _options.MaxPhotoBytes)
+        var data = StorefrontBase64.Decode(base64, _options.MaxPhotoBytes, out var isTooLarge);
+        if (isTooLarge)
             throw StorefrontErrors.PhotoTooLarge(_options.MaxPhotoBytes / BytesPerMegabyte);
-
-        var data = new byte[text.Length * 3 / 4 + 3];
-        if (!Convert.TryFromBase64Chars(text, data, out var length) || length == 0)
+        if (data is null)
             throw StorefrontErrors.PhotoInvalid;
 
-        var jpeg = imageNormalizer.ToJpeg(data.AsSpan(0, length).ToArray(), _options.PhotoMaxDimension)
+        var jpeg = imageNormalizer.ToJpeg(data, _options.PhotoMaxDimension)
             ?? throw StorefrontErrors.PhotoInvalid;
         return new StorefrontVisitorPhoto(jpeg, null);
     }

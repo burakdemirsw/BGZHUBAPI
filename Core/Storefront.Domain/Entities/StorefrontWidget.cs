@@ -10,7 +10,7 @@ namespace Storefront.Domain.Entities;
 public class StorefrontWidget : BaseEntity
 {
     public Guid CompanyId { get; set; }
-    /// <summary>Widget'ın bağlı olduğu e-ticaret eklentisi (şimdilik yalnız Ticimax).</summary>
+    /// <summary>Widget'ın bağlı olduğu e-ticaret eklentisi (Ticimax ya da ikas; StorefrontCodes.SourceProviders).</summary>
     public Guid CompanyExtensionId { get; set; }
     public string PublicKey { get; set; } = string.Empty;
     /// <summary>Virgülle ayrılmış alan adları (www'siz, küçük harf).</summary>
@@ -22,6 +22,8 @@ public class StorefrontWidget : BaseEntity
     public string? LauncherText { get; set; }
     /// <summary>Balon sayfa açılınca kendiliğinden çıksın (varsayılan açık); kapalıyken yazı kayıtlı kalır.</summary>
     public bool IsLauncherTextEnabled { get; set; } = true;
+    /// <summary>Sitedeki sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles): yuvarlak simge ya da başlıklı çubuk.</summary>
+    public string LauncherStyle { get; set; } = "round";
     public string? AccentColor { get; set; }
     /// <summary>Sohbet penceresinin hazır görünümü (StorefrontCodes.WidgetThemes); renk <see cref="AccentColor"/>'dan gelir.</summary>
     public string ThemeCode { get; set; } = "classic";

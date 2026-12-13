@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+
+namespace Inbox.Application.DTOs;
+
+/// <summary>
+/// Konuşma listesinin görünümü: all (tümü), waiting (firmanın cevabını bekleyen), urgent (cevap süresi 24 saat içinde dolacak
+/// ya da hedef süresi aşılmış), unread (okunmamış), mine (oturumdaki kullanıcıya atanan), archived. Arşivdeki konuşma
+/// yalnız archived görünümündedir.
+/// </summary>
+public static class InboxViews
+{
+    public const string All = "all";
+    public const string Waiting = "waiting";
+    public const string Urgent = "urgent";
+    public const string Unread = "unread";
+    public const string Mine = "mine";
+    public const string Archived = "archived";
+}
+
+/// <summary>
+/// Kanalın desteklediği işlemler; ekran düğmelerini buna göre gösterir, kanal adına bakmaz.
+/// </summary>
+/// <param name="IsPublic">Cevabı herkes görür (pazaryeri ürün sorusu).</param>
+/// <param name="MinLength">Cevabın en az uzunluğu.</param>
+/// <param name="MaxLength">Cevabın en çok uzunluğu.</param>
+/// <param name="MaxReplies">Konuşmaya yazılabilecek cevap sayısı; sınır yoksa null.</param>
+public sealed record InboxChannelCapabilities(
+    int MaxLength,
+    int MinLength = 1,
+    int? MaxReplies = null,
+    bool IsPublic = false,
+    bool CanSendFiles = false,
+    bool CanQuote = false,
+    bool CanDeleteMessages = false,
+    bool CanDraftWithAi = false,
+    bool CanPauseAi = false,
+    bool CanSendTyping = false,
+    bool HasReadReceipts = false);
+
+/// <summary>Firmanın mesaj aldığı hesap ve sayıları (arşivdekiler hariç). Icon: Font Awesome sınıfı.</summary>
+public sealed record InboxChannelResponse(
+    Guid Id,
+    string ChannelCode,
+    string DisplayName,
+    string Icon,
+    bool IsActive,
+    int WaitingCount,
+    int UnreadCount,
+    InboxChannelCapabilities Capabilities);
+
+/// <summary>
+/// Liste isteği. Şirket istekte gelmez, oturumdaki kullanıcıdan çözülür. Search: kişi adı, telefon, ürün, soru numarası ve
+/// mesaj metninde arar.
+/// </summary>
+public sealed record InboxConversationListRequest(
+    int Page = 1,
+    int PageSize = 20,
+    string? View = null,
+    Guid? ChannelId = null,
+    string? Search = null);
+
+/// <summary>
+/// Listedeki konuşma. Type: question / chat. Status: waiting / answered / closed. LastMessageRole: customer / assistant /
+/// agent / external. ReplyDeadline: kanalın verdiği son cevap tarihi. IsUrgent: "Acil" görünümüne giriyor.
+/// </summary>
+public sealed record InboxConversationListItemResponse(
+    Guid Id,
+    Guid ChannelId,
+    string Type,
+    string Status,
+    string? ContactName,
+    string? ContactPhone,
+    string? LastMessagePreview,
+    string? LastMessageRole,
+    DateTime? LastMessageDate,
+    DateTime? ReplyDeadline,
+    bool IsUrgent,
+    string? SubjectTitle,
+    string? SubjectImageUrl,
+    int UnreadCount,
+    bool IsMarkedUnread,
+    Guid? AssignedUserId,
+    string? AssignedUserName,
+    bool IsAiPaused,
+    bool IsArchived,
+    bool IsPinned,
+    bool IsMuted,
+    bool IsBlocked);
+
+/// <summary>Görünümlerin sayıları (seçili kanala göre; aramadan bağımsız).</summary>
+public sealed record InboxViewCountsResponse(int All, int Waiting, int Urgent, int Unread, int Mine, int Archived);
+
+public sealed record InboxConversationListResponse(
+    IReadOnlyList<InboxConversationListItemResponse> Items,
+    int TotalCount,
+    InboxViewCountsResponse Counts);
+
+/// <summary>Tek konuşmayla yapılan işlemler.</summary>
+public sealed record InboxConversationIdRequest(Guid Id);
+
+/// <summary>Alıntılanan mesaj; sonradan silindiyse Role ve Text null'dır.</summary>
+public sealed record InboxMessageQuote(Guid MessageId, string? Role, string? Text);
+
+/// <summary>Konuşmanın mesajı. IsFailed: kanal mesajı reddetti, nedeni ErrorMessage'dadır.</summary>
+public sealed record InboxMessageResponse(
+    Guid Id,
+    string Role,
+    string Text,
+    JsonElement? Cards,
+    string? SenderName,
+    DateTime SentDate,
+    bool IsFailed,
+    string? ErrorMessage,
+    bool? IsLiked,
+    InboxMessageQuote? ReplyTo);
+
+/// <summary>Bekleyen AI taslağı. NeedsReview: dikkatle okunmalı, nedeni ReviewReason'dadır.</summary>
+public sealed record InboxDraftResponse(string Text, bool NeedsReview, string? ReviewReason);
+
+/// <summary>
+/// Yan bilgi satırı. Url: dış adres (ürün sayfası). ImageUrl: satırın küçük görseli.
+/// </summary>
+public sealed record InboxContextItem(string Label, string? Value, string? Url = null, string? ImageUrl = null);
+
+/// <summary>Yan bilginin bölümü (ürün, müşteri, sepet, sipariş).</summary>
+public sealed record InboxContextSection(string Title, string Icon, IReadOnlyList<InboxContextItem> Items);
+
+/// <summary>
+/// Konuşmanın kanaldan okunan güncel bilgisi. CanReply false ise nedeni ReplyBlockedReason'dadır. SourcePath: aynı kaydın
+/// kanalın kendi ekranındaki adresi.
+/// </summary>
+public sealed record InboxConversationContext(
+    bool CanReply,
+    string? ReplyBlockedReason,
+    bool IsOnline,
+    string? StatusText,
+    string SourcePath,
+    IReadOnlyList<InboxContextSection> Sections,
+    InboxDraftResponse? Draft = null);
+
+/// <summary>Kişinin başka konuşması.</summary>
+public sealed record InboxRelatedConversationResponse(
+    Guid Id,
+    Guid ChannelId,
+    string Type,
+    string Status,
+    string? LastMessagePreview,
+    string? SubjectTitle,
+    DateTime? LastMessageDate);
+
+/// <summary>
+/// Konuşma detayı. ContactReadDate: müşteri bu tarihe kadarki cevapları gördü (null: bilinmiyor). Related: aynı kişinin başka
+/// konuşmaları.
+/// </summary>
+public sealed record InboxConversationDetailResponse(
+    InboxConversationListItemResponse Conversation,
+    DateTime CreatedDate,
+    DateTime? ContactReadDate,
+    InboxConversationContext Context,
+    IReadOnlyList<InboxMessageResponse> Messages,
+    IReadOnlyList<InboxRelatedConversationResponse> Related);
+
+/// <summary>Temsilci cevabı. ClientMessageId: aynı değerle yeniden gönderilen mesaj ikinci kez yazılmaz (destekleyen kanalda).</summary>
+public sealed record SendInboxMessageRequest(Guid Id, string? Text, Guid? ReplyToMessageId = null, Guid? ClientMessageId = null);
+
+public sealed record DeleteInboxMessageRequest(Guid Id, Guid MessageId);
+
+public sealed record SetInboxUnreadRequest(Guid Id, bool IsUnread);
+
+public sealed record SetInboxAiPausedRequest(Guid Id, bool IsAiPaused);
+
+/// <summary>AssigneeId null ise atama kaldırılır.</summary>
+public sealed record AssignInboxConversationRequest(Guid Id, Guid? AssigneeId);
+
+public sealed record SetInboxArchivedRequest(Guid Id, bool IsArchived);
+
+public sealed record SetInboxPinnedRequest(Guid Id, bool IsPinned);
+
+public sealed record InboxAssigneeResponse(Guid Id, string FullName);
+
+/// <summary>Kanalın hızlı yanıtı; cevap alanında "/ShortCode" ile önerilir.</summary>
+public sealed record InboxQuickReplyResponse(string Title, string ShortCode, string Content);
+
+/// <summary>Ekranın canlı bildirimi (InboxHub, olay "InboxActivity"). Kind: message / state / typing.</summary>
+public sealed record InboxActivityNotification(Guid ConversationId, string Kind, bool IsFromCustomer = false, bool IsMuted = false);

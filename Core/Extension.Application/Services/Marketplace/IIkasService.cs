@@ -89,6 +89,17 @@ public interface IIkasService
     Task<IkasCustomerPage> GetCustomersAsync(Guid companyId, IkasCustomerQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Ürünleri web sitesindeki hâliyle (görünürlük, sitenin fiyat listesi ve depoları, ürün adresi, görsel adresleri)
+    /// sayfalı getirir; sıra eklenme tarihidir. Açıklama dönmez. Okunamazsa boş liste yerine hata fırlatır.
+    /// </summary>
+    Task<IkasSiteProductPage> GetSiteProductsAsync(Guid companyId, int page, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tek ürünü web sitesindeki hâliyle, açıklamasıyla birlikte getirir; bulunamazsa null.
+    /// </summary>
+    Task<IkasSiteProduct?> GetSiteProductAsync(Guid companyId, string productId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ham GraphQL sorgusunu İkas Admin API'sinde çalıştırır ve yanıtın <c>data</c> bölümünü olduğu gibi döner.
     /// Mutation yalnızca <see cref="GraphQlQueryRequest.AllowMutation"/> true ise çalışır.
     /// </summary>

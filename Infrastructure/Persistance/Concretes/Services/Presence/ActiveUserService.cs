@@ -64,7 +64,8 @@ public class ActiveUserService : IActiveUserService
                     p.ConnectedAt,
                     p.LastActivityAt,
                     p.LastActivityAt < idleBefore,
-                    p.ConnectionCount);
+                    p.ConnectionCount,
+                    p.CurrentPage);
             })
             .ToList();
     }

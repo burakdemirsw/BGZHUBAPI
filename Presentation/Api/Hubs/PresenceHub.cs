@@ -17,6 +17,8 @@ namespace Api.Hubs;
 [Authorize(AuthenticationSchemes = "Admin")]
 public class PresenceHub : Hub
 {
+    private const int MaxPageLength = 100;
+
     private readonly IPresenceTracker _presenceTracker;
     private readonly IUserRepository _userRepository;
 
@@ -52,7 +54,24 @@ public class PresenceHub : Hub
     /// son hareket buradan gelir.
     /// </summary>
     public Task ReportActivity()
-        => GetUserId() is { } userId ? _presenceTracker.RecordActivityAsync(userId) : Task.CompletedTask;
+        => GetUserId() is { } userId ? _presenceTracker.RecordActivityAsync(userId, Context.ConnectionId) : Task.CompletedTask;
+
+    /// <summary>
+    /// Client, ekran değiştikçe ve yeniden bağlanınca açık ekranın adını bildirir (Aktif Kullanıcılar). Yalnız ekran adı
+    /// gelir; adres ve kayıt bilgisi gönderilmez.
+    /// </summary>
+    public Task ReportPage(string? page)
+    {
+        if (GetUserId() is not { } userId)
+            return Task.CompletedTask;
+
+        var name = page?.Trim();
+        if (string.IsNullOrEmpty(name))
+            name = null;
+        else if (name.Length > MaxPageLength)
+            name = name[..MaxPageLength];
+        return _presenceTracker.SetCurrentPageAsync(userId, Context.ConnectionId, name);
+    }
 
     public override async Task OnConnectedAsync()
     {

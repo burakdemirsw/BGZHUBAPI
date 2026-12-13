@@ -518,11 +518,15 @@ public partial class IkasService(
     /// <summary>
     /// Ürünlerde geçen varyant tiplerini (Beden, Renk vb.) değerleriyle birlikte tek istekte çözer.
     /// </summary>
-    private async Task<Dictionary<string, IkasVariantTypeItem>> GetVariantTypesAsync(
+    private Task<Dictionary<string, IkasVariantTypeItem>> GetVariantTypesAsync(
         Guid companyId, IEnumerable<IkasListProduct> products, CancellationToken cancellationToken)
+        => GetVariantTypesAsync(companyId, products.Select(p => p.ProductVariantTypes), cancellationToken);
+
+    private async Task<Dictionary<string, IkasVariantTypeItem>> GetVariantTypesAsync(
+        Guid companyId, IEnumerable<List<IkasProductVariantTypeRef>?> productVariantTypes, CancellationToken cancellationToken)
     {
-        var variantTypeIds = products
-            .SelectMany(p => p.ProductVariantTypes ?? [])
+        var variantTypeIds = productVariantTypes
+            .SelectMany(t => t ?? [])
             .Select(t => t.VariantTypeId)
             .Distinct()
             .ToList();

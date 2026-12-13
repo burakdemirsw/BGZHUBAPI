@@ -31,14 +31,19 @@ public record StorefrontWidgetResponse(
     int CriticalStock,
     bool IsLauncherTextEnabled,
     string ThemeCode,
-    string? PrivacyNoticeUrl);
+    string? PrivacyNoticeUrl,
+    string LauncherStyle);
 
-/// <summary>Widget'ın bağlanabileceği e-ticaret eklentisi.</summary>
+/// <summary>
+/// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
+/// (ürün bulur, soru yanıtlar, ürün sayfasına götürür) ve panel ödeme / kargo ayarlarını göstermez.
+/// </summary>
 public record StorefrontSourceOptionResponse(
     Guid CompanyExtensionId,
     string Code,
     string Name,
-    bool IsEnabled);
+    bool IsEnabled,
+    bool CanOrder = false);
 
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
@@ -66,6 +71,8 @@ public record StorefrontWidgetPageResponse(
 /// ThemeCode: sohbet penceresinin hazır görünümü (classic, boutique, soft, dark). Verilmezse kayıtlı değer korunur.
 /// PrivacyNoticeUrl: mağazanın KVKK aydınlatma metninin adresi (yalnız https, en fazla 500 karakter). Verilmezse kayıtlı
 /// değer korunur; boş metin bağlantıyı kaldırır.
+/// LauncherStyle: sitedeki sohbet düğmesinin biçimi; round (yuvarlak simge) ya da bar (başlıklı çubuk). Verilmezse kayıtlı
+/// değer korunur.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -87,4 +94,5 @@ public record SaveStorefrontWidgetRequest(
     int? CriticalStock = null,
     bool? IsLauncherTextEnabled = null,
     string? ThemeCode = null,
-    string? PrivacyNoticeUrl = null);
+    string? PrivacyNoticeUrl = null,
+    string? LauncherStyle = null);

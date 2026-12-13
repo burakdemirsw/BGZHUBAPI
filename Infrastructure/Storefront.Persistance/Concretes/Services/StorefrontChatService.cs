@@ -16,6 +16,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services;
@@ -27,6 +28,8 @@ public class StorefrontChatService(
     IStorefrontRepository<StorefrontChatMessage> messageRepository,
     IStorefrontAssistantService assistantService,
     IStorefrontChatPhotoService photoService,
+    IStorefrontVoiceService voiceService,
+    IStorefrontLinkPreviewService linkPreviewService,
     IStorefrontCartService cartService,
     IStorefrontCheckoutService checkoutService,
     IStorefrontMemberService memberService,
@@ -37,6 +40,7 @@ public class StorefrontChatService(
     IStorefrontChatNotifier notifier,
     IStorefrontTypingTracker typingTracker,
     IStorefrontPushNotifier pushNotifier,
+    StorefrontOrderGatewayResolver gatewayResolver,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
 {
@@ -58,8 +62,14 @@ public class StorefrontChatService(
             widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor,
             widget.IsLauncherTextEnabled ? widget.LauncherText : null, photoService.IsEnabled,
             isVisible, changesInSeconds, await shortcutService.GetButtonsAsync(widget, cancellationToken), widget.ThemeCode,
-            widget.PrivacyNoticeUrl);
+            widget.PrivacyNoticeUrl, await CanOrderAsync(widget, cancellationToken),
+            await voiceService.IsTranscriptionEnabledAsync(cancellationToken), _options.MaxVoiceSeconds,
+            widget.LauncherStyle);
     }
+
+    /// <summary>Kart düğmelerinin hepsi sepet ve sipariş içindir; sipariş alınamayan platformda kabul edilmez.</summary>
+    private async Task<bool> CanOrderAsync(StorefrontWidget widget, CancellationToken cancellationToken)
+        => await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not null;
 
     /// <inheritdoc />
     public async Task<StorefrontChatSessionResponse> StartSessionAsync(StartStorefrontChatSessionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
@@ -179,9 +189,10 @@ public class StorefrontChatService(
     /// <inheritdoc />
     public async Task<SendStorefrontChatMessageResponse> SendMessageAsync(SendStorefrontChatMessageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
-        var text = request.Text?.Trim() ?? string.Empty;
-        var hasPhoto = !string.IsNullOrWhiteSpace(request.Photo);
-        if (text.Length == 0 && !hasPhoto)
+        var hasVoice = !string.IsNullOrWhiteSpace(request.Voice);
+        var text = hasVoice ? string.Empty : request.Text?.Trim() ?? string.Empty;
+        var hasPhoto = !hasVoice && !string.IsNullOrWhiteSpace(request.Photo);
+        if (text.Length == 0 && !hasPhoto && !hasVoice)
             throw StorefrontErrors.MessageRequired;
         if (text.Length > _options.MaxMessageLength)
             throw StorefrontErrors.MessageTooLong(_options.MaxMessageLength);
@@ -202,6 +213,15 @@ public class StorefrontChatService(
             cards.Add(viewedProduct);
         if (photo is not null)
             cards.Add(new StorefrontPhotoCard(photo.Url));
+        if (hasVoice)
+        {
+            var (card, transcript) = await ReadVoiceAsync(session, request, cancellationToken);
+            cards.Add(card);
+            // Asistan, arama ve liste özeti yazıya dökülen metni okur
+            text = transcript ?? string.Empty;
+            // Yazıya dökme saniyeler sürebilir; mesajın tarihi gerçekten kaydedildiği andır
+            now = DateTime.UtcNow;
+        }
 
         var message = new StorefrontChatMessage
         {
@@ -258,6 +278,10 @@ public class StorefrontChatService(
         EnsurePhone(widget, session);
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
+
+        // Düğmeler widget'ta gösterilmez; önbellekte kalmış eski widget ya da site değişmeden önceki kart gönderebilir.
+        if (!await CanOrderAsync(widget, cancellationToken))
+            throw StorefrontErrors.OrderingNotAvailable;
 
         // Sipariş tamamlama adımları (müşteri, doğrulama, adres, ödeme, onay) ayrı serviste; burada sepet işlemleri.
         var action = request.Action?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -321,6 +345,29 @@ public class StorefrontChatService(
         return photo with { Url = await photoService.StoreAsync(session.CompanyId, session.Id, photo, cancellationToken) };
     }
 
+    /// <summary>
+    /// Ziyaretçinin sesli mesajını doğrular, saklar ve yazıya döker. Dökülemeyen kayıt da kaydedilir: temsilci dinleyebilir,
+    /// asistan yazmasını ister. Yazıya dökme sunucuda kapalıysa ses kabul edilmez.
+    /// </summary>
+    private async Task<(StorefrontVoiceCard Card, string? Transcript)> ReadVoiceAsync(
+        StorefrontChatSession session, SendStorefrontChatMessageRequest request, CancellationToken cancellationToken)
+    {
+        if (!await voiceService.IsTranscriptionEnabledAsync(cancellationToken))
+            throw StorefrontErrors.VoiceUnavailable;
+
+        var recording = voiceService.Read(request.Voice, request.VoiceSeconds);
+        var sentCount = await messageRepository
+            .GetWhere(m => m.SessionId == session.Id && m.RoleCode == StorefrontCodes.MessageRoles.Visitor
+                && m.CardsJson != null && m.CardsJson.Contains(StorefrontConversationRules.VoiceCardMarker), tracking: false)
+            .CountAsync(cancellationToken);
+        if (sentCount >= _options.MaxVoicesPerSession)
+            throw StorefrontErrors.VoiceLimitReached;
+
+        var url = await voiceService.StoreAsync(session.CompanyId, session.Id, recording, cancellationToken);
+        var transcript = await voiceService.TranscribeAsync(session.CompanyId, session.Id, userId: null, recording, cancellationToken);
+        return (new StorefrontVoiceCard(url, recording.DurationSeconds), transcript);
+    }
+
     /// <summary>Mesaj yazılırken detayı açık olan ürünün kartı; ürün mağazanın dizininde yoksa null (mesaj yine gider).</summary>
     private async Task<StorefrontViewedProductCard?> FindViewedProductAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)
     {
@@ -347,6 +394,8 @@ public class StorefrontChatService(
             RoleCode = StorefrontCodes.MessageRoles.Assistant,
             Content = text,
             CardsJson = cards.Count == 0 ? null : SerializeCards(cards),
+            // Cevap ziyaretçiye bu isteğin yanıtıyla gider
+            DeliveredDate = now,
             CreatedDate = now,
             UpdatedDate = now,
         };
@@ -377,6 +426,7 @@ public class StorefrontChatService(
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Operator,
             Content = workingHours.OutOfHoursText(now),
+            DeliveredDate = now,
             CreatedDate = now,
             UpdatedDate = now,
         };
@@ -416,6 +466,7 @@ public class StorefrontChatService(
         }
         if (isSeen)
         {
+            await MarkMessagesReadAsync(session, now, cancellationToken);
             await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(
                 session.Id, StorefrontCodes.ActivityKinds.Seen, null, session.VisitorReadDate));
         }
@@ -423,11 +474,80 @@ public class StorefrontChatService(
         if (request.After is not { } after)
             return new SendStorefrontChatMessageResponse(await GetRecentMessagesAsync(session.Id, cancellationToken), IsBlocked: session.IsBlocked);
 
+        var messages = await GetMessagesAfterAsync(session.Id, after, cancellationToken);
+        if (messages.Any(m => m.Role != StorefrontConversationRules.RoleName(StorefrontCodes.MessageRoles.Visitor)))
+            await MarkMessagesDeliveredAsync(session, now, cancellationToken);
+
         return new SendStorefrontChatMessageResponse(
-            await GetMessagesAfterAsync(session.Id, after, cancellationToken),
+            messages,
             await GetRecentAsync(session.Id, cancellationToken),
             typingTracker.IsOperatorTyping(session.Id),
             session.IsBlocked);
+    }
+
+    /// <summary>Ziyaretçinin gördüğü cevapların görülme anını yazar (önceden görülenlerin saati değişmez).</summary>
+    private Task MarkMessagesReadAsync(StorefrontChatSession session, DateTime now, CancellationToken cancellationToken)
+        => messageRepository
+            .GetWhere(m => m.SessionId == session.Id && m.RoleCode != StorefrontCodes.MessageRoles.Visitor
+                && m.ReadDate == null && m.CreatedDate <= session.VisitorReadDate, tracking: false)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(m => m.ReadDate, now)
+                .SetProperty(m => m.DeliveredDate, m => m.DeliveredDate ?? now), cancellationToken);
+
+    /// <summary>Temsilcinin yazdığı mesajlar tarayıcıya yeni ulaştıysa anını yazar ve açık panel ekranlarına bildirir.</summary>
+    private async Task MarkMessagesDeliveredAsync(StorefrontChatSession session, DateTime now, CancellationToken cancellationToken)
+    {
+        var count = await messageRepository
+            .GetWhere(m => m.SessionId == session.Id && m.RoleCode != StorefrontCodes.MessageRoles.Visitor && m.DeliveredDate == null, tracking: false)
+            .ExecuteUpdateAsync(update => update.SetProperty(m => m.DeliveredDate, now), cancellationToken);
+        if (count > 0)
+        {
+            await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(
+                session.Id, StorefrontCodes.ActivityKinds.Delivered, null));
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontChatReactionResponse> SetReactionAsync(SetStorefrontChatReactionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var emoji = StorefrontConversationRules.ReadReaction(request.Emoji);
+        var (session, message) = await FindAnswerAsync(request.PublicKey, request.SessionToken, request.MessageId, client, cancellationToken);
+        EnsureNotBlocked(session);
+
+        if (message.VisitorReaction != emoji)
+        {
+            message.VisitorReaction = emoji;
+            message.UpdatedDate = DateTime.UtcNow;
+            await messageRepository.SaveChangesAsync();
+            // Açık panel ekranları sohbeti yeniden okur: mesajı yazan temsilcinin adı burada bilinmez
+            await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.State, null));
+        }
+
+        return new StorefrontChatReactionResponse(message.Id, message.VisitorReaction);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontLinkPreviewResponse?> GetLinkPreviewAsync(StorefrontChatLinkPreviewRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var (_, message) = await FindAnswerAsync(request.PublicKey, request.SessionToken, request.MessageId, client, cancellationToken);
+        // Yalnız temsilcinin yazdığı bağlantı açılır; ziyaretçinin verdiği adrese müşteri ucundan istek gönderilmez
+        return message.RoleCode == StorefrontCodes.MessageRoles.Operator
+            ? await linkPreviewService.GetAsync(message.Content, cancellationToken)
+            : null;
+    }
+
+    /// <summary>Ziyaretçinin kendi sohbetindeki bir cevap (asistan ya da temsilci); kendi mesajı bulunamadı sayılır.</summary>
+    private async Task<(StorefrontChatSession Session, StorefrontChatMessage Message)> FindAnswerAsync(
+        string? publicKey, string? sessionToken, Guid messageId, StorefrontClientContext client, CancellationToken cancellationToken)
+    {
+        var widget = await ResolveWidgetAsync(publicKey, client, cancellationToken);
+        var session = await FindActiveSessionAsync(widget.Id, sessionToken, DateTime.UtcNow, cancellationToken)
+            ?? throw StorefrontErrors.SessionNotFound;
+        var message = await messageRepository
+            .GetWhere(m => m.Id == messageId && m.SessionId == session.Id && m.RoleCode != StorefrontCodes.MessageRoles.Visitor)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw StorefrontErrors.ReactionMessageNotFound;
+        return (session, message);
     }
 
     /// <inheritdoc />
@@ -512,12 +632,16 @@ public class StorefrontChatService(
             .GetWhere(m => m.SessionId == sessionId, tracking: false)
             .OrderByDescending(m => m.CreatedDate)
             .Take(_options.HistoryLimit)
-            .Select(m => new { m.Id, m.CreatedDate })
+            .Select(m => new { m.Id, m.CreatedDate, m.EditedDate, m.OperatorReaction, Text = m.EditedDate == null ? null : m.Content })
             .ToListAsync(cancellationToken);
 
         return new StorefrontRecentMessages(
             recent.Select(m => m.Id).ToList(),
-            recent.Count < _options.HistoryLimit ? null : recent[^1].CreatedDate);
+            recent.Count < _options.HistoryLimit ? null : recent[^1].CreatedDate,
+            recent
+                .Where(m => m.EditedDate != null || m.OperatorReaction != null)
+                .Select(m => new StorefrontMessageChange(m.Id, m.Text, m.EditedDate, m.OperatorReaction))
+                .ToList());
     }
 
     /// <summary>
@@ -600,7 +724,10 @@ public class StorefrontChatService(
         m.Content,
         StorefrontConversationRules.ParseCards(m.CardsJson),
         m.CreatedDate,
-        m.IsLiked);
+        m.IsLiked,
+        VisitorReaction: m.VisitorReaction,
+        OperatorReaction: m.OperatorReaction,
+        EditedDate: m.EditedDate);
 
     private static string? Truncate(string? value, int maxLength)
         => string.IsNullOrEmpty(value) ? null : value.Length <= maxLength ? value : value[..maxLength];

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Extension.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.DTOs.Conversation;
@@ -50,22 +51,30 @@ public class StorefrontReferenceRepository(StorefrontDbContext context) : IStore
     }
 
     /// <inheritdoc />
-    public Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(
+    public async Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(
         Guid companyId, IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default)
-        => (from ce in context.CompanyExtensions.AsNoTracking()
+    {
+        var rows = await (from ce in context.CompanyExtensions.AsNoTracking()
             join d in context.ExtensionDefinitions.AsNoTracking() on ce.ExtensionId equals d.Id
             where ce.CompanyId == companyId && d.IsActive && providerCodes.Contains(d.Code)
             orderby d.Name
-            select new StorefrontSourceOptionResponse(ce.Id, d.Code, d.Name, ce.IsEnabled))
+            select new { ce.Id, d.Code, d.Name, ce.IsEnabled })
             .ToListAsync(cancellationToken);
 
+        return rows.Select(r => new StorefrontSourceOptionResponse(r.Id, ExtensionCodeNormalizer.Normalize(r.Code), r.Name, r.IsEnabled)).ToList();
+    }
+
     /// <inheritdoc />
-    public Task<string?> GetExtensionCodeAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
-        => (from ce in context.CompanyExtensions.AsNoTracking()
+    public async Task<string?> GetExtensionCodeAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        var code = await (from ce in context.CompanyExtensions.AsNoTracking()
             join d in context.ExtensionDefinitions.AsNoTracking() on ce.ExtensionId equals d.Id
             where ce.Id == companyExtensionId
             select d.Code)
             .FirstOrDefaultAsync(cancellationToken);
+
+        return code is null ? null : ExtensionCodeNormalizer.Normalize(code);
+    }
 
     /// <inheritdoc />
     public Task<StorefrontExtensionRef?> GetEnabledExtensionAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
@@ -88,6 +97,6 @@ public class StorefrontReferenceRepository(StorefrontDbContext context) : IStore
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        return rows.Select(r => new StorefrontCatalogTarget(r.CompanyId, r.CompanyExtensionId, r.Code)).ToList();
+        return rows.Select(r => new StorefrontCatalogTarget(r.CompanyId, r.CompanyExtensionId, ExtensionCodeNormalizer.Normalize(r.Code))).ToList();
     }
 }

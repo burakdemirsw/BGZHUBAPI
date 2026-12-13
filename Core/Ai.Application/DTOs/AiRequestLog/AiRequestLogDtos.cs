@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Ai.Application.DTOs.AiRequestLog;
 
@@ -87,7 +88,8 @@ public record AiRequestLogSummaryResponse(
 // ══════════════════════════════════════════════════════════════════════════════
 
 /// <summary>
-/// AI kullanım raporu - günlük/haftalık/aylık özet.
+/// AI kullanım raporu - günlük/haftalık/aylık özet. Maliyet alanları yalnız Sistem Yöneticisi'ne dolu döner
+/// (<see cref="WithoutCosts"/>).
 /// </summary>
 public record AiUsageReportResponse(
     int TotalRequests,
@@ -97,12 +99,22 @@ public record AiUsageReportResponse(
     long TotalInputTokens,
     long TotalOutputTokens,
     long TotalTokens,
-    decimal TotalCostUsd,
+    decimal? TotalCostUsd,
     decimal AverageDurationMs,
     List<AiUsageByModelResponse> UsageByModel,
     List<AiUsageByDayResponse> UsageByDay,
     string LocalCurrencyCode,
-    decimal TotalLocalCost);
+    decimal? TotalLocalCost)
+{
+    /// <summary>Raporun maliyetsiz hâli (Sistem Yöneticisi olmayan kullanıcıya dönen).</summary>
+    public AiUsageReportResponse WithoutCosts() => this with
+    {
+        TotalCostUsd = null,
+        TotalLocalCost = null,
+        UsageByModel = UsageByModel.Select(x => x with { TotalCostUsd = null, TotalLocalCost = null }).ToList(),
+        UsageByDay = UsageByDay.Select(x => x with { TotalCostUsd = null, TotalLocalCost = null }).ToList()
+    };
+}
 
 /// <summary>
 /// Model bazlı kullanım detayı.
@@ -111,8 +123,8 @@ public record AiUsageByModelResponse(
     string Model,
     int RequestCount,
     long TotalTokens,
-    decimal TotalCostUsd,
-    decimal TotalLocalCost);
+    decimal? TotalCostUsd,
+    decimal? TotalLocalCost);
 
 /// <summary>
 /// Günlük kullanım detayı.
@@ -121,8 +133,8 @@ public record AiUsageByDayResponse(
     DateOnly Date,
     int RequestCount,
     long TotalTokens,
-    decimal TotalCostUsd,
-    decimal TotalLocalCost);
+    decimal? TotalCostUsd,
+    decimal? TotalLocalCost);
 
 /// <summary>
 /// AI hata raporu.
@@ -152,16 +164,34 @@ public record AiErrorDetailResponse(
     DateTime CreatedDate);
 
 /// <summary>
-/// AI maliyet raporu.
+/// AI maliyet raporu. Maliyet alanları yalnız Sistem Yöneticisi'ne dolu döner (<see cref="WithoutCosts"/>).
 /// </summary>
 public record AiCostReportResponse(
-    decimal TotalCostUsd,
-    decimal AverageCostPerRequest,
-    decimal AverageCostPerThousandTokens,
+    decimal? TotalCostUsd,
+    decimal? AverageCostPerRequest,
+    decimal? AverageCostPerThousandTokens,
     List<AiCostByModelResponse> CostByModel,
     List<AiCostByDayResponse> CostByDay,
     string LocalCurrencyCode,
-    decimal TotalLocalCost);
+    decimal? TotalLocalCost)
+{
+    /// <summary>
+    /// Raporun maliyetsiz hâli (Sistem Yöneticisi olmayan kullanıcıya dönen): istek ve token sayıları kalır; modeller
+    /// maliyet sırasını da belli etmesin diye istek sayısına göre sıralanır.
+    /// </summary>
+    public AiCostReportResponse WithoutCosts() => this with
+    {
+        TotalCostUsd = null,
+        AverageCostPerRequest = null,
+        AverageCostPerThousandTokens = null,
+        TotalLocalCost = null,
+        CostByModel = CostByModel
+            .Select(x => x with { TotalCostUsd = null, CostPerThousandTokens = null, TotalLocalCost = null })
+            .OrderByDescending(x => x.RequestCount)
+            .ToList(),
+        CostByDay = CostByDay.Select(x => x with { TotalCostUsd = null, TotalLocalCost = null }).ToList()
+    };
+}
 
 /// <summary>
 /// Model bazlı maliyet detayı.
@@ -170,9 +200,9 @@ public record AiCostByModelResponse(
     string Model,
     int RequestCount,
     long TotalTokens,
-    decimal TotalCostUsd,
-    decimal CostPerThousandTokens,
-    decimal TotalLocalCost);
+    decimal? TotalCostUsd,
+    decimal? CostPerThousandTokens,
+    decimal? TotalLocalCost);
 
 /// <summary>
 /// Günlük maliyet detayı.
@@ -181,8 +211,8 @@ public record AiCostByDayResponse(
     DateOnly Date,
     int RequestCount,
     long TotalTokens,
-    decimal TotalCostUsd,
-    decimal TotalLocalCost);
+    decimal? TotalCostUsd,
+    decimal? TotalLocalCost);
 
 // Yerel para toplamları (TotalLocalCost) logda kayıtlı LocalCost'un toplamıdır, para birimi raporun LocalCurrencyCode'u
 // ("TRY"): kuru henüz doldurulmamış log (EXCHANGE_RATE_SYNC saatte bir doldurur) bu toplama girmez.

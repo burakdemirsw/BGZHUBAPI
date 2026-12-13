@@ -8,7 +8,7 @@ namespace Storefront.Application.DTOs.Chat;
 /// <summary>
 /// Asistan mesajında gösterilen düğmeli kart. JSON'da "type" alanı kartın türünü verir (product, cart_added, cart,
 /// customer_form, phone_verification, address_form, payment_options, order_summary, order_result, link; ziyaretçi mesajında
-/// viewed_product ve photo, temsilci mesajında attachment); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
+/// viewed_product ve photo, temsilci mesajında attachment; ikisinde de voice); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
 /// Fiyatlar KDV dahildir ve dış sistemden canlı okunmuştur; AI fiyat üretmez.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -26,6 +26,10 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
 [JsonDerivedType(typeof(StorefrontPhotoCard), StorefrontCodes.CardTypes.Photo)]
 [JsonDerivedType(typeof(StorefrontAttachmentCard), StorefrontCodes.CardTypes.Attachment)]
+[JsonDerivedType(typeof(StorefrontVoiceCard), StorefrontCodes.CardTypes.Voice)]
+[JsonDerivedType(typeof(StorefrontLocationCard), StorefrontCodes.CardTypes.Location)]
+[JsonDerivedType(typeof(StorefrontContactCard), StorefrontCodes.CardTypes.Contact)]
+[JsonDerivedType(typeof(StorefrontStickerCard), StorefrontCodes.CardTypes.Sticker)]
 public abstract record StorefrontChatCard;
 
 /// <summary>
@@ -72,6 +76,21 @@ public sealed record StorefrontPhotoCard(string? ImageUrl) : StorefrontChatCard;
 /// Size bayttır. Dosya adı temsilcinin cihazındaki addır.
 /// </summary>
 public sealed record StorefrontAttachmentCard(string Kind, string Url, string FileName, long Size) : StorefrontChatCard;
+
+/// <summary>
+/// Sesli mesaj. Kaydın yazıya dökülmüş hâli kartta değil mesajın metnindedir (arama, liste özeti ve asistan oradan okur);
+/// dökülemediyse metin boştur. Kayıt saklanamadıysa Url boştur.
+/// </summary>
+public sealed record StorefrontVoiceCard(string? Url, int DurationSeconds) : StorefrontChatCard;
+
+/// <summary>Konum: haritada açılır. Name ve Address gönderen yazdıysa doludur.</summary>
+public sealed record StorefrontLocationCard(double Latitude, double Longitude, string? Name, string? Address) : StorefrontChatCard;
+
+/// <summary>Kişi kartı.</summary>
+public sealed record StorefrontContactCard(string Name, string? Phone, string? Email) : StorefrontChatCard;
+
+/// <summary>Çıkartma görseli.</summary>
+public sealed record StorefrontStickerCard(string? ImageUrl) : StorefrontChatCard;
 
 /// <summary>Ziyaretçinin gönderdiği fotoğraf: temizlenmiş JPEG ve (saklandıysa) adresi.</summary>
 public sealed record StorefrontVisitorPhoto(byte[] Jpeg, string? Url);

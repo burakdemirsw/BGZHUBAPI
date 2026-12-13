@@ -12,7 +12,7 @@ public static class StorefrontErrors
     // ── Panel (widget ayarı) ──
     public static AppException CompanyNotResolved => new("STOREFRONT_001", "Kullanıcının şirketi bulunamadı.", (int)HttpStatusCode.Forbidden);
     public static AppException WidgetNotFound => new("STOREFRONT_002", "Bu şirket için site chatbotu henüz kurulmadı.", (int)HttpStatusCode.NotFound);
-    public static AppException SourceExtensionInvalid => new("STOREFRONT_003", "Seçilen e-ticaret eklentisi şirkette açık değil ya da desteklenmiyor (şimdilik yalnız Ticimax).", (int)HttpStatusCode.BadRequest);
+    public static AppException SourceExtensionInvalid => new("STOREFRONT_003", "Seçilen e-ticaret eklentisi şirkette açık değil ya da desteklenmiyor (Ticimax ya da ikas sitesi seçin).", (int)HttpStatusCode.BadRequest);
     public static AppException WidgetTitleRequired => new("STOREFRONT_004", "Sohbet başlığı boş olamaz.", (int)HttpStatusCode.BadRequest);
     public static AppException WidgetPositionInvalid => new("STOREFRONT_005", "Konum yalnız 'right' (sağ alt) ya da 'left' (sol alt) olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException WidgetColorInvalid => new("STOREFRONT_006", "Renk #RRGGBB biçiminde olmalıdır.", (int)HttpStatusCode.BadRequest);
@@ -38,6 +38,14 @@ public static class StorefrontErrors
 
     // ── Engelleme (sohbet içi); widget bu kodla yazma alanını kapatır ──
     public static AppException VisitorNotAllowed => new("STOREFRONT_143", "Bu sohbete mesaj yazamazsınız.", (int)HttpStatusCode.Forbidden);
+
+    // ── Sesli mesaj ve tepki (sohbet içi; sesli mesaj hataları panelde de kullanılır) ──
+    public static AppException VoiceUnavailable => new("STOREFRONT_145", "Sesli mesaj şu anda kullanılamıyor; lütfen yazın.", (int)HttpStatusCode.BadRequest);
+    public static AppException VoiceInvalid => new("STOREFRONT_146", "Ses kaydı okunamadı; yeniden kaydedin.", (int)HttpStatusCode.BadRequest);
+    public static AppException VoiceTooLarge(int maxSeconds) => new("STOREFRONT_147", $"Ses kaydı çok uzun; en fazla {maxSeconds} saniye kaydedin.", (int)HttpStatusCode.BadRequest);
+    public static AppException VoiceLimitReached => new("STOREFRONT_148", "Bu sohbette gönderilebilecek sesli mesaj sayısına ulaşıldı.", (int)HttpStatusCode.TooManyRequests);
+    public static AppException VoiceStoreFailed => new("STOREFRONT_149", "Ses kaydı saklanamadı; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+    public static AppException ReactionMessageNotFound => new("STOREFRONT_150", "Bu mesaja tepki verilemiyor.", (int)HttpStatusCode.NotFound);
 
     // ── Fotoğraf (sohbet içi) ──
     public static AppException PhotoUnavailable => new("STOREFRONT_134", "Fotoğraf gönderimi şu anda kullanılamıyor.", (int)HttpStatusCode.BadRequest);
@@ -82,6 +90,16 @@ public static class StorefrontErrors
     public static AppException QuickReplyShortCodeExists(string shortCode) => new("STOREFRONT_058", $"/{shortCode} kısayolu başka bir hızlı yanıtta kullanılıyor.", (int)HttpStatusCode.Conflict);
     public static AppException QuickReplyNotFound => new("STOREFRONT_059", "Hızlı yanıt bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
 
+    // ── Mesaj işlemleri, ürün kartı, sesli mesaj ve toplu işlem (Sohbetler) ──
+    public static AppException ReactionInvalid => new("STOREFRONT_060", "Bu emoji tepki olarak kullanılamıyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException ReactionNotAllowed => new("STOREFRONT_061", "Yalnız ziyaretçinin mesajına tepki verilebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException MessageNotEditable => new("STOREFRONT_062", "Yalnız kendi yazdığınız metin mesajını düzenleyebilirsiniz.", (int)HttpStatusCode.BadRequest);
+    public static AppException ForwardTargetInvalid(int max) => new("STOREFRONT_063", $"Mesajı iletmek için en az 1, en fazla {max} sohbet seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException MessageNotForwardable => new("STOREFRONT_064", "Bu mesaj iletilemez; yalnız yazı, fotoğraf, dosya, ses, ürün ve bağlantı iletilebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ProductCardUnavailable => new("STOREFRONT_065", "Ürün sitede satışta değil ya da fiyatı okunamadı; başka bir ürün seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException BulkSelectionInvalid(int max) => new("STOREFRONT_066", $"Toplu işlem için en az 1, en fazla {max} sohbet seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException BulkActionInvalid => new("STOREFRONT_067", "Bu toplu işlem bilinmiyor.", (int)HttpStatusCode.BadRequest);
+
     // ── Müşteriler (panel) ──
     public static AppException CustomerNotFound => new("STOREFRONT_022", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -111,6 +129,9 @@ public static class StorefrontErrors
     // ── Tema (panel) ──
     public static AppException WidgetThemeInvalid => new("STOREFRONT_040", "Seçilen sohbet teması geçersiz.", (int)HttpStatusCode.BadRequest);
 
+    // ── Sohbet düğmesinin biçimi (panel) ──
+    public static AppException LauncherStyleInvalid => new("STOREFRONT_068", "Seçilen sohbet düğmesi biçimi geçersiz.", (int)HttpStatusCode.BadRequest);
+
     // ── KVKK aydınlatma metni (panel) ──
     public static AppException PrivacyNoticeUrlInvalid(int maxLength) => new("STOREFRONT_046", $"KVKK aydınlatma metninin adresi geçersiz; https:// ile başlayan, en fazla {maxLength} karakterlik bir adres girin.", (int)HttpStatusCode.BadRequest);
 
@@ -118,6 +139,8 @@ public static class StorefrontErrors
     public static AppException CriticalStockInvalid(int max) => new("STOREFRONT_039", $"Kritik stok 0 ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 
     // ── Sepet (sohbet içi) ──
+    /// <summary>Widget'ın bağlı olduğu platforma sipariş yazılamıyor (ürün danışmanı); sepet ve sipariş düğmeleri gösterilmez.</summary>
+    public static AppException OrderingNotAvailable => new("STOREFRONT_144", "Sohbetten sipariş alınmıyor; ürünü sitedeki sayfasından satın alabilirsiniz.", (int)HttpStatusCode.BadRequest);
     public static AppException ActionInvalid(string action) => new("STOREFRONT_106", $"Bilinmeyen işlem: {action}", (int)HttpStatusCode.BadRequest);
     public static AppException ProductNotFound => new("STOREFRONT_107", "Ürün bulunamadı ya da satışta değil.", (int)HttpStatusCode.NotFound);
     public static AppException VariantRequired => new("STOREFRONT_108", "Lütfen önce beden / renk seçin.", (int)HttpStatusCode.BadRequest);
@@ -144,7 +167,7 @@ public static class StorefrontErrors
     public static AppException SavedAddressUnavailable => new("STOREFRONT_138", "Kayıtlı adresiniz şu anda okunamıyor; yeni adres girerek devam edebilirsiniz.", (int)HttpStatusCode.BadRequest);
     public static AppException CheckoutPaymentRequired => new("STOREFRONT_127", "Önce ödeme yöntemini seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException StockCheckFailed => new("STOREFRONT_133", "Stok şu anda kontrol edilemiyor, bu yüzden sipariş verilmedi. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
-    public static AppException OrderGatewayNotSupported(string code) => new("STOREFRONT_128", $"Bu e-ticaret eklentisine sipariş gönderilemiyor: {code}", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderGatewayNotSupported(string code) => new("STOREFRONT_128", $"Bu e-ticaret sitesinde sohbetten sipariş alınamıyor: {code}", (int)HttpStatusCode.BadRequest);
     public static AppException CityUnknown => new("STOREFRONT_130", "İli listeden seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException DistrictUnknown(string city) => new("STOREFRONT_131", $"İlçeyi listeden seçin ({city}).", (int)HttpStatusCode.BadRequest);
     public static AppException QuarterUnknown(string district) => new("STOREFRONT_132", $"Mahalleyi listeden seçin ({district}).", (int)HttpStatusCode.BadRequest);

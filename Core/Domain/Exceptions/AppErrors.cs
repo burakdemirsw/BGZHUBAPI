@@ -426,6 +426,8 @@ namespace Domain.Exceptions
         public static AppException IkasInvalidPackageStatus(string? status, string allowed) => new("IKAS_021", $"Geçersiz paket durumu: {status}. Kullanılabilecek durumlar: {allowed}.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasPackageNotResolved(string packageNumbers) => new("IKAS_022", $"Paket belirlenemedi; packageNumber gönderin. Siparişteki paketler: {packageNumbers}.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasSummaryDateRangeRequired => new("IKAS_023", "startDate ve endDate zorunludur.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasStorefrontChannelNotFound => new("IKAS_024", "İkas mağazasında web sitesi satış kanalı bulunamadı.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasSiteProductsUnreadable => new("IKAS_025", "İkas ürünleri okunamadı; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
 
         // ── Shopify ──
         /// <summary>

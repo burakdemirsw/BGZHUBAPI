@@ -26,8 +26,10 @@
  *   Liste yalnız tarayıcıdadır; sunucudan telefona göre sohbet istenmez (telefon doğrulanmamıştır). Listeden silinen
  *   sohbetin mağazadaki kaydı kalır; süresi dolan sohbet listeden kendiliğinden düşer.
  * - "Ürünü İncele" ürün detayını sohbetin içinde alttan açar (galeri, varyant, kategori / marka); "Sitede aç" ürün
- *   sayfasına gider. Detay açıkken yazılan mesajla ürünün numarası da gider (message productId): asistan "bunun kumaşı"
- *   gibi sorunun hangi ürün için olduğunu bilir; ürün mesajın altında görünür (viewed_product).
+ *   sayfasına gider. Mağazada sohbetten sipariş alınamıyorsa (config.canOrder false; örn. ikas) "Sepete ekle" hiç
+ *   gösterilmez, ürün kartında ve detayda ana düğme "Sitede aç" olur.
+ * - Detay açıkken yazılan mesajla ürünün numarası da gider (message productId): asistan "bunun kumaşı" gibi sorunun
+ *   hangi ürün için olduğunu bilir; ürün mesajın altında görünür (viewed_product).
  * - Stoğu sunucu "Siparişi tamamla"da, özette ve onayda siteden okur; beklerken "Stok kontrol ediliyor…" görünür. Özette
  *   kontrolün saati (stockCheckedDate), sepet ve özet kartında kontrolde değişenler (changes) yazar. Stoğa widget karar vermez.
  * - Sohbet o ziyarette (sekmede) açılmadıysa açma düğmesi hareketlenir; ayarda balon yazısı (launcherText) varsa birkaç
@@ -47,6 +49,8 @@
  *   tarayıcıdan anlaşılamaz (X-Frame-Options); bu yüzden "Yeni sekmede aç" hep görünür.
  * - Açma düğmesi sitenin kendi sabit düğmelerinin (WhatsApp, yukarı çık, çerez çubuğu, alt menü) üstüne binmez: duracağı
  *   alan düzenli ölçülür, doluysa düğme engelin üstüne kayar, engel kalkınca yerine iner (placeLauncher).
+ * - Düğmenin biçimi: config.launcherStyle "bar" ise yuvarlak düğme yerine sohbetin başlığını taşıyan çubuk çizilir (sf-bar);
+ *   balon ve yönlendirmeler çubuğun üstünde açılır. Diğer her değer yuvarlak düğmedir.
  * - Temalar: config.themeCode (classic / boutique / soft / dark; bilinmeyen değer classic) pencerenin hazır görünümünü seçer.
  *   Renk yine accentColor'dan gelir; koyu temada okunmayan renk açılır.
  * - Masaüstünde başlıktaki düğmeyle tam ekrana geçilir (sekmede hatırlanır, sohbet kapanınca normale döner);
@@ -70,6 +74,14 @@
  * - Temsilcinin dosyası "attachment" kartı olarak gelir (kind: image / video / document): fotoğraf ve video sohbette görünür,
  *   belge yeni sekmede açılır. Temsilci bir mesajı alıntıladıysa (mesajda replyTo) alıntı cevabın üstünde durur, dokununca o
  *   mesaja kaydırılır.
+ * - Sesli mesaj: config.canSendVoice açıksa (sunucuda yazıya dökme varsa) ve tarayıcı kayıt yapabiliyorsa yazma alanı boşken
+ *   gönder düğmesinin yerinde mikrofon durur. Kayıt en çok config.maxVoiceSeconds sürer ve gönderilene kadar tarayıcıda kalır
+ *   (message voice: base64, voiceSeconds). Asistan yazıya dökülmüş metni okur; sohbette yalnız çalar görünür ("voice" kartı).
+ * - Tepki: ziyaretçi temsilcinin mesajına emoji bırakır (reaction); temsilcinin ziyaretçi mesajına bıraktığı emoji ve
+ *   düzenlediği metin yoklama cevabındaki recent.changes ile gelir, mesaj yerinde yeniden çizilir (applyChanges).
+ * - Yazı biçimi: *kalın*, _italik_, ~üstü çizili~ (asistan metninde **kalın** da) ve bağlantılar (formatText). Temsilcinin
+ *   mesajındaki ilk bağlantının önizlemesi mesaj ekrana gelince sunucudan istenir (link-preview); tarayıcı o adrese gitmez.
+ * - "location", "contact" ve "sticker" kartları: bağlanan kanallardan gelen konum, kişi kartı ve çıkartma.
  * - Yazıyor bilgisi: temsilci yazarken yoklama cevabında isOperatorTyping gelir (en geç 5 sn'de görünür). Ziyaretçi yazarken
  *   en sık 4 sn'de bir typing gönderilir; yazdığı metin gitmez.
  * - Engelleme: mağaza ziyaretçiyi engellediyse (session / history cevabında isBlocked, mesajda STOREFRONT_143) yazma alanı
@@ -96,6 +108,7 @@
       clearTimeout(teaserTimer);
       clearTimeout(visibilityTimer);
       if (stopPlacement) stopPlacement();
+      cancelRecording();
       if (host) host.remove();
       delete window.__bgzStorefrontChat;
     },
@@ -155,6 +168,18 @@
   const TYPING_REPORT_MS = 4000;
   const PHOTO_PREFIX = 'data:image/jpeg;base64,';
   const PHOTO_BUSY_LABEL = 'Fotoğraf inceleniyor…';
+  /** Sesli mesaj: 145 mağazada kapalı, 146-148 kayıt kabul edilmedi (okunamadı, çok uzun, sohbetin sınırı doldu). */
+  const VOICE_UNAVAILABLE = 'STOREFRONT_145';
+  const VOICE_REJECTED = [VOICE_UNAVAILABLE, 'STOREFRONT_146', 'STOREFRONT_147', 'STOREFRONT_148'];
+  /** Tercih sırası: MP4 her tarayıcıda çalınır (iPhone Safari WebM'i açamayabilir). */
+  const VOICE_TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+  /** Konuşma için yeterli; dosya küçük kalır. */
+  const VOICE_BITS_PER_SECOND = 32000;
+  const VOICE_MIN_SECONDS = 1;
+  const VOICE_DEFAULT_MAX_SECONDS = 120;
+  const VOICE_BUSY_LABEL = 'Sesli mesajınız dinleniyor…';
+  /** Sunucunun kabul ettiği tepkiler (StorefrontReactions). */
+  const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
   const DEFAULT_PLACEHOLDER = 'Bir şey sorun…';
   const PRODUCT_PLACEHOLDER = 'Bu ürün hakkında sorun…';
   const LOCKED_PLACEHOLDER = 'Önce yukarıdaki formu doldurun';
@@ -195,6 +220,7 @@
 
   /* Sabit simgeler (dışarıdan veri girmez). */
   const ICONS = {
+    message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
     up: '<path d="M12 20V4"/><path d="m6 10 6-6 6 6"/>',
@@ -223,6 +249,10 @@
     dislike: '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>',
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/>',
+    play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
+    pause: '<path d="M8 5v14"/><path d="M16 5v14"/>',
+    smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01"/><path d="M15 9.5h.01"/>',
     image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
   };
 
@@ -324,6 +354,41 @@ button:disabled { cursor: default; }
 .sf-left .sf-fan { right: auto; left: 54px; }
 .sf-left .sf-petal { right: auto; left: 0; padding: 7px 18px 7px 92px; border-radius: 130px 26px 26px 130px / 50%; transform-origin: left top; }
 
+/* Çubuk düğme (config.launcherStyle "bar"): başlık ve simge. .sf-spot aynı içeriği taşır, ölçüsü çubukla aynı kalır */
+.sf-bar { --sf-edge: 24px; }
+.sf-bar .sf-launcher, .sf-bar .sf-spot {
+  width: auto; min-width: 196px; max-width: min(320px, calc(100vw - 2 * var(--sf-edge))); height: 44px; padding: 0 14px; border-radius: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+}
+.sf-bar .sf-launcher { background: var(--sf-accent); }
+.sf-bar .sf-launcher:hover { transform: translateY(-2px); }
+.sf-bar .sf-launcher::after { border-radius: 0; }
+.sf-bar .sf-launcher .sf-icon, .sf-bar .sf-spot .sf-icon { flex: none; }
+.sf-bar .sf-launcher .sf-icon svg, .sf-bar .sf-spot .sf-icon svg { width: 18px; height: 18px; }
+.sf-launcher-title {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 1.4;
+  letter-spacing: .04em; text-transform: uppercase;
+}
+.sf-bar .sf-badge { top: -10px; right: -8px; }
+.sf-bar .sf-teaser, .sf-bar.sf-left .sf-teaser {
+  bottom: calc(var(--sf-edge) + 58px + var(--sf-lift, 0px)); max-width: min(300px, calc(100vw - 2 * var(--sf-edge)));
+}
+.sf-bar .sf-teaser { right: var(--sf-edge); transform-origin: calc(100% - 24px) calc(100% + 36px); }
+.sf-bar.sf-left .sf-teaser { right: auto; left: var(--sf-edge); transform-origin: 24px calc(100% + 36px); }
+.sf-bar .sf-teaser::after { right: 18px; bottom: -6px; }
+.sf-bar.sf-left .sf-teaser::after { right: auto; left: 18px; }
+/* Çubuğun çevresi yelpazeye uygun değil: yönlendirmeler üstünde alt alta açılır */
+.sf-bar .sf-fan {
+  bottom: calc(var(--sf-edge) + 54px + var(--sf-lift, 0px)); right: var(--sf-edge); width: auto; height: auto;
+  display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px;
+}
+.sf-bar.sf-left .sf-fan { right: auto; left: var(--sf-edge); align-items: flex-start; }
+.sf-bar .sf-petal, .sf-bar.sf-left .sf-petal {
+  position: relative; max-width: min(320px, calc(100vw - 2 * var(--sf-edge))); min-height: 44px; padding: 7px 16px; border-width: 1px; border-radius: 0;
+  transform: translateY(10px);
+}
+.sf-bar.sf-fan-on .sf-petal { transform: none; }
+
 /* Yönlendirme düğmeleri: balonda alt alta (yalnız dokunmatik ekranda), sohbetin başında yan yana */
 .sf-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; }
 .sf-teaser .sf-shortcuts { flex-direction: column; flex-wrap: nowrap; }
@@ -350,6 +415,7 @@ button:disabled { cursor: default; }
   display: flex; flex-direction: column; overflow: hidden; transform-origin: bottom right; animation: sf-pop .28s cubic-bezier(.16, 1, .3, 1);
 }
 .sf-left .sf-panel { right: auto; left: 24px; transform-origin: bottom left; }
+@media (min-width: 481px) { .sf-bar .sf-panel { bottom: 82px; max-height: calc(100vh - 106px); max-height: calc(100dvh - 106px); } }
 /* Düğme yukarı kaymışsa pencere köşeye oturur (kısalmasın); düğme gizlenir, başlıktaki × kapatır */
 .sf-lifted .sf-panel { bottom: 24px; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); }
 .sf-lifted.sf-open .sf-launcher { display: none; }
@@ -575,6 +641,61 @@ button:disabled { cursor: default; }
 .sf-quote-name { color: var(--sf-accent); font-weight: 600; }
 .sf-quote-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; color: var(--sf-muted); }
 .sf-msg-found { animation: sf-found 1.6s ease-out; border-radius: 14px; }
+
+/* Sesli mesaj: kayıt çubuğu ve mesajdaki çalar */
+.sf-recorder {
+  display: flex; align-items: center; gap: 10px; max-width: 880px; margin: 0 auto; padding: 5px; border: 1px solid var(--sf-accent); border-radius: 24px;
+  background: var(--sf-bg); box-shadow: 0 0 0 4px var(--sf-accent-ring);
+}
+.sf-record-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--sf-danger); animation: sf-blink 1.2s infinite ease-in-out; }
+.sf-record-done .sf-record-dot { animation: none; background: var(--sf-muted); }
+.sf-record-time { flex: none; min-width: 38px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; }
+.sf-record-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sf-muted); font-size: 13px; }
+.sf-voice {
+  display: flex; align-items: center; gap: 10px; width: 236px; max-width: 88%; padding: 7px 14px 7px 7px; border: 1px solid var(--sf-border); border-radius: 22px;
+  background: var(--sf-bg); color: var(--sf-text);
+}
+.sf-voice-btn {
+  width: 36px; height: 36px; flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--sf-accent); color: var(--sf-accent-text);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sf-voice-btn:focus-visible { outline: 3px solid var(--sf-accent-ring); outline-offset: 2px; }
+.sf-voice-btn:disabled { opacity: .45; }
+.sf-voice-btn .sf-icon svg { width: 18px; height: 18px; }
+/* Çubuk incedir, tıklanan alan 36px'tir. */
+.sf-voice-track { position: relative; flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; background: transparent; }
+.sf-voice-track::before, .sf-voice-bar { content: ''; position: absolute; top: 16px; left: 0; height: 4px; border-radius: 2px; }
+.sf-voice-track::before { right: 0; background: var(--sf-border); }
+.sf-voice-bar { width: 0; background: var(--sf-accent); }
+.sf-voice-time { flex: none; color: var(--sf-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sf-pending .sf-voice { opacity: .6; }
+
+/* Tepki */
+.sf-react-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 0 7px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--sf-muted);
+}
+.sf-react-btn .sf-icon svg { width: 16px; height: 16px; }
+.sf-react-btn:hover { color: var(--sf-text); }
+.sf-react-btn:focus-visible, .sf-reactions button:focus-visible { outline: 2px solid var(--sf-accent-ring); outline-offset: -4px; }
+.sf-reactions { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px 5px; border: 1px solid var(--sf-border); border-radius: 22px; background: var(--sf-bg); box-shadow: var(--sf-shadow-md); }
+.sf-reactions button { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; font-size: 20px; line-height: 1; }
+.sf-reactions button:hover, .sf-reactions button[aria-pressed="true"] { background: var(--sf-accent-soft); }
+.sf-reacted { padding: 2px 8px; border: 1px solid var(--sf-border); border-radius: 14px; background: var(--sf-bg); font-size: 15px; line-height: 1.35; }
+
+/* Bağlantı önizlemesi, konum, kişi kartı, çıkartma */
+.sf-preview {
+  display: flex; max-width: 88%; width: 320px; border: 1px solid var(--sf-border); border-radius: 14px; overflow: hidden; background: var(--sf-bg);
+  color: var(--sf-text); text-decoration: none;
+}
+.sf-preview:hover, .sf-preview:focus-visible { border-color: var(--sf-accent); outline: none; }
+.sf-preview img { width: 84px; min-height: 84px; flex: none; object-fit: cover; background: var(--sf-soft); }
+.sf-preview-text { min-width: 0; padding: 9px 12px; font-size: 12.5px; line-height: 1.4; }
+.sf-preview-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
+.sf-preview-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; color: var(--sf-muted); }
+.sf-preview-site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sf-muted); font-size: 11.5px; }
+.sf-file-text a { display: block; padding: 2px 0; color: var(--sf-accent); font-size: 13px; overflow-wrap: anywhere; }
+.sf-sticker { display: block; width: 128px; height: 128px; object-fit: contain; }
 
 /* Kartlar */
 .sf-card {
@@ -810,7 +931,7 @@ label.sf-star:hover { transform: scale(1.12); }
 }
 .sf-theme-boutique :is(.sf-teaser, .sf-teaser::after, .sf-bubble, .sf-typing, .sf-card, .sf-btn, .sf-shortcut, .sf-input, .sf-select, .sf-send, .sf-attach,
   .sf-icon-btn, .sf-chip, .sf-option, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
-  .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-video, .sf-file, .sf-quote, .sf-system, .sf-sheet, .sf-page,
+  .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-video, .sf-file, .sf-voice, .sf-voice-btn, .sf-recorder, .sf-reactions, .sf-reacted, .sf-preview, .sf-quote, .sf-system, .sf-sheet, .sf-page,
   .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
 .sf-theme-boutique .sf-panel { border-radius: 0; }
 .sf-theme-boutique :is(.sf-btn-primary, .sf-btn-primary:hover, .sf-send, .sf-avatar, .sf-teaser-icon, .sf-tag, .sf-result-icon) { box-shadow: none; }
@@ -917,6 +1038,7 @@ label.sf-star:hover { transform: scale(1.12); }
   .sf-launcher, .sf-spot { right: 16px; width: 56px; height: 56px; }
   .sf-launcher { bottom: calc(16px + var(--sf-lift, 0px)); }
   .sf-spot { bottom: 16px; }
+  .sf-bar { --sf-edge: 16px; }
   .sf-left .sf-launcher, .sf-left .sf-spot { right: auto; left: 16px; }
   .sf-fan { bottom: calc(44px + var(--sf-lift, 0px)); right: 44px; }
   .sf-left .sf-fan { right: auto; left: 44px; }
@@ -937,6 +1059,7 @@ label.sf-star:hover { transform: scale(1.12); }
 }
 
 @keyframes sf-found { 0%, 60% { background: var(--sf-accent-ring); } 100% { background: transparent; } }
+@keyframes sf-blink { 50% { opacity: .25; } }
 @keyframes sf-pop { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes sf-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sf-sheet-in { from { transform: translateY(100%); } }
@@ -1107,16 +1230,20 @@ label.sf-star:hover { transform: scale(1.12); }
 
   /** Listede görünen tek satırlık metin. */
   function snippet(text) {
-    const line = String(text || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+    const line = String(text || '').replace(/\*\*/g, '').replace(/(^|[^\p{L}\p{N}])([*_~])(\S|\S.*?\S)\2(?![\p{L}\p{N}])/gu, '$1$3').replace(/\s+/g, ' ').trim();
     return line.length > 90 ? `${line.slice(0, 89)}…` : line;
   }
 
   /** Mesajın listedeki metni; yazısı yoksa "Fotoğraf", gönderilen dosyanın adı ya da verilen ad. */
-  const messageLabel = (message, fallback) => snippet(message.text) || (hasPhoto(message) ? 'Fotoğraf' : attachmentLabel(message) || fallback);
+  const messageLabel = (message, fallback) => (hasVoice(message) ? 'Sesli mesaj' : snippet(message.text) || (hasPhoto(message) ? 'Fotoğraf' : attachmentLabel(message) || fallback));
+
+  /** Yazısı olmayabilen kartların listedeki adı. */
+  const CARD_LABELS = { location: 'Konum', contact: 'Kişi kartı', sticker: 'Çıkartma' };
 
   function attachmentLabel(message) {
-    const card = list(message.cards).find((item) => item.type === 'attachment');
+    const card = list(message.cards).find((item) => item.type === 'attachment' || CARD_LABELS[item.type]);
     if (!card) return '';
+    if (CARD_LABELS[card.type]) return CARD_LABELS[card.type];
     return card.kind === 'image' ? 'Fotoğraf' : card.kind === 'video' ? 'Video' : snippet(card.fileName) || 'Belge';
   }
 
@@ -1259,34 +1386,66 @@ label.sf-star:hover { transform: scale(1.12); }
     return date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  /** Asistan metni: satır sonları, **kalın** ve http(s) bağlantıları; geri kalanı düz metin. */
-  function formatText(text) {
+  /** Biçimli parçalar: **kalın**, http(s) bağlantısı, *kalın* / _italik_ / ~üstü çizili~. */
+  const RICH_TEXT = /\*\*([^*]+)\*\*|(https?:\/\/[^\s<>()]+)|([*_~])(\S|\S.*?\S)\3/gi;
+  const RICH_TAGS = { '*': 'strong', _: 'em', '~': 's' };
+  const WORD_CHAR = /[\p{L}\p{N}]/u;
+
+  /**
+   * Mesaj metni: satır sonları, yazı biçimi ve http(s) bağlantıları; geri kalanı düz metin. İşaretler yalnız kelimenin dışında
+   * biçim sayılır ("2*3*4" ve "urun_kodu_1" olduğu gibi kalır). isAnswer: asistanın metni; içindeki yönlendirmeye tıklama sayılır.
+   */
+  function formatText(text, isAnswer) {
     const fragment = document.createDocumentFragment();
     String(text).split('\n').forEach((line, index) => {
       if (index > 0) fragment.append(document.createElement('br'));
-      line.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s<>()]+)/g).forEach((part) => {
-        if (!part) return;
-        if (part.length > 4 && part.indexOf('**') === 0 && part.lastIndexOf('**') === part.length - 2) {
-          fragment.append(el('strong', null, part.slice(2, -2)));
-        } else if (/^https?:\/\//i.test(part)) {
-          const href = safeUrl(part);
-          const page = href && shortcutPage(href);
-          const open = page && ((e) => {
-            trackClick('assistant', { url: page.url });
-            if (page.isPopup) openPage(e, href, page.label);
-          });
-          fragment.append(href
-            ? el('a', { href, target: '_blank', rel: 'noopener noreferrer', onclick: open }, part)
-            : part);
-        } else {
-          fragment.append(part);
-        }
-      });
+      appendRichText(fragment, line, isAnswer);
     });
     return fragment;
   }
 
+  function appendRichText(parent, line, isAnswer) {
+    const pattern = new RegExp(RICH_TEXT.source, RICH_TEXT.flags);
+    let start = 0;
+    let match;
+    while ((match = pattern.exec(line))) {
+      const [whole, strong, url, mark, inner] = match;
+      const end = match.index + whole.length;
+      if (mark && (WORD_CHAR.test(line[match.index - 1] || '') || WORD_CHAR.test(line[end] || ''))) {
+        pattern.lastIndex = match.index + 1;
+        continue;
+      }
+      if (match.index > start) parent.append(line.slice(start, match.index));
+      start = end;
+      if (url) {
+        // Cümlenin noktası bağlantıya girmez.
+        const address = url.replace(/[.,;:!?'"\]]+$/, '');
+        parent.append(textLink(address, isAnswer));
+        start = match.index + address.length;
+        pattern.lastIndex = start;
+      } else {
+        const node = document.createElement(strong ? 'strong' : RICH_TAGS[mark]);
+        appendRichText(node, strong || inner, isAnswer);
+        parent.append(node);
+      }
+    }
+    if (start < line.length) parent.append(line.slice(start));
+  }
+
+  /** Metindeki bağlantı; mağazanın yönlendirmelerinden biriyse ve pencerede açılıyorsa burada da öyle açılır. */
+  function textLink(address, isAnswer) {
+    const href = safeUrl(address);
+    if (!href) return address;
+    const page = shortcutPage(href);
+    const open = page && ((e) => {
+      if (isAnswer) trackClick('assistant', { url: page.url });
+      if (page.isPopup) openPage(e, href, page.label);
+    });
+    return el('a', { href, target: '_blank', rel: 'noopener noreferrer', onclick: open }, address);
+  }
+
   const hasPhoto = (message) => list(message.cards).some((card) => card.type === 'photo');
+  const hasVoice = (message) => list(message.cards).some((card) => card.type === 'voice');
 
   /**
    * Seçilen görseli tarayıcıda küçültüp JPEG'e çevirir (data adresi): yükleme küçülür, saydam zemin beyaz olur,
@@ -1395,6 +1554,13 @@ label.sf-star:hover { transform: scale(1.12); }
     ];
   }
 
+  /** Açma düğmesinin içi: yuvarlak düğmede yalnız simge, çubukta sohbetin başlığı ve simge. */
+  function launcherContent(isBar, title, open) {
+    if (!isBar) return [icon(open ? 'down' : 'chat')];
+    // lang: büyük harfe çevirirken i, İ olsun.
+    return [el('span', { class: 'sf-launcher-title', lang: 'tr' }, title), icon(open ? 'down' : 'message')];
+  }
+
   function render(config) {
     if (destroyed || !document.body || ui) return;
     host = document.createElement('div');
@@ -1408,10 +1574,11 @@ label.sf-star:hover { transform: scale(1.12); }
     const title = (config && config.title) || 'Sohbet';
     const themeCode = config && THEMES[config.themeCode] ? config.themeCode : DEFAULT_THEME;
     const theme = THEMES[themeCode];
-    const root = el('div', { class: `sf-root sf-theme-${themeCode} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${local.get('seen') ? ' sf-seen' : ''}` });
+    const isBar = !!config && config.launcherStyle === 'bar';
+    const root = el('div', { class: `sf-root sf-theme-${themeCode} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${isBar ? ' sf-bar' : ''}${local.get('seen') ? ' sf-seen' : ''}` });
     applyAccent(root, /^#[0-9a-f]{6}$/i.test((config && config.accentColor) || '') ? config.accentColor : DEFAULT_ACCENT, theme.darkSurface);
 
-    const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => { if (!state.open) trackClick('launcher'); toggle(); } }, icon('chat'));
+    const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => { if (!state.open) trackClick('launcher'); toggle(); } }, launcherContent(isBar, title, false));
     const thread = el('div', { class: 'sf-thread' });
     const messages = el('div', { class: 'sf-messages', role: 'log', 'aria-live': 'polite' }, thread);
     const textarea = el('textarea', { rows: 1, maxlength: MAX_MESSAGE_LENGTH, placeholder: DEFAULT_PLACEHOLDER, 'aria-label': 'Mesajınız' });
@@ -1424,9 +1591,12 @@ label.sf-star:hover { transform: scale(1.12); }
       hidden: !canSendPhoto, onclick: () => fileInput.click(),
     }, icon('camera'));
     const photoDraft = el('div', { class: 'sf-photo-draft', hidden: true });
-    const composerBox = el('div', { class: `sf-composer-box${canSendPhoto ? ' sf-has-attach' : ''}` }, attach, textarea, send);
+    // Mikrofon, yazı ve fotoğraf yokken gönder düğmesinin yerinde durur (updateSend).
+    const mic = el('button', { type: 'button', class: 'sf-attach', 'aria-label': 'Sesli mesaj kaydet', title: 'Sesli mesaj kaydet', hidden: true, onclick: () => startRecording() }, icon('mic'));
+    const composerBox = el('div', { class: `sf-composer-box${canSendPhoto ? ' sf-has-attach' : ''}` }, attach, textarea, mic, send);
+    const recorder = el('div', { class: 'sf-recorder', hidden: true });
     const composer = el('form', { class: 'sf-composer', onsubmit: (e) => { e.preventDefault(); sendMessage(); } },
-      photoDraft, composerBox, fileInput,
+      photoDraft, composerBox, recorder, fileInput,
       footnote());
     // Tam ekran ve kapatma düğmeleri iki görünümün başlığında da vardır.
     const expands = [];
@@ -1468,7 +1638,7 @@ label.sf-star:hover { transform: scale(1.12); }
 
     const panel = el('section', { class: 'sf-panel', role: 'dialog', 'aria-label': title, hidden: true }, chatView, listView);
 
-    const spot = el('div', { class: 'sf-spot', 'aria-hidden': 'true' });
+    const spot = el('div', { class: 'sf-spot', 'aria-hidden': 'true' }, isBar ? launcherContent(true, title, false) : null);
     root.append(spot, panel, launcher);
     shadow.append(style, root);
     document.body.append(host);
@@ -1497,12 +1667,13 @@ label.sf-star:hover { transform: scale(1.12); }
 
     ui = {
       root, spot, panel, launcher, chatView, stage, header, hours, messages, thread, textarea, send, expands,
-      listView, chats, chatCount, newChat, composerBox, attach, fileInput, photoDraft, rate,
+      listView, chats, chatCount, newChat, composerBox, attach, mic, recorder, fileInput, photoDraft, rate,
       // rating: sohbetin altındaki puanlama kartı (ya da puan sonrası teşekkür).
       rating: null,
       // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
-      typing: null, operatorTyping: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, config: config || {},
+      typing: null, operatorTyping: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, isBar, config: config || {},
     };
+    updateSend();
 
     // Sayfa değişse de (ör. "Ürünü İncele") açık sohbet açık, tam ekransa tam ekran kalır.
     setFull(tab.get('full') === '1');
@@ -1523,8 +1694,8 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Engelle düğme arasında bırakılan boşluk ve bundan yakın olanın engel sayıldığı mesafe (px; boşluktan küçük olmalı). */
   const PLACE_GAP = 12;
   const PLACE_REACH = 8;
-  /** Alan her yönde bu kadar noktadan yoklanır (~25 px arayla). */
-  const PLACE_SAMPLES = 4;
+  /** Alan her yönde en çok bu kadar arayla yoklanır (px); arada küçük düğme kaçmasın. */
+  const PLACE_SAMPLE_GAP = 26;
   /** Ekran yüksekliğinin bu oranından uzun öğe (perde, açılır menü) engel sayılmaz; düğme de bundan fazla yükselmez. */
   const PLACE_MAX_RATIO = 0.6;
   const PLACE_MAX_STEPS = 10;
@@ -1582,11 +1753,13 @@ label.sf-star:hover { transform: scale(1.12); }
   function obstacleTop(spot, offset, maxSize) {
     const left = spot.left - PLACE_REACH;
     const top = spot.top - offset - PLACE_REACH;
-    const stepX = (spot.width + 2 * PLACE_REACH) / (PLACE_SAMPLES - 1);
-    const stepY = (spot.height + 2 * PLACE_REACH) / (PLACE_SAMPLES - 1);
+    const width = spot.width + 2 * PLACE_REACH;
+    const height = spot.height + 2 * PLACE_REACH;
+    const countX = Math.ceil(width / PLACE_SAMPLE_GAP);
+    const countY = Math.ceil(height / PLACE_SAMPLE_GAP);
     const hits = new Set();
-    for (let x = 0; x < PLACE_SAMPLES; x++) {
-      for (let y = 0; y < PLACE_SAMPLES; y++) collectAt(document, left + x * stepX, top + y * stepY, hits);
+    for (let x = 0; x <= countX; x++) {
+      for (let y = 0; y <= countY; y++) collectAt(document, left + (x * width) / countX, top + (y * height) / countY, hits);
     }
 
     let highest = null;
@@ -1817,7 +1990,7 @@ label.sf-star:hover { transform: scale(1.12); }
     ui.launcher.setAttribute('aria-expanded', String(next));
     ui.launcher.setAttribute('aria-label', next ? 'Sohbeti kapat' : 'Sohbeti aç');
     ui.launcher.textContent = '';
-    ui.launcher.append(icon(next ? 'down' : 'chat'));
+    ui.launcher.append(...launcherContent(ui.isBar, ui.title, next));
     tab.set('open', next ? '1' : '0');
     renderBadge();
     schedulePoll();
@@ -1833,6 +2006,8 @@ label.sf-star:hover { transform: scale(1.12); }
       showView(state.view || tab.get('view') || (readChats().length ? 'list' : 'chat'));
     } else {
       closeDetails(true);
+      cancelRecording();
+      stopPlaying();
     }
   }
 
@@ -1845,6 +2020,8 @@ label.sf-star:hover { transform: scale(1.12); }
     ui.listView.hidden = !isList;
     if (isList) {
       closeDetails(true);
+      cancelRecording();
+      stopPlaying();
       state.confirmDelete = null;
       renderChats();
       refreshChats();
@@ -1951,6 +2128,8 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   function clearThread() {
+    cancelRecording();
+    stopPlaying();
     ui.thread.textContent = '';
     ui.phoneGate = null;
     ui.shortcuts = null;
@@ -2087,6 +2266,10 @@ label.sf-star:hover { transform: scale(1.12); }
   function updateSend() {
     ui.send.disabled = state.busy || state.phoneRequired || state.blocked || (!ui.textarea.value.trim() && !ui.photo);
     ui.attach.disabled = state.busy || state.phoneRequired || state.blocked;
+    const showMic = canRecord() && !ui.textarea.value.trim() && !ui.photo;
+    ui.mic.hidden = !showMic;
+    ui.mic.disabled = ui.attach.disabled;
+    ui.send.hidden = showMic;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -2132,6 +2315,170 @@ label.sf-star:hover { transform: scale(1.12); }
     ui.attach.hidden = true;
     ui.composerBox.classList.remove('sf-has-attach');
     local.remove('config');
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Sesli mesaj
+  // ---------------------------------------------------------------------------------------------------------------
+
+  const voiceType = window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder.isTypeSupported === 'function'
+    ? VOICE_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) || null
+    : null;
+
+  const canRecord = () => !!(voiceType && ui.config.canSendVoice);
+  const secondsLabel = (seconds) => `${Math.floor(seconds / 60)}:${pad(Math.floor(seconds % 60))}`;
+
+  /** Süren ya da gönderilmeyi bekleyen kayıt: { stream, recorder, chunks, startedAt, seconds, timer }; yoksa null. */
+  let recording = null;
+
+  async function startRecording() {
+    if (recording || state.busy || !state.loaded || state.phoneRequired || state.blocked) return;
+    const current = { stream: null, recorder: null, chunks: [], startedAt: 0, seconds: 0, timer: null };
+    recording = current;
+    stopPlaying();
+    try {
+      current.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // İzin penceresi açıkken sohbet kapatıldıysa.
+      if (recording !== current) {
+        releaseRecording(current);
+        return;
+      }
+      current.recorder = new MediaRecorder(current.stream, { mimeType: voiceType, audioBitsPerSecond: VOICE_BITS_PER_SECOND });
+      current.recorder.ondataavailable = (e) => { if (e.data && e.data.size) current.chunks.push(e.data); };
+      current.recorder.start();
+    } catch (e) {
+      releaseRecording(current);
+      if (recording !== current) return;
+      recording = null;
+      appendSystem(e && e.name === 'NotAllowedError'
+        ? 'Mikrofon izni verilmedi; tarayıcınızın ayarlarından izin verip tekrar deneyin.'
+        : 'Mikrofona ulaşılamadı; bağlı olduğunu kontrol edin ya da mesajınızı yazın.');
+      return;
+    }
+    current.startedAt = Date.now();
+    showRecorder(current);
+  }
+
+  function showRecorder(current) {
+    const max = Number(ui.config.maxVoiceSeconds) || VOICE_DEFAULT_MAX_SECONDS;
+    const time = el('div', { class: 'sf-record-time', role: 'timer' }, secondsLabel(0));
+    const label = el('div', { class: 'sf-record-label' }, 'Kaydediliyor…');
+    const sendButton = el('button', { type: 'button', class: 'sf-send', 'aria-label': 'Sesli mesajı gönder', title: 'Gönder', onclick: () => sendRecording() }, icon(THEMES[ui.config.themeCode] ? THEMES[ui.config.themeCode].sendIcon : 'send'));
+    ui.recorder.textContent = '';
+    ui.recorder.classList.remove('sf-record-done');
+    ui.recorder.append(
+      el('button', { type: 'button', class: 'sf-attach', 'aria-label': 'Kaydı sil', title: 'Kaydı sil', onclick: () => { cancelRecording(); if (!isMobile()) focusInput(); } }, icon('trash')),
+      el('span', { class: 'sf-record-dot', 'aria-hidden': 'true' }), time, label, sendButton);
+    ui.recorder.hidden = false;
+    ui.composerBox.hidden = true;
+    sendButton.focus({ preventScroll: true });
+    current.timer = setInterval(() => {
+      current.seconds = Math.min(max, (Date.now() - current.startedAt) / 1000);
+      time.textContent = secondsLabel(current.seconds);
+      if (current.seconds < max) return;
+      // Süre dolunca kayıt durur, ziyaretçinin göndermesi beklenir.
+      clearInterval(current.timer);
+      if (current.recorder.state !== 'inactive') current.recorder.stop();
+      ui.recorder.classList.add('sf-record-done');
+      label.textContent = 'En uzun süreye ulaşıldı';
+    }, 200);
+  }
+
+  /** Mikrofonu bırakır; tarayıcının kayıt göstergesi söner. */
+  function releaseRecording(current) {
+    clearInterval(current.timer);
+    if (current.stream) current.stream.getTracks().forEach((track) => track.stop());
+  }
+
+  function hideRecorder() {
+    ui.recorder.hidden = true;
+    ui.recorder.textContent = '';
+    ui.composerBox.hidden = false;
+  }
+
+  function cancelRecording() {
+    if (!recording) return;
+    const current = recording;
+    recording = null;
+    releaseRecording(current);
+    if (ui) hideRecorder();
+  }
+
+  /** Kaydı bitirip gönderir; yanlışlıkla dokunmayla oluşan çok kısa kayıt gönderilmez. */
+  function sendRecording() {
+    const current = recording;
+    if (!current || !current.recorder || state.busy) return;
+    const seconds = current.recorder.state === 'inactive' ? current.seconds : (Date.now() - current.startedAt) / 1000;
+    if (seconds < VOICE_MIN_SECONDS) {
+      cancelRecording();
+      appendSystem('Kayıt çok kısa; mikrofona dokunup konuştuktan sonra gönderin.');
+      return;
+    }
+    const finish = () => {
+      if (recording !== current) return;
+      const blob = new Blob(current.chunks, { type: voiceType.split(';')[0] });
+      cancelRecording();
+      if (blob.size) sendVoice({ blob, url: URL.createObjectURL(blob), seconds: Math.max(1, Math.round(seconds)) });
+      else appendSystem('Ses kaydedilemedi; tekrar deneyin ya da mesajınızı yazın.');
+    };
+    if (current.recorder.state === 'inactive') {
+      finish();
+      return;
+    }
+    // Son parça stop'tan sonra gelir.
+    current.recorder.onstop = finish;
+    current.recorder.stop();
+  }
+
+  const readBase64 = (blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).slice(String(reader.result).indexOf(',') + 1));
+    reader.onerror = () => reject(new ChatError('Ses kaydı okunamadı; yeniden kaydedin.', 0, null));
+    reader.readAsDataURL(blob);
+  });
+
+  async function sendVoice(voice) {
+    if (state.busy || !state.loaded) return;
+    const product = ui.sheet ? ui.sheet.product : null;
+    const token = sessionToken;
+    closeDetails();
+    closeRating();
+    const cards = [{ type: 'voice', localUrl: voice.url, durationSeconds: voice.seconds }];
+    if (product) cards.unshift({ type: 'viewed_product', name: product.name, imageUrl: product.imageUrl });
+    const pending = addMessage({ role: 'visitor', cards }, true);
+    pending.classList.add('sf-pending', 'sf-msg-new');
+    setBusy(true, VOICE_BUSY_LABEL);
+    try {
+      const data = await call('message', { text: '', productId: product ? product.productId : null, voice: await readBase64(voice.blob), voiceSeconds: voice.seconds });
+      pending.remove();
+      URL.revokeObjectURL(voice.url);
+      appendMessages(data && data.messages);
+    } catch (e) {
+      pending.remove();
+      if (e.code === PHONE_REQUIRED) showPhoneGate();
+      // Kabul edilmeyen kayıt yeniden gönderilmez; bağlantı vb. hatada kayıt kaybolmaz.
+      else appendSystem(e.message, VOICE_REJECTED.indexOf(e.code) < 0 && e.code !== VISITOR_BLOCKED ? () => { if (token === sessionToken) sendVoice(voice); } : null);
+      if (e.code === VOICE_UNAVAILABLE) disableVoice();
+      if (e.code === VISITOR_BLOCKED) setBlocked(true);
+    } finally {
+      setBusy(false);
+      schedulePoll();
+    }
+  }
+
+  /** Mağazada sesli mesaj kapandıysa (ayar önbelleği eski) düğme kaldırılır; ayar yeniden okunur. */
+  function disableVoice() {
+    ui.config.canSendVoice = false;
+    local.remove('config');
+    updateSend();
+  }
+
+  /** Aynı anda tek kayıt çalar. */
+  let playing = null;
+
+  function stopPlaying() {
+    if (playing) playing.pause();
+    playing = null;
   }
 
   /** Numarası sitede kayıtlı ziyaretçiye açılış mesajından sonra gösterilir; kayıtlı bilgi içermez. */
@@ -2341,6 +2688,34 @@ label.sf-star:hover { transform: scale(1.12); }
     if (state.open && state.view === 'list') renderChats();
   }
 
+  /** Temsilcinin düzenlediği metni ve bıraktığı tepkiyi ekrandaki mesaja işler; listede olmayan mesajın tepkisi yoktur. */
+  function applyChanges(recent) {
+    if (!recent || !Array.isArray(recent.ids)) return;
+    const changes = new Map(list(recent.changes).map((change) => [change.id, change]));
+    let isEdited = false;
+    recent.ids.forEach((id) => {
+      const item = shown.get(id);
+      if (!item) return;
+      const { message } = item;
+      const change = changes.get(id) || {};
+      const reaction = change.operatorReaction || null;
+      const hasNewText = !!change.editedDate && typeof change.text === 'string' && change.text !== message.text;
+      if (!hasNewText && reaction === (message.operatorReaction || null)) return;
+      message.operatorReaction = reaction;
+      if (hasNewText) {
+        message.text = change.text;
+        message.editedDate = change.editedDate;
+        isEdited = true;
+      }
+      const node = renderMessage(message, false, messageDate(message.createdDate));
+      item.node.replaceWith(node);
+      item.node = node;
+    });
+    if (!isEdited) return;
+    syncPreview();
+    if (state.open && state.view === 'list') renderChats();
+  }
+
   /** "Mesajlar" listesindeki satır silinen mesajın metnini göstermesin: önizleme ekranda duran son mesajdan yazılır. */
   function syncPreview(removed) {
     const chats = readChats();
@@ -2522,6 +2897,7 @@ label.sf-star:hover { transform: scale(1.12); }
       // Bu sırada başka sohbete geçildiyse sonuç atılır.
       if (!state.busy && token === sessionToken) {
         removeDeleted(data && data.recent, knownIds);
+        applyChanges(data && data.recent);
         setBlocked(data && data.isBlocked);
         showOperatorTyping(!!(data && data.isOperatorTyping));
         if (incoming.length) appendMessages(incoming);
@@ -2737,12 +3113,13 @@ label.sf-star:hover { transform: scale(1.12); }
     if (operator) body.append(el('div', { class: 'sf-sender' }, 'Müşteri Temsilcisi'));
     const cards = list(message.cards);
     if (message.replyTo) body.append(quote(message.replyTo));
-    // Fotoğraf ve dosya yazının üstünde durur.
+    // Fotoğraf, dosya ve ses yazının üstünde durur.
     cards.forEach((card) => {
-      if (card.type === 'photo') body.append(photoCard(card));
-      else if (card.type === 'attachment') body.append(attachmentCard(card));
+      const renderer = MEDIA_RENDERERS[card.type];
+      if (renderer) body.append(renderer(card));
     });
-    if (message.text) body.append(el('div', { class: 'sf-bubble' }, visitor || operator ? message.text : formatText(message.text)));
+    // Sesli mesajın metni yazıya dökülmüş hâlidir; asistan ve temsilci okur, sohbette yalnız ses durur.
+    if (message.text && !hasVoice(message)) body.append(el('div', { class: 'sf-bubble' }, formatText(message.text, !visitor && !operator)));
 
     const products = cards.filter((card) => card.type === 'product');
     if (products.length) body.append(el('div', { class: 'sf-carousel' }, products.map(productCard)));
@@ -2754,8 +3131,13 @@ label.sf-star:hover { transform: scale(1.12); }
       if (STATEFUL_CARDS.indexOf(card.type) >= 0) view.setAttribute('data-stateful', '');
       body.append(view);
     });
-    const meta = el('div', { class: 'sf-meta' }, timeLabel(date || new Date()));
-    body.append(canRate(message) ? el('div', { class: 'sf-meta-row' }, meta, feedbackButtons(message)) : meta);
+    if (operator && message.id && message.text && !hasVoice(message) && /https?:\/\//i.test(message.text)) body.append(linkPreview(message));
+    if (visitor && message.operatorReaction) {
+      body.append(el('div', { class: 'sf-reacted', title: 'Müşteri temsilcisinin tepkisi', role: 'img', 'aria-label': `Müşteri temsilcisinin tepkisi: ${message.operatorReaction}` }, message.operatorReaction));
+    }
+    const meta = el('div', { class: 'sf-meta' }, timeLabel(date || new Date()), message.editedDate ? ' · düzenlendi' : null);
+    if (operator && message.id) body.append(reactionBar(message, meta));
+    else body.append(canRate(message) ? el('div', { class: 'sf-meta-row' }, meta, feedbackButtons(message)) : meta);
 
     const role = visitor ? 'sf-msg-visitor' : operator ? 'sf-msg-operator' : 'sf-msg-assistant';
     return el('div', { class: `sf-msg ${role}${fresh && !visitor ? ' sf-msg-new' : ''}` },
@@ -2821,6 +3203,90 @@ label.sf-star:hover { transform: scale(1.12); }
     return el('div', { class: 'sf-feedback', role: 'group', 'aria-label': 'Bu cevap yeterli mi?' }, buttons.map(({ node }) => node));
   }
 
+  /** Temsilci mesajının saati ve tepki düğmesi; düğme altı emojiyi açar, seçili emojiye yeniden basınca tepki kalkar. */
+  function reactionBar(message, meta) {
+    const chosen = el('button', { type: 'button', class: 'sf-reacted', onclick: () => open(choices.hidden) });
+    const add = el('button', { type: 'button', class: 'sf-react-btn', 'aria-label': 'Tepki ver', title: 'Tepki ver', onclick: () => open(choices.hidden) }, icon('smile'));
+    const choices = el('div', { class: 'sf-reactions', role: 'group', 'aria-label': 'Tepki seçin', hidden: true },
+      REACTIONS.map((emoji) => el('button', { type: 'button', 'aria-label': `Tepki: ${emoji}`, 'data-emoji': emoji, onclick: () => save(message.visitorReaction === emoji ? null : emoji) }, emoji)));
+    let saving = false;
+
+    function open(isOpen) {
+      choices.hidden = !isOpen;
+      add.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    function show(emoji) {
+      message.visitorReaction = emoji;
+      chosen.textContent = emoji || '';
+      chosen.hidden = !emoji;
+      chosen.setAttribute('aria-label', `Tepkiniz: ${emoji}; değiştir`);
+      add.hidden = !!emoji;
+      choices.querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', String(button.getAttribute('data-emoji') === emoji)));
+    }
+
+    async function save(emoji) {
+      if (saving) return;
+      const previous = message.visitorReaction || null;
+      const token = sessionToken;
+      saving = true;
+      open(false);
+      show(emoji);
+      try {
+        await post('reaction', { publicKey, sessionToken: token, messageId: message.id, emoji });
+      } catch (e) {
+        show(previous);
+        if (token === sessionToken) appendSystem(e.message);
+      } finally {
+        saving = false;
+      }
+    }
+
+    show(message.visitorReaction || null);
+    open(false);
+    return [choices, el('div', { class: 'sf-meta-row' }, meta, chosen, add)].reduce((box, node) => { box.append(node); return box; }, document.createDocumentFragment());
+  }
+
+  /** Okunan önizlemeler (mesaj + metin → istek): mesaj yeniden çizilince tekrar istenmez. */
+  const linkPreviews = new Map();
+
+  /** Temsilcinin mesajındaki bağlantının önizlemesi; mesaj ekrana gelince istenir, önizlemesi olmayan adreste boş kalır. */
+  function linkPreview(message) {
+    const slot = el('div', { hidden: true });
+    const key = `${message.id}|${message.text}`;
+
+    async function load() {
+      if (!linkPreviews.has(key)) linkPreviews.set(key, post('link-preview', { publicKey, sessionToken, messageId: message.id }).catch(() => null));
+      const preview = await linkPreviews.get(key);
+      const href = preview && safeUrl(preview.url);
+      if (!href || !slot.isConnected) return;
+      const picture = safeUrl(preview.imageUrl);
+      const atBottom = ui.messages.scrollHeight - ui.messages.scrollTop - ui.messages.clientHeight < 80;
+      slot.replaceWith(el('a', { class: 'sf-preview', href, target: '_blank', rel: 'noopener noreferrer' },
+        picture ? el('img', { src: picture, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }) : null,
+        el('div', { class: 'sf-preview-text' },
+          el('div', { class: 'sf-preview-title' }, preview.title),
+          preview.description ? el('div', { class: 'sf-preview-desc' }, preview.description) : null,
+          el('div', { class: 'sf-preview-site' }, preview.siteName))));
+      if (atBottom) scrollToBottom();
+    }
+
+    // Uzun geçmişteki bütün bağlantılar birden istenmesin.
+    if (window.IntersectionObserver) {
+      const observer = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        load();
+      }, { root: ui.messages, rootMargin: '100px' });
+      slot.hidden = false;
+      slot.style.height = '1px';
+      observer.observe(slot);
+    } else {
+      setTimeout(load, 0);
+    }
+    return slot;
+  }
+
   const errorBox = () => el('div', { class: 'sf-error', role: 'alert', hidden: true });
 
   function image(url, className, alt) {
@@ -2881,7 +3347,25 @@ label.sf-star:hover { transform: scale(1.12); }
     return el('button', { type: 'button', class: 'sf-btn sf-btn-primary', disabled: !product.isInStock, onclick: onAdd }, icon('cart'), 'Sepete ekle');
   }
 
-  /** Ürün kartı: varyant seçimi, "Sepete ekle" ve "Ürünü İncele" (görsel ve ad da ürün detayını açar). */
+  /** Sohbetten sepete ekleme ve sipariş yapılabilir; sunucu belirtmediyse (eski önbellek) yapılabilir sayılır. */
+  const canOrder = () => ui.config.canOrder !== false;
+
+  /**
+   * "Sitede aç": ürünün sayfası aynı sekmede açılır. Telefonda sohbet tam ekran olduğundan yeni sayfada kapalı açılır;
+   * masaüstünde tam ekrandaysa ürün görünsün diye normal boyutta açılır. Ürünün adresi yoksa null.
+   */
+  function visitButton(product, placement) {
+    const url = safeUrl(product.productUrl);
+    if (!url) return null;
+    const onVisit = () => {
+      trackClick(placement, { productAction: 'product_site', productId: product.productId });
+      if (isMobile()) tab.set('open', '0');
+      else if (state.full) tab.set('full', '0');
+    };
+    return el('a', { class: `sf-btn${canOrder() ? '' : ' sf-btn-primary'}`, href: url, onclick: onVisit }, icon('external'), 'Sitede aç');
+  }
+
+  /** Ürün kartı: varyant seçimi, ana düğme ("Sepete ekle"; sipariş alınmayan mağazada "Sitede aç") ve "Ürünü İncele" (görsel ve ad da ürün detayını açar). */
   function productCard(product) {
     const choice = productChoice(product);
     const { variants } = choice;
@@ -2921,7 +3405,7 @@ label.sf-star:hover { transform: scale(1.12); }
         select,
         hint,
         el('div', { class: 'sf-actions sf-actions-stack' },
-          addToCartButton(choice, hint, 'product_card'),
+          canOrder() ? addToCartButton(choice, hint, 'product_card') : visitButton(product, 'product_card'),
           el('button', { type: 'button', class: 'sf-btn', onclick: open }, 'Ürünü İncele'))));
   }
 
@@ -3006,15 +3490,6 @@ label.sf-star:hover { transform: scale(1.12); }
       if (chips) chips.sync();
     });
 
-    // Ürün sayfası aynı sekmede açılır. Telefonda sohbet tam ekran olduğundan yeni sayfada kapalı açılır;
-    // masaüstünde tam ekrandaysa ürün görünsün diye normal boyutta açılır.
-    const url = safeUrl(product.productUrl);
-    const onVisit = () => {
-      trackClick('product_sheet', { productAction: 'product_site', productId: product.productId });
-      if (isMobile()) tab.set('open', '0');
-      else if (state.full) tab.set('full', '0');
-    };
-
     const close = el('button', { type: 'button', class: 'sf-icon-btn', 'aria-label': 'Ürün detaylarını kapat', title: 'Kapat', onclick: () => closeDetails() }, icon('close'));
     const head = el('div', { class: 'sf-sheet-head' }, 'Ürün Detayları', close);
     const sheet = el('div', { class: 'sf-sheet', role: 'dialog', 'aria-label': `Ürün detayları: ${product.name}` },
@@ -3033,8 +3508,8 @@ label.sf-star:hover { transform: scale(1.12); }
       el('div', { class: 'sf-sheet-foot' },
         hint,
         el('div', { class: 'sf-actions' },
-          addToCartButton(choice, hint, 'product_sheet'),
-          url ? el('a', { class: 'sf-btn', href: url, onclick: onVisit }, icon('external'), 'Sitede aç') : null)));
+          canOrder() ? addToCartButton(choice, hint, 'product_sheet') : null,
+          visitButton(product, 'product_sheet'))));
     const layer = el('div', { class: 'sf-sheet-layer', onclick: (e) => { if (e.target === layer) closeDetails(); } }, sheet);
     bindSheetDrag(head, sheet);
 
@@ -3584,7 +4059,91 @@ label.sf-star:hover { transform: scale(1.12); }
         card.size ? el('div', { class: 'sf-file-size' }, sizeLabel(Number(card.size))) : null));
   }
 
+  /** Sesli mesaj. localUrl: gönderim sürerken tarayıcıdaki kayıt. Süre karttan okunur; tarayıcı bazı kayıtların süresini bilmez. */
+  function voiceCard(card) {
+    const src = card.localUrl || safeUrl(card.url);
+    const total = Math.max(1, Number(card.durationSeconds) || 1);
+    const time = el('div', { class: 'sf-voice-time' }, secondsLabel(total));
+    const bar = el('span', { class: 'sf-voice-bar' });
+    const button = el('button', { type: 'button', class: 'sf-voice-btn', disabled: !src, 'aria-label': 'Sesli mesajı dinle' }, icon('play'));
+    const track = el('button', { type: 'button', class: 'sf-voice-track', disabled: !src, 'aria-label': 'Kayıtta ilerle' }, bar);
+    let audio = null;
+
+    function show(isPlaying) {
+      button.textContent = '';
+      button.append(icon(isPlaying ? 'pause' : 'play'));
+      button.setAttribute('aria-label', isPlaying ? 'Duraklat' : 'Sesli mesajı dinle');
+    }
+
+    function load() {
+      if (audio) return audio;
+      audio = new Audio(src);
+      audio.addEventListener('play', () => show(true));
+      audio.addEventListener('pause', () => show(false));
+      audio.addEventListener('timeupdate', () => {
+        bar.style.width = `${Math.min(100, (audio.currentTime / total) * 100)}%`;
+        time.textContent = secondsLabel(audio.currentTime || total);
+      });
+      audio.addEventListener('ended', () => {
+        bar.style.width = '0';
+        time.textContent = secondsLabel(total);
+      });
+      audio.addEventListener('error', () => {
+        show(false);
+        time.textContent = 'Açılamadı';
+      });
+      return audio;
+    }
+
+    function play() {
+      const current = load();
+      if (playing && playing !== current) playing.pause();
+      playing = current;
+      const started = current.play();
+      if (started) started.catch(() => show(false));
+    }
+
+    button.addEventListener('click', () => {
+      if (audio && !audio.paused) audio.pause();
+      else play();
+    });
+    track.addEventListener('click', (e) => {
+      const box = track.getBoundingClientRect();
+      // Klavyeyle basılınca konum yoktur; yalnız başlatılır.
+      if (e.detail && box.width) load().currentTime = Math.min(0.98, Math.max(0, (e.clientX - box.left) / box.width)) * total;
+      play();
+    });
+    return el('div', { class: 'sf-voice', role: 'group', 'aria-label': `Sesli mesaj, ${total} saniye` }, button, track, time);
+  }
+
+  /** Haritada açılan konum. */
+  function locationCard(card) {
+    const latitude = Number(card.latitude);
+    const longitude = Number(card.longitude);
+    const href = isFinite(latitude) && isFinite(longitude) ? `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}` : null;
+    return el(href ? 'a' : 'div', { class: 'sf-file', href, target: href && '_blank', rel: href && 'noopener noreferrer' }, icon('pin'),
+      el('div', { class: 'sf-file-text' },
+        el('div', { class: 'sf-file-name' }, card.name || 'Konum'),
+        el('div', { class: 'sf-file-size' }, card.address || 'Haritada aç')));
+  }
+
+  function contactCard(card) {
+    const phone = String(card.phone || '').replace(/[^\d+]/g, '');
+    return el('div', { class: 'sf-file' }, icon('user'),
+      el('div', { class: 'sf-file-text' },
+        el('div', { class: 'sf-file-name' }, card.name || 'Kişi kartı'),
+        phone ? el('a', { href: `tel:${phone}` }, card.phone) : null,
+        card.email ? el('a', { href: `mailto:${encodeURIComponent(card.email).replace('%40', '@')}` }, card.email) : null));
+  }
+
+  const stickerCard = (card) => image(card.imageUrl, 'sf-sticker', 'Çıkartma');
+
+  /** Yazının üstünde duran kartlar. */
+  const MEDIA_RENDERERS = { photo: photoCard, attachment: attachmentCard, voice: voiceCard, sticker: stickerCard };
+
   const CARD_RENDERERS = {
+    location: locationCard,
+    contact: contactCard,
     viewed_product: viewedProductCard,
     cart_added: cartAddedCard,
     cart: cartCard,

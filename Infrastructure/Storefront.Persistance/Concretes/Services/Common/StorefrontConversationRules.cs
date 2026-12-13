@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Conversation;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
+using Storefront.Domain.Exceptions;
 
 namespace Storefront.Persistance.Concretes.Services.Common;
 
@@ -25,7 +27,24 @@ internal static partial class StorefrontConversationRules
     /// <summary>Fotoğraf kartının CardsJson'daki izi (kartlar camelCase ve boşluksuz yazılır).</summary>
     public const string PhotoCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Photo + "\"";
 
+    public const string VoiceCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Voice + "\"";
+
     private const string AttachmentCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Attachment + "\"";
+
+    /// <summary>Temsilci mesajının en fazla uzunluğu.</summary>
+    public const int MaxOperatorMessageLength = 2000;
+
+    /// <summary>Metni olmayan mesajın kartına göre listede görünen adı; burada olmayan kart "Kart gönderildi" görünür.</summary>
+    private static readonly IReadOnlyDictionary<string, string> CardPreviews = new Dictionary<string, string>
+    {
+        [StorefrontCodes.CardTypes.Photo] = "Fotoğraf",
+        [StorefrontCodes.CardTypes.Voice] = VoicePreview,
+        [StorefrontCodes.CardTypes.Location] = "Konum",
+        [StorefrontCodes.CardTypes.Contact] = "Kişi kartı",
+        [StorefrontCodes.CardTypes.Sticker] = "Çıkartma",
+    };
+
+    private const string VoicePreview = "Sesli mesaj";
 
     /// <summary>
     /// Widget'ın son isteğinden bu kadar saniye geçmediyse ziyaretçi "çevrimiçi" sayılır. Widget açıkken 5, kapalıyken
@@ -115,9 +134,43 @@ internal static partial class StorefrontConversationRules
             if (cardsJson.Contains(AttachmentCardMarker, StringComparison.Ordinal))
                 text = AttachmentPreview(cardsJson);
             else
-                return cardsJson.Contains(PhotoCardMarker, StringComparison.Ordinal) ? "Fotoğraf" : "Kart gönderildi";
+                return CardPreviews.FirstOrDefault(p => HasCard(cardsJson, p.Key)).Value ?? "Kart gönderildi";
+        }
+        else if (HasCard(cardsJson, StorefrontCodes.CardTypes.Voice))
+        {
+            text = $"{VoicePreview}: {text}";
         }
         return text.Length <= PreviewMaxLength ? text : text[..(PreviewMaxLength - 1)] + "…";
+    }
+
+    public static bool HasCard(string? cardsJson, string cardType)
+        => cardsJson?.Contains($"\"type\":\"{cardType}\"", StringComparison.Ordinal) == true;
+
+    /// <summary>Tepki listedeki emojilerden biridir; boş değer tepkiyi kaldırır (null).</summary>
+    public static string? ReadReaction(string? emoji)
+    {
+        if (string.IsNullOrWhiteSpace(emoji))
+            return null;
+        return StorefrontReactions.All.FirstOrDefault(r => r == emoji.Trim()) ?? throw StorefrontErrors.ReactionInvalid;
+    }
+
+    /// <summary>Temsilcinin yazdığı metin; sınırı aşarsa hata.</summary>
+    public static string ReadOperatorText(string? value)
+    {
+        var text = value?.Trim() ?? string.Empty;
+        return text.Length > MaxOperatorMessageLength ? throw StorefrontErrors.OperatorMessageTooLong(MaxOperatorMessageLength) : text;
+    }
+
+    public static string? TruncateOperatorText(string? value)
+        => value is { Length: > MaxOperatorMessageLength } ? value[..(MaxOperatorMessageLength - 1)] + "…" : value;
+
+    /// <summary>Temsilci yazabilir mi: süresi dolan oturumun ziyaretçisi mesajı göremez, engellenen kişiye yazılamaz.</summary>
+    public static void EnsureWritable(StorefrontChatSession session)
+    {
+        if (session.ExpireDate <= DateTime.UtcNow)
+            throw StorefrontErrors.ConversationExpired;
+        if (session.IsBlocked)
+            throw StorefrontErrors.VisitorBlocked;
     }
 
     /// <summary>Temsilcinin gönderdiği dosyanın kısa adı: "Fotoğraf", "Video" ya da "Belge: fatura.pdf".</summary>
@@ -148,7 +201,15 @@ internal static partial class StorefrontConversationRules
             message.SenderUserId is { } userId && userNames.TryGetValue(userId, out var name) ? name : null,
             message.CreatedDate,
             message.IsLiked,
-            replyTo);
+            replyTo,
+            message.SenderUserId,
+            message.OperatorReaction,
+            message.VisitorReaction,
+            message.EditedDate,
+            message.IsStarred,
+            message.IsForwarded,
+            message.DeliveredDate,
+            message.ReadDate);
 
     public static JsonElement? ParseCards(string? json)
     {

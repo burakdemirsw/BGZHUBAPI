@@ -18,6 +18,7 @@ using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
+using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Chat;
@@ -26,7 +27,8 @@ namespace Storefront.Persistance.Concretes.Services.Chat;
 /// Site chatbotunun AI cevabı. Model yalnız okuma araçlarını kullanır (ürün arama, ürün ayrıntısı, benzer ürün bulma,
 /// ürün kartı gösterme, sepeti gösterme, firmanın tanımladığı sayfaya yönlendirme); fiyat ve stok her zaman dış sistemden canlı okunur. Ziyaretçi fotoğraf
 /// gönderdiyse mağazada fotoğrafa benzeyen ürünler aranır ve sonuç modele notla verilir (benzerlik modelin tahmini değildir). Sepete ekleme ve sipariş kart
-/// düğmeleriyle yapılır, modelin elinde bu araçlar yoktur. Mağaza bilgileri ve ek talimatlar ortak Bilgi Bankası'ndan
+/// düğmeleriyle yapılır, modelin elinde bu araçlar yoktur; sipariş alınamayan platformda (ikas) asistan yalnız ürün danışmanıdır
+/// ve ziyaretçiyi ürünün sayfasına yönlendirir. Mağaza bilgileri ve ek talimatlar ortak Bilgi Bankası'ndan
 /// (dbo.KnowledgeBaseEntries, uygulama STOREFRONT_ASSISTANT) okunur; model uygulamanın AI Ayarları'ndan gelir
 /// (dbo.AiAppModelSettings: şirketin seçimi → genel varsayılan → ilk aktif sağlayıcı).
 /// </summary>
@@ -41,17 +43,18 @@ public class StorefrontAssistantService(
     IStorefrontImageSearchService imageSearchService,
     IStorefrontCartService cartService,
     IStorefrontShortcutService shortcutService,
+    StorefrontOrderGatewayResolver gatewayResolver,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontAssistantService> logger) : IStorefrontAssistantService
 {
     private const string UnavailableText = "Şu anda cevap veremiyorum, lütfen biraz sonra tekrar deneyin.";
     /// <summary>Sohbet başına harcama sınırı dolunca AI yerine giden cevap; tutar ziyaretçiye söylenmez.</summary>
     private const string CostLimitText = "Bu sohbette verebileceğim cevapların sınırına ulaştık. Yeni bir sohbet başlatırsanız sorularınızı yanıtlamaya devam ederim; sepetinizdeki ürünlerin siparişini ise buradan tamamlayabilirsiniz.";
+    /// <summary>Sohbetten sipariş alınmayan sitede aynı durumun cevabı.</summary>
+    private const string AdvisorCostLimitText = "Bu sohbette verebileceğim cevapların sınırına ulaştık. Yeni bir sohbet başlatırsanız sorularınızı yanıtlamaya devam ederim.";
     private const string CardsOnlyText = "Sizin için bulduklarım:";
     private const int MaxVariantsInToolOutput = 50;
     private const int LowStockThreshold = 3;
-    /// <summary>Ürün kartının galerisindeki en fazla görsel (kart her mesajla birlikte saklanır).</summary>
-    private const int MaxCardImages = 10;
 
     private const string SearchProductsTool = "search_products";
     private const string GetProductDetailsTool = "get_product_details";
@@ -76,8 +79,9 @@ public class StorefrontAssistantService(
         var turn = new AssistantTurn(widget, session);
         try
         {
+            turn.CanOrder = await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not null;
             if (await IsCostLimitReachedAsync(widget, session, cancellationToken))
-                return new StorefrontAssistantReply(CostLimitText, []);
+                return new StorefrontAssistantReply(turn.CanOrder ? CostLimitText : AdvisorCostLimitText, []);
 
             var model = await appModelService.ResolveAsync(KnowledgeBaseApps.StorefrontAssistant, widget.CompanyId, cancellationToken);
             if (model is null)
@@ -91,7 +95,7 @@ public class StorefrontAssistantService(
             var input = await BuildHistoryAsync(session.Id, cancellationToken);
             if (photo is not null)
                 await AttachPhotoAsync(input, photo, turn, cancellationToken);
-            var tools = BuildTools(turn.Links);
+            var tools = BuildTools(turn);
             var logContext = new AiRequestLogContext(widget.CompanyId, Source: AiRequestSources.StorefrontChat, SourceRecordId: session.Id);
 
             var result = await openAiClient.SendChatCompletionAsync(instructions, input, tools, logContext, model.ModelCodes, model.AiProviderId, cancellationToken);
@@ -202,19 +206,16 @@ public class StorefrontAssistantService(
         builder.AppendLine("- Türkçe, kısa ve samimi cevap ver (çoğunlukla 1-3 cümle). Ziyaretçiye \"siz\" diye hitap et.");
         builder.AppendLine("- Ürün, fiyat, stok, beden ve renk bilgisini yalnız araçlardan gelen veriye dayandır; tahmin etme, uydurma. Araçta olmayan bilgi için bilmediğini söyle.");
         builder.AppendLine($"- Ürün aramak için {SearchProductsTool} kullan. Aramada kök kelime kullan (\"elbiseler\" yerine \"elbise\"); sonuç yoksa eş anlamlı ya da daha genel bir kelimeyle bir kez daha dene. Ziyaretçi ürün linki, sitedeki ürün numarası, stok kodu ya da barkod yazarsa onu değiştirmeden ara.");
-        builder.AppendLine($"- Ürün önerirken ürünleri {ShowProductsTool} ile kart olarak göster (en fazla {_options.MaxProductCards}). Kartta görsel, fiyat, beden/renk seçimi ve \"Sepete ekle\" düğmesi vardır; kartta görünen bilgiyi metinde tekrar sıralama, kısa bir cümleyle kartları tanıt.");
+        builder.AppendLine($"- Ürün önerirken ürünleri {ShowProductsTool} ile kart olarak göster (en fazla {_options.MaxProductCards}). Kartta görsel, fiyat, beden/renk seçimi ve \"{(turn.CanOrder ? "Sepete ekle" : "Sitede aç")}\" düğmesi vardır; kartta görünen bilgiyi metinde tekrar sıralama, kısa bir cümleyle kartları tanıt.");
         builder.AppendLine($"- Beden, renk ya da stok sorulursa {GetProductDetailsTool} ile canlı bilgiyi al.");
         builder.AppendLine($"- Kumaş, içerik, kalıp, ölçü, bakım gibi ürün özellikleri sorulursa {GetProductDetailsTool} çıktısındaki description alanından (mağazanın ürün açıklaması) yalnız sorulanı kısaca cevapla, açıklamayı olduğu gibi kopyalama. Orada yazmıyorsa ürün açıklamasında belirtilmediğini söyle, tahmin etme. Açıklamada geçen fiyat, stok ve kampanyayı kullanma; güncel fiyat ve stok variants alanındadır.");
         builder.AppendLine($"- Ziyaretçi mesajının sonundaki notta detayına baktığı ürün yazıyorsa \"bu\", \"bunun\" ya da ürün adı geçmeyen ürün sorusu o ürün içindir: hangi ürün olduğunu sorma, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla; ürünün kartını yeniden gösterme. Mesaj başka bir konudaysa ya da başka ürün arıyorsa notu dikkate alma.");
         builder.AppendLine($"- Ziyaretçi fotoğraf gönderirse mesajın sonundaki notta mağazada fotoğrafa görsel olarak en çok benzeyen ürünler benzerlik yüzdesiyle yazar; fotoğrafı sen de görebilirsin. Fotoğraftaki ürünle aynı ya da en yakın olanları {ShowProductsTool} ile göster: benzerlik %{ProbableMatchPercent} ve üzerindeyse \"fotoğraftaki ürün bu olabilir\" de, daha düşükse \"benzer ürünler\" olarak sun; fotoğraftakiyle ilgisi olmayan ürünü gösterme. Notta ürün yoksa fotoğrafta gördüğün ürünü (tür, renk, desen) {SearchProductsTool} ile ara. Fotoğraf ürün değilse (ekran görüntüsü, belge vb.) içeriğine göre yardımcı ol. Fotoğraftaki kişiler hakkında yorum yapma, kim olduklarını söyleme.");
         builder.AppendLine($"- Ziyaretçi bir ürünün benzerlerini isterse {FindSimilarProductsTool} kullan ve bulunanları {ShowProductsTool} ile göster.");
-        builder.AppendLine("- Sepete ekleme ziyaretçinin kartlardaki \"Sepete ekle\" düğmesiyle yapılır; sen sepete ürün ekleyemez, çıkaramazsın. Ziyaretçi eklemek isterse ürünün kartını göster ve düğmeyi kullanmasını söyle.");
-        builder.AppendLine($"- Ziyaretçi sepetini sorarsa {ViewCartTool} ile sepet kartını göster.");
-        builder.AppendLine($"- Ziyaretçi sipariş vermek isterse {ViewCartTool} ile sepet kartını göster ve karttaki \"Siparişi tamamla\" düğmesine basmasını söyle. Müşteri bilgileri, telefon doğrulama, adres, ödeme yöntemi ve sipariş onayı sırayla kartlarla alınır; sen sipariş veremezsin.");
-        builder.AppendLine("- Ad, telefon, e-posta, adres gibi bilgileri sen sorma ve kaydetme; ziyaretçi bunları mesajla yazarsa kartlardaki formu kullanmasını söyle. Geçmişte gösterilen formların içeriğini bilmezsin, tahmin etme.");
-        if (session.IsCustomerRecognized)
-            builder.AppendLine("- Bu ziyaretçinin telefonu sitede kayıtlı bir üyenin: siparişte ad ve e-posta yeniden istenmez, kayıtlı adresini kullanmak isteyip istemediği kartla sorulur (isterse yeni adres girer). Kayıtlı bilgilerini sorarsa adını ve adresini bilmediğini, \"Siparişi tamamla\" adımında kayıtlı adresini seçebileceğini söyle; tahmin etme.");
-        builder.AppendLine("- Sipariş sonucu kartı gösterildiyse sipariş numarasını ve ödeme yöntemini oradan söyleyebilirsin; siparişin ve kargonun güncel durumunu bilmezsin, tahmin etme.");
+        if (turn.CanOrder)
+            AppendOrderRules(builder, session);
+        else
+            AppendAdvisorRules(builder);
         builder.AppendLine(turn.Links.ContainsKey(StorefrontCodes.ShortcutTypes.OrderTracking)
             ? $"- Ziyaretçi siparişinin ya da kargosunun durumunu, ne zaman geleceğini, siparişini nasıl takip edeceğini ya da iade / değişim işlemini sorarsa sipariş numarası ya da telefon isteme, müşteri hizmetlerine yönlendirme: hemen {ShowLinkTool} ile {StorefrontCodes.ShortcutTypes.OrderTracking} düğmesini göster ve siparişini o düğmeyle açılan sayfadan görebileceğini kısaca söyle. Yeni sipariş vermek isteyene bu düğmeyi gösterme."
             : "- Kargo durumu, iade ya da iptal için mağazaya yönlendir.");
@@ -226,7 +227,7 @@ public class StorefrontAssistantService(
         builder.AppendLine("- Ürün ve varyant kimliklerini (product_id, variant_id) ziyaretçiye yazma. Geçmişteki köşeli parantezli notlar sistem notudur, cevabına yazma.");
 
         AppendLinks(builder, turn.Links);
-        AppendWorkingHours(builder, widget);
+        AppendWorkingHours(builder, widget, turn.CanOrder);
 
         // Bilgi Bankası'ndaki talimatlar ve bilgiler toplam sınırı aşmayacak kadar eklenir; talimatlar önce gelir.
         var remaining = _options.MaxKnowledgeLength;
@@ -234,6 +235,26 @@ public class StorefrontAssistantService(
         AppendEntries(builder, "MAĞAZA BİLGİLERİ", knowledge, e => $"### {e.Title}\n{e.Content}\n", ref remaining);
 
         return builder.ToString();
+    }
+
+    /// <summary>Sepet ve siparişin kartlardaki düğmelerle yürümesi.</summary>
+    private static void AppendOrderRules(StringBuilder builder, StorefrontChatSession session)
+    {
+        builder.AppendLine("- Sepete ekleme ziyaretçinin kartlardaki \"Sepete ekle\" düğmesiyle yapılır; sen sepete ürün ekleyemez, çıkaramazsın. Ziyaretçi eklemek isterse ürünün kartını göster ve düğmeyi kullanmasını söyle.");
+        builder.AppendLine($"- Ziyaretçi sepetini sorarsa {ViewCartTool} ile sepet kartını göster.");
+        builder.AppendLine($"- Ziyaretçi sipariş vermek isterse {ViewCartTool} ile sepet kartını göster ve karttaki \"Siparişi tamamla\" düğmesine basmasını söyle. Müşteri bilgileri, telefon doğrulama, adres, ödeme yöntemi ve sipariş onayı sırayla kartlarla alınır; sen sipariş veremezsin.");
+        builder.AppendLine("- Ad, telefon, e-posta, adres gibi bilgileri sen sorma ve kaydetme; ziyaretçi bunları mesajla yazarsa kartlardaki formu kullanmasını söyle. Geçmişte gösterilen formların içeriğini bilmezsin, tahmin etme.");
+        if (session.IsCustomerRecognized)
+            builder.AppendLine("- Bu ziyaretçinin telefonu sitede kayıtlı bir üyenin: siparişte ad ve e-posta yeniden istenmez, kayıtlı adresini kullanmak isteyip istemediği kartla sorulur (isterse yeni adres girer). Kayıtlı bilgilerini sorarsa adını ve adresini bilmediğini, \"Siparişi tamamla\" adımında kayıtlı adresini seçebileceğini söyle; tahmin etme.");
+        builder.AppendLine("- Sipariş sonucu kartı gösterildiyse sipariş numarasını ve ödeme yöntemini oradan söyleyebilirsin; siparişin ve kargonun güncel durumunu bilmezsin, tahmin etme.");
+    }
+
+    /// <summary>Sohbetten sipariş alınmayan site: asistan ürünü bulur ve anlatır, satın alma ürünün sayfasında yapılır.</summary>
+    private static void AppendAdvisorRules(StringBuilder builder)
+    {
+        builder.AppendLine($"- Bu sohbette sepet yoktur ve sipariş alınmaz; ürün sitedeki sayfasından satın alınır. Ziyaretçi ürünü almak, sepete eklemek ya da sipariş vermek isterse ürünün kartını {ShowProductsTool} ile göster ve karttaki \"Sitede aç\" düğmesiyle ürünün sayfasına geçip oradan satın alabileceğini söyle. Sepete eklediğini ya da sipariş aldığını asla söyleme.");
+        builder.AppendLine("- Sitedeki sepetini, üyeliğini ve geçmiş siparişlerini göremezsin; sorarsa bunu söyle, tahmin etme.");
+        builder.AppendLine("- Ad, telefon, e-posta, adres ve kart bilgisi isteme; ziyaretçi yazarsa sohbette paylaşmamasını söyle.");
     }
 
     /// <summary>Firmanın tanımladığı sayfalar ve ne zaman gösterilecekleri; sipariş takip sayfasının kuralı ayrıca yazılıdır.</summary>
@@ -250,7 +271,7 @@ public class StorefrontAssistantService(
     }
 
     /// <summary>Müşteri temsilcisi mesai saatleri ve şu an açık olup olmadığı (ayar açıksa).</summary>
-    private static void AppendWorkingHours(StringBuilder builder, StorefrontWidget widget)
+    private static void AppendWorkingHours(StringBuilder builder, StorefrontWidget widget, bool canOrder)
     {
         var now = DateTime.UtcNow;
         if (StorefrontWorkingHours.For(widget)?.GetInfo(now) is not { } info)
@@ -261,7 +282,7 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Mesai saatleri (Türkiye saati): {info.Summary}. Yazılmayan günler kapalıdır.");
         builder.AppendLine($"- Şu an: {StorefrontWorkingHours.NowText(now)}; {(info.IsOpen ? "mesai saatleri içinde" : $"mesai saatleri dışında, bir sonraki mesai: {info.NextOpening}")}.");
         builder.AppendLine("- Mesai saati, temsilciyle görüşme ya da mağazaya ulaşma sorulursa veya ziyaretçiyi müşteri hizmetlerine yönlendiriyorsan bu saatleri söyle; mesai dışındaysa bir sonraki mesainin ne zaman başladığını da belirt. Sormadıkça her cevapta tekrarlama.");
-        builder.AppendLine("- Bu saatler müşteri temsilcileri içindir; sen her saat ürün sorularını yanıtlar, sipariş için yardımcı olursun. Temsilcinin belirli bir saatte arayacağı ya da yazacağı sözünü verme. Mağaza bilgilerinde farklı bir mesai saati yazıyorsa buradaki geçerlidir.");
+        builder.AppendLine($"- Bu saatler müşteri temsilcileri içindir; sen her saat ürün sorularını {(canOrder ? "yanıtlar, sipariş için yardımcı olursun" : "yanıtlarsın")}. Temsilcinin belirli bir saatte arayacağı ya da yazacağı sözünü verme. Mağaza bilgilerinde farklı bir mesai saati yazıyorsa buradaki geçerlidir.");
     }
 
     /// <summary>Başlık altına kayıtları sığdığı kadar ekler; sığmayan kayıttan sonrası eklenmez.</summary>
@@ -296,11 +317,11 @@ public class StorefrontAssistantService(
         {
             if (message.RoleCode == StorefrontCodes.MessageRoles.Visitor)
             {
-                input.Add(new OpenAiInputItem { Role = "user", Content = message.Content + DescribeCards(message.CardsJson) });
+                input.Add(new OpenAiInputItem { Role = "user", Content = message.Content + DescribeCards(message.CardsJson, message.Content.Length > 0) });
                 continue;
             }
 
-            var text = message.Content + DescribeCards(message.CardsJson);
+            var text = message.Content + DescribeCards(message.CardsJson, message.Content.Length > 0);
             if (text.Length > 0)
                 input.Add(new OpenAiInputItem { Role = "assistant", Content = new List<OpenAiContentPart> { new() { Type = "output_text", Text = text } } });
         }
@@ -309,7 +330,7 @@ public class StorefrontAssistantService(
     }
 
     /// <summary>Kayıtlı kartların modele verilen kısa notu (hangi ürün gösterildi, sepete ne eklendi).</summary>
-    private static string DescribeCards(string? cardsJson)
+    private static string DescribeCards(string? cardsJson, bool hasText)
     {
         if (string.IsNullOrWhiteSpace(cardsJson))
             return string.Empty;
@@ -337,6 +358,19 @@ public class StorefrontAssistantService(
                         break;
                     case StorefrontCodes.CardTypes.Attachment:
                         notes.Add($"müşteri temsilcisi bir dosya gönderdi: {GetString(card, "fileName")}");
+                        break;
+                    // Yazıya dökülen ses mesajın metnindedir; dökülemediyse asistan yazmasını ister
+                    case StorefrontCodes.CardTypes.Voice:
+                        notes.Add(hasText ? "sesli mesajdan yazıya döküldü" : "sesli mesaj gönderildi ama yazıya dökülemedi; ne dediği bilinmiyor");
+                        break;
+                    case StorefrontCodes.CardTypes.Location:
+                        notes.Add($"konum gönderildi: {GetString(card, "name")} {GetString(card, "address")}".TrimEnd());
+                        break;
+                    case StorefrontCodes.CardTypes.Contact:
+                        notes.Add("kişi kartı gönderildi");
+                        break;
+                    case StorefrontCodes.CardTypes.Sticker:
+                        notes.Add("çıkartma gönderildi");
                         break;
                     case StorefrontCodes.CardTypes.CartAdded:
                         notes.Add($"sepete eklendi: {GetString(card, "productName")} {GetString(card, "variantLabel")}".TrimEnd());
@@ -394,9 +428,12 @@ public class StorefrontAssistantService(
     private static string GetNumber(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetRawText() : "?";
 
-    private List<OpenAiTool> BuildTools(IReadOnlyDictionary<string, StorefrontShortcutSetting> links)
+    private List<OpenAiTool> BuildTools(AssistantTurn turn)
     {
-        var tools = BuildProductTools();
+        var links = turn.Links;
+        var tools = BuildProductTools(turn.CanOrder);
+        if (turn.CanOrder)
+            tools.Add(ViewCartToolDefinition);
         if (links.Count == 0)
             return tools;
 
@@ -416,7 +453,14 @@ public class StorefrontAssistantService(
         return tools;
     }
 
-    private List<OpenAiTool> BuildProductTools() =>
+    private static readonly OpenAiTool ViewCartToolDefinition = new()
+    {
+        Name = ViewCartTool,
+        Description = "Ziyaretçinin sohbetteki sepetini kart olarak gösterir ve içeriğini döner.",
+        Parameters = new OpenAiFunctionParameters { Properties = new Dictionary<string, OpenAiPropertyDefinition>() },
+    };
+
+    private List<OpenAiTool> BuildProductTools(bool canOrder) =>
     [
         new()
         {
@@ -447,7 +491,7 @@ public class StorefrontAssistantService(
         new()
         {
             Name = ShowProductsTool,
-            Description = $"Ürünleri ziyaretçiye 'Sepete ekle' düğmeli kart olarak gösterir (en fazla {_options.MaxProductCards} ürün).",
+            Description = $"Ürünleri ziyaretçiye '{(canOrder ? "Sepete ekle" : "Sitede aç")}' düğmeli kart olarak gösterir (en fazla {_options.MaxProductCards} ürün).",
             Parameters = new OpenAiFunctionParameters
             {
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
@@ -475,12 +519,6 @@ public class StorefrontAssistantService(
                 Required = ["product_id"],
             },
         },
-        new()
-        {
-            Name = ViewCartTool,
-            Description = "Ziyaretçinin sohbetteki sepetini kart olarak gösterir ve içeriğini döner.",
-            Parameters = new OpenAiFunctionParameters { Properties = new Dictionary<string, OpenAiPropertyDefinition>() },
-        },
     ];
 
     private async Task<string> ExecuteToolAsync(string? name, string? arguments, AssistantTurn turn, CancellationToken cancellationToken)
@@ -496,7 +534,7 @@ public class StorefrontAssistantService(
                 GetProductDetailsTool => await GetProductDetailsAsync(GetString(args, "product_id"), turn, cancellationToken),
                 ShowProductsTool => await ShowProductsAsync(ReadStringArray(args, "product_ids"), turn, cancellationToken),
                 FindSimilarProductsTool => await FindSimilarProductsAsync(GetString(args, "product_id"), turn, cancellationToken),
-                ViewCartTool => await ViewCartAsync(turn, cancellationToken),
+                ViewCartTool when turn.CanOrder => await ViewCartAsync(turn, cancellationToken),
                 ShowLinkTool => ShowLink(GetString(args, "page"), turn),
                 _ => Serialize(new { error = $"Bilinmeyen araç: {name}" }),
             };
@@ -616,7 +654,7 @@ public class StorefrontAssistantService(
                 list_price = v.ListPrice,
                 currency = v.CurrencyCode,
                 in_stock = v.IsAvailable,
-                low_stock = v.IsAvailable && v.StockQuantity <= LowStockThreshold,
+                low_stock = v.IsAvailable && !v.SellsWithoutStock && v.StockQuantity <= LowStockThreshold,
             }),
         });
     }
@@ -633,7 +671,7 @@ public class StorefrontAssistantService(
                 continue;
 
             var product = await GetLiveProductAsync(productId, turn, cancellationToken);
-            var card = product is { IsActive: true } ? ToProductCard(product, turn.Widget.AllowedDomains) : null;
+            var card = product is { IsActive: true } ? StorefrontProductCards.Create(product, turn.Widget.AllowedDomains) : null;
             if (card is null)
             {
                 notAvailable.Add(productId);
@@ -687,36 +725,6 @@ public class StorefrontAssistantService(
         return product;
     }
 
-    /// <summary>Ürün kartı; fiyatı olmayan ürün gösterilmez. Kartın fiyatı stoktaki ilk varyantınkidir.</summary>
-    private static StorefrontProductCard? ToProductCard(StorefrontCatalogProductModel product, string allowedDomains)
-    {
-        var variants = product.ActiveVariants
-            .Where(v => v.Price > 0)
-            .Select(v => new { Model = v, Card = new StorefrontProductCardVariant(v.ExternalVariantId, v.Label, v.Price, v.ListPrice, v.IsAvailable) })
-            .ToList();
-        if (variants.Count == 0)
-            return null;
-
-        var primary = variants.FirstOrDefault(v => v.Card.IsInStock) ?? variants[0];
-        return new StorefrontProductCard(
-            product.ExternalProductId,
-            product.Name,
-            product.Brand,
-            product.Category,
-            StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl ?? primary.Model.ImageUrl, allowedDomains),
-            product.ImageUrls
-                .Select(url => StorefrontDomainRules.ResolveSiteUrl(url, allowedDomains))
-                .OfType<string>()
-                .Take(MaxCardImages)
-                .ToList(),
-            StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, allowedDomains),
-            primary.Card.Price,
-            primary.Card.ListPrice,
-            primary.Model.CurrencyCode,
-            product.IsInStock,
-            variants.Select(v => v.Card).ToList());
-    }
-
     private static IReadOnlyList<string> ReadStringArray(JsonElement element, string name)
     {
         if (!element.TryGetProperty(name, out var value))
@@ -745,6 +753,8 @@ public class StorefrontAssistantService(
     {
         public StorefrontWidget Widget { get; } = widget;
         public StorefrontChatSession Session { get; } = session;
+        /// <summary>Sohbetten sipariş alınabiliyor; değilse asistan yalnız ürün danışmanıdır.</summary>
+        public bool CanOrder { get; set; }
         public List<StorefrontChatCard> Cards { get; } = [];
         /// <summary>Gösterilebilecek yönlendirme sayfaları (anahtar → sayfa).</summary>
         public IReadOnlyDictionary<string, StorefrontShortcutSetting> Links { get; set; } = new Dictionary<string, StorefrontShortcutSetting>();

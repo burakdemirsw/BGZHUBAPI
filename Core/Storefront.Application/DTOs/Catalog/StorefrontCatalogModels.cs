@@ -32,8 +32,8 @@ public sealed record StorefrontCatalogProductModel(
 
     public int TotalStock => ActiveVariants.Sum(v => Math.Max(v.StockQuantity, 0));
 
-    /// <summary>Stoğu en yüksek satıştaki varyantın stoğu.</summary>
-    public int MaxVariantStock => ActiveVariants.Select(v => Math.Max(v.StockQuantity, 0)).DefaultIfEmpty(0).Max();
+    /// <summary>Stoğu en yüksek satıştaki varyantın stoğu; stoksuz da satılan varyant hep satılabilir sayılır.</summary>
+    public int MaxVariantStock => ActiveVariants.Select(v => v.SellsWithoutStock ? int.MaxValue : Math.Max(v.StockQuantity, 0)).DefaultIfEmpty(0).Max();
 
     /// <summary>Stoklardan kritik stok düşülmüş hâli: her varyantta yalnız satılabilir adet kalır.</summary>
     public StorefrontCatalogProductModel WithCriticalStock(int criticalStock)
@@ -60,8 +60,14 @@ public sealed record StorefrontCatalogVariantModel(
     string? ImageUrl,
     IReadOnlyList<string> Barcodes)
 {
-    public bool IsAvailable => IsActive && StockQuantity > 0 && Price > 0;
+    /// <summary>Site bu varyantı stoğu bitse de satar (ikas: "stok yokken satmaya devam et").</summary>
+    public bool SellsWithoutStock { get; init; }
+
+    public bool IsAvailable => IsActive && (StockQuantity > 0 || SellsWithoutStock) && Price > 0;
 }
+
+/// <summary>Sağlayıcıdan okunan ürün sayfası. HasNext false ise son sayfadır; sayfadaki ürün sayısı son sayfayı göstermez.</summary>
+public sealed record StorefrontCatalogPage(IReadOnlyList<StorefrontCatalogProductModel> Items, bool HasNext);
 
 /// <summary>Ürün dizini senkronlanacak eklenti.</summary>
 public sealed record StorefrontCatalogTarget(Guid CompanyId, Guid CompanyExtensionId, string ProviderCode);

@@ -40,8 +40,6 @@ public class StorefrontCatalogService(
     private const int FailedRetryMinutes = 30;
     private const int MaxErrorLength = 1000;
 
-    private static readonly string[] SupportedProviderCodes = [StorefrontCodes.SourceProviders.Ticimax];
-
     /// <inheritdoc />
     public async Task<StorefrontCatalogStatusResponse?> GetStatusAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -74,7 +72,7 @@ public class StorefrontCatalogService(
     {
         var settings = await backgroundJobService.BindSettingsAsync(
             BackgroundJobCodes.StorefrontCatalogSync, CopyDefaults(options.Value), cancellationToken);
-        var targets = await referenceRepository.GetCatalogTargetsAsync(SupportedProviderCodes, null, cancellationToken);
+        var targets = await referenceRepository.GetCatalogTargetsAsync(StorefrontCodes.SourceProviders.Supported, null, cancellationToken);
         if (targets.Count == 0)
             return [];
 
@@ -191,7 +189,7 @@ internal sealed class StorefrontCatalogSyncRunner(
             for (var page = 1; page <= maxPages; page++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var items = await provider.GetPageAsync(target.CompanyId, page, StorefrontCatalogService.PageSize, cancellationToken);
+                var (items, hasNext) = await provider.GetPageAsync(target.CompanyId, page, StorefrontCatalogService.PageSize, cancellationToken);
                 var now = DateTime.UtcNow;
                 await catalogRepository.UpsertAsync(
                     target.CompanyExtensionId,
@@ -200,7 +198,7 @@ internal sealed class StorefrontCatalogSyncRunner(
                 // Ürün kaydedildikten sonra: görsel taraması yalnız dizindeki ürünlere bakar.
                 await imageIndexService.QueueAsync(target, items, cancellationToken);
 
-                if (items.Count < StorefrontCatalogService.PageSize)
+                if (!hasNext)
                 {
                     reachedEnd = true;
                     break;
