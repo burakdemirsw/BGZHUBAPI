@@ -41,6 +41,11 @@ public class StorefrontWidget : BaseEntity
     /// <summary>Bir sohbette yapay zekâya harcanabilecek en fazla tutar (TL); boşsa sınır yoktur.</summary>
     public decimal? MaxAiCostPerChat { get; set; }
     /// <summary>
+    /// Kritik stok: sitedeki stok gerçeği tutmayabilir diye her varyantın satılmayan son adetleri. Sohbette satılabilir stok
+    /// "sitedeki stok - kritik stok"tur; 0 ise stoğun tamamı satılır.
+    /// </summary>
+    public int CriticalStock { get; set; }
+    /// <summary>
     /// Yönlendirmeler (JSON): balondaki ve sohbetin başındaki düğmeler ile asistanın gösterdiği sayfalar. Boşsa hiç
     /// kaydedilmemiştir (yalnız sipariş takip); "[]" firmanın bütün yönlendirmeleri kaldırdığını söyler.
     /// </summary>

@@ -27,7 +27,8 @@ public record StorefrontWidgetResponse(
     StorefrontWorkingHoursSettings WorkingHours,
     decimal? MaxAiCostPerChat,
     string VisibilityMode,
-    IReadOnlyList<StorefrontShortcutSetting> Shortcuts);
+    IReadOnlyList<StorefrontShortcutSetting> Shortcuts,
+    int CriticalStock);
 
 /// <summary>Widget'ın bağlanabileceği e-ticaret eklentisi.</summary>
 public record StorefrontSourceOptionResponse(
@@ -56,6 +57,8 @@ public record StorefrontWidgetPageResponse(
 /// VisibilityMode: sohbet sitede her zaman (always), yalnız mesai saatlerinde (within) ya da yalnız mesai dışında (outside)
 /// görünür; saatler WorkingHours günleridir. Verilmezse kayıtlı değer korunur.
 /// Shortcuts (yönlendirmeler) verilmezse kayıtlı değer korunur; boş liste bütün yönlendirmeleri kaldırır.
+/// CriticalStock: sohbette satılabilir stok bulunurken sitedeki stoktan her varyant için düşülen adet (0: düşülmez).
+/// Verilmezse kayıtlı değer korunur.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -73,4 +76,5 @@ public record SaveStorefrontWidgetRequest(
     StorefrontWorkingHoursSettings? WorkingHours = null,
     decimal? MaxAiCostPerChat = null,
     string? VisibilityMode = null,
-    IReadOnlyList<StorefrontShortcutSetting>? Shortcuts = null);
+    IReadOnlyList<StorefrontShortcutSetting>? Shortcuts = null,
+    int? CriticalStock = null);

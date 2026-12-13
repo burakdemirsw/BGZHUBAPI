@@ -19,6 +19,7 @@ internal sealed class StorefrontCatalogProductConfiguration : IEntityTypeConfigu
         entity.Property(e => e.MinPrice).HasPrecision(18, 2);
         entity.Property(e => e.CurrencyCode).HasMaxLength(3);
         entity.Property(e => e.TotalStock).HasPrecision(18, 2);
+        entity.Property(e => e.MaxVariantStock).HasPrecision(18, 2);
         entity.Property(e => e.SearchText).HasMaxLength(1000).IsRequired();
         entity.HasIndex(e => new { e.CompanyExtensionId, e.ExternalProductId }).IsUnique();
     }

@@ -36,6 +36,10 @@
  *   Yönlendirme ya bir sayfa açar (order_tracking: sipariş takip, link) ya da sohbeti açıp hazır soruyu sorar (message;
  *   telefon bekleniyorsa girildikten sonra). Hepsi yeni sohbetin başında da durur. Asistanın yönlendirmesi mesajda "link"
  *   kartı olarak gelir.
+ * - Sayfa penceresi: isPopup olan yönlendirme yeni sekme yerine sitenin üstünde açılan pencerede (iframe) gösterilir
+ *   (openPage); asistanın metnindeki aynı adres de orada açılır. Ctrl / Shift + tık ve "Yeni sekmede aç" yine sekme açar.
+ *   Mağazanın kendi sayfası pencerede açılınca widget orada ikinci kez yüklenmez. Sayfanın iframe'e izin verip vermediği
+ *   tarayıcıdan anlaşılamaz (X-Frame-Options); bu yüzden "Yeni sekmede aç" hep görünür.
  * - Açma düğmesi sitenin kendi sabit düğmelerinin (WhatsApp, yukarı çık, çerez çubuğu, alt menü) üstüne binmez: duracağı
  *   alan düzenli ölçülür, doluysa düğme engelin üstüne kayar, engel kalkınca yerine iner (placeLauncher).
  * - Masaüstünde başlıktaki düğmeyle tam ekrana geçilir (sekmede hatırlanır, sohbet kapanınca normale döner);
@@ -59,6 +63,9 @@
   'use strict';
 
   if (window.__bgzStorefrontChat) return;
+  /** Widget'ın açtığı sayfa penceresinin adı; aynı sitede gezinirken korunur. */
+  const PAGE_FRAME_NAME = 'bgz-storefront-page';
+  if (window.name === PAGE_FRAME_NAME && window.parent !== window) return;
   let destroyed = false;
   let host = null;
   let pollTimer = null;
@@ -573,6 +580,23 @@ button:disabled { cursor: default; }
 .sf-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; scrollbar-width: thin; scrollbar-color: rgba(16, 24, 40, .2) transparent; }
 .sf-sheet-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--sf-border); }
 .sf-busy .sf-sheet-foot .sf-btn { pointer-events: none; opacity: .55; }
+
+/* Sayfa penceresi: yönlendirme sitenin üstünde, sayfadan çıkmadan açılır */
+.sf-page-layer {
+  position: fixed; inset: 0; z-index: 2147483001; display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: rgba(16, 24, 40, .55); animation: sf-fade .2s ease-out;
+}
+.sf-page {
+  width: 100%; max-width: 960px; height: 100%; max-height: 860px; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--sf-bg); border-radius: 16px; box-shadow: 0 24px 56px -12px rgba(16, 24, 40, .45); animation: sf-pop .28s cubic-bezier(.16, 1, .3, 1);
+}
+.sf-page-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--sf-border); }
+.sf-page-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.sf-page-head .sf-icon-btn { color: var(--sf-muted); }
+.sf-page-head .sf-icon-btn:hover { background: var(--sf-soft); color: var(--sf-text); }
+.sf-page-body { position: relative; flex: 1; min-height: 0; background: #fff; }
+.sf-page-body iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.sf-page-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--sf-muted); }
 .sf-detail { display: flex; flex-direction: column; gap: 14px; }
 .sf-detail-info { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .sf-detail-name { font-weight: 700; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -739,6 +763,9 @@ label.sf-star:hover { transform: scale(1.12); }
   .sf-header { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
   .sf-composer, .sf-list-foot { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
   .sf-sheet-layer { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .sf-page-layer { padding: 0; }
+  .sf-page { max-height: none; border-radius: 0; }
+  .sf-page-head { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
   .sf-gallery-track, .sf-full .sf-gallery-track { height: min(calc(100vw - 32px), 38vh); }
 }
 
@@ -1036,7 +1063,10 @@ label.sf-star:hover { transform: scale(1.12); }
           fragment.append(el('strong', null, part.slice(2, -2)));
         } else if (/^https?:\/\//i.test(part)) {
           const href = safeUrl(part);
-          fragment.append(href ? el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, part) : part);
+          const page = href && popupPage(href);
+          fragment.append(href
+            ? el('a', { href, target: '_blank', rel: 'noopener noreferrer', onclick: page ? (e) => openPage(e, href, page.label) : null }, part)
+            : part);
         } else {
           fragment.append(part);
         }
@@ -1236,7 +1266,7 @@ label.sf-star:hover { transform: scale(1.12); }
       // rating: sohbetin altındaki puanlama kartı (ya da puan sonrası teşekkür).
       rating: null,
       // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
-      typing: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, lastDay: null, photo: null, title, config: config || {},
+      typing: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, config: config || {},
     };
 
     // Sayfa değişse de (ör. "Ürünü İncele") açık sohbet açık, tam ekransa tam ekran kalır.
@@ -1402,6 +1432,48 @@ label.sf-star:hover { transform: scale(1.12); }
 
   const SHORTCUT_ICONS = { order_tracking: 'truck', link: 'external', message: 'chat' };
 
+  /** Adresi pencerede açılacak yönlendirme (asistan metnindeki bağlantı da aynı ayara uyar); yoksa undefined. */
+  function popupPage(href) {
+    return list(ui && ui.config.shortcuts).find((shortcut) => shortcut.isPopup && safeUrl(shortcut.url) === href);
+  }
+
+  /** Sayfayı sitenin üstündeki pencerede açar; Ctrl / Shift / orta tuşla tıklama tarayıcıya bırakılır (yeni sekme). */
+  function openPage(event, href, title) {
+    if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    closePage();
+
+    const close = el('button', { type: 'button', class: 'sf-icon-btn', 'aria-label': 'Pencereyi kapat', title: 'Kapat', onclick: () => closePage() }, icon('close'));
+    const loading = el('div', { class: 'sf-page-loading', role: 'status' }, 'Sayfa yükleniyor…');
+    const frame = el('iframe', { src: href, name: PAGE_FRAME_NAME, title, allow: 'clipboard-write', onload: () => loading.remove() });
+    const layer = el('div', { class: 'sf-page-layer' },
+      // Arka plana basınca kapanmaz: doldurulmakta olan form (iade talebi vb.) yanlışlıkla kaybolmasın.
+      el('div', { class: 'sf-page', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        el('div', { class: 'sf-page-head' },
+          el('div', { class: 'sf-page-title', title }, title),
+          el('a', { class: 'sf-btn sf-btn-link', href, target: '_blank', rel: 'noopener' }, icon('external'), 'Yeni sekmede aç'),
+          close),
+        el('div', { class: 'sf-page-body' }, loading, frame)));
+    layer.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePage(); });
+
+    // Pencere açıkken arkadaki sohbete klavyeyle girilmez.
+    const covered = Array.from(ui.root.children);
+    covered.forEach((node) => node.toggleAttribute('inert', true));
+    ui.page = { layer, covered, opener: event.currentTarget };
+    ui.root.append(layer);
+    close.focus({ preventScroll: true });
+  }
+
+  function closePage() {
+    const current = ui.page;
+    if (!current) return;
+    ui.page = null;
+    current.layer.remove();
+    current.covered.forEach((node) => node.toggleAttribute('inert', false));
+    if (!isMobile() && current.opener.isConnected) current.opener.focus({ preventScroll: true });
+    schedulePoll();
+  }
+
   /** Süzgece uyan yönlendirmelerin düğmeleri. onOpen: sayfa açan düğmeye basılınca. */
   function shortcutNodes(className, filter, onOpen) {
     return list(ui.config.shortcuts).filter(filter).map((shortcut) => {
@@ -1410,7 +1482,11 @@ label.sf-star:hover { transform: scale(1.12); }
         return shortcut.message ? el('button', { type: 'button', class: className, onclick: () => ask(shortcut.message) }, content) : null;
       }
       const href = safeUrl(shortcut.url);
-      return href ? el('a', { class: className, href, target: '_blank', rel: 'noopener', onclick: onOpen }, content) : null;
+      const open = (e) => {
+        if (onOpen) onOpen();
+        if (shortcut.isPopup) openPage(e, href, shortcut.label);
+      };
+      return href ? el('a', { class: className, href, target: '_blank', rel: 'noopener', onclick: open }, content) : null;
     }).filter(Boolean);
   }
 
@@ -2123,7 +2199,7 @@ label.sf-star:hover { transform: scale(1.12); }
 
   /** Ziyaretçinin şu an ekranında gördüğü, henüz bildirilmemiş son cevabın tarihi; yoksa null. */
   function unreportedAnswer() {
-    const isSeen = isChatVisible() && !ui.sheet && document.visibilityState === 'visible';
+    const isSeen = isChatVisible() && !ui.sheet && !ui.page && document.visibilityState === 'visible';
     return isSeen && lastAnswer !== reportedAnswer ? lastAnswer : null;
   }
 
@@ -2198,7 +2274,7 @@ label.sf-star:hover { transform: scale(1.12); }
    * yarım kalan ya da sipariş formunu dolduran ziyaretçiye puan sorulmaz.
    */
   function isIdle() {
-    if (!isChatVisible() || ui.sheet || Date.now() - activeAt < RATING_IDLE_MS) return false;
+    if (!isChatVisible() || ui.sheet || ui.page || Date.now() - activeAt < RATING_IDLE_MS) return false;
     if (ui.textarea.value.trim() || ui.photo) return false;
     const messages = Array.from(shown.values(), (item) => item.message);
     const last = messages[messages.length - 1];
@@ -3098,8 +3174,9 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Asistanın yönlendirdiği sayfa (sipariş takip, iade koşulları vb.). */
   function linkCard(card) {
     const href = safeUrl(card.url);
+    const onclick = card.isPopup ? (e) => openPage(e, href, card.label) : null;
     return el('div', { class: 'sf-actions' },
-      href ? el('a', { class: 'sf-btn sf-btn-primary', href, target: '_blank', rel: 'noopener' }, card.label, icon('external')) : null);
+      href ? el('a', { class: 'sf-btn sf-btn-primary', href, target: '_blank', rel: 'noopener', onclick }, card.label, card.isPopup ? null : icon('external')) : null);
   }
 
   function viewedProductCard(card) {

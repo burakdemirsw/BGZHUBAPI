@@ -488,7 +488,7 @@ public class StorefrontOrderPlacementService(
     {
         try
         {
-            return await productService.GetProductAsync(widget.CompanyId, widget.CompanyExtensionId, productId, cancellationToken);
+            return await productService.GetProductAsync(widget, productId, cancellationToken);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {

@@ -29,6 +29,7 @@ public partial class StorefrontWidgetService(
     private const int MaxAllowedDomainsLength = 1000;
     private const decimal MinAiCostLimit = 0.01m;
     private const decimal MaxAiCostLimit = 10000m;
+    private const int MaxCriticalStock = 1000;
 
     /// <summary>Widget'ın bağlanabileceği sağlayıcılar; yeni platform eklendikçe genişler.</summary>
     private static readonly string[] SupportedProviderCodes = [StorefrontCodes.SourceProviders.Ticimax];
@@ -65,6 +66,8 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.WidgetColorInvalid;
         if (request.MaxAiCostPerChat is < MinAiCostLimit or > MaxAiCostLimit)
             throw StorefrontErrors.MaxAiCostPerChatInvalid(MaxAiCostLimit);
+        if (request.CriticalStock is < 0 or > MaxCriticalStock)
+            throw StorefrontErrors.CriticalStockInvalid(MaxCriticalStock);
 
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, SupportedProviderCodes, cancellationToken);
         if (!sources.Any(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled))
@@ -105,6 +108,7 @@ public partial class StorefrontWidgetService(
         if (request.Shortcuts is { } shortcuts)
             shortcutService.Apply(widget, shortcuts);
         widget.MaxAiCostPerChat = request.MaxAiCostPerChat is { } maxCost ? Math.Round(maxCost, 2) : null;
+        widget.CriticalStock = request.CriticalStock ?? widget.CriticalStock;
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
         widget.UpdatedDate = now;
@@ -180,7 +184,8 @@ public partial class StorefrontWidgetService(
         StorefrontWorkingHours.ToSettings(w),
         w.MaxAiCostPerChat,
         w.VisibilityMode,
-        shortcutService.GetSettings(w));
+        shortcutService.GetSettings(w),
+        w.CriticalStock);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

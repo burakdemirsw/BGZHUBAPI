@@ -47,8 +47,8 @@ public sealed record StorefrontProductCard(
     bool IsInStock,
     IReadOnlyList<StorefrontProductCardVariant> Variants) : StorefrontChatCard;
 
-/// <summary>Ziyaretçiyi bir sayfaya yönlendiren düğme; adres firmanın ayarından ya da sunucudan gelir, AI adres üretmez.</summary>
-public sealed record StorefrontLinkCard(string Label, string Url) : StorefrontChatCard;
+/// <summary>Ziyaretçiyi bir sayfaya yönlendiren düğme; adres firmanın ayarından ya da sunucudan gelir, AI adres üretmez. IsPopup: sayfa sitenin üstündeki pencerede açılır.</summary>
+public sealed record StorefrontLinkCard(string Label, string Url, bool IsPopup = false) : StorefrontChatCard;
 
 /// <summary>
 /// Ziyaretçi mesajının kartı: mesajı yazarken detayına baktığı ürün. Asistana (ve temsilciye) "bunun kumaşı" gibi

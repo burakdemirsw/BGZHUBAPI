@@ -21,6 +21,11 @@ public class StorefrontCatalogProduct : BaseEntity
     public decimal? MinPrice { get; set; }
     public string? CurrencyCode { get; set; }
     public decimal TotalStock { get; set; }
+    /// <summary>
+    /// Stoğu en yüksek satıştaki varyantın stoğu (son senkron). Kritik stok varyant başına uygulandığı için ürünün satılabilir
+    /// olup olmadığına toplamdan değil buradan bakılır; kolon eklendikten sonra senkronlanmamış satırda boştur.
+    /// </summary>
+    public decimal? MaxVariantStock { get; set; }
     /// <summary>Ad, marka, kategori, varyant değerleri, stok kodu ve barkodun küçük harfli, Türkçe karaktersiz hâli.</summary>
     public string SearchText { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;

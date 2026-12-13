@@ -1035,6 +1035,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     kullanılmaz. Site Sipariş Takip & İade'de seçili değilse düğme gösterilmez.
   - Widget: fare açma düğmesinin üstüne gelince `isShownInLauncher` olanlar (en fazla 4) çevresinde yelpaze gibi açılır (`sf-fan`);
     dokunmatik ekranda balonun altında durur. Düğmeye ve balona basınca sohbet açılır. Hepsi yeni sohbetin başında da vardır.
+  - `isPopup` (`order_tracking` ve `link`; varsayılan kapalı): sayfa yeni sekme yerine sitenin üstündeki pencerede (iframe,
+    widget `openPage`) açılır; `link` kartı ve asistan metnindeki aynı adres de ayara uyar. Mağazanın kendi sayfaları
+    `X-Frame-Options: SAMEORIGIN` gönderir: yalnız mağazanın sitesinde açılır, panelin önizlemesinde açılmaz. İframe'e izin
+    vermeyen başka site pencerede boş kalır; pencerede "Yeni sekmede aç" hep durur. Takip sayfasına (hub) `X-Frame-Options`
+    ya da `frame-ancestors` eklenmez, mağazaların sitesinde açılmaz olur.
   - Asistan `show_link` aracıyla sayfanın düğmesini gösterir (`link` kartı); adres modelden değil ayardan gelir. Sipariş / kargo
     durumu sorulunca sipariş takip düğmesi, firma düğmeyi listeden kaldırmış olsa da gösterilir.
 - **Mesai saatleri** (`Migrations/Storefront/2026-12-13/AddStorefrontWorkingHours.sql`): müşteri temsilcisi mesaisi, widget ayarı
@@ -1057,6 +1062,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   oturumun harcaması `AiRequestLogs`'tan okunur (`IAiRequestLogService.GetRecordLocalCostAsync`); sınır dolduysa AI
   çağrılmaz, hazır metin gider, sepet / sipariş kartları çalışmayı sürdürür. Başlamış cevap kesilmez (son cevap sınırı biraz
   aşabilir). Fiyatı tanımlı olmayan modelin isteği harcama sayılmaz, sınır o modelde işlemez.
+- **Kritik stok** (`Migrations/Storefront/2026-12-13/AddStorefrontCriticalStock.sql`): `StorefrontWidgets.CriticalStock`
+  (0-1000, varsayılan 0, yoksa `STOREFRONT_039`; `save` isteğinde verilmezse kayıtlı değer korunur). Satılabilir stok =
+  sitedeki stok - kritik stok, varyant başına. Tek yerde düşülür: `IStorefrontProductService.GetProductAsync` ürünü
+  düşülmüş stokla döndürür; kart, sepet ve sipariş onayı ayrıca hesap yapmaz. Aramada stok bilgisi dizindeki
+  `StorefrontCatalogProducts.MaxVariantStock`'tan gelir (`StorefrontCatalogMapper.InStock`; senkrona kadar boş, o sürede
+  `TotalStock`). Paneldeki Ürünler ekranı sitedeki gerçek stoğu gösterir.
 - **Ürün dizini** (`Migrations/Storefront/2026-12-12/AddStorefrontCatalogAndKnowledge.sql`): Ticimax ürün servisinde ada göre
   arama yoktur; ürünler `StorefrontCatalogProducts`'a yazılır, sohbet `SearchText` (küçük harf, Türkçe karaktersiz:
   `StorefrontSearchText`) üzerinden arar. Fiyat / stok dizinden gösterilmez, kart açılırken canlı okunur. Senkron:

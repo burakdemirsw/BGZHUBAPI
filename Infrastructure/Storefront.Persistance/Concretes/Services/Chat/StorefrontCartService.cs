@@ -30,7 +30,7 @@ public class StorefrontCartService(
         if (quantity is < 1 or > MaxQuantity)
             throw StorefrontErrors.QuantityInvalid;
 
-        var product = await productService.GetProductAsync(widget.CompanyId, widget.CompanyExtensionId, productId, cancellationToken);
+        var product = await productService.GetProductAsync(widget, productId, cancellationToken);
         if (product is null || !product.IsActive)
             throw StorefrontErrors.ProductNotFound;
 
@@ -94,7 +94,7 @@ public class StorefrontCartService(
         if (quantity > line.Quantity)
         {
             // Artışta stok ve fiyat canlı okunur.
-            var product = await productService.GetProductAsync(widget.CompanyId, widget.CompanyExtensionId, line.ExternalProductId, cancellationToken);
+            var product = await productService.GetProductAsync(widget, line.ExternalProductId, cancellationToken);
             var variant = product?.Variants.FirstOrDefault(v => v.ExternalVariantId == line.ExternalVariantId);
             if (product is null || !product.IsActive || variant is null || !variant.IsAvailable)
                 throw StorefrontErrors.VariantOutOfStock;

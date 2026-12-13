@@ -515,7 +515,7 @@ public class StorefrontAssistantService(
         if (string.IsNullOrWhiteSpace(query))
             return Serialize(new { error = "query boş olamaz." });
 
-        var hits = await productService.SearchAsync(turn.Widget.CompanyExtensionId, query, _options.SearchResultLimit, cancellationToken);
+        var hits = await productService.SearchAsync(turn.Widget, query, _options.SearchResultLimit, cancellationToken);
         if (hits.Count == 0)
             return Serialize(new { results = Array.Empty<object>(), note = "Sonuç yok. Daha genel ya da farklı bir kelimeyle dene." });
 
@@ -527,7 +527,7 @@ public class StorefrontAssistantService(
         if (string.IsNullOrWhiteSpace(productId))
             return Serialize(new { error = "product_id boş olamaz." });
 
-        var hits = await imageSearchService.FindSimilarAsync(turn.Widget.CompanyExtensionId, productId, _options.SearchResultLimit, cancellationToken);
+        var hits = await imageSearchService.FindSimilarAsync(turn.Widget, productId, _options.SearchResultLimit, cancellationToken);
         if (hits.Count == 0)
             return Serialize(new { results = Array.Empty<object>(), note = "Benzer ürün bulunamadı." });
 
@@ -571,7 +571,7 @@ public class StorefrontAssistantService(
         IReadOnlyList<StorefrontImageSearchHit> hits;
         try
         {
-            hits = await imageSearchService.SearchByPhotoAsync(turn.Widget.CompanyExtensionId, photo.Jpeg, _options.SearchResultLimit, cancellationToken);
+            hits = await imageSearchService.SearchByPhotoAsync(turn.Widget, photo.Jpeg, _options.SearchResultLimit, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -666,7 +666,7 @@ public class StorefrontAssistantService(
         if (page is null || !turn.Links.TryGetValue(page, out var link) || link.Url is null)
             return Serialize(new { error = "Böyle bir yönlendirme sayfası yok." });
 
-        var card = new StorefrontLinkCard(link.Label, link.Url);
+        var card = new StorefrontLinkCard(link.Label, link.Url, link.IsPopup);
         if (!turn.Cards.Contains(card))
             turn.Cards.Add(card);
         return Serialize(new { shown = link.Label });
@@ -679,7 +679,7 @@ public class StorefrontAssistantService(
         if (turn.Products.TryGetValue(key, out var cached))
             return cached;
 
-        var product = await productService.GetProductAsync(turn.Widget.CompanyId, turn.Widget.CompanyExtensionId, key, cancellationToken);
+        var product = await productService.GetProductAsync(turn.Widget, key, cancellationToken);
         turn.Products[key] = product;
         return product;
     }

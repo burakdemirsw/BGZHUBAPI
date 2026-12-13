@@ -34,28 +34,28 @@ public class StorefrontImageSearchService(
     public bool IsEnabled => vectorStore.IsConfigured && embeddingService.IsAvailable;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StorefrontImageSearchHit>> SearchByPhotoAsync(Guid companyExtensionId, byte[] photo, int limit, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<StorefrontImageSearchHit>> SearchByPhotoAsync(StorefrontWidget widget, byte[] photo, int limit, CancellationToken cancellationToken = default)
     {
         if (!IsEnabled || limit <= 0)
             return [];
 
         var vector = await embeddingService.GenerateEmbeddingFromBytesAsync(photo, cancellationToken);
-        var hits = await vectorStore.SearchAsync(Collection(companyExtensionId), vector, limit + ExtraHits, MinPhotoSimilarity, cancellationToken);
-        return (await ToProductsAsync(companyExtensionId, hits, cancellationToken)).Take(limit).ToList();
+        var hits = await vectorStore.SearchAsync(Collection(widget.CompanyExtensionId), vector, limit + ExtraHits, MinPhotoSimilarity, cancellationToken);
+        return (await ToProductsAsync(widget, hits, cancellationToken)).Take(limit).ToList();
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StorefrontImageSearchHit>> FindSimilarAsync(Guid companyExtensionId, string externalProductId, int limit, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<StorefrontImageSearchHit>> FindSimilarAsync(StorefrontWidget widget, string externalProductId, int limit, CancellationToken cancellationToken = default)
     {
         if (limit <= 0)
             return [];
 
         var productId = externalProductId.Trim();
-        if (IsEnabled && await imageRepository.FindIndexedImageAsync(companyExtensionId, productId, embeddingService.ModelVersion, cancellationToken) is { } imageId)
+        if (IsEnabled && await imageRepository.FindIndexedImageAsync(widget.CompanyExtensionId, productId, embeddingService.ModelVersion, cancellationToken) is { } imageId)
         {
             // Stokta olmayanlar sonradan elendiği için geniş aranır.
-            var hits = await vectorStore.SearchByPointAsync(Collection(companyExtensionId), imageId, (limit + ExtraHits) * 4, MinProductSimilarity, cancellationToken);
-            var similar = (await ToProductsAsync(companyExtensionId, hits, cancellationToken))
+            var hits = await vectorStore.SearchByPointAsync(Collection(widget.CompanyExtensionId), imageId, (limit + ExtraHits) * 4, MinProductSimilarity, cancellationToken);
+            var similar = (await ToProductsAsync(widget, hits, cancellationToken))
                 .Where(h => h.Product.IsInStock && h.Product.ProductId != productId)
                 .Take(limit)
                 .ToList();
@@ -63,7 +63,7 @@ public class StorefrontImageSearchService(
                 return similar;
         }
 
-        return await FindInCategoryAsync(companyExtensionId, productId, limit, cancellationToken);
+        return await FindInCategoryAsync(widget, productId, limit, cancellationToken);
     }
 
     private string Collection(Guid companyExtensionId) => StorefrontImageRules.CollectionName(companyExtensionId, embeddingService.ModelVersion);
@@ -72,35 +72,36 @@ public class StorefrontImageSearchService(
         => productRepository.GetWhere(p => p.CompanyExtensionId == companyExtensionId && p.IsActive, tracking: false);
 
     /// <summary>Vektör sonuçlarını satıştaki ürünlere çevirir; sıra (en benzer önce) korunur.</summary>
-    private async Task<IEnumerable<StorefrontImageSearchHit>> ToProductsAsync(Guid companyExtensionId, IReadOnlyList<ImageVectorHit> hits, CancellationToken cancellationToken)
+    private async Task<IEnumerable<StorefrontImageSearchHit>> ToProductsAsync(StorefrontWidget widget, IReadOnlyList<ImageVectorHit> hits, CancellationToken cancellationToken)
     {
         if (hits.Count == 0)
             return [];
 
         var ids = hits.Select(h => h.ItemId).ToList();
-        var products = await ActiveProducts(companyExtensionId)
+        var products = await ActiveProducts(widget.CompanyExtensionId)
             .Where(p => ids.Contains(p.ExternalProductId))
             .ToDictionaryAsync(p => p.ExternalProductId, cancellationToken);
 
         return hits
             .Where(h => products.ContainsKey(h.ItemId))
-            .Select(h => new StorefrontImageSearchHit(StorefrontCatalogMapper.ToHit(products[h.ItemId]), h.Score));
+            .Select(h => new StorefrontImageSearchHit(StorefrontCatalogMapper.ToHit(products[h.ItemId], widget.CriticalStock), h.Score));
     }
 
     /// <summary>Aynı kategoriden, fiyatı en yakın stoktaki ürünler.</summary>
-    private async Task<IReadOnlyList<StorefrontImageSearchHit>> FindInCategoryAsync(Guid companyExtensionId, string productId, int limit, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<StorefrontImageSearchHit>> FindInCategoryAsync(StorefrontWidget widget, string productId, int limit, CancellationToken cancellationToken)
     {
-        var active = ActiveProducts(companyExtensionId);
+        var active = ActiveProducts(widget.CompanyExtensionId);
         var source = await active.FirstOrDefaultAsync(p => p.ExternalProductId == productId, cancellationToken);
         if (source?.Category is null)
             return [];
 
         var price = source.MinPrice ?? 0;
         var products = await active
-            .Where(p => p.Category == source.Category && p.TotalStock > 0 && p.Id != source.Id)
+            .Where(p => p.Category == source.Category && p.Id != source.Id)
+            .Where(StorefrontCatalogMapper.InStock(widget.CriticalStock))
             .OrderBy(p => Math.Abs((p.MinPrice ?? 0) - price))
             .Take(limit)
             .ToListAsync(cancellationToken);
-        return products.Select(p => new StorefrontImageSearchHit(StorefrontCatalogMapper.ToHit(p), 0)).ToList();
+        return products.Select(p => new StorefrontImageSearchHit(StorefrontCatalogMapper.ToHit(p, widget.CriticalStock), 0)).ToList();
     }
 }

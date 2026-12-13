@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Catalog;
+using Storefront.Domain.Entities;
 
 namespace Storefront.Application.Services;
 
@@ -13,11 +14,11 @@ public interface IStorefrontImageSearchService
     bool IsEnabled { get; }
 
     /// <summary>Fotoğraftaki ürüne benzeyen ürünler, en benzeri önce.</summary>
-    Task<IReadOnlyList<StorefrontImageSearchHit>> SearchByPhotoAsync(Guid companyExtensionId, byte[] photo, int limit, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StorefrontImageSearchHit>> SearchByPhotoAsync(StorefrontWidget widget, byte[] photo, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Verilen ürüne görünüşü benzeyen, stoktaki diğer ürünler. Görsel arama kapalıysa ya da ürün henüz taranmadıysa aynı
     /// kategoriden fiyatı en yakın ürünler döner (Similarity 0).
     /// </summary>
-    Task<IReadOnlyList<StorefrontImageSearchHit>> FindSimilarAsync(Guid companyExtensionId, string externalProductId, int limit, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StorefrontImageSearchHit>> FindSimilarAsync(StorefrontWidget widget, string externalProductId, int limit, CancellationToken cancellationToken = default);
 }

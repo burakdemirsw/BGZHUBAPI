@@ -23,11 +23,13 @@ public class StorefrontProductService(
     private const int FallbackCandidateLimit = 200;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StorefrontCatalogSearchHit>> SearchAsync(Guid companyExtensionId, string query, int limit, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<StorefrontCatalogSearchHit>> SearchAsync(StorefrontWidget widget, string query, int limit, CancellationToken cancellationToken = default)
     {
         if (limit <= 0)
             return [];
 
+        var companyExtensionId = widget.CompanyExtensionId;
+        var criticalStock = widget.CriticalStock;
         var active = productRepository.GetWhere(p => p.CompanyExtensionId == companyExtensionId && p.IsActive, tracking: false);
 
         // Ürün linki ya da sitedeki ürün numarası ürünü doğrudan bulur; link yanılmaz, numara başka ürünün stok kodu da
@@ -37,8 +39,8 @@ public class StorefrontProductService(
         {
             var sameCode = reference.IsLink || limit == 1
                 ? []
-                : await FindByCodeAsync(active, reference.ProductNumber!, referenced.Id, limit - 1, cancellationToken);
-            return sameCode.Prepend(referenced).Select(StorefrontCatalogMapper.ToHit).ToList();
+                : await FindByCodeAsync(active, reference.ProductNumber!, referenced.Id, criticalStock, limit - 1, cancellationToken);
+            return sameCode.Prepend(referenced).Select(p => StorefrontCatalogMapper.ToHit(p, criticalStock)).ToList();
         }
 
         var terms = StorefrontSearchText.Terms(reference.SearchText);
@@ -51,28 +53,28 @@ public class StorefrontProductService(
             allTerms = allTerms.Where(p => p.SearchText.Contains(term));
 
         var exact = await allTerms
-            .OrderByDescending(p => p.TotalStock > 0)
+            .OrderByDescending(StorefrontCatalogMapper.InStock(criticalStock))
             .ThenBy(p => p.Name)
             .Take(limit)
             .ToListAsync(cancellationToken);
         if (exact.Count > 0)
-            return exact.Select(StorefrontCatalogMapper.ToHit).ToList();
+            return exact.Select(p => StorefrontCatalogMapper.ToHit(p, criticalStock)).ToList();
 
         // 2) Kelime köklerinden en az biriyle eşleşenler; en çok kelime tutan önce.
         var stems = terms.Select(StorefrontSearchText.Stem).Distinct().ToList();
         var candidates = await active
             .Where(p => stems.Any(s => p.SearchText.Contains(s)))
-            .OrderByDescending(p => p.TotalStock > 0)
+            .OrderByDescending(StorefrontCatalogMapper.InStock(criticalStock))
             .Take(FallbackCandidateLimit)
             .ToListAsync(cancellationToken);
 
         return candidates
             .Select(p => new { Product = p, Score = stems.Count(s => p.SearchText.Contains(s, StringComparison.Ordinal)) })
             .OrderByDescending(x => x.Score)
-            .ThenByDescending(x => x.Product.TotalStock > 0)
+            .ThenByDescending(x => StorefrontCatalogMapper.IsInStock(x.Product, criticalStock))
             .ThenBy(x => x.Product.Name)
             .Take(limit)
-            .Select(x => StorefrontCatalogMapper.ToHit(x.Product))
+            .Select(x => StorefrontCatalogMapper.ToHit(x.Product, criticalStock))
             .ToList();
     }
 
@@ -101,12 +103,12 @@ public class StorefrontProductService(
 
     /// <summary>Stok kodunda ya da barkodunda numara tam kelime olarak geçen diğer ürünler ("EH 7503").</summary>
     private static Task<List<StorefrontCatalogProduct>> FindByCodeAsync(
-        IQueryable<StorefrontCatalogProduct> active, string code, Guid exceptId, int limit, CancellationToken cancellationToken)
+        IQueryable<StorefrontCatalogProduct> active, string code, Guid exceptId, int criticalStock, int limit, CancellationToken cancellationToken)
     {
         var word = $" {code} ";
         return active
             .Where(p => p.Id != exceptId && (" " + p.SearchText + " ").Contains(word))
-            .OrderByDescending(p => p.TotalStock > 0)
+            .OrderByDescending(StorefrontCatalogMapper.InStock(criticalStock))
             .ThenBy(p => p.Name)
             .Take(limit)
             .ToListAsync(cancellationToken);
@@ -126,16 +128,17 @@ public class StorefrontProductService(
     }
 
     /// <inheritdoc />
-    public async Task<StorefrontCatalogProductModel?> GetProductAsync(Guid companyId, Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default)
+    public async Task<StorefrontCatalogProductModel?> GetProductAsync(StorefrontWidget widget, string externalProductId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(externalProductId))
             return null;
 
-        var code = await referenceRepository.GetExtensionCodeAsync(companyExtensionId, cancellationToken)
+        var code = await referenceRepository.GetExtensionCodeAsync(widget.CompanyExtensionId, cancellationToken)
             ?? throw StorefrontErrors.CatalogProviderNotSupported("?");
         var provider = providers.FirstOrDefault(p => string.Equals(p.ProviderCode, code, StringComparison.OrdinalIgnoreCase))
             ?? throw StorefrontErrors.CatalogProviderNotSupported(code);
 
-        return await provider.GetProductAsync(companyId, externalProductId.Trim(), cancellationToken);
+        var product = await provider.GetProductAsync(widget.CompanyId, externalProductId.Trim(), cancellationToken);
+        return product?.WithCriticalStock(widget.CriticalStock);
     }
 }

@@ -83,6 +83,9 @@ public static class StorefrontErrors
     // ── Sohbet başına harcama sınırı (panel) ──
     public static AppException MaxAiCostPerChatInvalid(decimal max) => new("STOREFRONT_030", $"Sohbet başına en fazla harcama 0,01 ile {max:0} TL arasında olmalıdır; sınır istemiyorsanız boş bırakın.", (int)HttpStatusCode.BadRequest);
 
+    // ── Kritik stok (panel) ──
+    public static AppException CriticalStockInvalid(int max) => new("STOREFRONT_039", $"Kritik stok 0 ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+
     // ── Sepet (sohbet içi) ──
     public static AppException ActionInvalid(string action) => new("STOREFRONT_106", $"Bilinmeyen işlem: {action}", (int)HttpStatusCode.BadRequest);
     public static AppException ProductNotFound => new("STOREFRONT_107", "Ürün bulunamadı ya da satışta değil.", (int)HttpStatusCode.NotFound);

@@ -288,6 +288,7 @@ internal sealed class StorefrontCatalogSyncRunner(
             MinPrice = priceSource.Count > 0 ? priceSource.Min(v => v.Price) : null,
             CurrencyCode = priceSource.FirstOrDefault()?.CurrencyCode,
             TotalStock = item.TotalStock,
+            MaxVariantStock = item.MaxVariantStock,
             SearchText = StorefrontSearchText.Build(item),
             IsActive = item.IsActive && item.ActiveVariants.Any(),
             LastSyncedDate = now,

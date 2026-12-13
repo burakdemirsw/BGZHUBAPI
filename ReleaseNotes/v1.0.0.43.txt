@@ -1,0 +1,7 @@
+Sürüm 1.0.0.43 - 13.12.2026 03:55
+
+E-Ticaret AI Asistanı
+- Asistan kritik stoğun altına inen ürünü satmıyor: ayarda yazan adet her beden / renk için sitedeki stoktan düşülür; ürün kartı,
+  sepet, sipariş onayı ve asistanın stok cevabı kalan adede göre çalışır.
+- Sohbetteki yönlendirme sayfaları (örn. iade talebi) yeni sekme yerine mağaza sitesinin üstündeki pencerede açılabilir;
+  müşteri siteden çıkmadan işlemini yapar. Hangi sayfaların böyle açılacağı ayarlardan seçilir.

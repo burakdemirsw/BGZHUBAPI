@@ -37,6 +37,7 @@ public class StorefrontCatalogRepository(StorefrontDbContext context) : IStorefr
                 current.MinPrice = row.MinPrice;
                 current.CurrencyCode = row.CurrencyCode;
                 current.TotalStock = row.TotalStock;
+                current.MaxVariantStock = row.MaxVariantStock;
                 current.SearchText = row.SearchText;
                 current.IsActive = row.IsActive;
                 current.LastSyncedDate = row.LastSyncedDate;

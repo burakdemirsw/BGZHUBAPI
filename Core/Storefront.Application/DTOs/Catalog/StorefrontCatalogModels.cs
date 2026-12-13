@@ -31,6 +31,15 @@ public sealed record StorefrontCatalogProductModel(
     public bool IsInStock => IsActive && Variants.Any(v => v.IsAvailable);
 
     public int TotalStock => ActiveVariants.Sum(v => Math.Max(v.StockQuantity, 0));
+
+    /// <summary>Stoğu en yüksek satıştaki varyantın stoğu.</summary>
+    public int MaxVariantStock => ActiveVariants.Select(v => Math.Max(v.StockQuantity, 0)).DefaultIfEmpty(0).Max();
+
+    /// <summary>Stoklardan kritik stok düşülmüş hâli: her varyantta yalnız satılabilir adet kalır.</summary>
+    public StorefrontCatalogProductModel WithCriticalStock(int criticalStock)
+        => criticalStock <= 0
+            ? this
+            : this with { Variants = Variants.Select(v => v with { StockQuantity = Math.Max(v.StockQuantity - criticalStock, 0) }).ToList() };
 }
 
 /// <summary>
