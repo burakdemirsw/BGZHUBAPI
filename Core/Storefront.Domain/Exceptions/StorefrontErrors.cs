@@ -152,6 +152,9 @@ public static class StorefrontErrors
     // ── Fiyatı düşünce haber ver ──
     public static AppException PriceAlertOutOfStock => new("STOREFRONT_165", "Bu ürün şu anda stokta olmadığı için fiyatı takip edilemiyor.", (int)HttpStatusCode.Conflict);
 
+    // ── SMS Raporu (panel) ──
+    public static AppException SmsReportRangeInvalid(int maxDays) => new("STOREFRONT_076", $"Başlangıç tarihi bitişten sonra olamaz; rapor en fazla {maxDays} günlük olabilir.", (int)HttpStatusCode.BadRequest);
+
     // ── Havale takibi (panel) ──
     public static AppException TransferReminderHoursInvalid(int min, int max) => new("STOREFRONT_166", $"Ödeme hatırlatması {min} ile {max} saat arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 

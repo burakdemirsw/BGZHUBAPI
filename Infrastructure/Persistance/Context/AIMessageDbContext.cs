@@ -428,6 +428,13 @@ namespace Persistance.Context
 
                                         entity.HasIndex(c => c.ConversationTypeId)
                                             .HasDatabaseName("idx_Conversations_ConversationTypeId");
+
+                                        // Başka bir ekrandaki müşteri kaydına bağlı AI sohbeti: kayıt başına tek
+                                        entity.Property(c => c.SourceAppCode).HasMaxLength(50);
+                                        entity.HasIndex(c => new { c.CompanyId, c.SourceAppCode, c.SourceRecordId })
+                                            .IsUnique()
+                                            .HasFilter("[SourceRecordId] IS NOT NULL")
+                                            .HasDatabaseName("UQ_Conversations_Source");
                                     });
 
             // IntegrationType configuration

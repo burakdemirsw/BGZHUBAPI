@@ -44,6 +44,12 @@ namespace Ai.Application.Services
         // Chat UI için metodlar
         Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId);
         Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request);
+
+        /// <summary>
+        /// Sohbetin mesajları. Kullanıcının kendi şirketinin sohbeti ya da Sistem Yöneticisi (AI Sohbet Raporları'ndan başka
+        /// şirketin sohbetini açar); değilse <c>AppErrors.CompanyAccessDenied</c> (403), sohbet yoksa
+        /// <c>AppErrors.ConversationNotFound</c>.
+        /// </summary>
         Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId);
 
         /// <summary>

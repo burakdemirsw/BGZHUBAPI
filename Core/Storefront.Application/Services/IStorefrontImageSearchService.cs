@@ -17,8 +17,8 @@ public interface IStorefrontImageSearchService
     Task<IReadOnlyList<StorefrontImageSearchHit>> SearchByPhotoAsync(StorefrontWidget widget, byte[] photo, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Verilen ürüne görünüşü benzeyen, stoktaki diğer ürünler. Görsel arama kapalıysa ya da ürün henüz taranmadıysa aynı
-    /// kategoriden fiyatı en yakın ürünler döner (Similarity 0).
+    /// Verilen ürüne görünüşü benzeyen, stoktaki diğer ürünler, en benzeri önce. Görsel arama kapalıysa ya da ürün henüz
+    /// taranmadıysa boş döner; müşteriye önerilecek ürünleri <see cref="IStorefrontSimilarProductService"/> seçer.
     /// </summary>
     Task<IReadOnlyList<StorefrontImageSearchHit>> FindSimilarAsync(StorefrontWidget widget, string externalProductId, int limit, CancellationToken cancellationToken = default);
 }

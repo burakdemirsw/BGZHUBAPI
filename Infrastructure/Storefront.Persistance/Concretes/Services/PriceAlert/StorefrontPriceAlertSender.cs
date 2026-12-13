@@ -14,6 +14,7 @@ using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.ProductAlert;
 using Rules = Storefront.Persistance.Concretes.Services.ProductAlert.StorefrontProductAlertRules;
+using SmsTypes = Storefront.Domain.Constants.StorefrontCodes.SmsTypes;
 using Statuses = Storefront.Domain.Constants.StorefrontCodes.ProductAlertStatuses;
 
 namespace Storefront.Persistance.Concretes.Services.PriceAlert;
@@ -117,7 +118,8 @@ public class StorefrontPriceAlertSender(
         {
             cancellationToken.ThrowIfCancellationRequested();
             alert.SentPrice = price!.Amount;
-            if (await dispatcher.SendAsync(widget, [alert], _ => BuildMessage(widget, product!, price), providerCode, cancellationToken))
+            if (await dispatcher.SendAsync(
+                    widget, SmsTypes.PriceAlert, [alert], _ => BuildMessage(widget, product!, price), providerCode, cancellationToken))
                 sent++;
         }
 

@@ -24,6 +24,7 @@ using Storefront.Persistance.Concretes.Services.Order;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
 using Storefront.Persistance.Concretes.Services.Push;
 using Storefront.Persistance.Concretes.Services.SizeAdvice;
+using Storefront.Persistance.Concretes.Services.Sms;
 using Storefront.Persistance.Concretes.Services.StockAlert;
 using Storefront.Persistance.Concretes.Services.PriceAlert;
 using Storefront.Persistance.Concretes.Services.ProductAlert;
@@ -88,6 +89,8 @@ public static class StorefrontServiceRegistration
         // "Temsilci yazıyor" bilgisi bellekte tutulur; panel ve widget uçları aynı örneği kullanır.
         services.AddSingleton<IStorefrontTypingTracker, StorefrontTypingTracker>();
         services.AddScoped<IStorefrontKnowledgeSuggestionService, StorefrontKnowledgeSuggestionService>();
+        // Panel: sohbetin yanında AI'ya soru sorma; AI Sohbet müşteriyi buradan tanır.
+        services.AddScoped<global::Ai.Application.Services.IAiChatSourceProvider, StorefrontAiChatSourceProvider>();
         // Panel: sohbetten kaydolan müşteriler ve ürün dizini (salt okunur listeler).
         services.AddScoped<IStorefrontCustomerPanelService, StorefrontCustomerPanelService>();
         services.AddScoped<IStorefrontProductPanelService, StorefrontProductPanelService>();
@@ -96,7 +99,11 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontOrderPanelService, StorefrontOrderPanelService>();
         services.AddScoped<IStorefrontDraftOrderPanelService, StorefrontDraftOrderPanelService>();
         // Panel: sohbette bırakılan stok / fiyat haberi istekleri (salt okunur liste).
+        services.AddScoped<StorefrontSessionNameReader>();
         services.AddScoped<IStorefrontProductAlertPanelService, StorefrontProductAlertPanelService>();
+        // SMS: asistanın bütün SMS'leri tek yerden gider ve kaydedilir; panelde SMS Raporu bu kayıtları okur.
+        services.AddScoped<StorefrontSmsSender>();
+        services.AddScoped<IStorefrontSmsReportService, StorefrontSmsReportService>();
 
         // Ürün okuma: platform başına bir uyarlayıcı; eklentinin koduyla seçilir.
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();
@@ -111,6 +118,7 @@ public static class StorefrontServiceRegistration
         services.AddSingleton<IStorefrontProductNoticeQueue>(provider => provider.GetRequiredService<StorefrontProductNoticeQueue>());
         services.AddHostedService<StorefrontProductNoticeWorker>();
         services.AddScoped<IStorefrontProductService, StorefrontProductService>();
+        services.AddScoped<IStorefrontSimilarProductService, StorefrontSimilarProductService>();
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
         services.AddScoped<IStorefrontSizeAdviceService, StorefrontSizeAdviceService>();

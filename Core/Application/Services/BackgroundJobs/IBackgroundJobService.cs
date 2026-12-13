@@ -13,7 +13,10 @@ public interface IBackgroundJobService
     /// <summary>İş satırı yoksa tanımdaki değerlerle açar; satır varsa yalnızca eksik parametre tanımlarını ekler.</summary>
     Task EnsureRegisteredAsync(BackgroundJobDefinition definition, CancellationToken cancellationToken = default);
 
-    /// <summary>İş açık ve zamanı gelmişse kilidi alır. Kapalıysa, zamanı gelmediyse veya başka örnek çalıştırıyorsa null.</summary>
+    /// <summary>
+    /// İş açık ve zamanı gelmişse kilidi alır. Kapalıysa, zamanı gelmediyse veya başka örnek çalıştırıyorsa null. Kilidin sahibi
+    /// bu sunucuda kapanmış bir örnekse (yayın, yeniden başlatma) iş hemen devralınır.
+    /// </summary>
     Task<BackgroundJobLease?> TryAcquireAsync(string code, string instanceName, CancellationToken cancellationToken = default);
 
     /// <summary>Çalışmayı bitirir: sonucu yazar, kilidi bırakır, sonraki çalışma zamanını aralığa göre kurar.</summary>

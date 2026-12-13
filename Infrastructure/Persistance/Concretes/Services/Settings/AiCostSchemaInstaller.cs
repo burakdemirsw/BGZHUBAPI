@@ -22,7 +22,8 @@ namespace Persistance.Concretes.Services
     /// dbo.AiAppModelSettings ve asistan / AI Sohbet Ayarları'ndan bir kerelik taşıma
     /// (Migrations/Ai/2026-12-12/AddAiAppModelSettings.sql), AI Sohbet'in özel raporları (AddAiReports.sql) ve kayıtlı Nebim
     /// sorgularının sıralaması (Migrations/Extension/2026-12-13/AddNebimCustomQueryOrderBy.sql), şirkete özel OpenAI
-    /// anahtarları dbo.CompanyAiKeys (Migrations/Ai/2026-12-13/AddCompanyAiKeys.sql). Önce uygulama kodu
+    /// anahtarları dbo.CompanyAiKeys (Migrations/Ai/2026-12-13/AddCompanyAiKeys.sql), AI sohbetinin bağlı olduğu müşteri
+    /// kaydı Conversations.SourceAppCode / SourceRecordId (Migrations/Ai/2026-12-14/AddConversationSource.sql). Önce uygulama kodu
     /// kolonlarının eski adı (ModuleCode) AppCode yapılır (Migrations/2026-12-12/RenameModuleCodeToAppCode.sql). Script'ler
     /// projeye gömülüdür ve idempotenttir; elle çalıştırmak da güvenlidir.
     /// </summary>
@@ -33,7 +34,8 @@ namespace Persistance.Concretes.Services
     /// </remarks>
     public sealed class AiCostSchemaInstaller(IServiceScopeFactory scopeFactory, ILogger<AiCostSchemaInstaller> logger) : IHostedService
     {
-        private static readonly string[] ScriptResources = { "AiRequestLogSource.Tables.sql", "AiLocalCost.Tables.sql", "AppCode.Rename.sql",
+        // Sohbet kolonları önce: onlar olmadan hiçbir AI sohbeti açılamaz, öndeki bir script'in hatası onları engellememeli
+        private static readonly string[] ScriptResources = { "ConversationSource.Tables.sql", "AiRequestLogSource.Tables.sql", "AiLocalCost.Tables.sql", "AppCode.Rename.sql",
             "KnowledgeBase.Tables.sql", "KnowledgeBase.AppMove.sql", "AiAppModelSettings.Tables.sql", "AiReports.Tables.sql", "NebimCustomQueries.OrderBy.sql",
             "CompanyAiKeys.Tables.sql" };
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
@@ -60,7 +62,7 @@ namespace Persistance.Concretes.Services
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                logger.LogError(ex, "AI tabloları / kolonları kurulamadı (AiRequestLogs, ExchangeRates, KnowledgeBase, AiAppModelSettings, AiReports, NebimCustomQueries.OrderBy, CompanyAiKeys). Script'ler elle çalıştırılmalı.");
+                logger.LogError(ex, "AI tabloları / kolonları kurulamadı (Conversations.Source, AiRequestLogs, ExchangeRates, KnowledgeBase, AiAppModelSettings, AiReports, NebimCustomQueries.OrderBy, CompanyAiKeys). Script'ler elle çalıştırılmalı.");
             }
         }
 

@@ -47,6 +47,7 @@ public record ConversationNoteItem(
 /// <summary>
 /// Sohbet listesindeki conversation başlığı
 /// </summary>
+/// <param name="Source">Sohbetin bağlı olduğu müşteri kaydı (ör. site sohbeti); AI Sohbet'te açılan sohbette null.</param>
 public record ConversationHeader(
     Guid Id,
     string CustomerName,
@@ -60,7 +61,8 @@ public record ConversationHeader(
     bool IsBlocked,
     bool IsArchived,
     bool IsEscalateToHuman,
-    bool IsTest);
+    bool IsTest,
+    ConversationSource? Source = null);
 
 /// <summary>
 /// Kullanıcının sohbet listesi için response
@@ -76,6 +78,8 @@ public record ConversationListResponse(
 /// <summary>
 /// Sohbet mesajı
 /// </summary>
+/// <param name="SenderName">Müşteri kaydına bağlı sohbeti ekip ortak kullanır: soruyu başka bir kullanıcı sorduysa adı. Diğer
+/// sohbetlerde ve kendi sorusunda null.</param>
 public record ChatMessage(
     Guid Id,
     Guid ConversationId,
@@ -91,11 +95,13 @@ public record ChatMessage(
     string? AiImageUrl = null,
     bool HasExcel = false,
     string? ExcelUrl = null,
-    bool? IsLiked = null);
+    bool? IsLiked = null,
+    string? SenderName = null);
 
 /// <summary>
 /// Conversation detay bilgileri (mesajlar, etiketler, notlar, müşteri detayı, siparişler)
 /// </summary>
+/// <param name="Source">Sohbetin bağlı olduğu müşteri kaydı (ör. site sohbeti); AI Sohbet'te açılan sohbette null.</param>
 public record ConversationMessagesResponse(
     Guid ConversationId,
     ConversationCustomerDetail? CustomerDetail,
@@ -103,7 +109,8 @@ public record ConversationMessagesResponse(
     List<ConversationTagItem> Tags,
     List<ConversationNoteItem> Notes,
     List<ConversationOrderSummary> Orders,
-    int TotalCount);
+    int TotalCount,
+    ConversationSource? Source = null);
 
 /// <summary>
 /// Conversation reply işleminden dönen detaylı yanıt.

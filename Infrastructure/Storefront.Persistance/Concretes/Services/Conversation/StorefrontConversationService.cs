@@ -141,8 +141,8 @@ public partial class StorefrontConversationService(
 
         var items = rows.Select(r => new StorefrontConversationListItemResponse(
                 r.Id,
-                DisplayName(r.CustomerName, r.VisitorName, r.IsCustomerRecognized),
-                r.CustomerPhone ?? VisitorPhone(r.VisitorPhone),
+                StorefrontConversationRules.DisplayName(r.CustomerName, r.VisitorName, r.IsCustomerRecognized),
+                r.CustomerPhone ?? StorefrontConversationRules.VisitorPhone(r.VisitorPhone),
                 r.LastMessagePreview,
                 r.LastMessageRoleCode is { } role ? StorefrontConversationRules.RoleName(role) : null,
                 r.LastMessageDate,
@@ -317,7 +317,7 @@ public partial class StorefrontConversationService(
     /// </summary>
     private async Task<StorefrontConversationCustomerResponse?> GetCustomerAsync(StorefrontChatSession session, CancellationToken cancellationToken)
     {
-        var visitorPhone = VisitorPhone(session.VisitorPhone);
+        var visitorPhone = StorefrontConversationRules.VisitorPhone(session.VisitorPhone);
         var visitorOnly = visitorPhone is null ? null : new StorefrontConversationCustomerResponse(session.VisitorName, visitorPhone, null, false);
         if (session.CustomerId is not { } customerId)
             return visitorOnly;
@@ -335,7 +335,7 @@ public partial class StorefrontConversationService(
             .ToListAsync(cancellationToken);
 
         return new StorefrontConversationCustomerResponse(
-            DisplayName($"{customer.FirstName} {customer.LastName}", session.VisitorName, session.IsCustomerRecognized),
+            StorefrontConversationRules.DisplayName($"{customer.FirstName} {customer.LastName}", session.VisitorName, session.IsCustomerRecognized),
             contacts.FirstOrDefault(c => c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Mobile)?.CommAddress,
             contacts.FirstOrDefault(c => c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Email)?.CommAddress,
             !string.IsNullOrEmpty(session.VerifiedPhone));
@@ -676,18 +676,4 @@ public partial class StorefrontConversationService(
             session.IsBlocked,
             UserName(session.BlockedByUserId, userNames),
             session.BlockedDate);
-
-    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    /// <summary>
-    /// Panelde görünen ad. Müşteri yalnız telefonuyla tanındıysa ziyaretçinin yazdığı ad önceliklidir: telefon doğrulanmadığı
-    /// için temsilci yazana sitedeki üyenin adıyla seslenmez.
-    /// </summary>
-    private static string? DisplayName(string? customerName, string? visitorName, bool isRecognized)
-        => isRecognized
-            ? NullIfBlank(visitorName) ?? NullIfBlank(customerName)
-            : NullIfBlank(customerName) ?? NullIfBlank(visitorName);
-
-    /// <summary>Sohbet başında girilen telefon (5XXXXXXXXX), müşteri kaydındaki gibi başında 0 ile.</summary>
-    private static string? VisitorPhone(string? normalized) => string.IsNullOrEmpty(normalized) ? null : "0" + normalized;
 }

@@ -65,12 +65,15 @@ namespace Extension.Persistance.Concretes.Services.Sms
             if (string.IsNullOrWhiteSpace(providerCode))
                 return new SmsSendResult(false, null, "SMS_PROVIDER", "Şirket için aktif bir SMS sağlayıcısı tanımlı değil.");
 
-            return providerCode.Trim().ToLowerInvariant() switch
+            var code = providerCode.Trim().ToLowerInvariant();
+            var result = code switch
             {
                 "netgsm" => await _netGsmService.SendSmsAsync(companyId, phoneNumber, message, cancellationToken),
                 "telsam" => await _telsamService.SendSmsAsync(companyId, phoneNumber, message, cancellationToken),
                 _ => new SmsSendResult(false, null, "SMS_PROVIDER", $"'{providerCode}' SMS sağlayıcısı desteklenmiyor.")
             };
+
+            return result with { ProviderCode = code };
         }
     }
 }

@@ -216,6 +216,9 @@ namespace Domain.Exceptions
         public static AppException CompanyAiKeyAlreadyExists => new("AI_043", "Bu şirketin zaten kendi OpenAI anahtarı var. Değiştirmek için anahtarı yenileyin.", (int)HttpStatusCode.Conflict);
         public static AppException CompanyAiKeyInvalidLimit => new("AI_044", "Aylık limit 1 ile 100.000 dolar arasında, en fazla iki ondalıklı olmalı.", (int)HttpStatusCode.BadRequest);
 
+        // ── AI sohbetinin bağlandığı müşteri kaydı (Sohbetler ekranındaki AI paneli) ──
+        public static AppException AiChatSourceNotFound => new("AI_045", "AI'ya sorulacak müşteri sohbeti bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
+
         // ── AiRequestLog ──
         public static AppException AiRequestLogNotFound => new("AI_011", "AI istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
 

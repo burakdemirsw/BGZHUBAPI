@@ -38,11 +38,15 @@ internal sealed record StorefrontPanelPeriod(DateTime? From, DateTime? To)
             endDate is { } end ? DayStartUtc(end).AddDays(1) : null);
 
     /// <summary>Bugünle birlikte son <paramref name="days"/> Türkiye günü; bitişi açıktır.</summary>
-    public static StorefrontPanelPeriod LastDays(int days, DateTime utcNow)
-    {
-        var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId)).Date;
-        return Create(today.AddDays(1 - days), null);
-    }
+    public static StorefrontPanelPeriod LastDays(int days, DateTime utcNow) => Create(Today(utcNow).AddDays(1 - days), null);
+
+    /// <summary>Türkiye'deki bugün.</summary>
+    public static DateTime Today(DateTime utcNow)
+        => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId)).Date;
+
+    /// <summary>Türkiye saatinin UTC farkı (dakika); kayıtları veritabanında Türkiye gününe göre gruplamak için.</summary>
+    public static int OffsetMinutes(DateTime utcNow)
+        => (int)TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId).GetUtcOffset(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)).TotalMinutes;
 
     private static DateTime DayStartUtc(DateTime day)
         => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));

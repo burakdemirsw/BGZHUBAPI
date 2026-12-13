@@ -19,17 +19,20 @@ namespace Api.Controllers;
 public class ConversationsController : ControllerBase
 {
     private readonly IConversationService _conversationService;
+    private readonly IAiChatSourceService _sourceService;
     private readonly IAiChatService _aiChatService;
     private readonly IWebHostEnvironment _webHostEnvironment;
     private readonly IHostApplicationLifetime _applicationLifetime;
 
     public ConversationsController(
         IConversationService conversationService,
+        IAiChatSourceService sourceService,
         IAiChatService aiChatService,
         IWebHostEnvironment webHostEnvironment,
         IHostApplicationLifetime applicationLifetime)
     {
         _conversationService = conversationService;
+        _sourceService = sourceService;
         _aiChatService = aiChatService;
         _webHostEnvironment = webHostEnvironment;
         _applicationLifetime = applicationLifetime;
@@ -46,6 +49,39 @@ public class ConversationsController : ControllerBase
         var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
         return Ok(ApiResponse<ConversationMessagesResponse>.Created(data));
     }
+
+    /// <summary>
+    /// Müşteri kaydının (ör. Sohbetler ekranındaki site sohbeti) AI sohbetini mesajlarıyla getirir. Bu müşteride henüz soru
+    /// sorulmadıysa data boştur; sohbet ilk soruda <c>source/open</c> ile açılır.
+    /// </summary>
+    [HttpPost("source/find")]
+    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse?>>> FindSourceConversationAsync(
+        [FromBody] AiChatSourceRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetUserIdFromClaims();
+        var companyId = await _conversationService.GetUserCompanyIdAsync(userId);
+        var conversationId = await _sourceService.FindConversationIdAsync(userId, companyId, request, cancellationToken);
+        var data = conversationId is { } id ? await _conversationService.GetConversationMessagesAsync(userId, id) : null;
+        return Ok(ApiResponse<ConversationMessagesResponse?>.Success(data));
+    }
+
+    /// <summary>
+    /// Müşteri kaydının AI sohbetini açar; varsa onu döner. Kayıt başına tek sohbet vardır, AI Sohbet'in listesinde de görünür
+    /// ve yalnız okur.
+    /// </summary>
+    [HttpPost("source/open")]
+    public async Task<ActionResult<ApiResponse<ConversationMessagesResponse>>> OpenSourceConversationAsync(
+        [FromBody] AiChatSourceRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetUserIdFromClaims();
+        var companyId = await _conversationService.GetUserCompanyIdAsync(userId);
+        var conversationId = await _sourceService.OpenConversationAsync(userId, companyId, request, cancellationToken);
+        var data = await _conversationService.GetConversationMessagesAsync(userId, conversationId);
+        return Ok(ApiResponse<ConversationMessagesResponse>.Success(data));
+    }
+
     // ══════════════════════════════════════════════════════════════════════════════
     // CHAT UI ENDPOİNTLERİ
     // ══════════════════════════════════════════════════════════════════════════════

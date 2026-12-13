@@ -22,6 +22,13 @@ namespace Ai.Domain.Entities
         public int TotalPromptTokens { get; set; }
         public int TotalCompletionTokens { get; set; }
 
+        /// <summary>
+        /// Sohbetin bağlı olduğu müşteri kaydının uygulaması ve kimliği (ör. Sohbetler ekranındaki site sohbeti); AI Sohbet
+        /// ekranında açılan sohbette boştur. Kayıt başına tek AI sohbeti vardır; bağlı sohbet yalnız okur.
+        /// </summary>
+        public string? SourceAppCode { get; set; }
+        public Guid? SourceRecordId { get; set; }
+
         // Navigation
         public virtual Company Company { get; set; }
         public virtual ConversationType ConversationType { get; set; }

@@ -1,25 +1,25 @@
-using Application.DTOs.Billing;
 using System;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Extension.Application.Services.Sms;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
+using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.Sms;
 
 namespace Storefront.Persistance.Concretes.Services.Checkout;
 
 /// <inheritdoc />
 public class StorefrontPhoneVerificationService(
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
-    ISmsSenderService smsSender,
+    StorefrontSmsSender smsSender,
     ILogger<StorefrontPhoneVerificationService> logger) : IStorefrontPhoneVerificationService
 {
     private const int CodeLength = 6;
@@ -48,7 +48,9 @@ public class StorefrontPhoneVerificationService(
         var site = StorefrontDomainRules.Split(widget.AllowedDomains).FirstOrDefault() ?? widget.Title;
         var message = $"{site} sipariş doğrulama kodunuz: {code}. Kod {(int)CodeLifetime.TotalMinutes} dakika geçerlidir. Kodu kimseyle paylaşmayın.";
 
-        var result = await smsSender.SendSmsAsync(widget.CompanyId, AppCodes.StorefrontAssistant, "0" + phone, message, smsProviderCode, cancellationToken);
+        var result = await smsSender.SendAsync(
+            new StorefrontSms(widget.CompanyId, session.Id, StorefrontCodes.SmsTypes.VerificationCode, phone, message, smsProviderCode, Secret: code),
+            cancellationToken);
         if (!result.IsSuccess)
         {
             // Telefon ve kod loga yazılmaz.

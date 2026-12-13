@@ -51,19 +51,15 @@ public class StorefrontImageSearchService(
             return [];
 
         var productId = externalProductId.Trim();
-        if (IsEnabled && await imageRepository.FindIndexedImageAsync(widget.CompanyExtensionId, productId, embeddingService.ModelVersion, cancellationToken) is { } imageId)
-        {
-            // Stokta olmayanlar sonradan elendiği için geniş aranır.
-            var hits = await vectorStore.SearchByPointAsync(Collection(widget.CompanyExtensionId), imageId, (limit + ExtraHits) * 4, MinProductSimilarity, cancellationToken);
-            var similar = (await ToProductsAsync(widget, hits, cancellationToken))
-                .Where(h => h.Product.IsInStock && h.Product.ProductId != productId)
-                .Take(limit)
-                .ToList();
-            if (similar.Count > 0)
-                return similar;
-        }
+        if (!IsEnabled || await imageRepository.FindIndexedImageAsync(widget.CompanyExtensionId, productId, embeddingService.ModelVersion, cancellationToken) is not { } imageId)
+            return [];
 
-        return await FindInCategoryAsync(widget, productId, limit, cancellationToken);
+        // Stokta olmayanlar sonradan elendiği için geniş aranır.
+        var hits = await vectorStore.SearchByPointAsync(Collection(widget.CompanyExtensionId), imageId, (limit + ExtraHits) * 4, MinProductSimilarity, cancellationToken);
+        return (await ToProductsAsync(widget, hits, cancellationToken))
+            .Where(h => h.Product.IsInStock && h.Product.ProductId != productId)
+            .Take(limit)
+            .ToList();
     }
 
     private string Collection(Guid companyExtensionId) => StorefrontImageRules.CollectionName(companyExtensionId, embeddingService.ModelVersion);
@@ -85,23 +81,5 @@ public class StorefrontImageSearchService(
         return hits
             .Where(h => products.ContainsKey(h.ItemId))
             .Select(h => new StorefrontImageSearchHit(StorefrontCatalogMapper.ToHit(products[h.ItemId], widget.CriticalStock), h.Score));
-    }
-
-    /// <summary>Aynı kategoriden, fiyatı en yakın stoktaki ürünler.</summary>
-    private async Task<IReadOnlyList<StorefrontImageSearchHit>> FindInCategoryAsync(StorefrontWidget widget, string productId, int limit, CancellationToken cancellationToken)
-    {
-        var active = ActiveProducts(widget.CompanyExtensionId);
-        var source = await active.FirstOrDefaultAsync(p => p.ExternalProductId == productId, cancellationToken);
-        if (source?.Category is null)
-            return [];
-
-        var price = source.MinPrice ?? 0;
-        var products = await active
-            .Where(p => p.Category == source.Category && p.Id != source.Id)
-            .Where(StorefrontCatalogMapper.InStock(widget.CriticalStock))
-            .OrderBy(p => Math.Abs((p.MinPrice ?? 0) - price))
-            .Take(limit)
-            .ToListAsync(cancellationToken);
-        return products.Select(p => new StorefrontImageSearchHit(StorefrontCatalogMapper.ToHit(p, widget.CriticalStock), 0)).ToList();
     }
 }

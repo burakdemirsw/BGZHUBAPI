@@ -40,6 +40,8 @@ namespace Ai.Persistance
             services.AddScoped<IMessageService, MessageService>();
             services.AddScoped<IConversationRepository, ConversationRepository>();
             services.AddScoped<IConversationService, ConversationService>();
+            // Müşteri kaydına bağlı AI sohbeti; kaydı tanıtan IAiChatSourceProvider'lar kendi uygulamalarının kaydındadır
+            services.AddScoped<IAiChatSourceService, AiChatSourceService>();
             services.AddScoped<IConversationSegmentRepository, ConversationSegmentRepository>();
             services.AddScoped<IConversationListDescriptionRepository, ConversationListDescriptionRepository>();
             services.AddScoped<IConversationListRepository, ConversationListRepository>();

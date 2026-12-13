@@ -14,6 +14,7 @@ using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.ProductAlert;
 using Rules = Storefront.Persistance.Concretes.Services.ProductAlert.StorefrontProductAlertRules;
+using SmsTypes = Storefront.Domain.Constants.StorefrontCodes.SmsTypes;
 using Statuses = Storefront.Domain.Constants.StorefrontCodes.ProductAlertStatuses;
 
 namespace Storefront.Persistance.Concretes.Services.StockAlert;
@@ -127,7 +128,8 @@ public class StorefrontStockAlertSender(
         {
             cancellationToken.ThrowIfCancellationRequested();
             IReadOnlyList<StorefrontStockAlert> waiting = [.. group];
-            if (await dispatcher.SendAsync(widget, waiting, claimed => BuildMessage(widget, product!, claimed), providerCode, cancellationToken))
+            if (await dispatcher.SendAsync(
+                    widget, SmsTypes.StockAlert, waiting, claimed => BuildMessage(widget, product!, claimed), providerCode, cancellationToken))
                 sent++;
         }
 

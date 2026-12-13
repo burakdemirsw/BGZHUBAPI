@@ -22,7 +22,7 @@ public sealed class ScheduledJobHostedService(
     ILogger<ScheduledJobHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(15);
-    private readonly string _instanceName = $"{Environment.MachineName}:{Environment.ProcessId}";
+    private readonly string _instanceName = BackgroundJobInstance.Name;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

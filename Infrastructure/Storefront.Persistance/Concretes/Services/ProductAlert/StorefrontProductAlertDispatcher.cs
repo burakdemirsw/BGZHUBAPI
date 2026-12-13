@@ -3,14 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Billing;
-using Extension.Application.DTOs.Sms;
 using Extension.Application.Services;
-using Extension.Application.Services.Sms;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.Repositories;
 using Storefront.Domain.Entities;
+using Storefront.Persistance.Concretes.Services.Sms;
 using Statuses = Storefront.Domain.Constants.StorefrontCodes.ProductAlertStatuses;
 
 namespace Storefront.Persistance.Concretes.Services.ProductAlert;
@@ -22,7 +20,7 @@ namespace Storefront.Persistance.Concretes.Services.ProductAlert;
 public class StorefrontProductAlertDispatcher<TAlert>(
     IStorefrontRepository<TAlert> alertRepository,
     IStorefrontReferenceRepository referenceRepository,
-    ISmsSenderService smsSender,
+    StorefrontSmsSender smsSender,
     ILogger<StorefrontProductAlertDispatcher<TAlert>> logger) where TAlert : StorefrontProductAlert
 {
     private const int MaxTryCount = 3;
@@ -65,28 +63,19 @@ public class StorefrontProductAlertDispatcher<TAlert>(
     /// Aynı numaranın kayıtları için tek SMS gönderir; gönderildiyse true. Metin yalnız üstlenilen kayıtlara göre yazılır: ürün
     /// bildirimi ile tamamlama turu ya da zamanlanmış iş aynı anda çalışırsa bir kaydı yalnız biri gönderir.
     /// </summary>
+    /// <param name="smsType">StorefrontCodes.SmsTypes; SMS raporda bu türle görünür.</param>
     public async Task<bool> SendAsync(
-        StorefrontWidget widget, IReadOnlyList<TAlert> waiting, Func<IReadOnlyList<TAlert>, string> buildMessage, string providerCode,
-        CancellationToken cancellationToken)
+        StorefrontWidget widget, string smsType, IReadOnlyList<TAlert> waiting, Func<IReadOnlyList<TAlert>, string> buildMessage,
+        string providerCode, CancellationToken cancellationToken)
     {
         // Gönderimden önce yazılır: API gönderim sırasında kapanırsa aynı SMS ikinci kez gitmez.
         var alerts = await ClaimAsync(waiting, cancellationToken);
         if (alerts.Count == 0)
             return false;
 
-        var message = buildMessage(alerts);
-        SmsSendResult result;
-        try
-        {
-            result = await smsSender.SendSmsAsync(
-                widget.CompanyId, AppCodes.StorefrontAssistant, "0" + alerts[0].Phone, message, providerCode, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "Ürün haberi SMS'i gönderilemedi. Widget={WidgetId}, Product={ProductId}", widget.Id, alerts[0].ExternalProductId);
-            result = new SmsSendResult(false, null, null, "SMS terminaline ulaşılamadı.");
-        }
-
+        var result = await smsSender.SendAsync(
+            new StorefrontSms(widget.CompanyId, alerts[0].SessionId, smsType, alerts[0].Phone, buildMessage(alerts), providerCode),
+            cancellationToken);
         if (result.IsSuccess)
         {
             foreach (var alert in alerts)

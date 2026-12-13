@@ -106,6 +106,21 @@ public static class StorefrontCodes
         public const byte Closed = 3;
     }
 
+    /// <summary>dbo.StorefrontSmsMessages.SmsType: asistanın SMS gönderdiği durum.</summary>
+    public static class SmsTypes
+    {
+        /// <summary>"Gelince haber ver": ürün yeniden stokta.</summary>
+        public const string StockAlert = "stock_alert";
+        /// <summary>"Fiyatı düşünce haber ver".</summary>
+        public const string PriceAlert = "price_alert";
+        /// <summary>Sipariş verirken ya da sipariş durumu sorarken telefonu doğrulayan kod.</summary>
+        public const string VerificationCode = "verification_code";
+        /// <summary>Havalesi gelmeyen siparişin hatırlatması.</summary>
+        public const string TransferReminder = "transfer_reminder";
+        /// <summary>Havaleyle verilen siparişin ödemesi alındı.</summary>
+        public const string TransferPaid = "transfer_paid";
+    }
+
     /// <summary>"Gelince haber ver" ve sipariş durumu SMS'lerinin gönderilebileceği terminaller (dbo.ExtensionDefinitions.Code).</summary>
     public static class SmsProviders
     {

@@ -15,6 +15,7 @@ using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Persistance.Context;
 using IAiCreditService = Application.Services.IAiCreditService;
+using ICompanyAccessService = Application.Services.ICompanyAccessService;
 
 namespace Ai.Persistance.Concretes.Services.Communication
 {
@@ -27,15 +28,21 @@ namespace Ai.Persistance.Concretes.Services.Communication
         private readonly AIMessageDbContext _context;
         private readonly IConversationRepository _conversationRepository;
         private readonly IAiCreditService _aiCreditService;
+        private readonly ICompanyAccessService _companyAccessService;
+        private readonly IAiChatSourceService _sourceService;
 
         public ConversationService(
             AIMessageDbContext context,
             IConversationRepository conversationRepository,
-            IAiCreditService aiCreditService)
+            IAiCreditService aiCreditService,
+            ICompanyAccessService companyAccessService,
+            IAiChatSourceService sourceService)
         {
             _context = context;
             _conversationRepository = conversationRepository;
             _aiCreditService = aiCreditService;
+            _companyAccessService = companyAccessService;
+            _sourceService = sourceService;
         }
 
         // ---- CRUD ----
@@ -90,20 +97,7 @@ namespace Ai.Persistance.Concretes.Services.Communication
 
         public async Task<Guid> CreateConversationAsync(Guid companyId, Guid userId, string firstName, string lastName)
         {
-            var entity = new Conversation
-            {
-                CompanyId = companyId,
-                ConversationTypeId = Guid.Parse("d4a13a08-777f-4f04-995b-5e57a46be8bb"),
-                IsBlocked = false,
-                IsArchived = false,
-                IsLocked = false,
-                IsFavorite =false,
-                IsEscalateToHuman = false,
-                LastMessageDate = DateTime.Now,
-                CreatedDate = DateTime.Now,
-                UpdatedDate = DateTime.Now,
-                IsTest = false,
-            };
+            var entity = AiConversationFactory.Create(companyId);
 
             NormalizeSqlDateTimeValues(entity);
 
@@ -261,6 +255,8 @@ namespace Ai.Persistance.Concretes.Services.Communication
                     c.IsArchived,
                     c.IsEscalateToHuman,
                     c.IsTest,
+                    c.SourceAppCode,
+                    c.SourceRecordId,
                     UnreadCount = _context.Messages.Count(m => m.ConversationId == c.Id && !m.IsRead),
                     LastMessageText = _context.Messages
                         .Where(m => m.ConversationId == c.Id)
@@ -269,6 +265,13 @@ namespace Ai.Persistance.Concretes.Services.Communication
                         .FirstOrDefault()
                 })
                 .ToListAsync();
+
+            var sourceNames = await _sourceService.GetCustomerNamesAsync(
+                companyId.Value,
+                conversations
+                    .Where(c => c.SourceAppCode is not null && c.SourceRecordId is not null)
+                    .Select(c => new AiChatSourceRequest(c.SourceAppCode!, c.SourceRecordId!.Value))
+                    .ToList());
 
             var items = conversations
                 .Select(c => new ConversationHeader(
@@ -284,19 +287,43 @@ namespace Ai.Persistance.Concretes.Services.Communication
                     IsBlocked: c.IsBlocked,
                     IsArchived: c.IsArchived,
                     IsEscalateToHuman: c.IsEscalateToHuman,
-                    IsTest: c.IsTest))
+                    IsTest: c.IsTest,
+                    Source: ToSource(c.SourceAppCode, c.SourceRecordId, sourceNames)))
                 .ToList();
 
             return new ConversationListResponse(items, totalCount);
         }
 
+        private static ConversationSource? ToSource(string? appCode, Guid? recordId, IReadOnlyDictionary<Guid, string> names)
+            => appCode is not null && recordId is { } id
+                ? new ConversationSource(appCode, id, names.GetValueOrDefault(id))
+                : null;
+
+        /// <inheritdoc />
         public async Task<ConversationMessagesResponse> GetConversationMessagesAsync(Guid userId, Guid conversationId)
         {
+            var conversation = await _context.Conversations
+                .AsNoTracking()
+                .Where(c => c.Id == conversationId)
+                .Select(c => new { c.CompanyId, c.SourceAppCode, c.SourceRecordId })
+                .FirstOrDefaultAsync()
+                ?? throw AppErrors.ConversationNotFound;
+
+            await _companyAccessService.EnsureCanAccessCompanyAsync(userId, conversation.CompanyId);
+
+            var sourceNames = conversation is { SourceAppCode: { } sourceAppCode, SourceRecordId: { } sourceRecordId }
+                ? await _sourceService.GetCustomerNamesAsync(conversation.CompanyId, [new AiChatSourceRequest(sourceAppCode, sourceRecordId)])
+                : new Dictionary<Guid, string>();
+
             var messageEntities = await _context.Messages
                 .AsNoTracking()
                 .Where(m => m.ConversationId == conversationId)
                 .OrderBy(m => m.CreatedDate)
                 .ToListAsync();
+
+            var otherSenderNames = conversation.SourceRecordId is null
+                ? []
+                : await GetOtherSenderNamesAsync(userId, messageEntities);
 
             var messages = messageEntities
                 .Select(m =>
@@ -318,7 +345,8 @@ namespace Ai.Persistance.Concretes.Services.Communication
                         renderPayload?.ImageUrl,
                         renderPayload?.HasExcel ?? false,
                         renderPayload?.ExcelUrl,
-                        m.IsLiked);
+                        m.IsLiked,
+                        m.CreatedUserId is { } senderId ? otherSenderNames.GetValueOrDefault(senderId) : null);
                 })
                 .ToList();
 
@@ -329,7 +357,24 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 Tags: new List<ConversationTagItem>(),
                 Notes: new List<ConversationNoteItem>(),
                 Orders: new List<ConversationOrderSummary>(),
-                TotalCount: messages.Count);
+                TotalCount: messages.Count,
+                Source: ToSource(conversation.SourceAppCode, conversation.SourceRecordId, sourceNames));
+        }
+
+        /// <summary>Soruyu soran diğer kullanıcıların adları; kullanıcının kendisi listede yoktur.</summary>
+        private async Task<Dictionary<Guid, string>> GetOtherSenderNamesAsync(Guid userId, List<Message> messages)
+        {
+            var senderIds = messages.Select(m => m.CreatedUserId).OfType<Guid>().Where(id => id != userId).Distinct().ToList();
+            if (senderIds.Count == 0)
+                return [];
+
+            var senders = await _context.Users
+                .AsNoTracking()
+                .Where(u => senderIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.Name, u.LastName })
+                .ToListAsync();
+
+            return senders.ToDictionary(u => u.Id, u => $"{u.Name} {u.LastName}".Trim());
         }
 
         /// <summary>

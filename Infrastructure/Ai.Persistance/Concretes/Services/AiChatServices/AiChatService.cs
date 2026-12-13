@@ -55,6 +55,7 @@ public class AiChatService : IAiChatService
     private readonly IAiMessageService _aiMessageService;
     private readonly IOpenAiClientService _openAiClientService;
     private readonly IConversationRepository _conversationRepository;
+    private readonly IAiChatSourceService _sourceService;
     private readonly INebimToolRouter _nebimToolRouter;
     private readonly INebimCustomQueryService _nebimCustomQueryService;
     private readonly IMarketplaceToolRouter _marketplaceToolRouter;
@@ -82,6 +83,7 @@ public class AiChatService : IAiChatService
         IAiMessageService aiMessageService,
         IOpenAiClientService openAiClientService,
         IConversationRepository conversationRepository,
+        IAiChatSourceService sourceService,
         INebimToolRouter nebimToolRouter,
         INebimCustomQueryService nebimCustomQueryService,
         IMarketplaceToolRouter marketplaceToolRouter,
@@ -108,6 +110,7 @@ public class AiChatService : IAiChatService
         _aiMessageService = aiMessageService;
         _openAiClientService = openAiClientService;
         _conversationRepository = conversationRepository;
+        _sourceService = sourceService;
         _nebimToolRouter = nebimToolRouter;
         _nebimCustomQueryService = nebimCustomQueryService;
         _marketplaceToolRouter = marketplaceToolRouter;
@@ -210,6 +213,12 @@ public class AiChatService : IAiChatService
         if (conversation is null)
             return AiChatResponse.Failure("Conversation not found.");
 
+        // Müşteri kaydına bağlı sohbet (ör. Sohbetler ekranındaki panel) yalnız okur, AI Sohbet'te açılsa da: müşterinin mesajı
+        // soruya aktarılabildiği için içindeki bir talimat stok, fiyat ya da siparişi değiştirememeli.
+        var source = conversation is { SourceAppCode: { } sourceAppCode, SourceRecordId: { } sourceRecordId }
+            ? new AiChatSourceRequest(sourceAppCode, sourceRecordId)
+            : null;
+
         // Geçmiş, bu turun kullanıcı mesajı(ları) hariç tutularak modele verilir; mesaj ayrıca eklenir.
         var history = await _chatHistoryService.GetChatHistoryAsync(request.ConversationId, MaxHistoryQuestions);
         var turn = ResolveUserTurn(request, history);
@@ -250,6 +259,12 @@ public class AiChatService : IAiChatService
         // Koddaki araçlardan yalnız genel olarak açık ve şirketin izin verdiği araçlar modele sunulur (Araç İzinleri);
         // sunulmayan araç HandleToolCallAsync'te çalıştırılmaz.
         var codeTools = isNebim ? [] : ResolveMarketplaceTools(extension);
+        if (source is not null)
+        {
+            toolSelection = AiChatReadOnlyTools.Filter(toolSelection);
+            codeTools = AiChatReadOnlyTools.Filter(codeTools);
+        }
+
         var toolAccess = isNebim || codeTools.Count == 0
             ? null
             : await _toolPermissionService.GetToolAccessAsync(request.CompanyId, extension.ExtensionId, cancellationToken);
@@ -264,17 +279,22 @@ public class AiChatService : IAiChatService
             knowledge,
             toolSelection.HasToolMatch,
             AiChatInstructionBuilder.BuildClosedToolsInstruction(codeTools, toolAccess),
-            await BuildSavedQueriesInstructionAsync(request.CompanyId, toolSelection, cancellationToken));
+            await BuildSavedQueriesInstructionAsync(request.CompanyId, toolSelection, canSave: source is null, cancellationToken),
+            source is null ? null : AiChatInstructionBuilder.BuildSourceInstruction(await _sourceService.FindCustomerAsync(request.CompanyId, source, cancellationToken)));
         var (instructions, input) = _openAiClientService.BuildOpenAiMessages(systemPrompt, turn.History, effectiveMessage, turn.File, turn.FileType);
         var toolDefinitions = BuildToolDefinitions(toolSelection, marketplaceTools);
         if (await _reportChatTool.GetToolAsync(request.CompanyId, toolDefinitions, isNebim, cancellationToken) is { } reportTool)
             toolDefinitions.Add(reportTool);
         if (await _savedReportChatTool.GetToolAsync(request.CompanyId, request.UserId, cancellationToken) is { } savedReportTool)
             toolDefinitions.Add(savedReportTool);
-        if (_reportMailChatTool.GetTool(request.UserId) is { } reportMailTool)
-            toolDefinitions.Add(reportMailTool);
-        toolDefinitions.Add(_knowledgeBaseChatTool.GetTool());
-        toolDefinitions.AddRange(_customQueryChatTool.GetTools(toolSelection));
+        // Mail gönderen, Bilgi Bankası'na yazan ve sorgu kaydeden araçlar
+        if (source is null)
+        {
+            if (_reportMailChatTool.GetTool(request.UserId) is { } reportMailTool)
+                toolDefinitions.Add(reportMailTool);
+            toolDefinitions.Add(_knowledgeBaseChatTool.GetTool());
+            toolDefinitions.AddRange(_customQueryChatTool.GetTools(toolSelection));
+        }
 
         var logContext = new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, Source: AiRequestSources.AiChat);
 
@@ -530,14 +550,16 @@ public class AiChatService : IAiChatService
     /// Kullanıcıların kaydettirdiği özel sorgular: model aynı tür soruda tablo inceleyip sorguyu baştan yazmasın.
     /// Özel sorgu çalıştırılamıyorsa (Nebim değil, araç kapalı) <c>null</c>.
     /// </summary>
-    private async Task<string?> BuildSavedQueriesInstructionAsync(Guid companyId, NebimToolSelectionResponse toolSelection, CancellationToken cancellationToken)
+    /// <param name="canSave">Bu sohbette sorgu kaydedilebilir mi; edilemiyorsa kayıtlı sorgunun güncellenmesi de önerilmez.</param>
+    private async Task<string?> BuildSavedQueriesInstructionAsync(
+        Guid companyId, NebimToolSelectionResponse toolSelection, bool canSave, CancellationToken cancellationToken)
     {
         if (!toolSelection.CandidateToolNames.Exists(NebimCustomQueryTools.IsRun))
             return null;
 
         return AiChatInstructionBuilder.BuildSavedQueriesInstruction(
             await _nebimCustomQueryService.GetCatalogAsync(companyId, cancellationToken),
-            toolSelection.CandidateToolNames.Exists(NebimCustomQueryTools.IsRunOnce));
+            canSave && toolSelection.CandidateToolNames.Exists(NebimCustomQueryTools.IsRunOnce));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

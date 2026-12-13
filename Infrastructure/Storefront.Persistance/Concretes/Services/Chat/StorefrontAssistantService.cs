@@ -43,6 +43,7 @@ public class StorefrontAssistantService(
     IStorefrontPaymentMethodService paymentMethodService,
     IStorefrontProductService productService,
     IStorefrontImageSearchService imageSearchService,
+    IStorefrontSimilarProductService similarProductService,
     IStorefrontCartService cartService,
     IStorefrontShortcutService shortcutService,
     IStorefrontStockAlertService stockAlertService,
@@ -223,7 +224,7 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Ziyaretçi mesajının sonundaki notta detayına baktığı ürün yazıyorsa \"bu\", \"bunun\" ya da ürün adı geçmeyen ürün sorusu o ürün içindir: hangi ürün olduğunu sorma, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla; ürünün kartını yeniden gösterme. Mesaj başka bir konudaysa ya da başka ürün arıyorsa notu dikkate alma.");
         builder.AppendLine($"- Mesajın sonundaki notta ziyaretçinin sitede bir ürünün sayfasında olduğu yazıyorsa ürün adı geçmeyen ürün sorusu (\"bu\", \"bunun bedeni\", \"kaç lira\", \"stokta var mı\") o ürün içindir: hangi ürün olduğunu sorma, link ya da ürün adı isteme, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla. Ürünü almak, sepete eklemek ya da beden / renk seçmek isterse kartını {ShowProductsTool} ile göster. Ziyaretçi sohbette konuşulan ya da kartı gösterilen başka bir ürünü kastediyorsa o ürünü esas al. Birden çok mesajda farklı sayfa yazıyorsa son mesajdaki geçerlidir; son mesajda ürün sayfası yoksa (ana sayfa, kategori) ve soru yine bir ürünü kastediyorsa sohbette en son konuşulan ya da en son sayfasında bulunduğu ürünü esas al. Mesaj ürünle ilgili değilse notu dikkate alma.");
         builder.AppendLine($"- Ziyaretçi fotoğraf gönderirse mesajın sonundaki notta mağazada fotoğrafa görsel olarak en çok benzeyen ürünler benzerlik yüzdesiyle yazar; fotoğrafı sen de görebilirsin. Fotoğraftaki ürünle aynı ya da en yakın olanları {ShowProductsTool} ile göster: benzerlik %{ProbableMatchPercent} ve üzerindeyse \"fotoğraftaki ürün bu olabilir\" de, daha düşükse \"benzer ürünler\" olarak sun; fotoğraftakiyle ilgisi olmayan ürünü gösterme. Notta ürün yoksa fotoğrafta gördüğün ürünü (tür, renk, desen) {SearchProductsTool} ile ara. Fotoğraf ürün değilse (ekran görüntüsü, belge vb.) içeriğine göre yardımcı ol. Fotoğraftaki kişiler hakkında yorum yapma, kim olduklarını söyleme.");
-        builder.AppendLine($"- Ziyaretçi bir ürünün benzerlerini isterse {FindSimilarProductsTool} kullan ve bulunanları {ShowProductsTool} ile göster.");
+        builder.AppendLine($"- Ziyaretçi bir ürünün benzerlerini isterse {FindSimilarProductsTool} kullan ve bulunanları {ShowProductsTool} ile göster. Sohbette istediği beden ya da renk belliyse (örn. istediği beden tükendiği için benzer soruyorsa) araca ver, yeniden sorma. İstediği bedende benzer ürün yoksa bunu açıkça söyle; başka bedendeki ürünü uygunmuş gibi gösterme.");
         builder.AppendLine(turn.CanAlertStock
             ? $"- Stokta olmayan ürünün ya da bedenin yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, tarih söyleme. Ziyaretçi bunu sorarsa, gelince haber verilmesini isterse ya da istediği beden / renk stokta yoksa {ShowStockAlertTool} ile \"gelince haber ver\" kartını göster ve gelirse telefonuna SMS ile haber verileceğini söyle; isterse benzer ürün de öner. İstek yalnız karttaki düğmeyle kaydedilir: \"kaydettim\" deme, telefon numarası isteme. Geçmişteki notta haber isteği kaydedildi yazıyorsa aynı ürün için kartı yeniden gösterme."
             : "- Stokta olmayan ürünün yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, haber vereceğini söyleme.");
@@ -656,12 +657,14 @@ public class StorefrontAssistantService(
         new()
         {
             Name = FindSimilarProductsTool,
-            Description = "Bir ürüne görsel olarak en çok benzeyen, stoktaki diğer ürünleri getirir (benzer model, renk, desen).",
+            Description = "Bir ürüne en çok benzeyen, stoktaki diğer ürünleri en uygunu önce getirir (benzer model, renk, desen). Beden verilirse yalnız o bedeni stokta olanlar gelir; in_stock_options stoktaki seçenekleridir.",
             Parameters = new OpenAiFunctionParameters
             {
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
                     ["product_id"] = new() { Type = "string", Description = "Benzerleri istenen ürünün product_id değeri." },
+                    ["size"] = new() { Type = "string", Description = "Ziyaretçinin istediği beden (örn. \"S\", \"38\"). Sohbette yazmadıysa verme." },
+                    ["color"] = new() { Type = "string", Description = "Ziyaretçinin istediği renk, ek almadan (örn. \"kırmızı\"). Sohbette yazmadıysa verme." },
                 },
                 Required = ["product_id"],
             },
@@ -680,7 +683,7 @@ public class StorefrontAssistantService(
                 SearchProductsTool => await SearchProductsAsync(GetString(args, "query"), turn, cancellationToken),
                 GetProductDetailsTool => await GetProductDetailsAsync(GetString(args, "product_id"), turn, cancellationToken),
                 ShowProductsTool => await ShowProductsAsync(ReadStringArray(args, "product_ids"), turn, cancellationToken),
-                FindSimilarProductsTool => await FindSimilarProductsAsync(GetString(args, "product_id"), turn, cancellationToken),
+                FindSimilarProductsTool => await FindSimilarProductsAsync(args, turn, cancellationToken),
                 ViewCartTool when turn.CanOrder => await ViewCartAsync(turn, cancellationToken),
                 ShowLinkTool => ShowLink(GetString(args, "page"), turn),
                 StorefrontSizeAdviceTool.Name => await RecommendSizeAsync(args, turn, cancellationToken),
@@ -714,16 +717,43 @@ public class StorefrontAssistantService(
         return Serialize(new { results = hits.Select(ToToolResult) });
     }
 
-    private async Task<string> FindSimilarProductsAsync(string? productId, AssistantTurn turn, CancellationToken cancellationToken)
+    private async Task<string> FindSimilarProductsAsync(JsonElement args, AssistantTurn turn, CancellationToken cancellationToken)
     {
+        var productId = GetString(args, "product_id");
         if (string.IsNullOrWhiteSpace(productId))
             return Serialize(new { error = "product_id boş olamaz." });
 
-        var hits = await imageSearchService.FindSimilarAsync(turn.Widget, productId, _options.SearchResultLimit, cancellationToken);
-        if (hits.Count == 0)
-            return Serialize(new { results = Array.Empty<object>(), note = "Benzer ürün bulunamadı." });
+        var query = new StorefrontSimilarProductQuery(productId, GetString(args, "size"), GetString(args, "color"));
+        var items = await similarProductService.FindAsync(turn.Widget, query, cancellationToken);
+        if (items.Count == 0)
+        {
+            return Serialize(new
+            {
+                results = Array.Empty<object>(),
+                note = string.IsNullOrWhiteSpace(query.Size)
+                    ? "Benzer ürün bulunamadı."
+                    : $"{query.Size} bedeni stokta olan benzer ürün bulunamadı; ziyaretçiye bunu söyle.",
+            });
+        }
 
-        return Serialize(new { results = hits.Select(h => ToToolResult(h.Product)) });
+        // Ürünler siteden yeni okundu; kartları gösterilirken yeniden okunmaz.
+        foreach (var item in items)
+            turn.Products[item.Product.ExternalProductId] = item.Product;
+
+        return Serialize(new
+        {
+            results = items.Select(i => new
+            {
+                product_id = i.Product.ExternalProductId,
+                name = i.Product.Name,
+                brand = i.Product.Brand,
+                category = i.Product.Category,
+                price_from = i.Variants.Min(v => v.Price),
+                currency = i.Variants[0].CurrencyCode,
+                in_stock_options = i.Variants.Take(MaxVariantsInToolOutput).Select(v => v.Label),
+                color_matches = i.MatchesColor,
+            }),
+        });
     }
 
     /// <summary>Arama sonucunun modele verilen alanları.</summary>

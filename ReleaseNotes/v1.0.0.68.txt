@@ -1,0 +1,9 @@
+Sürüm 1.0.0.68 - 14.12.2026 01:48
+
+E-Ticaret AI Asistanı
+- Müşteri benzer ürün sorduğunda istediği beden ve renk dikkate alınır: yalnız o bedeni stokta olan ürünler önerilir,
+  istediği renktekiler önce gösterilir. O bedende benzer ürün yoksa asistan bunu açıkça söyler.
+- Benzer ürünler artık yalnız fiyata göre seçilmez; görünüşü ve adı benzeyen ürünler öne çıkar.
+
+Arka Plan Servisleri
+- Sistem güncellenirken yarıda kalan işler beklemeden kaldığı yerden sürer.

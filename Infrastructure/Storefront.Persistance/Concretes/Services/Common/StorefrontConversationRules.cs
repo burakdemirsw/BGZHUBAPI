@@ -125,6 +125,20 @@ internal static partial class StorefrontConversationRules
         return true;
     }
 
+    /// <summary>
+    /// Panelde görünen ad. Müşteri yalnız telefonuyla tanındıysa ziyaretçinin yazdığı ad önceliklidir: telefon doğrulanmadığı
+    /// için temsilci yazana sitedeki üyenin adıyla seslenmez.
+    /// </summary>
+    public static string? DisplayName(string? customerName, string? visitorName, bool isRecognized)
+        => isRecognized
+            ? NullIfBlank(visitorName) ?? NullIfBlank(customerName)
+            : NullIfBlank(customerName) ?? NullIfBlank(visitorName);
+
+    /// <summary>Sohbet başında girilen telefon (5XXXXXXXXX), müşteri kaydındaki gibi başında 0 ile.</summary>
+    public static string? VisitorPhone(string? normalized) => string.IsNullOrEmpty(normalized) ? null : "0" + normalized;
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     public static bool IsOnline(DateTime? lastSeenDate, DateTime now)
         => lastSeenDate is { } seen && now - seen <= TimeSpan.FromSeconds(OnlineWindowSeconds);
 

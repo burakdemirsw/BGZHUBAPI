@@ -125,7 +125,7 @@ public sealed class StorefrontChatInboxAdapter(
 
     /// <summary>
     /// Sipariş bilgisi girilen müşterinin adı ve cep telefonu. Müşteri yalnız telefonuyla tanındıysa ziyaretçinin yazdığı ad
-    /// önceliklidir (StorefrontConversationService.DisplayName ile aynı kural).
+    /// önceliklidir (StorefrontConversationRules.DisplayName ile aynı kural).
     /// </summary>
     private async Task<(string? Name, string? Phone)?> GetCustomerAsync(StorefrontChatSession session, CancellationToken cancellationToken)
     {

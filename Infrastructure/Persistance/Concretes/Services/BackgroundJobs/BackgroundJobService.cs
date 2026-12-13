@@ -127,15 +127,25 @@ public sealed class BackgroundJobService(
         var now = DateTime.UtcNow;
         var job = await jobRepository
             .GetWhere(j => j.Code == code, tracking: false)
-            .Select(j => new { j.Id, j.Code, j.IsEnabled, j.NextRunDate, j.LockedUntil, j.LockTimeoutSeconds, j.MaxParallelism })
+            .Select(j => new { j.Id, j.Code, j.IsEnabled, j.NextRunDate, j.LockedUntil, j.LockedBy, j.LockTimeoutSeconds, j.MaxParallelism })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (job is null || !job.IsEnabled || job.NextRunDate > now || job.LockedUntil >= now)
+        if (job is null || !job.IsEnabled || job.NextRunDate > now)
             return null;
+
+        // Yayında zorla kapatılan örnek kilidini bırakamaz; artık çalışmıyorsa kilit süresinin dolması beklenmez.
+        string? goneInstance = null;
+        if (job.LockedUntil >= now)
+        {
+            if (!BackgroundJobInstance.IsGone(job.LockedBy))
+                return null;
+            goneInstance = job.LockedBy;
+        }
 
         var lockedUntil = now.AddSeconds(Math.Max(MinLockTimeoutSeconds, job.LockTimeoutSeconds));
         var affected = await jobRepository
-            .GetWhere(j => j.Id == job.Id && j.IsEnabled && j.NextRunDate <= now && (j.LockedUntil == null || j.LockedUntil < now), tracking: false)
+            .GetWhere(j => j.Id == job.Id && j.IsEnabled && j.NextRunDate <= now
+                && (j.LockedUntil == null || j.LockedUntil < now || (goneInstance != null && j.LockedBy == goneInstance)), tracking: false)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(j => j.LockedUntil, lockedUntil)
                 .SetProperty(j => j.LockedBy, instanceName)
@@ -143,7 +153,12 @@ public sealed class BackgroundJobService(
                 .SetProperty(j => j.LastRunStatus, (byte)BackgroundJobRunStatus.Running)
                 .SetProperty(j => j.UpdatedDate, now), cancellationToken);
 
-        return affected == 1 ? new BackgroundJobLease(job.Id, job.Code, job.MaxParallelism, now) : null;
+        if (affected != 1)
+            return null;
+
+        if (goneInstance is not null)
+            logger.LogWarning("Yarıda kalan arka plan işi devralındı. Code={Code}, Instance={Instance}", job.Code, goneInstance);
+        return new BackgroundJobLease(job.Id, job.Code, job.MaxParallelism, now);
     }
 
     /// <inheritdoc />
