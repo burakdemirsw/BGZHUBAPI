@@ -6,7 +6,7 @@ using Storefront.Domain.Entities;
 namespace Storefront.Application.Services;
 
 /// <summary>
-/// Widget ayarı açıksa siparişten önce cep telefonunun SMS koduyla doğrulanması. Kod 6 hanelidir, 5 dakika geçerlidir;
+/// Cep telefonunun SMS koduyla doğrulanması (widget ayarı açıksa siparişten önce; sipariş durumu sorulunca). Kod 6 hanelidir, 5 dakika geçerlidir;
 /// oturumda en fazla 3 kod gönderilir ve kod başına 5 deneme hakkı vardır. Kodun yalnız özeti saklanır.
 /// </summary>
 public interface IStorefrontPhoneVerificationService
@@ -17,8 +17,11 @@ public interface IStorefrontPhoneVerificationService
     /// <summary>Bu numaraya gönderilmiş ve süresi dolmamış kod var mı.</summary>
     bool HasPendingCode(StorefrontChatSession session, string phone);
 
-    /// <summary>Yeni kod üretir, SMS ile gönderir ve oturuma yazar (kaydeder).</summary>
-    Task<StorefrontPhoneVerificationCard> SendCodeAsync(StorefrontWidget widget, StorefrontChatSession session, string phone, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Yeni kod üretir, SMS ile gönderir ve oturuma yazar (kaydeder). smsProviderCode: kodu gönderecek terminal; boşsa şirketin
+    /// varsayılan SMS eklentisi.
+    /// </summary>
+    Task<StorefrontPhoneVerificationCard> SendCodeAsync(StorefrontWidget widget, StorefrontChatSession session, string phone, string? smsProviderCode = null, CancellationToken cancellationToken = default);
 
     /// <summary>Bekleyen kodun kartı (yeniden göndermeden).</summary>
     StorefrontPhoneVerificationCard GetPendingCard(StorefrontChatSession session);

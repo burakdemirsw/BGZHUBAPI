@@ -108,6 +108,7 @@ namespace Persistance.Context
         public DbSet<CompanyExtensionToolPermission> CompanyExtensionToolPermissions { get; set; }
         public DbSet<CompanyExtension> CompanyExtensions { get; set; }
         public DbSet<CompanyExtensionWebhook> CompanyExtensionWebhooks { get; set; }
+        public DbSet<CompanyExtensionWebhookOldPassword> CompanyExtensionWebhookOldPasswords { get; set; }
         public DbSet<ExtensionWebhookEvent> ExtensionWebhookEvents { get; set; }
         public DbSet<CompanyExtensionSetting> CompanyExtensionSettings { get; set; }
 
@@ -163,6 +164,9 @@ namespace Persistance.Context
         // İki adımlı giriş kodları
         public DbSet<UserLoginCode> UserLoginCodes { get; set; }
 
+        // Şifremi unuttum kodları
+        public DbSet<UserPasswordResetCode> UserPasswordResetCodes { get; set; }
+
         // File Storage Settings
         public DbSet<CloudinarySetting> CloudinarySettings { get; set; }
         public DbSet<AwsS3Setting> AwsS3Settings { get; set; }
@@ -210,6 +214,13 @@ namespace Persistance.Context
                 entity.ToTable("UserLoginCodes");
                 entity.Property(c => c.CodeHash).IsRequired().HasMaxLength(100);
                 entity.HasIndex(c => new { c.UserId, c.CreatedDate }).HasDatabaseName("IX_UserLoginCodes_User_CreatedDate");
+                entity.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<UserPasswordResetCode>(entity =>
+            {
+                entity.ToTable("UserPasswordResetCodes");
+                entity.Property(c => c.CodeHash).IsRequired().HasMaxLength(100);
+                entity.HasIndex(c => new { c.UserId, c.CreatedDate }).HasDatabaseName("IX_UserPasswordResetCodes_User_CreatedDate");
                 entity.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             });
             modelBuilder.Entity<Menu>(entity =>
@@ -1365,6 +1376,25 @@ namespace Persistance.Context
                 entity.HasIndex(e => e.CompanyExtensionId).IsUnique().HasDatabaseName("UQ_CompanyExtensionWebhooks_CompanyExtensionId");
                 entity.HasIndex(e => e.Token).IsUnique().HasDatabaseName("UQ_CompanyExtensionWebhooks_Token");
                 entity.HasIndex(e => e.UserName).IsUnique().HasDatabaseName("UQ_CompanyExtensionWebhooks_UserName");
+            });
+
+            // Değiştirilen bildirim şifreleri: süresi dolana kadar kabul edilir; kimlik silinince silinir.
+            modelBuilder.Entity<CompanyExtensionWebhookOldPassword>(entity =>
+            {
+                entity.ToTable("CompanyExtensionWebhookOldPasswords");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(64);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne<CompanyExtensionWebhook>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyExtensionWebhookId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.CompanyExtensionWebhookId, e.ExpiresAt })
+                    .HasDatabaseName("IX_CompanyExtensionWebhookOldPasswords_Webhook_Expires");
             });
 
             // Gelen bildirimlerin kaydı; bağlantıya FK yok (kayıt bağlantı silinince de kalır, 30 günde silinir).

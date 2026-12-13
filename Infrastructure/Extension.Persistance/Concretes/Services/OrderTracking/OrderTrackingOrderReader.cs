@@ -46,6 +46,30 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             if (string.IsNullOrWhiteSpace(normalizedOrderNumber))
                 throw AppErrors.OrderTrackingOrderNumberRequired;
 
+            var provider = await ResolveProviderAsync(companyId, extensionId, cancellationToken);
+
+            return await provider.GetOrderAsync(companyId, normalizedOrderNumber, cancellationToken)
+                ?? throw AppErrors.OrderTrackingOrderNotFound;
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<OrderTrackingProviderOrder>> ReadByCustomerAsync(
+            Guid companyId,
+            Guid extensionId,
+            string externalCustomerId,
+            int limit,
+            CancellationToken cancellationToken = default)
+        {
+            var provider = await ResolveProviderAsync(companyId, extensionId, cancellationToken);
+            return await provider.GetOrdersByCustomerAsync(companyId, externalCustomerId, limit, cancellationToken) ?? [];
+        }
+
+        /// <summary>Extension'ın sağlayıcısı; desteklenmiyorsa ya da şirkette kapalıysa hata fırlatılır.</summary>
+        private async Task<IOrderTrackingOrderProvider> ResolveProviderAsync(
+            Guid companyId,
+            Guid extensionId,
+            CancellationToken cancellationToken)
+        {
             var extension = await _extensionDefinitionRepository
                 .GetWhere(x => x.Id == extensionId, tracking: false)
                 .FirstOrDefaultAsync(cancellationToken)
@@ -62,8 +86,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             if (!isEnabled)
                 throw AppErrors.OrderTrackingExtensionNotEnabled(providerCode);
 
-            return await provider.GetOrderAsync(companyId, normalizedOrderNumber, cancellationToken)
-                ?? throw AppErrors.OrderTrackingOrderNotFound;
+            return provider;
         }
     }
 }

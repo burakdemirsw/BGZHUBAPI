@@ -39,7 +39,7 @@ public class StorefrontPhoneVerificationService(
             && session.PhoneCodeAttemptCount < MaxAttempts;
 
     /// <inheritdoc />
-    public async Task<StorefrontPhoneVerificationCard> SendCodeAsync(StorefrontWidget widget, StorefrontChatSession session, string phone, CancellationToken cancellationToken = default)
+    public async Task<StorefrontPhoneVerificationCard> SendCodeAsync(StorefrontWidget widget, StorefrontChatSession session, string phone, string? smsProviderCode = null, CancellationToken cancellationToken = default)
     {
         if (session.PhoneCodeSentCount >= MaxSends)
             throw StorefrontErrors.VerificationSendLimitReached;
@@ -48,7 +48,7 @@ public class StorefrontPhoneVerificationService(
         var site = StorefrontDomainRules.Split(widget.AllowedDomains).FirstOrDefault() ?? widget.Title;
         var message = $"{site} sipariş doğrulama kodunuz: {code}. Kod {(int)CodeLifetime.TotalMinutes} dakika geçerlidir. Kodu kimseyle paylaşmayın.";
 
-        var result = await smsSender.SendSmsAsync(widget.CompanyId, AppCodes.StorefrontAssistant, "0" + phone, message, null, cancellationToken);
+        var result = await smsSender.SendSmsAsync(widget.CompanyId, AppCodes.StorefrontAssistant, "0" + phone, message, smsProviderCode, cancellationToken);
         if (!result.IsSuccess)
         {
             // Telefon ve kod loga yazılmaz.

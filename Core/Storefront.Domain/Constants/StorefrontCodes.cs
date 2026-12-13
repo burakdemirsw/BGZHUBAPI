@@ -85,6 +85,36 @@ public static class StorefrontCodes
         public const byte Failed = 3;
     }
 
+    /// <summary>dbo.StorefrontStockAlerts.StatusCode ve dbo.StorefrontPriceAlerts.StatusCode</summary>
+    public static class ProductAlertStatuses
+    {
+        /// <summary>Ürünün yeniden satışa girmesi ya da fiyatının düşmesi bekleniyor.</summary>
+        public const byte Waiting = 1;
+        public const byte Sending = 2;
+        public const byte Sent = 3;
+        public const byte Failed = 4;
+        /// <summary>Beklenen süresinde olmadı; haber verilmez.</summary>
+        public const byte Expired = 5;
+    }
+
+    /// <summary>dbo.StorefrontTransferFollowUps.StatusCode</summary>
+    public static class TransferFollowUpStatuses
+    {
+        public const byte Waiting = 1;
+        public const byte Paid = 2;
+        /// <summary>Sipariş iptal edildi ya da ödeme süresinde onaylanmadı; artık bakılmaz.</summary>
+        public const byte Closed = 3;
+    }
+
+    /// <summary>"Gelince haber ver" ve sipariş durumu SMS'lerinin gönderilebileceği terminaller (dbo.ExtensionDefinitions.Code).</summary>
+    public static class SmsProviders
+    {
+        public const string NetGsm = "netgsm";
+        public const string Telsam = "telsam";
+
+        public static readonly string[] All = [NetGsm, Telsam];
+    }
+
     /// <summary>dbo.StorefrontPaymentAccounts.ProviderCode</summary>
     public static class PaymentProviders
     {
@@ -222,8 +252,23 @@ public static class StorefrontCodes
         public const string CardPayment = "card_payment";
         /// <summary>Bir sayfaya yönlendiren düğme (sipariş takip, iade koşulları vb.).</summary>
         public const string Link = "link";
+        /// <summary>"Gelince haber ver": stokta olmayan seçenek için SMS isteği; kaydedilince aynı kart onay olarak gelir.</summary>
+        public const string StockAlert = "stock_alert";
+        /// <summary>"Fiyatı düşünce haber ver": ürünün güncel fiyatı ve SMS isteği; kaydedilince aynı kart onay olarak gelir.</summary>
+        public const string PriceAlert = "price_alert";
+        /// <summary>Sipariş durumu için telefon (ve gerekiyorsa sipariş numarası) isteyen kart; düğmesi doğrulama kodu gönderir.</summary>
+        public const string OrderLookup = "order_lookup";
+        /// <summary>Sipariş durumu için gönderilen SMS kodunun girildiği kart.</summary>
+        public const string OrderCode = "order_code";
+        /// <summary>Doğrulanan telefona ait siparişlerin durumu ve kargo bilgisi.</summary>
+        public const string OrderStatus = "order_status";
+        /// <summary>Beden önerisi için boy, kilo ve isteğe bağlı ölçüleri soran form.</summary>
+        public const string SizeForm = "size_form";
+        /// <summary>Önerilen beden: gerekçe, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri.</summary>
+        public const string SizeResult = "size_result";
         /// <summary>Ziyaretçi mesajında: yazarken detayına baktığı ürün.</summary>
         public const string ViewedProduct = "viewed_product";
+        public const string Page = "page";
         /// <summary>Ziyaretçi mesajında: gönderdiği fotoğraf.</summary>
         public const string Photo = "photo";
         /// <summary>Temsilci mesajında: gönderdiği fotoğraf, video ya da belge.</summary>
@@ -254,6 +299,22 @@ public static class StorefrontCodes
         public const string UpdateCartQuantity = "update_cart_quantity";
         public const string RemoveFromCart = "remove_from_cart";
 
+        /// <summary>"Gelince haber ver" (productId, variantId; oturumda telefon yoksa phone).</summary>
+        public const string CreateStockAlert = "create_stock_alert";
+
+        /// <summary>"Fiyatı düşünce haber ver" (productId; oturumda telefon yoksa phone).</summary>
+        public const string CreatePriceAlert = "create_price_alert";
+
+        // Sipariş durumu (telefon doğrulanır). Sepet gerektirmez.
+        /// <summary>Doğrulama kodu istendi (phone: oturumdakinden farklıysa; orderNumber).</summary>
+        public const string RequestOrderCode = "request_order_code";
+        public const string ResendOrderCode = "resend_order_code";
+        /// <summary>Kod girildi (code, orderNumber).</summary>
+        public const string VerifyOrderCode = "verify_order_code";
+
+        /// <summary>Beden formu gönderildi (productId, size). Sipariş gerektirmez.</summary>
+        public const string RecommendSize = "recommend_size";
+
         // Sipariş tamamlama adımları
         public const string StartCheckout = "start_checkout";
         public const string SaveCustomer = "save_customer";
@@ -269,6 +330,66 @@ public static class StorefrontCodes
         public const string EditCustomer = "edit_customer";
         public const string EditAddress = "edit_address";
         public const string EditPayment = "edit_payment";
+    }
+
+    /// <summary>Sohbette sipariş durumu aramasının sonucu.</summary>
+    public static class OrderLookupStatuses
+    {
+        public const string Found = "found";
+        /// <summary>Doğrulanan telefona ait (bu numaralı) sipariş yok; siparişin başkasına ait olduğu söylenmez.</summary>
+        public const string NotFound = "not_found";
+        /// <summary>Telefon bu oturumda doğrulanmadı; kart gösterilir.</summary>
+        public const string NeedsVerification = "needs_verification";
+        /// <summary>Platformda telefonla arama yok; sipariş numarası gerekir.</summary>
+        public const string NeedsOrderNumber = "needs_order_number";
+        /// <summary>Mağazanın sitesi cevap vermedi.</summary>
+        public const string Unavailable = "unavailable";
+    }
+
+    /// <summary>Sipariş durumu kartında siparişin aşaması (order_status.orders.state); görünümü belirler.</summary>
+    public static class OrderStates
+    {
+        public const string Received = "received";
+        public const string InProgress = "in_progress";
+        public const string Delivered = "delivered";
+        public const string Cancelled = "cancelled";
+        public const string Refunded = "refunded";
+    }
+
+    /// <summary>Beden önerisinin sonucu.</summary>
+    public static class SizeAdviceStatuses
+    {
+        public const string Recommended = "recommended";
+        /// <summary>Üründe ziyaretçiye uygun beden yok.</summary>
+        public const string NoSize = "no_size";
+        /// <summary>Boy / kilo, ölçü ya da cinsiyet bilinmiyor; form gösterilir.</summary>
+        public const string NeedsInput = "needs_input";
+        /// <summary>Bu ürüne (ayakkabı, aksesuar, çocuk ürünü, tanınmayan beden) öneri yapılmaz.</summary>
+        public const string Unsupported = "unsupported";
+    }
+
+    /// <summary>Beden önerisinin güven düzeyi.</summary>
+    public static class SizeConfidences
+    {
+        public const string High = "high";
+        public const string Medium = "medium";
+        public const string Low = "low";
+    }
+
+    /// <summary>Ziyaretçinin istediği duruş: dar, normal, bol.</summary>
+    public static class SizePreferences
+    {
+        public const string Slim = "slim";
+        public const string Regular = "regular";
+        public const string Loose = "loose";
+        public static readonly string[] All = [Slim, Regular, Loose];
+    }
+
+    /// <summary>Beden tablosunun cinsiyeti.</summary>
+    public static class SizeGenders
+    {
+        public const string Female = "female";
+        public const string Male = "male";
     }
 
     /// <summary>Sipariş sonucu kartının durumu (order_result.status).</summary>

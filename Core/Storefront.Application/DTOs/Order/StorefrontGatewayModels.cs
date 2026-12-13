@@ -85,3 +85,9 @@ public sealed record StorefrontGatewayOrderResult(
     string? ExternalOrderId,
     string? ExternalOrderNumber,
     string? ErrorMessage);
+
+/// <summary>
+/// Siparişin sitedeki ödeme durumu. IsPaid: mağaza ödemeyi onayladı. IsClosed: sipariş iptal / iade edildi ya da silindi.
+/// IsAwaitingPayment: sipariş hâlâ ödeme ya da onay bekliyor; mağaza hazırlamaya başladıysa (ödeme işaretlenmemiş olsa da) false.
+/// </summary>
+public sealed record StorefrontGatewayOrderState(bool IsPaid, bool IsClosed, bool IsAwaitingPayment);

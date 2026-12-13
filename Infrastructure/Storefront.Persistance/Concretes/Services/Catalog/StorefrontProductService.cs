@@ -128,6 +128,22 @@ public class StorefrontProductService(
     }
 
     /// <inheritdoc />
+    public async Task<StorefrontCatalogProductSummary?> FindByPagePathAsync(Guid companyExtensionId, string? pagePath, CancellationToken cancellationToken = default)
+    {
+        if (StorefrontProductReference.ParsePagePath(pagePath) is not { } path || path == StorefrontProductReference.HomePath)
+            return null;
+
+        // Aynı ürün sitede bir ön ekle de açılabilir ("/en/saten-elbise-17719"); tam eşleşen adres önce gelir.
+        var lastSegment = path[path.LastIndexOf('/')..];
+        return await productRepository
+            .GetWhere(p => p.CompanyExtensionId == companyExtensionId && p.IsActive
+                && p.ProductUrl != null && (p.ProductUrl == path || p.ProductUrl.EndsWith(lastSegment)), tracking: false)
+            .OrderByDescending(p => p.ProductUrl == path)
+            .Select(p => new StorefrontCatalogProductSummary(p.ExternalProductId, p.Name, p.ProductUrl, p.ImageUrl))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<StorefrontCatalogProductModel?> GetProductAsync(StorefrontWidget widget, string externalProductId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(externalProductId))

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.OrderTracking;
@@ -23,5 +24,16 @@ namespace Extension.Application.Services
             Guid companyId,
             string orderNumber,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Üyenin (sağlayıcıdaki kimliğiyle) son siparişleri, en yeni önce; siparişi yoksa boş liste. Sağlayıcı üyeye göre
+        /// arayamıyorsa null döner. Bağlantı / API hataları fırlatılır.
+        /// </summary>
+        Task<IReadOnlyList<OrderTrackingProviderOrder>?> GetOrdersByCustomerAsync(
+            Guid companyId,
+            string externalCustomerId,
+            int limit,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OrderTrackingProviderOrder>?>(null);
     }
 }

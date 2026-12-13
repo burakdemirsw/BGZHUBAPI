@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Api.Controllers;
 using Api.Common;
 using Api.Hubs;
 using Api.Middlewares;
@@ -75,6 +76,8 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(OrderTrackingController.UsageRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
     // API belgesinin girişi: şifre denemesi yapılamasın
     options.AddPolicy(ApiDocsAccess.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));
+    // Şifremi unuttum: kod denemesi ve mail yağdırma yapılamasın
+    options.AddPolicy(AuthController.PasswordResetRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));
 
     static RateLimitPartition<string> LimitPerIp(HttpContext httpContext, int permitLimit) =>
         RateLimitPartition.GetFixedWindowLimiter(

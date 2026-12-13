@@ -33,6 +33,8 @@ public partial class StorefrontWidgetService(
     private const decimal MinAiCostLimit = 0.01m;
     private const decimal MaxAiCostLimit = 10000m;
     private const int MaxCriticalStock = 1000;
+    private const int MinTransferReminderHours = 1;
+    private const int MaxTransferReminderHours = 168;
 
     /// <inheritdoc />
     public async Task<StorefrontWidgetPageResponse> GetAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -48,8 +50,15 @@ public partial class StorefrontWidgetService(
 
         var orderTrackingUrl = widget is null ? null : await shortcutService.GetOrderTrackingUrlAsync(widget, cancellationToken);
 
-        return new StorefrontWidgetPageResponse(widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl);
+        var smsTerminals = (await GetSmsTerminalsAsync(companyId, cancellationToken))
+            .Select(t => new StorefrontSmsTerminalResponse(t.CompanyExtensionId, t.Name, t.IsEnabled))
+            .ToList();
+
+        return new StorefrontWidgetPageResponse(widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl, smsTerminals);
     }
+
+    private Task<List<StorefrontSourceOptionResponse>> GetSmsTerminalsAsync(Guid companyId, CancellationToken cancellationToken)
+        => referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SmsProviders.All, cancellationToken);
 
     /// <inheritdoc />
     public async Task<StorefrontWidgetResponse> SaveAsync(Guid userId, SaveStorefrontWidgetRequest request, CancellationToken cancellationToken = default)
@@ -76,12 +85,23 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.MaxAiCostPerChatInvalid(MaxAiCostLimit);
         if (request.CriticalStock is < 0 or > MaxCriticalStock)
             throw StorefrontErrors.CriticalStockInvalid(MaxCriticalStock);
+        if (request.TransferReminderHours is < MinTransferReminderHours or > MaxTransferReminderHours)
+            throw StorefrontErrors.TransferReminderHoursInvalid(MinTransferReminderHours, MaxTransferReminderHours);
 
         var privacyNoticeUrl = NormalizePrivacyNoticeUrl(request.PrivacyNoticeUrl);
 
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken);
         if (!sources.Any(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled))
             throw StorefrontErrors.SourceExtensionInvalid;
+        var needsAlertTerminal = NeedsAlertTerminal(request);
+        if (needsAlertTerminal
+            && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
+                .Any(t => t.CompanyExtensionId == request.StockAlertSmsCompanyExtensionId && t.IsEnabled))
+            throw StorefrontErrors.StockAlertSmsTerminalRequired;
+        if (request.IsOrderStatusEnabled == true
+            && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
+                .Any(t => t.CompanyExtensionId == request.OrderStatusSmsCompanyExtensionId && t.IsEnabled))
+            throw StorefrontErrors.OrderStatusSmsTerminalRequired;
 
         var now = DateTime.UtcNow;
         var widget = await widgetRepository
@@ -124,6 +144,22 @@ public partial class StorefrontWidgetService(
             shortcutService.Apply(widget, shortcuts);
         widget.MaxAiCostPerChat = request.MaxAiCostPerChat is { } maxCost ? Math.Round(maxCost, 2) : null;
         widget.CriticalStock = request.CriticalStock ?? widget.CriticalStock;
+        widget.IsStockAlertEnabled = request.IsStockAlertEnabled ?? widget.IsStockAlertEnabled;
+        widget.IsPriceAlertEnabled = request.IsPriceAlertEnabled ?? widget.IsPriceAlertEnabled;
+        widget.IsTransferFollowUpEnabled = request.IsTransferFollowUpEnabled ?? widget.IsTransferFollowUpEnabled;
+        widget.IsTransferSmsEnabled = request.IsTransferSmsEnabled ?? widget.IsTransferSmsEnabled;
+        widget.TransferReminderHours = request.TransferReminderHours ?? widget.TransferReminderHours;
+        // SMS gönderen özellikler kapatılınca seçim silinmez; yeniden açılınca hazır gelir.
+        if (needsAlertTerminal)
+            widget.StockAlertSmsCompanyExtensionId = request.StockAlertSmsCompanyExtensionId;
+
+        if (request.IsOrderStatusEnabled is { } isOrderStatusEnabled)
+        {
+            widget.IsOrderStatusEnabled = isOrderStatusEnabled;
+            if (isOrderStatusEnabled)
+                widget.OrderStatusSmsCompanyExtensionId = request.OrderStatusSmsCompanyExtensionId;
+        }
+
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
         widget.UpdatedDate = now;
@@ -152,6 +188,12 @@ public partial class StorefrontWidgetService(
     private async Task<Guid> GetCompanyIdAsync(Guid userId, CancellationToken cancellationToken)
         => await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken)
             ?? throw StorefrontErrors.CompanyNotResolved;
+
+    /// <summary>İstekte haber SMS'i gönderen bir özellik açık mı; hepsi aynı terminali kullanır.</summary>
+    private static bool NeedsAlertTerminal(SaveStorefrontWidgetRequest request)
+        => request.IsStockAlertEnabled == true
+            || request.IsPriceAlertEnabled == true
+            || request is { IsTransferFollowUpEnabled: true, IsTransferSmsEnabled: true };
 
     /// <summary>Alan adlarını okunur biçime çevirir, tekrarları atar; en az bir geçerli alan adı ister.</summary>
     private static List<string> NormalizeDomains(IReadOnlyList<string>? values)
@@ -216,7 +258,15 @@ public partial class StorefrontWidgetService(
         w.IsLauncherTextEnabled,
         w.ThemeCode,
         w.PrivacyNoticeUrl,
-        w.LauncherStyle);
+        w.LauncherStyle,
+        w.IsStockAlertEnabled,
+        w.StockAlertSmsCompanyExtensionId,
+        w.IsOrderStatusEnabled,
+        w.OrderStatusSmsCompanyExtensionId,
+        w.IsPriceAlertEnabled,
+        w.IsTransferFollowUpEnabled,
+        w.IsTransferSmsEnabled,
+        w.TransferReminderHours);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

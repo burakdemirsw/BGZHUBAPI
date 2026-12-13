@@ -23,7 +23,7 @@ public interface IStorefrontReferenceRepository
     /// <summary>Şirketin engelli olmayan kullanıcıları (ada göre); sohbet yalnız bunlara atanabilir.</summary>
     Task<List<StorefrontAssigneeResponse>> GetAssigneesAsync(Guid companyId, CancellationToken cancellationToken = default);
 
-    /// <summary>Şirketin, widget'ın bağlanabileceği e-ticaret eklentileri (desteklenen sağlayıcı kodlarıyla sınırlı).</summary>
+    /// <summary>Şirketin verilen sağlayıcı kodlarındaki eklentileri: widget'ın bağlanabileceği siteler, SMS terminalleri.</summary>
     Task<List<StorefrontSourceOptionResponse>> GetSourceExtensionsAsync(Guid companyId, IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default);
 
     /// <summary>

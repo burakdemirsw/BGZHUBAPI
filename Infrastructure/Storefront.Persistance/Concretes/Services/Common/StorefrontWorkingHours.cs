@@ -215,6 +215,6 @@ internal sealed class StorefrontWorkingHours
 
     private static int DayNumber(DateTime date) => date.DayOfWeek == DayOfWeek.Sunday ? DaysInWeek : (int)date.DayOfWeek;
 
-    private static DateTime ToTurkeyTime(DateTime utc)
+    public static DateTime ToTurkeyTime(DateTime utc)
         => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));
 }

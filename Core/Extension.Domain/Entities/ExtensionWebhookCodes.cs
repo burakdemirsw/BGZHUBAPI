@@ -22,13 +22,19 @@ namespace Extension.Domain.Entities
             public const string OrderCreated = "order-created";
 
             public const string Product = "product";
+
+            /// <summary>Siparişin ödemesi (Ticimax "Ödeme Durumu Değiştirildi", "Başarılı Ödeme Oluştu").</summary>
+            public const string Payment = "payment";
+
+            /// <summary>Müşterinin sitede yaptığı havale bildirimi (Ticimax "Üye Havale Bildirimi Ekledi"); ödemenin geldiğini göstermez.</summary>
+            public const string TransferNotice = "transfer-notice";
         }
 
         /// <summary>Sağlayıcının bildirim türleri; adres yalnız bunlar için açıktır.</summary>
         public static readonly IReadOnlyDictionary<string, string[]> SupportedResources =
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
-                [Providers.Ticimax] = [Resources.Order, Resources.OrderCreated, Resources.Product],
+                [Providers.Ticimax] = [Resources.Order, Resources.OrderCreated, Resources.Product, Resources.Payment, Resources.TransferNotice],
             };
 
         /// <summary>Kaydın numarası olarak okunan alanlar, sırayla (ilk dolu olan).</summary>
@@ -38,6 +44,8 @@ namespace Extension.Domain.Entities
                 [Resources.Order] = ["SiparisNo", "SiparisID", "ID"],
                 [Resources.OrderCreated] = ["SiparisNo", "SiparisID", "ID"],
                 [Resources.Product] = ["UrunKartiID", "UrunID", "StokKodu", "ID"],
+                [Resources.Payment] = ["SiparisNo", "SiparisID", "ID"],
+                [Resources.TransferNotice] = ["SiparisNo", "SiparisID", "UyeID", "ID"],
             };
 
         /// <summary>ExtensionWebhookEvents.StatusCode</summary>
@@ -58,6 +66,9 @@ namespace Extension.Domain.Entities
 
         /// <summary>Reddedilen bildirimin sonuç metni bununla başlar; devamında kullanıcı adı mı şifre mi tutmadığı yazar.</summary>
         public const string RejectedMessagePrefix = "Reddedildi: ";
+
+        /// <summary>Yeni şifre oluşturulunca eskisi bu kadar saat daha kabul edilir (sitedeki satırları güncelleme süresi).</summary>
+        public const int OldPasswordHours = 24;
 
         /// <summary>Bu kadar günden eski bildirim kayıtları silinir.</summary>
         public const int RetentionDays = 30;

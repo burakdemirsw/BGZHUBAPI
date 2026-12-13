@@ -67,6 +67,15 @@ internal static class StorefrontDomainRules
             && panelOrigins.Any(p => string.Equals(p.Trim().TrimEnd('/'), origin.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    /// Ziyaretçinin bulunduğu sayfanın adresi. Yol tarayıcıdan geldiği için adres olarak çözülmez, her zaman mağazanın kendi
+    /// alan adına yazılır ("/https://baska-site" başka siteye götürmez).
+    /// </summary>
+    public static string? PageUrl(string path, string? allowedDomains)
+        => Split(allowedDomains).FirstOrDefault() is { } domain
+            ? new UriBuilder(Uri.UriSchemeHttps, domain) { Path = path }.Uri.ToString()
+            : null;
+
+    /// <summary>
     /// Ürün / görsel adresini kartta açılabilir mutlak adrese çevirir: mutlak http(s) adres olduğu gibi kalır,
     /// "/urun-adi" gibi göreli adres widget'ın ilk izinli alan adına eklenir. Başka şema (javascript: vb.) ya da
     /// çözülemeyen değer null döner.

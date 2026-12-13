@@ -53,6 +53,25 @@ public class StorefrontWidget : BaseEntity
     /// "sitedeki stok - kritik stok"tur; 0 ise stoğun tamamı satılır.
     /// </summary>
     public int CriticalStock { get; set; }
+    /// <summary>"Gelince haber ver": asistan stokta olmayan ürün için SMS isteği alır (varsayılan kapalı).</summary>
+    public bool IsStockAlertEnabled { get; set; }
+    /// <summary>
+    /// Asistanın haber SMS'lerinin gideceği terminal (şirketin NetGSM / Telsam eklentisi). "Gelince haber ver", "fiyatı düşünce
+    /// haber ver" ve havale takibinin SMS'i ortak kullanır; biri açıkken zorunludur.
+    /// </summary>
+    public Guid? StockAlertSmsCompanyExtensionId { get; set; }
+    /// <summary>"Fiyatı düşünce haber ver": asistan ürünün fiyatını bekleyen ziyaretçinin SMS isteğini alır (varsayılan kapalı).</summary>
+    public bool IsPriceAlertEnabled { get; set; }
+    /// <summary>Havale takibi: sohbetten havaleyle verilen siparişin ödemesi bildirilir, gecikirse hatırlatılır (varsayılan kapalı).</summary>
+    public bool IsTransferFollowUpEnabled { get; set; }
+    /// <summary>Havale takibinde sohbete yazılan mesaj SMS ile de gönderilsin.</summary>
+    public bool IsTransferSmsEnabled { get; set; }
+    /// <summary>Siparişten kaç saat sonra ödemenin hatırlatılacağı.</summary>
+    public int TransferReminderHours { get; set; } = 24;
+    /// <summary>Asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir (varsayılan kapalı).</summary>
+    public bool IsOrderStatusEnabled { get; set; }
+    /// <summary>Sipariş durumu için doğrulama kodunu gönderen terminal (şirketin NetGSM / Telsam eklentisi); özellik açıkken zorunludur.</summary>
+    public Guid? OrderStatusSmsCompanyExtensionId { get; set; }
     /// <summary>
     /// Yönlendirmeler (JSON): balondaki ve sohbetin başındaki düğmeler ile asistanın gösterdiği sayfalar. Boşsa hiç
     /// kaydedilmemiştir (yalnız sipariş takip); "[]" firmanın bütün yönlendirmeleri kaldırdığını söyler.

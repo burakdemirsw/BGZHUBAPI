@@ -55,4 +55,9 @@ public class StorefrontChatOptions
     public int MaxKnowledgeLength { get; set; } = 30000;
     /// <summary>Ürün ayrıntısında AI'a verilen ürün açıklamasının en fazla karakteri.</summary>
     public int MaxProductDescriptionLength { get; set; } = 3000;
+    /// <summary>
+    /// Beden önerisinde ürünün bir bedeni ile sonraki bedeni arasındaki çevre farkı (cm). Açıklamada yalnız tek bedenin ölçüsü
+    /// yazdığı için diğer bedenler bununla hesaplanır.
+    /// </summary>
+    public double SizeStepCm { get; set; } = 2;
 }

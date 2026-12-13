@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.DTOs.Chat;
+using Storefront.Application.Repositories;
+using Storefront.Application.Services;
+using Storefront.Domain.Constants;
+using Storefront.Domain.Entities;
+using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Common;
+using Rules = Storefront.Persistance.Concretes.Services.ProductAlert.StorefrontProductAlertRules;
+
+namespace Storefront.Persistance.Concretes.Services.StockAlert;
+
+/// <inheritdoc />
+public class StorefrontStockAlertService(
+    IStorefrontRepository<StorefrontStockAlert> alertRepository,
+    IStorefrontProductService productService) : IStorefrontStockAlertService
+{
+    private const int MaxCardVariants = 30;
+    private const int MaxVariantLabelLength = 200;
+
+    /// <inheritdoc />
+    public bool IsEnabled(StorefrontWidget widget)
+        => widget.IsStockAlertEnabled && widget.StockAlertSmsCompanyExtensionId is not null;
+
+    /// <inheritdoc />
+    public StorefrontStockAlertCard? CreateCard(StorefrontWidget widget, StorefrontChatSession session, StorefrontCatalogProductModel product)
+    {
+        var variants = product.ActiveVariants
+            .Where(v => !v.IsAvailable)
+            .Take(MaxCardVariants)
+            .Select(v => new StorefrontStockAlertCardVariant(v.ExternalVariantId, v.Label))
+            .ToList();
+        return variants.Count == 0
+            ? null
+            : ToCard(widget, product, variants, Rules.SessionPhone(session), isRegistered: false);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontActionResult> RegisterAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default)
+    {
+        if (!IsEnabled(widget))
+            throw StorefrontErrors.StockAlertUnavailable;
+        if (string.IsNullOrWhiteSpace(request.ProductId))
+            throw StorefrontErrors.ProductNotFound;
+        if (string.IsNullOrWhiteSpace(request.VariantId))
+            throw StorefrontErrors.VariantRequired;
+
+        var phone = Rules.SessionPhone(session) ?? StorefrontContactRules.NormalizeMobile(request.Phone);
+        var product = await productService.GetProductAsync(widget, request.ProductId, cancellationToken);
+        if (product is not { IsActive: true })
+            throw StorefrontErrors.ProductNotFound;
+
+        var variantId = request.VariantId.Trim();
+        var variant = product.ActiveVariants.FirstOrDefault(v => v.ExternalVariantId == variantId)
+            ?? throw StorefrontErrors.VariantRequired;
+        if (variant.IsAvailable)
+            throw StorefrontErrors.StockAlertAlreadyInStock;
+
+        await SaveAsync(widget, session, product, variant, phone, cancellationToken);
+
+        var label = string.IsNullOrWhiteSpace(variant.Label) ? null : variant.Label;
+        return new StorefrontActionResult(
+            "Kaydettim. Ürün yeniden satışa girince size SMS ile haber vereceğiz.",
+            ToCard(widget, product, [new StorefrontStockAlertCardVariant(variantId, label ?? string.Empty)], phone, isRegistered: true));
+    }
+
+    private async Task SaveAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCatalogProductModel product, StorefrontCatalogVariantModel variant,
+        string phone, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var waiting = await alertRepository
+            .GetWhere(a => a.CompanyExtensionId == widget.CompanyExtensionId && a.Phone == phone
+                && a.StatusCode == StorefrontCodes.ProductAlertStatuses.Waiting)
+            .ToListAsync(cancellationToken);
+
+        var existing = waiting.FirstOrDefault(a => a.ExternalProductId == product.ExternalProductId && a.ExternalVariantId == variant.ExternalVariantId);
+        if (existing is not null)
+        {
+            existing.ExpireDate = now + Rules.WaitingPeriod;
+            existing.UpdatedDate = now;
+        }
+        else
+        {
+            if (waiting.Count(a => a.ExpireDate > now) >= Rules.MaxWaitingPerPhone)
+                throw StorefrontErrors.StockAlertLimitReached(Rules.MaxWaitingPerPhone);
+
+            await alertRepository.AddAsync(new StorefrontStockAlert
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = widget.CompanyId,
+                CompanyExtensionId = widget.CompanyExtensionId,
+                SessionId = session.Id,
+                Phone = phone,
+                ExternalProductId = product.ExternalProductId,
+                ExternalVariantId = variant.ExternalVariantId,
+                ProductName = Rules.Truncate(product.Name, Rules.MaxProductNameLength),
+                VariantLabel = string.IsNullOrWhiteSpace(variant.Label) ? null : Rules.Truncate(variant.Label, MaxVariantLabelLength),
+                StatusCode = StorefrontCodes.ProductAlertStatuses.Waiting,
+                ExpireDate = now + Rules.WaitingPeriod,
+                CreatedDate = now,
+                UpdatedDate = now,
+            });
+        }
+
+        await alertRepository.SaveChangesAsync();
+    }
+
+    private static StorefrontStockAlertCard ToCard(
+        StorefrontWidget widget, StorefrontCatalogProductModel product, IReadOnlyList<StorefrontStockAlertCardVariant> variants, string? phone, bool isRegistered)
+        => new(
+            product.ExternalProductId,
+            product.Name,
+            StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
+            StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains),
+            variants,
+            phone is null ? null : StorefrontContactRules.MaskMobile(phone),
+            isRegistered);
+}

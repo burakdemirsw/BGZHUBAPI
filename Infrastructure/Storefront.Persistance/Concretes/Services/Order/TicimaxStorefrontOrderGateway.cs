@@ -44,6 +44,13 @@ public class TicimaxStorefrontOrderGateway(
     private const int MaxMemberMatches = 20;
     /// <summary>Ziyaretçi beklerken yapılan okumalar: site yavaşsa sohbet bekletilmez, üye bulunamamış gibi devam edilir.</summary>
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan StateTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>WebSiparis.Durum: Ön Sipariş, Onay Bekliyor, Ödeme Bekliyor.</summary>
+    private static readonly int[] AwaitingPaymentStatuses = [0, 1, 3];
+
+    /// <summary>WebSiparis.Durum: İptal, İade, Silinmiş, İade Ödemesi Yapıldı, Teslim Öncesi İptal.</summary>
+    private static readonly int[] ClosedStatuses = [8, 9, 10, 13, 14];
 
     /// <summary>
     /// Ticimax'in ödeme tipi kodları (WebSiparisOdeme.OdemeTipi; bkz. Extension TicimaxPaymentTypeMap):
@@ -366,6 +373,50 @@ public class TicimaxStorefrontOrderGateway(
         // Ne hata ne sipariş döndü: sonuç belirsizdir.
         throw new InvalidOperationException("Ticimax sipariş kaydı sonuç dönmedi.");
     }
+
+    /// <inheritdoc />
+    public async Task<StorefrontGatewayOrderState?> GetOrderStateAsync(Guid companyId, string externalOrderId, CancellationToken cancellationToken = default)
+    {
+        var orderId = ParseId(externalOrderId, "sipariş");
+        var (siteUrl, code) = await GetCredentialsAsync(companyId, cancellationToken);
+        using var client = new SiparisServisClient(CreateBinding(siteUrl, StateTimeout), new EndpointAddress(BuildEndpoint(siteUrl, "SiparisServis.svc")));
+
+        var orders = await CallAsync(companyId, "storefront_get_order_state", new { orderId },
+            async () => await client.SelectSiparisAsync(code, BuildOrderFilter(orderId), SingleOrderPaging) ?? [],
+            found => new { found.Count });
+
+        return orders.FirstOrDefault(o => o.ID == orderId) is { } order ? ToState(order) : null;
+    }
+
+    internal static StorefrontGatewayOrderState ToState(WebSiparis order) => new(
+        IsPaid: order.Odemeler?.Any(p => p.Onaylandi == (int)WebOdemeDurumlari.Onaylandi) == true,
+        IsClosed: ClosedStatuses.Contains(order.Durum),
+        IsAwaitingPayment: AwaitingPaymentStatuses.Contains(order.Durum));
+
+    /// <summary>Ticimax int filtrelerinde -1 "tümü" demektir.</summary>
+    private static WebSiparisFiltre BuildOrderFilter(int orderId) => new()
+    {
+        SiparisID = orderId,
+        EntegrasyonAktarildi = -1,
+        EntegrasyonParams = new WebSiparisEntegrasyon { EntegrasyonParamsAktif = true },
+        IptalEdilmisUrunler = true,
+        OdemeDurumu = -1,
+        OdemeTipi = -1,
+        SiparisDurumu = -1,
+        TedarikciID = -1,
+        UyeID = -1,
+        SiparisNo = string.Empty,
+        UrunGetir = false,
+        OdemeGetir = true,
+    };
+
+    private static WebSiparisSayfalama SingleOrderPaging => new()
+    {
+        BaslangicIndex = 0,
+        KayitSayisi = 1,
+        SiralamaDegeri = "ID",
+        SiralamaYonu = "DESC",
+    };
 
     private static string BuildNote(StorefrontGatewayOrder order)
         => order.Payment.CardPayment is { IsTest: true }

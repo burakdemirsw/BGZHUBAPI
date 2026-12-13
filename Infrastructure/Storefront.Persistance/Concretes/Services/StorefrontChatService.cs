@@ -34,6 +34,10 @@ public class StorefrontChatService(
     IStorefrontLinkPreviewService linkPreviewService,
     IStorefrontCartService cartService,
     IStorefrontCheckoutService checkoutService,
+    IStorefrontStockAlertService stockAlertService,
+    IStorefrontPriceAlertService priceAlertService,
+    IStorefrontOrderStatusService orderStatusService,
+    IStorefrontSizeAdviceService sizeAdviceService,
     IStorefrontMemberService memberService,
     IStorefrontProductService productService,
     IStorefrontGeographyService geographyService,
@@ -51,6 +55,7 @@ public class StorefrontChatService(
     private const int MaxOriginLength = 200;
     private const int MaxIpLength = 45;
     private const int MaxUserAgentLength = 400;
+    private const int MaxPageTitleLength = 150;
     /// <summary>AI cevap veremiyorken (kredi bitti) ziyaretçiye yazılan bilgi; nedeni söylenmez.</summary>
     private const string WaitingOperatorText = "Mesajınızı aldık. Ekibimiz buradan en kısa sürede cevap verecek.";
 
@@ -70,7 +75,7 @@ public class StorefrontChatService(
             widget.LauncherStyle);
     }
 
-    /// <summary>Kart düğmelerinin hepsi sepet ve sipariş içindir; sipariş alınamayan platformda kabul edilmez.</summary>
+    /// <summary>Sepet ve sipariş düğmeleri sipariş alınamayan platformda kabul edilmez.</summary>
     private async Task<bool> CanOrderAsync(StorefrontWidget widget, CancellationToken cancellationToken)
         => await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not null;
 
@@ -212,8 +217,8 @@ public class StorefrontChatService(
 
         var photo = hasPhoto ? await ReadPhotoAsync(session, request.Photo!, cancellationToken) : null;
         var cards = new List<StorefrontChatCard>();
-        if (await FindViewedProductAsync(widget, request.ProductId, cancellationToken) is { } viewedProduct)
-            cards.Add(viewedProduct);
+        if (await FindViewedAsync(widget, request, client, cancellationToken) is { } viewed)
+            cards.Add(viewed);
         if (photo is not null)
             cards.Add(new StorefrontPhotoCard(photo.Url));
         if (hasVoice)
@@ -286,15 +291,16 @@ public class StorefrontChatService(
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
 
-        // Düğmeler widget'ta gösterilmez; önbellekte kalmış eski widget ya da site değişmeden önceki kart gönderebilir.
-        if (!await CanOrderAsync(widget, cancellationToken))
-            throw StorefrontErrors.OrderingNotAvailable;
-
-        // Sipariş tamamlama adımları (müşteri, doğrulama, adres, ödeme, onay) ayrı serviste; burada sepet işlemleri.
+        // "Gelince haber ver", beden önerisi ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
         var action = request.Action?.Trim().ToLowerInvariant() ?? string.Empty;
-        var result = checkoutService.CanHandle(action)
-            ? await checkoutService.HandleAsync(action, widget, session, request, client, cancellationToken)
-            : await ExecuteCartActionAsync(action, widget, session, request, cancellationToken);
+        var result = action switch
+        {
+            StorefrontCodes.ChatActions.CreateStockAlert => await stockAlertService.RegisterAsync(widget, session, request, cancellationToken),
+            StorefrontCodes.ChatActions.CreatePriceAlert => await priceAlertService.RegisterAsync(widget, session, request, cancellationToken),
+            StorefrontCodes.ChatActions.RecommendSize => await sizeAdviceService.HandleFormAsync(widget, request, cancellationToken),
+            _ when orderStatusService.CanHandle(action) => await orderStatusService.HandleAsync(action, widget, session, request, client, cancellationToken),
+            _ => await ExecuteOrderActionAsync(action, widget, session, request, client, cancellationToken),
+        };
 
         // Düğme işlemi de oturum sınırına sayılır (sınırsız kayıt birikmesin).
         session.MessageCount++;
@@ -302,6 +308,20 @@ public class StorefrontChatService(
         var answer = await messageWriter.AddAsync(session, result.Text, [result.Card]);
 
         return new SendStorefrontChatMessageResponse([ToResponse(answer)]);
+    }
+
+    /// <summary>Sepet ve sipariş düğmeleri; sipariş tamamlama adımları (müşteri, doğrulama, adres, ödeme, onay) ayrı serviste.</summary>
+    private async Task<StorefrontActionResult> ExecuteOrderActionAsync(
+        string action, StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request,
+        StorefrontClientContext client, CancellationToken cancellationToken)
+    {
+        // Düğmeler widget'ta gösterilmez; önbellekte kalmış eski widget ya da site değişmeden önceki kart gönderebilir.
+        if (!await CanOrderAsync(widget, cancellationToken))
+            throw StorefrontErrors.OrderingNotAvailable;
+
+        return checkoutService.CanHandle(action)
+            ? await checkoutService.HandleAsync(action, widget, session, request, client, cancellationToken)
+            : await ExecuteCartActionAsync(action, widget, session, request, cancellationToken);
     }
 
     private async Task<StorefrontActionResult> ExecuteCartActionAsync(
@@ -375,17 +395,35 @@ public class StorefrontChatService(
         return (new StorefrontVoiceCard(url, recording.DurationSeconds), transcript);
     }
 
-    /// <summary>Mesaj yazılırken detayı açık olan ürünün kartı; ürün mağazanın dizininde yoksa null (mesaj yine gider).</summary>
-    private async Task<StorefrontViewedProductCard?> FindViewedProductAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Mesaj yazılırken baktığı yerin kartı: sohbette detayı açık olan ürün, yoksa sitede bulunduğu ürün sayfasının ürünü, o da
+    /// değilse sayfanın kendisi. Sayfa bilinmiyorsa (önbellekteki eski widget, panelin önizlemesi) null.
+    /// </summary>
+    private async Task<StorefrontChatCard?> FindViewedAsync(
+        StorefrontWidget widget, SendStorefrontChatMessageRequest request, StorefrontClientContext client, CancellationToken cancellationToken)
     {
-        var product = await productService.FindSummaryAsync(widget.CompanyExtensionId, productId, cancellationToken);
+        var opened = await productService.FindSummaryAsync(widget.CompanyExtensionId, request.ProductId, cancellationToken);
+        var pagePath = StorefrontDomainRules.IsPanelOrigin(client.Origin, _options.PanelOrigins) ? null : request.PagePath;
+        var product = opened ?? await productService.FindByPagePathAsync(widget.CompanyExtensionId, pagePath, cancellationToken);
         return product is null
-            ? null
+            ? ToPageCard(widget, pagePath, request.PageTitle)
             : new StorefrontViewedProductCard(
                 product.ProductId,
                 product.Name,
                 StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
-                StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains));
+                StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains),
+                IsPage: opened is null);
+    }
+
+    private static StorefrontPageCard? ToPageCard(StorefrontWidget widget, string? pagePath, string? pageTitle)
+    {
+        if (StorefrontProductReference.ParsePagePath(pagePath) is not { } path)
+            return null;
+
+        var title = string.Join(' ', (pageTitle ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return new StorefrontPageCard(
+            Truncate(title.Length > 0 ? title : path, MaxPageTitleLength)!,
+            StorefrontDomainRules.PageUrl(path, widget.AllowedDomains));
     }
 
     /// <summary>

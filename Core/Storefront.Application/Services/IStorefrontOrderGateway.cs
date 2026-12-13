@@ -41,4 +41,7 @@ public interface IStorefrontOrderGateway
 
     /// <summary>Siparişi oluşturur. Sonucu belirsiz hatalarda istisna fırlatır (bkz. <see cref="StorefrontGatewayOrderResult"/>).</summary>
     Task<StorefrontGatewayOrderResult> CreateOrderAsync(Guid companyId, StorefrontGatewayOrder order, CancellationToken cancellationToken = default);
+
+    /// <summary>Siparişin sitedeki güncel ödeme durumu; sipariş bulunamazsa null. Siteye ulaşılamazsa istisna fırlatır.</summary>
+    Task<StorefrontGatewayOrderState?> GetOrderStateAsync(Guid companyId, string externalOrderId, CancellationToken cancellationToken = default);
 }

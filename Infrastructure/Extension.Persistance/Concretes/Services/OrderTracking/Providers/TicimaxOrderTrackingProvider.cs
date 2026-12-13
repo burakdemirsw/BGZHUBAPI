@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Extension.Application.DTOs.Marketplace;
 using Extension.Application.DTOs.OrderTracking;
 using Extension.Application.Services;
 using Extension.Application.Services.Marketplace;
@@ -65,6 +66,26 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
         {
             var order = await _ticimaxService.GetOrderByOrderNumberAsync(companyId, orderNumber, cancellationToken);
             return order is null ? null : Map(order, orderNumber);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<OrderTrackingProviderOrder>?> GetOrdersByCustomerAsync(
+            Guid companyId,
+            string externalCustomerId,
+            int limit,
+            CancellationToken cancellationToken = default)
+        {
+            // Üye numarası okunamazsa süzgeçsiz arama yapılmaz: bütün müşterilerin siparişleri dönerdi.
+            if (!int.TryParse(externalCustomerId, NumberStyles.None, CultureInfo.InvariantCulture, out var memberId) || memberId <= 0)
+                return [];
+
+            var orders = await _ticimaxService.SearchOrdersAsync(
+                companyId, new TicimaxOrderSearchQuery(CustomerId: memberId, IncludeItems: true, PageSize: limit), cancellationToken);
+
+            return orders
+                .Where(order => order.UyeID == memberId && !string.IsNullOrWhiteSpace(order.SiparisNo))
+                .Select(order => Map(order, order.SiparisNo))
+                .ToList();
         }
 
         private static OrderTrackingProviderOrder Map(WebSiparis order, string requestedOrderNumber)

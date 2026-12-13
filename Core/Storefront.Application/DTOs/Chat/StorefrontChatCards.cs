@@ -7,7 +7,7 @@ namespace Storefront.Application.DTOs.Chat;
 
 /// <summary>
 /// Asistan mesajında gösterilen düğmeli kart. JSON'da "type" alanı kartın türünü verir (product, cart_added, cart,
-/// customer_form, phone_verification, address_form, payment_options, order_summary, card_payment, order_result, link; ziyaretçi mesajında
+/// customer_form, phone_verification, address_form, payment_options, order_summary, card_payment, order_result, link, stock_alert, order_lookup, order_code, order_status; ziyaretçi mesajında
 /// viewed_product ve photo, temsilci mesajında attachment; ikisinde de voice); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
 /// Fiyatlar KDV dahildir ve dış sistemden canlı okunmuştur; AI fiyat üretmez.
 /// </summary>
@@ -24,7 +24,15 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontOrderResultCard), StorefrontCodes.CardTypes.OrderResult)]
 [JsonDerivedType(typeof(StorefrontCardPaymentCard), StorefrontCodes.CardTypes.CardPayment)]
 [JsonDerivedType(typeof(StorefrontLinkCard), StorefrontCodes.CardTypes.Link)]
+[JsonDerivedType(typeof(StorefrontSizeFormCard), StorefrontCodes.CardTypes.SizeForm)]
+[JsonDerivedType(typeof(StorefrontSizeResultCard), StorefrontCodes.CardTypes.SizeResult)]
+[JsonDerivedType(typeof(StorefrontStockAlertCard), StorefrontCodes.CardTypes.StockAlert)]
+[JsonDerivedType(typeof(StorefrontPriceAlertCard), StorefrontCodes.CardTypes.PriceAlert)]
+[JsonDerivedType(typeof(StorefrontOrderLookupCard), StorefrontCodes.CardTypes.OrderLookup)]
+[JsonDerivedType(typeof(StorefrontOrderCodeCard), StorefrontCodes.CardTypes.OrderCode)]
+[JsonDerivedType(typeof(StorefrontOrderStatusCard), StorefrontCodes.CardTypes.OrderStatus)]
 [JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
+[JsonDerivedType(typeof(StorefrontPageCard), StorefrontCodes.CardTypes.Page)]
 [JsonDerivedType(typeof(StorefrontPhotoCard), StorefrontCodes.CardTypes.Photo)]
 [JsonDerivedType(typeof(StorefrontAttachmentCard), StorefrontCodes.CardTypes.Attachment)]
 [JsonDerivedType(typeof(StorefrontVoiceCard), StorefrontCodes.CardTypes.Voice)]
@@ -57,14 +65,94 @@ public sealed record StorefrontProductCard(
 public sealed record StorefrontLinkCard(string Label, string Url, bool IsPopup = false) : StorefrontChatCard;
 
 /// <summary>
+/// "Gelince haber ver" kartı (action: create_stock_alert, productId + variantId). Variants stokta olmayan seçeneklerdir.
+/// MaskedPhone SMS'in gideceği numaradır ("0532 *** ** 67"); oturumda telefon yoksa boştur ve karttan istenir (phone).
+/// IsRegistered: istek kaydedildi; kart onay olarak gösterilir ve Variants yalnız beklenen seçeneği taşır.
+/// </summary>
+public sealed record StorefrontStockAlertCard(
+    string ProductId,
+    string ProductName,
+    string? ImageUrl,
+    string? ProductUrl,
+    IReadOnlyList<StorefrontStockAlertCardVariant> Variants,
+    string? MaskedPhone,
+    bool IsRegistered) : StorefrontChatCard;
+
+/// <summary>Beklenebilecek seçenek; seçeneği olmayan üründe Label boştur.</summary>
+public sealed record StorefrontStockAlertCardVariant(string VariantId, string Label);
+
+/// <summary>
+/// "Fiyatı düşünce haber ver" kartı (action: create_price_alert, productId). Price kart oluşturulurken ürünün en düşük satış
+/// fiyatıdır. MaskedPhone ve IsRegistered <see cref="StorefrontStockAlertCard"/>'taki gibidir.
+/// </summary>
+public sealed record StorefrontPriceAlertCard(
+    string ProductId,
+    string ProductName,
+    string? ImageUrl,
+    string? ProductUrl,
+    decimal Price,
+    string CurrencyCode,
+    string? MaskedPhone,
+    bool IsRegistered) : StorefrontChatCard;
+
+/// <summary>
+/// Sipariş durumu için telefon kartı (action: request_order_code, phone + orderNumber). MaskedPhone oturumdaki numaradır
+/// ("0532 *** ** 67"; yoksa karttan istenir, varsa ziyaretçi başka numara da yazabilir). IsVerified: numara doğrulanmıştır, kod
+/// gönderilmeden sipariş aranır. IsOrderNumberRequired: platformda telefonla arama yoktur (ikas), sipariş numarası zorunludur.
+/// </summary>
+public sealed record StorefrontOrderLookupCard(
+    string? MaskedPhone,
+    bool IsVerified,
+    string? OrderNumber,
+    bool IsOrderNumberRequired) : StorefrontChatCard;
+
+/// <summary>Sipariş durumu için gönderilen kodun kartı (action: verify_order_code, code + orderNumber; resend_order_code).</summary>
+public sealed record StorefrontOrderCodeCard(
+    string MaskedPhone,
+    int ExpireSeconds,
+    bool CanResend,
+    string? OrderNumber) : StorefrontChatCard;
+
+/// <summary>Doğrulanan telefona ait siparişlerin durumu, en yeni önce. Ad, adres ve telefon taşımaz.</summary>
+public sealed record StorefrontOrderStatusCard(IReadOnlyList<StorefrontOrderStatusItem> Orders) : StorefrontChatCard;
+
+/// <summary>
+/// Siparişin durumu. State: StorefrontCodes.OrderStates; StatusName mağazadaki durum adı. Lines ilk ürünlerdir, siparişteki
+/// satır sayısı LineCount'tur.
+/// </summary>
+public sealed record StorefrontOrderStatusItem(
+    string OrderNumber,
+    DateOnly? OrderDate,
+    string State,
+    string StatusName,
+    string? CargoCompanyName,
+    string? CargoTrackingNumber,
+    string? CargoTrackingUrl,
+    IReadOnlyList<StorefrontOrderStatusLine> Lines,
+    int LineCount);
+
+public sealed record StorefrontOrderStatusLine(string ProductName, string? Options, double Quantity, string? ImageUrl);
+
+/// <summary>Sipariş durumu aramasının sonucu (StorefrontCodes.OrderLookupStatuses) ve ziyaretçiye gösterilecek kart.</summary>
+public sealed record StorefrontOrderStatusLookup(string Status, StorefrontChatCard Card);
+
+/// <summary>
 /// Ziyaretçi mesajının kartı: mesajı yazarken detayına baktığı ürün. Asistana (ve temsilciye) "bunun kumaşı" gibi
-/// soruların hangi ürün için olduğunu söyler; ürün dizinden bulunur, adı istekten alınmaz.
+/// soruların hangi ürün için olduğunu söyler; ürün dizinden bulunur, adı istekten alınmaz. IsPage: ürün sohbette açılmadı,
+/// ziyaretçi sitede o ürünün sayfasındaydı (widget kendi sayfasını ziyaretçiye göstermez, panel gösterir).
 /// </summary>
 public sealed record StorefrontViewedProductCard(
     string ProductId,
     string Name,
     string? ImageUrl,
-    string? ProductUrl) : StorefrontChatCard;
+    string? ProductUrl,
+    bool IsPage = false) : StorefrontChatCard;
+
+/// <summary>
+/// Ziyaretçi mesajının kartı: mesajı yazarken sitede bulunduğu, ürün sayfası olmayan sayfa (ana sayfa, kategori, kampanya).
+/// Ürün sayfasında bunun yerine <see cref="StorefrontViewedProductCard"/> yazılır. Widget ziyaretçiye göstermez.
+/// </summary>
+public sealed record StorefrontPageCard(string Title, string? Url) : StorefrontChatCard;
 
 /// <summary>
 /// Ziyaretçi mesajının kartı: gönderdiği fotoğraf (temizlenmiş JPEG'in adresi). Fotoğraf saklanamadıysa ImageUrl boştur;

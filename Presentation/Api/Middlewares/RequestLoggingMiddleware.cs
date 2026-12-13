@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Api.Common;
 
 namespace Api.Middlewares;
 
@@ -25,7 +26,7 @@ public class RequestLoggingMiddleware
             "HTTP {Method} {Path}{QueryString} started | IP: {RemoteIp} | ContentType: {ContentType} | ContentLength: {ContentLength}",
             request.Method,
             request.Path,
-            request.QueryString,
+            LogQueryString.Get(request),
             context.Connection.RemoteIpAddress,
             request.ContentType ?? "-",
             request.ContentLength ?? 0);

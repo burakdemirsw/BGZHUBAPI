@@ -29,6 +29,10 @@ internal static partial class StorefrontConversationRules
 
     public const string VoiceCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Voice + "\"";
 
+    /// <summary>Ziyaretçinin bulunduğu sayfayı taşıyan mesajların işaretleri (ürün sayfası / diğer sayfa).</summary>
+    public const string ProductPageMarker = "\"isPage\":true";
+    public const string PageCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Page + "\"";
+
     private const string AttachmentCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Attachment + "\"";
 
     /// <summary>Temsilci mesajının en fazla uzunluğu.</summary>

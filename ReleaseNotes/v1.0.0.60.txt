@@ -1,0 +1,36 @@
+Sürüm 1.0.0.60 - 13.12.2026 23:35
+
+E-Ticaret AI Asistanı
+- Asistan beden önerir: müşteri "hangi beden olur" diye sorduğunda ya da boyunu ve kilosunu yazdığında ürünün ölçülerine,
+  kalıbına ve kumaşının esnekliğine bakıp uygun bedeni nedeniyle birlikte söyler. Boy ve kilo yazılmadıysa kısa bir form
+  gösterir; isteyen göğüs, bel ve basen ölçüsünü de girer.
+- Öneri kartında önerinin ne kadar güvenilir olduğu, varsa ikinci beden ve o bedenin "Sepete ekle" düğmesi bulunur. Ürüne
+  uygun beden yoksa asistan bunu açıkça söyler.
+- Müşteri stokta olmayan bir ürünün gelip gelmeyeceğini sorduğunda asistan "gelince haber ver" kartını gösterebilir. Müşteri
+  bedenini seçer; ürün yeniden satışa girince telefonuna bir kez SMS gider. Özellik asistanın ayarlarından açılır.
+- Haber SMS'leri yalnız 09:00 ile 21:00 arasında gönderilir; gece gelen ürünün haberi sabah verilir.
+- Müşteri ürünü pahalı bulduğunda ya da indirim sorduğunda asistan "fiyatı düşünce haber ver" kartını gösterebilir. Ürünün
+  fiyatı sitede düşünce müşterinin telefonuna bir kez SMS gider. Özellik asistanın ayarlarından açılır.
+- Sohbetten havaleyle verilen siparişlerde ödeme sitede onaylanınca müşteriye "ödemeniz alındı" mesajı gider; ödeme gelmediyse
+  bir kez hatırlatılır. Mesajlar sohbete yazılır, istenirse SMS ile de gönderilir. Özellik asistanın ayarlarından açılır.
+- Müşteri "siparişim nerede" diye sorduğunda asistan siparişini sohbette gösterebilir. Müşteri telefonunu SMS ile gelen kodla
+  doğrular; yalnız o numaranın siparişlerinin durumu, kargo firması ve takip numarası görünür. Özellik asistanın ayarlarından
+  açılır.
+- Asistan, müşterinin sitede hangi ürünün sayfasında olduğunu bilir: müşteri ürün sayfasındayken "bunun bedeni var mı",
+  "kumaşı ne" diye sorduğunda ürün adı ya da bağlantı istemeden o ürün için cevap verir.
+- Asistan, sohbetin hangi sayfada başladığını ve müşterinin hangi sayfalarda yazdığını da dikkate alır.
+- Ürün görsellerinin taraması kapalıysa ya da hata alıyorsa bu bilgi asistanın ayarlarına iletilir.
+
+Site Bildirimleri
+- Yeni bildirim şifresi oluşturulunca eskisi 24 saat daha kabul edilir; sitenizdeki satırları güncelleyene kadar sipariş ve
+  ürün bildirimleri kesilmez.
+
+- Ticimax sitelerinden ödeme ve havale bildirimleri de alınır.
+
+Arka Plan Servisleri
+- Eski sistem kayıtları artık her gün kendiliğinden temizlenir. Kayıtların kaç gün saklanacağı "Sistem kayıtları
+  temizliği" servisinin ayarlarından değiştirilebilir.
+
+Şifremi Unuttum
+- Şifresini unutan kullanıcının e-postasına kod gönderilir; kullanıcı bu kodla yeni şifresini kendisi belirler. Şifre değişince
+  diğer cihazlardaki oturumlar yenilenmez, telefon bildirimleri yeniden giriş yapılınca açılır.

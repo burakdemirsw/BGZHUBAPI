@@ -14,7 +14,8 @@ public sealed record StorefrontImageSearchHit(StorefrontCatalogSearchHit Product
 
 /// <summary>
 /// Resimle aramanın durumu (panel). IsEnabled: sunucuda model dosyası ve Qdrant bağlantısı tanımlı; değilse sohbette fotoğraf
-/// düğmesi görünmez ve görseller taranmaz. FailedCount: defalarca denenip okunamayan görseller.
+/// düğmesi görünmez ve görseller taranmaz. FailedCount: defalarca denenip okunamayan görseller. IsJobEnabled: tarama işi
+/// (STOREFRONT_IMAGE_INDEX) açık; HasJobError: işin son çalışması hata aldı (ayrıntısı Arka Plan Servisleri'ndedir).
 /// </summary>
 public sealed record StorefrontImageIndexStatusResponse(
     bool IsEnabled,
@@ -22,7 +23,9 @@ public sealed record StorefrontImageIndexStatusResponse(
     int IndexedCount,
     int PendingCount,
     int FailedCount,
-    DateTime? LastIndexedDate);
+    DateTime? LastIndexedDate,
+    bool IsJobEnabled = true,
+    bool HasJobError = false);
 
 /// <summary>
 /// Ürün görseli tarama görevinin ayarları; appsettings → "StorefrontImageIndex" ilk değerdir, sonrası

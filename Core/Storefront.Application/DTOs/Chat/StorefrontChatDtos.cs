@@ -76,10 +76,13 @@ public record StorefrontChatPhoneResponse(string Phone, bool IsRecognized = fals
 /// Ziyaretçinin yazdığı mesaj. ProductId: yazarken detayı açık olan ürün (yoksa boş); dizinde bulunmazsa yok sayılır.
 /// Photo: ziyaretçinin gönderdiği fotoğraf, base64 (JPEG / PNG / WebP); fotoğraf varsa Text boş olabilir. Voice: sesli mesaj,
 /// base64 (WebM / MP4 / OGG), VoiceSeconds süresi; ses varsa mesajın metni kaydın yazıya dökülmüş hâlidir, Text ve Photo
-/// kullanılmaz.
+/// kullanılmaz. PagePath: ziyaretçinin sitede bulunduğu sayfanın yolu ("/saten-elbise-17719"; sorgu ve alan adı gelmez),
+/// PageTitle: sayfanın başlığı. Ürün sayfasıysa ürün yoldan bulunur, değilse sayfanın kendisi yazılır; ProductId bulunursa ikisi
+/// de kullanılmaz.
 /// </summary>
 public record SendStorefrontChatMessageRequest(
-    string PublicKey, string SessionToken, string? Text, string? ProductId = null, string? Photo = null, string? Voice = null, int? VoiceSeconds = null);
+    string PublicKey, string SessionToken, string? Text, string? ProductId = null, string? Photo = null, string? Voice = null, int? VoiceSeconds = null,
+    string? PagePath = null, string? PageTitle = null);
 
 /// <summary>
 /// Ziyaretçinin bir cevaba bıraktığı emoji (StorefrontReactions); Emoji boşsa tepki kalkar.
@@ -171,6 +174,11 @@ public record StorefrontMessageChange(Guid Id, string? Text, DateTime? EditedDat
 /// Kart düğmesinin işlemi. Fiyat istekte gelmez; dış sistemden canlı okunur.
 /// Sepet: add_to_cart (ProductId, VariantId, Quantity; adet verilmezse 1), view_cart,
 /// update_cart_quantity (LineId, Quantity; 0 satırı çıkarır), remove_from_cart (LineId).
+/// Gelince haber ver: create_stock_alert (ProductId, VariantId; oturumda telefon yoksa Phone).
+/// Fiyatı düşünce haber ver: create_price_alert (ProductId; oturumda telefon yoksa Phone).
+/// Beden önerisi: recommend_size (ProductId, Size).
+/// Sipariş durumu: request_order_code (Phone oturumdakinden farklıysa, OrderNumber), resend_order_code (OrderNumber),
+/// verify_order_code (Code, OrderNumber).
 /// Sipariş: start_checkout, save_customer (Customer), verify_phone (Code), resend_code, save_address (Address),
 /// use_saved_address (SavedAddressId), new_address, select_payment (PaymentMethodCode), confirm_order (ConfirmationKey, Note), edit_customer, edit_address, edit_payment.
 /// </summary>
@@ -188,7 +196,10 @@ public record StorefrontChatActionRequest(
     string? Code = null,
     string? ConfirmationKey = null,
     string? Note = null,
-    string? SavedAddressId = null);
+    string? SavedAddressId = null,
+    string? Phone = null,
+    StorefrontSizeInput? Size = null,
+    string? OrderNumber = null);
 
 /// <summary>Müşteri bilgisi formu. Telefon cep telefonudur (05XX XXX XX XX); e-posta zorunludur.</summary>
 public record StorefrontCheckoutCustomerInput(

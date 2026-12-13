@@ -35,6 +35,7 @@ public class StorefrontOrderPlacementService(
     IStorefrontCardPaymentService cardPaymentService,
     IStorefrontProductService productService,
     StorefrontOrderGatewayResolver gatewayResolver,
+    IStorefrontTransferFollowUpService transferFollowUpService,
     IStorefrontPushNotifier pushNotifier,
     ILogger<StorefrontOrderPlacementService> logger) : IStorefrontOrderPlacementService
 {
@@ -373,6 +374,7 @@ public class StorefrontOrderPlacementService(
         order.UpdatedDate = sentDate;
         CloseCart(cart, sentDate);
         await orderRepository.SaveChangesAsync();
+        await transferFollowUpService.StartAsync(widget, order);
         await pushNotifier.NotifyOrderSentAsync(ToPush(order, customer, mobile, payment), CancellationToken.None);
 
         return SentResult(widget, order, payment.Name, payment.Code);

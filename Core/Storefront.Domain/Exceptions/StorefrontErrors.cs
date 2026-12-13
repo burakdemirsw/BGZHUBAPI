@@ -138,6 +138,27 @@ public static class StorefrontErrors
     // ── Kritik stok (panel) ──
     public static AppException CriticalStockInvalid(int max) => new("STOREFRONT_039", $"Kritik stok 0 ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 
+    // ── Gelince haber ver ──
+    public static AppException StockAlertSmsTerminalRequired => new("STOREFRONT_074", "Haber SMS'lerinin gideceği terminali seçin; açık bir NetGSM ya da Telsam eklentisi gerekir.", (int)HttpStatusCode.BadRequest);
+    public static AppException StockAlertUnavailable => new("STOREFRONT_154", "Haber verme isteği şu anda alınamıyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException StockAlertAlreadyInStock => new("STOREFRONT_155", "Seçtiğiniz ürün şu anda stokta; beklemeden alabilirsiniz.", (int)HttpStatusCode.Conflict);
+    public static AppException StockAlertLimitReached(int max) => new("STOREFRONT_156", $"Bir numara aynı anda en fazla {max} ürün için haber bekleyebilir.", (int)HttpStatusCode.Conflict);
+
+    // ── Sipariş durumu ──
+    public static AppException OrderStatusSmsTerminalRequired => new("STOREFRONT_075", "Sipariş durumu için doğrulama kodunu gönderecek SMS terminalini seçin; açık bir NetGSM ya da Telsam eklentisi gerekir.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderStatusUnavailable => new("STOREFRONT_159", "Sipariş durumu şu anda sohbetten gösterilemiyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException VerificationHourlyLimitReached => new("STOREFRONT_160", "Kısa sürede çok fazla kod istendi; lütfen bir saat sonra tekrar deneyin.", (int)HttpStatusCode.TooManyRequests);
+
+    // ── Fiyatı düşünce haber ver ──
+    public static AppException PriceAlertOutOfStock => new("STOREFRONT_165", "Bu ürün şu anda stokta olmadığı için fiyatı takip edilemiyor.", (int)HttpStatusCode.Conflict);
+
+    // ── Havale takibi (panel) ──
+    public static AppException TransferReminderHoursInvalid(int min, int max) => new("STOREFRONT_166", $"Ödeme hatırlatması {min} ile {max} saat arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+
+    // ── Beden önerisi (sohbet içi) ──
+    public static AppException SizeInputInvalid(string message) => new("STOREFRONT_157", message, (int)HttpStatusCode.BadRequest);
+    public static AppException SizeAdviceUnavailable(string message) => new("STOREFRONT_158", message, (int)HttpStatusCode.BadRequest);
+
     // ── Sepet (sohbet içi) ──
     /// <summary>Widget'ın bağlı olduğu platforma sipariş yazılamıyor (ürün danışmanı); sepet ve sipariş düğmeleri gösterilmez.</summary>
     public static AppException OrderingNotAvailable => new("STOREFRONT_144", "Sohbetten sipariş alınmıyor; ürünü sitedeki sayfasından satın alabilirsiniz.", (int)HttpStatusCode.BadRequest);

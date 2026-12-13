@@ -20,6 +20,12 @@ public interface IStorefrontProductService
     Task<StorefrontCatalogProductSummary?> FindSummaryAsync(Guid companyExtensionId, string? externalProductId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sitedeki sayfanın yolundan ("/saten-elbise-17719") o sayfanın ürününü dizinde bulur; sayfa ürün sayfası değilse null.
+    /// Yalnız adres karşılaştırılır: kategori sayfası numarası ya da adı benzeyen bir ürüne eşlenmez.
+    /// </summary>
+    Task<StorefrontCatalogProductSummary?> FindByPagePathAsync(Guid companyExtensionId, string? pagePath, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ürünü dış sistemden canlı fiyat ve stokla okur; bulunamazsa null. Stoklar widget'ın kritik stoğu düşülmüş, yani
     /// satılabilir adettir.
     /// </summary>

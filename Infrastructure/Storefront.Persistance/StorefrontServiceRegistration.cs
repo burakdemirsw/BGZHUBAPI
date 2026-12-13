@@ -20,7 +20,13 @@ using Storefront.Persistance.Concretes.Services.Customer;
 using Storefront.Persistance.Concretes.Services.ImageSearch;
 using Storefront.Persistance.Concretes.Services.Geography;
 using Storefront.Persistance.Concretes.Services.Order;
+using Storefront.Persistance.Concretes.Services.OrderStatus;
 using Storefront.Persistance.Concretes.Services.Push;
+using Storefront.Persistance.Concretes.Services.SizeAdvice;
+using Storefront.Persistance.Concretes.Services.StockAlert;
+using Storefront.Persistance.Concretes.Services.PriceAlert;
+using Storefront.Persistance.Concretes.Services.ProductAlert;
+using Storefront.Persistance.Concretes.Services.TransferFollowUp;
 using Storefront.Persistance.Context;
 
 namespace Storefront.Persistance;
@@ -103,6 +109,7 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontProductService, StorefrontProductService>();
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
+        services.AddScoped<IStorefrontSizeAdviceService, StorefrontSizeAdviceService>();
         // Bilgi Bankası ekranındaki doluluk göstergesi
         services.AddSingleton<global::Ai.Application.Services.IKnowledgeBaseCapacityCalculator, StorefrontKnowledgeCapacityCalculator>();
 
@@ -121,6 +128,24 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontCardPaymentService, StorefrontCardPaymentService>();
         services.AddScoped<IStorefrontPaymentResultService, StorefrontPaymentResultService>();
         services.AddScoped<IScheduledJob, StorefrontPaymentCheckJob>();
+
+        // "Gelince haber ver": istek sohbette kaydedilir, ürün yeniden satışa girince zamanlanmış iş SMS gönderir.
+        services.AddScoped<IStorefrontStockAlertService, StorefrontStockAlertService>();
+        services.AddScoped<IStorefrontStockAlertSender, StorefrontStockAlertSender>();
+        services.AddScoped<IScheduledJob, StorefrontStockAlertJob>();
+        // "Fiyatı düşünce haber ver": aynı düzen; SMS gönderimi iki haberde ortaktır.
+        services.AddScoped<IStorefrontPriceAlertService, StorefrontPriceAlertService>();
+        services.AddScoped<IStorefrontPriceAlertSender, StorefrontPriceAlertSender>();
+        services.AddScoped<IScheduledJob, StorefrontPriceAlertJob>();
+        services.AddScoped(typeof(StorefrontProductAlertDispatcher<>));
+        // Havale takibi: sitenin ödeme bildirimi kontrolü öne alır, zamanlanmış iş siparişi siteden okuyup müşteriye yazar.
+        services.AddScoped<IStorefrontTransferFollowUpService, StorefrontTransferFollowUpService>();
+        services.AddScoped<StorefrontTransferMessenger>();
+        services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontPaymentWebhookHandler>();
+        services.AddScoped<IScheduledJob, StorefrontTransferFollowUpJob>();
+
+        // Sipariş durumu: telefon SMS koduyla doğrulanır, sipariş Sipariş Takip & İade'nin okuyucusuyla siteden okunur.
+        services.AddScoped<IStorefrontOrderStatusService, StorefrontOrderStatusService>();
 
         // Telefon bildirimleri: tipler API açılırken yazılır; sipariş sonucu ve ürün listesi sorunları bildirilir.
         services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, StorefrontPushNotificationTypeProvider>();

@@ -30,6 +30,9 @@
  *   gösterilmez, ürün kartında ve detayda ana düğme "Sitede aç" olur.
  * - Detay açıkken yazılan mesajla ürünün numarası da gider (message productId): asistan "bunun kumaşı" gibi sorunun
  *   hangi ürün için olduğunu bilir; ürün mesajın altında görünür (viewed_product).
+ * - Her mesajla ziyaretçinin bulunduğu sayfanın yolu ve başlığı da gider (message pagePath, pageTitle; alan adı ve sorgu
+ *   gitmez): ziyaretçi bir ürün sayfasındayken "bunun bedeni var mı" derse asistan ürünü adresten bilir. Bu ürün (kartta
+ *   isPage) ve ürün sayfası olmayan sayfa ("page" kartı) ziyaretçiye gösterilmez, zaten o sayfadadır; temsilci panelde görür.
  * - Stoğu sunucu "Siparişi tamamla"da, özette ve onayda siteden okur; beklerken "Stok kontrol ediliyor…" görünür. Özette
  *   kontrolün saati (stockCheckedDate), sepet ve özet kartında kontrolde değişenler (changes) yazar. Stoğa widget karar vermez.
  * - Sohbet o ziyarette (sekmede) açılmadıysa açma düğmesi hareketlenir; ayarda balon yazısı (launcherText) varsa birkaç
@@ -88,6 +91,16 @@
  *   (openPayment). Kart bilgisi yalnız o forma girilir; widget görmez, sunucumuza gitmez. Sonucu sunucu bildirir
  *   (order_result, yoklamayla gelir) ve pencere kapanır; dönüş sayfasının haberi (postMessage) yalnız yoklamayı öne alır,
  *   siparişi onaylamaz. Formun süresi geçtiyse düğme siparişi yeniden özetletir.
+ * - Beden önerisi: asistan boy ve kiloyu bilmiyorsa "size_form" kartını gösterir; form (recommend_size) AI çağırmadan "size_result"
+ *   kartını getirir. Bedeni sunucu hesaplar; kartta neden, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri vardır.
+ * - Gelince haber ver: asistan stokta olmayan ürün için "stock_alert" kartını gösterir; ziyaretçi bedeni seçip düğmeye basınca
+ *   (create_stock_alert) ürün yeniden satışa girdiğinde numarasına SMS gider. Numara sohbetin başında girildiyse kartta maskeli
+ *   yazar, girilmediyse kartta istenir. Kaydedilen istek aynı kartla (isRegistered) onaylanır.
+ * - Fiyatı düşünce haber ver: aynı düzendeki "price_alert" kartı (create_price_alert); ürünün güncel fiyatını gösterir, fiyat
+ *   düşünce SMS gider.
+ * - Sipariş durumu: ayarda açıksa siparişini soran ziyaretçiye "order_lookup" kartı gelir; düğmesi telefonuna SMS kodu
+ *   gönderir (request_order_code), kod "order_code" kartına girilir (verify_order_code), siparişler "order_status" kartında
+ *   gösterilir. Yalnız doğrulanan numaranın siparişleri döner; kartta ad, adres ve telefon yoktur.
  * - Engelleme: mağaza ziyaretçiyi engellediyse (session / history cevabında isBlocked, mesajda STOREFRONT_143) yazma alanı
  *   kapanır; geçmiş mesajlar görünmeye devam eder.
  */
@@ -198,6 +211,7 @@
   const BUSY_LABELS = {
     start_checkout: 'Stok kontrol ediliyor…',
     confirm_order: 'Stok kontrol ediliyor, siparişiniz oluşturuluyor…',
+    verify_order_code: 'Siparişinize bakılıyor…',
   };
   /** "Mesajlar" listesinde tutulan en fazla sohbet. */
   const MAX_CHATS = 20;
@@ -212,7 +226,10 @@
   const QUARTER_NOT_LISTED = '-';
 
   /** Durumu sunucudaki sepete / sipariş adımına bağlı kartlar: yalnız son asistan mesajındaki kullanılabilir. */
-  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'order_summary', 'card_payment', 'order_result'];
+  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'order_summary', 'card_payment', 'order_result', 'order_lookup', 'order_code'];
+
+  /** "Haber ver" kartları; kaydedilen istek ziyaretçinin işlemidir, asistanın cevabı değil. */
+  const ALERT_CARDS = ['stock_alert', 'price_alert'];
 
   /** Ödeme penceresinde yalnız PayTR'nin formu açılır. */
   const PAYMENT_FORM_PREFIX = 'https://www.paytr.com/odeme/guvenli/';
@@ -251,6 +268,8 @@
     cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+    ruler: '<path d="M3 8h18v8H3z"/><path d="M7 8v3"/><path d="M11 8v4"/><path d="M15 8v3"/><path d="M19 8v4"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     pin: '<path d="M20 10c0 5-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
     wallet: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>',
     receipt: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
@@ -883,6 +902,29 @@ textarea.sf-input { resize: vertical; }
 .sf-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .sf-field > span { color: var(--sf-muted); font-size: 12px; font-weight: 600; }
 .sf-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sf-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sf-more summary { cursor: pointer; padding: 6px 0; color: var(--sf-accent); font-size: 13px; font-weight: 600; }
+.sf-more summary:focus-visible { border-radius: 3px; outline: 2px solid var(--sf-accent-ring); outline-offset: 2px; }
+.sf-size { display: flex; align-items: center; gap: 12px; }
+.sf-size-badge {
+  display: flex; align-items: center; justify-content: center; flex: none; min-width: 56px; height: 56px; padding: 0 12px;
+  border-radius: 14px; background: var(--sf-accent-soft); color: var(--sf-accent); font-size: 22px; font-weight: 800;
+}
+.sf-size-info { min-width: 0; }
+.sf-size-info .sf-line-name { overflow-wrap: anywhere; }
+.sf-size-reasons { margin: 0; padding-left: 18px; color: var(--sf-muted); font-size: 12.5px; line-height: 1.5; }
+.sf-size-alt { font-size: 13px; line-height: 1.45; }
+.sf-order { display: flex; flex-direction: column; gap: 10px; }
+.sf-order + .sf-order { padding-top: 12px; border-top: 1px solid var(--sf-border); }
+.sf-order-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.sf-order-no { font-weight: 700; overflow-wrap: anywhere; }
+.sf-order-state { max-width: 100%; padding: 4px 10px; border-radius: 999px; background: var(--sf-accent-soft); color: var(--sf-accent); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+.sf-order-delivered { background: var(--sf-success-soft); color: var(--sf-success); }
+.sf-order-cancelled, .sf-order-refunded { background: var(--sf-danger-soft); color: var(--sf-danger); }
+.sf-order-cargo { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--sf-soft); font-size: 13px; overflow-wrap: anywhere; }
+.sf-order-cargo .sf-icon { flex: none; margin-top: 1px; color: var(--sf-muted); }
+.sf-order-cargo .sf-icon svg { width: 16px; height: 16px; }
+.sf-order-cargo > div { min-width: 0; }
 .sf-options { display: flex; flex-direction: column; gap: 8px; }
 .sf-option {
   display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--sf-border); border-radius: 12px; cursor: pointer;
@@ -2487,7 +2529,7 @@ label.sf-star:hover { transform: scale(1.12); }
     pending.classList.add('sf-pending', 'sf-msg-new');
     setBusy(true, VOICE_BUSY_LABEL);
     try {
-      const data = await call('message', { text: '', productId: product ? product.productId : null, voice: await readBase64(voice.blob), voiceSeconds: voice.seconds });
+      const data = await call('message', { text: '', productId: product ? product.productId : null, pagePath: window.location.pathname, pageTitle: document.title, voice: await readBase64(voice.blob), voiceSeconds: voice.seconds });
       pending.remove();
       URL.revokeObjectURL(voice.url);
       appendMessages(data && data.messages);
@@ -2838,7 +2880,7 @@ label.sf-star:hover { transform: scale(1.12); }
     pending.classList.add('sf-pending', 'sf-msg-new');
     setBusy(true, photo ? PHOTO_BUSY_LABEL : null);
     try {
-      const data = await call('message', { text, productId: product ? product.productId : null, photo: photo ? photo.slice(PHOTO_PREFIX.length) : null });
+      const data = await call('message', { text, productId: product ? product.productId : null, pagePath: window.location.pathname, pageTitle: document.title, photo: photo ? photo.slice(PHOTO_PREFIX.length) : null });
       pending.remove();
       // Fotoğraf sunucuda saklanamadıysa bu ekranda yine görünsün.
       if (photo) {
@@ -3171,6 +3213,7 @@ label.sf-star:hover { transform: scale(1.12); }
       const renderer = CARD_RENDERERS[card.type];
       if (!renderer) return;
       const view = renderer(card, fresh);
+      if (!view) return;
       if (STATEFUL_CARDS.indexOf(card.type) >= 0) view.setAttribute('data-stateful', '');
       body.append(view);
     });
@@ -3209,7 +3252,7 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Asistanın yazdığı cevap değerlendirilir; kaydı olmayan açılış mesajı ve düğme işleminin sonucu (sepet, sipariş adımı) değil. */
   function canRate(message) {
     return message.role === 'assistant' && !!message.id && !!message.text
-      && !list(message.cards).some((card) => card.type === 'cart_added' || STATEFUL_CARDS.indexOf(card.type) >= 0);
+      && !list(message.cards).some((card) => card.type === 'cart_added' || card.type === 'order_status' || (ALERT_CARDS.indexOf(card.type) >= 0 && card.isRegistered) || STATEFUL_CARDS.indexOf(card.type) >= 0);
   }
 
   /** Cevabın altındaki Yeterli / Yetersiz düğmeleri; seçili olana yeniden basınca değerlendirme kalkar. */
@@ -3748,8 +3791,173 @@ label.sf-star:hover { transform: scale(1.12); }
     });
   }
 
-  function phoneVerificationCard(card, fresh) {
-    // Geri sayım yalnız yeni gönderilen kodda gösterilir (geçmişten yüklenen kartın süresi bilinmez).
+  /** Beklenen ürünün görseli, adı ve seçeneği. */
+  function stockAlertLine(card, label) {
+    return el('div', { class: 'sf-line' },
+      image(card.imageUrl, 'sf-thumb'),
+      el('div', { class: 'sf-line-info' },
+        el('div', { class: 'sf-line-name' }, card.productName),
+        label ? el('div', { class: 'sf-muted' }, label) : null));
+  }
+
+  /** Haber SMS'inin gideceği numara; sohbetin başında girildiyse sorulmaz. */
+  function alertPhoneField(card) {
+    if (card.maskedPhone) return null;
+    const phone = input('phone', lastPhone, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '05XX XXX XX XX', maxlength: 20 });
+    bindPhoneFormat(phone);
+    return field('Cep telefonu', phone);
+  }
+
+  /** "Gelince haber ver": stokta olmayan seçenek seçilir; kaydedilen istek aynı kartla onaylanır. */
+  function stockAlertCard(card) {
+    const variants = list(card.variants);
+    const single = variants.length === 1 ? variants[0] : null;
+    if (card.isRegistered) {
+      return el('div', { class: 'sf-card' },
+        el('div', { class: 'sf-card-title' }, icon('check'), 'Gelince haber vereceğiz'),
+        stockAlertLine(card, single && single.label),
+        el('div', { class: 'sf-muted' }, `Ürün yeniden satışa girince ${card.maskedPhone || 'telefonunuza'} numarasına bir kez SMS gönderilir.`));
+    }
+
+    return formCard({
+      title: 'Gelince haber ver',
+      icon: 'bell',
+      intro: card.maskedPhone ? `Ürün yeniden satışa girince ${card.maskedPhone} numarasına bir kez SMS göndeririz.` : 'Ürün yeniden satışa girince telefonunuza bir kez SMS göndeririz.',
+      body: () => {
+        const parts = [stockAlertLine(card, single && single.label)];
+        if (!single) {
+          parts.push(field('Beklediğiniz seçenek', el('select', { class: 'sf-select', name: 'variantId' },
+            el('option', { value: '' }, 'Seçin'),
+            variants.map((variant) => el('option', { value: variant.variantId }, variant.label)))));
+        }
+        parts.push(alertPhoneField(card), privacyNotice());
+        return parts;
+      },
+      required: [
+        single ? null : { name: 'variantId', message: 'Lütfen beklediğiniz seçeneği seçin.' },
+        card.maskedPhone ? null : { name: 'phone', label: 'Cep telefonu' },
+      ].filter(Boolean),
+      submitLabel: 'Gelince haber ver',
+      action: 'create_stock_alert',
+      payload: (v) => ({ productId: card.productId, variantId: single ? single.variantId : v.variantId, phone: v.phone || null }),
+    });
+  }
+
+  /** "Fiyatı düşünce haber ver": ürünün bugünkü fiyatı gösterilir; kaydedilen istek aynı kartla onaylanır. */
+  function priceAlertCard(card) {
+    const line = stockAlertLine(card, `Şu anki fiyatı: ${money(card.price, card.currencyCode)}`);
+    if (card.isRegistered) {
+      return el('div', { class: 'sf-card' },
+        el('div', { class: 'sf-card-title' }, icon('check'), 'Fiyatı düşünce haber vereceğiz'),
+        line,
+        el('div', { class: 'sf-muted' }, `Ürünün fiyatı düşerse ${card.maskedPhone || 'telefonunuza'} numarasına bir kez SMS gönderilir.`));
+    }
+
+    return formCard({
+      title: 'Fiyatı düşünce haber ver',
+      icon: 'bell',
+      intro: `Ürünün fiyatı düşerse ${card.maskedPhone ? `${card.maskedPhone} numarasına` : 'telefonunuza'} bir kez SMS göndeririz.`,
+      body: () => [line, alertPhoneField(card), privacyNotice()],
+      required: card.maskedPhone ? [] : [{ name: 'phone', label: 'Cep telefonu' }],
+      submitLabel: 'Fiyatı düşünce haber ver',
+      action: 'create_price_alert',
+      payload: (v) => ({ productId: card.productId, phone: v.phone || null }),
+    });
+  }
+
+  /** Yazılan sayı ("1,58", "68 kg"); sayı yoksa null. */
+  function numberOf(value) {
+    const match = /\d+(?:[.,]\d+)?/.exec(value || '');
+    return match ? Number(match[0].replace(',', '.')) : null;
+  }
+
+  /** Boy metre olarak yazıldıysa (1,58) santimetreye çevrilir. */
+  function heightOf(value) {
+    const height = numberOf(value);
+    return height && height < 3 ? Math.round(height * 100) : height;
+  }
+
+  /** Beden formu: boy ve kilo zorunlu, vücut ölçüleri isteğe bağlı. Sonucu sunucu hesaplar, AI çağrılmaz. */
+  function sizeFormCard(card) {
+    const measure = (label, name) => field(label, input(name, '', { inputmode: 'decimal', autocomplete: 'off', maxlength: 5 }));
+    const choice = (label, name, options) => field(label, el('select', { class: 'sf-select', name }, options.map((option) => el('option', { value: option[0] }, option[1]))));
+    return formCard({
+      title: 'Bedenimi bul',
+      icon: 'ruler',
+      body: () => [
+        stockAlertLine(card, null),
+        el('div', { class: 'sf-grid-2' },
+          field('Boy (cm)', input('height', card.heightCm, { inputmode: 'decimal', autocomplete: 'off', placeholder: '165', maxlength: 6 })),
+          field('Kilo (kg)', input('weight', card.weightKg, { inputmode: 'decimal', autocomplete: 'off', placeholder: '60', maxlength: 6 }))),
+        card.asksGender ? choice('Kim giyecek?', 'gender', [['', 'Seçin'], ['female', 'Kadın'], ['male', 'Erkek']]) : null,
+        choice('Nasıl dursun?', 'preference', [['regular', 'Normal'], ['slim', 'Vücuda otursun'], ['loose', 'Rahat / bol olsun']]),
+        el('details', { class: 'sf-more' },
+          el('summary', null, 'Ölçülerimi biliyorum (isteğe bağlı)'),
+          el('div', { class: 'sf-grid-3' }, measure('Göğüs (cm)', 'chest'), measure('Bel (cm)', 'waist'), measure('Basen (cm)', 'hip'))),
+        el('div', { class: 'sf-privacy' }, 'Bu bilgiler yalnız bu sohbette, size beden önermek için kullanılır.'),
+        privacyNotice(),
+      ],
+      required: [
+        { name: 'height', message: 'Lütfen boyunuzu yazın.' },
+        { name: 'weight', message: 'Lütfen kilonuzu yazın.' },
+        card.asksGender ? { name: 'gender', message: 'Lütfen ürünü kimin giyeceğini seçin.' } : null,
+      ].filter(Boolean),
+      submitLabel: 'Bedenimi göster',
+      action: 'recommend_size',
+      payload: (v) => ({
+        productId: card.productId,
+        size: {
+          heightCm: heightOf(v.height),
+          weightKg: numberOf(v.weight),
+          chestCm: numberOf(v.chest),
+          waistCm: numberOf(v.waist),
+          hipCm: numberOf(v.hip),
+          gender: v.gender || null,
+          preference: v.preference || null,
+        },
+      }),
+    });
+  }
+
+  const SIZE_CONFIDENCES = { high: 'Güven: yüksek', medium: 'Güven: orta', low: 'Güven: düşük, emin olmak için ölçülerinizi karşılaştırın' };
+
+  /** Önerilen beden. Seçenekler önerilen (ve varsa diğer) bedenindir; önerilen bedenin stokta tek seçeneği varsa seçili gelir. */
+  function sizeResultCard(card) {
+    const reasons = Array.isArray(card.reasons) ? card.reasons.filter(Boolean) : [];
+    const nodes = [
+      el('div', { class: 'sf-size' },
+        card.size ? el('div', { class: 'sf-size-badge' }, card.size) : null,
+        el('div', { class: 'sf-size-info' },
+          el('div', { class: 'sf-line-name' }, card.productName),
+          el('div', { class: 'sf-muted' }, card.size ? (card.isInStock ? 'Size önerilen beden' : 'Size önerilen beden (tükendi)') : 'Uygun beden bulunamadı'),
+          card.size ? el('div', { class: 'sf-muted' }, SIZE_CONFIDENCES[card.confidence] || null) : null)),
+      reasons.length ? el('ul', { class: 'sf-size-reasons' }, reasons.map((reason) => el('li', null, reason))) : null,
+      card.alternativeSize ? el('div', { class: 'sf-size-alt' }, el('strong', null, `Diğer seçenek ${card.alternativeSize}: `), card.alternativeNote) : null,
+    ];
+
+    if (card.product) {
+      const choice = productChoice(card.product);
+      const hint = hintBox();
+      const chips = variantChips(choice);
+      const recommended = choice.variants.filter((v) => v.isInStock && String(v.label).split(' / ').some((part) => part.trim().toUpperCase() === String(card.size).toUpperCase()));
+      if (recommended.length === 1) choice.select(recommended[0].variantId);
+      choice.watch(() => {
+        hint.hidden = true;
+        if (chips) chips.sync();
+      });
+      nodes.push(
+        chips && choice.variants.length > 1 ? el('div', null, chips.nodes) : null,
+        hint,
+        el('div', { class: 'sf-actions' },
+          canOrder() ? addToCartButton(choice, hint, 'product_card') : visitButton(card.product, 'product_card'),
+          el('button', { type: 'button', class: 'sf-btn', onclick: (e) => openDetails(choice, e.currentTarget) }, 'Ürünü İncele')));
+    }
+    nodes.push(el('div', { class: 'sf-privacy' }, 'Öneri tahminidir; vücut tipine göre değişebilir.'));
+    return el('div', { class: 'sf-card sf-form' }, nodes);
+  }
+
+  /** SMS kodunun kalan süresi. Geri sayım yalnız yeni gönderilen kodda gösterilir (geçmişten yüklenen kartın süresi bilinmez). */
+  function codeTimer(card, fresh) {
     const timer = el('div', { class: 'sf-muted' }, 'Kod 5 dakika geçerlidir.');
     const seconds = Math.max(0, Number(card.expireSeconds) || 0);
     if (fresh && seconds > 0) {
@@ -3764,15 +3972,19 @@ label.sf-star:hover { transform: scale(1.12); }
         if (!timer.isConnected || !tick()) clearInterval(interval);
       }, 1000);
     }
+    return timer;
+  }
 
+  function codeField() {
+    return field('Doğrulama kodu', input('code', '', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '[0-9]*' }));
+  }
+
+  function phoneVerificationCard(card, fresh) {
     return formCard({
       title: 'Telefon doğrulama',
       icon: 'shield',
       intro: `${card.maskedPhone || 'Telefonunuza'} numarasına gönderilen 6 haneli kodu girin.`,
-      body: () => [
-        field('Doğrulama kodu', input('code', '', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '[0-9]*' })),
-        timer,
-      ],
+      body: () => [codeField(), codeTimer(card, fresh)],
       required: [{ name: 'code', label: 'Doğrulama kodu' }],
       submitLabel: 'Doğrula',
       action: 'verify_phone',
@@ -3782,6 +3994,109 @@ label.sf-star:hover { transform: scale(1.12); }
         el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('edit_customer', {}, error) }, 'Bilgilerimi düzenle'),
       ],
     });
+  }
+
+  /**
+   * Sipariş durumu için telefon kartı. Numara sohbette girildiyse maskeli yazar ve yalnız düğmeye basılır; siparişini başka
+   * numarayla veren ya da sipariş numarasını bilen alttaki bölümü açar.
+   */
+  function orderLookupCard(card) {
+    const known = !!card.maskedPhone;
+    const phone = input('phone', known ? '' : lastPhone, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '05XX XXX XX XX', maxlength: 20 });
+    bindPhoneFormat(phone);
+    const phoneField = field(known ? 'Siparişi verdiğiniz cep telefonu (farklıysa)' : 'Siparişi verdiğiniz cep telefonu', phone);
+    const numberField = field(card.isOrderNumberRequired ? 'Sipariş numarası' : 'Sipariş numarası (isteğe bağlı)',
+      input('orderNumber', card.orderNumber, { autocomplete: 'off', maxlength: 50 }));
+    const extras = [known ? phoneField : null, card.isOrderNumberRequired ? null : numberField].filter(Boolean);
+    return formCard({
+      title: 'Sipariş durumu',
+      icon: 'truck',
+      intro: card.isVerified
+        ? `${card.maskedPhone} numarası doğrulandı.`
+        : `Siparişlerinizi yalnız size gösterebilmemiz için ${known ? card.maskedPhone : 'telefon'} numaranıza SMS ile kod göndereceğiz.`,
+      body: () => [
+        known ? null : phoneField,
+        card.isOrderNumberRequired ? numberField : null,
+        // Numara doğrulandığı hâlde kart yeniden geldiyse sipariş bulunamamıştır; değiştirilecek alanlar açık gelir.
+        el('details', { class: 'sf-more', open: !!(card.isVerified || card.orderNumber) },
+          el('summary', null, known ? 'Başka numara ya da sipariş numarası' : 'Sipariş numaramı biliyorum'),
+          el('div', { class: 'sf-form' }, extras)),
+        card.isVerified ? null : privacyNotice(),
+      ],
+      required: [
+        known ? null : { name: 'phone', label: 'Cep telefonu' },
+        card.isOrderNumberRequired ? { name: 'orderNumber', label: 'Sipariş numarası' } : null,
+      ].filter(Boolean),
+      submitLabel: card.isVerified ? 'Siparişimi göster' : 'Kod gönder',
+      action: 'request_order_code',
+      payload: (v) => ({ phone: v.phone || null, orderNumber: v.orderNumber || null }),
+    });
+  }
+
+  /** Sipariş durumu için gönderilen kodun girildiği kart. */
+  function orderCodeCard(card, fresh) {
+    const orderNumber = card.orderNumber || null;
+    const view = formCard({
+      title: 'Sipariş durumu',
+      icon: 'shield',
+      intro: `${card.maskedPhone || 'Telefonunuza'} numarasına gönderilen 6 haneli kodu girin.`,
+      body: () => [codeField(), codeTimer(card, fresh)],
+      required: [{ name: 'code', label: 'Doğrulama kodu' }],
+      submitLabel: 'Siparişimi göster',
+      action: 'verify_order_code',
+      payload: (v) => ({ code: v.code, orderNumber }),
+      secondary: (error) => [
+        card.canResend ? el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('resend_order_code', { orderNumber }, error) }, 'Kodu tekrar gönder') : null,
+        el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: changeNumber }, 'Numarayı değiştir'),
+      ],
+    });
+
+    function changeNumber() {
+      const next = orderLookupCard({ orderNumber });
+      next.setAttribute('data-stateful', '');
+      view.replaceWith(next);
+      next.elements.phone.focus();
+    }
+    return view;
+  }
+
+  /** Siparişin durumu ve kargosu. Tek siparişte ürünler görseliyle, birden çok siparişte yalnız adıyla yazar. */
+  function orderStatusCard(card) {
+    const orders = list(card.orders);
+    const states = ['received', 'in_progress', 'delivered', 'cancelled', 'refunded'];
+    const orderView = (order) => {
+      const lines = list(order.lines);
+      const rest = (Number(order.lineCount) || 0) - lines.length;
+      const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(order.orderDate || '');
+      const trackingUrl = safeUrl(order.cargoTrackingUrl);
+      const name = (line) => `${line.productName}${line.options ? ` (${line.options})` : ''} × ${line.quantity}`;
+      return el('div', { class: 'sf-order' },
+        el('div', { class: 'sf-order-head' },
+          el('div', null,
+            el('div', { class: 'sf-order-no' }, `Sipariş ${order.orderNumber}`),
+            day ? el('div', { class: 'sf-muted' }, new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })) : null),
+          el('span', { class: `sf-order-state${states.indexOf(order.state) >= 0 ? ` sf-order-${order.state}` : ''}` }, order.statusName)),
+        order.cargoCompanyName || order.cargoTrackingNumber
+          ? el('div', { class: 'sf-order-cargo' }, icon('truck'),
+            el('div', null,
+              order.cargoCompanyName ? el('div', null, el('strong', null, order.cargoCompanyName)) : null,
+              order.cargoTrackingNumber ? el('div', null, `Takip no: ${order.cargoTrackingNumber}`) : null))
+          : null,
+        orders.length === 1
+          ? lines.map((line) => el('div', { class: 'sf-line' },
+            image(line.imageUrl, 'sf-thumb'),
+            el('div', { class: 'sf-line-info' },
+              el('div', { class: 'sf-line-name' }, line.productName),
+              el('div', { class: 'sf-muted' }, [line.options, `${line.quantity} adet`].filter(Boolean).join(' · ')))))
+          : el('div', { class: 'sf-muted' }, lines.map(name).join(', ')),
+        rest > 0 ? el('div', { class: 'sf-muted' }, `ve ${rest} ürün daha`) : null,
+        trackingUrl
+          ? el('div', { class: 'sf-actions' }, el('a', { class: 'sf-btn', href: trackingUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'Kargoyu takip et'))
+          : null);
+    };
+    return el('div', { class: 'sf-card' },
+      el('div', { class: 'sf-card-title' }, icon('truck'), orders.length > 1 ? 'Son siparişleriniz' : 'Sipariş durumu'),
+      orders.map(orderView));
   }
 
   /** Seçim kutusunu doldurur; seçili değer listede varsa (harf farkı önemsiz) korunur. */
@@ -4102,7 +4417,9 @@ label.sf-star:hover { transform: scale(1.12); }
       href ? el('a', { class: 'sf-btn sf-btn-primary', href, target: '_blank', rel: 'noopener', onclick }, card.label, card.isPopup ? null : icon('external')) : null);
   }
 
+  /** Sohbette detayı açıkken yazılan ürün; ziyaretçinin sitede bulunduğu sayfanın ürünü (isPage) ona gösterilmez. */
   function viewedProductCard(card) {
+    if (card.isPage) return null;
     return el('div', { class: 'sf-viewed', title: card.name },
       image(card.imageUrl, 'sf-viewed-img'),
       el('span', { class: 'sf-viewed-name' }, card.name));
@@ -4235,6 +4552,13 @@ label.sf-star:hover { transform: scale(1.12); }
     order_summary: orderSummaryCard,
     card_payment: cardPaymentCard,
     order_result: orderResultCard,
+    stock_alert: stockAlertCard,
+    price_alert: priceAlertCard,
+    order_lookup: orderLookupCard,
+    order_code: orderCodeCard,
+    order_status: orderStatusCard,
+    size_form: sizeFormCard,
+    size_result: sizeResultCard,
     link: linkCard,
   };
 

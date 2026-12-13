@@ -148,7 +148,7 @@ public class StorefrontCheckoutService(
         if (!widget.IsPhoneVerificationEnabled || phoneVerification.IsVerified(session, mobile))
             return await NextStepAsync(widget, session, cart, customer, null, cancellationToken);
 
-        var card = await phoneVerification.SendCodeAsync(widget, session, mobile, cancellationToken);
+        var card = await phoneVerification.SendCodeAsync(widget, session, mobile, cancellationToken: cancellationToken);
         return new StorefrontActionResult($"{card.MaskedPhone} numarasına yeni bir doğrulama kodu gönderdik.", card);
     }
 
@@ -293,7 +293,7 @@ public class StorefrontCheckoutService(
             if (phoneVerification.HasPendingCode(session, mobile))
                 return Result(lead, "Telefonunuza gönderilen 6 haneli kodu girin.", phoneVerification.GetPendingCard(session));
 
-            var code = await phoneVerification.SendCodeAsync(widget, session, mobile, cancellationToken);
+            var code = await phoneVerification.SendCodeAsync(widget, session, mobile, cancellationToken: cancellationToken);
             return Result(lead, $"{code.MaskedPhone} numarasına bir doğrulama kodu gönderdik. Kodu girerek telefonunuzu doğrulayın.", code);
         }
 

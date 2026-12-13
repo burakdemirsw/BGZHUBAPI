@@ -22,8 +22,8 @@ namespace Extension.Application.Services.Webhook
         Task<ExtensionWebhookInfoResponse> GetInfoAsync(Guid userId, Guid companyExtensionId, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Anahtarı ve kullanıcı adını (yoksa) oluşturur, yeni şifre verir; eski şifre geçersiz olur. Anahtar ve kullanıcı
-        /// adı ilk seferden sonra değişmez (sitedeki adresler bozulmaz).
+        /// Anahtarı ve kullanıcı adını (yoksa) oluşturur, yeni şifre verir; eski şifre 24 saat daha kabul edilir. Anahtar
+        /// ve kullanıcı adı ilk seferden sonra değişmez (sitedeki adresler bozulmaz).
         /// </summary>
         Task<ExtensionWebhookCredentialsResponse> GenerateCredentialsAsync(Guid userId, Guid companyExtensionId, CancellationToken cancellationToken = default);
     }

@@ -10,7 +10,7 @@ namespace Extension.Application.DTOs.Webhook
     /// (JSON ya da form) buna çevirir.
     /// </summary>
     /// <param name="ProviderCode">Adresteki sağlayıcı (ticimax).</param>
-    /// <param name="Resource">Adresteki tür (order, order-created, product).</param>
+    /// <param name="Resource">Adresteki tür (order, order-created, product, payment, transfer-notice).</param>
     /// <param name="Token">Adresteki gizli anahtar; bağlantıyı bulur.</param>
     /// <param name="UserName">Gövdedeki kullanıcı adı (<c>user</c>); gelirse doğrulanır.</param>
     /// <param name="Password">Gövdedeki şifre (<c>pass</c>); gelirse doğrulanır.</param>
@@ -38,10 +38,11 @@ namespace Extension.Application.DTOs.Webhook
     /// <param name="IsConfigured">Anahtar, kullanıcı adı ve şifre oluşturuldu mu (şifre yalnız oluşturulunca döner).</param>
     /// <param name="Token">Adresteki gizli anahtar; oluşturulmadıysa null.</param>
     /// <param name="UserName">Sitenin webhook ekranına girilecek kullanıcı adı; oluşturulmadıysa null.</param>
-    /// <param name="Resources">Sağlayıcının bildirim türleri (order, order-created, product).</param>
+    /// <param name="Resources">Sağlayıcının bildirim türleri (order, order-created, product, payment, transfer-notice).</param>
     /// <param name="LastReceivedDate">Son bildirimin zamanı (UTC).</param>
     /// <param name="TodayCount">Bugün (Türkiye saati) gelen bildirim sayısı.</param>
     /// <param name="ResourceStats">Aynı bilgiler bildirim türü başına; hiç bildirimi gelmeyen tür listede yoktur.</param>
+    /// <param name="OldPassword">Hâlâ kabul edilen eski şifre; yoksa null.</param>
     public sealed record ExtensionWebhookInfoResponse(
         Guid CompanyExtensionId,
         string ExtensionName,
@@ -53,13 +54,23 @@ namespace Extension.Application.DTOs.Webhook
         IReadOnlyList<string> Resources,
         DateTime? LastReceivedDate,
         int TodayCount,
-        IReadOnlyList<ExtensionWebhookResourceStat> ResourceStats);
+        IReadOnlyList<ExtensionWebhookResourceStat> ResourceStats,
+        ExtensionWebhookOldPasswordInfo? OldPassword = null);
+
+    /// <summary>
+    /// Yenilendiği hâlde hâlâ kabul edilen şifre (UTC). Site onu gönderiyorsa <see cref="LastUsedDate"/> doludur: sitedeki
+    /// satırlar <see cref="ValidUntil"/>'den önce güncellenmelidir.
+    /// </summary>
+    public sealed record ExtensionWebhookOldPasswordInfo(DateTime ValidUntil, DateTime? LastUsedDate);
 
     /// <summary>Bir bildirim türünün son bildirimi (UTC) ve bugünkü (Türkiye saati) sayısı.</summary>
     public sealed record ExtensionWebhookResourceStat(string Resource, DateTime LastReceivedDate, int TodayCount);
 
-    /// <summary>Yeni oluşturulan bildirim bilgileri; şifre yalnız bu yanıtta döner.</summary>
-    public sealed record ExtensionWebhookCredentialsResponse(string Token, string UserName, string Password);
+    /// <summary>
+    /// Yeni oluşturulan bildirim bilgileri; şifre yalnız bu yanıtta döner. <see cref="OldPasswordValidUntil"/>: önceki şifrenin son
+    /// geçerlilik anı (UTC), ilk oluşturmada null.
+    /// </summary>
+    public sealed record ExtensionWebhookCredentialsResponse(string Token, string UserName, string Password, DateTime? OldPasswordValidUntil = null);
 
     /// <summary>Bildirimi işleyecek uygulamaya verilen bilgi; bağlantı doğrulanmış ve bildirim kaydedilmiştir.</summary>
     public sealed record ExtensionWebhookContext(

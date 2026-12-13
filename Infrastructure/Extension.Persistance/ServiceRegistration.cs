@@ -62,6 +62,7 @@ namespace Extension.Persistance
             // Eklenti bildirimleri (webhook): bağlantı kimliği, gelen bildirim kaydı ve uygulamalara dağıtım. Bildirimi
             // işleyen uygulamalar IExtensionWebhookHandler'ı kendi kayıtlarında ekler (ör. E-Ticaret SMS).
             services.AddScoped<ICompanyExtensionWebhookRepository, CompanyExtensionWebhookRepository>();
+            services.AddScoped<ICompanyExtensionWebhookOldPasswordRepository, CompanyExtensionWebhookOldPasswordRepository>();
             services.AddScoped<IExtensionWebhookEventRepository, ExtensionWebhookEventRepository>();
             services.AddScoped<IExtensionWebhookService, ExtensionWebhookService>();
             services.AddScoped<IExtensionFunctionToolRepository, ExtensionFunctionToolRepository>();

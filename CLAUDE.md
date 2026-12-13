@@ -222,6 +222,18 @@ saklanır; 10 dk geçerli, bir kez kullanılır, kod başına 5 / kullanıcı ba
 (`MailSettings.IsFirst`) gider; gidemezse giriş tamamlanamaz (503). Süresi dolan giriş 410 döner. Şifreyle oturum açan yeni bir uç
 yazılırsa bu adımı atlamaz.
 
+**Şifremi Unuttum:**
+```
+POST /api/auth/password-reset/request (Public; email)                   → adres kayıtlı olsa da olmasa da aynı yanıt
+POST /api/auth/password-reset/confirm (Public; email + code + newPassword) → şifre değişir, oturum AÇILMAZ
+```
+Kodlar `dbo.UserPasswordResetCodes`'tadır (`Migrations/2026-12-13/AddPasswordReset.sql`, API'den önce). Giriş kodlarından
+ayrı tablodur: şifre bilinmeden istenen kod girişte kabul edilmez. İstek kuyruğa alınır (`PasswordResetQueue` →
+`PasswordResetSender`, tek tek), kullanıcının var olup olmadığı yanıttan ya da süresinden anlaşılmaz; kodla ilgili her hata
+aynıdır (`AUTH_015`). Kod 8 hanelidir, 15 dk geçerli ve tek kullanımlıktır; kod başına 5 deneme, 60 sn arayla, saatte 5 /
+günde 10 kod (`PasswordResetCodeService` sabitleri), IP başına dakikada 10 istek. Şifre değişince refresh token ve telefon
+bildirimi kayıtları silinir. Client: `/auth/reset-pw`, `/auth/new-pw`.
+
 **Refresh Token:**
 ```
 POST /api/auth/refresh-token (Public)
@@ -241,7 +253,7 @@ AuthService.RefreshTokenLoginAsync()
 | Token config | `appsettings.json` → `Token:SecurityKey`, `Audience`, `Issuer`, `AccessTokenExpirationMinutes`, `RefreshTokenExpirationMinutes` |
 | Authorization | Tüm CRUD controller'larda `[Authorize(AuthenticationSchemes = "Admin")]` |
 | İstekteki şirket | `companyId` istekten geliyorsa token'daki kullanıcıya göre doğrulanır: `[CompanyAccessRequired]` (gövdedeki `CompanyId` / `companyId` parametresi; başka şirket 403, Sistem Yöneticisi geçer) ya da serviste `ICompanyAccessService`. `ExtensionController` ve WMS aktarım controller'ları attribute'u taşır |
-| Public endpoint'ler | Sadece `AuthController` → login, two-factor/verify, two-factor/resend, register, refresh-token |
+| Public endpoint'ler | Sadece `AuthController` → login, two-factor/verify, two-factor/resend, password-reset/request, password-reset/confirm, register, refresh-token |
 | JWT Claims | `NameIdentifier` (UserId), `Email`, `Name` (Ad Soyad) |
 
 ### Servis Konumu
@@ -441,7 +453,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
 - **Eklenti bildirimleri (webhook)** (`Migrations/Extension/2026-12-12/AddExtensionWebhooks.sql`): adres
   `POST api/integrations/{provider}/webhook/{resource}/{token}` (`IntegrationWebhooksController`, `[AllowAnonymous]`), ör.
   `ticimax/webhook/order/…`, `ticimax/webhook/product/…`. Desteklenen sağlayıcı / tür `ExtensionWebhookCodes.SupportedResources`
-  (bugün ticimax: order, order-created, product); yeni tür = koda eklemek + işleyen. Bildirim kimliği **şirketin eklenti bağlantısına**
+  (bugün ticimax: order, order-created, product, payment, transfer-notice); yeni tür = koda eklemek + işleyen. Bildirim kimliği **şirketin eklenti bağlantısına**
   aittir, uygulamaya değil: `dbo.CompanyExtensionWebhooks` (bağlantı başına tek; `Token` 40 karakter ve `UserName` bütün
   şirketlerde tekil, şifrenin yalnız SHA-256 özeti; bağlantı silinince cascade). Bağlantı adresteki anahtardan bulunur;
   gövdede `user` / `pass` gelirse onlar da tutmalıdır (Ticimax'in gövde biçimi belgelenmemiş). Gövde
@@ -451,11 +463,15 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   `Migrations/Extension/2026-12-13/AddExtensionWebhookRejectedStatus.sql`, API'den önce; adres anahtarı bilinmeyen istek
   şirketi bulunamadığı için kaydedilmez; 30 günden eskiler en fazla saatte bir silinir) ve o sağlayıcı + türü
   işleyen `IExtensionWebhookHandler`'lara verilir: uygulama kendi katmanında uygular ve DI'a ekler (E-Ticaret SMS:
-  `TicimaxOrderSmsWebhookHandler`; E-Ticaret AI Asistanı ürün: `TicimaxStorefrontProductWebhookHandler`). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
+  `TicimaxOrderSmsWebhookHandler`; E-Ticaret AI Asistanı ürün: `TicimaxStorefrontProductWebhookHandler`, ödeme / havale: `TicimaxStorefrontPaymentWebhookHandler`). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
   bilinmeyen adres 404 (`EXTENSION_033`), anahtar / kullanıcı adı / şifre hatası 401 (`EXTENSION_034`). Panel:
   `GET api/CompanyExtensions/{id}/webhook` (anahtar, kullanıcı adı, son bildirim, bugünkü sayı; bildirim gönderemeyen
   eklentide `isSupported` false) ve `POST …/{id}/webhook/generate` (anahtar ve kullanıcı adı ilk seferde oluşur ve kalır,
-  her çağrı yeni şifre, şifre yalnız bu yanıtta; bildirim gönderemeyen eklentide `EXTENSION_035`); şirket erişimi
+  her çağrı yeni şifre, şifre yalnız bu yanıtta; bildirim gönderemeyen eklentide `EXTENSION_035`). Değiştirilen her şifre 24
+  saat daha kabul edilir (`ExtensionWebhookCodes.OldPasswordHours`, `dbo.CompanyExtensionWebhookOldPasswords`,
+  `Migrations/Extension/2026-12-13/AddExtensionWebhookOldPasswords.sql`, API'den önce; art arda yenilemede hepsi kendi süresince):
+  sitedeki satırlar güncellenene kadar bildirim kesilmez. Site eski şifreyi gönderirse kaydın `ResultMessage`'ında yazar ve
+  bilgi yanıtında `oldPassword` (`validUntil`, `lastUsedDate`) döner, kart uyarır; şirket erişimi
   serviste `ICompanyAccessService` ile. Client'ta ortak kart: `app-extension-webhook-card` (adresler client'ta dış API
   adresiyle kurulur, `environment.publicApiBaseUrl`).
 - `CompanyExtensionsController`'da bütün şirketlerde ortak olan kayıtları (kategori, tip, ayar kategorisi, tanım, ayar alanı,
@@ -500,7 +516,8 @@ Request
 1. `try/catch` ile pipeline'ı sarar
 2. Exception fırlarsa:
    - `ILogger` ile console'a loglar
-   - `ILogService` ile `AppLogs` tablosuna yazar (IP, path, method, query, stacktrace)
+   - `ILogService` ile `AppLogs` tablosuna yazar (IP, path, method, query, stacktrace, dönen durum kodu). 500'ün altındaki
+     `AppException` beklenen hatadır: `Warning` olarak, stacktrace'siz yazılır
    - Client'a standart `ApiResponse.Fail(...)` döner
 
 **Exception Tipleri ve HTTP Status:**
@@ -540,8 +557,15 @@ AppLog:
   StatusCode, UserIp, CreatedDate
 ```
 - `BaseEntity`'den **türemez** (kendi yapısı var)
-- `ILogService` interface'i 3 metod sunar: `LogErrorAsync`, `LogWarningAsync`, `LogInfoAsync`
-- Sadece `ExceptionHandlingMiddleware` tarafından kullanılır (şu an)
+- `ILogService`: `LogErrorAsync`, `LogWarningAsync`, `LogInfoAsync`, `LogRequestAsync`. Her kayıt kendi scope'undaki context
+  ile yazılır; isteğin yarım kalan değişiklikleri log yazılırken kaydedilmez
+- **Başarılı istekler yazılmaz.** `RequestAuditMiddleware` yalnız 400 ve üzeri dönen ya da `RequestAudit:SlowRequestMs`'ten
+  (varsayılan 3000) uzun süren istekleri `Request` seviyesiyle yazar; `/hubs` bağlantıları yavaş sayılmaz. Hata fırlatan
+  isteği yalnız `ExceptionHandlingMiddleware` yazar
+- Adres parametreleri loga `LogQueryString.Get(request)` ile yazılır (`access_token`, `password`, `key` vb. maskelenir);
+  `request.QueryString` doğrudan loglanmaz
+- Süresi dolan kayıtları `APP_LOG_CLEANUP` işi (`AppLogCleanupJob`, günde bir) siler: istekler 7, diğerleri 60 gün; süreler
+  Arka Plan Servisleri'nden değişir. Birikmiş kayıtlar için bir kerelik script: `Migrations/2026-12-13/CleanupAppLogs.sql`
 
 ### Hata Fırlatma Akışı
 ```
@@ -668,7 +692,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
   istek), çerez ve kural `Api/OpenApi/ApiDocsAccess`. Oturum 2 saattir, API yeniden başlayınca düşebilir; çerez yalnız belgeyi
   açar, API uçlarında yetki vermez. Girişsiz şema isteği 401 alır.
 - **Klasör yapısı**: Repository'ler `Concretes/Repositories/`, Service'ler `Concretes/Services/`
-- **Arka plan işleri (SQL'den yönetilir)**: Zamanlanmış işler `BackgroundService` yazılarak değil, `IScheduledJob` (Application/Services/BackgroundJobs) uygulanıp `services.AddScoped<IScheduledJob, XxxJob>()` ile kaydedilerek eklenir. Tek zamanlayıcı `ScheduledJobHostedService` (Persistance) 15 sn'de bir `dbo.BackgroundJobs`'u okur: iş açık ve `NextRunDate` geçmişse satırı kilitler (`LockedUntil`, çok sunuculu güvenli), işi kendi scope'unda çalıştırır, sonucu (`LastRunStatus`, süre, işlenen kayıt, hata) yazar. Her işin kendi parametreleri `dbo.BackgroundJobSettingDefinitions`'ta tanımlıdır (ExtensionSettingDefinition deseni: anahtar = options property adı, `DataType` int/decimal/bool/string, `DefaultValue`, `MinValue`/`MaxValue`, `IsActive`), değerleri `dbo.BackgroundJobSettings`'tedir (tanım başına tek satır, API'den yazılırken tip ve sınır doğrulanır). Çözümleme: değer → tanımın varsayılanı → appsettings (pasif tanım yok sayılır); `IBackgroundJobService.BindSettingsAsync` bunu options nesnesine uygular. İş yeni parametre eklerse `BackgroundJobSettingSeed` ile tanımına yazar; tanım açılışta eksikse eklenir. Satır yoksa iş ilk çalışmasında appsettings değerleriyle kendini açar. İşin ait olduğu uygulama yanıtta `appCode` ile döner (`BackgroundJobCodes.AppCodeOf`; tek uygulamaya ait olmayan iş `SYSTEM`); **yeni iş eklenince buraya da yazılır**, yoksa Arka Plan Servisleri ekranında uygulaması boş görünür. Kayıtlı işler: `MARKETPLACE_QUESTION_SYNC`, `WMS_ORDER_SYNC`, `EXCHANGE_RATE_SYNC`. `AiChatBackgroundService` bu yapıya dahil değildir (kuyruk tüketicisi). Migration: `Migrations/2026-09-22/AddBackgroundJobs.sql`.
+- **Arka plan işleri (SQL'den yönetilir)**: Zamanlanmış işler `BackgroundService` yazılarak değil, `IScheduledJob` (Application/Services/BackgroundJobs) uygulanıp `services.AddScoped<IScheduledJob, XxxJob>()` ile kaydedilerek eklenir. Tek zamanlayıcı `ScheduledJobHostedService` (Persistance) 15 sn'de bir `dbo.BackgroundJobs`'u okur: iş açık ve `NextRunDate` geçmişse satırı kilitler (`LockedUntil`, çok sunuculu güvenli), işi kendi scope'unda çalıştırır, sonucu (`LastRunStatus`, süre, işlenen kayıt, hata) yazar. Her işin kendi parametreleri `dbo.BackgroundJobSettingDefinitions`'ta tanımlıdır (ExtensionSettingDefinition deseni: anahtar = options property adı, `DataType` int/decimal/bool/string, `DefaultValue`, `MinValue`/`MaxValue`, `IsActive`), değerleri `dbo.BackgroundJobSettings`'tedir (tanım başına tek satır, API'den yazılırken tip ve sınır doğrulanır). Çözümleme: değer → tanımın varsayılanı → appsettings (pasif tanım yok sayılır); `IBackgroundJobService.BindSettingsAsync` bunu options nesnesine uygular. İş yeni parametre eklerse `BackgroundJobSettingSeed` ile tanımına yazar; tanım açılışta eksikse eklenir. Satır yoksa iş ilk çalışmasında appsettings değerleriyle kendini açar. İşin ait olduğu uygulama yanıtta `appCode` ile döner (`BackgroundJobCodes.AppCodeOf`; tek uygulamaya ait olmayan iş `SYSTEM`); **yeni iş eklenince buraya da yazılır**, yoksa Arka Plan Servisleri ekranında uygulaması boş görünür. Kayıtlı işler: `MARKETPLACE_QUESTION_SYNC`, `WMS_ORDER_SYNC`, `EXCHANGE_RATE_SYNC`, `APP_LOG_CLEANUP`. `AiChatBackgroundService` bu yapıya dahil değildir (kuyruk tüketicisi). Migration: `Migrations/2026-09-22/AddBackgroundJobs.sql`.
 - **Terminalden yayın koruması (`DeployController`)**: istek önce `[DeployAllowedIp]` (izinli IP: `dbo.DeployAllowedIps`
   aktif kayıtları, her istekte okunur; kayıt yoksa / okunamazsa `DeploySettings.DefaultAllowedIps`), sonra
   `[DeployKeyRequired]` (`X-Deploy-Key`, anahtar appsettings `Deploy:Key`'de kalır) ile doğrulanır. İzinsiz IP 403 alır ve
@@ -1164,6 +1188,56 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     gecikmeyle işlenir, hata 3 kez denenir. Bir sitede 300'den çok ürün birikirse tek tek okunmaz, tam tarama istenir (en çok
     saatte bir). API kapanınca kaybolan bildirimi gece taraması tamamlar; bu yüzden tam tarama kaldırılmaz. ikas bildirim
     göndermez, aralıklı taranır. Bildirim gönderen yeni platform = `IStorefrontProductLookupProvider` + işleyen.
+- **Gelince haber ver** (`Migrations/Storefront/2026-12-13/AddStorefrontStockAlerts.sql`, API'den önce; `Services/StockAlert`):
+  stokta olmayan varyant yeniden satışa girince ziyaretçiye **yalnız SMS** gider. Ayar widget'tadır (`IsStockAlertEnabled`,
+  varsayılan kapalı; açıkken `StockAlertSmsCompanyExtensionId` zorunlu: NetGSM / Telsam bağlantısı, `STOREFRONT_074`). Asistan
+  `show_stock_alert` aracıyla `stock_alert` kartını gösterir, isteği kaydedemez; kayıt karttaki düğmeyledir (`create_stock_alert`,
+  sipariş alınmayan platformda da çalışır). Numara oturumdandır, yoksa karttan istenir; numara başına en fazla 10 bekleyiş, 90 gün.
+  - Gönderimi `STOREFRONT_STOCK_ALERT` işi (60 sn) yapar: dizinde stokta görünen ve son bakıştan (`CheckedDate`) sonra
+    güncellenen ürünü siteden canlı okur. Dizini hem ürün bildirimi (webhook) hem tarama güncellediği için haber ikisinden de
+    doğar; webhook işleyenine ayrıca gönderim yazılmaz. SMS yalnız işin ayarındaki saatlerde gider (09-21, gece taraması 03:00'te).
+  - Durum gönderimden önce `Sending` yazılır; yarıda kalan gönderim tekrarlanmaz. Hata 10 dk arayla 3 kez denenir. SMS'te
+    sağlayıcı kodu açıkça verilir: terminaller `santral` kategorisindedir, kodsuz `SendSmsAsync` onları bulmaz.
+  - Süre, numara sınırı ve gönderim sırası fiyat haberiyle ortaktır (`Services/ProductAlert`: `StorefrontProductAlertRules`,
+    `StorefrontProductAlertDispatcher`); yeni bir "haber ver" türü de bunları kullanır.
+- **Fiyatı düşünce haber ver** (`Migrations/Storefront/2026-12-13/AddStorefrontPriceAlerts.sql`, API'den önce;
+  `Services/PriceAlert`): satıştaki ürünün fiyatı düşünce ziyaretçiye **yalnız SMS** gider. Ayar `IsPriceAlertEnabled` (varsayılan
+  kapalı), terminal gelince haberle ortaktır. Araç `show_price_alert`, kart `price_alert`, kayıt `create_price_alert`.
+  - Taban, kayıt anında satıştaki bütün seçeneklerin en düşük fiyatıdır; haber, satın alınabilen en düşük fiyat tabandan en az
+    `MinDropPercent` (iş ayarı, %1) aşağı inince bir kez gider. Böylece stoğa dönen ucuz beden indirim sayılmaz. Eski fiyat
+    SMS'e yazılmaz. İş `STOREFRONT_PRICE_ALERT`; dizin ürün bildirimiyle ya da taramayla güncellenince çalışır, ayrı webhook yoktur.
+- **Havale takibi** (`Migrations/Storefront/2026-12-13/AddStorefrontTransferFollowUps.sql`, API'den önce;
+  `Services/TransferFollowUp`): sohbetten havaleyle verilen siparişin ödemesi sitede onaylanınca sohbete (her saat) ve
+  `IsTransferSmsEnabled` ise SMS'e "ödemeniz alındı" yazılır. Ayar `IsTransferFollowUpEnabled` (varsayılan kapalı); yalnız ayar
+  açıldıktan sonraki siparişler izlenir.
+  - Bildirim (`payment`, `transfer-notice`) yalnız "siteye şimdi bak" demektir; gövdesi belgelenmemiştir, karar her zaman siteden
+    okunan siparişe göredir (`IStorefrontOrderGateway.GetOrderStateAsync`). Bildirim gelmese de `STOREFRONT_TRANSFER_FOLLOW_UP`
+    işi saatte bir, 3 günden sonra 6 saatte bir bakar; 14 gün sonra kapatır. İptal / iade kaydı kapatır.
+  - Hatırlatma bir kez, `TransferReminderHours` (1-168, varsayılan 24) sonra ve 09-21 arasında gider; site havale bildirimi
+    aldıysa ya da mağaza siparişi hazırlamaya başladıysa gitmez.
+  - Mesajlar temsilci bekleyen ya da arşivdeki sohbetin paneldeki sırasını değiştirmez (`updatesSummary`).
+- **Sipariş durumu** (`Migrations/Storefront/2026-12-13/AddStorefrontOrderStatus.sql`, API'den önce; `Services/OrderStatus`):
+  siparişini soran ziyaretçi telefonunu SMS koduyla doğrular, yalnız o numaranın siparişleri gösterilir. Ayar widget'tadır
+  (`IsOrderStatusEnabled`, varsayılan kapalı; açıkken `OrderStatusSmsCompanyExtensionId` zorunlu, `STOREFRONT_075`). Kapalıyken
+  araç modele verilmez, asistan sipariş takip düğmesine yönlendirir. Sipariş alınmayan platformda (ikas) da çalışır.
+  - Asistan `show_order_status` aracını çağırır, SMS gönderemez: telefon doğrulanmadıysa `order_lookup` kartı gelir; kod
+    karttaki düğmeyle istenir (`request_order_code`, `resend_order_code`), `order_code` kartına girilir (`verify_order_code`),
+    sonuç `order_status` kartıdır. Doğrulama siparişteki telefon doğrulamasıyla ortaktır (`IStorefrontPhoneVerificationService`,
+    oturumun `VerifiedPhone`'u); SMS sağlayıcısının kodu açıkça verilir.
+  - Sipariş, Sipariş Takip & İade'nin okuyucusuyla siteden canlı okunur (`IOrderTrackingOrderReader`). Ticimax'te numaradan üye
+    bulunur ve üyenin siparişleri okunur (`ReadByCustomerAsync`); üye siparişlerinde olmayan sipariş numarası yalnız teslimat
+    telefonu doğrulanan numaraysa gösterilir. Telefonla üye aranamayan platformda (ikas) sipariş numarası zorunludur.
+  - Başkasına ait siparişle var olmayan sipariş aynı cevabı alır ("bulamadım"). Karta ve modele ad, adres, telefon ve tutar girmez.
+  - SMS sınırı: sohbette 3 kod; ayrıca saatte aynı numaraya 5, aynı IP'den 20 (`STOREFRONT_160`).
+- **Beden önerisi** (`Services/SizeAdvice`; SQL yok): bedeni AI değil sunucu hesaplar. Asistan `recommend_size` aracını çağırır;
+  boy / kilo yoksa `size_form`, varsa `size_result` kartı gösterilir. Form `action: recommend_size` ile aynı hesaba gider.
+  - Vücut ölçüsü yazılmadıysa boy ve kilodan tahmin edilir (`StorefrontBodyEstimator`, ANSUR II; hata bir beden adımı kadar),
+    bu yüzden yalnız boy / kiloyla güven en çok "orta"dır; bel tahmin edilmez. Güven yüzde olarak yazılmaz.
+  - Ürünün ölçüsü, esnekliği, kalıbı ve mankeni **ürün açıklamasından** okunur (`StorefrontGarmentText`); 50 cm'den küçük göğüs /
+    bel / basen düz genişlik sayılıp iki katı alınır. Bedenler arası fark `StorefrontChat:SizeStepCm` (varsayılan 2 cm).
+    Yeni açıklama biçimi bu sınıfa, yeni beden adı `StorefrontSizeScale`'e, yeni ürün türü `StorefrontGarmentType`'a eklenir.
+  - Beden önerilemeyen ürün (aksesuar, ayakkabı) `STOREFRONT_158`, geçersiz boy / kilo `STOREFRONT_157`. Girilen ölçüler ayrı
+    saklanmaz; sonuç kartındaki yaklaşık ölçüler sohbet geçmişinde kalır.
 - **Resimle arama** (`Migrations/Storefront/2026-12-12/AddStorefrontCatalogImages.sql`): ziyaretçi sohbete fotoğraf gönderir,
   fotoğrafa benzeyen ürünler bulunur. Görsel sunucuda ONNX modeliyle sayı dizisine çevrilir (`IEmbeddingService` →
   `OnnxEmbeddingService`), diziler Qdrant'ta durur (`IImageVectorStore` → `QdrantImageVectorStore`, koleksiyon eklenti + model
@@ -1173,7 +1247,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     2 tarandı / 3 hatalı / 4 silinecek: `StorefrontCodes.ImageStatuses`); ürün senkronu sıraya alır (`QueueAsync`),
     `STOREFRONT_IMAGE_INDEX` işi (`StorefrontImageIndexJob`) tarar. Model değişirse (`Onnx:ModelVersion`) hepsi yeniden taranır.
     Durum veritabanında, vektörler Qdrant'tadır: koleksiyon yoksa (Qdrant taşındı / verisi silindi) iş koleksiyonu açar ve
-    taranmış görünen görselleri yeniden sıraya alır (`ResetIndexedAsync`). CPU'da görsel başına ~0,5 sn (2026-12-12 ölçümü).
+    taranmış görünen görselleri yeniden sıraya alır (`ResetIndexedAsync`). Panel işin kapalı olduğunu / hata aldığını
+    `IsJobEnabled` ve `HasJobError`'dan bilir (`StorefrontImageIndexStatusResponse`). CPU'da görsel başına ~0,5 sn (2026-12-12 ölçümü).
   - Taramada platformun küçük görseli indirilir (`IStorefrontCatalogProvider.GetSmallImageUrl`; Ticimax `buyuk` → `thumb`,
     ~750 KB yerine ~40 KB, sonuç aynı); yoksa büyüğü.
   - Model: Marqo FashionSigLIP (moda görselleriyle eğitilmiş). Gerçek katalogda ölçüldü: indekste olmayan bir ürün
@@ -1292,6 +1367,13 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `productId` ile gider; ürün dizinden bulunur (`FindSummaryAsync`, yoksa yok sayılır) ve ziyaretçi mesajının
   `CardsJson`'ına `viewed_product` olarak yazılır. Asistan geçmişinde mesajın sonuna not olarak eklenir, widget'ta ve
   panelin Sohbetler ekranında mesajın altında görünür.
+  **Ziyaretçinin sayfaları**: widget her mesajla sayfanın yolunu ve başlığını da gönderir (`message` `pagePath`, yalnız
+  `location.pathname`; `pageTitle`). Sohbette açık ürün yoksa ürün bu yoldan dizinde bulunur (`FindByPagePathAsync`: adres aynıysa ya da
+  son bölümü aynıysa; numaraya / ada göre tahmin edilmez, kategori sayfası yanlış ürüne eşlenmesin) ve aynı `viewed_product`
+  kartı `isPage: true` ile yazılır. Asistan "bunun bedeni var mı" sorusunu o ürün için cevaplar, link istemez. Kart widget'ta
+  gösterilmez, panelde "Bulunduğu sayfadaki ürün" yazar. Ürün sayfası değilse sayfa `page` kartı olarak yazılır (başlık + adres;
+  adres hep mağazanın alan adına kurulur: `StorefrontDomainRules.PageUrl`). Panelin önizlemesinde sayfa yazılmaz. Sohbetin
+  başladığı ve sürdüğü sayfalar bu kartlardan çıkarılıp talimata eklenir (`StorefrontPageTrail`); ayrı kolon yoktur.
   **Fotoğraf**: `config.canSendPhoto` açıksa yazma alanında fotoğraf düğmesi çıkar; görsel tarayıcıda en fazla 1280 px JPEG'e
   küçültülür, yazı zorunlu değildir. Mesajda `photo` kartı olarak (yazının üstünde), panelin Sohbetler ekranında da görünür.
   **"Mesajlar" ekranı**: ziyaretçinin bu tarayıcıdaki sohbetleri (`localStorage` `bgz-sf:<key>:chats`: token, başlık, son

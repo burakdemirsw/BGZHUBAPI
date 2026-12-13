@@ -10,7 +10,7 @@ namespace Application.Services
 
         Task LogWarningAsync(string message, string source,
             string requestPath, string requestMethod, string queryString,
-            string userIp);
+            string userIp, int? statusCode = null);
 
         Task LogInfoAsync(string message, string source,
             string requestPath, string requestMethod);

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Api.Common;
 using Api.Common.Models;
 using Application.Services;
 using Domain.Exceptions;
@@ -46,14 +47,31 @@ public class ExceptionHandlingMiddleware
             var request = context.Request;
             var userIp = context.Connection.RemoteIpAddress?.ToString() ?? "-";
 
+            var queryString = LogQueryString.Get(request);
+            var statusCode = ResolveStatusCode(ex);
+
+            // Beklenen iş hatası (kayıt bulunamadı, yetki yok vb.): teknik döküm yazılmaz, mesaj ve kod yeter
+            if (ex is AppException && statusCode < (int)HttpStatusCode.InternalServerError)
+            {
+                await logService.LogWarningAsync(
+                    message: ex.Message,
+                    source: ex.Source ?? ex.GetType().Name,
+                    requestPath: request.Path,
+                    requestMethod: request.Method,
+                    queryString: queryString,
+                    userIp: userIp,
+                    statusCode: statusCode);
+                return;
+            }
+
             await logService.LogErrorAsync(
                 message: ex.Message,
                 stackTrace: ex.StackTrace ?? string.Empty,
                 source: ex.Source ?? ex.GetType().Name,
                 requestPath: request.Path,
                 requestMethod: request.Method,
-                queryString: request.QueryString.ToString(),
-                statusCode: (int)HttpStatusCode.InternalServerError,
+                queryString: queryString,
+                statusCode: statusCode,
                 userIp: userIp);
         }
         catch (Exception logEx)
@@ -63,8 +81,18 @@ public class ExceptionHandlingMiddleware
         }
     }
 
+    private static int ResolveStatusCode(Exception ex) => ex switch
+    {
+        AppException appEx => appEx.StatusCode,
+        InvalidOperationException => (int)HttpStatusCode.BadRequest,
+        KeyNotFoundException => (int)HttpStatusCode.NotFound,
+        UnauthorizedAccessException => (int)HttpStatusCode.Unauthorized,
+        _ => (int)HttpStatusCode.InternalServerError
+    };
+
     private static async Task WriteErrorResponse(HttpContext context, Exception ex)
     {
+        context.Response.StatusCode = ResolveStatusCode(ex);
         context.Response.ContentType = "application/json";
 
         string message;
@@ -72,20 +100,11 @@ public class ExceptionHandlingMiddleware
 
         if (ex is AppException appEx)
         {
-            context.Response.StatusCode = appEx.StatusCode;
             message = appEx.Message;
             errorCode = appEx.ErrorCode;
         }
         else
         {
-            context.Response.StatusCode = ex switch
-            {
-                InvalidOperationException => (int)HttpStatusCode.BadRequest,
-                KeyNotFoundException => (int)HttpStatusCode.NotFound,
-                UnauthorizedAccessException => (int)HttpStatusCode.Unauthorized,
-                _ => (int)HttpStatusCode.InternalServerError
-            };
-
             message = ex switch
             {
                 InvalidOperationException => ex.Message,

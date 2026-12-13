@@ -28,6 +28,9 @@ namespace Domain.Exceptions
         public static AppException TwoFactorLocked => new("AUTH_013", "Çok fazla hatalı kod girildi. Lütfen bir saat sonra yeniden deneyin.", (int)HttpStatusCode.TooManyRequests);
         public static AppException TwoFactorMailFailed => new("AUTH_014", "Doğrulama kodu e-postanıza gönderilemedi. Biraz sonra yeniden deneyin; sürerse yöneticinize başvurun.", (int)HttpStatusCode.ServiceUnavailable);
 
+        /// <summary>Kod hatalı, süresi / deneme hakkı dolmuş ya da adres kayıtlı değil: hangisi olduğu söylenmez.</summary>
+        public static AppException PasswordResetCodeInvalid => new("AUTH_015", "Kod hatalı ya da süresi dolmuş. Kodu kontrol edin ya da yeni kod isteyin.", (int)HttpStatusCode.BadRequest);
+
         // ── User ──
         public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserMailAlreadyConfirmed => new("USER_002", "Kullanıcı e-postası zaten onaylanmış.", (int)HttpStatusCode.BadRequest);

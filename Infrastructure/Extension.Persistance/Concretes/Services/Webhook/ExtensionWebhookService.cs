@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,6 +28,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         private static long _lastCleanupTicks;
 
         private readonly ICompanyExtensionWebhookRepository _webhookRepository;
+        private readonly ICompanyExtensionWebhookOldPasswordRepository _oldPasswordRepository;
         private readonly IExtensionWebhookEventRepository _eventRepository;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
         private readonly ICompanyAccessService _companyAccess;
@@ -35,6 +37,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
 
         public ExtensionWebhookService(
             ICompanyExtensionWebhookRepository webhookRepository,
+            ICompanyExtensionWebhookOldPasswordRepository oldPasswordRepository,
             IExtensionWebhookEventRepository eventRepository,
             ICompanyExtensionRepository companyExtensionRepository,
             ICompanyAccessService companyAccess,
@@ -42,6 +45,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
             ILogger<ExtensionWebhookService> logger)
         {
             _webhookRepository = webhookRepository;
+            _oldPasswordRepository = oldPasswordRepository;
             _eventRepository = eventRepository;
             _companyExtensionRepository = companyExtensionRepository;
             _companyAccess = companyAccess;
@@ -67,6 +71,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 .GetWhere(w => w.Token == token, tracking: false)
                 .Select(w => new
                 {
+                    w.Id,
                     w.CompanyId,
                     w.CompanyExtensionId,
                     w.UserName,
@@ -98,7 +103,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 UpdatedDate = now,
             };
 
-            if (FindCredentialMismatch(request, webhook.UserName, webhook.PasswordHash) is { } mismatch)
+            var oldPasswordValidUntil = await UseOldPasswordAsync(webhook.Id, request.Password, webhook.PasswordHash, cancellationToken);
+            if (FindCredentialMismatch(request, webhook.UserName, webhook.PasswordHash, oldPasswordValidUntil is not null) is { } mismatch)
             {
                 _logger.LogWarning("Eklenti bildirimi reddedildi: {Reason} Provider={Provider}, Resource={Resource}", mismatch, provider, resource);
                 await SaveRejectedEventAsync(webhookEvent, mismatch);
@@ -110,7 +116,9 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 : new DispatchOutcome(EventStatuses.Ignored, false, "Eklenti şirkette kapalı; bildirim yalnız kaydedildi.");
 
             webhookEvent.StatusCode = outcome.Status;
-            webhookEvent.ResultMessage = Truncate(outcome.Message, ResultMessageMaxLength);
+            webhookEvent.ResultMessage = Truncate(
+                oldPasswordValidUntil is { } validUntil ? $"{outcome.Message} (Site eski şifreyi gönderdi; {TurkeyText(validUntil)} sonrasında kabul edilmez.)" : outcome.Message,
+                ResultMessageMaxLength);
             await _eventRepository.AddAsync(webhookEvent);
             await _eventRepository.SaveChangesAsync();
 
@@ -127,8 +135,9 @@ namespace Extension.Persistance.Concretes.Services.Webhook
 
             var webhook = await _webhookRepository
                 .GetWhere(w => w.CompanyExtensionId == companyExtensionId, tracking: false)
-                .Select(w => new { w.Token, w.UserName, w.PasswordHash })
+                .Select(w => new { w.Id, w.Token, w.UserName, w.PasswordHash })
                 .FirstOrDefaultAsync(cancellationToken);
+            var oldPassword = webhook is null ? null : await GetOldPasswordInfoAsync(webhook.Id, cancellationToken);
 
             // Reddedilen istek sayılmaz: kart "bildirim geliyor" derken bilgilerin doğru girildiğini söyler. Metin koşulu
             // 1.0.0.52'nin "başarısız" koduyla yazdığı ret kayıtları içindir.
@@ -155,7 +164,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 resources,
                 stats.Count > 0 ? stats.Max(s => s.LastReceivedDate) : null,
                 stats.Sum(s => s.TodayCount),
-                stats);
+                stats,
+                oldPassword);
         }
 
         /// <inheritdoc />
@@ -185,6 +195,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 await _webhookRepository.AddAsync(webhook);
             }
 
+            var oldPasswordValidUntil = await KeepOldPasswordAsync(webhook, now, cancellationToken);
             var password = ExtensionWebhookSecret.NewPassword();
             webhook.PasswordHash = ExtensionWebhookSecret.Hash(password);
             webhook.LastUpdatedUserId = userId;
@@ -195,14 +206,77 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 "Eklenti bildirim şifresi oluşturuldu. CompanyId={CompanyId}, CompanyExtensionId={CompanyExtensionId}, UserId={UserId}",
                 extension.CompanyId, companyExtensionId, userId);
 
-            return new ExtensionWebhookCredentialsResponse(webhook.Token, webhook.UserName, password);
+            return new ExtensionWebhookCredentialsResponse(webhook.Token, webhook.UserName, password, oldPasswordValidUntil);
+        }
+
+        /// <summary>
+        /// Değiştirilecek şifreyi süreli olarak saklar, süresi dolanları siler; kaydı çağıran yapar (yeni şifreyle aynı
+        /// işlemde). Art arda yenilemede her şifre kendi süresince geçerli kalır: site hangisini gönderiyorsa kabul edilir.
+        /// </summary>
+        private async Task<DateTime?> KeepOldPasswordAsync(CompanyExtensionWebhook webhook, DateTime now, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(webhook.PasswordHash))
+                return null;
+
+            var expired = await _oldPasswordRepository
+                .GetWhere(p => p.CompanyExtensionWebhookId == webhook.Id && p.ExpiresAt <= now)
+                .ToListAsync(cancellationToken);
+            _oldPasswordRepository.RemoveRange(expired);
+
+            var validUntil = now.AddHours(ExtensionWebhookCodes.OldPasswordHours);
+            await _oldPasswordRepository.AddAsync(new CompanyExtensionWebhookOldPassword
+            {
+                Id = Guid.NewGuid(),
+                CompanyExtensionWebhookId = webhook.Id,
+                PasswordHash = webhook.PasswordHash,
+                ExpiresAt = validUntil,
+                CreatedDate = now,
+                UpdatedDate = now,
+            });
+            return validUntil;
+        }
+
+        /// <summary>
+        /// Gelen şifre geçerli olan değil ama süresi dolmamış eski bir şifreyse kullanıldığını yazar ve son geçerlilik anını
+        /// döner; değilse null.
+        /// </summary>
+        private async Task<DateTime?> UseOldPasswordAsync(Guid webhookId, string? password, string? currentHash, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(password) || ExtensionWebhookSecret.Verify(password, currentHash))
+                return null;
+
+            var now = DateTime.UtcNow;
+            var candidates = await _oldPasswordRepository
+                .GetWhere(p => p.CompanyExtensionWebhookId == webhookId && p.ExpiresAt > now, tracking: false)
+                .Select(p => new { p.Id, p.PasswordHash, p.ExpiresAt })
+                .ToListAsync(cancellationToken);
+            var match = candidates.FirstOrDefault(p => ExtensionWebhookSecret.Verify(password, p.PasswordHash));
+            if (match is null)
+                return null;
+
+            await _oldPasswordRepository
+                .GetWhere(p => p.Id == match.Id, tracking: false)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.LastUsedDate, now).SetProperty(p => p.UpdatedDate, now), cancellationToken);
+            return match.ExpiresAt;
+        }
+
+        /// <summary>Sitenin en son gönderdiği eski şifre; hiçbiri gönderilmediyse en geç dolacak olan, yoksa null.</summary>
+        private async Task<ExtensionWebhookOldPasswordInfo?> GetOldPasswordInfoAsync(Guid webhookId, CancellationToken cancellationToken)
+        {
+            var now = DateTime.UtcNow;
+            return await _oldPasswordRepository
+                .GetWhere(p => p.CompanyExtensionWebhookId == webhookId && p.ExpiresAt > now, tracking: false)
+                .OrderByDescending(p => p.LastUsedDate)
+                .ThenByDescending(p => p.ExpiresAt)
+                .Select(p => new ExtensionWebhookOldPasswordInfo(p.ExpiresAt, p.LastUsedDate))
+                .FirstOrDefaultAsync(cancellationToken);
         }
 
         /// <summary>
         /// Sitenin gönderdiği kullanıcı adı / şifre tutmuyorsa nedeni, tutuyorsa (ya da gönderilmediyse) null. Nedende
         /// değerlerin kendisi yazılmaz; yalnız hangisinin tutmadığı ve uzunluklar.
         /// </summary>
-        private static string? FindCredentialMismatch(ExtensionWebhookRequest request, string expectedUserName, string? passwordHash)
+        private static string? FindCredentialMismatch(ExtensionWebhookRequest request, string expectedUserName, string? passwordHash, bool isOldPassword)
         {
             var reasons = new List<string>(2);
 
@@ -212,7 +286,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 reasons.Add($"kullanıcı adı tutmadı (gelen {userName.Length}, beklenen {expectedUserName.Length} karakter{detail})");
             }
 
-            if (request.Password is { } password && !ExtensionWebhookSecret.Verify(password, passwordHash))
+            if (!isOldPassword && request.Password is { } password && !ExtensionWebhookSecret.Verify(password, passwordHash))
             {
                 var normalized = string.Concat(password.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
                 var detail = ExtensionWebhookSecret.Verify(normalized, passwordHash) ? ", yalnız boşluk ya da büyük / küçük harf farklı" : "";
@@ -332,6 +406,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
             var trimmed = value.Trim();
             return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
         }
+
+        private static string TurkeyText(DateTime utc) => utc.AddHours(3).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
 
         /// <summary>Türkiye saatine göre bugünün başlangıcı (UTC). Türkiye 2016'dan beri yaz saati uygulamaz.</summary>
         private static DateTime TurkeyTodayStartUtc()

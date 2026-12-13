@@ -10,6 +10,7 @@ using Application.DTOs.Billing;
 using Application.DTOs.BackgroundJobs;
 using Application.Services;
 using Application.Services.BackgroundJobs;
+using Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Catalog;
@@ -110,8 +111,16 @@ public class StorefrontImageIndexService(
     }
 
     /// <inheritdoc />
-    public Task<StorefrontImageIndexStatusResponse> GetStatusAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
-        => imageRepository.GetStatusAsync(companyExtensionId, embeddingService.ModelVersion, IsEnabled, cancellationToken);
+    public async Task<StorefrontImageIndexStatusResponse> GetStatusAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        var status = await imageRepository.GetStatusAsync(companyExtensionId, embeddingService.ModelVersion, IsEnabled, cancellationToken);
+        if (!status.IsEnabled)
+            return status;
+
+        // Bekleyen görsel olması taramanın sürdüğünü göstermez: iş kapatılmış ya da hata alıyor olabilir.
+        var job = await backgroundJobService.GetByCodeAsync(BackgroundJobCodes.StorefrontImageIndex, cancellationToken);
+        return status with { IsJobEnabled = job.IsEnabled, HasJobError = job.LastRunStatus == (byte)BackgroundJobRunStatus.Error };
+    }
 
     private async Task<int> IndexBatchAsync(List<StorefrontCatalogImage> images, string collection, int parallelism, CancellationToken cancellationToken)
     {

@@ -15,6 +15,10 @@ internal sealed partial record StorefrontProductReference(string SearchText, str
 {
     private const int MinBareNumberLength = 3;
     private const int MaxNumberLength = 10;
+    /// <summary>Dizindeki ürün adresinin en fazla uzunluğu; daha uzun yol ürün sayfası olamaz.</summary>
+    private const int MaxPagePathLength = 500;
+
+    public const string HomePath = "/";
 
     /// <summary>Ürün numarasının yanında yazılan, aramaya etkisi olmayan kelimeler (arama metni biçiminde).</summary>
     private static readonly HashSet<string> NumberWords = new(StringComparer.Ordinal)
@@ -28,6 +32,20 @@ internal sealed partial record StorefrontProductReference(string SearchText, str
     {
         var text = query?.Trim() ?? string.Empty;
         return ParseLink(text) ?? new StorefrontProductReference(text, null, ParseNumber(text));
+    }
+
+    /// <summary>
+    /// Tarayıcıdaki sayfa yolunu dizindeki ürün adresinin biçimine çevirir: "/saten-elbise-17719". Sorgu, çapa ve sondaki "/"
+    /// atılır; ana sayfa <see cref="HomePath"/>, geçersiz değer null döner.
+    /// </summary>
+    public static string? ParsePagePath(string? pagePath)
+    {
+        var text = pagePath?.Trim() ?? string.Empty;
+        if (!text.StartsWith('/'))
+            return null;
+
+        var path = HomePath + Uri.UnescapeDataString(text.Split('?', '#')[0]).Trim('/');
+        return path.Length <= MaxPagePathLength ? path : null;
     }
 
     private static StorefrontProductReference? ParseLink(string text)

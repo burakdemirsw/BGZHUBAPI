@@ -7,6 +7,7 @@ using Application.Services.BackgroundJobs;
 using Application.DTOs.Billing;
 using Application.DTOs.Common;
 using Application.DTOs.ExchangeRate;
+using Application.DTOs.Logging;
 using Application.DTOs.Mailing;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,10 @@ namespace Persistance
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IUserLoginCodeRepository, UserLoginCodeRepository>();
             services.AddScoped<ITwoFactorLoginService, TwoFactorLoginService>();
+            services.AddScoped<IUserPasswordResetCodeRepository, UserPasswordResetCodeRepository>();
+            services.AddScoped<IPasswordResetCodeService, PasswordResetCodeService>();
+            services.AddSingleton<PasswordResetQueue>();
+            services.AddHostedService<PasswordResetSender>();
             services.AddScoped<IRoleRepository, RoleRepository>();
             services.AddScoped<IRoleService, RoleService>();
             services.AddScoped<IMenuRepository, MenuRepository>();
@@ -116,6 +121,10 @@ namespace Persistance
             services.AddSingleton<IPushQueue>(provider => provider.GetRequiredService<PushQueue>());
             services.AddHostedService<PushSender>();
             services.AddScoped<ILogService, LogService>();
+            // AppLogs: yalnız hatalı / yavaş istekler yazılır, süresi dolan kayıtları APP_LOG_CLEANUP işi siler
+            services.AddOptions<RequestAuditOptions>().BindConfiguration(RequestAuditOptions.SectionName);
+            services.AddOptions<AppLogCleanupOptions>().BindConfiguration(AppLogCleanupOptions.SectionName);
+            services.AddScoped<IScheduledJob, AppLogCleanupJob>();
 
             services.AddScoped<ICompanyRepository, CompanyRepository>();
             services.AddScoped<ICompanyService, CompanyService>();

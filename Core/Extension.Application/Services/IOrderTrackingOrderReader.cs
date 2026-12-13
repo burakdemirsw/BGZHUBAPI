@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.OrderTracking;
@@ -20,6 +21,17 @@ namespace Extension.Application.Services
             Guid companyId,
             Guid extensionId,
             string orderNumber,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Üyenin (sağlayıcıdaki kimliğiyle) son siparişleri, en yeni önce; siparişi yoksa ya da sağlayıcı üyeye göre
+        /// arayamıyorsa boş liste. Extension denetimi ve maskeleme <see cref="ReadAsync"/> ile aynıdır.
+        /// </summary>
+        Task<IReadOnlyList<OrderTrackingProviderOrder>> ReadByCustomerAsync(
+            Guid companyId,
+            Guid extensionId,
+            string externalCustomerId,
+            int limit,
             CancellationToken cancellationToken = default);
     }
 }

@@ -32,7 +32,15 @@ public record StorefrontWidgetResponse(
     bool IsLauncherTextEnabled,
     string ThemeCode,
     string? PrivacyNoticeUrl,
-    string LauncherStyle);
+    string LauncherStyle,
+    bool IsStockAlertEnabled,
+    Guid? StockAlertSmsCompanyExtensionId,
+    bool IsOrderStatusEnabled,
+    Guid? OrderStatusSmsCompanyExtensionId,
+    bool IsPriceAlertEnabled,
+    bool IsTransferFollowUpEnabled,
+    bool IsTransferSmsEnabled,
+    int TransferReminderHours);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -48,12 +56,17 @@ public record StorefrontSourceOptionResponse(
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
 /// yoksa null), müşteriye açık sipariş takip sayfası (site Sipariş Takip &amp; İade'de kullanılmıyorsa null).
+/// SmsTerminals: asistanın haber (stok, fiyat, havale) ve sipariş durumu SMS'lerinin gidebileceği eklentiler (NetGSM, Telsam).
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
     IReadOnlyList<StorefrontSourceOptionResponse> Sources,
     StorefrontCatalogStatusResponse? Catalog,
-    string? OrderTrackingUrl);
+    string? OrderTrackingUrl,
+    IReadOnlyList<StorefrontSmsTerminalResponse> SmsTerminals);
+
+/// <summary>Şirketin SMS gönderebilen eklentisi.</summary>
+public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name, bool IsEnabled);
 
 /// <summary>
 /// Widget ayarını kaydeder (yoksa açar, varsa günceller). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
@@ -73,6 +86,13 @@ public record StorefrontWidgetPageResponse(
 /// değer korunur; boş metin bağlantıyı kaldırır.
 /// LauncherStyle: sitedeki sohbet düğmesinin biçimi; round (yuvarlak simge) ya da bar (başlıklı çubuk). Verilmezse kayıtlı
 /// değer korunur.
+/// IsStockAlertEnabled: asistan stokta olmayan ürün için "gelince haber ver" isteği alır. IsPriceAlertEnabled: ürünün fiyatı
+/// düşünce haber isteği alır. IsTransferFollowUpEnabled: sohbetten havaleyle verilen siparişin ödemesi onaylanınca müşteriye
+/// yazılır, TransferReminderHours (1-168) saat içinde gelmezse bir kez hatırlatılır; IsTransferSmsEnabled: bu mesajlar SMS ile
+/// de gider. Verilmeyen ayar korunur. SMS gönderen bir özellik istekte açılıyorsa StockAlertSmsCompanyExtensionId (ortak SMS
+/// terminali) zorunludur.
+/// IsOrderStatusEnabled: asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir; açıkken
+/// OrderStatusSmsCompanyExtensionId (kodu gönderen SMS terminali) zorunludur. Verilmezse ikisi de korunur.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -95,4 +115,12 @@ public record SaveStorefrontWidgetRequest(
     bool? IsLauncherTextEnabled = null,
     string? ThemeCode = null,
     string? PrivacyNoticeUrl = null,
-    string? LauncherStyle = null);
+    string? LauncherStyle = null,
+    bool? IsStockAlertEnabled = null,
+    Guid? StockAlertSmsCompanyExtensionId = null,
+    bool? IsOrderStatusEnabled = null,
+    Guid? OrderStatusSmsCompanyExtensionId = null,
+    bool? IsPriceAlertEnabled = null,
+    bool? IsTransferFollowUpEnabled = null,
+    bool? IsTransferSmsEnabled = null,
+    int? TransferReminderHours = null);

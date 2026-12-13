@@ -4,6 +4,7 @@ using Application.Services;
 using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Api.Controllers;
 
@@ -11,13 +12,20 @@ namespace Api.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
+    /// <summary>Şifre sıfırlama uçlarının IP başına istek sınırı (Program.cs)</summary>
+    public const string PasswordResetRateLimitPolicyName = "PasswordReset";
+
+    private const int MaxEmailLength = 254;
+
     private readonly IAuthService _authService;
     private readonly ITwoFactorLoginService _twoFactorLogin;
+    private readonly IPasswordResetCodeService _passwordResetCodes;
 
-    public AuthController(IAuthService authService, ITwoFactorLoginService twoFactorLogin)
+    public AuthController(IAuthService authService, ITwoFactorLoginService twoFactorLogin, IPasswordResetCodeService passwordResetCodes)
     {
         _authService = authService;
         _twoFactorLogin = twoFactorLogin;
+        _passwordResetCodes = passwordResetCodes;
     }
 
     /// <summary>
@@ -64,6 +72,35 @@ public class AuthController : ControllerBase
     {
         var challenge = await _twoFactorLogin.ResendAsync(request.ChallengeId);
         return Ok(ApiResponse<TwoFactorChallengeResponse>.Success(challenge));
+    }
+
+    /// <summary>
+    /// Şifresini unutan kullanıcının e-postasına kod gönderir. Adres kayıtlı olmasa da yanıt aynıdır.
+    /// </summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(PasswordResetRateLimitPolicyName)]
+    [HttpPost("password-reset/request")]
+    public ActionResult<ApiResponse<PasswordResetRequestedResponse>> RequestPasswordReset([FromBody] RequestPasswordResetRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > MaxEmailLength)
+            return BadRequest(ApiResponse<PasswordResetRequestedResponse>.Fail("Geçerli bir e-posta adresi yazın.", 400));
+
+        return Ok(ApiResponse<PasswordResetRequestedResponse>.Success(_passwordResetCodes.Request(request.Email)));
+    }
+
+    /// <summary>
+    /// E-postaya gelen kodla yeni şifreyi kaydeder. Oturum açmaz; kullanıcı yeni şifreyle giriş yapar.
+    /// </summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(PasswordResetRateLimitPolicyName)]
+    [HttpPost("password-reset/confirm")]
+    public async Task<ActionResult<ApiResponse<object>>> ConfirmPasswordResetAsync([FromBody] ConfirmPasswordResetRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Code))
+            return BadRequest(ApiResponse<object>.Fail("E-posta ve doğrulama kodu zorunludur.", 400));
+
+        await _authService.ResetPasswordWithCodeAsync(request.Email, request.Code, request.NewPassword);
+        return Ok(ApiResponse<object>.NoContent("Şifreniz değiştirildi."));
     }
 
     /// <summary>
@@ -137,6 +174,10 @@ public record RefreshTokenRequest(string RefreshToken);
 public record VerifyTwoFactorRequest(Guid ChallengeId, string Code);
 
 public record ResendTwoFactorRequest(Guid ChallengeId);
+
+public record RequestPasswordResetRequest(string Email);
+
+public record ConfirmPasswordResetRequest(string Email, string Code, string NewPassword);
 
 public record AuthResponse(
     Guid UserId,

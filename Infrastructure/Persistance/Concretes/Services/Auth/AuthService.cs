@@ -36,6 +36,7 @@ namespace Persistance.Concretes.Services
         private readonly IPushNotificationService _pushNotificationService;
         private readonly ISubscriptionLifecycleService _subscriptionLifecycle;
         private readonly ITwoFactorLoginService _twoFactorLogin;
+        private readonly IPasswordResetCodeService _passwordResetCodes;
         private readonly ILogger<AuthService> _logger;
         private readonly IConfiguration _configuration;
         private readonly IPasswordHasher<User> _passwordHasher;
@@ -52,6 +53,7 @@ namespace Persistance.Concretes.Services
             IPushNotificationService pushNotificationService,
             ISubscriptionLifecycleService subscriptionLifecycle,
             ITwoFactorLoginService twoFactorLogin,
+            IPasswordResetCodeService passwordResetCodes,
             ILogger<AuthService> logger,
             IConfiguration configuration)
         {
@@ -66,6 +68,7 @@ namespace Persistance.Concretes.Services
             _pushNotificationService = pushNotificationService;
             _subscriptionLifecycle = subscriptionLifecycle;
             _twoFactorLogin = twoFactorLogin;
+            _passwordResetCodes = passwordResetCodes;
             _logger = logger;
             _configuration = configuration;
             _passwordHasher = new PasswordHasher<User>();
@@ -279,6 +282,26 @@ namespace Persistance.Concretes.Services
             var user = await _userRepository.GetSingleAsync(u => u.Id == userId, tracking: true)
                 ?? throw AppErrors.UserNotFound;
 
+            await SetNewPasswordAsync(user, newPassword);
+        }
+
+        /// <inheritdoc />
+        public async Task ResetPasswordWithCodeAsync(string email, string? code, string newPassword)
+        {
+            // Önce şifre kuralına bakılır: kurala uymayan şifre yüzünden kod harcanmasın
+            EnsureNewPasswordValid(newPassword);
+
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var user = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: true);
+            if (user is null || user.IsBlocked)
+                throw AppErrors.PasswordResetCodeInvalid;
+
+            await _passwordResetCodes.VerifyAsync(user.Id, code);
+            await SetNewPasswordAsync(user, newPassword);
+        }
+
+        private async Task SetNewPasswordAsync(User user, string newPassword)
+        {
             user.PasswordHashed = HashPassword(newPassword);
             user.Password = string.Empty;
             // Refresh token silinir: eski oturum yenilenemez, kullanıcı yeni şifreyle girer
@@ -290,7 +313,7 @@ namespace Persistance.Concretes.Services
             await _userRepository.SaveChangesAsync();
 
             // Telefon bildirimleri de kapanır: eski cihazlara şirketin bildirimleri gitmez, kullanıcı girince yeniden açar
-            await _pushNotificationService.RemoveAllAsync(userId);
+            await _pushNotificationService.RemoveAllAsync(user.Id);
         }
 
         private static void EnsureNewPasswordValid(string? password)

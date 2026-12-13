@@ -64,6 +64,13 @@ namespace Application.Services
         /// </summary>
         Task ResetUserPasswordAsync(Guid userId, string newPassword, Guid requestedByUserId);
 
+        /// <summary>
+        /// Şifresini unutan kullanıcı, e-postasına gelen kodla yeni şifresini belirler. Oturum açılmaz; kullanıcı yeni
+        /// şifreyle girer (iki adımlı doğrulama açıksa kodu yine sorulur). Adres kayıtlı değilse, kullanıcı engelliyse ya da
+        /// kod geçersizse hep <c>AppErrors.PasswordResetCodeInvalid</c>.
+        /// </summary>
+        Task ResetPasswordWithCodeAsync(string email, string? code, string newPassword);
+
         Task<(Token token, User user, Subscription? subscription)> RefreshTokenLoginAsync(string refreshToken);
 
         /// <summary>
