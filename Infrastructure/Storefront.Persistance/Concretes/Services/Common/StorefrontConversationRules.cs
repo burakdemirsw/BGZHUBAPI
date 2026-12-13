@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Conversation;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
@@ -23,6 +24,8 @@ internal static partial class StorefrontConversationRules
 
     /// <summary>Fotoğraf kartının CardsJson'daki izi (kartlar camelCase ve boşluksuz yazılır).</summary>
     public const string PhotoCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Photo + "\"";
+
+    private const string AttachmentCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Attachment + "\"";
 
     /// <summary>
     /// Widget'ın son isteğinden bu kadar saniye geçmediyse ziyaretçi "çevrimiçi" sayılır. Widget açıkken 5, kapalıyken
@@ -109,13 +112,34 @@ internal static partial class StorefrontConversationRules
         {
             if (string.IsNullOrWhiteSpace(cardsJson))
                 return string.Empty;
-            return cardsJson.Contains(PhotoCardMarker, StringComparison.Ordinal) ? "Fotoğraf" : "Kart gönderildi";
+            if (cardsJson.Contains(AttachmentCardMarker, StringComparison.Ordinal))
+                text = AttachmentPreview(cardsJson);
+            else
+                return cardsJson.Contains(PhotoCardMarker, StringComparison.Ordinal) ? "Fotoğraf" : "Kart gönderildi";
         }
         return text.Length <= PreviewMaxLength ? text : text[..(PreviewMaxLength - 1)] + "…";
     }
 
+    /// <summary>Temsilcinin gönderdiği dosyanın kısa adı: "Fotoğraf", "Video" ya da "Belge: fatura.pdf".</summary>
+    private static string AttachmentPreview(string cardsJson)
+    {
+        using var document = JsonDocument.Parse(cardsJson);
+        foreach (var card in document.RootElement.EnumerateArray())
+        {
+            if (!card.TryGetProperty("kind", out var kind))
+                continue;
+            return kind.GetString() switch
+            {
+                StorefrontCodes.AttachmentKinds.Image => "Fotoğraf",
+                StorefrontCodes.AttachmentKinds.Video => "Video",
+                _ => $"Belge: {(card.TryGetProperty("fileName", out var name) ? name.GetString() : null)}",
+            };
+        }
+        return "Dosya";
+    }
+
     public static StorefrontConversationMessageResponse ToMessageResponse(
-        StorefrontChatMessage message, IReadOnlyDictionary<Guid, string> userNames)
+        StorefrontChatMessage message, IReadOnlyDictionary<Guid, string> userNames, StorefrontMessageQuote? replyTo = null)
         => new(
             message.Id,
             RoleName(message.RoleCode),
@@ -123,7 +147,8 @@ internal static partial class StorefrontConversationRules
             ParseCards(message.CardsJson),
             message.SenderUserId is { } userId && userNames.TryGetValue(userId, out var name) ? name : null,
             message.CreatedDate,
-            message.IsLiked);
+            message.IsLiked,
+            replyTo);
 
     public static JsonElement? ParseCards(string? json)
     {

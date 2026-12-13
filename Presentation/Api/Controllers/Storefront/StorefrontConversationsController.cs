@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Api.Common;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Storefront.Application.DTOs.Conversation;
 using Storefront.Application.Services;
@@ -22,8 +23,13 @@ namespace Api.Controllers.Storefront;
 [Route("api/[controller]")]
 public class StorefrontConversationsController(
     IStorefrontConversationService conversationService,
+    IStorefrontChatLabelService labelService,
+    IStorefrontQuickReplyService quickReplyService,
     IStorefrontKnowledgeSuggestionService knowledgeSuggestionService) : ControllerBase
 {
+    /// <summary>Dosya isteğinin sınırı; dosyanın kendi sınırı (StorefrontChatOptions.MaxAttachmentBytes) servistedir.</summary>
+    private const long MaxFileRequestBytes = 30 * 1024 * 1024;
+
     private Guid CurrentUserId =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
             ? id
@@ -67,6 +73,40 @@ public class StorefrontConversationsController(
     {
         var data = await conversationService.SendMessageAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<SendStorefrontConversationMessageResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Temsilcinin dosyası (multipart: id, file; isteğe bağlı text, replyToMessageId, clientMessageId). Fotoğraf, video, PDF
+    /// ve ofis belgeleri kabul edilir.
+    /// </summary>
+    [HttpPost("send-file")]
+    [RequestSizeLimit(MaxFileRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxFileRequestBytes)]
+    public async Task<ActionResult<ApiResponse<SendStorefrontConversationMessageResponse>>> SendFileAsync(
+        [FromForm] Guid id,
+        IFormFile file,
+        [FromForm] string? text,
+        [FromForm] Guid? replyToMessageId,
+        [FromForm] Guid? clientMessageId,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = file.OpenReadStream();
+        var data = await conversationService.SendFileAsync(
+            CurrentUserId,
+            new SendStorefrontConversationMessageRequest(id, text, replyToMessageId, clientMessageId),
+            new StorefrontAttachmentFile(file.FileName, file.Length, stream),
+            cancellationToken);
+        return Ok(ApiResponse<SendStorefrontConversationMessageResponse>.Success(data));
+    }
+
+    /// <summary>Temsilci yazıyor: ziyaretçinin sohbet penceresinde birkaç saniye görünür, kaydedilmez.</summary>
+    [HttpPost("typing")]
+    public async Task<ActionResult<ApiResponse<bool>>> NotifyTypingAsync(
+        [FromBody] StorefrontConversationIdRequest request,
+        CancellationToken cancellationToken)
+    {
+        await conversationService.NotifyTypingAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
     }
 
     /// <summary>Mesajı siler: panelden ve ziyaretçinin sohbet penceresinden kalkar, geri alınamaz.</summary>
@@ -125,5 +165,111 @@ public class StorefrontConversationsController(
     {
         var data = await conversationService.SetArchivedAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
+    }
+
+    /// <summary>Sohbeti okunmadı işaretler; sohbet yeniden açılınca kalkar.</summary>
+    [HttpPost("unread")]
+    public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> MarkUnreadAsync(
+        [FromBody] StorefrontConversationIdRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.MarkUnreadAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
+    }
+
+    /// <summary>Sohbeti listenin başına sabitler (isPinned: true) ya da sabitlemeyi kaldırır.</summary>
+    [HttpPost("pin")]
+    public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> SetPinnedAsync(
+        [FromBody] SetStorefrontConversationPinnedRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.SetPinnedAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
+    }
+
+    /// <summary>Sohbeti sessize alır (isMuted: true) ya da açar: sessizde yeni mesaj bildirimi gitmez.</summary>
+    [HttpPost("mute")]
+    public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> SetMutedAsync(
+        [FromBody] SetStorefrontConversationMutedRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.SetMutedAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
+    }
+
+    /// <summary>Ziyaretçiyi engeller (isBlocked: true) ya da engeli kaldırır; aynı telefonla açılan sohbetlere de uygulanır.</summary>
+    [HttpPost("block")]
+    public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> SetBlockedAsync(
+        [FromBody] SetStorefrontConversationBlockedRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.SetBlockedAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
+    }
+
+    /// <summary>Sohbetin etiketlerini verilen listeyle değiştirir, yeni listeyi döner.</summary>
+    [HttpPost("set-labels")]
+    public async Task<ActionResult<ApiResponse<List<Guid>>>> SetLabelsAsync(
+        [FromBody] SetStorefrontConversationLabelsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.SetLabelsAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<List<Guid>>.Success(data));
+    }
+
+    /// <summary>Şirketin sohbet etiketleri.</summary>
+    [HttpGet("labels")]
+    public async Task<ActionResult<ApiResponse<List<StorefrontChatLabelResponse>>>> GetLabelsAsync(CancellationToken cancellationToken)
+    {
+        var data = await labelService.GetAllAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<List<StorefrontChatLabelResponse>>.Success(data));
+    }
+
+    /// <summary>Kaydı ekler (id boş) ya da günceller.</summary>
+    [HttpPost("labels/save")]
+    public async Task<ActionResult<ApiResponse<StorefrontChatLabelResponse>>> SaveLabelsAsync(
+        [FromBody] SaveStorefrontChatLabelRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await labelService.SaveAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontChatLabelResponse>.Success(data));
+    }
+
+    /// <summary>Kaydı siler.</summary>
+    [HttpPost("labels/delete")]
+    public async Task<ActionResult<ApiResponse<bool>>> DeleteLabelsAsync(
+        [FromBody] StorefrontConversationIdRequest request,
+        CancellationToken cancellationToken)
+    {
+        await labelService.DeleteAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
+    }
+
+    /// <summary>Şirketin hızlı yanıtları.</summary>
+    [HttpGet("quick-replies")]
+    public async Task<ActionResult<ApiResponse<List<StorefrontQuickReplyResponse>>>> GetQuickRepliesAsync(CancellationToken cancellationToken)
+    {
+        var data = await quickReplyService.GetAllAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<List<StorefrontQuickReplyResponse>>.Success(data));
+    }
+
+    /// <summary>Kaydı ekler (id boş) ya da günceller.</summary>
+    [HttpPost("quick-replies/save")]
+    public async Task<ActionResult<ApiResponse<StorefrontQuickReplyResponse>>> SaveQuickRepliesAsync(
+        [FromBody] SaveStorefrontQuickReplyRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await quickReplyService.SaveAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontQuickReplyResponse>.Success(data));
+    }
+
+    /// <summary>Kaydı siler.</summary>
+    [HttpPost("quick-replies/delete")]
+    public async Task<ActionResult<ApiResponse<bool>>> DeleteQuickRepliesAsync(
+        [FromBody] StorefrontConversationIdRequest request,
+        CancellationToken cancellationToken)
+    {
+        await quickReplyService.DeleteAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
     }
 }

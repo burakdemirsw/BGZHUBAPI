@@ -17,6 +17,11 @@ public class StorefrontChatMessage : BaseEntity
     public Guid? SenderUserId { get; set; }
     /// <summary>Ziyaretçi asistanın cevabını değerlendirdi: true yeterli, false yetersiz; değerlendirmediyse null.</summary>
     public bool? IsLiked { get; set; }
+    /// <summary>
+    /// Temsilcinin alıntılayarak cevap verdiği mesaj (aynı sohbetten). Alıntılanan mesaj sonradan silinebilir; o zaman alıntı
+    /// "Mesaj silindi" görünür.
+    /// </summary>
+    public Guid? ReplyToMessageId { get; set; }
 
     public virtual StorefrontChatSession? Session { get; set; }
 }

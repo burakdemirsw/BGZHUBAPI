@@ -100,6 +100,9 @@ namespace Ai.Persistance
             services.AddSingleton<IKnowledgeBaseCacheSignal, KnowledgeBaseCacheSignal>();
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();
             services.AddScoped<INvidiaService, NvidiaService>();
+            // Ses kaydını yazıya dökme (sohbetteki sesli mesajlar)
+            services.Configure<SpeechToTextOptions>(configuration.GetSection(SpeechToTextOptions.SectionName));
+            services.AddScoped<ISpeechToTextService, OpenAiSpeechToTextService>();
             services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));
 
             // AI chat yük yönetimi: eşzamanlılık limiti, konfigürasyon önbelleği ve LLM bağlantı havuzu

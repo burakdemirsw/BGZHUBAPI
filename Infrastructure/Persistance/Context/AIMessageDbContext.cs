@@ -2160,6 +2160,7 @@ namespace Persistance.Context
 
                 entity.Property(e => e.EventType).IsRequired().HasMaxLength(20);
                 entity.Property(e => e.Source).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.ReferrerHost).HasMaxLength(253);
 
                 entity.HasIndex(e => new { e.CompanyId, e.CreatedDate })
                     .HasDatabaseName("idx_OrderTrackingUsageEvents_Company");

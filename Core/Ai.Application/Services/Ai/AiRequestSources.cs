@@ -29,6 +29,9 @@ public static class AiRequestSources
     /// <summary>E-Ticaret AI Asistanı: seçilen sohbetlerden Bilgi Bankası önerisi çıkarma.</summary>
     public const string StorefrontKnowledge = "storefront-knowledge";
 
+    /// <summary>E-Ticaret AI Asistanı: sohbetteki sesli mesajı yazıya dökme (SourceRecordId: sohbet oturumu).</summary>
+    public const string StorefrontVoice = "storefront-voice";
+
     /// <summary>Uygulaması bilinmeyen (eski ya da boş kaynaklı) isteklerin rapordaki kodu.</summary>
     public const string OtherAppCode = "OTHER";
 
@@ -41,7 +44,7 @@ public static class AiRequestSources
         AiChat => KnowledgeBaseApps.AiChat,
         MarketplaceQuestionDraft or MarketplaceQuestionAutoAnswer or MarketplaceQuestionTest or MarketplaceQuestionKnowledge
             => KnowledgeBaseApps.MarketplaceQuestions,
-        StorefrontChat or StorefrontKnowledge => KnowledgeBaseApps.StorefrontAssistant,
+        StorefrontChat or StorefrontKnowledge or StorefrontVoice => KnowledgeBaseApps.StorefrontAssistant,
         _ => OtherAppCode,
     };
 }

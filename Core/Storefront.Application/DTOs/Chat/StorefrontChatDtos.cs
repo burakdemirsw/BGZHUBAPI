@@ -19,6 +19,7 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// değişeceği (hep aynı kalacaksa null); ziyaretçinin saati yanlış olabileceğinden tarih yerine süre döner.
 /// Shortcuts: balonda ve sohbetin başında gösterilen yönlendirme düğmeleri (sipariş takip, sayfa, hazır soru).
 /// ThemeCode: pencerenin hazır görünümü (StorefrontCodes.WidgetThemes).
+/// PrivacyNoticeUrl: KVKK aydınlatma metni; kişisel bilgi istenen formlarda bağlantısı gösterilir (girilmediyse null).
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -30,7 +31,8 @@ public record StorefrontChatConfigResponse(
     bool IsVisible = true,
     int? VisibilityChangesInSeconds = null,
     IReadOnlyList<StorefrontShortcutResponse>? Shortcuts = null,
-    string? ThemeCode = null);
+    string? ThemeCode = null,
+    string? PrivacyNoticeUrl = null);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -39,7 +41,7 @@ public record StartStorefrontChatSessionRequest(string PublicKey, string? Sessio
 /// Oturum: token yalnız bu cevapta açık döner, sunucuda özeti tutulur. IsPhoneRequired: ziyaretçi sohbete yazmadan
 /// önce cep telefonunu girmeli (widget ayarı açık ve oturumda telefon yok); widget bunu storefront-chat/phone ile gönderir.
 /// WorkingHours: müşteri temsilcisi mesai bilgisi (ayar kapalıysa null). Rating: ziyaretçinin bu sohbete daha önce verdiği
-/// puan (vermediyse null).
+/// puan (vermediyse null). IsBlocked: mağaza bu ziyaretçiyi engelledi; widget yazma alanını kapatır.
 /// </summary>
 public record StorefrontChatSessionResponse(
     string SessionToken,
@@ -48,7 +50,8 @@ public record StorefrontChatSessionResponse(
     IReadOnlyList<StorefrontChatMessageResponse> Messages,
     bool IsPhoneRequired,
     StorefrontWorkingHoursInfo? WorkingHours = null,
-    StorefrontChatRatingResponse? Rating = null);
+    StorefrontChatRatingResponse? Rating = null,
+    bool IsBlocked = false);
 
 /// <summary>
 /// Ziyaretçinin sohbet başında girdiği cep telefonu (05XX XXX XX XX, +90 ile ya da boşluksuz da yazılabilir) ve tek kutudaki
@@ -94,7 +97,8 @@ public record StorefrontMessageFeedbackResponse(Guid MessageId, bool? IsLiked);
 
 /// <summary>
 /// Sohbet mesajı. Role: visitor / assistant / operator (panelden yazan müşteri temsilcisi). Cards: asistanın
-/// gösterdiği butonlu kartlar (yoksa null). IsLiked: ziyaretçinin cevabı değerlendirmesi (true yeterli, false yetersiz).
+/// gösterdiği butonlu kartlar, temsilcinin gönderdiği dosya (yoksa null). IsLiked: ziyaretçinin cevabı değerlendirmesi (true
+/// yeterli, false yetersiz). ReplyTo: temsilcinin alıntıladığı mesaj (alıntı yoksa null).
 /// </summary>
 public record StorefrontChatMessageResponse(
     Guid Id,
@@ -102,16 +106,27 @@ public record StorefrontChatMessageResponse(
     string Text,
     JsonElement? Cards,
     DateTime CreatedDate,
-    bool? IsLiked = null);
+    bool? IsLiked = null,
+    StorefrontMessageQuote? ReplyTo = null);
+
+/// <summary>
+/// Alıntılanan mesajın kısa hâli. Role: visitor / assistant / operator. Mesaj sonradan silindiyse Role ve Text null'dır.
+/// </summary>
+public record StorefrontMessageQuote(Guid MessageId, string? Role, string? Text);
+
+/// <summary>Ziyaretçi yazıyor; widget yazdıkça birkaç saniyede bir bildirir. Kaydedilmez.</summary>
+public record StorefrontChatTypingRequest(string PublicKey, string SessionToken);
 
 /// <summary>
 /// Mesaj gönderiminin sonucu: kaydedilen ziyaretçi mesajı ve (varsa) asistanın cevapları, sırasıyla. Sohbeti temsilci
 /// devraldıysa ve mesai dışındaysa cevap yerine mesai dışı bilgisi (role: operator) gelir. Recent yalnız yoklamada
-/// (After verilen geçmiş isteği) dolar.
+/// (After verilen geçmiş isteği) dolar; IsOperatorTyping (temsilci şu an yazıyor) ve IsBlocked (ziyaretçi engellendi) de öyle.
 /// </summary>
 public record SendStorefrontChatMessageResponse(
     IReadOnlyList<StorefrontChatMessageResponse> Messages,
-    StorefrontRecentMessages? Recent = null);
+    StorefrontRecentMessages? Recent = null,
+    bool IsOperatorTyping = false,
+    bool IsBlocked = false);
 
 /// <summary>
 /// Sohbette duran son mesajlar. Panelden silinen mesaj Ids'te olmaz; widget, ekranında olup burada olmayanı kaldırır. Since:

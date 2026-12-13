@@ -16,6 +16,10 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
     public class OrderTrackingUsageService : IOrderTrackingUsageService
     {
         private const int MaxDays = 366;
+
+        /// <summary>Alan adının en uzun hâli (DNS) ve kolonun uzunluğu.</summary>
+        private const int MaxHostLength = 253;
+
         private const string TurkeyTimeZoneId = "Europe/Istanbul";
 
         private readonly IOrderTrackingUsageEventRepository _eventRepository;
@@ -54,6 +58,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 VisitorId = request.VisitorId,
                 EventType = request.EventType,
                 Source = origin.Source,
+                ReferrerHost = NormalizeHost(request.ReferrerHost),
                 CreatedDate = now,
                 UpdatedDate = now
             });
@@ -135,6 +140,15 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             var sites = await _linkService.GetProvidersAsync(companyId, cancellationToken);
             return sites.Any(s => s.ExtensionId == extensionId)
                 ? new UsageOrigin(companyId, extensionId, OrderTrackingUsageCodes.Sources.Panel)
+                : null;
+        }
+
+        /// <summary>Uç herkese açık: geçerli bir alan adı değilse boş kaydedilir.</summary>
+        private static string? NormalizeHost(string? host)
+        {
+            var value = host?.Trim().ToLowerInvariant();
+            return value is { Length: > 0 and <= MaxHostLength } && Uri.CheckHostName(value) == UriHostNameType.Dns
+                ? value
                 : null;
         }
 

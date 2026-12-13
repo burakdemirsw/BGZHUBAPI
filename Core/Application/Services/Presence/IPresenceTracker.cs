@@ -11,14 +11,24 @@ namespace Application.Services;
 public interface IPresenceTracker
 {
     /// <summary>
-    /// Kullanıcı bağlandığında çağrılır
+    /// Kullanıcı bağlandığında çağrılır; ilk bağlantısıysa true döner. Şirketi olmayan kullanıcıda companyId boştur.
     /// </summary>
-    Task<bool> UserConnectedAsync(Guid userId, Guid companyId, string connectionId, OnlineUserDto userInfo);
+    Task<bool> UserConnectedAsync(Guid userId, Guid? companyId, string connectionId, OnlineUserDto userInfo);
 
     /// <summary>
     /// Kullanıcı ayrıldığında çağrılır
     /// </summary>
     Task<bool> UserDisconnectedAsync(Guid userId, string connectionId);
+
+    /// <summary>
+    /// Kullanıcı paneli kullandığında (tıklama, yazma) çağrılır; son hareket zamanını günceller
+    /// </summary>
+    Task RecordActivityAsync(Guid userId);
+
+    /// <summary>
+    /// Bütün şirketlerde şu anda bağlı olan kullanıcılar
+    /// </summary>
+    Task<List<UserPresenceInfo>> GetOnlineUsersAsync();
 
     /// <summary>
     /// Belirli bir şirketteki aktif kullanıcıları getirir

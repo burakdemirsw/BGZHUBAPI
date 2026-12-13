@@ -21,8 +21,35 @@ public interface IStorefrontConversationService
     /// <summary>Okunmamış ziyaretçi mesajlarını okundu sayar.</summary>
     Task<StorefrontConversationStateResponse> MarkReadAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Temsilci mesajını kaydeder; ziyaretçi widget'ta görür. Sohbette AI açıksa durdurulur.</summary>
+    /// <summary>
+    /// Temsilci mesajını kaydeder; ziyaretçi widget'ta görür. Sohbette AI açıksa durdurulur. Engellenen kişiye yazılamaz
+    /// (STOREFRONT_047). Aynı ClientMessageId ile yeniden gönderilen mesaj ikinci kez yazılmaz.
+    /// </summary>
     Task<SendStorefrontConversationMessageResponse> SendMessageAsync(Guid userId, SendStorefrontConversationMessageRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Temsilcinin gönderdiği fotoğraf, video ya da belge; istekteki metin dosyanın açıklamasıdır (boş olabilir).</summary>
+    Task<SendStorefrontConversationMessageResponse> SendFileAsync(Guid userId, SendStorefrontConversationMessageRequest request, StorefrontAttachmentFile file, CancellationToken cancellationToken = default);
+
+    /// <summary>Temsilci yazıyor: ziyaretçinin sohbet penceresinde birkaç saniye görünür. Kaydedilmez.</summary>
+    Task NotifyTypingAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbeti okunmadı işaretler; sohbet yeniden okununca ya da cevap yazılınca kalkar.</summary>
+    Task<StorefrontConversationStateResponse> MarkUnreadAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbeti listenin başına sabitler ya da sabitlemeyi kaldırır (şirketteki herkes için).</summary>
+    Task<StorefrontConversationStateResponse> SetPinnedAsync(Guid userId, SetStorefrontConversationPinnedRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbeti sessize alır ya da açar: sessizde yeni mesaj için telefon bildirimi gitmez, ses çalmaz.</summary>
+    Task<StorefrontConversationStateResponse> SetMutedAsync(Guid userId, SetStorefrontConversationMutedRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ziyaretçiyi engeller ya da engeli kaldırır: engelli ziyaretçi sohbete yazamaz. Telefonu biliniyorsa şirkette aynı
+    /// telefonla açılan bütün sohbetlere uygulanır.
+    /// </summary>
+    Task<StorefrontConversationStateResponse> SetBlockedAsync(Guid userId, SetStorefrontConversationBlockedRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbetin etiketlerini verilen listeyle değiştirir, yeni listeyi döner. Şirkette olmayan etiket STOREFRONT_055.</summary>
+    Task<List<Guid>> SetLabelsAsync(Guid userId, SetStorefrontConversationLabelsRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Mesajı (kimin yazdığına bakmadan) kalıcı siler: panelde, ziyaretçinin sohbet penceresinde ve AI'nın okuduğu geçmişte

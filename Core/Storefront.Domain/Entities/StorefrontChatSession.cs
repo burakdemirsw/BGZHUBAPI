@@ -85,6 +85,20 @@ public class StorefrontChatSession : BaseEntity
     public Guid? ArchivedByUserId { get; set; }
     public DateTime? ArchivedDate { get; set; }
 
+    /// <summary>Sohbet listenin başında durur (şirketteki herkes için).</summary>
+    public bool IsPinned { get; set; }
+    /// <summary>Sessizde: yeni mesajında telefon bildirimi gitmez ve panelde ses çalmaz; sipariş bildirimleri gider.</summary>
+    public bool IsMuted { get; set; }
+    /// <summary>Temsilci elle "okunmadı" işaretledi; sohbet yeniden okununca ya da cevap yazılınca kalkar.</summary>
+    public bool IsMarkedUnread { get; set; }
+    /// <summary>
+    /// Ziyaretçi engellendi: yeni mesajı ve kart işlemi kabul edilmez. Engel, şirkette aynı telefonla açılan bütün sohbetlere
+    /// uygulanır (StorefrontConversationService).
+    /// </summary>
+    public bool IsBlocked { get; set; }
+    public Guid? BlockedByUserId { get; set; }
+    public DateTime? BlockedDate { get; set; }
+
     // ── Ziyaretçinin sohbete verdiği puan (sohbet başına tek puan; yeniden verilirse son hâli kalır) ──
     /// <summary>1-5; puan verilmediyse null.</summary>
     public byte? RatingScore { get; set; }

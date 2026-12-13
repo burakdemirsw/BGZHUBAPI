@@ -50,6 +50,8 @@ public static class StorefrontCodes
         public const string State = "state";
         /// <summary>Ziyaretçi sohbetteki cevapları gördü.</summary>
         public const string Seen = "seen";
+        /// <summary>Ziyaretçi şu an yazıyor (kaydedilmez; ekranda birkaç saniye gösterilir).</summary>
+        public const string Typing = "typing";
     }
 
     /// <summary>dbo.StorefrontCarts.StatusCode</summary>
@@ -184,6 +186,16 @@ public static class StorefrontCodes
         public const string ViewedProduct = "viewed_product";
         /// <summary>Ziyaretçi mesajında: gönderdiği fotoğraf.</summary>
         public const string Photo = "photo";
+        /// <summary>Temsilci mesajında: gönderdiği fotoğraf, video ya da belge.</summary>
+        public const string Attachment = "attachment";
+    }
+
+    /// <summary>Temsilcinin gönderdiği dosyanın türü (attachment kartının kind alanı).</summary>
+    public static class AttachmentKinds
+    {
+        public const string Image = "image";
+        public const string Video = "video";
+        public const string Document = "document";
     }
 
     /// <summary>Kart düğmelerinin gönderdiği işlemler (POST storefront-chat/action).</summary>

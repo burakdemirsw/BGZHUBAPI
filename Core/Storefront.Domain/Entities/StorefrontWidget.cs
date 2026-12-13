@@ -28,6 +28,8 @@ public class StorefrontWidget : BaseEntity
     public bool IsPhoneVerificationEnabled { get; set; }
     /// <summary>Ziyaretçi sohbete yazmadan önce cep telefonunu girer (varsayılan açık); telefon oturuma yazılır.</summary>
     public bool IsPhoneRequiredBeforeChat { get; set; } = true;
+    /// <summary>Mağazanın KVKK aydınlatma metni (https); ad / telefon istenen formlarda bağlantı olarak gösterilir. Boşsa gösterilmez.</summary>
+    public string? PrivacyNoticeUrl { get; set; }
     public string? BankTransferInfo { get; set; }
     /// <summary>Siparişin gönderileceği Ticimax kargo firması (KargoFirmaId).</summary>
     public int? ShippingCompanyExternalId { get; set; }

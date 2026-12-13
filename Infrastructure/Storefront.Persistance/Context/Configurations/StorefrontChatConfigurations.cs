@@ -38,3 +38,36 @@ internal sealed class StorefrontChatMessageConfiguration : IEntityTypeConfigurat
         entity.Property(e => e.Content).HasMaxLength(4000).IsRequired();
     }
 }
+
+internal sealed class StorefrontChatLabelConfiguration : IEntityTypeConfiguration<StorefrontChatLabel>
+{
+    public void Configure(EntityTypeBuilder<StorefrontChatLabel> entity)
+    {
+        entity.ToTable("StorefrontChatLabels", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.Name).HasMaxLength(40).IsRequired();
+    }
+}
+
+internal sealed class StorefrontChatSessionLabelConfiguration : IEntityTypeConfiguration<StorefrontChatSessionLabel>
+{
+    public void Configure(EntityTypeBuilder<StorefrontChatSessionLabel> entity)
+    {
+        entity.ToTable("StorefrontChatSessionLabels", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.HasOne<StorefrontChatSession>().WithMany().HasForeignKey(e => e.SessionId).OnDelete(DeleteBehavior.Cascade);
+        entity.HasOne<StorefrontChatLabel>().WithMany().HasForeignKey(e => e.LabelId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class StorefrontQuickReplyConfiguration : IEntityTypeConfiguration<StorefrontQuickReply>
+{
+    public void Configure(EntityTypeBuilder<StorefrontQuickReply> entity)
+    {
+        entity.ToTable("StorefrontQuickReplies", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.Title).HasMaxLength(100).IsRequired();
+        entity.Property(e => e.ShortCode).HasMaxLength(30).IsRequired();
+        entity.Property(e => e.Content).HasMaxLength(2000).IsRequired();
+    }
+}

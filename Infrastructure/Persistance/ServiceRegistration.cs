@@ -116,6 +116,7 @@ namespace Persistance
             services.AddScoped<IShortcutService, ShortcutService>();
 
             services.AddSingleton<IPresenceTracker, PresenceTracker>();
+            services.AddScoped<IActiveUserService, ActiveUserService>();
 
             services.AddScoped<IPlanRepository, PlanRepository>();
             services.AddScoped<IPlanService, Persistance.Concretes.Services.Subscription.PlanService>();

@@ -36,6 +36,9 @@ public static class StorefrontErrors
     public static AppException RatingNotAvailable => new("STOREFRONT_141", "Puan vermek için önce sohbete bir mesaj yazın.", (int)HttpStatusCode.BadRequest);
     public static AppException FeedbackMessageNotFound => new("STOREFRONT_142", "Bu cevap artık değerlendirilemiyor.", (int)HttpStatusCode.NotFound);
 
+    // ── Engelleme (sohbet içi); widget bu kodla yazma alanını kapatır ──
+    public static AppException VisitorNotAllowed => new("STOREFRONT_143", "Bu sohbete mesaj yazamazsınız.", (int)HttpStatusCode.Forbidden);
+
     // ── Fotoğraf (sohbet içi) ──
     public static AppException PhotoUnavailable => new("STOREFRONT_134", "Fotoğraf gönderimi şu anda kullanılamıyor.", (int)HttpStatusCode.BadRequest);
     public static AppException PhotoInvalid => new("STOREFRONT_135", "Fotoğraf okunamadı; JPEG, PNG ya da WebP bir görsel gönderin.", (int)HttpStatusCode.BadRequest);
@@ -62,6 +65,22 @@ public static class StorefrontErrors
     public static AppException KnowledgeSuggestionNothingToAnalyze => new("STOREFRONT_043", "Seçilen sohbetlerde incelenecek yazışma yok.", (int)HttpStatusCode.BadRequest);
     public static AppException KnowledgeSuggestionModelMissing => new("STOREFRONT_044", "AI modeli tanımlı değil; AI Ayarları'ndan model seçilmeli.", (int)HttpStatusCode.BadRequest);
     public static AppException KnowledgeSuggestionFailed => new("STOREFRONT_045", "Sohbetler analiz edilemedi; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+
+    public static AppException VisitorBlocked => new("STOREFRONT_047", "Bu kişi engellendi; mesaj yazmak için önce engeli kaldırın.", (int)HttpStatusCode.BadRequest);
+    public static AppException AttachmentRequired => new("STOREFRONT_048", "Gönderilecek dosyayı seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException AttachmentTypeInvalid(string allowed) => new("STOREFRONT_049", $"Bu dosya gönderilemiyor. Gönderilebilen türler: {allowed}.", (int)HttpStatusCode.BadRequest);
+    public static AppException AttachmentTooLarge(int maxMegabytes) => new("STOREFRONT_050", $"Dosya en fazla {maxMegabytes} MB olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException AttachmentStoreFailed => new("STOREFRONT_051", "Dosya kaydedilemedi; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+    public static AppException ReplyMessageNotFound => new("STOREFRONT_052", "Alıntılanan mesaj bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.BadRequest);
+
+    // ── Etiketler ve hızlı yanıtlar (Sohbetler) ──
+    public static AppException ChatLabelNameInvalid(int maxLength) => new("STOREFRONT_053", $"Etiket adı boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ChatLabelExists(string name) => new("STOREFRONT_054", $"\"{name}\" adında bir etiket zaten var.", (int)HttpStatusCode.Conflict);
+    public static AppException ChatLabelNotFound => new("STOREFRONT_055", "Etiket bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
+    public static AppException ChatLabelLimitReached(int max) => new("STOREFRONT_056", $"En fazla {max} etiket eklenebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException QuickReplyInvalid(string message) => new("STOREFRONT_057", message, (int)HttpStatusCode.BadRequest);
+    public static AppException QuickReplyShortCodeExists(string shortCode) => new("STOREFRONT_058", $"/{shortCode} kısayolu başka bir hızlı yanıtta kullanılıyor.", (int)HttpStatusCode.Conflict);
+    public static AppException QuickReplyNotFound => new("STOREFRONT_059", "Hızlı yanıt bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
 
     // ── Müşteriler (panel) ──
     public static AppException CustomerNotFound => new("STOREFRONT_022", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -91,6 +110,9 @@ public static class StorefrontErrors
 
     // ── Tema (panel) ──
     public static AppException WidgetThemeInvalid => new("STOREFRONT_040", "Seçilen sohbet teması geçersiz.", (int)HttpStatusCode.BadRequest);
+
+    // ── KVKK aydınlatma metni (panel) ──
+    public static AppException PrivacyNoticeUrlInvalid(int maxLength) => new("STOREFRONT_046", $"KVKK aydınlatma metninin adresi geçersiz; https:// ile başlayan, en fazla {maxLength} karakterlik bir adres girin.", (int)HttpStatusCode.BadRequest);
 
     // ── Kritik stok (panel) ──
     public static AppException CriticalStockInvalid(int max) => new("STOREFRONT_039", $"Kritik stok 0 ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);

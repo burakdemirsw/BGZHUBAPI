@@ -35,6 +35,7 @@ public class StorefrontChatService(
     IStorefrontShortcutService shortcutService,
     IStorefrontClickService clickService,
     IStorefrontChatNotifier notifier,
+    IStorefrontTypingTracker typingTracker,
     IStorefrontPushNotifier pushNotifier,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
@@ -56,7 +57,8 @@ public class StorefrontChatService(
         return new StorefrontChatConfigResponse(
             widget.Title, widget.WelcomeMessage, widget.Position, widget.AccentColor,
             widget.IsLauncherTextEnabled ? widget.LauncherText : null, photoService.IsEnabled,
-            isVisible, changesInSeconds, await shortcutService.GetButtonsAsync(widget, cancellationToken), widget.ThemeCode);
+            isVisible, changesInSeconds, await shortcutService.GetButtonsAsync(widget, cancellationToken), widget.ThemeCode,
+            widget.PrivacyNoticeUrl);
     }
 
     /// <inheritdoc />
@@ -75,7 +77,7 @@ public class StorefrontChatService(
                 await sessionRepository.SaveChangesAsync();
                 var history = await GetRecentMessagesAsync(existing.Id, cancellationToken);
                 return new StorefrontChatSessionResponse(request.SessionToken.Trim(), existing.ExpireDate, false, history,
-                    NeedsPhone(widget, existing), StorefrontWorkingHours.For(widget)?.GetInfo(now), ToRating(existing));
+                    NeedsPhone(widget, existing), StorefrontWorkingHours.For(widget)?.GetInfo(now), ToRating(existing), existing.IsBlocked);
             }
         }
 
@@ -121,12 +123,37 @@ public class StorefrontChatService(
 
         session.VisitorPhone = phone;
         session.VisitorName = name ?? session.VisitorName;
+        await ApplyPhoneBlockAsync(session, cancellationToken);
         Touch(session, now);
         await sessionRepository.SaveChangesAsync();
 
         // Numara sitede kayıtlıysa sohbet o üyeyle sürer; site cevap vermese de telefon kaydedilmiştir.
         var recognized = session.IsCustomerRecognized || await memberService.RecognizeAsync(widget, session, client.Ip, cancellationToken);
         return new StorefrontChatPhoneResponse(StorefrontContactRules.FormatMobile(phone), recognized);
+    }
+
+    /// <summary>Engellenen kişi yeni bir sohbet açıp aynı telefonu yazarsa yeni sohbeti de engellenir.</summary>
+    private async Task ApplyPhoneBlockAsync(StorefrontChatSession session, CancellationToken cancellationToken)
+    {
+        if (session.IsBlocked)
+            return;
+
+        var block = await sessionRepository
+            .GetWhere(s => s.CompanyId == session.CompanyId && s.IsBlocked && s.VisitorPhone == session.VisitorPhone, tracking: false)
+            .Select(s => new { s.BlockedByUserId, s.BlockedDate })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (block is null)
+            return;
+
+        session.IsBlocked = true;
+        session.BlockedByUserId = block.BlockedByUserId;
+        session.BlockedDate = block.BlockedDate;
+    }
+
+    private static void EnsureNotBlocked(StorefrontChatSession session)
+    {
+        if (session.IsBlocked)
+            throw StorefrontErrors.VisitorNotAllowed;
     }
 
     /// <inheritdoc />
@@ -164,6 +191,7 @@ public class StorefrontChatService(
         var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
             ?? throw StorefrontErrors.SessionNotFound;
 
+        EnsureNotBlocked(session);
         EnsurePhone(widget, session);
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
@@ -195,11 +223,14 @@ public class StorefrontChatService(
         // kaydedilir: AI hata verse de mesaj kaybolmaz ve asistan geçmişi bu mesajla birlikte okur.
         await messageRepository.SaveChangesAsync();
         await NotifyMessageAsync(session, message);
-        // Ziyaretçi sayfayı hemen kapatsa da bildirim gider
-        await pushNotifier.NotifyMessageReceivedAsync(
-            new StorefrontMessagePush(session.CompanyId, session.Id, session.VisitorName,
-                StorefrontConversationRules.Preview(message.Content, message.CardsJson), session.IsAiPaused),
-            CancellationToken.None);
+        // Ziyaretçi sayfayı hemen kapatsa da bildirim gider; sessize alınan sohbette gitmez
+        if (!session.IsMuted)
+        {
+            await pushNotifier.NotifyMessageReceivedAsync(
+                new StorefrontMessagePush(session.CompanyId, session.Id, session.VisitorName,
+                    StorefrontConversationRules.Preview(message.Content, message.CardsJson), session.IsAiPaused),
+                CancellationToken.None);
+        }
 
         // Temsilci sohbeti devraldıysa AI cevap vermez; temsilcinin cevabını widget yoklayarak alır. Mesai dışındaysa
         // ziyaretçi cevapsız kalmasın diye ne zaman dönüleceği yazılır.
@@ -223,6 +254,7 @@ public class StorefrontChatService(
         var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
             ?? throw StorefrontErrors.SessionNotFound;
 
+        EnsureNotBlocked(session);
         EnsurePhone(widget, session);
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
@@ -361,7 +393,8 @@ public class StorefrontChatService(
         => notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(
             session.Id,
             StorefrontCodes.ActivityKinds.Message,
-            StorefrontConversationRules.ToMessageResponse(message, NoUserNames)));
+            StorefrontConversationRules.ToMessageResponse(message, NoUserNames),
+            IsMuted: session.IsMuted));
 
     /// <summary>Widget'tan yazılan mesajlarda temsilci adı yoktur.</summary>
     private static readonly IReadOnlyDictionary<Guid, string> NoUserNames = new Dictionary<Guid, string>();
@@ -388,11 +421,26 @@ public class StorefrontChatService(
         }
 
         if (request.After is not { } after)
-            return new SendStorefrontChatMessageResponse(await GetRecentMessagesAsync(session.Id, cancellationToken));
+            return new SendStorefrontChatMessageResponse(await GetRecentMessagesAsync(session.Id, cancellationToken), IsBlocked: session.IsBlocked);
 
         return new SendStorefrontChatMessageResponse(
             await GetMessagesAfterAsync(session.Id, after, cancellationToken),
-            await GetRecentAsync(session.Id, cancellationToken));
+            await GetRecentAsync(session.Id, cancellationToken),
+            typingTracker.IsOperatorTyping(session.Id),
+            session.IsBlocked);
+    }
+
+    /// <inheritdoc />
+    public async Task NotifyTypingAsync(StorefrontChatTypingRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken)
+            ?? throw StorefrontErrors.SessionNotFound;
+
+        // Mesajı olmayan sohbet panelde listelenmez
+        if (session.IsBlocked || session.LastMessageDate is null)
+            return;
+        await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.Typing, null));
     }
 
     /// <inheritdoc />
@@ -515,7 +563,7 @@ public class StorefrontChatService(
             .Take(_options.HistoryLimit)
             .ToListAsync(cancellationToken);
 
-        return messages.OrderBy(m => m.CreatedDate).Select(ToResponse).ToList();
+        return await ToResponsesAsync(sessionId, messages.OrderBy(m => m.CreatedDate).ToList(), cancellationToken);
     }
 
     /// <summary>Verilen tarihten sonra yazılan mesajlar (eskiden yeniye; en fazla HistoryLimit).</summary>
@@ -527,7 +575,14 @@ public class StorefrontChatService(
             .Take(_options.HistoryLimit)
             .ToListAsync(cancellationToken);
 
-        return messages.Select(ToResponse).ToList();
+        return await ToResponsesAsync(sessionId, messages, cancellationToken);
+    }
+
+    /// <summary>Mesajları alıntılarıyla birlikte döner.</summary>
+    private async Task<List<StorefrontChatMessageResponse>> ToResponsesAsync(Guid sessionId, List<StorefrontChatMessage> messages, CancellationToken cancellationToken)
+    {
+        var quotes = await StorefrontMessageQuotes.LoadAsync(messageRepository, sessionId, messages, cancellationToken);
+        return messages.Select(m => ToResponse(m) with { ReplyTo = StorefrontMessageQuotes.Find(m, quotes) }).ToList();
     }
 
     /// <summary>Oturumun son etkinliğini yazar ve süresini ileri alır (kayan süre).</summary>

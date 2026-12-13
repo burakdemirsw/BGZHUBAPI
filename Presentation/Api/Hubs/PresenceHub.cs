@@ -47,6 +47,13 @@ public class PresenceHub : Hub
     public Task LeaveConversation(Guid conversationId)
         => Groups.RemoveFromGroupAsync(Context.ConnectionId, ConversationGroup(conversationId));
 
+    /// <summary>
+    /// Client, kullanıcı paneli kullandıkça (tıklama, yazma) en çok dakikada bir çağırır; Aktif Kullanıcılar ekranındaki
+    /// son hareket buradan gelir.
+    /// </summary>
+    public Task ReportActivity()
+        => GetUserId() is { } userId ? _presenceTracker.RecordActivityAsync(userId) : Task.CompletedTask;
+
     public override async Task OnConnectedAsync()
     {
         var userId = GetUserId();
@@ -61,13 +68,13 @@ public class PresenceHub : Hub
             .GetWhere(u => u.Id == userId.Value, tracking: false)
             .FirstOrDefaultAsync();
 
-        if (user == null || user.CompanyId == null)
+        if (user == null)
         {
             await base.OnConnectedAsync();
             return;
         }
 
-        var companyId = user.CompanyId.Value;
+        var companyId = user.CompanyId;
         var userInfo = new OnlineUserDto(
             UserId: user.Id,
             Name: user.Name,
@@ -77,8 +84,9 @@ public class PresenceHub : Hub
             ConnectedAt: DateTime.Now
         );
 
-        // Şirket ve kullanıcı gruplarına katıl
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"company_{companyId}");
+        // Şirket (varsa) ve kullanıcı gruplarına katıl
+        if (companyId.HasValue)
+            await Groups.AddToGroupAsync(Context.ConnectionId, $"company_{companyId}");
         await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId.Value));
 
         // Presence tracker'a ekle
@@ -90,7 +98,7 @@ public class PresenceHub : Hub
         );
 
         // Eğer yeni bağlantı ise (ilk tab), şirketteki herkese bildir
-        if (isNewConnection)
+        if (isNewConnection && companyId.HasValue)
         {
             var statusDto = new UserConnectionStatusDto(
                 UserId: user.Id,

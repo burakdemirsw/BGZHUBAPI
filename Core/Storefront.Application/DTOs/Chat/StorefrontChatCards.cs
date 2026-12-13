@@ -8,7 +8,7 @@ namespace Storefront.Application.DTOs.Chat;
 /// <summary>
 /// Asistan mesajında gösterilen düğmeli kart. JSON'da "type" alanı kartın türünü verir (product, cart_added, cart,
 /// customer_form, phone_verification, address_form, payment_options, order_summary, order_result, link; ziyaretçi mesajında
-/// viewed_product ve photo); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
+/// viewed_product ve photo, temsilci mesajında attachment); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
 /// Fiyatlar KDV dahildir ve dış sistemden canlı okunmuştur; AI fiyat üretmez.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -25,6 +25,7 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontLinkCard), StorefrontCodes.CardTypes.Link)]
 [JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
 [JsonDerivedType(typeof(StorefrontPhotoCard), StorefrontCodes.CardTypes.Photo)]
+[JsonDerivedType(typeof(StorefrontAttachmentCard), StorefrontCodes.CardTypes.Attachment)]
 public abstract record StorefrontChatCard;
 
 /// <summary>
@@ -65,6 +66,12 @@ public sealed record StorefrontViewedProductCard(
 /// widget ve panel o durumda yalnız "Fotoğraf" yazar.
 /// </summary>
 public sealed record StorefrontPhotoCard(string? ImageUrl) : StorefrontChatCard;
+
+/// <summary>
+/// Temsilci mesajının kartı: panelden gönderdiği dosya. Kind: image / video / document (StorefrontCodes.AttachmentKinds);
+/// Size bayttır. Dosya adı temsilcinin cihazındaki addır.
+/// </summary>
+public sealed record StorefrontAttachmentCard(string Kind, string Url, string FileName, long Size) : StorefrontChatCard;
 
 /// <summary>Ziyaretçinin gönderdiği fotoğraf: temizlenmiş JPEG ve (saklandıysa) adresi.</summary>
 public sealed record StorefrontVisitorPhoto(byte[] Jpeg, string? Url);

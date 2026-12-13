@@ -18,10 +18,14 @@ namespace Storefront.Persistance.Concretes.Services;
 public class StorefrontClickService(
     IStorefrontRepository<StorefrontClick> clickRepository,
     IStorefrontRepository<StorefrontWidget> widgetRepository,
+    IStorefrontRepository<StorefrontCatalogProduct> productRepository,
     IStorefrontReferenceRepository referenceRepository,
     IStorefrontShortcutService shortcutService) : IStorefrontClickService
 {
     private const int MaxDays = 366;
+    private const int TopProductCount = 10;
+    /// <summary>Bütün ürün düğmelerinin türü bununla başlar.</summary>
+    private const string ProductTypePrefix = "product_";
 
     private static readonly string[] Placements =
     [
@@ -81,7 +85,18 @@ public class StorefrontClickService(
         var clicks = clickRepository.GetWhere(c => c.CompanyId == companyId && c.CreatedDate >= since, tracking: false);
         var shortcutClicks = clicks.Where(c => !FixedTypes.Contains(c.ClickType));
 
-        var rows = await clicks
+        // Ürün düğmesinde Target ürünün numarasıdır; düğme ürünlere bölünmeden tek satırda sayılır.
+        var targetClicks = clicks.Select(c => new
+        {
+            c.ClickType,
+            Target = c.ClickType.StartsWith(ProductTypePrefix) ? null : c.Target,
+            c.Label,
+            c.Placement,
+            c.VisitorId,
+            c.CreatedDate,
+        });
+
+        var rows = await targetClicks
             .GroupBy(c => new { c.ClickType, c.Target })
             .Select(g => new
             {
@@ -95,7 +110,7 @@ public class StorefrontClickService(
             })
             .ToListAsync(cancellationToken);
 
-        var placementRows = await clicks
+        var placementRows = await targetClicks
             .GroupBy(c => new { c.ClickType, c.Target, c.Placement })
             .Select(g => new
             {
@@ -107,7 +122,10 @@ public class StorefrontClickService(
             })
             .ToListAsync(cancellationToken);
 
-        var current = await GetCurrentTargetsAsync(companyId, cancellationToken);
+        var widget = await widgetRepository
+            .GetWhere(w => w.CompanyId == companyId, tracking: false)
+            .FirstOrDefaultAsync(cancellationToken);
+        var current = GetCurrentTargets(widget);
         // Artık ayarda olmayan yönlendirmelerin geçmiş tıklamaları da görünür.
         var removed = rows
             .Where(r => !current.Any(t => IsSame(t, r.ClickType, r.Target)))
@@ -121,7 +139,8 @@ public class StorefrontClickService(
             days,
             await CountAsync(clicks, cancellationToken),
             await CountAsync(shortcutClicks, cancellationToken),
-            items);
+            items,
+            widget is null ? [] : await GetTopProductsAsync(widget, clicks, cancellationToken));
 
         StorefrontClickItemResponse ToItem(ClickTarget target, bool isRemoved)
         {
@@ -143,12 +162,9 @@ public class StorefrontClickService(
             await clicks.CountAsync(cancellationToken));
 
     /// <summary>Şu an tıklanabilecekler: sohbeti açma, ürün düğmeleri ve ayardaki yönlendirmeler.</summary>
-    private async Task<List<ClickTarget>> GetCurrentTargetsAsync(Guid companyId, CancellationToken cancellationToken)
+    private List<ClickTarget> GetCurrentTargets(StorefrontWidget? widget)
     {
         var targets = FixedTypes.Select(type => new ClickTarget(type, null, null)).ToList();
-        var widget = await widgetRepository
-            .GetWhere(w => w.CompanyId == companyId, tracking: false)
-            .FirstOrDefaultAsync(cancellationToken);
         if (widget is null)
             return targets;
 
@@ -161,11 +177,66 @@ public class StorefrontClickService(
         return targets;
     }
 
+    /// <summary>En çok kişinin tıkladığı ürünler; dizinde olmayan (bağlı site değişmiş) ürün listelenmez.</summary>
+    private async Task<IReadOnlyList<StorefrontClickProductResponse>> GetTopProductsAsync(
+        StorefrontWidget widget, IQueryable<StorefrontClick> clicks, CancellationToken cancellationToken)
+    {
+        var catalog = productRepository.GetWhere(p => p.CompanyExtensionId == widget.CompanyExtensionId, tracking: false);
+        var rows = await clicks
+            .Where(c => c.ClickType.StartsWith(ProductTypePrefix) && catalog.Any(p => p.ExternalProductId == c.Target))
+            .GroupBy(c => c.Target)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                VisitorCount = g.Select(c => c.VisitorId).Distinct().Count(),
+                ClickCount = g.Count(),
+                DetailsCount = g.Count(c => c.ClickType == StorefrontCodes.ClickTypes.ProductDetails),
+                CartCount = g.Count(c => c.ClickType == StorefrontCodes.ClickTypes.ProductCart),
+                SiteCount = g.Count(c => c.ClickType == StorefrontCodes.ClickTypes.ProductSite),
+            })
+            .OrderByDescending(r => r.VisitorCount)
+            .ThenByDescending(r => r.ClickCount)
+            .ThenBy(r => r.ProductId)
+            .Take(TopProductCount)
+            .ToListAsync(cancellationToken);
+
+        var ids = rows.Select(r => r.ProductId).ToList();
+        var products = await catalog
+            .Where(p => ids.Contains(p.ExternalProductId))
+            .Select(p => new { p.ExternalProductId, p.Name, p.ProductUrl, p.ImageUrl })
+            .ToDictionaryAsync(p => p.ExternalProductId, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+        return rows
+            .Where(r => products.ContainsKey(r.ProductId!))
+            .Select(r =>
+            {
+                var product = products[r.ProductId!];
+                return new StorefrontClickProductResponse(
+                    product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains), product.ImageUrl,
+                    r.VisitorCount, r.ClickCount, r.DetailsCount, r.CartCount, r.SiteCount);
+            })
+            .ToList();
+    }
+
+    /// <summary>Sitedeki ürün numarasının dizindeki karşılığı; yoksa null (tıklama ürünsüz sayılır).</summary>
+    private async Task<string?> FindProductIdAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)
+    {
+        var id = productId?.Trim();
+        return string.IsNullOrEmpty(id)
+            ? null
+            : await productRepository
+                .GetWhere(p => p.CompanyExtensionId == widget.CompanyExtensionId && p.ExternalProductId == id, tracking: false)
+                .Select(p => p.ExternalProductId)
+                .FirstOrDefaultAsync(cancellationToken);
+    }
+
     /// <summary>Ürün düğmesi, sohbeti açma ya da istekteki adresin / sorunun ayardaki karşılığı; yoksa null.</summary>
     private async Task<ClickTarget?> ResolveTargetAsync(StorefrontWidget widget, StorefrontClickRequest request, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(request.ProductAction))
-            return ProductActions.Contains(request.ProductAction) ? new ClickTarget(request.ProductAction, null, null) : null;
+            return ProductActions.Contains(request.ProductAction)
+                ? new ClickTarget(request.ProductAction, null, await FindProductIdAsync(widget, request.ProductId, cancellationToken))
+                : null;
         if (string.IsNullOrWhiteSpace(request.Url) && string.IsNullOrWhiteSpace(request.Message))
             return new ClickTarget(StorefrontCodes.ClickTypes.ChatOpen, null, null);
 

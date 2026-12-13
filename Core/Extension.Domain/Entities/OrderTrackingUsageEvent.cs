@@ -22,5 +22,11 @@ namespace Extension.Domain.Entities
 
         /// <summary><c>OrderTrackingUsageCodes.Sources</c>: sayfaya nereden gelindiği (panel ya da gönderilen bağlantı).</summary>
         public string Source { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Sayfanın açıldığı sitenin alan adı (www.magaza.com); adresin devamı tutulmaz. Doğrudan açıldıysa ya da tarayıcı
+        /// bildirmediyse boş.
+        /// </summary>
+        public string? ReferrerHost { get; set; }
     }
 }

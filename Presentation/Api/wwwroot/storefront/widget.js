@@ -8,12 +8,14 @@
  *
  * - Bağımlılığı yoktur. Görünüm Shadow DOM içinde çizilir; sitenin stilleri widget'ı, widget'ın stilleri siteyi etkilemez.
  * - Sunucudan gelen metin her zaman metin olarak basılır (innerHTML yalnız sabit SVG simgeleri ve stil için kullanılır).
- * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history | rate | feedback | click. Fiyat istekte gönderilmez; sunucu canlı okur.
+ * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history | typing | rate | feedback | click. Fiyat istekte gönderilmez; sunucu canlı okur.
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
  *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
  *   durumda telefon kartını yeniden gösterir. Numara sitede kayıtlı bir üyeninse (phone cevabında isRecognized) siparişte
  *   ad / e-posta istenmez ve kayıtlı adres sorulur (saved_addresses). Telefon doğrulanmadığı için üyenin bilgileri
  *   sunucudan maskeli gelir.
+ * - KVKK: ayarda aydınlatma metni adresi varsa (config.privacyNoticeUrl) ad / telefon istenen formlarda (başlangıç kartı,
+ *   siparişteki iletişim bilgileri) bağlantısı gösterilir (privacyNotice); yeni sekmede açılır.
  * - Müşteri temsilcisi panelden yazabilir: oturum açıldıktan sonra yeni mesajlar history (after) ile yoklanır (sohbet
  *   açıkken 5, kapalıyken 20 sn'de bir; sekme arka plandayken yoklanmaz). Kapalıyken gelen mesaj düğmede sayı gösterir.
  * - Görüldü bilgisi: sohbet ekranda açıkken görünen son cevabın tarihi yoklamayla birlikte gider (history readUntil); panelde
@@ -65,6 +67,13 @@
  *   tek puan vardır (session cevabında rating); yeniden verilirse öncekinin yerine geçer.
  * - Cevap değerlendirme: asistanın her cevabının altında Yeterli / Yetersiz düğmeleri durur (feedback, mesajda isLiked); seçili
  *   düğmeye yeniden basınca değerlendirme kalkar. Açılış mesajında ve düğme işleminin sonucunda (sepet, sipariş adımı) yoktur.
+ * - Temsilcinin dosyası "attachment" kartı olarak gelir (kind: image / video / document): fotoğraf ve video sohbette görünür,
+ *   belge yeni sekmede açılır. Temsilci bir mesajı alıntıladıysa (mesajda replyTo) alıntı cevabın üstünde durur, dokununca o
+ *   mesaja kaydırılır.
+ * - Yazıyor bilgisi: temsilci yazarken yoklama cevabında isOperatorTyping gelir (en geç 5 sn'de görünür). Ziyaretçi yazarken
+ *   en sık 4 sn'de bir typing gönderilir; yazdığı metin gitmez.
+ * - Engelleme: mağaza ziyaretçiyi engellediyse (session / history cevabında isBlocked, mesajda STOREFRONT_143) yazma alanı
+ *   kapanır; geçmiş mesajlar görünmeye devam eder.
  */
 (() => {
   'use strict';
@@ -140,10 +149,16 @@
   /** Gönderilen fotoğrafın en uzun kenarı (px) ve JPEG kalitesi; arama için yeterli, yükleme küçük kalır. */
   const PHOTO_MAX_SIDE = 1280;
   const PHOTO_QUALITY = 0.85;
+  /** Mağaza bu ziyaretçiyi engelledi; yazma alanı kapanır. */
+  const VISITOR_BLOCKED = 'STOREFRONT_143';
+  /** "Ziyaretçi yazıyor" bilgisi en sık bu aralıkla gönderilir. */
+  const TYPING_REPORT_MS = 4000;
   const PHOTO_PREFIX = 'data:image/jpeg;base64,';
   const PHOTO_BUSY_LABEL = 'Fotoğraf inceleniyor…';
   const DEFAULT_PLACEHOLDER = 'Bir şey sorun…';
   const PRODUCT_PLACEHOLDER = 'Bu ürün hakkında sorun…';
+  const LOCKED_PLACEHOLDER = 'Önce yukarıdaki formu doldurun';
+  const BLOCKED_PLACEHOLDER = 'Bu sohbete mesaj yazamazsınız';
   /** Son cevaptan bu kadar süre sonra ziyaretçi yazmadıysa sohbet bitmiş sayılır ve puan istenir. */
   const RATING_IDLE_MS = 3 * 60 * 1000;
   const MAX_RATING_COMMENT_LENGTH = 500;
@@ -207,6 +222,7 @@
     like: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
     dislike: '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>',
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
     image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
   };
 
@@ -539,6 +555,27 @@ button:disabled { cursor: default; }
 }
 .sf-photo-missing .sf-icon svg { width: 14px; height: 14px; }
 
+/* Temsilcinin gönderdiği video ve belge */
+.sf-video { display: block; width: 260px; max-width: 88%; max-height: 300px; border: 1px solid var(--sf-border); border-radius: 16px; background: #000; }
+.sf-file {
+  display: flex; align-items: center; gap: 10px; max-width: 88%; min-height: 44px; padding: 8px 14px 8px 10px; border: 1px solid var(--sf-border); border-radius: 14px;
+  background: var(--sf-bg); color: var(--sf-text); text-decoration: none;
+}
+.sf-file:hover, .sf-file:focus-visible { border-color: var(--sf-accent); outline: none; }
+.sf-file > .sf-icon { flex: none; color: var(--sf-accent); }
+.sf-file-text { min-width: 0; }
+.sf-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.sf-file-size { color: var(--sf-muted); font-size: 11.5px; }
+
+/* Temsilcinin alıntıladığı mesaj */
+.sf-quote {
+  display: block; max-width: 88%; padding: 6px 10px; border: 0; border-left: 3px solid var(--sf-accent); border-radius: 8px; background: var(--sf-accent-soft);
+  color: var(--sf-text); font-size: 12.5px; line-height: 1.4; text-align: left;
+}
+.sf-quote-name { color: var(--sf-accent); font-weight: 600; }
+.sf-quote-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; color: var(--sf-muted); }
+.sf-msg-found { animation: sf-found 1.6s ease-out; border-radius: 14px; }
+
 /* Kartlar */
 .sf-card {
   width: 100%; background: var(--sf-bg); border: 1px solid var(--sf-border); border-radius: 16px; padding: 14px;
@@ -708,6 +745,9 @@ textarea.sf-input { resize: vertical; }
 .sf-total { display: flex; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sf-border); font-weight: 700; font-size: 15px; }
 
 .sf-form { display: flex; flex-direction: column; gap: 12px; }
+.sf-privacy { color: var(--sf-muted); font-size: 12px; line-height: 1.45; }
+.sf-privacy a { color: inherit; font-weight: 600; text-decoration: underline; }
+.sf-privacy a:focus-visible { border-radius: 3px; outline: 2px solid var(--sf-accent-ring); outline-offset: 2px; }
 .sf-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .sf-field > span { color: var(--sf-muted); font-size: 12px; font-weight: 600; }
 .sf-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -770,7 +810,7 @@ label.sf-star:hover { transform: scale(1.12); }
 }
 .sf-theme-boutique :is(.sf-teaser, .sf-teaser::after, .sf-bubble, .sf-typing, .sf-card, .sf-btn, .sf-shortcut, .sf-input, .sf-select, .sf-send, .sf-attach,
   .sf-icon-btn, .sf-chip, .sf-option, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
-  .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-system, .sf-sheet, .sf-page,
+  .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-video, .sf-file, .sf-quote, .sf-system, .sf-sheet, .sf-page,
   .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
 .sf-theme-boutique .sf-panel { border-radius: 0; }
 .sf-theme-boutique :is(.sf-btn-primary, .sf-btn-primary:hover, .sf-send, .sf-avatar, .sf-teaser-icon, .sf-tag, .sf-result-icon) { box-shadow: none; }
@@ -896,6 +936,7 @@ label.sf-star:hover { transform: scale(1.12); }
   .sf-gallery-track, .sf-full .sf-gallery-track { height: min(calc(100vw - 32px), 38vh); }
 }
 
+@keyframes sf-found { 0%, 60% { background: var(--sf-accent-ring); } 100% { background: transparent; } }
 @keyframes sf-pop { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes sf-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sf-sheet-in { from { transform: translateY(100%); } }
@@ -978,7 +1019,7 @@ label.sf-star:hover { transform: scale(1.12); }
 
   /**
    * Tıklamayı bildirir; cevabı beklenmez, hatası ziyaretçiyi etkilemez. placement: launcher / teaser / chat / assistant /
-   * product_card / product_sheet. target: yönlendirmenin { url } ya da { message } değeri, ürün düğmesinde { productAction };
+   * product_card / product_sheet. target: yönlendirmenin { url } ya da { message } değeri, ürün düğmesinde { productAction, productId };
    * verilmezse sohbet açılmıştır.
    */
   function trackClick(placement, target) {
@@ -1011,6 +1052,7 @@ label.sf-star:hover { transform: scale(1.12); }
     setToken(data.sessionToken);
     showWorkingHours(data.workingHours);
     setRating(data.rating);
+    setBlocked(data.isBlocked);
     return data;
   }
 
@@ -1069,8 +1111,14 @@ label.sf-star:hover { transform: scale(1.12); }
     return line.length > 90 ? `${line.slice(0, 89)}…` : line;
   }
 
-  /** Mesajın listedeki metni; yazısı yoksa "Fotoğraf" ya da verilen ad. */
-  const messageLabel = (message, fallback) => snippet(message.text) || (hasPhoto(message) ? 'Fotoğraf' : fallback);
+  /** Mesajın listedeki metni; yazısı yoksa "Fotoğraf", gönderilen dosyanın adı ya da verilen ad. */
+  const messageLabel = (message, fallback) => snippet(message.text) || (hasPhoto(message) ? 'Fotoğraf' : attachmentLabel(message) || fallback);
+
+  function attachmentLabel(message) {
+    const card = list(message.cards).find((item) => item.type === 'attachment');
+    if (!card) return '';
+    return card.kind === 'image' ? 'Fotoğraf' : card.kind === 'video' ? 'Video' : snippet(card.fileName) || 'Belge';
+  }
 
   /**
    * Sohbetin yeni mesajlarını listeye işler: başlık ziyaretçinin ilk mesajı, önizleme son mesajdır. Mesajı olmayan
@@ -1319,7 +1367,7 @@ label.sf-star:hover { transform: scale(1.12); }
    * bekleniyor (yazma alanı kapalı). confirmDelete: listede silme onayı açık olan sohbetin token'ı. rating: açık sohbete
    * verilen puan ({ score, comment }; verilmediyse null).
    */
-  const state = { open: false, full: false, view: null, loaded: false, loading: false, busy: false, phoneRequired: false, confirmDelete: null, rating: null };
+  const state = { open: false, full: false, view: null, loaded: false, loading: false, busy: false, phoneRequired: false, blocked: false, confirmDelete: null, rating: null };
   const isChatVisible = () => state.open && state.view === 'chat';
   let ui = null;
   /** Ekrandaki mesajlar (yoklamada aynı mesaj iki kez çizilmesin) ve en yenisinin tarihi (sunucunun verdiği biçimde). */
@@ -1435,6 +1483,7 @@ label.sf-star:hover { transform: scale(1.12); }
       activeAt = Date.now();
       autosize(textarea);
       updateSend();
+      reportTyping();
     });
     // Esc önce ürün detayını kapatır, sonra tam ekrandan çıkar, sonra sohbeti kapatır.
     panel.addEventListener('keydown', (e) => {
@@ -1452,7 +1501,7 @@ label.sf-star:hover { transform: scale(1.12); }
       // rating: sohbetin altındaki puanlama kartı (ya da puan sonrası teşekkür).
       rating: null,
       // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
-      typing: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, config: config || {},
+      typing: null, operatorTyping: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, config: config || {},
     };
 
     // Sayfa değişse de (ör. "Ürünü İncele") açık sohbet açık, tam ekransa tam ekran kalır.
@@ -1893,6 +1942,7 @@ label.sf-star:hover { transform: scale(1.12); }
     clearTimeout(pollTimer);
     question = null;
     closeDetails(true);
+    setBlocked(false);
     setToken(token);
     state.loaded = false;
     clearThread();
@@ -1904,6 +1954,7 @@ label.sf-star:hover { transform: scale(1.12); }
     ui.thread.textContent = '';
     ui.phoneGate = null;
     ui.shortcuts = null;
+    ui.operatorTyping = null;
     ui.rating = null;
     ui.lastDay = null;
     seenIds.clear();
@@ -2034,8 +2085,8 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   function updateSend() {
-    ui.send.disabled = state.busy || state.phoneRequired || (!ui.textarea.value.trim() && !ui.photo);
-    ui.attach.disabled = state.busy || state.phoneRequired;
+    ui.send.disabled = state.busy || state.phoneRequired || state.blocked || (!ui.textarea.value.trim() && !ui.photo);
+    ui.attach.disabled = state.busy || state.phoneRequired || state.blocked;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -2097,9 +2148,23 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Yazma alanını telefon girilene kadar kapatır / açar. */
   function setPhoneRequired(required) {
     state.phoneRequired = required;
-    ui.root.classList.toggle('sf-locked', required);
-    ui.textarea.disabled = required;
-    ui.textarea.placeholder = required ? 'Önce yukarıdaki formu doldurun' : DEFAULT_PLACEHOLDER;
+    updateComposer();
+  }
+
+  /** Mağaza ziyaretçiyi engellediyse yazma alanını kapatır; engel kalkınca açar. */
+  function setBlocked(blocked) {
+    if (state.blocked === !!blocked) return;
+    state.blocked = !!blocked;
+    updateComposer();
+  }
+
+  function updateComposer() {
+    const locked = state.phoneRequired || state.blocked;
+    ui.root.classList.toggle('sf-locked', locked);
+    ui.textarea.disabled = locked;
+    ui.textarea.placeholder = state.blocked ? BLOCKED_PLACEHOLDER
+      : state.phoneRequired ? LOCKED_PLACEHOLDER
+        : ui.sheet ? PRODUCT_PLACEHOLDER : DEFAULT_PLACEHOLDER;
     updateSend();
   }
 
@@ -2160,6 +2225,7 @@ label.sf-star:hover { transform: scale(1.12); }
         el('div', { class: 'sf-muted' }, 'Size daha iyi yardımcı olabilmemiz ve gerektiğinde ulaşabilmemiz için bilgilerinizi girin.'),
         field('Ad Soyad', name),
         field('Cep telefonu', phone),
+        privacyNotice(),
         error,
         el('div', { class: 'sf-actions' }, el('button', { type: 'submit', class: 'sf-btn sf-btn-primary' }, 'Sohbete başla')));
       form.addEventListener('submit', (e) => {
@@ -2211,10 +2277,10 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   /** Sohbetin sonunda duran, mesaj olmayan öğeler (puanlama kartı, yazıyor göstergesi); yeni mesaj bunların üstüne gelir. */
-  const isTail = (node) => !!node && (node === ui.rating || node === ui.typing);
+  const isTail = (node) => !!node && (node === ui.rating || node === ui.typing || node === ui.operatorTyping);
 
   function appendNode(node) {
-    const tail = [ui.rating, ui.typing].find((item) => item && item !== node && item.isConnected);
+    const tail = [ui.operatorTyping, ui.rating, ui.typing].find((item) => item && item !== node && item.isConnected);
     if (tail) ui.thread.insertBefore(node, tail);
     else ui.thread.append(node);
   }
@@ -2339,7 +2405,7 @@ label.sf-star:hover { transform: scale(1.12); }
   async function sendMessage() {
     const text = ui.textarea.value.trim();
     const photo = ui.photo;
-    if ((!text && !photo) || state.busy || !state.loaded || state.phoneRequired) return;
+    if ((!text && !photo) || state.busy || !state.loaded || state.phoneRequired || state.blocked) return;
 
     const product = ui.sheet ? ui.sheet.product : unsent && unsent.text === text ? unsent.product : null;
     unsent = null;
@@ -2378,10 +2444,38 @@ label.sf-star:hover { transform: scale(1.12); }
       // Ayar sohbet açıkken açıldıysa: mesaj kaybolmaz, telefon girilince tekrar gönderilir.
       if (e.code === PHONE_REQUIRED) showPhoneGate();
       else appendSystem(e.message);
+      if (e.code === VISITOR_BLOCKED) setBlocked(true);
     } finally {
       setBusy(false);
       schedulePoll();
     }
+  }
+
+  let typingReportedAt = 0;
+
+  /** Ziyaretçinin yazdığını panele bildirir (metin gitmez); sonucu önemli değildir, oturumu yenilemez. */
+  function reportTyping() {
+    if (!ui.textarea.value.trim() || !state.loaded || state.busy || !sessionToken) return;
+    if (Date.now() - typingReportedAt < TYPING_REPORT_MS) return;
+    typingReportedAt = Date.now();
+    post('typing', { publicKey, sessionToken }).catch(() => {});
+  }
+
+  /** Temsilci yazarken sohbetin sonunda gösterge çıkar; mesajı gelince ya da yazmayı bırakınca kalkar. */
+  function showOperatorTyping(isTyping) {
+    if (!isTyping) {
+      if (ui.operatorTyping) ui.operatorTyping.remove();
+      ui.operatorTyping = null;
+      return;
+    }
+    if (ui.operatorTyping) return;
+    const atBottom = ui.messages.scrollHeight - ui.messages.scrollTop - ui.messages.clientHeight < 80;
+    const row = el('div', { class: 'sf-typing-row sf-msg-operator', role: 'status', 'aria-label': 'Müşteri temsilcisi yazıyor' },
+      el('div', { class: 'sf-avatar', 'aria-hidden': 'true' }, icon('user')),
+      el('div', { class: 'sf-typing' }, el('span'), el('span'), el('span'), el('div', { class: 'sf-typing-label' }, 'Temsilci yazıyor')));
+    appendNode(row);
+    ui.operatorTyping = row;
+    if (atBottom) scrollToBottom();
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -2428,6 +2522,8 @@ label.sf-star:hover { transform: scale(1.12); }
       // Bu sırada başka sohbete geçildiyse sonuç atılır.
       if (!state.busy && token === sessionToken) {
         removeDeleted(data && data.recent, knownIds);
+        setBlocked(data && data.isBlocked);
+        showOperatorTyping(!!(data && data.isOperatorTyping));
         if (incoming.length) appendMessages(incoming);
         else if (isIdle()) askRating();
       }
@@ -2640,8 +2736,12 @@ label.sf-star:hover { transform: scale(1.12); }
     const body = el('div', { class: 'sf-msg-body' });
     if (operator) body.append(el('div', { class: 'sf-sender' }, 'Müşteri Temsilcisi'));
     const cards = list(message.cards);
-    // Fotoğraf yazının üstünde durur.
-    cards.filter((card) => card.type === 'photo').forEach((card) => body.append(photoCard(card)));
+    if (message.replyTo) body.append(quote(message.replyTo));
+    // Fotoğraf ve dosya yazının üstünde durur.
+    cards.forEach((card) => {
+      if (card.type === 'photo') body.append(photoCard(card));
+      else if (card.type === 'attachment') body.append(attachmentCard(card));
+    });
     if (message.text) body.append(el('div', { class: 'sf-bubble' }, visitor || operator ? message.text : formatText(message.text)));
 
     const products = cards.filter((card) => card.type === 'product');
@@ -2661,6 +2761,24 @@ label.sf-star:hover { transform: scale(1.12); }
     return el('div', { class: `sf-msg ${role}${fresh && !visitor ? ' sf-msg-new' : ''}` },
       visitor ? null : operator ? el('div', { class: 'sf-avatar', 'aria-hidden': 'true' }, icon('user')) : avatar(false),
       body);
+  }
+
+  /** Temsilcinin alıntıladığı mesaj; ekrandaysa dokununca ona kaydırılır. Silinen mesajın yalnız yeri gösterilir. */
+  function quote(replyTo) {
+    const name = replyTo.role === 'visitor' ? 'Siz' : replyTo.role === 'operator' ? 'Müşteri Temsilcisi' : 'Asistan';
+    return el('button', { type: 'button', class: 'sf-quote', onclick: () => showMessage(replyTo.messageId) },
+      replyTo.role ? el('span', { class: 'sf-quote-name' }, name) : null,
+      el('span', { class: 'sf-quote-text' }, replyTo.role ? replyTo.text || 'Mesaj' : 'Mesaj silindi'));
+  }
+
+  function showMessage(id) {
+    const item = shown.get(id);
+    if (!item) return;
+    ui.messages.scrollTop = Math.max(0, item.node.offsetTop - 24);
+    item.node.classList.remove('sf-msg-found', 'sf-msg-new');
+    // Aynı alıntıya yeniden dokununca vurgu baştan oynasın.
+    void item.node.offsetWidth;
+    item.node.classList.add('sf-msg-found');
   }
 
   /** Asistanın yazdığı cevap değerlendirilir; kaydı olmayan açılış mesajı ve düğme işleminin sonucu (sepet, sipariş adımı) değil. */
@@ -2757,7 +2875,7 @@ label.sf-star:hover { transform: scale(1.12); }
         hint.hidden = false;
         return;
       }
-      trackClick(placement, { productAction: 'product_cart' });
+      trackClick(placement, { productAction: 'product_cart', productId: product.productId });
       runAction('add_to_cart', { productId: product.productId, variantId: choice.selected ? choice.selected.variantId : null, quantity: 1 }, hint);
     };
     return el('button', { type: 'button', class: 'sf-btn sf-btn-primary', disabled: !product.isInStock, onclick: onAdd }, icon('cart'), 'Sepete ekle');
@@ -2788,7 +2906,7 @@ label.sf-star:hover { transform: scale(1.12); }
     });
 
     const open = (e) => {
-      trackClick('product_card', { productAction: 'product_details' });
+      trackClick('product_card', { productAction: 'product_details', productId: product.productId });
       openDetails(choice, e.currentTarget);
     };
     return el('div', { class: `sf-card sf-product${product.isInStock ? '' : ' sf-product-out'}` },
@@ -2892,7 +3010,7 @@ label.sf-star:hover { transform: scale(1.12); }
     // masaüstünde tam ekrandaysa ürün görünsün diye normal boyutta açılır.
     const url = safeUrl(product.productUrl);
     const onVisit = () => {
-      trackClick('product_sheet', { productAction: 'product_site' });
+      trackClick('product_sheet', { productAction: 'product_site', productId: product.productId });
       if (isMobile()) tab.set('open', '0');
       else if (state.full) tab.set('full', '0');
     };
@@ -2921,7 +3039,7 @@ label.sf-star:hover { transform: scale(1.12); }
     bindSheetDrag(head, sheet);
 
     ui.sheet = { layer, sheet, product, opener, unwatch };
-    ui.textarea.placeholder = PRODUCT_PLACEHOLDER;
+    updateComposer();
     setCovered(true);
     ui.stage.append(layer);
     if (!isMobile()) close.focus({ preventScroll: true });
@@ -2937,7 +3055,7 @@ label.sf-star:hover { transform: scale(1.12); }
     const current = ui.sheet;
     if (!current) return;
     ui.sheet = null;
-    ui.textarea.placeholder = DEFAULT_PLACEHOLDER;
+    updateComposer();
     current.unwatch();
     setCovered(false);
     if (instant) {
@@ -3034,6 +3152,15 @@ label.sf-star:hover { transform: scale(1.12); }
     return el('label', { class: 'sf-field' }, el('span', null, label), control);
   }
 
+  /** Mağazanın KVKK aydınlatma metni; adresi ayarda girilmediyse hiç gösterilmez. */
+  function privacyNotice() {
+    const href = safeUrl(ui.config.privacyNoticeUrl);
+    return href
+      ? el('div', { class: 'sf-privacy' }, 'Kişisel verilerinizin nasıl işlendiğini ',
+        el('a', { href, target: '_blank', rel: 'noopener' }, 'KVKK Aydınlatma Metni'), "'nde okuyabilirsiniz.")
+      : null;
+  }
+
   function input(name, value, attrs) {
     return el('input', Object.assign({ class: 'sf-input', name, value: value || '' }, attrs));
   }
@@ -3089,6 +3216,7 @@ label.sf-star:hover { transform: scale(1.12); }
           field('Soyad', input('lastName', card.lastName, { autocomplete: 'family-name', maxlength: 100 }))),
         field('Cep telefonu', input('phone', card.phone, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '05XX XXX XX XX', maxlength: 20 })),
         field('E-posta', input('email', card.email, { type: 'email', inputmode: 'email', autocomplete: 'email', maxlength: 150 })),
+        privacyNotice(),
       ],
       required: [
         { name: 'firstName', label: 'Ad' },
@@ -3437,6 +3565,23 @@ label.sf-star:hover { transform: scale(1.12); }
     return draft
       ? el('div', { class: 'sf-photo' }, picture)
       : el('a', { class: 'sf-photo', href: src, target: '_blank', rel: 'noopener noreferrer', title: 'Fotoğrafı aç' }, picture);
+  }
+
+  const sizeLabel = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+  /** Temsilcinin gönderdiği dosya: fotoğraf ve video sohbette, belge yeni sekmede açılır. */
+  function attachmentCard(card) {
+    const href = safeUrl(card.url);
+    if (!href) return el('div', { class: 'sf-photo-missing' }, icon('file'), card.fileName || 'Dosya');
+    if (card.kind === 'image') {
+      return el('a', { class: 'sf-photo', href, target: '_blank', rel: 'noopener noreferrer', title: 'Fotoğrafı aç' },
+        el('img', { src: href, alt: card.fileName || 'Gönderilen fotoğraf', loading: 'lazy' }));
+    }
+    if (card.kind === 'video') return el('video', { class: 'sf-video', src: href, controls: true, playsinline: true, preload: 'metadata', 'aria-label': card.fileName || 'Video' });
+    return el('a', { class: 'sf-file', href, target: '_blank', rel: 'noopener noreferrer', title: card.fileName }, icon('file'),
+      el('div', { class: 'sf-file-text' },
+        el('div', { class: 'sf-file-name' }, card.fileName || 'Belge'),
+        card.size ? el('div', { class: 'sf-file-size' }, sizeLabel(Number(card.size))) : null));
   }
 
   const CARD_RENDERERS = {

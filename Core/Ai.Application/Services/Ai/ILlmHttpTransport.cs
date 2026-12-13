@@ -1,3 +1,4 @@
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -20,6 +21,18 @@ public interface ILlmHttpTransport
         HttpMethod method,
         string url,
         string? json,
+        string? apiKey,
+        int timeoutSeconds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// JSON olmayan gövdeyi (örn. ses dosyası taşıyan form) aynı kurallarla gönderir. Gövde tekrar denemede yeniden
+    /// okunamadığı için her denemede <paramref name="createContent"/> ile yeniden üretilir.
+    /// </summary>
+    Task<LlmHttpResult> SendContentAsync(
+        HttpMethod method,
+        string url,
+        Func<HttpContent?> createContent,
         string? apiKey,
         int timeoutSeconds,
         CancellationToken cancellationToken = default);

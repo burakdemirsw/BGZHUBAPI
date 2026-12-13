@@ -335,6 +335,9 @@ public class StorefrontAssistantService(
                     case StorefrontCodes.CardTypes.Photo:
                         notes.Add("ziyaretçi bir fotoğraf gönderdi");
                         break;
+                    case StorefrontCodes.CardTypes.Attachment:
+                        notes.Add($"müşteri temsilcisi bir dosya gönderdi: {GetString(card, "fileName")}");
+                        break;
                     case StorefrontCodes.CardTypes.CartAdded:
                         notes.Add($"sepete eklendi: {GetString(card, "productName")} {GetString(card, "variantLabel")}".TrimEnd());
                         break;

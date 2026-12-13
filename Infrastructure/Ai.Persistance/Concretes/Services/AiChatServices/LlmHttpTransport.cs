@@ -42,10 +42,21 @@ public sealed class LlmHttpTransport : ILlmHttpTransport
     }
 
     /// <inheritdoc />
-    public async Task<LlmHttpResult> SendAsync(
+    public Task<LlmHttpResult> SendAsync(
         HttpMethod method,
         string url,
         string? json,
+        string? apiKey,
+        int timeoutSeconds,
+        CancellationToken cancellationToken = default)
+        => SendContentAsync(
+            method, url, () => json is null ? null : new StringContent(json, Encoding.UTF8, "application/json"), apiKey, timeoutSeconds, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<LlmHttpResult> SendContentAsync(
+        HttpMethod method,
+        string url,
+        Func<HttpContent?> createContent,
         string? apiKey,
         int timeoutSeconds,
         CancellationToken cancellationToken = default)
@@ -64,8 +75,7 @@ public sealed class LlmHttpTransport : ILlmHttpTransport
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 if (!string.IsNullOrWhiteSpace(apiKey))
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-                if (json is not null)
-                    request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                request.Content = createContent();
 
                 var stopwatch = Stopwatch.StartNew();
                 using var response = await client.SendAsync(request, cancellationToken);

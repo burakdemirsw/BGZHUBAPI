@@ -95,6 +95,17 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<SendStorefrontChatMessageResponse>.Success(data));
     }
 
+    /// <summary>Ziyaretçi yazıyor: panelin açık Sohbetler ekranında birkaç saniye görünür, kaydedilmez.</summary>
+    [AllowAnonymous]
+    [HttpPost("typing")]
+    public async Task<ActionResult<ApiResponse<bool>>> NotifyTypingAsync(
+        [FromBody] StorefrontChatTypingRequest request,
+        CancellationToken cancellationToken)
+    {
+        await chatService.NotifyTypingAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
+    }
+
     /// <summary>Ziyaretçinin sohbete verdiği puan (1-5) ve isteğe bağlı yorumu.</summary>
     [AllowAnonymous]
     [HttpPost("rate")]

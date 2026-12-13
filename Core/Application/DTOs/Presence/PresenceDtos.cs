@@ -32,3 +32,30 @@ public record UserConnectionStatusDto(
 public record CompanyPresenceResponse(
     Guid CompanyId,
     List<OnlineUserDto> OnlineUsers);
+
+/// <summary>
+/// Bağlı bir kullanıcının oturum bilgisi (sunucunun belleğinden). Tarihler UTC.
+/// </summary>
+public record UserPresenceInfo(
+    Guid UserId,
+    DateTime ConnectedAt,
+    DateTime LastActivityAt,
+    int ConnectionCount);
+
+/// <summary>
+/// Aktif Kullanıcılar ekranının satırı: paneli şu anda açık olan kullanıcı. Tarihler UTC.
+/// </summary>
+/// <param name="ConnectedAt">Paneli açtığı an; sayfa yenilemede değişmez</param>
+/// <param name="LastActivityAt">Son tıklama / yazma anı (istemci en çok dakikada bir bildirir)</param>
+/// <param name="IsIdle">Panel açık ama bir süredir kullanılmıyor</param>
+/// <param name="ConnectionCount">Açık sekme / cihaz sayısı</param>
+public record ActiveUserResponse(
+    Guid UserId,
+    string FullName,
+    string Email,
+    Guid? CompanyId,
+    string? CompanyName,
+    DateTime ConnectedAt,
+    DateTime LastActivityAt,
+    bool IsIdle,
+    int ConnectionCount);

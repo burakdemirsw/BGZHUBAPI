@@ -1,0 +1,10 @@
+Sürüm 1.0.0.48 - 13.12.2026 15:04
+
+Aktif Kullanıcılar
+- Paneli açık olan kullanıcılar ve son hareketleri anlık izleniyor; liste yalnız Sistem Yöneticisi'ne açıktır.
+
+E-Ticaret AI Asistanı
+- KVKK aydınlatma metninizin adresi kaydedilebiliyor; sohbette ad soyad ve telefon istenen yerlerde bağlantısı görünür.
+- Asistan Bilgi Bankası'ndan daha çok kaydı okuyabiliyor: toplam sınır 12.000 karakterden 30.000 karaktere çıktı.
+- Tıklama verilerine en çok tıklanan ürünler eklendi: hangi ürünün kaç kişi tarafından incelendiği, sepete eklendiği ve
+  sitede açıldığı görünür. Bu sürümden önceki ürün tıklamalarında ürün bilgisi yoktur.

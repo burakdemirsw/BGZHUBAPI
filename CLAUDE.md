@@ -617,6 +617,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
 |------------|---------|-----------|--------|
 | `AuthController` | `AuthService` | User, Token | Public (no auth), register sonrası mail |
 | `UsersController` | `UserService` | User | |
+| `ActiveUsersController` (`api/ActiveUsers`) | `ActiveUserService`, `PresenceTracker` | User | Aktif Kullanıcılar: paneli şu anda açık olan kullanıcılar (bütün şirketler), `[SystemAdminRequired]` `POST list`. Veri tabloda değil bellektedir: oturumu açık her panel sekmesi `/hubs/presence`'a bağlanır, `ReportActivity` ile son hareketi (en çok dakikada bir) bildirir; API yeniden başlayınca liste boşalır, istemciler kendiliğinden yeniden bağlanır. 5 dk hareketsiz kullanıcı `IsIdle`; 1 dk içinde geri dönen (sayfa yenileme) aynı oturum sayılır. Bellek tek sunucu içindir. Menü: `Migrations/2026-12-13/AddActiveUsersMenu.sql`. Client: `/system/active-users`, bağlantı `PresenceService` (`app.ts`). |
 | `RolesController` | `RoleService` | Role | |
 | `MenusController` | `MenuService` | Menu | |
 | `RoleMenusController` | `RoleMenuService` | RoleMenu | Rol-Menü ilişkisi |
@@ -872,7 +873,9 @@ Sayfa `POST order-tracking/usage` ile bildirir (müşteriye açık, IP başına 
 çözülür, panelde istekteki site şirketin kullandığı sitelerden değilse kayıt yapılmaz. `EventType` / `Source` kodları
 `OrderTrackingUsageCodes`'tadır; yeni işlem eklenirse tablodaki CHECK de güncellenir. Kişi = tarayıcıda üretilen rastgele
 `VisitorId`; ad, telefon, IP ve sipariş numarası yazılmaz. Panel `POST order-tracking/usage/stats` `{companyId, days}` ile
-okur (gün Türkiye günü; client: `/otp/customer-panel`).
+okur (gün Türkiye günü; client: `/otp/customer-panel`). `ReferrerHost` (`AddOrderTrackingUsageReferrer.sql`, ilk scriptten sonra,
+API'den önce) sayfanın açıldığı sitenin alan adıdır. `page_open` yalnız sayfa ekranda görününce bildirilir: mağaza sayfayı kendi
+sitesine gizli gömerse site trafiği açılış sayılmasın.
 
 **Migration sırası** (kurulu DB):
 `Extension/2026-09-29/AddVerificationCodes.sql` → `Extension/2026-09-29/AddNetGsmExtension.sql` → `Extension/2026-09-29/AddTelsamExtension.sql` → `Wms/2026-09-29/AddWmsReturnClaimReasons.sql` → `Wms/2026-09-29/AddWmsAfterReturnClaimActions.sql` → `Wms/2026-09-29/AddWmsReturnClaims.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoCompanies.sql` → `Wms/2026-09-29/AddWmsBeforeReturnClaimInstructions.sql` → `Wms/2026-09-29/AddWmsOrderTrackingSettings.sql` → `Wms/2026-09-29/MergeWmsClaimStatusDesc.sql` → `Wms/2026-09-29/RenameWmsClaimStatus.sql` → `Wms/2026-09-29/RenameWmsReturnClaimTables.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargos.sql` → `Wms/2026-09-29/DropWmsReturnClaimCargoWarehouse.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoReference.sql` → `Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` → `Wms/2026-09-30/AddWmsReturnClaimIban.sql` → `Wms/2026-09-30/AddWmsReturnClaimValidDayLimitSetting.sql` → `Wms/2026-09-30/DeactivateWmsReturnClaimTransitStatuses.sql` → `Wms/2026-09-30/AlterWmsReturnClaimLineItemCodes.sql` → `Wms/2026-09-30/DropWmsReturnClaimSourceColumns.sql` → `2026-10-10/AddReturnClaimRequestDayLimitSetting.sql` (çekirdek şirket ayarı: `order_tracking` kategorisi + `return_claim_request_day_limit`) → `Wms/2026-10-10/AddWmsAfterReturnClaimActionIsBlocked.sql` → `2026-10-13/UpdateReturnClaimRequestDayLimitDefault.sql` (`return_claim_request_day_limit` varsayılanı 15 → 30) → `Extension/2026-10-13/AddOrderTrackingLinks.sql` (`dbo.OrderTrackingLinks` + `order_tracking_link_lifetime_days` ayarı; `order_tracking` kategorisini de kendisi ekler, 2026-10-10 çalışmamış veritabanında da hata vermez) → `Wms/2026-11-18/DropWmsReturnClaimOpenOrderIndex.sql` (iade satır/adet bazına geçti: `UQ_WmsReturnClaims_OpenOrder` kaldırılır) → `Wms/2026-11-18/AddWmsReturnClaimCreatedSmsSetting.sql` (`return_claim_created_sms` şablonu)
@@ -1030,6 +1033,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     kalmış eski widget.js), adı eksik oturum durdurulmaz. `SplitName` son kelimeyi soyad sayar; müşteri formu ve alıcı
     adı bununla dolu gelir. Ziyaretçi kendisi yazdığı için maskelenmez. Panelde müşteri yokken ad olarak gösterilir ve
     aranır; üye yalnız telefonla tanındıysa Sohbetler'de üyenin adı yerine yazılan ad görünür (`DisplayName`).
+- **KVKK aydınlatma metni** (`Migrations/Storefront/2026-12-13/AddStorefrontPrivacyNotice.sql`, API'den önce çalıştırılır):
+  `StorefrontWidgets.PrivacyNoticeUrl` (yalnız https, en fazla 500; geçersizse `STOREFRONT_046`). `save` isteğinde verilmezse
+  kayıtlı değer korunur, boş metin kaldırır. `config` cevabında döner; widget başlangıç kartında ve siparişteki iletişim
+  formunda bağlantıyı gösterir (`privacyNotice`). Onay kutusu değildir, onay kaydı tutulmaz. Kişisel bilgi isteyen yeni
+  form da bu satırı alır.
 - **Sitedeki üyeyi tanıma** (`Migrations/Storefront/2026-12-13/AddStorefrontMemberRecognition.sql`; `IStorefrontMemberService`):
   telefon girilince (`phone`; o an bulunamadıysa `start_checkout`'ta yeniden) numara sitedeki üyelerde aranır
   (`IStorefrontOrderGateway.FindMemberByPhoneAsync`, 8 sn sınır; hata sohbeti durdurmaz). Bulunan üye müşteri olarak
@@ -1073,7 +1081,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
 - **Tıklama verileri** (`Migrations/Storefront/2026-12-13/AddStorefrontClicks.sql`, API'den önce çalıştırılır; `IStorefrontClickService`):
   widget sohbet düğmesine, balona, yönlendirmelere ve ürün düğmelerine her tıklamayı `POST storefront-chat/click` ile bildirir
   (`dbo.StorefrontClicks`: `ClickType` `chat_open`, `product_details` / `product_cart` / `product_site` ya da yönlendirmenin
-  türü, `Placement` `launcher` / `teaser` / `chat` / `assistant` / `product_card` / `product_sheet`). Hangi ürün olduğu yazılmaz. Panel `POST api/StorefrontWidgets/click-stats` `{days}` ile okur (kişi = ayrı `VisitorId`, gün Türkiye günü).
+  türü, `Placement` `launcher` / `teaser` / `chat` / `assistant` / `product_card` / `product_sheet`). Ürün düğmesinde
+  `Target` ürünün sitedeki numarasıdır (`ExternalProductId`, ürün dizininde aranır; bulunamazsa boş); panel en çok tıklanan
+  10 ürünü (`TopProducts`) bundan çıkarır. Panel `POST api/StorefrontWidgets/click-stats` `{days}` ile okur (kişi = ayrı `VisitorId`, gün Türkiye günü).
   - `VisitorId` tarayıcıda üretilen rastgele değerdir; tıklamaya ad, telefon, IP ya da sohbet oturumu yazılmaz.
   - Yönlendirmede istekte tür ve yazı yoktur, yalnız adres / hazır soru gelir; karşılığı ayardan bulunur, bulunamazsa tıklama atlanır.
     Yönlendirme türü + adresi (ya da sorusu) ile ayırt edilir: yazısı değişirse aynı satır, adresi değişirse yeni satır olur.
@@ -1151,7 +1161,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `STOREFRONT_ASSISTANT`; widget'ta model seçilmez); log `AiRequestSources.StorefrontChat` + `SourceRecordId` = oturum. Talimat: kurallar + aktif
   ödeme yöntemleri + Bilgi Bankası (`IKnowledgeBaseService.GetPromptEntriesAsync`, uygulama `STOREFRONT_ASSISTANT`, genel +
   şirket kayıtları: politikalar en başta (kuralların da önünde), talimatlar "EK TALİMATLAR", bilgiler "MAĞAZA BİLGİLERİ";
-  son ikisi toplam `MaxKnowledgeLength`). Araçlar yalnız okur: `search_products`,
+  son ikisi toplam `MaxKnowledgeLength`, 30.000 karakter; sığmayan kayıt AI'a verilmez). Araçlar yalnız okur: `search_products`,
   `get_product_details`, `find_similar_products`, `show_products` (ürün kartı, en fazla `MaxProductCards`), `view_cart`; en fazla
   `MaxToolRounds` tur.
   Kumaş, kalıp, ölçü gibi sorular `get_product_details` → `description` ile cevaplanır: Ticimax `UrunKarti.Aciklama`,

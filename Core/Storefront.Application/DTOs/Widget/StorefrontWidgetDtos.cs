@@ -30,7 +30,8 @@ public record StorefrontWidgetResponse(
     IReadOnlyList<StorefrontShortcutSetting> Shortcuts,
     int CriticalStock,
     bool IsLauncherTextEnabled,
-    string ThemeCode);
+    string ThemeCode,
+    string? PrivacyNoticeUrl);
 
 /// <summary>Widget'ın bağlanabileceği e-ticaret eklentisi.</summary>
 public record StorefrontSourceOptionResponse(
@@ -63,6 +64,8 @@ public record StorefrontWidgetPageResponse(
 /// CriticalStock: sohbette satılabilir stok bulunurken sitedeki stoktan her varyant için düşülen adet (0: düşülmez).
 /// Verilmezse kayıtlı değer korunur.
 /// ThemeCode: sohbet penceresinin hazır görünümü (classic, boutique, soft, dark). Verilmezse kayıtlı değer korunur.
+/// PrivacyNoticeUrl: mağazanın KVKK aydınlatma metninin adresi (yalnız https, en fazla 500 karakter). Verilmezse kayıtlı
+/// değer korunur; boş metin bağlantıyı kaldırır.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -83,4 +86,5 @@ public record SaveStorefrontWidgetRequest(
     IReadOnlyList<StorefrontShortcutSetting>? Shortcuts = null,
     int? CriticalStock = null,
     bool? IsLauncherTextEnabled = null,
-    string? ThemeCode = null);
+    string? ThemeCode = null,
+    string? PrivacyNoticeUrl = null);

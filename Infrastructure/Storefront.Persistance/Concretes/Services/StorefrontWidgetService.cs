@@ -27,6 +27,7 @@ public partial class StorefrontWidgetService(
     private const int MaxLauncherTextLength = 80;
     private const int MaxBankTransferInfoLength = 1000;
     private const int MaxAllowedDomainsLength = 1000;
+    private const int MaxPrivacyNoticeUrlLength = 500;
     private const decimal MinAiCostLimit = 0.01m;
     private const decimal MaxAiCostLimit = 10000m;
     private const int MaxCriticalStock = 1000;
@@ -72,6 +73,8 @@ public partial class StorefrontWidgetService(
         if (request.CriticalStock is < 0 or > MaxCriticalStock)
             throw StorefrontErrors.CriticalStockInvalid(MaxCriticalStock);
 
+        var privacyNoticeUrl = NormalizePrivacyNoticeUrl(request.PrivacyNoticeUrl);
+
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, SupportedProviderCodes, cancellationToken);
         if (!sources.Any(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled))
             throw StorefrontErrors.SourceExtensionInvalid;
@@ -105,6 +108,8 @@ public partial class StorefrontWidgetService(
         widget.ThemeCode = themeCode ?? widget.ThemeCode;
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
         widget.IsPhoneRequiredBeforeChat = request.IsPhoneRequiredBeforeChat ?? widget.IsPhoneRequiredBeforeChat;
+        if (request.PrivacyNoticeUrl is not null)
+            widget.PrivacyNoticeUrl = privacyNoticeUrl;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
         widget.ShippingCompanyExternalId = request.ShippingCompanyExternalId is > 0 ? request.ShippingCompanyExternalId : null;
         if (request.WorkingHours is { } workingHours)
@@ -166,6 +171,18 @@ public partial class StorefrontWidgetService(
         return domains;
     }
 
+    /// <summary>Ziyaretçi bu adrese yönlendirilir; yalnız https kabul edilir. Boşsa null döner (bağlantı gösterilmez).</summary>
+    private static string? NormalizePrivacyNoticeUrl(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return Uri.TryCreate(value.Trim(), UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps
+               && url.AbsoluteUri.Length <= MaxPrivacyNoticeUrlLength
+            ? url.AbsoluteUri
+            : throw StorefrontErrors.PrivacyNoticeUrlInvalid(MaxPrivacyNoticeUrlLength);
+    }
+
     private static string? Truncate(string? value, int maxLength)
         => string.IsNullOrEmpty(value) ? null : value.Length <= maxLength ? value : value[..maxLength];
 
@@ -192,7 +209,8 @@ public partial class StorefrontWidgetService(
         shortcutService.GetSettings(w),
         w.CriticalStock,
         w.IsLauncherTextEnabled,
-        w.ThemeCode);
+        w.ThemeCode,
+        w.PrivacyNoticeUrl);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

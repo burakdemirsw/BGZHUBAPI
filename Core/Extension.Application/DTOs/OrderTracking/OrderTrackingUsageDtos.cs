@@ -34,14 +34,16 @@ public static class OrderTrackingUsageCodes
 
 /// <summary>
 /// Müşterinin yaptığı işlem (müşteriye açık). Bağlantıyla gelindiyse Token dolu olur, şirket ve site ondan çözülür;
-/// panelde CompanyId ve ExtensionId gönderilir. VisitorId: tarayıcıda üretilen rastgele değer.
+/// panelde CompanyId ve ExtensionId gönderilir. VisitorId: tarayıcıda üretilen rastgele değer. ReferrerHost: sayfanın
+/// açıldığı sitenin alan adı.
 /// </summary>
 public sealed record OrderTrackingUsageRequest(
     Guid VisitorId,
     string EventType,
     string? Token = null,
     Guid? CompanyId = null,
-    Guid? ExtensionId = null);
+    Guid? ExtensionId = null,
+    string? ReferrerHost = null);
 
 /// <summary>Son kaç günün kullanımı (bugün dahil, Türkiye günü).</summary>
 public sealed record OrderTrackingUsageStatsRequest(Guid CompanyId, int Days = 30);

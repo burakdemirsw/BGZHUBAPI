@@ -17,6 +17,9 @@ public class StorefrontClick : BaseEntity
     public string Placement { get; set; } = string.Empty;
     /// <summary>Yönlendirmenin tıklandığı andaki yazısı; diğer tıklamalarda boş.</summary>
     public string? Label { get; set; }
-    /// <summary>Yönlendirmeyi ayırt eden değer: sayfanın adresi ya da hazır soru; sipariş takipte ve diğer tıklamalarda boş.</summary>
+    /// <summary>
+    /// Yönlendirmede sayfanın adresi ya da hazır soru, ürün düğmesinde ürünün sitedeki numarası (ExternalProductId; ürün
+    /// dizinde bulunamadıysa boş); sipariş takipte ve sohbeti açmada boş.
+    /// </summary>
     public string? Target { get; set; }
 }
