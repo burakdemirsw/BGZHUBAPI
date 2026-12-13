@@ -23,6 +23,9 @@ public interface IStorefrontPushNotifier
     /// <summary>Ürün listesi siteden okunamadı. Çağıran yalnız durum ilk kez başarısıza döndüğünde çağırır.</summary>
     Task NotifyCatalogSyncFailedAsync(Guid companyId, Guid companyExtensionId, string? errorMessage, CancellationToken cancellationToken = default);
 
-    /// <summary>Ziyaretçi sitedeki sohbete mesaj yazdı (asistan cevaplasa da, sohbeti temsilci devralmış olsa da).</summary>
+    /// <summary>
+    /// Ziyaretçi sitedeki sohbete mesaj yazdı. Şirket "Yalnız cevabımı bekleyen sohbetlerde gönder"i seçtiyse yalnız
+    /// temsilcinin devraldığı sohbette gider.
+    /// </summary>
     Task NotifyMessageReceivedAsync(StorefrontMessagePush message, CancellationToken cancellationToken = default);
 }

@@ -46,9 +46,13 @@ public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTy
             SortOrder: 4),
         new(StorefrontPushTypes.NewMessage,
             "Yeni mesaj geldi",
-            "Ziyaretçi sitenizdeki sohbete mesaj yazdığında; asistan cevap verse de gelir. Aynı sohbetin yeni bildirimi öncekinin yerine geçer. Sohbeti siz devraldıysanız cevabınızın beklendiği yazar.",
+            "Ziyaretçi sitenizdeki sohbete mesaj yazdığında; asistan cevap verse de gelir (aşağıdaki seçenek kapalıyken). Aynı sohbetin yeni bildirimi öncekinin yerine geçer. Sohbeti siz devraldıysanız cevabınızın beklendiği yazar.",
             StorefrontPushTypes.ConversationsUrl,
             IsDefaultEnabled: true,
-            SortOrder: 5)
+            SortOrder: 5,
+            PushNotificationParameterDefinition.Bool(
+                "Yalnız cevabımı bekleyen sohbetlerde gönder",
+                "Asistanın cevapladığı sohbetlerde bildirim gelmez; yalnız sizin devraldığınız sohbetlere mesaj yazılınca gelir.",
+                false))
     ];
 }

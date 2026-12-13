@@ -73,6 +73,11 @@ public sealed class StorefrontPushNotifier(
     {
         try
         {
+            // Şirket yalnız cevabını bekleyen sohbetleri istediyse asistanın cevaplayacağı mesajda bildirim gitmez
+            if (!message.IsWaitingOperator
+                && (await publisher.GetTypeStateAsync(message.CompanyId, StorefrontPushTypes.NewMessage, cancellationToken)).ParameterValue == 1)
+                return;
+
             await publisher.PublishAsync(new PushNotificationMessage(
                 message.CompanyId,
                 StorefrontPushTypes.NewMessage,

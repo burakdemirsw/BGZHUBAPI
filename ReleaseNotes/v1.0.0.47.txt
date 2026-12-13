@@ -1,0 +1,5 @@
+Sürüm 1.0.0.47 - 13.12.2026 14:35
+
+E-Ticaret AI Asistanı
+- Bildirim Ayarları'ndaki "Yeni mesaj geldi" satırına "Yalnız cevabımı bekleyen sohbetlerde gönder" seçeneği eklendi:
+  işaretlerseniz asistanın cevapladığı sohbetlerde bildirim gelmez, yalnız devraldığınız sohbetlerde gelir.
