@@ -6,7 +6,7 @@ namespace OrderSms.Domain.Entities;
 /// <summary>
 /// dbo.OrderSmsWebhookEvents — e-ticaret sitesinden gelen sipariş durumu bildirimi (Ticimax webhook). Bildirim önce
 /// kaydedilir, istek hemen yanıtlanır; SMS kuyruktan işlenir. Kuyruk kaçırırsa ya da sipariş siteden okunamazsa arka plan
-/// işi yeniden dener. SMS'in kendisi <see cref="OrderSmsMessage"/>'dadır; aynı sipariş + durum için SMS yine bir kez açılır.
+/// işi yeniden dener. Id, eklenti katmanındaki kaydın (dbo.ExtensionWebhookEvents) kimliğiyle aynıdır. SMS'in kendisi <see cref="OrderSmsMessage"/>'dadır; aynı sipariş + durum için SMS yine bir kez açılır.
 /// </summary>
 public class OrderSmsWebhookEvent : BaseEntity
 {

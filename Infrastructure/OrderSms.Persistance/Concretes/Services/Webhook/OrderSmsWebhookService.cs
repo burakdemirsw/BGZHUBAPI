@@ -46,7 +46,7 @@ public sealed class OrderSmsWebhookService(
         var now = DateTime.UtcNow;
         var webhookEvent = new OrderSmsWebhookEvent
         {
-            Id = Guid.NewGuid(),
+            Id = notice.EventId,
             CompanyId = notice.CompanyId,
             SourceCompanyExtensionId = notice.SourceCompanyExtensionId,
             ProviderCode = notice.ProviderCode,

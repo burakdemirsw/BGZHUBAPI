@@ -32,6 +32,12 @@ public static class OrderSmsCodes
 
         /// <summary>Sipariş siteden okunamadı; deneme hakkı bitene kadar takip turu yeniden dener.</summary>
         public const byte Failed = 4;
+
+        /// <summary>
+        /// Sitenin kullanıcı adı / şifresi hatalıydı. Bu tabloda saklanmaz (bildirim eklenti katmanında reddedilir), yalnız
+        /// panelin bildirim listesinde döner.
+        /// </summary>
+        public const byte Rejected = 5;
     }
 
     /// <summary>dbo.OrderSmsSettings.LookbackHours: son bu kadar saatte durumu değişen siparişlere SMS gider.</summary>

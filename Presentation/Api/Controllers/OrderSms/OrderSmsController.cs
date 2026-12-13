@@ -27,6 +27,7 @@ public class OrderSmsController(
     IOrderSmsCargoMappingService cargoMappingService,
     IOrderSmsChannelService channelService,
     IOrderSmsMessageService messageService,
+    IOrderSmsWebhookEventService webhookEventService,
     IOrderSmsReportService reportService,
     IOrderSmsDispatchService dispatchService) : ControllerBase
 {
@@ -191,6 +192,20 @@ public class OrderSmsController(
     {
         var data = await dispatchService.RetryAsync(CurrentUserId, request.Id, cancellationToken);
         return Ok(ApiResponse<OrderSmsMessageResponse>.Success(data));
+    }
+
+    #endregion
+
+    #region Site bildirimleri
+
+    /// <summary>Siteden gelen sipariş bildirimlerinin (webhook) filtreli sayfası ve SMS sonuçları (en yeni önce; son 30 gün saklanır).</summary>
+    [HttpPost("webhook-events/paged")]
+    public async Task<ActionResult<ApiResponse<PagedResult<OrderSmsWebhookEventResponse>>>> GetWebhookEventsPagedAsync(
+        [FromBody] OrderSmsWebhookEventPagedRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await webhookEventService.GetPagedAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<OrderSmsWebhookEventResponse>>.Success(data));
     }
 
     #endregion

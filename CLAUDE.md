@@ -446,7 +446,9 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   gövdede `user` / `pass` gelirse onlar da tutmalıdır (Ticimax'in gövde biçimi belgelenmemiş). Gövde
   `WebhookRequestReader` (Api) ile okunur: JSON ya da form, `data` nesne / JSON metni / yoksa kök; kayda giden veriden
   şifre ve kişisel alanlar (e-posta, telefon, adres) her derinlikte çıkarılır. Her bildirim `dbo.ExtensionWebhookEvents`'e
-  yazılır (1 uygulama aldı, 2 alan yok, 3 iletilemedi; 30 günden eskiler en fazla saatte bir silinir) ve o sağlayıcı + türü
+  yazılır (1 uygulama aldı, 2 alan yok, 3 iletilemedi, 4 reddedildi: adres doğru ama kullanıcı adı / şifre hatalı, hangisinin tutmadığı ve uzunluğu `ResultMessage`'da, değerler yazılmaz —
+  `Migrations/Extension/2026-12-13/AddExtensionWebhookRejectedStatus.sql`, API'den önce; adres anahtarı bilinmeyen istek
+  şirketi bulunamadığı için kaydedilmez; 30 günden eskiler en fazla saatte bir silinir) ve o sağlayıcı + türü
   işleyen `IExtensionWebhookHandler`'lara verilir: uygulama kendi katmanında uygular ve DI'a ekler (E-Ticaret SMS:
   `TicimaxOrderSmsWebhookHandler`). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
   bilinmeyen adres 404 (`EXTENSION_033`), anahtar / kullanıcı adı / şifre hatası 401 (`EXTENSION_034`). Panel:
@@ -1473,7 +1475,8 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   da sayı değilse `ProviderStatusCode` boş yazılır, işlenirken siparişin sitedeki durumu okunup doldurulur. Şirketin seçili
   sitesi bu bağlantı değilse ya da bildirimde sipariş no / durum yoksa (Ticimax'in bütün sipariş işlemleri aynı adrese
   gelebilir) kaydetmeden geçer. Aksi hâlde bildirim `OrderSmsWebhookEvents`'e yazılır (durum 1 bekliyor / 2 işlendi /
-  3 atlandı / 4 başarısız; uygulama kapalıysa "atlandı"), yanıt hemen döner; `OrderSmsWebhookQueue` (bellek içi kanal) +
+  3 atlandı / 4 başarısız; uygulama kapalıysa "atlandı"; `Id` eklenti kaydınınkiyle aynıdır, eski kayıtlar
+  `Migrations/OrderSms/2026-12-13/LinkOrderSmsWebhookEvents.sql` ile eşlenir), yanıt hemen döner; `OrderSmsWebhookQueue` (bellek içi kanal) +
   `OrderSmsWebhookWorker` (4 paralel) `ProcessAsync` ile işler. Dispatcher siparişi siteden yeniden okur (telefon, kargo,
   takip no) ama metni **bildirimdeki durum koduna** göre seçer; aynı tekil indeks çift SMS'i engeller (aynı durum için
   birden çok işlem bildirimi gelse de tek SMS). Atlanır: uygulama kapalı, site değişti, `ActivatedDate`'ten önceki ya da
@@ -1494,10 +1497,13 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   `POST templates/save-all` (kurulum sihirbazı; önce hepsi doğrulanır, tek `SaveChanges`), `GET cargo-mappings`,
   `POST cargo-mappings/save|delete`, `GET channels`, `POST channels/save` (`channelKey`, `isSmsEnabled`; yalnız listedeki
   kaynak), `POST messages/paged` (`orderStatusCode` filtresi; tarihler Türkiye günü),
-  `POST messages/retry`, `POST report` (`OrderSmsReportService`; Türkiye günü, varsayılan 30, en fazla 366 gün; toplamlar,
+  `POST messages/retry`, `POST webhook-events/paged` (`OrderSmsWebhookEventService`: şirketin `ExtensionWebhookEvents`
+  sipariş bildirimleri + aynı `Id`'li `OrderSmsWebhookEvents` sonucu + SMS'in durumu; 1 bekliyor, 2 SMS'e alındı, 3 SMS
+  gerekmedi, 4 işlenemedi, 5 reddedildi), `POST report` (`OrderSmsReportService`; Türkiye günü, varsayılan 30, en fazla 366 gün; toplamlar,
   günlük seyir, durum / hata nedeni (ilk 10) / SMS firması kırılımı).
   Client: `/order-sms/setup` (Kurulum Sihirbazı: site → terminal → durumlar ve metinler → arka plan servisi → uygulamayı açma),
-  `/order-sms/settings`, `/order-sms/templates`, `/order-sms/cargo-mappings`, `/order-sms/messages`, `/order-sms/reports`.
+  `/order-sms/settings`, `/order-sms/templates`, `/order-sms/cargo-mappings`, `/order-sms/messages`, `/order-sms/webhook-events`
+  (Site Bildirimleri; menü: `Migrations/OrderSms/2026-12-13/AddOrderSmsWebhookEventsMenu.sql`), `/order-sms/reports`.
   Menü: `Migrations/OrderSms/2026-12-12/AddOrderSmsMenus.sql` ("E-Ticaret SMS" başlığı altında 7 menü; Arka Plan
   Servisleri `/background-jobs` da bu başlıkta; Sistem Yöneticisi, Şirket Yöneticisi ve yeni "E-Ticaret SMS" rolü).
 - **Her uygulamanın menüsünün sonu: önce Kurulum Sihirbazı, en sonda Bildirim Ayarları.** Uygulamaya menü eklenince

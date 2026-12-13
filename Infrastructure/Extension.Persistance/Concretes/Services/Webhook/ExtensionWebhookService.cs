@@ -23,9 +23,6 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         private const int PayloadMaxLength = 4000;
         private const int ResultMessageMaxLength = 1000;
 
-        /// <summary>Kullanıcı adı / şifresi tutmayan isteğin kaydı bu metinle başlar (durumu "başarısız"; alınan bildirim sayılmaz).</summary>
-        private const string RejectedMessagePrefix = "Reddedildi: ";
-
         private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(1);
         private static long _lastCleanupTicks;
 
@@ -133,9 +130,12 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 .Select(w => new { w.Token, w.UserName, w.PasswordHash })
                 .FirstOrDefaultAsync(cancellationToken);
 
+            // Reddedilen istek sayılmaz: kart "bildirim geliyor" derken bilgilerin doğru girildiğini söyler. Metin koşulu
+            // 1.0.0.52'nin "başarısız" koduyla yazdığı ret kayıtları içindir.
             var events = _eventRepository.GetWhere(
                 e => e.CompanyExtensionId == companyExtensionId
-                     && (e.ResultMessage == null || !e.ResultMessage.StartsWith(RejectedMessagePrefix)), tracking: false);
+                     && e.StatusCode != EventStatuses.Rejected
+                     && (e.ResultMessage == null || !e.ResultMessage.StartsWith(ExtensionWebhookCodes.RejectedMessagePrefix)), tracking: false);
             var lastReceivedDate = await events.MaxAsync(e => (DateTime?)e.CreatedDate, cancellationToken);
             var todayStart = TurkeyTodayStartUtc();
             var todayCount = await events.CountAsync(e => e.CreatedDate >= todayStart, cancellationToken);
@@ -220,8 +220,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         /// <summary>Reddedilen isteği nedeniyle kaydeder; kayıt yazılamazsa siteye yine 401 döner.</summary>
         private async Task SaveRejectedEventAsync(ExtensionWebhookEvent webhookEvent, string reason)
         {
-            webhookEvent.StatusCode = EventStatuses.Failed;
-            webhookEvent.ResultMessage = Truncate(RejectedMessagePrefix + reason, ResultMessageMaxLength);
+            webhookEvent.StatusCode = EventStatuses.Rejected;
+            webhookEvent.ResultMessage = Truncate(ExtensionWebhookCodes.RejectedMessagePrefix + reason, ResultMessageMaxLength);
             try
             {
                 await _eventRepository.AddAsync(webhookEvent);

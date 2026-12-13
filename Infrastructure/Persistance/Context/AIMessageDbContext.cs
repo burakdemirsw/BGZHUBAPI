@@ -1349,6 +1349,7 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(e => new { e.CompanyExtensionId, e.CreatedDate }).HasDatabaseName("IX_ExtensionWebhookEvents_CompanyExtension_Created");
+                entity.HasIndex(e => new { e.CompanyId, e.CreatedDate }).HasDatabaseName("IX_ExtensionWebhookEvents_Company_Created");
                 entity.HasIndex(e => e.CreatedDate).HasDatabaseName("IX_ExtensionWebhookEvents_Created");
             });
 

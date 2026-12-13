@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using OrderSms.Application.DTOs;
+using OrderSms.Domain.Entities.ReadOnly;
 
 namespace OrderSms.Application.Repositories;
 
@@ -22,7 +24,7 @@ public sealed record OrderSmsCompanyExtensionInfo(
     bool? IsConnectionTestPassed);
 
 /// <summary>
-/// Ana sistem tablolarından (Users, Companies, CompanyExtensions, CompanyExtensionWebhooks, ExtensionDefinitions) salt okunur bilgiler.
+/// Ana sistem tablolarından (Users, Companies, CompanyExtensions, CompanyExtensionWebhooks, ExtensionWebhookEvents, ExtensionDefinitions) salt okunur bilgiler.
 /// Yazma ana sistemin işidir.
 /// </summary>
 public interface IOrderSmsReferenceRepository
@@ -58,6 +60,9 @@ public interface IOrderSmsReferenceRepository
 
     /// <summary>Eklenti bağlantısının bildirim (webhook) bilgileri oluşturulmuş mu.</summary>
     Task<bool> IsWebhookConfiguredAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Şirketin eklentilerinden gelen, verilen türlerdeki bildirimler (izlenmeyen sorgu; sıralama ve sayfalama çağırandadır).</summary>
+    IQueryable<OrderSmsExtensionWebhookEventRef> GetExtensionWebhookEvents(Guid companyId, IReadOnlyCollection<string> resources);
 
     /// <summary>Uygulamadaki aktif kargo firmaları; şirkette açık olanlar önce.</summary>
     Task<List<OrderSmsCargoOption>> GetCargoOptionsAsync(Guid companyId, CancellationToken cancellationToken = default);

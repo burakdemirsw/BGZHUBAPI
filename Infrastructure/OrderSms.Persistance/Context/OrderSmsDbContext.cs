@@ -31,6 +31,9 @@ public class OrderSmsDbContext : DbContext
     /// <summary>Eklenti bağlantılarının bildirim (webhook) bilgileri — yalnız okuma.</summary>
     public DbSet<OrderSmsWebhookRef> CompanyExtensionWebhooks => Set<OrderSmsWebhookRef>();
 
+    /// <summary>Eklentilerden gelen bildirimler — yalnız okuma.</summary>
+    public DbSet<OrderSmsExtensionWebhookEventRef> ExtensionWebhookEvents => Set<OrderSmsExtensionWebhookEventRef>();
+
     /// <summary>Eklenti tanımları — yalnız okuma.</summary>
     public DbSet<OrderSmsExtensionRef> ExtensionDefinitions => Set<OrderSmsExtensionRef>();
 
@@ -66,6 +69,17 @@ public class OrderSmsDbContext : DbContext
             entity.HasKey(e => e.Id);
         });
 
+        modelBuilder.Entity<OrderSmsExtensionWebhookEventRef>(entity =>
+        {
+            entity.ToTable("ExtensionWebhookEvents", "dbo");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ProviderCode).HasMaxLength(50);
+            entity.Property(e => e.Resource).HasMaxLength(30);
+            entity.Property(e => e.ExternalId).HasMaxLength(100);
+            entity.Property(e => e.Payload).HasMaxLength(4000);
+            entity.Property(e => e.ResultMessage).HasMaxLength(1000);
+        });
+
         modelBuilder.Entity<OrderSmsExtensionRef>(entity =>
         {
             entity.ToTable("ExtensionDefinitions", "dbo");
@@ -94,7 +108,8 @@ public class OrderSmsDbContext : DbContext
         var changed = ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => e.Entity)
-            .FirstOrDefault(e => e is OrderSmsUserRef or OrderSmsCompanyRef or OrderSmsCompanyExtensionRef or OrderSmsWebhookRef or OrderSmsExtensionRef);
+            .FirstOrDefault(e => e is OrderSmsUserRef or OrderSmsCompanyRef or OrderSmsCompanyExtensionRef or OrderSmsWebhookRef
+                or OrderSmsExtensionWebhookEventRef or OrderSmsExtensionRef);
 
         if (changed is not null)
             throw new InvalidOperationException(

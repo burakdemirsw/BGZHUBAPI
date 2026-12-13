@@ -1,0 +1,5 @@
+Sürüm 1.0.0.53 - 13.12.2026 18:15
+
+E-Ticaret SMS
+- E-ticaret sitesinden gelen sipariş bildirimleri sonuçlarıyla birlikte listelenir. Kullanıcı adı ya da şifresi hatalı
+  olduğu için kabul edilmeyen bildirimler de kaydedilir.

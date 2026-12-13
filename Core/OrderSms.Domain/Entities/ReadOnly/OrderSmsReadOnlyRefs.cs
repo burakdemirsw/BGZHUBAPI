@@ -42,6 +42,27 @@ public class OrderSmsWebhookRef
     public string? PasswordHash { get; set; }
 }
 
+/// <summary>dbo.ExtensionWebhookEvents — siteden gelen bütün bildirimler; panelde listelenir.</summary>
+public class OrderSmsExtensionWebhookEventRef
+{
+    /// <summary>Bildirim E-Ticaret SMS'e alındıysa <see cref="OrderSmsWebhookEvent"/> aynı kimliği taşır.</summary>
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public string ProviderCode { get; set; } = string.Empty;
+
+    /// <summary>Bildirim türü (order, order-created, product).</summary>
+    public string Resource { get; set; } = string.Empty;
+
+    /// <summary>Sipariş bildiriminde sipariş numarası; okunamadıysa null.</summary>
+    public string? ExternalId { get; set; }
+    public string? Payload { get; set; }
+
+    /// <summary>Eklenti katmanının sonucu (ExtensionWebhookCodes.EventStatuses).</summary>
+    public byte StatusCode { get; set; }
+    public string? ResultMessage { get; set; }
+    public DateTime CreatedDate { get; set; }
+}
+
 /// <summary>dbo.ExtensionDefinitions — eklentinin kodu, adı ve kategorisi için okunur.</summary>
 public class OrderSmsExtensionRef
 {

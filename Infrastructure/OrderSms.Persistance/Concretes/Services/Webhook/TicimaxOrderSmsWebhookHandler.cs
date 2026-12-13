@@ -41,6 +41,7 @@ public sealed class TicimaxOrderSmsWebhookHandler(IOrderSmsWebhookService webhoo
 
         // Ticimax data'sı: Siparis { ID, SiparisDurumu, SiparisNo, Tutar, UyeID, ... } (sarmalı ya da sarmalsız).
         var notice = new OrderSmsWebhookNotice(
+            context.EventId,
             context.CompanyId,
             context.CompanyExtensionId,
             OrderSmsCodes.SourceProviders.Ticimax,

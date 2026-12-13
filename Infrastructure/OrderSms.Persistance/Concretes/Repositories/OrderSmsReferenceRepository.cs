@@ -9,6 +9,7 @@ using OrderSms.Application.DTOs;
 using OrderSms.Application.Repositories;
 using OrderSms.Domain.Constants;
 using OrderSms.Domain.Entities;
+using OrderSms.Domain.Entities.ReadOnly;
 using OrderSms.Persistance.Concretes.Services.Common;
 using OrderSms.Persistance.Context;
 
@@ -105,6 +106,11 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
     public Task<bool> IsWebhookConfiguredAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
         => context.CompanyExtensionWebhooks.AsNoTracking()
             .AnyAsync(w => w.CompanyExtensionId == companyExtensionId && w.PasswordHash != null && w.PasswordHash != "", cancellationToken);
+
+    /// <inheritdoc />
+    public IQueryable<OrderSmsExtensionWebhookEventRef> GetExtensionWebhookEvents(Guid companyId, IReadOnlyCollection<string> resources)
+        => context.ExtensionWebhookEvents.AsNoTracking()
+            .Where(e => e.CompanyId == companyId && resources.Contains(e.Resource));
 
     /// <inheritdoc />
     public async Task<List<OrderSmsCargoOption>> GetCargoOptionsAsync(Guid companyId, CancellationToken cancellationToken = default)

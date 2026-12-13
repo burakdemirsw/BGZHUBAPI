@@ -51,7 +51,13 @@ namespace Extension.Domain.Entities
 
             /// <summary>Uygulamaya iletilirken hata oluştu.</summary>
             public const byte Failed = 3;
+
+            /// <summary>Adres doğru ama sitenin gönderdiği kullanıcı adı / şifre hatalı; işlenmedi, siteye 401 döndü.</summary>
+            public const byte Rejected = 4;
         }
+
+        /// <summary>Reddedilen bildirimin sonuç metni bununla başlar; devamında kullanıcı adı mı şifre mi tutmadığı yazar.</summary>
+        public const string RejectedMessagePrefix = "Reddedildi: ";
 
         /// <summary>Bu kadar günden eski bildirim kayıtları silinir.</summary>
         public const int RetentionDays = 30;
