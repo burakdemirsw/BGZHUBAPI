@@ -49,9 +49,9 @@ namespace Persistance.Concretes.Services
             new("EXTENSION", "Eklentiler", false, "Extension", "CompanyExtension"),
             new("AI", "AI Altyapısı", false, "Ai", "KnowledgeBase"),
             new("NOTIFICATION", "Bildirimler", false, "Notification", "Push", "CompanyPushNotification"),
-            new("SUBSCRIPTION", "Abonelik", false, "Plan", "Subscription"),
+            new("SUBSCRIPTION", "Abonelik", false, "Plan", "Subscription", "PayTr"),
             new("SYSTEM", "Sistem & Ayarlar", false,
-                "AppLog", "BackgroundJob", "Deploy", "BlockedIp", "ReleaseNote", "ExchangeRate", "MailSetting",
+                "AppLog", "BackgroundJob", "Deploy", "BlockedIp", "ReleaseNote", "ExchangeRate", "Mail",
                 "Cloudinary", "AwsS3", "FeedSyncJob", "Cities", "Countries", "Districts", "Neighbourhoods"),
             new(OtherCode, "Diğer", false),
             new(BackupCode, "Yedek Tablolar", false)

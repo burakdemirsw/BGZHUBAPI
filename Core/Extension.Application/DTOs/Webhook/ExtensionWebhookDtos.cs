@@ -41,6 +41,7 @@ namespace Extension.Application.DTOs.Webhook
     /// <param name="Resources">Sağlayıcının bildirim türleri (order, order-created, product).</param>
     /// <param name="LastReceivedDate">Son bildirimin zamanı (UTC).</param>
     /// <param name="TodayCount">Bugün (Türkiye saati) gelen bildirim sayısı.</param>
+    /// <param name="ResourceStats">Aynı bilgiler bildirim türü başına; hiç bildirimi gelmeyen tür listede yoktur.</param>
     public sealed record ExtensionWebhookInfoResponse(
         Guid CompanyExtensionId,
         string ExtensionName,
@@ -51,7 +52,11 @@ namespace Extension.Application.DTOs.Webhook
         string? UserName,
         IReadOnlyList<string> Resources,
         DateTime? LastReceivedDate,
-        int TodayCount);
+        int TodayCount,
+        IReadOnlyList<ExtensionWebhookResourceStat> ResourceStats);
+
+    /// <summary>Bir bildirim türünün son bildirimi (UTC) ve bugünkü (Türkiye saati) sayısı.</summary>
+    public sealed record ExtensionWebhookResourceStat(string Resource, DateTime LastReceivedDate, int TodayCount);
 
     /// <summary>Yeni oluşturulan bildirim bilgileri; şifre yalnız bu yanıtta döner.</summary>
     public sealed record ExtensionWebhookCredentialsResponse(string Token, string UserName, string Password);

@@ -50,7 +50,7 @@ internal static class StorefrontDomainRules
             return false;
 
         var trimmedOrigin = origin.Trim().TrimEnd('/');
-        if (panelOrigins.Any(p => string.Equals(p.Trim().TrimEnd('/'), trimmedOrigin, StringComparison.OrdinalIgnoreCase)))
+        if (IsPanelOrigin(trimmedOrigin, panelOrigins))
             return true;
 
         var host = NormalizeDomain(trimmedOrigin);
@@ -60,6 +60,11 @@ internal static class StorefrontDomainRules
         return Split(allowedDomains).Any(domain =>
             host == domain || host.EndsWith("." + domain, StringComparison.Ordinal));
     }
+
+    /// <summary>İstek panelin kendi adresinden mi ("Bu Sayfada Dene").</summary>
+    public static bool IsPanelOrigin(string? origin, IEnumerable<string> panelOrigins)
+        => !string.IsNullOrWhiteSpace(origin)
+            && panelOrigins.Any(p => string.Equals(p.Trim().TrimEnd('/'), origin.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Ürün / görsel adresini kartta açılabilir mutlak adrese çevirir: mutlak http(s) adres olduğu gibi kalır,

@@ -1,0 +1,28 @@
+Sürüm 1.0.0.54 - 13.12.2026 20:20
+
+E-Ticaret AI Asistanı
+- Ticimax sitesinden gelen ürün bildirimleri işlenir: eklenen ya da değişen ürün birkaç dakika içinde asistanın listesinde
+  güncellenir. Bildirim gelen sitede bütün liste günde bir kez, gece baştan kontrol edilir.
+
+Sipariş Takip & İade
+- Müşteri sayfasının rengi, karşılama yazısı, destek ve KVKK bilgileri şirkete göre ayarlanabilir.
+- Müşterinin sayfadan iade talebi açması kapatılabilir. Kapalıyken sipariş ve kargo bilgisi görünür, yeni talep alınmaz.
+
+E-Ticaret AI Asistanı
+- Sohbette kartla ödeme: müşteri PayTR'nin güvenli sayfasında öder, tutar mağazanın kendi PayTR hesabına geçer, sipariş ödeme
+  alınınca siteye iletilir. Ödemesi alınıp siparişi açılamayan kayıt olursa mağazaya bildirim gider.
+
+Müşteri Mailleri
+- Müşterilere duyuru ve tanıtım maili gönderilebilir; mailler sırayla gider, gidemeyen mail kendiliğinden yeniden denenir.
+- Ödeme alınınca müşteriye bilgi maili gider. Paket, kredi ve iptal maillerinin tasarımı yenilendi.
+- Deneme başlangıcı, süre bitimi ve süre dolumu hatırlatmaları eklendi; Arka Plan Servisleri'nden açılınca gitmeye başlar.
+
+Güvenlik
+- Mail hesabı ayarlarını yalnız Sistem Yöneticisi görebilir, değiştirebilir ve bu hesaplardan mail gönderebilir.
+- API belgesi sayfası artık yalnız Sistem Yöneticisi'ne açıktır; girişte şifreden sonra e-postaya gelen kod istenir.
+- Pazaryeri, kargo, e-fatura ve ERP işlemleri ile ürün ve sipariş aktarımında kullanıcı yalnız kendi şirketi adına işlem
+  yapabilir.
+
+Paketler
+- Paket ve AI kredisi ödemelerinin alındığı PayTR hesabı panelden yönetilir. Kartla ödeme, bilgileri PayTR kabul edince
+  açılır; deneme modunda yalnız Sistem Yöneticisi ödeme yapabilir.

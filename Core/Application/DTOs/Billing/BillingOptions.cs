@@ -23,23 +23,3 @@ public sealed class BillingOptions
     /// </summary>
     public int GraceDays { get; set; } = 7;
 }
-
-/// <summary>PayTR mağaza bilgileri (appsettings "PayTr"); hepsi dolu değilse kartla ödeme kapalıdır.</summary>
-public sealed class PayTrOptions
-{
-    public const string SectionName = "PayTr";
-
-    public string MerchantId { get; set; } = string.Empty;
-    public string MerchantKey { get; set; } = string.Empty;
-    public string MerchantSalt { get; set; } = string.Empty;
-
-    /// <summary>Deneme ödemesi: para çekilmez. Canlıda false olmalıdır.</summary>
-    public bool TestMode { get; set; } = true;
-
-    /// <summary>Ödeme bitince müşterinin döneceği panel adresi (örn. https://hub.raftakip.com).</summary>
-    public string ReturnBaseUrl { get; set; } = string.Empty;
-
-    public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(MerchantId) && !string.IsNullOrWhiteSpace(MerchantKey)
-        && !string.IsNullOrWhiteSpace(MerchantSalt) && !string.IsNullOrWhiteSpace(ReturnBaseUrl);
-}

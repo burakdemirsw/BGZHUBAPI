@@ -51,18 +51,6 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// <summary>dbo.WmsReturnClaimStatus: 5 Red.</summary>
         private const byte RejectedStatusCode = 5;
 
-        /// <summary>Şirket ayarında şablon yoksa kullanılacak talep oluşturma SMS metni.</summary>
-        private const string DefaultCreatedSmsTemplate =
-            "{brandName} - {orderNumber} numarali siparisiniz icin {claimNumber} numarali iade talebiniz alindi.";
-
-        /// <summary>Şirket ayarında şablon yoksa kullanılacak onay SMS metni.</summary>
-        private const string DefaultApprovedSmsTemplate =
-            "{brandName} - {claimNumber} numarali iade talebiniz onaylandi. Siparis: {orderNumber}";
-
-        /// <summary>Şirket ayarında şablon yoksa kullanılacak ret SMS metni.</summary>
-        private const string DefaultRejectedSmsTemplate =
-            "{brandName} - {claimNumber} numarali iade talebiniz reddedildi. Siparis: {orderNumber}";
-
         /// <summary>Ayar tanımlı değilse paketin kargoya verilmesi için tanınan gün sayısı.</summary>
         private const int DefaultValidDayLimit = 15;
 
@@ -298,7 +286,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             {
                 var message = await BuildClaimSmsMessageAsync(
                     companyId, claimNumber, orderNumber, note,
-                    WmsOrderTrackingSettingKeys.ReturnClaimCreatedSmsTemplate, DefaultCreatedSmsTemplate, cancellationToken);
+                    WmsOrderTrackingSettingKeys.ReturnClaimCreatedSmsTemplate, WmsReturnClaimSmsDefaults.Created, cancellationToken);
                 var smsProviderCode = await ResolveSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
 
                 var maskedPhone = await _orderTrackingService.SendOrderSmsAsync(
@@ -661,7 +649,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             WmsReturnClaimDecisionRequest request,
             CancellationToken cancellationToken = default)
             => DecideAsync(companyId, claimNumber, request, AcceptedStatusCode,
-                WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate, DefaultApprovedSmsTemplate, cancellationToken);
+                WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate, WmsReturnClaimSmsDefaults.Approved, cancellationToken);
 
         /// <summary>
         /// İade talebini reddeder: durum 5 (Red) olur ve müşteriye bilgilendirme SMS'i gönderilir.
@@ -672,7 +660,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             WmsReturnClaimDecisionRequest request,
             CancellationToken cancellationToken = default)
             => DecideAsync(companyId, claimNumber, request, RejectedStatusCode,
-                WmsOrderTrackingSettingKeys.ReturnClaimRejectedSmsTemplate, DefaultRejectedSmsTemplate, cancellationToken);
+                WmsOrderTrackingSettingKeys.ReturnClaimRejectedSmsTemplate, WmsReturnClaimSmsDefaults.Rejected, cancellationToken);
 
         /// <summary>
         /// Onay ve ret aynı akıştır: talep bulunur, durumu yazılır, sonra müşteriye SMS gönderilir.

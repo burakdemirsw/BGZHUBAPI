@@ -46,14 +46,5 @@ namespace Application.Services
 
         /// <summary>Entegrasyon hesabı bağlandı bildirimi gönderir.</summary>
         Task<SendMailResponse> SendIntegrationConnectedMailAsync(SendIntegrationConnectedMailRequest request);
-
-        /// <summary>Abonelik değiştirildi bildirimi gönderir.</summary>
-        Task<SendMailResponse> SendSubsChangedMailAsync(SendSubsChangedMailRequest request);
-
-        /// <summary>Abonelik iptal edildi bildirimi gönderir.</summary>
-        Task<SendMailResponse> SendSubsCancelledMailAsync(SendSubsCancelledMailRequest request);
-
-        /// <summary>Ödeme başarıyla alındı bildirimi gönderir.</summary>
-        Task<SendMailResponse> SendPaymentReceivedMailAsync(SendPaymentReceivedMailRequest request);
     }
 }

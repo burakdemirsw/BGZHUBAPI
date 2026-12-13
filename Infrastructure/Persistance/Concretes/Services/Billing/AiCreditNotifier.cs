@@ -2,19 +2,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Billing;
-using Application.DTOs.MailSetting;
 using Application.DTOs.PushNotification;
-using Application.DTOs.RoleUser;
 using Application.Services;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Persistance.Context;
 
 namespace Persistance.Concretes.Services.Billing
 {
@@ -48,14 +41,10 @@ namespace Persistance.Concretes.Services.Billing
 
     /// <inheritdoc />
     public sealed class AiCreditNotifier(
-        AIMessageDbContext context,
-        IMailSettingService mailSettingService,
+        ISubscriptionMailer subscriptionMailer,
         IPushNotificationPublisher pushPublisher,
-        IOptions<PayTrOptions> payTrOptions,
         ILogger<AiCreditNotifier> logger) : IAiCreditNotifier
     {
-        private const int MaxMailRecipients = 5;
-
         /// <inheritdoc />
         public async Task NotifyAsync(Guid companyId, byte alertLevel, AiCreditStatus status, CancellationToken cancellationToken = default)
         {
@@ -75,34 +64,7 @@ namespace Persistance.Concretes.Services.Billing
                 logger.LogWarning(ex, "AI kredisi bildirimi gönderilemedi. CompanyId={CompanyId}", companyId);
             }
 
-            await SendMailsAsync(companyId, title, body, cancellationToken);
-        }
-
-        private async Task SendMailsAsync(Guid companyId, string title, string body, CancellationToken cancellationToken)
-        {
-            var mailSetting = (await mailSettingService.GetAllAsync()).FirstOrDefault(m => m.IsFirst && !m.IsBlocked);
-            if (mailSetting is null)
-                return;
-
-            var recipients = await context.RoleUsers.AsNoTracking()
-                .Where(r => r.Role.RoleDescription == RoleNames.CompanyAdmin && r.User.CompanyId == companyId && !r.User.IsBlocked)
-                .Select(r => new { r.User.Email, r.User.Name })
-                .Distinct()
-                .OrderBy(r => r.Email)
-                .Take(MaxMailRecipients)
-                .ToListAsync(cancellationToken);
-
-            var panelUrl = payTrOptions.Value.ReturnBaseUrl.TrimEnd('/');
-            var action = panelUrl.Length == 0
-                ? "<p>Krediyi paneldeki Aboneliğim ekranından yükleyebilirsiniz.</p>"
-                : $"<p><a href=\"{panelUrl}{BillingPushTypes.MenuUrl}\">Aboneliğim ekranını açın</a></p>";
-            foreach (var recipient in recipients.Where(r => !string.IsNullOrWhiteSpace(r.Email)))
-            {
-                var result = await mailSettingService.SendMailAsync(new SendMailRequest(
-                    mailSetting.Id, recipient.Email, title, $"<p>Merhaba {WebUtility.HtmlEncode(recipient.Name)},</p><p>{body}</p>{action}"));
-                if (!result.IsSent)
-                    logger.LogWarning("AI kredisi e-postası gönderilemedi. CompanyId={CompanyId}, Neden={Message}", companyId, result.Message);
-            }
+            await subscriptionMailer.AiCreditAlertAsync(companyId, alertLevel, status, cancellationToken);
         }
     }
 }

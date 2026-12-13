@@ -65,6 +65,7 @@ internal static partial class StorefrontConversationRules
     {
         StorefrontCodes.OrderStatuses.Sent => "sent",
         StorefrontCodes.OrderStatuses.Failed => "failed",
+        StorefrontCodes.OrderStatuses.AwaitingPayment => "awaiting_payment",
         _ => "sending",
     };
 

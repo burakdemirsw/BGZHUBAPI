@@ -21,15 +21,6 @@ public enum EmailTemplateType
     /// <summary>Yeni bir entegrasyon hesabı bağlandı bildirimi.</summary>
     IntegrationConnected = 5,
 
-    /// <summary>Abonelik değiştirildi bildirimi.</summary>
-    SubsChanged = 6,
-
-    /// <summary>Abonelik iptal edildi bildirimi.</summary>
-    SubsCancelled = 7,
-
-    /// <summary>Ödeme başarıyla alındı bildirimi.</summary>
-    PaymentReceived = 8,
-
     /// <summary>Kullanıcı e-posta onay maili.</summary>
     MailConfirm = 9
 }

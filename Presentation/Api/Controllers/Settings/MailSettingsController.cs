@@ -1,4 +1,5 @@
 using Application.DTOs.MailSetting;
+using Api.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -6,7 +7,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+/// <summary>Mail hesapları şifreleriyle birlikte döner ve bu hesaplardan mail atılabilir; bütün uçlar yalnız Sistem Yöneticisi'ne açıktır.</summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[SystemAdminRequired]
 [ApiController]
 [Route("api/[controller]")]
 public class MailSettingsController : ControllerBase

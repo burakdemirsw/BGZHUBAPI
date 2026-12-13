@@ -36,7 +36,9 @@ public class StorefrontOrderPanelService(
         var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
         var page = Math.Max(1, request.Page);
 
-        var companyOrders = orderRepository.GetWhere(o => o.CompanyId == companyId, tracking: false);
+        // Ödemesi tamamlanmamış sipariş Taslak Siparişler'dedir ("Ödemede Bıraktı").
+        var companyOrders = orderRepository.GetWhere(
+            o => o.CompanyId == companyId && o.StatusCode != StorefrontCodes.OrderStatuses.AwaitingPayment, tracking: false);
         var filtered = ApplySearch(
             ApplyPeriod(companyOrders, StorefrontPanelPeriod.Create(request.StartDate, request.EndDate)),
             StorefrontPanelSearch.Parse(request.Search));
@@ -81,6 +83,8 @@ public class StorefrontOrderPanelService(
 
         var contacts = await reader.GetContactsAsync(rows.Select(r => r.CustomerId), cancellationToken);
         var paymentNames = await reader.GetPaymentMethodNamesAsync(cancellationToken);
+        var payments = await reader.GetPaymentsAsync(
+            rows.Where(r => r.PaymentMethodCode == StorefrontCodes.PaymentMethods.CardOnline).Select(r => r.Id), cancellationToken);
         var items = rows.Select(r =>
             {
                 var contact = contacts.GetValueOrDefault(r.CustomerId);
@@ -95,7 +99,8 @@ public class StorefrontOrderPanelService(
                     r.GrandTotal,
                     r.CurrencyCode,
                     paymentNames.GetValueOrDefault(r.PaymentMethodCode),
-                    r.CreatedDate);
+                    r.CreatedDate,
+                    payments[r.Id].LastOrDefault(p => p.PaidDate is not null)?.Status);
             })
             .ToList();
 
@@ -107,7 +112,7 @@ public class StorefrontOrderPanelService(
     {
         var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
         var order = await orderRepository
-            .GetWhere(o => o.Id == request.Id && o.CompanyId == companyId, tracking: false)
+            .GetWhere(o => o.Id == request.Id && o.CompanyId == companyId && o.StatusCode != StorefrontCodes.OrderStatuses.AwaitingPayment, tracking: false)
             .Include(o => o.Lines)
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw StorefrontErrors.OrderNotFound;
@@ -115,6 +120,9 @@ public class StorefrontOrderPanelService(
         var contacts = await reader.GetContactsAsync([order.CustomerId], cancellationToken);
         var contact = contacts.GetValueOrDefault(order.CustomerId);
         var paymentNames = await reader.GetPaymentMethodNamesAsync(cancellationToken);
+        var payments = order.PaymentMethodCode == StorefrontCodes.PaymentMethods.CardOnline
+            ? (await reader.GetPaymentsAsync([order.Id], cancellationToken))[order.Id].ToList()
+            : [];
 
         return new StorefrontOrderDetailResponse(
             order.Id,
@@ -139,7 +147,8 @@ public class StorefrontOrderPanelService(
                 .ThenBy(l => l.VariantDescription, StringComparer.Ordinal)
                 .Select(l => new StorefrontOrderPanelLineResponse(
                     l.ProductName, l.VariantDescription, l.StockCode, ImageUrl: null, ProductUrl: null, l.Quantity, l.UnitPrice, l.LineTotal))
-                .ToList());
+                .ToList(),
+            payments);
     }
 
     private static IQueryable<StorefrontOrder> ApplyPeriod(IQueryable<StorefrontOrder> query, StorefrontPanelPeriod period)

@@ -7,6 +7,7 @@ using Application.Services.BackgroundJobs;
 using Application.DTOs.Billing;
 using Application.DTOs.Common;
 using Application.DTOs.ExchangeRate;
+using Application.DTOs.Mailing;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -16,6 +17,7 @@ using Persistance.Concretes.Services;
 using Persistance.Concretes.Services.BackgroundJobs;
 using Persistance.Concretes.Services.Billing;
 using Persistance.Concretes.Services.Common;
+using Persistance.Concretes.Services.Mailing;
 using Persistance.Concretes.Services.Settings;
 using Persistance.Context;
 
@@ -77,6 +79,19 @@ namespace Persistance
             services.AddScoped<IMailSettingService, MailSettingService>();
             services.AddScoped<IEmailTemplateService, EmailTemplateService>();
 
+            // Müşteri mailleri: şablonlar, toplu gönderim, gönderim kuyruğu. Mailler kuyruğa yazılır, MAIL_DISPATCH işi gönderir.
+            services.AddOptions<MailingOptions>().BindConfiguration(MailingOptions.SectionName);
+            services.AddOptions<SubscriptionMailOptions>().BindConfiguration(SubscriptionMailOptions.SectionName);
+            services.AddSingleton<MailRenderer>();
+            services.AddSingleton<IMailOutbox, MailOutbox>();
+            services.AddScoped<IMailTemplateService, MailTemplateService>();
+            services.AddScoped<IMailAudienceService, MailAudienceService>();
+            services.AddScoped<IMailCampaignService, MailCampaignService>();
+            services.AddScoped<IMailDeliveryService, MailDeliveryService>();
+            services.AddScoped<MailQueueProcessor>();
+            services.AddScoped<IScheduledJob, MailDispatchJob>();
+            services.AddScoped<IScheduledJob, SubscriptionMailJob>();
+
             services.AddScoped<IRegisterInvitationRepository, RegisterInvitationRepository>();
 
             services.AddScoped<INotificationRepository, NotificationRepository>();
@@ -129,14 +144,15 @@ namespace Persistance
 
             // Abonelik ve ödeme: paket, AI kredisi, PayTR
             services.AddOptions<BillingOptions>().BindConfiguration(BillingOptions.SectionName);
-            services.AddOptions<PayTrOptions>().BindConfiguration(PayTrOptions.SectionName);
             services.AddHttpClient(PayTrClient.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
             services.AddSingleton<IPayTrClient, PayTrClient>();
+            services.AddScoped<IPayTrSettingsService, PayTrSettingsService>();
             services.AddScoped<IAiCreditSettingsService, AiCreditSettingsService>();
             services.AddScoped<IAiCreditService, AiCreditService>();
             services.AddScoped<IAiCreditAdminService, AiCreditAdminService>();
             services.AddScoped<IAiCreditNotifier, AiCreditNotifier>();
             services.AddSingleton<IPushNotificationTypeProvider, BillingPushNotificationTypeProvider>();
+            services.AddScoped<ISubscriptionMailer, SubscriptionMailer>();
             services.AddScoped<ISubscriptionLifecycleService, SubscriptionLifecycleService>();
             services.AddScoped<ISubscriptionOverviewService, SubscriptionOverviewService>();
             services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();

@@ -31,6 +31,10 @@ namespace Persistance.Context
         public DbSet<DeployNotifyEmail> DeployNotifyEmails { get; set; }
         public DbSet<ReleaseNote> ReleaseNotes { get; set; }
         public DbSet<SiteReference> SiteReferences { get; set; }
+        public DbSet<MailTemplate> MailTemplates { get; set; }
+        public DbSet<MailCampaign> MailCampaigns { get; set; }
+        public DbSet<MailDelivery> MailDeliveries { get; set; }
+        public DbSet<MailUnsubscribe> MailUnsubscribes { get; set; }
         public DbSet<ExchangeRate> ExchangeRates { get; set; }
         public DbSet<PushServerKey> PushServerKeys { get; set; }
         public DbSet<PushSubscription> PushSubscriptions { get; set; }
@@ -108,6 +112,7 @@ namespace Persistance.Context
         // Subscription Management
         public DbSet<Plan> Plans { get; set; }
         public DbSet<PlanApp> PlanApps { get; set; }
+        public DbSet<PayTrSetting> PayTrSettings { get; set; }
         public DbSet<AiCreditSetting> AiCreditSettings { get; set; }
         public DbSet<AiCreditWallet> AiCreditWallets { get; set; }
         public DbSet<AiCreditTransaction> AiCreditTransactions { get; set; }
@@ -252,6 +257,25 @@ namespace Persistance.Context
                 entity.Property(r => r.SiteUrl).HasMaxLength(500);
                 entity.Property(r => r.LogoUrl).HasMaxLength(500);
                 entity.HasIndex(r => r.Name).IsUnique();
+            });
+            // Tablolar: Migrations/2026-12-13/AddCustomerMails.sql
+            modelBuilder.Entity<MailTemplate>().ToTable("MailTemplates");
+            modelBuilder.Entity<MailCampaign>(entity =>
+            {
+                entity.ToTable("MailCampaigns");
+                // Gönderim servisi ile panel aynı anda durum değiştirirse ikincisi reddedilir
+                entity.Property(c => c.Status).IsConcurrencyToken();
+            });
+            modelBuilder.Entity<MailDelivery>(entity =>
+            {
+                entity.ToTable("MailDeliveries");
+                entity.HasOne(d => d.Campaign).WithMany().HasForeignKey(d => d.CampaignId);
+                entity.HasOne(d => d.Company).WithMany().HasForeignKey(d => d.CompanyId);
+            });
+            modelBuilder.Entity<MailUnsubscribe>(entity =>
+            {
+                entity.ToTable("MailUnsubscribes");
+                entity.HasKey(u => u.Email);
             });
             // Tablo: Migrations/Ai/2026-12-11/AddAiLocalCost.sql (API açılırken yoksa kurulur)
             modelBuilder.Entity<ExchangeRate>(entity =>
@@ -2550,6 +2574,16 @@ namespace Persistance.Context
                     .WithMany(p => p.PlanApps)
                     .HasForeignKey(e => e.PlanId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PayTrSetting>(entity =>
+            {
+                entity.ToTable("PayTrSettings");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).ValueGeneratedNever();
+                entity.Property(e => e.MerchantId).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.MerchantKey).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.MerchantSalt).IsRequired().HasMaxLength(100);
             });
 
             modelBuilder.Entity<AiCreditSetting>(entity =>

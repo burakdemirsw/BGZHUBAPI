@@ -29,14 +29,14 @@ public sealed class StorefrontPushNotifier(
             $"Asistan üzerinden yeni sipariş · {Money(order)}",
             Join(order.CustomerName,
                 string.IsNullOrWhiteSpace(order.OrderNumber) ? null : $"Sipariş {order.OrderNumber}",
-                order.IsBankTransfer ? $"{order.PaymentName} (ödeme bekleniyor)" : order.PaymentName),
+                PaymentText(order)),
             cancellationToken);
 
     /// <inheritdoc />
     public Task NotifyOrderUncertainAsync(StorefrontOrderPush order, CancellationToken cancellationToken = default) =>
         PublishOrderAsync(order, StorefrontPushTypes.OrderUncertain,
             $"Sonucu belirsiz sipariş · {Money(order)}",
-            Join(order.CustomerName, order.CustomerMobile, order.PaymentName)
+            Join(order.CustomerName, order.CustomerMobile, PaymentText(order))
             + ". Sipariş sitenize gönderildi ama sonucu alınamadı; sitede açılıp açılmadığını kontrol edip müşteriye dönün.",
             cancellationToken);
 
@@ -46,6 +46,13 @@ public sealed class StorefrontPushNotifier(
             $"Sipariş oluşturulamadı · {Money(order)}",
             Join(order.CustomerName, order.CustomerMobile)
             + (Shorten(order.ErrorMessage) is { } error ? $". {error}" : "."),
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task NotifyPaidOrderProblemAsync(StorefrontOrderPush order, CancellationToken cancellationToken = default) =>
+        PublishOrderAsync(order, StorefrontPushTypes.OrderFailed,
+            $"Ödeme alındı, siparişi kontrol edin · {Money(order)}",
+            Join(order.CustomerName, order.CustomerMobile) + $". {order.ErrorMessage}",
             cancellationToken);
 
     /// <inheritdoc />
@@ -111,6 +118,13 @@ public sealed class StorefrontPushNotifier(
             logger.LogWarning(ex, "Asistan sipariş bildirimi gönderilemedi. Type={TypeCode} OrderId={OrderId}", typeCode, order.OrderId);
         }
     }
+
+    private static string PaymentText(StorefrontOrderPush order) => order switch
+    {
+        { IsBankTransfer: true } => $"{order.PaymentName} (ödeme bekleniyor)",
+        { IsPaid: true } => $"{order.PaymentName} (ödendi)",
+        _ => order.PaymentName,
+    };
 
     /// <summary>"1.250,00 TL"</summary>
     private static string Money(StorefrontOrderPush order)

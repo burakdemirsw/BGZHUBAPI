@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>API Belgesi Girişi</title>
+    <link rel="stylesheet" href="login.css">
+</head>
+<body>
+    <main class="card">
+        <h1>API Belgesi</h1>
+
+        <form id="passwordForm">
+            <p class="hint">Bu sayfa yalnız Sistem Yöneticisi'ne açıktır.</p>
+            <label for="email">E-posta</label>
+            <input id="email" type="email" autocomplete="username" required autofocus>
+            <label for="password">Şifre</label>
+            <input id="password" type="password" autocomplete="current-password" required>
+            <button type="submit">Devam Et</button>
+        </form>
+
+        <form id="codeForm" hidden>
+            <p class="hint"><span id="maskedEmail"></span> adresine gönderilen 6 haneli kodu yazın.</p>
+            <label for="code">Doğrulama kodu</label>
+            <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
+                   maxlength="6" title="6 haneli kod" required>
+            <button type="submit">Giriş Yap</button>
+            <div class="links">
+                <button type="button" class="link" id="resend">Yeni kod gönder</button>
+                <button type="button" class="link" id="back">Başka hesapla gir</button>
+            </div>
+        </form>
+
+        <p id="message" class="message" role="alert"></p>
+        <noscript><p class="message">Giriş için tarayıcıda JavaScript açık olmalıdır.</p></noscript>
+    </main>
+    <script src="login.js"></script>
+</body>
+</html>

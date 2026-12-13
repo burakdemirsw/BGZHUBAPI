@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Extension.Application.DTOs.Cargo;
 using Extension.Application.DTOs.InvoiceIntegrator;
@@ -21,10 +22,11 @@ namespace Api.Controllers.Extension;
 /// <summary>
 /// Pazaryeri, e-ticaret sitesi, kargo ve Nebim entegrasyonlarına doğrudan HTTP erişimi.
 /// Tüm endpoint'ler tek bir body modeli alır: <see cref="ExtensionRequest{TPayload}"/> (CompanyId + sağlayıcıya özel Payload).
+/// Giriş ister; kullanıcı yalnız kendi şirketinin bağlantılarıyla işlem yapar (Sistem Yöneticisi her şirketinkiyle).
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[CompanyAccessRequired]
 [ApiController]
-[AllowAnonymous]
 [Route("api/[controller]")]
 public class ExtensionController : ControllerBase
 {

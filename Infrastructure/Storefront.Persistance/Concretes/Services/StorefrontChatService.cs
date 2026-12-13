@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.Services;
@@ -17,6 +16,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
 
@@ -39,6 +39,7 @@ public class StorefrontChatService(
     IStorefrontShortcutService shortcutService,
     IStorefrontClickService clickService,
     IStorefrontChatNotifier notifier,
+    StorefrontAssistantMessageWriter messageWriter,
     IStorefrontTypingTracker typingTracker,
     IStorefrontPushNotifier pushNotifier,
     IAiCreditService aiCreditService,
@@ -51,9 +52,6 @@ public class StorefrontChatService(
     private const int MaxUserAgentLength = 400;
     /// <summary>AI cevap veremiyorken (kredi bitti) ziyaretçiye yazılan bilgi; nedeni söylenmez.</summary>
     private const string WaitingOperatorText = "Mesajınızı aldık. Ekibimiz buradan en kısa sürede cevap verecek.";
-
-    /// <summary>Kartlar CardsJson'a camelCase yazılır; widget aynı biçimi okur.</summary>
-    private static readonly JsonSerializerOptions CardJson = new(JsonSerializerDefaults.Web);
 
     private readonly StorefrontChatOptions _options = options.Value;
 
@@ -233,7 +231,7 @@ public class StorefrontChatService(
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Visitor,
             Content = text,
-            CardsJson = cards.Count == 0 ? null : SerializeCards(cards),
+            CardsJson = StorefrontAssistantMessageWriter.SerializeCards(cards),
             CreatedDate = now,
             UpdatedDate = now,
         };
@@ -246,7 +244,7 @@ public class StorefrontChatService(
         // Oturum ve mesaj aynı bağlamdadır; tek SaveChanges ikisini birlikte yazar. Ziyaretçi mesajı AI'dan önce
         // kaydedilir: AI hata verse de mesaj kaybolmaz ve asistan geçmişi bu mesajla birlikte okur.
         await messageRepository.SaveChangesAsync();
-        await NotifyMessageAsync(session, message);
+        await messageWriter.NotifyAsync(session, message);
 
         // Temsilci sohbeti devraldıysa ya da şirketin AI kredisi bittiyse cevabı temsilci verir
         var isWaitingOperator = session.IsAiPaused || !await aiCreditService.HasCreditAsync(session.CompanyId, cancellationToken);
@@ -269,7 +267,7 @@ public class StorefrontChatService(
         }
 
         var reply = await assistantService.ReplyAsync(widget, session, photo, cancellationToken);
-        var answer = await AddAssistantMessageAsync(session, reply.Text, reply.Cards);
+        var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards);
 
         return new SendStorefrontChatMessageResponse([ToResponse(message), ToResponse(answer)]);
     }
@@ -300,7 +298,7 @@ public class StorefrontChatService(
         // Düğme işlemi de oturum sınırına sayılır (sınırsız kayıt birikmesin).
         session.MessageCount++;
         Touch(session, DateTime.UtcNow);
-        var answer = await AddAssistantMessageAsync(session, result.Text, [result.Card]);
+        var answer = await messageWriter.AddAsync(session, result.Text, [result.Card]);
 
         return new SendStorefrontChatMessageResponse([ToResponse(answer)]);
     }
@@ -389,32 +387,6 @@ public class StorefrontChatService(
                 StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains));
     }
 
-    private static string SerializeCards(IReadOnlyList<StorefrontChatCard> cards) => JsonSerializer.Serialize(cards, CardJson);
-
-    /// <summary>Asistan mesajını kartlarıyla kaydeder (oturumdaki bekleyen değişikliklerle birlikte).</summary>
-    private async Task<StorefrontChatMessage> AddAssistantMessageAsync(StorefrontChatSession session, string text, IReadOnlyList<StorefrontChatCard> cards)
-    {
-        var now = DateTime.UtcNow;
-        var message = new StorefrontChatMessage
-        {
-            Id = Guid.NewGuid(),
-            SessionId = session.Id,
-            RoleCode = StorefrontCodes.MessageRoles.Assistant,
-            Content = text,
-            CardsJson = cards.Count == 0 ? null : SerializeCards(cards),
-            // Cevap ziyaretçiye bu isteğin yanıtıyla gider
-            DeliveredDate = now,
-            CreatedDate = now,
-            UpdatedDate = now,
-        };
-        await messageRepository.AddAsync(message);
-        session.UpdatedDate = now;
-        StorefrontConversationRules.ApplyMessage(session, message);
-        await messageRepository.SaveChangesAsync();
-        await NotifyMessageAsync(session, message);
-        return message;
-    }
-
     /// <summary>
     /// Mesai dışıysa ziyaretçiye mesai bilgisini yazar (bir kapalı sürede bir kez); mesai içindeyse ya da ayar kapalıysa null.
     /// </summary>
@@ -460,20 +432,9 @@ public class StorefrontChatService(
         await messageRepository.AddAsync(notice);
         session.UpdatedDate = now;
         await messageRepository.SaveChangesAsync();
-        await NotifyMessageAsync(session, notice);
+        await messageWriter.NotifyAsync(session, notice);
         return notice;
     }
-
-    /// <summary>Şirketin açık panel ekranlarına yeni mesajı iletir (Sohbetler ekranı canlı güncellenir).</summary>
-    private Task NotifyMessageAsync(StorefrontChatSession session, StorefrontChatMessage message)
-        => notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(
-            session.Id,
-            StorefrontCodes.ActivityKinds.Message,
-            StorefrontConversationRules.ToMessageResponse(message, NoUserNames),
-            IsMuted: session.IsMuted));
-
-    /// <summary>Widget'tan yazılan mesajlarda temsilci adı yoktur.</summary>
-    private static readonly IReadOnlyDictionary<Guid, string> NoUserNames = new Dictionary<Guid, string>();
 
     /// <inheritdoc />
     public async Task<SendStorefrontChatMessageResponse> GetHistoryAsync(StorefrontChatHistoryRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)

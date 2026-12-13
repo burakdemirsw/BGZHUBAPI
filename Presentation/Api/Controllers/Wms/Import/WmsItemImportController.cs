@@ -1,5 +1,5 @@
+using Api.Common;
 using Api.Common.Models;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.ItemImport;
 using Wms.Application.Services;
@@ -11,7 +11,7 @@ namespace Api.Controllers.Wms.Import;
 /// renk / beden / varyant (görsel) ve barkodlarını açar; stok ve fiyat aktarılmaz (stoğun kaynağı WMS'tir).
 /// Sağlayıcı istekteki <c>ProviderCode</c> ile seçilir (ticimax, ikas, trendyol, boyner ...).
 /// </summary>
-[AllowAnonymous]
+[CompanyAccessRequired]
 [Route("api/wms/item-import")]
 public class WmsItemImportController : WmsControllerBase
 {

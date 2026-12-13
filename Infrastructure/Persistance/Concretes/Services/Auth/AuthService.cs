@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Auth;
 using Application.DTOs.RoleUser;
@@ -72,19 +73,7 @@ namespace Persistance.Concretes.Services
 
         public async Task<LoginResult> LoginAsync(string email, string password, string? applicationCode = null)
         {
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-                throw AppErrors.InvalidCredentials;
-
-            var normalizedEmail = email.Trim().ToLowerInvariant();
-            var user = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: true);
-            if (user is null)
-                throw AppErrors.InvalidCredentials;
-
-            if (!ValidatePassword(user, password))
-                throw AppErrors.InvalidCredentials;
-
-            if (user.IsBlocked)
-                throw AppErrors.UserBlocked;
+            var user = await GetUserByCredentialsAsync(email, password);
 
             // Kimlik doğrulandıktan sonra kontrol edilir: şifresi yanlış olana uygulama üyeliği sızdırılmaz.
             // Kod göndermeyen eski istemciler yalnızca e-posta/şifre ile girer.
@@ -99,6 +88,58 @@ namespace Persistance.Concretes.Services
 
         /// <inheritdoc />
         public async Task<LoginSession> CompleteTwoFactorLoginAsync(Guid challengeId, string? code)
+            => await OpenSessionAsync(await GetUserByCodeAsync(challengeId, code));
+
+        /// <inheritdoc />
+        public async Task<TwoFactorChallengeResponse> StartSystemAdminLoginAsync(string email, string password)
+        {
+            var user = await GetUserByCredentialsAsync(email, password);
+            if (!await IsActiveSystemAdminAsync(user.Id))
+                throw AppErrors.SystemAdminRequired;
+
+            return await _twoFactorLogin.StartAsync(user);
+        }
+
+        /// <inheritdoc />
+        public async Task<User> CompleteSystemAdminLoginAsync(Guid challengeId, string? code)
+        {
+            var user = await GetUserByCodeAsync(challengeId, code);
+
+            // Kod, rolü aramayan panel girişinden de gelmiş olabilir
+            if (!await IsActiveSystemAdminAsync(user.Id))
+                throw AppErrors.SystemAdminRequired;
+
+            return user;
+        }
+
+        /// <inheritdoc />
+        public Task<bool> IsActiveSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default)
+            => _roleUserRepository
+                .GetWhere(ru => ru.UserId == userId && ru.Role.RoleDescription == RoleNames.SystemAdmin && !ru.User.IsBlocked, tracking: false)
+                .AnyAsync(cancellationToken);
+
+        /// <summary>E-posta / şifresi doğru ve engellenmemiş kullanıcıyı döner.</summary>
+        private async Task<User> GetUserByCredentialsAsync(string email, string password)
+        {
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+                throw AppErrors.InvalidCredentials;
+
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var user = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: true);
+            if (user is null)
+                throw AppErrors.InvalidCredentials;
+
+            if (!ValidatePassword(user, password))
+                throw AppErrors.InvalidCredentials;
+
+            if (user.IsBlocked)
+                throw AppErrors.UserBlocked;
+
+            return user;
+        }
+
+        /// <summary>E-postaya gönderilen kodu tüketir ve girişin sahibi, engellenmemiş kullanıcıyı döner.</summary>
+        private async Task<User> GetUserByCodeAsync(Guid challengeId, string? code)
         {
             var userId = await _twoFactorLogin.VerifyAsync(challengeId, code);
 
@@ -109,7 +150,7 @@ namespace Persistance.Concretes.Services
             if (user.IsBlocked)
                 throw AppErrors.UserBlocked;
 
-            return await OpenSessionAsync(user);
+            return user;
         }
 
         /// <summary>Kimliği doğrulanmış kullanıcıya token verir ve son giriş tarihini yazar.</summary>

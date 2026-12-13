@@ -12,7 +12,8 @@ namespace Wms.Application.Services
     public interface IWmsOrderTrackingSettingResolver
     {
         /// <summary>
-        /// Şirketin marka adı, logosu ve SMS sağlayıcı kodunu döner.
+        /// Şirketin müşteri sayfasındaki görünümü (marka, renk, metinler, destek bilgileri), SMS sağlayıcı kodu ve sayfanın
+        /// bilmesi gereken kurallar (iade talebi açık mı, yeni kod için bekleme süresi).
         /// Şirket bulunamazsa <c>WmsErrors</c> yerine null döner; çağıran karar verir.
         /// </summary>
         Task<WmsOrderTrackingBrandResponse?> ResolveAsync(Guid companyId, CancellationToken cancellationToken = default);

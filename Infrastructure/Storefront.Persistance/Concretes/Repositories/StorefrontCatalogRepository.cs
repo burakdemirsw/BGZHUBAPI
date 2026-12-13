@@ -67,6 +67,17 @@ public class StorefrontCatalogRepository(StorefrontDbContext context) : IStorefr
     }
 
     /// <inheritdoc />
+    public Task DeactivateAsync(Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        return context.Set<StorefrontCatalogProduct>()
+            .Where(p => p.CompanyExtensionId == companyExtensionId && p.ExternalProductId == externalProductId && p.IsActive)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.IsActive, false)
+                .SetProperty(p => p.UpdatedDate, now), cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<int> CountActiveAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
         => context.Set<StorefrontCatalogProduct>()
             .CountAsync(p => p.CompanyExtensionId == companyExtensionId && p.IsActive, cancellationToken);

@@ -145,6 +145,8 @@ namespace Persistance.Concretes.Services
             message.To.Add(new MailAddress(mail.To));
             if (!string.IsNullOrWhiteSpace(mail.ReplyTo))
                 message.ReplyToList.Add(new MailAddress(mail.ReplyTo));
+            if (!string.IsNullOrWhiteSpace(mail.UnsubscribeUrl))
+                message.Headers.Add("List-Unsubscribe", $"<{mail.UnsubscribeUrl}>");
             // Ek, MailMessage ile birlikte kapatılır.
             if (mail.Attachment is { } attachment)
                 message.Attachments.Add(new Attachment(new MemoryStream(attachment.Content), attachment.FileName, attachment.ContentType));
@@ -268,61 +270,6 @@ namespace Persistance.Concretes.Services
                 request.MailSettingId, request.To,
                 "Yeni Entegrasyon Hesabı Bağlandı",
                 EmailTemplateType.IntegrationConnected, placeholders);
-        }
-
-        /// <inheritdoc />
-        public async Task<SendMailResponse> SendSubsChangedMailAsync(SendSubsChangedMailRequest request)
-        {
-            var placeholders = new Dictionary<string, string>
-            {
-                ["UserName"] = request.UserName,
-                ["PreviousPlan"] = request.PreviousPlan,
-                ["NewPlan"] = request.NewPlan,
-                ["EffectiveDate"] = request.EffectiveDate,
-                ["DetailUrl"] = request.DetailUrl
-            };
-
-            return await SendWithTemplateAsync(
-                request.MailSettingId, request.To,
-                "Aboneliğiniz Değiştirildi",
-                EmailTemplateType.SubsChanged, placeholders);
-        }
-
-        /// <inheritdoc />
-        public async Task<SendMailResponse> SendSubsCancelledMailAsync(SendSubsCancelledMailRequest request)
-        {
-            var placeholders = new Dictionary<string, string>
-            {
-                ["UserName"] = request.UserName,
-                ["PlanName"] = request.PlanName,
-                ["CancellationDate"] = request.CancellationDate,
-                ["EndDate"] = request.EndDate,
-                ["DetailUrl"] = request.DetailUrl
-            };
-
-            return await SendWithTemplateAsync(
-                request.MailSettingId, request.To,
-                "Aboneliğiniz İptal Edildi",
-                EmailTemplateType.SubsCancelled, placeholders);
-        }
-
-        /// <inheritdoc />
-        public async Task<SendMailResponse> SendPaymentReceivedMailAsync(SendPaymentReceivedMailRequest request)
-        {
-            var placeholders = new Dictionary<string, string>
-            {
-                ["UserName"] = request.UserName,
-                ["TransactionId"] = request.TransactionId,
-                ["PlanName"] = request.PlanName,
-                ["Amount"] = request.Amount,
-                ["PaymentDate"] = request.PaymentDate,
-                ["DetailUrl"] = request.DetailUrl
-            };
-
-            return await SendWithTemplateAsync(
-                request.MailSettingId, request.To,
-                "Ödemeniz Başarıyla Alındı",
-                EmailTemplateType.PaymentReceived, placeholders);
         }
 
         // ══════════════════════════════════════════════════════════════════════════════

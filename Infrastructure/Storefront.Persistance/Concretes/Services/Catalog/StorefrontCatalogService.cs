@@ -5,6 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.BackgroundJobs;
 using Application.Services.BackgroundJobs;
+using Extension.Application.Repositories;
+using Extension.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,12 +24,15 @@ namespace Storefront.Persistance.Concretes.Services.Catalog;
 /// <summary>
 /// Ürün dizini senkronu. Eklenti başına tam tarama yapılır (sayfa başına 100 ürün); tarama sonuna kadar
 /// ulaşırsa bu taramada görülmeyen ürünler pasife alınır. Hata olursa yazılan sayfalar kalır, pasife alma yapılmaz;
-/// durum dbo.StorefrontCatalogSyncStates'e yazılır.
+/// durum dbo.StorefrontCatalogSyncStates'e yazılır. Taramanın zamanı <see cref="StorefrontCatalogSchedule"/>'dadır; ürün bildirimi
+/// gelen sitede değişen ürünü <see cref="StorefrontCatalogUpdateService"/> tarama beklemeden yazar.
 /// </summary>
 public class StorefrontCatalogService(
     IStorefrontReferenceRepository referenceRepository,
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontRepository<StorefrontCatalogSyncState> stateRepository,
+    IStorefrontCatalogRepository catalogRepository,
+    IExtensionWebhookEventRepository webhookEventRepository,
     IServiceScopeFactory scopeFactory,
     IBackgroundJobService backgroundJobService,
     IStorefrontImageIndexService imageIndexService,
@@ -36,8 +41,6 @@ public class StorefrontCatalogService(
     /// <summary>Sağlayıcı sayfa boyutu (Ticimax en fazla 100).</summary>
     public const int PageSize = 100;
 
-    /// <summary>Başarısız senkronun yeniden denenmesi için beklenen en uzun süre (dakika).</summary>
-    private const int FailedRetryMinutes = 30;
     private const int MaxErrorLength = 1000;
 
     /// <inheritdoc />
@@ -80,13 +83,15 @@ public class StorefrontCatalogService(
         var states = await stateRepository
             .GetWhere(s => extensionIds.Contains(s.CompanyExtensionId), tracking: false)
             .ToDictionaryAsync(s => s.CompanyExtensionId, cancellationToken);
+        var notices = await GetLastNoticeDatesAsync(extensionIds, cancellationToken);
 
         var now = DateTime.UtcNow;
         var results = new List<StorefrontCatalogSyncResult>();
         foreach (var target in targets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsDue(states.GetValueOrDefault(target.CompanyExtensionId), settings.IntervalMinutes, now))
+            var isWebhookActive = StorefrontCatalogSchedule.IsWebhookActive(notices.GetValueOrDefault(target.CompanyExtensionId), now);
+            if (!StorefrontCatalogSchedule.IsDue(states.GetValueOrDefault(target.CompanyExtensionId), settings, isWebhookActive, now))
                 continue;
 
             // Her eklenti kendi kapsamında yazılır: izlenen kayıtlar ve hata durumu birbirine karışmaz.
@@ -98,15 +103,17 @@ public class StorefrontCatalogService(
         return results;
     }
 
-    private static bool IsDue(StorefrontCatalogSyncState? state, int intervalMinutes, DateTime now)
+    /// <summary>Eklentilerin asistana ulaşan son ürün bildirimi (bildirimi olmayan eklenti sözlükte yoktur).</summary>
+    private async Task<Dictionary<Guid, DateTime?>> GetLastNoticeDatesAsync(List<Guid> extensionIds, CancellationToken cancellationToken)
     {
-        if (state?.LastRunDate is not { } lastRun)
-            return true;
-
-        var waitMinutes = state.LastRunStatus == StorefrontCodes.SyncStatuses.Failed
-            ? Math.Min(intervalMinutes, FailedRetryMinutes)
-            : intervalMinutes;
-        return lastRun.AddMinutes(Math.Max(waitMinutes, 1)) <= now;
+        var rows = await webhookEventRepository
+            .GetWhere(e => extensionIds.Contains(e.CompanyExtensionId)
+                && e.Resource == ExtensionWebhookCodes.Resources.Product
+                && e.StatusCode == ExtensionWebhookCodes.EventStatuses.Delivered, tracking: false)
+            .GroupBy(e => e.CompanyExtensionId)
+            .Select(g => new { CompanyExtensionId = g.Key, LastDate = g.Max(e => e.CreatedDate) })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(r => r.CompanyExtensionId, r => (DateTime?)r.LastDate);
     }
 
     private async Task<StorefrontWidget?> FindWidgetAsync(Guid userId, CancellationToken cancellationToken)
@@ -139,25 +146,33 @@ public class StorefrontCatalogService(
         return state;
     }
 
-    private async Task<StorefrontCatalogStatusResponse> ToStatusAsync(StorefrontCatalogSyncState? state, Guid companyExtensionId, CancellationToken cancellationToken) => new(
-        state?.ProductCount ?? 0,
-        state?.LastSyncedDate,
-        state?.LastRunDate,
-        state?.LastRunStatus switch
-        {
-            StorefrontCodes.SyncStatuses.Succeeded => "succeeded",
-            StorefrontCodes.SyncStatuses.Failed => "failed",
-            _ => null,
-        },
-        state?.LastErrorMessage,
-        state?.LastRunDate is null,
-        await imageIndexService.GetStatusAsync(companyExtensionId, cancellationToken));
+    private async Task<StorefrontCatalogStatusResponse> ToStatusAsync(StorefrontCatalogSyncState? state, Guid companyExtensionId, CancellationToken cancellationToken)
+    {
+        var lastNoticeDate = (await GetLastNoticeDatesAsync([companyExtensionId], cancellationToken)).GetValueOrDefault(companyExtensionId);
+        return new StorefrontCatalogStatusResponse(
+            // Taramadaki sayı değil güncel sayı: ürün bildirimi iki tarama arasında da ürün ekler.
+            await catalogRepository.CountActiveAsync(companyExtensionId, cancellationToken),
+            state?.LastSyncedDate,
+            state?.LastRunDate,
+            state?.LastRunStatus switch
+            {
+                StorefrontCodes.SyncStatuses.Succeeded => "succeeded",
+                StorefrontCodes.SyncStatuses.Failed => "failed",
+                _ => null,
+            },
+            state?.LastErrorMessage,
+            state?.LastRunDate is null,
+            await imageIndexService.GetStatusAsync(companyExtensionId, cancellationToken),
+            lastNoticeDate,
+            StorefrontCatalogSchedule.IsWebhookActive(lastNoticeDate, DateTime.UtcNow));
+    }
 
     private static StorefrontCatalogSyncOptions CopyDefaults(StorefrontCatalogSyncOptions source) => new()
     {
         Enabled = source.Enabled,
         PollSeconds = source.PollSeconds,
         IntervalMinutes = source.IntervalMinutes,
+        NightlyScanHour = source.NightlyScanHour,
         MaxPages = source.MaxPages,
     };
 
@@ -193,7 +208,7 @@ internal sealed class StorefrontCatalogSyncRunner(
                 var now = DateTime.UtcNow;
                 await catalogRepository.UpsertAsync(
                     target.CompanyExtensionId,
-                    items.Select(i => ToRow(target, i, now)).ToList(),
+                    items.Select(i => StorefrontCatalogRows.ToRow(target, i, now)).ToList(),
                     cancellationToken);
                 // Ürün kaydedildikten sonra: görsel taraması yalnız dizindeki ürünlere bakar.
                 await imageIndexService.QueueAsync(target, items, cancellationToken);
@@ -265,36 +280,4 @@ internal sealed class StorefrontCatalogSyncRunner(
         await stateRepository.SaveChangesAsync();
         return previousStatus;
     }
-
-    private static StorefrontCatalogProduct ToRow(StorefrontCatalogTarget target, StorefrontCatalogProductModel item, DateTime now)
-    {
-        var priced = item.ActiveVariants.Where(v => v.Price > 0).ToList();
-        var available = priced.Where(v => v.IsAvailable).ToList();
-        var priceSource = available.Count > 0 ? available : priced;
-
-        return new StorefrontCatalogProduct
-        {
-            Id = Guid.NewGuid(),
-            CompanyId = target.CompanyId,
-            CompanyExtensionId = target.CompanyExtensionId,
-            ExternalProductId = item.ExternalProductId,
-            Name = Truncate(item.Name, 300)!,
-            Brand = Truncate(item.Brand, 150),
-            Category = Truncate(item.Category, 200),
-            ProductUrl = Truncate(item.ProductUrl, 500),
-            ImageUrl = Truncate(item.ImageUrl, 500),
-            MinPrice = priceSource.Count > 0 ? priceSource.Min(v => v.Price) : null,
-            CurrencyCode = priceSource.FirstOrDefault()?.CurrencyCode,
-            TotalStock = item.TotalStock,
-            MaxVariantStock = item.MaxVariantStock,
-            SearchText = StorefrontSearchText.Build(item),
-            IsActive = item.IsActive && item.ActiveVariants.Any(),
-            LastSyncedDate = now,
-            CreatedDate = now,
-            UpdatedDate = now,
-        };
-    }
-
-    private static string? Truncate(string? value, int maxLength)
-        => string.IsNullOrEmpty(value) ? value : value.Length <= maxLength ? value : value[..maxLength];
 }

@@ -15,7 +15,7 @@ namespace Storefront.Persistance.Concretes.Services.Catalog;
 /// Ticimax ürün servisinden (SelectUrun) ürün okur. Fiyat: indirimli fiyat varsa o, yoksa satış fiyatı;
 /// KDV hariç girilmiş fiyata KDV eklenir. Üstü çizili fiyat: indirim varsa satış fiyatı, yoksa piyasa fiyatı (yüksekse).
 /// </summary>
-public class TicimaxStorefrontCatalogProvider(ITicimaxService ticimaxService) : IStorefrontCatalogProvider
+public class TicimaxStorefrontCatalogProvider(ITicimaxService ticimaxService) : IStorefrontCatalogProvider, IStorefrontProductLookupProvider
 {
     private const string DefaultCurrency = "TRY";
 
@@ -48,8 +48,30 @@ public class TicimaxStorefrontCatalogProvider(ITicimaxService ticimaxService) : 
     }
 
     /// <inheritdoc />
+    public async Task<StorefrontCatalogProductModel?> FindProductAsync(Guid companyId, StorefrontProductLookup lookup, CancellationToken cancellationToken = default)
+    {
+        switch (lookup.Kind)
+        {
+            case StorefrontProductLookupKind.StockCode:
+                var byCode = await ticimaxService.GetProductsByProductCodeAsync(companyId, lookup.Value, cancellationToken);
+                // Site benzer kodları da döndürebilir; yalnız kodu birebir tutan ürün alınır.
+                return FirstOrNull(byCode, v => IsSame(v.StockCode, lookup.Value));
+            case StorefrontProductLookupKind.Barcode:
+                var byBarcode = await ticimaxService.GetProductsByBarcodeAsync(companyId, lookup.Value, cancellationToken);
+                return FirstOrNull(byBarcode, v => IsSame(v.Barcode, lookup.Value) || v.Barcodes.Any(b => IsSame(b, lookup.Value)));
+            default:
+                return await GetProductAsync(companyId, lookup.Value, cancellationToken);
+        }
+    }
+
+    /// <inheritdoc />
     public string GetSmallImageUrl(string imageUrl)
         => imageUrl.Replace(LargeImageFolder, SmallImageFolder, StringComparison.OrdinalIgnoreCase);
+
+    private static StorefrontCatalogProductModel? FirstOrNull(List<TicimaxProductResponse> products, Func<TicimaxVariantResponse, bool> isMatch)
+        => products.FirstOrDefault(p => p.Variants.Any(isMatch)) is { } product ? Map(product) : null;
+
+    private static bool IsSame(string? left, string right) => string.Equals(left?.Trim(), right, StringComparison.OrdinalIgnoreCase);
 
     private static StorefrontCatalogProductModel Map(TicimaxProductResponse product)
     {

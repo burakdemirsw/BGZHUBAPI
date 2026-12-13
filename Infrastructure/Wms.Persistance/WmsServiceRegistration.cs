@@ -63,6 +63,7 @@ namespace Wms.Persistance
             services.AddScoped<IWmsItemService, WmsItemService>();
             services.AddScoped<IWmsReturnCatalogService, WmsReturnCatalogService>();
             services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();
+            services.AddScoped<IWmsOrderTrackingPanelSettingService, WmsOrderTrackingPanelSettingService>();
             // Uygulamada kullanılan e-ticaret siteleri: sözleşme Extension'da, sipariş bağlantısı servisi de kullanır.
             services.AddScoped<Extension.Application.Services.IOrderTrackingSiteSelectionService, WmsOrderTrackingSiteSelectionService>();
             services.AddScoped<IWmsReturnClaimService, WmsReturnClaimService>();

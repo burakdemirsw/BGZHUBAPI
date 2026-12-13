@@ -17,7 +17,7 @@ using SubscriptionEntity = Domain.Entities.Subscription;
 namespace Persistance.Concretes.Services.Billing
 {
     /// <inheritdoc />
-    public sealed class SubscriptionLifecycleService(AIMessageDbContext context) : ISubscriptionLifecycleService
+    public sealed class SubscriptionLifecycleService(AIMessageDbContext context, ISubscriptionMailer mailer) : ISubscriptionLifecycleService
     {
         /// <inheritdoc />
         public async Task<Guid> ApplyPlanAsync(Guid companyId, Guid planId, string billingPeriod, DateTime? endDate = null, CancellationToken cancellationToken = default)
@@ -86,20 +86,27 @@ namespace Persistance.Concretes.Services.Billing
             if (request.PaidAmount is < 0)
                 throw AppErrors.PaymentAmountInvalid;
 
+            var subscriptionId = Guid.Empty;
+            SubscriptionPayment? payment = null;
             await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
                 context.ChangeTracker.Clear();
                 await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-                var subscriptionId = await ApplyPlanAsync(request.CompanyId, plan.Id, period, request.EndDate, cancellationToken);
+                subscriptionId = await ApplyPlanAsync(request.CompanyId, plan.Id, period, request.EndDate, cancellationToken);
                 if (request.PaidAmount is > 0)
                 {
-                    context.SubscriptionPayments.Add(BuildManualPayment(request, plan, period, subscriptionId, userId));
+                    payment = BuildManualPayment(request, plan, period, subscriptionId, userId);
+                    context.SubscriptionPayments.Add(payment);
                     await context.SaveChangesAsync(cancellationToken);
                 }
 
                 await transaction.CommitAsync(cancellationToken);
             });
+
+            await mailer.PlanAppliedAsync(subscriptionId, cancellationToken);
+            if (payment is not null)
+                await mailer.PaymentReceivedAsync(payment.Id, cancellationToken);
         }
 
         /// <inheritdoc />

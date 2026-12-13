@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Wms.Application.DTOs.Return;
 using Wms.Application.Services;
@@ -19,14 +21,19 @@ namespace Wms.Persistance.Concretes.Services.Queries
     /// </summary>
     public sealed class WmsOrderTrackingSettingResolver : IWmsOrderTrackingSettingResolver
     {
-        private readonly WmsDbContext _context;
+        /// <summary>Şirket ayarı tanımlı değilse iki doğrulama kodu isteği arasındaki süre (VerificationCodeService ile aynı).</summary>
+        private const int DefaultResendSeconds = 60;
 
-        public WmsOrderTrackingSettingResolver(WmsDbContext context)
+        private readonly WmsDbContext _context;
+        private readonly ICompanySettingService _companySettingService;
+
+        public WmsOrderTrackingSettingResolver(WmsDbContext context, ICompanySettingService companySettingService)
         {
             _context = context;
+            _companySettingService = companySettingService;
         }
 
-        /// <summary>Şirketin marka adı, logosu ve SMS sağlayıcı kodunu döner.</summary>
+        /// <inheritdoc />
         public async Task<WmsOrderTrackingBrandResponse?> ResolveAsync(Guid companyId, CancellationToken cancellationToken = default)
         {
             var companyName = await _context.Set<CompanyRef>().AsNoTracking()
@@ -49,11 +56,23 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 })
                 .ToDictionaryAsync(x => x.SettingKey, x => x.Value, cancellationToken);
 
+            var companySettings = await _companySettingService.GetValuesAsync(companyId);
+
             return new WmsOrderTrackingBrandResponse(
                 companyId,
                 Read(values, WmsOrderTrackingSettingKeys.BrandName) ?? companyName,
                 Read(values, WmsOrderTrackingSettingKeys.LogoUrl),
-                Read(values, WmsOrderTrackingSettingKeys.SmsExtensionCode));
+                Read(values, WmsOrderTrackingSettingKeys.SmsExtensionCode),
+                Read(values, WmsOrderTrackingSettingKeys.AccentColor),
+                Read(values, WmsOrderTrackingSettingKeys.SearchTitle),
+                Read(values, WmsOrderTrackingSettingKeys.SearchDescription),
+                Read(values, WmsOrderTrackingSettingKeys.SupportPhone),
+                Read(values, WmsOrderTrackingSettingKeys.SupportWhatsapp),
+                Read(values, WmsOrderTrackingSettingKeys.SupportEmail),
+                Read(values, WmsOrderTrackingSettingKeys.PrivacyNoticeUrl),
+                companySettings.GetBool(CompanySettingKeys.ReturnClaimRequestEnabled, true),
+                Math.Max(0, companySettings.GetInt(
+                    CompanySettingKeys.VerificationCodeResendIntervalSeconds, DefaultResendSeconds)));
         }
 
         private static string? Read(System.Collections.Generic.IDictionary<string, string?> values, string key) =>

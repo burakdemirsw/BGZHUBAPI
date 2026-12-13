@@ -18,6 +18,7 @@ namespace Persistance.Concretes.Services.Billing
         AIMessageDbContext context,
         IAiCreditService creditService,
         IAiCreditSettingsService settingsService,
+        ISubscriptionMailer mailer,
         IOptions<BillingOptions> billingOptions) : IAiCreditAdminService
     {
         private const string LocalCurrency = "TRY";
@@ -37,12 +38,13 @@ namespace Persistance.Concretes.Services.Billing
             var creditUsd = quote?.CreditUsd
                 ?? AiCreditCalculator.ToUsd(request.Credits!.Value, await settingsService.GetAsync(cancellationToken));
 
+            SubscriptionPayment? payment = null;
             await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
                 context.ChangeTracker.Clear();
                 await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-                var payment = quote is null ? null : BuildPayment(request, quote, userId);
+                payment = quote is null ? null : BuildPayment(request, quote, userId);
                 if (payment is not null)
                     context.SubscriptionPayments.Add(payment); // hareket kaydıyla birlikte yazılır
 
@@ -56,6 +58,9 @@ namespace Persistance.Concretes.Services.Billing
 
                 await transaction.CommitAsync(cancellationToken);
             });
+
+            if (payment is not null)
+                await mailer.PaymentReceivedAsync(payment.Id, cancellationToken);
         }
 
         private SubscriptionPayment BuildPayment(AddAiCreditRequest request, AiCreditQuote quote, Guid userId)

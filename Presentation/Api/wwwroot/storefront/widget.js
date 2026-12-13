@@ -84,6 +84,10 @@
  * - "location", "contact" ve "sticker" kartları: bağlanan kanallardan gelen konum, kişi kartı ve çıkartma.
  * - Yazıyor bilgisi: temsilci yazarken yoklama cevabında isOperatorTyping gelir (en geç 5 sn'de görünür). Ziyaretçi yazarken
  *   en sık 4 sn'de bir typing gönderilir; yazdığı metin gitmez.
+ * - Kartla ödeme: sipariş onaylanınca "card_payment" kartı gelir ve PayTR'nin ödeme formu sayfa penceresinde açılır
+ *   (openPayment). Kart bilgisi yalnız o forma girilir; widget görmez, sunucumuza gitmez. Sonucu sunucu bildirir
+ *   (order_result, yoklamayla gelir) ve pencere kapanır; dönüş sayfasının haberi (postMessage) yalnız yoklamayı öne alır,
+ *   siparişi onaylamaz. Formun süresi geçtiyse düğme siparişi yeniden özetletir.
  * - Engelleme: mağaza ziyaretçiyi engellediyse (session / history cevabında isBlocked, mesajda STOREFRONT_143) yazma alanı
  *   kapanır; geçmiş mesajlar görünmeye devam eder.
  */
@@ -108,6 +112,7 @@
       clearTimeout(teaserTimer);
       clearTimeout(visibilityTimer);
       if (stopPlacement) stopPlacement();
+      window.removeEventListener('message', onPaymentReturn);
       cancelRecording();
       if (host) host.remove();
       delete window.__bgzStorefrontChat;
@@ -207,7 +212,13 @@
   const QUARTER_NOT_LISTED = '-';
 
   /** Durumu sunucudaki sepete / sipariş adımına bağlı kartlar: yalnız son asistan mesajındaki kullanılabilir. */
-  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'order_summary', 'order_result'];
+  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'order_summary', 'card_payment', 'order_result'];
+
+  /** Ödeme penceresinde yalnız PayTR'nin formu açılır. */
+  const PAYMENT_FORM_PREFIX = 'https://www.paytr.com/odeme/guvenli/';
+  const PAYMENT_PAGE_TITLE = 'Güvenli ödeme';
+  /** Ödemeden dönüş sayfasının (sunucuda storefront-payment/return) gönderdiği haberin adı. */
+  const PAYMENT_MESSAGE_SOURCE = 'bgzhub-payment';
 
   const CITIES = ['Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 'Ankara', 'Antalya', 'Ardahan', 'Artvin',
     'Aydın', 'Balıkesir', 'Bartın', 'Batman', 'Bayburt', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale',
@@ -1849,6 +1860,11 @@ label.sf-star:hover { transform: scale(1.12); }
   function openPage(event, href, title) {
     if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    showPage(href, title, event.currentTarget);
+  }
+
+  /** opener: pencere kapanınca odağın döneceği öğe; pencere kendiliğinden açıldıysa null. */
+  function showPage(href, title, opener) {
     closePage();
 
     const close = el('button', { type: 'button', class: 'sf-icon-btn', 'aria-label': 'Pencereyi kapat', title: 'Kapat', onclick: () => closePage() }, icon('close'));
@@ -1867,7 +1883,7 @@ label.sf-star:hover { transform: scale(1.12); }
     // Pencere açıkken arkadaki sohbete klavyeyle girilmez.
     const covered = Array.from(ui.root.children);
     covered.forEach((node) => node.toggleAttribute('inert', true));
-    ui.page = { layer, covered, opener: event.currentTarget };
+    ui.page = { layer, covered, opener, frame };
     ui.root.append(layer);
     close.focus({ preventScroll: true });
   }
@@ -1878,8 +1894,30 @@ label.sf-star:hover { transform: scale(1.12); }
     ui.page = null;
     current.layer.remove();
     current.covered.forEach((node) => node.toggleAttribute('inert', false));
-    if (!isMobile() && current.opener.isConnected) current.opener.focus({ preventScroll: true });
+    if (!isMobile() && current.opener && current.opener.isConnected) current.opener.focus({ preventScroll: true });
     schedulePoll();
+  }
+
+  /** Ödeme formunu açar; adres PayTR'nin değilse açılmaz (false). */
+  function openPayment(card, opener) {
+    const href = safeUrl(card.paymentUrl);
+    if (!href || !href.startsWith(PAYMENT_FORM_PREFIX)) return false;
+    showPage(href, PAYMENT_PAGE_TITLE, opener);
+    ui.page.isPayment = true;
+    return true;
+  }
+
+  /**
+   * Ödemeden dönüş sayfası açıldı: sonuç hemen yoklanır. Ödeme olmadıysa pencere kapanır (sohbetten yeniden denenir);
+   * olduysa sipariş sonucu gelince kapanır. Haber sonuç sayılmaz, sonucu sunucu yazar.
+   */
+  function onPaymentReturn(event) {
+    const page = ui && ui.page;
+    if (!page || !page.isPayment || event.source !== page.frame.contentWindow) return;
+    if (!event.data || event.data.source !== PAYMENT_MESSAGE_SOURCE) return;
+    if (event.data.status === 'failed') closePage();
+    clearTimeout(pollTimer);
+    poll();
   }
 
   /** Süzgece uyan yönlendirmelerin düğmeleri. placement: tıklama verisindeki yeri. onOpen: sayfa açan düğmeye basılınca. */
@@ -2744,7 +2782,10 @@ label.sf-star:hover { transform: scale(1.12); }
     activeAt = Date.now();
     updateRate();
     // Siparişi alınan ziyaretçinin işi bitmiştir; beklemeden puan istenir.
-    if (list(messages).some((message) => list(message.cards).some((card) => card.type === 'order_result' && card.status === 'sent'))) askRating();
+    const results = list(messages).flatMap((message) => list(message.cards)).filter((card) => card.type === 'order_result');
+    if (results.some((card) => card.status === 'sent')) askRating();
+    // Reddedilen kartta pencere açık kalır: PayTR formunda başka kartla yeniden denenebilir.
+    if (ui.page && ui.page.isPayment && results.some((card) => card.status !== 'payment_failed')) closePage();
     // Uzun kartlarda cevabın başı görünsün.
     if (firstAnswer) ui.messages.scrollTop = Math.max(0, firstAnswer.offsetTop - 12);
     else scrollToBottom();
@@ -3086,6 +3127,8 @@ label.sf-star:hover { transform: scale(1.12); }
       const data = await call('action', Object.assign({ action }, extra));
       closeDetails();
       appendMessages(data && data.messages);
+      const payment = list(data && data.messages).flatMap((message) => list(message.cards)).find((card) => card.type === 'card_payment');
+      if (payment) openPayment(payment, null);
     } catch (e) {
       if (e.code === PHONE_REQUIRED) {
         showPhoneGate();
@@ -3992,15 +4035,51 @@ label.sf-star:hover { transform: scale(1.12); }
     });
   }
 
-  function orderResultCard(card) {
-    const status = card.status;
-    const failed = status === 'failed';
-    const title = status === 'sent' ? 'Siparişiniz alındı' : status === 'pending' ? 'Siparişiniz işleniyor' : 'Sipariş oluşturulamadı';
+  /** Ödeme formunun süresi doldu mu. */
+  const isPaymentExpired = (card) => !!card.expireDate && messageDate(card.expireDate) <= new Date();
+
+  /** Kartla ödeme: form kendiliğinden açılır; kapatılırsa buradan yeniden açılır. */
+  function cardPaymentCard(card) {
     const error = errorBox();
-    return el('div', { class: `sf-card sf-result-${failed ? 'failed' : status === 'sent' ? 'sent' : 'pending'}` },
+    const pay = (e) => {
+      if (isPaymentExpired(card)) {
+        runAction('start_checkout', {}, error);
+      } else if (!openPayment(card, e.currentTarget)) {
+        error.textContent = 'Ödeme sayfası açılamadı. Lütfen başka bir ödeme yöntemi seçin.';
+        error.hidden = false;
+      }
+    };
+    return el('div', { class: 'sf-card' },
+      el('div', { class: 'sf-card-title' }, icon('wallet'), 'Kartla ödeme'),
+      card.isTest ? el('div', { class: 'sf-notice' }, 'Deneme ödemesi: karttan para çekilmez. Siteye deneme notuyla sipariş düşer.') : null,
+      el('div', { class: 'sf-row' }, el('span', { class: 'sf-muted' }, 'Ödenecek tutar'), el('strong', { class: 'sf-nowrap' }, money(card.amount, card.currencyCode))),
+      el('div', { class: 'sf-muted' }, `Kart bilgilerinizi PayTR'nin güvenli sayfasında girersiniz; sohbette istenmez. Siparişiniz ödeme alınınca verilir.${card.expireDate ? ` Ödeme sayfası ${timeLabel(messageDate(card.expireDate))} saatine kadar açıktır.` : ''}`),
+      error,
+      el('div', { class: 'sf-actions' },
+        el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: pay }, 'Ödemeye geç'),
+        changePaymentButton(error)));
+  }
+
+  function changePaymentButton(error) {
+    return el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('edit_payment', {}, error) }, 'Ödeme yöntemini değiştir');
+  }
+
+  /** Sipariş sonucunun görünümü (status → başlık, simge, renk); tanınmayan durum "oluşturulamadı" sayılır. */
+  const ORDER_RESULTS = {
+    sent: { title: 'Siparişiniz alındı', icon: 'check', tone: 'sent' },
+    pending: { title: 'Siparişiniz işleniyor', icon: 'clock', tone: 'pending' },
+    failed: { title: 'Sipariş oluşturulamadı', icon: 'alert', tone: 'failed' },
+    payment_failed: { title: 'Ödeme tamamlanmadı', icon: 'alert', tone: 'failed', canChangePayment: true },
+  };
+
+  function orderResultCard(card) {
+    const result = ORDER_RESULTS[card.status] || ORDER_RESULTS.failed;
+    const failed = result.tone === 'failed';
+    const error = errorBox();
+    return el('div', { class: `sf-card sf-result-${result.tone}` },
       el('div', { class: 'sf-result-head' },
-        el('div', { class: 'sf-result-icon' }, icon(failed ? 'alert' : status === 'sent' ? 'check' : 'clock')),
-        el('div', { class: 'sf-card-title' }, title)),
+        el('div', { class: 'sf-result-icon' }, icon(result.icon)),
+        el('div', { class: 'sf-card-title' }, result.title)),
       card.orderNumber ? el('div', { class: 'sf-row' }, el('span', { class: 'sf-muted' }, 'Sipariş no'), el('strong', null, card.orderNumber)) : null,
       el('div', { class: 'sf-row' }, el('span', { class: 'sf-muted' }, 'Toplam'), el('strong', null, money(card.grandTotal, card.currencyCode))),
       card.paymentMethodName ? el('div', { class: 'sf-row' }, el('span', { class: 'sf-muted' }, 'Ödeme'), el('span', null, card.paymentMethodName)) : null,
@@ -4008,7 +4087,8 @@ label.sf-star:hover { transform: scale(1.12); }
       card.message ? el('div', { class: 'sf-muted' }, card.message) : null,
       failed ? error : null,
       failed ? el('div', { class: 'sf-actions' },
-        el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('start_checkout', {}, error) }, 'Tekrar dene')) : null);
+        el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('start_checkout', {}, error) }, 'Tekrar dene'),
+        result.canChangePayment ? changePaymentButton(error) : null) : null);
   }
 
   /** Asistanın yönlendirdiği sayfa (sipariş takip, iade koşulları vb.). */
@@ -4153,6 +4233,7 @@ label.sf-star:hover { transform: scale(1.12); }
     saved_addresses: savedAddressesCard,
     payment_options: paymentOptionsCard,
     order_summary: orderSummaryCard,
+    card_payment: cardPaymentCard,
     order_result: orderResultCard,
     link: linkCard,
   };
@@ -4181,6 +4262,7 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   function init() {
+    window.addEventListener('message', onPaymentReturn);
     loadConfig().then(applyVisibility, (e) => {
       console.warn(`[Sohbet] Widget yüklenemedi: ${e.message} (anahtar doğru ve bu alan adı widget ayarlarında izinli mi?)`);
     });

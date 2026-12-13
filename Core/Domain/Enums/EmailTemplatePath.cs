@@ -31,9 +31,6 @@ public static class EmailTemplatePath
         EmailTemplateType.RequestReceived => "request-received.txt",
         EmailTemplateType.SocialMediaConnected => "social-media-connected.txt",
         EmailTemplateType.IntegrationConnected => "integration-connected.txt",
-        EmailTemplateType.SubsChanged => "subs-changed.txt",
-        EmailTemplateType.SubsCancelled => "subs-cancelled.txt",
-        EmailTemplateType.PaymentReceived => "payment-received.txt",
         EmailTemplateType.MailConfirm => "mail-confirm.txt",
         _ => throw new ArgumentOutOfRangeException(nameof(templateType), templateType, "Bilinmeyen şablon türü.")
     };

@@ -23,7 +23,7 @@ namespace Persistance.Concretes.Services.Billing
         IAiCreditService creditService,
         IAiCreditSettingsService creditSettings,
         IRoleUserService roleUserService,
-        IPayTrClient payTrClient,
+        IPayTrSettingsService payTrSettings,
         IMemoryCache cache,
         IOptions<BillingOptions> billingOptions) : ISubscriptionOverviewService
     {
@@ -48,8 +48,9 @@ namespace Persistance.Concretes.Services.Billing
             var userCount = await context.Users.CountAsync(u => u.CompanyId == companyId && !u.IsBlocked, cancellationToken);
             var websiteCount = await context.CompanyExtensions
                 .CountAsync(e => e.CompanyId == companyId && e.IsEnabled && e.Extension.CategoryCode == WebsiteCategoryCode, cancellationToken);
-            var canPurchase = await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken)
-                || await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
+            var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
+            var canPurchase = isSystemAdmin || await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken);
+            var payTr = await payTrSettings.GetAsync(cancellationToken);
 
             return new SubscriptionOverviewResponse(
                 StateOf(subscription, now),
@@ -68,7 +69,7 @@ namespace Persistance.Concretes.Services.Billing
                 plan?.MaxConnectedWebsites ?? 0,
                 websiteCount,
                 canPurchase,
-                payTrClient.IsConfigured,
+                payTr.IsOpenFor(isSystemAdmin),
                 _billing.VatRate,
                 company.Phone,
                 company.Address);

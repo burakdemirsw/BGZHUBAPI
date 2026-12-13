@@ -7,7 +7,7 @@ namespace Storefront.Application.DTOs.Chat;
 
 /// <summary>
 /// Asistan mesajında gösterilen düğmeli kart. JSON'da "type" alanı kartın türünü verir (product, cart_added, cart,
-/// customer_form, phone_verification, address_form, payment_options, order_summary, order_result, link; ziyaretçi mesajında
+/// customer_form, phone_verification, address_form, payment_options, order_summary, card_payment, order_result, link; ziyaretçi mesajında
 /// viewed_product ve photo, temsilci mesajında attachment; ikisinde de voice); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
 /// Fiyatlar KDV dahildir ve dış sistemden canlı okunmuştur; AI fiyat üretmez.
 /// </summary>
@@ -22,6 +22,7 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontSavedAddressesCard), StorefrontCodes.CardTypes.SavedAddresses)]
 [JsonDerivedType(typeof(StorefrontOrderSummaryCard), StorefrontCodes.CardTypes.OrderSummary)]
 [JsonDerivedType(typeof(StorefrontOrderResultCard), StorefrontCodes.CardTypes.OrderResult)]
+[JsonDerivedType(typeof(StorefrontCardPaymentCard), StorefrontCodes.CardTypes.CardPayment)]
 [JsonDerivedType(typeof(StorefrontLinkCard), StorefrontCodes.CardTypes.Link)]
 [JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
 [JsonDerivedType(typeof(StorefrontPhotoCard), StorefrontCodes.CardTypes.Photo)]
@@ -222,8 +223,20 @@ public sealed record StorefrontOrderSummaryCard(
     string ConfirmationKey) : StorefrontChatCard;
 
 /// <summary>
+/// Kartla ödeme: PaymentUrl'deki PayTR formu sohbet penceresinde açılır (ExpireDate'e kadar, UTC); kart bilgisi yalnız o forma
+/// girilir. Sipariş ödeme alınınca siteye yazılır, sonucu ayrı mesajla (order_result) gelir. IsTest: para çekilmez.
+/// </summary>
+public sealed record StorefrontCardPaymentCard(
+    string PaymentUrl,
+    decimal Amount,
+    string CurrencyCode,
+    DateTime ExpireDate,
+    bool IsTest) : StorefrontChatCard;
+
+/// <summary>
 /// Sipariş sonucu. Status: sent (sipariş iletildi, OrderNumber dolu), pending (sonuç kesin değil; mağaza kontrol eder),
-/// failed (oluşturulamadı; tekrar onaylanabilir). BankTransferInfo havale seçildiyse doludur.
+/// failed (oluşturulamadı; tekrar onaylanabilir), payment_failed (kartla ödeme tamamlanmadı; sipariş verilmedi, tekrar
+/// denenebilir). BankTransferInfo havale seçildiyse doludur.
 /// </summary>
 public sealed record StorefrontOrderResultCard(
     string Status,

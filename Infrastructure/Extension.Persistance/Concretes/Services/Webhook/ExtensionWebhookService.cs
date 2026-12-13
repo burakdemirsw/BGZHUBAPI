@@ -123,7 +123,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         {
             var extension = await GetAccessibleExtensionAsync(userId, companyExtensionId, cancellationToken);
             if (!ExtensionWebhookCodes.SupportedResources.TryGetValue(extension.ProviderCode, out var resources))
-                return new ExtensionWebhookInfoResponse(companyExtensionId, extension.Name, extension.ProviderCode, false, false, null, null, [], null, 0);
+                return new ExtensionWebhookInfoResponse(companyExtensionId, extension.Name, extension.ProviderCode, false, false, null, null, [], null, 0, []);
 
             var webhook = await _webhookRepository
                 .GetWhere(w => w.CompanyExtensionId == companyExtensionId, tracking: false)
@@ -136,9 +136,13 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 e => e.CompanyExtensionId == companyExtensionId
                      && e.StatusCode != EventStatuses.Rejected
                      && (e.ResultMessage == null || !e.ResultMessage.StartsWith(ExtensionWebhookCodes.RejectedMessagePrefix)), tracking: false);
-            var lastReceivedDate = await events.MaxAsync(e => (DateTime?)e.CreatedDate, cancellationToken);
             var todayStart = TurkeyTodayStartUtc();
-            var todayCount = await events.CountAsync(e => e.CreatedDate >= todayStart, cancellationToken);
+            var stats = (await events
+                    .GroupBy(e => e.Resource)
+                    .Select(g => new { Resource = g.Key, LastDate = g.Max(e => e.CreatedDate), TodayCount = g.Count(e => e.CreatedDate >= todayStart) })
+                    .ToListAsync(cancellationToken))
+                .Select(s => new ExtensionWebhookResourceStat(s.Resource, s.LastDate, s.TodayCount))
+                .ToList();
 
             return new ExtensionWebhookInfoResponse(
                 companyExtensionId,
@@ -149,8 +153,9 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 webhook?.Token,
                 webhook?.UserName,
                 resources,
-                lastReceivedDate,
-                todayCount);
+                stats.Count > 0 ? stats.Max(s => s.LastReceivedDate) : null,
+                stats.Sum(s => s.TodayCount),
+                stats);
         }
 
         /// <inheritdoc />

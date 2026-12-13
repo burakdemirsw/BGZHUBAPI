@@ -5,9 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Customer;
+using Storefront.Application.DTOs.Order;
 using Storefront.Application.Repositories;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
+using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Order;
 
@@ -19,7 +21,8 @@ public class StorefrontOrderPanelReader(
     IStorefrontRepository<StorefrontCustomer> customerRepository,
     IStorefrontRepository<StorefrontCustomerCommunication> communicationRepository,
     IStorefrontRepository<StorefrontCustomerAddress> addressRepository,
-    IStorefrontRepository<StorefrontPaymentMethod> paymentMethodRepository)
+    IStorefrontRepository<StorefrontPaymentMethod> paymentMethodRepository,
+    IStorefrontRepository<StorefrontPayment> paymentRepository)
 {
     /// <summary>Müşterilerin iletişim bilgileri; bulunamayan müşteri sözlükte yer almaz.</summary>
     public async Task<Dictionary<Guid, StorefrontPanelContact>> GetContactsAsync(IEnumerable<Guid> customerIds, CancellationToken cancellationToken)
@@ -71,6 +74,34 @@ public class StorefrontOrderPanelReader(
                 address.ZipCode,
                 IsDefault: false);
     }
+
+    /// <summary>Siparişlerin kartla ödeme denemeleri (eskiden yeniye). Kartla ödenmeyen sipariş için çağrılmaz.</summary>
+    public async Task<ILookup<Guid, StorefrontOrderPaymentResponse>> GetPaymentsAsync(IEnumerable<Guid> orderIds, CancellationToken cancellationToken)
+    {
+        var ids = orderIds.ToList();
+        var payments = ids.Count == 0
+            ? []
+            : await paymentRepository
+                .GetWhere(p => ids.Contains(p.OrderId), tracking: false)
+                .OrderBy(p => p.CreatedDate)
+                .ToListAsync(cancellationToken);
+        return payments.ToLookup(p => p.OrderId, p => new StorefrontOrderPaymentResponse(
+            PaymentStatusName(p),
+            StorefrontPaymentRules.Reference(p),
+            p.Amount,
+            p.PaidAmount,
+            p.CurrencyCode,
+            p.ErrorMessage,
+            p.CreatedDate,
+            p.PaidDate));
+    }
+
+    private static string PaymentStatusName(StorefrontPayment payment) => payment.StatusCode switch
+    {
+        StorefrontCodes.PaymentStatuses.Paid => payment.IsTest ? StorefrontCardPaymentStatuses.Test : StorefrontCardPaymentStatuses.Paid,
+        StorefrontCodes.PaymentStatuses.Failed => StorefrontCardPaymentStatuses.Failed,
+        _ => StorefrontCardPaymentStatuses.Pending,
+    };
 
     /// <summary>Ödeme yöntemi kodu → ekranda görünen adı.</summary>
     public async Task<Dictionary<string, string>> GetPaymentMethodNamesAsync(CancellationToken cancellationToken)

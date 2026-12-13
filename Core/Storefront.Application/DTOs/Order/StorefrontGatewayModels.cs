@@ -38,13 +38,20 @@ public sealed record StorefrontGatewayAddress(
     string AddressLine,
     string? ZipCode);
 
-/// <summary>Siparişin ödeme bilgisi; dış sistem kodları (Ticimax: OdemeTipi, OdemeSecenekID, HavaleHesapID).</summary>
+/// <summary>
+/// Siparişin ödeme bilgisi; dış sistem kodları (Ticimax: OdemeTipi, OdemeSecenekID, HavaleHesapID). CardPayment yalnız kartla
+/// ödenmiş siparişte doludur.
+/// </summary>
 public sealed record StorefrontGatewayPayment(
     string MethodCode,
     int ExternalPaymentType,
     int? ExternalPaymentOptionId,
     int? ExternalBankAccountId,
-    bool IsCashOnDelivery);
+    bool IsCashOnDelivery,
+    StorefrontGatewayCardPayment? CardPayment = null);
+
+/// <summary>Sohbette alınan kartlı ödeme. Reference ödeme sağlayıcısındaki numarasıdır; IsTest: para çekilmedi.</summary>
+public sealed record StorefrontGatewayCardPayment(string Reference, bool IsTest);
 
 /// <summary>Sipariş satırı; birim fiyat KDV dahildir.</summary>
 public sealed record StorefrontGatewayOrderLine(

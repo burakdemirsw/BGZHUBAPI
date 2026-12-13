@@ -82,6 +82,14 @@ namespace Wms.Domain.Exceptions
         public static AppException ItemImportProviderNotSupported(string provider) => new("WMS_ITEMIMPORT_002", $"'{provider}' sağlayıcısı için ürün aktarımı desteklenmiyor.", (int)HttpStatusCode.BadRequest);
         public static AppException ItemImportItemNotFound(string provider, string key) => new("WMS_ITEMIMPORT_003", $"'{provider}' üzerinde '{key}' ile eşleşen ürün bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── Müşteri paneli ayarları ──
+        public static AppException OrderTrackingPanelSettingInvalid(string message) =>
+            new("WMS_PANELSETTING_001", message, (int)HttpStatusCode.BadRequest);
+
+        /// <summary>Ayarın tanım satırı yok ya da pasif: değer kaydedilse de müşteri sayfasında kullanılmaz.</summary>
+        public static AppException OrderTrackingPanelSettingUndefined(string label) =>
+            new("WMS_PANELSETTING_002", $"\"{label}\" ayarı henüz kullanıma açılmamış; değişiklikler kaydedilmedi.", (int)HttpStatusCode.Conflict);
+
         // ── Sipariş aktarım ayarları (şirket + extension) ──
         public static AppException WmsOrderImportSettingAlreadyExists => new("WMS_ORDERIMPORTSETTING_002", "Bu şirket ve extension için ayar satırı zaten var.", (int)HttpStatusCode.Conflict);
 

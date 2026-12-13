@@ -44,6 +44,7 @@ public class OrderTrackingController : ControllerBase
     private readonly IOrderTrackingLinkService _orderTrackingLinkService;
     private readonly IOrderTrackingSiteSelectionService _siteSelectionService;
     private readonly IOrderTrackingUsageService _usageService;
+    private readonly IWmsOrderTrackingPanelSettingService _panelSettingService;
 
     public OrderTrackingController(
         IOrderTrackingService orderTrackingService,
@@ -53,7 +54,8 @@ public class OrderTrackingController : ControllerBase
         IWmsReturnClaimCargoService returnClaimCargoService,
         IOrderTrackingLinkService orderTrackingLinkService,
         IOrderTrackingSiteSelectionService siteSelectionService,
-        IOrderTrackingUsageService usageService)
+        IOrderTrackingUsageService usageService,
+        IWmsOrderTrackingPanelSettingService panelSettingService)
     {
         _orderTrackingService = orderTrackingService;
         _returnCatalogService = returnCatalogService;
@@ -63,6 +65,7 @@ public class OrderTrackingController : ControllerBase
         _orderTrackingLinkService = orderTrackingLinkService;
         _siteSelectionService = siteSelectionService;
         _usageService = usageService;
+        _panelSettingService = panelSettingService;
     }
 
     /// <summary>Bağlantıyı açan personel; token'da kullanıcı yoksa boş kalır.</summary>
@@ -70,7 +73,7 @@ public class OrderTrackingController : ControllerBase
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
     /// <summary>
-    /// Doğrulama ekranında gösterilen marka adı ve logosu. Sipariş doğrulanmadan önce çağrılır.
+    /// Müşteri sayfasının görünümü (marka, renk, metinler, destek bilgileri). Sipariş doğrulanmadan önce çağrılır.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("brand")]
@@ -325,6 +328,30 @@ public class OrderTrackingController : ControllerBase
     {
         var data = await _usageService.GetStatsAsync(CurrentUserId ?? Guid.Empty, request, cancellationToken);
         return Ok(ApiResponse<OrderTrackingUsageStatsResponse>.Success(data));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // Müşteri paneli ayarları: personel ekranı (/otp/customer-panel)
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>Müşteri panelinin bütün ayarları. Yetki ister; kullanıcı yalnız kendi şirketini okur.</summary>
+    [HttpPost("panel-settings")]
+    public async Task<ActionResult<ApiResponse<WmsOrderTrackingPanelSettingsResponse>>> GetPanelSettingsAsync(
+        [FromBody] WmsOrderTrackingPanelSettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _panelSettingService.GetAsync(CurrentUserId ?? Guid.Empty, request.CompanyId, cancellationToken);
+        return Ok(ApiResponse<WmsOrderTrackingPanelSettingsResponse>.Success(data));
+    }
+
+    /// <summary>Müşteri panelinin ayarlarını birlikte kaydeder; müşteri sayfasına hemen yansır. Yetki ister.</summary>
+    [HttpPost("panel-settings/save")]
+    public async Task<ActionResult<ApiResponse<WmsOrderTrackingPanelSettingsResponse>>> SavePanelSettingsAsync(
+        [FromBody] SaveWmsOrderTrackingPanelSettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _panelSettingService.SaveAsync(CurrentUserId ?? Guid.Empty, request, cancellationToken);
+        return Ok(ApiResponse<WmsOrderTrackingPanelSettingsResponse>.Success(data));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

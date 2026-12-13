@@ -47,13 +47,14 @@ public class TicimaxStorefrontOrderGateway(
 
     /// <summary>
     /// Ticimax'in ödeme tipi kodları (WebSiparisOdeme.OdemeTipi; bkz. Extension TicimaxPaymentTypeMap):
-    /// 1 Havale, 2 Kapıda Ödeme (Nakit), 3 Kapıda Ödeme (Kredi Kartı). Eklenti için eşleme girilirse o kullanılır.
+    /// 1 Havale, 2 Kapıda Ödeme (Nakit), 3 Kapıda Ödeme (Kredi Kartı), 25 PayTR. Eklenti için eşleme girilirse o kullanılır.
     /// </summary>
     private static readonly Dictionary<string, int> DefaultPaymentTypes = new(StringComparer.Ordinal)
     {
         [StorefrontCodes.PaymentMethods.BankTransfer] = 1,
         [StorefrontCodes.PaymentMethods.CashOnDeliveryCash] = 2,
         [StorefrontCodes.PaymentMethods.CashOnDeliveryCard] = 3,
+        [StorefrontCodes.PaymentMethods.CardOnline] = 25,
     };
 
     private static readonly JsonSerializerOptions LogJson = new(JsonSerializerDefaults.Web);
@@ -306,7 +307,7 @@ public class TicimaxStorefrontOrderGateway(
             // Kayıt ISO kodu ister (TRY); "TL" "Para Birimi Bulunamadı" ile reddedilir (sipariş listesi ise TL döner).
             ParaBirimi = order.CurrencyCode.ToUpperInvariant(),
             SiparisKaynagi = OrderSource,
-            SiparisNotu = order.Note ?? string.Empty,
+            SiparisNotu = BuildNote(order),
             SmsGonder = false,
             TeslimatTarihi = now,
             Urunler = lines.Select(x => new WebSiparisSaveUrun
@@ -325,7 +326,9 @@ public class TicimaxStorefrontOrderGateway(
                 OdemeSecenekID = order.Payment.ExternalPaymentOptionId ?? 0,
                 HavaleHesapID = order.Payment.ExternalBankAccountId ?? 0,
                 Tutar = (double)order.GrandTotal,
-                OdemeDurumu = (int)WebOdemeDurumlari.OnayBekliyor,
+                // Deneme ödemesinde para çekilmedi; sipariş sitede ödenmiş görünmez.
+                OdemeDurumu = (int)(order.Payment.CardPayment is { IsTest: false } ? WebOdemeDurumlari.Onaylandi : WebOdemeDurumlari.OnayBekliyor),
+                OdemeNotu = order.Payment.CardPayment is { } card ? $"PayTR sipariş no: {card.Reference}" : string.Empty,
                 Tarih = now,
             },
         };
@@ -336,6 +339,7 @@ public class TicimaxStorefrontOrderGateway(
             shippingAddressId,
             billingAddressId,
             paymentType = order.Payment.ExternalPaymentType,
+            cardPayment = order.Payment.CardPayment,
             total = order.GrandTotal,
             lines = order.Lines.Select(l => new { variantId = l.ExternalVariantId, l.Quantity, l.UnitPrice }),
         };
@@ -362,6 +366,11 @@ public class TicimaxStorefrontOrderGateway(
         // Ne hata ne sipariş döndü: sonuç belirsizdir.
         throw new InvalidOperationException("Ticimax sipariş kaydı sonuç dönmedi.");
     }
+
+    private static string BuildNote(StorefrontGatewayOrder order)
+        => order.Payment.CardPayment is { IsTest: true }
+            ? $"[Deneme ödemesi - tahsilat yok] {order.Note}".TrimEnd()
+            : order.Note ?? string.Empty;
 
     private async Task<(string SiteUrl, string Code)> GetCredentialsAsync(Guid companyId, CancellationToken cancellationToken)
     {

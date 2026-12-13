@@ -50,14 +50,16 @@ namespace Application.Services
         Task<bool> HandleCallbackAsync(PayTrCallback callback, CancellationToken cancellationToken = default);
     }
 
-    /// <summary>PayTR iFrame API.</summary>
+    /// <summary>PayTR iFrame API. Hesabı çağıran verir: aboneliklerin hesabı ya da mağazanın kendi hesabı.</summary>
     public interface IPayTrClient
     {
-        bool IsConfigured { get; }
+        /// <summary>Verilen mağazanın hesabıyla ödeme formu açar; hata fırlatmaz, sonuçta nedeni döner.</summary>
+        Task<PayTrFormResult> CreateFormAsync(PayTrAccount account, PayTrFormRequest request, CancellationToken cancellationToken = default);
 
-        /// <summary>Ödeme formunun adresini döner; form açılamazsa <c>PaymentFormUnavailable</c> fırlatır (neden loglanır).</summary>
-        Task<string> CreateIframeUrlAsync(PayTrFormRequest request, CancellationToken cancellationToken = default);
+        /// <summary>Bildirimin imzasını verilen mağazanın anahtarıyla doğrular.</summary>
+        bool IsCallbackValid(PayTrAccount account, PayTrCallback callback);
 
-        bool IsCallbackValid(PayTrCallback callback);
+        /// <summary>Ödeme numarasının başarılı ödemesini PayTR'ye sorar; yoksa ya da ulaşılamadıysa null.</summary>
+        Task<PayTrPaymentState?> FindPaymentAsync(PayTrAccount account, string merchantOid, CancellationToken cancellationToken = default);
     }
 }

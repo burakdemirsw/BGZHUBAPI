@@ -12,6 +12,27 @@
         /// <summary>Doğrulama ekranındaki logonun adresi.</summary>
         public const string LogoUrl = "logo_url";
 
+        /// <summary>Müşteri sayfasının vurgu rengi (#RRGGBB); boşsa uygulamanın rengi kullanılır.</summary>
+        public const string AccentColor = "accent_color";
+
+        /// <summary>Sorgulama ekranının başlığı; boşsa sayfanın kendi metni yazar.</summary>
+        public const string SearchTitle = "search_title";
+
+        /// <summary>Sorgulama ekranında başlığın altındaki açıklama; boşsa sayfanın kendi metni yazar.</summary>
+        public const string SearchDescription = "search_description";
+
+        /// <summary>Müşteri sayfasının altındaki destek telefonu.</summary>
+        public const string SupportPhone = "support_phone";
+
+        /// <summary>Müşteri sayfasının altındaki WhatsApp numarası; ülke koduyla, yalnız rakam (905321234567).</summary>
+        public const string SupportWhatsapp = "support_whatsapp";
+
+        /// <summary>Müşteri sayfasının altındaki destek e-postası.</summary>
+        public const string SupportEmail = "support_email";
+
+        /// <summary>KVKK aydınlatma metninin adresi (https).</summary>
+        public const string PrivacyNoticeUrl = "privacy_notice_url";
+
         /// <summary>Doğrulama SMS'ini gönderecek extension kodu (netgsm, telsam).</summary>
         public const string SmsExtensionCode = "sms_extension_code";
 

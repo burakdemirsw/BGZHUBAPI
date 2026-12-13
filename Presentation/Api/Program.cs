@@ -71,15 +71,17 @@ builder.Services.AddRateLimiter(options =>
             ApiResponse<object>.Fail("Çok fazla istek gönderildi; biraz sonra tekrar deneyin.", StatusCodes.Status429TooManyRequests),
             cancellationToken);
     };
-    options.AddPolicy(StorefrontChatController.RateLimitPolicyName, LimitPerIp);
-    options.AddPolicy(OrderTrackingController.UsageRateLimitPolicyName, LimitPerIp);
+    options.AddPolicy(StorefrontChatController.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
+    options.AddPolicy(OrderTrackingController.UsageRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
+    // API belgesinin girişi: şifre denemesi yapılamasın
+    options.AddPolicy(ApiDocsAccess.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));
 
-    static RateLimitPartition<string> LimitPerIp(HttpContext httpContext) =>
+    static RateLimitPartition<string> LimitPerIp(HttpContext httpContext, int permitLimit) =>
         RateLimitPartition.GetFixedWindowLimiter(
             ClientIp.Get(httpContext)?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 60,
+                PermitLimit = permitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             });
@@ -194,7 +196,8 @@ builder.Services
                 return Task.CompletedTask;
             }
         };
-    });
+    })
+    .AddApiDocsCookie();
 
 var app = builder.Build();
 
@@ -218,8 +221,8 @@ app.UseBlockedIpFilter();
 app.UseRequestAudit();
 app.UseRequestLogging();
 
-// OpenAPI + Scalar UI (tüm ortamlarda aktif)
-app.MapOpenApi();
+// OpenAPI + Scalar UI: geliştirme ortamında açık, canlıda Sistem Yöneticisi girişi + e-posta kodu ister (ApiDocsAccess)
+app.MapOpenApi().RequireApiDocsLogin(app.Environment);
 app.MapScalarApiReference(options =>
 {
     options.Title = "AIMessageAPI";
@@ -230,7 +233,7 @@ app.MapScalarApiReference(options =>
     {
         PreferredSecurityScheme = "Bearer"
     };
-});
+}).RequireApiDocsLogin(app.Environment);
 
 app.UseHttpsRedirection();
 

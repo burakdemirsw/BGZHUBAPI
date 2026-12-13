@@ -240,6 +240,7 @@ AuthService.RefreshTokenLoginAsync()
 | `Password` alanı | Entity'de var ama her zaman `string.Empty` set edilir |
 | Token config | `appsettings.json` → `Token:SecurityKey`, `Audience`, `Issuer`, `AccessTokenExpirationMinutes`, `RefreshTokenExpirationMinutes` |
 | Authorization | Tüm CRUD controller'larda `[Authorize(AuthenticationSchemes = "Admin")]` |
+| İstekteki şirket | `companyId` istekten geliyorsa token'daki kullanıcıya göre doğrulanır: `[CompanyAccessRequired]` (gövdedeki `CompanyId` / `companyId` parametresi; başka şirket 403, Sistem Yöneticisi geçer) ya da serviste `ICompanyAccessService`. `ExtensionController` ve WMS aktarım controller'ları attribute'u taşır |
 | Public endpoint'ler | Sadece `AuthController` → login, two-factor/verify, two-factor/resend, register, refresh-token |
 | JWT Claims | `NameIdentifier` (UserId), `Email`, `Name` (Ad Soyad) |
 
@@ -450,7 +451,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   `Migrations/Extension/2026-12-13/AddExtensionWebhookRejectedStatus.sql`, API'den önce; adres anahtarı bilinmeyen istek
   şirketi bulunamadığı için kaydedilmez; 30 günden eskiler en fazla saatte bir silinir) ve o sağlayıcı + türü
   işleyen `IExtensionWebhookHandler`'lara verilir: uygulama kendi katmanında uygular ve DI'a ekler (E-Ticaret SMS:
-  `TicimaxOrderSmsWebhookHandler`). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
+  `TicimaxOrderSmsWebhookHandler`; E-Ticaret AI Asistanı ürün: `TicimaxStorefrontProductWebhookHandler`). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
   bilinmeyen adres 404 (`EXTENSION_033`), anahtar / kullanıcı adı / şifre hatası 401 (`EXTENSION_034`). Panel:
   `GET api/CompanyExtensions/{id}/webhook` (anahtar, kullanıcı adı, son bildirim, bugünkü sayı; bildirim gönderemeyen
   eklentide `isSupported` false) ve `POST …/{id}/webhook/generate` (anahtar ve kullanıcı adı ilk seferde oluşur ve kalır,
@@ -627,7 +628,9 @@ Yeni entity/CRUD eklerken **tam sıra**:
 | `ItemsController` | `ItemService` | Item | by-application filtresi |
 | `AddressesController` | `AddressService` | Country, City, District | Birleşik servis |
 | `AppsController` | `AppService` | App (`dbo.Applications`), AppUser (`dbo.ApplicationUsers`) | Birleşik servis; entity adı `App`, çünkü `Application` kök namespace ile çakışır. Bağlar `{applicationId}/users`, `by-user/{userId}`, `users/*`. Login bu bağı kontrol eder. Migration: `Migrations/2026-09-22/AddApplications.sql` |
-| `MailSettingsController` | `MailSettingService` | MailSetting | CRUD + mail gönderme (`/send`) |
+| `MailSettingsController` | `MailSettingService` | MailSetting | CRUD + mail gönderme (`/send`); bütün uçlar yalnız Sistem Yöneticisi'ne açık |
+| `CustomerMailsController` (`api/CustomerMails`) | `MailTemplateService`, `MailCampaignService`, `MailAudienceService`, `MailDeliveryService` | MailTemplate, MailCampaign, MailDelivery | Müşteri Mailleri: şablonlar, toplu gönderim, giden mailler; `[SystemAdminRequired]`, hepsi POST (bkz. "Müşteri Mailleri") |
+| `MailUnsubscribeController` (`api/MailUnsubscribe`) | `MailDeliveryService` | MailUnsubscribe | Maildeki "almak istemiyorum" bağlantısı (`get`, `leave`, `rejoin`); giriş istemez |
 | `CompanySettingsController` | `CompanySettingService` | CompanySettingCategory, CompanySettingDefinition, CompanySetting | Birleşik servis (ExtensionSettingDefinition deseni): kategoriler `categories*` (kod güncellenmez, bağlı tanımı olan silinmez), tanımlar `definitions*` (`DataType` int/decimal/bool/string/time, varsayılan/min/max doğrulanır; anahtar ve tip güncellenmez), şirket değerleri `GET/POST by-company/{companyId}` (boş değer varsayılana döner). Çözümleme: şirket değeri → tanımın varsayılanı; runtime `GetValuesAsync` + `CompanySettingKeys` (ör. `WorkHoursValidator`). Migration: `Migrations/2026-09-22/AddCompanySettingDefinitions.sql` |
 | `NvidiaController` | `NvidiaService` | AiProvider, AiModel, AiProviderSetting, AiModelSetting (okuma) | NVIDIA NIM `chat/completions` + `models`; `?aiProviderId=` opsiyonel, model AiModels'te kayıtlı olmalı |
 | `AiProviderSettingsController` | `AiProviderSettingService` | AiProviderSettingDefinition, AiProviderSetting | Birleşik servis; tanımlar `definitions/*`, değerler kök rota |
@@ -657,7 +660,11 @@ Yeni entity/CRUD eklerken **tam sıra**:
 - **ImplicitUsings**: Api projesinde `enable`
 - **DB**: SQL Server, `ConnectionStrings:DefaultConnection`
 - **JWT Config**: `Token:SecurityKey`, `Audience`, `Issuer`, `AccessTokenExpirationMinutes`, `RefreshTokenExpirationMinutes`
-- **API Docs**: Development'ta `/scalar/v1` (Scalar UI, BluePlanet theme)
+- **API Docs**: `/scalar/v1` (Scalar UI, BluePlanet theme), şema `/openapi/v1.json`. Development'ta açıktır; diğer ortamlarda yalnız
+  Sistem Yöneticisi, e-posta / şifre + e-posta koduyla girer (kod şirket ayarına bakılmadan her zaman istenir). Giriş sayfası
+  `wwwroot/api-docs/login.html`, uçları `ApiDocsLoginController` (`api-docs/login`, `verify`, `resend`; IP başına dakikada 10
+  istek), çerez ve kural `Api/OpenApi/ApiDocsAccess`. Oturum 2 saattir, API yeniden başlayınca düşebilir; çerez yalnız belgeyi
+  açar, API uçlarında yetki vermez. Girişsiz şema isteği 401 alır.
 - **Klasör yapısı**: Repository'ler `Concretes/Repositories/`, Service'ler `Concretes/Services/`
 - **Arka plan işleri (SQL'den yönetilir)**: Zamanlanmış işler `BackgroundService` yazılarak değil, `IScheduledJob` (Application/Services/BackgroundJobs) uygulanıp `services.AddScoped<IScheduledJob, XxxJob>()` ile kaydedilerek eklenir. Tek zamanlayıcı `ScheduledJobHostedService` (Persistance) 15 sn'de bir `dbo.BackgroundJobs`'u okur: iş açık ve `NextRunDate` geçmişse satırı kilitler (`LockedUntil`, çok sunuculu güvenli), işi kendi scope'unda çalıştırır, sonucu (`LastRunStatus`, süre, işlenen kayıt, hata) yazar. Her işin kendi parametreleri `dbo.BackgroundJobSettingDefinitions`'ta tanımlıdır (ExtensionSettingDefinition deseni: anahtar = options property adı, `DataType` int/decimal/bool/string, `DefaultValue`, `MinValue`/`MaxValue`, `IsActive`), değerleri `dbo.BackgroundJobSettings`'tedir (tanım başına tek satır, API'den yazılırken tip ve sınır doğrulanır). Çözümleme: değer → tanımın varsayılanı → appsettings (pasif tanım yok sayılır); `IBackgroundJobService.BindSettingsAsync` bunu options nesnesine uygular. İş yeni parametre eklerse `BackgroundJobSettingSeed` ile tanımına yazar; tanım açılışta eksikse eklenir. Satır yoksa iş ilk çalışmasında appsettings değerleriyle kendini açar. İşin ait olduğu uygulama yanıtta `appCode` ile döner (`BackgroundJobCodes.AppCodeOf`; tek uygulamaya ait olmayan iş `SYSTEM`); **yeni iş eklenince buraya da yazılır**, yoksa Arka Plan Servisleri ekranında uygulaması boş görünür. Kayıtlı işler: `MARKETPLACE_QUESTION_SYNC`, `WMS_ORDER_SYNC`, `EXCHANGE_RATE_SYNC`. `AiChatBackgroundService` bu yapıya dahil değildir (kuyruk tüketicisi). Migration: `Migrations/2026-09-22/AddBackgroundJobs.sql`.
 - **Terminalden yayın koruması (`DeployController`)**: istek önce `[DeployAllowedIp]` (izinli IP: `dbo.DeployAllowedIps`
@@ -879,6 +886,17 @@ okur (gün Türkiye günü; client: `/otp/customer-panel`). `ReferrerHost` (`Add
 API'den önce) sayfanın açıldığı sitenin alan adıdır. `page_open` yalnız sayfa ekranda görününce bildirilir: mağaza sayfayı kendi
 sitesine gizli gömerse site trafiği açılış sayılmasın.
 
+**Müşteri paneli ayarları (2026-12-13)** — `POST order-tracking/panel-settings` `{companyId}` okur, `…/panel-settings/save`
+kaydeder (`IWmsOrderTrackingPanelSettingService`; personel, yetki ister; client: `/otp/customer-panel`). Ekran tek formdur,
+değerler iki yerde durur: görünüm, destek, talep geçerlilik süresi ve SMS metinleri `WmsOrderTrackingSettings`'te; kod / bekleme /
+bağlantı süreleri, iade süresi ve `return_claim_request_enabled` `CompanySettings`'te (Extension katmanı WMS'e referans veremez,
+`OrderTrackingService`'in okuduğu ayar burada olmalıdır). Boş ya da varsayılanla aynı değer saklanmaz. Müşteri sayfası görünümü ve
+kuralları `order-tracking/brand` yanıtından alır; yeni bir görünüm ayarı `WmsOrderTrackingSettingKeys`, ayar servisi,
+`WmsOrderTrackingSettingResolver` ve tanım migration'ına birlikte eklenir. `return_claim_request_enabled` = false iken
+`CanRequestReturn` false döner ve talep oluşturma (panel ve `link/*`) reddedilir; açılmış talepler etkilenmez. SMS metinlerinin
+varsayılanları `WmsReturnClaimSmsDefaults`'tadır. Migration: `Wms/2026-12-13/AddOrderTrackingPanelSettings.sql` (çalışmadan API
+çalışır, yalnız yeni alanlara değer girilemez).
+
 **Migration sırası** (kurulu DB):
 `Extension/2026-09-29/AddVerificationCodes.sql` → `Extension/2026-09-29/AddNetGsmExtension.sql` → `Extension/2026-09-29/AddTelsamExtension.sql` → `Wms/2026-09-29/AddWmsReturnClaimReasons.sql` → `Wms/2026-09-29/AddWmsAfterReturnClaimActions.sql` → `Wms/2026-09-29/AddWmsReturnClaims.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoCompanies.sql` → `Wms/2026-09-29/AddWmsBeforeReturnClaimInstructions.sql` → `Wms/2026-09-29/AddWmsOrderTrackingSettings.sql` → `Wms/2026-09-29/MergeWmsClaimStatusDesc.sql` → `Wms/2026-09-29/RenameWmsClaimStatus.sql` → `Wms/2026-09-29/RenameWmsReturnClaimTables.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargos.sql` → `Wms/2026-09-29/DropWmsReturnClaimCargoWarehouse.sql` → `Wms/2026-09-29/AddWmsReturnClaimCargoReference.sql` → `Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` → `Wms/2026-09-30/AddWmsReturnClaimIban.sql` → `Wms/2026-09-30/AddWmsReturnClaimValidDayLimitSetting.sql` → `Wms/2026-09-30/DeactivateWmsReturnClaimTransitStatuses.sql` → `Wms/2026-09-30/AlterWmsReturnClaimLineItemCodes.sql` → `Wms/2026-09-30/DropWmsReturnClaimSourceColumns.sql` → `2026-10-10/AddReturnClaimRequestDayLimitSetting.sql` (çekirdek şirket ayarı: `order_tracking` kategorisi + `return_claim_request_day_limit`) → `Wms/2026-10-10/AddWmsAfterReturnClaimActionIsBlocked.sql` → `2026-10-13/UpdateReturnClaimRequestDayLimitDefault.sql` (`return_claim_request_day_limit` varsayılanı 15 → 30) → `Extension/2026-10-13/AddOrderTrackingLinks.sql` (`dbo.OrderTrackingLinks` + `order_tracking_link_lifetime_days` ayarı; `order_tracking` kategorisini de kendisi ekler, 2026-10-10 çalışmamış veritabanında da hata vermez) → `Wms/2026-11-18/DropWmsReturnClaimOpenOrderIndex.sql` (iade satır/adet bazına geçti: `UQ_WmsReturnClaims_OpenOrder` kaldırılır) → `Wms/2026-11-18/AddWmsReturnClaimCreatedSmsSetting.sql` (`return_claim_created_sms` şablonu)
 
@@ -1012,7 +1030,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `StorefrontCustomerDefaults`, kaynak bazında karşılıklar `StorefrontCustomerSources` (ticimax → UyeID) ve
   `StorefrontCustomerAddressSources`. Sepet / sipariş: `StorefrontCarts` (oturum başına tek açık sepet) + `CartLines`,
   `StorefrontOrders` (`IdempotencyKey` tekil, dış sistem no / hata) + `OrderLines`. Ödeme: `StorefrontPaymentMethods` (ortak kod
-  tablosu: `bank_transfer`, `cod_cash`, `cod_card`) ve eklenti başına `StorefrontPaymentMethodMappings` (Ticimax OdemeTipi /
+  tablosu: `bank_transfer`, `cod_cash`, `cod_card`, `card_online`) ve eklenti başına `StorefrontPaymentMethodMappings` (Ticimax OdemeTipi /
   OdemeSecenekID / HavaleHesapID). Ziyaretçinin açtığı kayıtlarda kullanıcı kolonu yoktur, `CreatedIp` tutulur.
 - **Panel** `StorefrontWidgetsController` (`api/StorefrontWidgets`, yetki ister; şirket kullanıcıdan): `GET` (widget + bağlanabilir
   eklentiler), `POST save` (ilk kayıtta anahtar üretir; alan adı en az bir, `https://www.x.com/..` → `x.com`), `POST regenerate-key`.
@@ -1125,7 +1143,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   arama yoktur; ürünler `StorefrontCatalogProducts`'a yazılır, sohbet `SearchText` (küçük harf, Türkçe karaktersiz:
   `StorefrontSearchText`) üzerinden arar. Fiyat / stok dizinden gösterilmez, kart açılırken canlı okunur. Senkron:
   `STOREFRONT_CATALOG_SYNC` işi (`StorefrontCatalogSyncJob`, varsayılan açık, 120 sn'de bir sıraya bakar; eklenti başına tam
-  tarama `IntervalMinutes` = 360 dk'da bir, `MaxPages` × 100 ürün). Hedefler aktif widget'ı olan şirketlerin açık eklentileri;
+  tarama `IntervalMinutes` = 360 dk'da bir, `MaxPages` × 100 ürün; son 7 günde ürün bildirimi gelen sitede yalnız gece,
+  `NightlyScanHour` = 3, Türkiye saati: `StorefrontCatalogSchedule`). Hedefler aktif widget'ı olan şirketlerin açık eklentileri;
   durum `StorefrontCatalogSyncStates` (`LastRunDate` boş = sırada). Tarama sona ulaşırsa görülmeyen ürünler pasife alınır,
   hata olursa alınmaz (Ticimax hatası `AppException` fırlatır, boş liste dönmez). Platform uyarlayıcısı
   `IStorefrontCatalogProvider` (`TicimaxStorefrontCatalogProvider`; fiyat = indirimli varsa o, KDV hariçse KDV eklenir).
@@ -1133,6 +1152,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   ikas silinmiş ürünleri ayıkladığı için ara sayfa da eksik olabilir, erken biten tarama kalan ürünleri pasife alır.
   Arama metnindeki ürün linki ya da ürün numarası (`#17719 var mı`, "ürün no 17719") ürünü doğrudan bulur
   (`StorefrontProductReference`); "sipariş no …" ve tek başına kısa sayı (beden) ürün numarası sayılmaz.
+  - **Ürün bildirimi (webhook):** `ticimax/webhook/product/…` bildirimi `TicimaxStorefrontProductWebhookHandler`'a gelir. Yalnız
+    hangi ürünün değiştiği okunur (`UrunKartiID` → `StokKodu` → `Barkod` → `ID`; `UrunID` varyasyon numarası olabildiği için
+    okunmaz), ürün siteden alınıp dizine yazılır ve yeni görselleri taramaya girer (`IStorefrontCatalogUpdateService`). Sitede
+    bulunmayan ürün pasife alınır. Ticimax'in ürün bildirimi gövdesi belgelenmemiştir ve gerçek örneği henüz görülmedi
+    (2026-12-13); tanınmayan gövde "alan yok" (2) olarak kaydedilir, ilk gerçek bildirimde alanlar kontrol edilir.
+  - Sıra bellektedir (`StorefrontProductNoticeQueue`, tüketici `StorefrontProductNoticeWorker`): aynı ürün bir kez, ~10 sn
+    gecikmeyle işlenir, hata 3 kez denenir. Bir sitede 300'den çok ürün birikirse tek tek okunmaz, tam tarama istenir (en çok
+    saatte bir). API kapanınca kaybolan bildirimi gece taraması tamamlar; bu yüzden tam tarama kaldırılmaz. ikas bildirim
+    göndermez, aralıklı taranır. Bildirim gönderen yeni platform = `IStorefrontProductLookupProvider` + işleyen.
 - **Resimle arama** (`Migrations/Storefront/2026-12-12/AddStorefrontCatalogImages.sql`): ziyaretçi sohbete fotoğraf gönderir,
   fotoğrafa benzeyen ürünler bulunur. Görsel sunucuda ONNX modeliyle sayı dizisine çevrilir (`IEmbeddingService` →
   `OnnxEmbeddingService`), diziler Qdrant'ta durur (`IImageVectorStore` → `QdrantImageVectorStore`, koleksiyon eklenti + model
@@ -1165,6 +1193,27 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     Benzer ürün aracı: `find_similar_products`.
   - Görsel okuma / küçültme SkiaSharp iledir (`SkiaImageReader`). ImageSharp eklenmez: açığı kapatılmış sürümleri derlemede
     lisans anahtarı ister.
+- **Kartla ödeme (PayTR)** (`Migrations/Storefront/2026-12-13/AddStorefrontCardPayment.sql` API'den önce,
+  `EnableStorefrontCardPayment.sql` API yayınlandıktan sonra çalıştırılır): yöntem `card_online`. Para **mağazanın kendi PayTR
+  hesabına** geçer (`StorefrontPaymentAccounts`, şirket başına tek); aboneliklerin PayTR hesabıyla (`dbo.PayTrSettings`) ilgisi yoktur,
+  yalnız istemci (`IPayTrClient`) ortaktır. Yalnız TRY; karşılığı Ticimax ödeme tipi 25.
+  - **Kart bilgisi hiçbir yerde istenmez, tutulmaz, loglanmaz**: yalnız PayTR'nin formuna girilir. Parola ve gizli anahtar
+    panele dönmez. Asistan sohbette kart numarası istemez; kural talimattadır.
+  - Yöntem varsayılan kapalıdır (`StorefrontPaymentRules`) ve hesap ister. Deneme modunda (`IsTestMode`) yalnız panelin
+    önizlemesinde (Origin panelse) sunulur, sitedeki ziyaretçi görmez.
+  - Akış: onayda sipariş `AwaitingPayment` (4) yazılır, siteye **gönderilmez**, `card_payment` kartı döner → PayTR
+    `POST storefront-payment/paytr-callback` ile bildirir (imza mağazanın anahtarıyla doğrulanır) → sipariş siteye yazılır
+    (`SendPaidAsync`) → sonuç sohbete asistan mesajı olur (`order_result`). Dönüş sayfası (`storefront-payment/return/{id}`)
+    siparişi onaylamaz, yalnız PayTR'ye durum sorar ve widget'a haber verir.
+  - Aynı ödeme iki siparişe dönmez: `StorefrontOrders.StatusCode` / `IdempotencyKey` ve `StorefrontPayments.StatusCode` eşzamanlılık
+    denetimlidir. Çakışmada bildirime "OK" dönmez, PayTR yeniden gönderir; bu hata yakalanıp yutulmaz.
+  - **Alınan para kaybolmaz:** sipariş verilemiyorsa (sepet değişti, başka yöntemle verildi, gönderim yarıda kaldı) ödeme
+    `Paid` kalır, nedeni yazılır ve mağazaya bildirim gider (`HoldPaidAsync`). Ödemesi alınmış sipariş müşteriye yeniden
+    ödetilmez. İade PayTR panelinden yapılır; API iade yapmaz.
+  - Bildirim gelmezse `STOREFRONT_PAYMENT_CHECK` işi (120 sn) PayTR'ye sorar; süresi (`PaymentFormMinutes`, 30 dk) geçeni kapatır.
+  - PayTR mağazada tek Bildirim URL'si tutar: mağazanın sitesi aynı PayTR mağazasını kullanıyorsa sohbet için ayrı PayTR mağazası
+    gerekir. Adres `StorefrontChat:ApiBaseUrl`'den üretilir (varsayılan canlı API).
+  - Siparişler ekranı ödeme bekleyeni göstermez; o kayıt Taslak Siparişler'de `payment` adımıdır.
 - **AI cevabı** (`StorefrontAssistantService`): model uygulamanın AI Ayarları'ndan (`IAiAppModelService`,
   `STOREFRONT_ASSISTANT`; widget'ta model seçilmez); log `AiRequestSources.StorefrontChat` + `SourceRecordId` = oturum. Talimat: kurallar + aktif
   ödeme yöntemleri + Bilgi Bankası (`IKnowledgeBaseService.GetPromptEntriesAsync`, uygulama `STOREFRONT_ASSISTANT`, genel +
@@ -1185,7 +1234,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   kartındaki "Siparişi tamamla" (`start_checkout`) eksik ilk adımın kartını döner: `customer_form` (`save_customer`) →
   widget ayarı açıksa `phone_verification` (`verify_phone` / `resend_code`) → `address_form` (`save_address`; sitede kayıtlı adres varsa önce `saved_addresses`) →
   `payment_options` (`select_payment`) → `order_summary` (`confirm_order` + `confirmationKey`; `edit_customer` /
-  `edit_address` / `edit_payment`) → `order_result` (sent / pending / failed). Adres ve ödeme sepette
+  `edit_address` / `edit_payment`) → (kartla ödemede `card_payment` →) `order_result` (sent / pending / failed / payment_failed). Adres ve ödeme sepette
   (`StorefrontCarts.ShippingAddressId` / `BillingAddressId` = teslimat, `PaymentMethodCode`), doğrulama oturumda tutulur.
   - Müşteri cep telefonuyla tanınır (`StorefrontCustomerService`): kayıtlı numarada aynı müşteri kullanılır, ad / e-posta son
     girilen olur; e-posta başka müşterideyse bu müşteriye taşınır. Formlar yalnız bu oturumda girilenle doldurulur
@@ -1392,7 +1441,7 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Katma
 - Satış modeli paket + aylık AI kredisi + yüklenen kredi (`Plans`, `PlanApps`, `Subscriptions`, `SubscriptionPayments`,
   `AiCreditWallets`, `AiCreditTransactions`); limitlerde **0 = sınırsız**. Servisler
   `Persistance/Concretes/Services/Billing`, ayarlar `appsettings` → `Billing` (KDV, uyarı günü, `EnforceAccess`,
-  `GraceDays`) ve `PayTr`.
+  `GraceDays`); PayTR mağazası veritabanındadır (aşağıda).
 - **AI kullanımı istek sayısıyla değil harcanan tutarla ölçülür.** Cüzdan dolar tutar (DECIMAL 18,8); kredi yalnız
   gösterimdir (1 $ = `AiCreditSettings.CreditsPerUsd` kredi). Yüklenen TL'den kâr payı (`MarginPercent`) düşülür, kalanı
   TCMB satış kuruyla dolara çevrilir. Kâr payı, kur ve maliyet müşteriye dönen DTO'ya yazılmaz.
@@ -1410,6 +1459,33 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Katma
 - Ödeme PayTR iFrame ile (`SubscriptionCheckout`): abonelik yalnız imzası ve tutarı doğrulanan bildirimle (`paytr-callback`)
   başlar, tarayıcının dönüş adresine güvenilmez; aynı bildirim iki kez gelirse ikinci abonelik açılmaz. Fiyat döviz ise
   TCMB satış kuruyla TL'ye çevrilir. Kartla otomatik yenileme yoktur.
+  - **PayTR mağaza bilgileri `dbo.PayTrSettings`'tedir (tek satır), panelden yönetilir** (Paketler → Kartla Ödeme,
+    `PayTrSettingsController`, yalnız Sistem Yöneticisi); `appsettings`'e yazılmaz. Parola ve gizli anahtar yanıtta dönmez,
+    loga yazılmaz. Okuma / kaydetme `IPayTrSettingsService`'tedir; `IPayTrClient` hesabı çağırandan alır.
+  - Kartla ödeme (`IsActive`) yalnız PayTR bilgileri kabul ederse açılır (kaydederken deneme formu açtırılır); kapalıyken
+    bilgiler denenmeden kaydedilir. Deneme modunda yalnız Sistem Yöneticisi ödeyebilir, yoksa müşteri paketi bedava alır.
+  - `Migrations/2026-12-13/AddPayTrSettings.sql` API'den önce çalıştırılır.
+
+### Müşteri Mailleri (2026-12-13)
+
+- **Müşteriye giden abonelik, ödeme, kredi, duyuru ve tanıtım mailleri `dbo.MailDeliveries` kuyruğundan gider**; istek içinde
+  SMTP'ye bağlanılmaz. Kuyruk aynı zamanda geçmiştir. `MAIL_DISPATCH` işi (dakikada bir) zamanı gelen toplu gönderimi başlatır
+  ve mailleri varsayılan hesaptan (`SendFromDefaultAsync`) yollar: 3 deneme, üst üste 5 hata olunca tur biter; günlük sınır
+  (`DailyLimit`) yalnız toplu maili bekletir. Servisler `Persistance/Concretes/Services/Mailing`.
+- **Uygulamanın yeni bir maili:** `MailTemplateCodes`'a kod, `MailTemplateCatalog`'a hazır metin eklenir,
+  `IMailOutbox.EnqueueAsync(new AccountMail(...))` çağrılır. Alıcı şirketin yöneticileridir (en çok 5). Bir kez gitmesi gereken
+  mailde `DedupKey` verilir. Abonelik mailleri `ISubscriptionMailer`'dadır ve transaction commit edildikten sonra çağrılır.
+  HTML yazılmaz: metin düz yazıdır, çizimi `MailRenderer` yapar (paragraf, `- ` madde, `| Ad | Değer`, `**kalın**`,
+  `[yazı](https://…)`); metin ve alan değerleri HTML'den arındırılır.
+- Hazır metinler koddadır; panelde değiştirilen metin `dbo.MailTemplates`'e yazılır ve onun yerine geçer. Kapatılan şablonun
+  maili gitmez.
+- **Tür (`MailCategories`) listeden çıkmayı belirler:** duyuru ve tanıtımda çıkma bağlantısı ve `List-Unsubscribe` başlığı
+  vardır, `dbo.MailUnsubscribes`'taki adrese gitmez. Hesap maili herkese gider; tanıtım hesap türüyle gönderilmez.
+- `SUBSCRIPTION_MAIL` işi (deneme başladı, bitişe 7 / 1 gün, süresi doldu) **kapalı başlar**; Arka Plan Servisleri'nden açılınca
+  müşterilere mail gider.
+- Ayarlar `appsettings` → `Mailing` (`PanelUrl`: maildeki bağlantıların adresi, boşsa `ClientApp` adresi; `SenderInfo`: duyuru
+  ve tanıtımın altındaki unvan / adres). Mail tarihleri UTC, abonelik tarihleri yereldir.
+- `Migrations/2026-12-13/AddCustomerMails.sql` API'den önce çalıştırılır (tablolar + `/admin/customer-mails` menüsü).
 
 ### E-Ticaret SMS — OrderSms uygulaması (2026-12-12)
 E-ticaret sitesinde (ilk kaynak yalnız Ticimax) durumu değişen siparişlere şirketin SMS terminalinden (Telsam / NetGSM)

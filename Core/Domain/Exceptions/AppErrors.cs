@@ -104,6 +104,25 @@ namespace Domain.Exceptions
         public static AppException MailSettingBlocked => new("MAIL_002", "Mail ayarı engellenmiştir.", (int)HttpStatusCode.Forbidden);
         public static AppException MailDefaultAccountMissing => new("MAIL_003", "Mail gönderimi şu an kapalı: gönderen mail hesabı tanımlı değil. Sistem yöneticinize başvurun.", (int)HttpStatusCode.ServiceUnavailable);
 
+        // ── Müşteri mailleri (şablon, toplu gönderim, listeden çıkma) ──
+        public static AppException MailTemplateNotFound => new("MAIL_010", "Mail şablonu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException MailCampaignNotFound => new("MAIL_011", "Gönderim bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException MailNameInvalid(int maxLength) => new("MAIL_012", $"Ad boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+        public static AppException MailCategoryInvalid => new("MAIL_013", "Mail türünü seçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException MailContentInvalid(int maxSubject, int maxBody, int maxButton) => new("MAIL_014", $"Konu, başlık ve metin zorunludur (konu ve başlık en fazla {maxSubject}, metin {maxBody}, düğme yazısı {maxButton} karakter).", (int)HttpStatusCode.BadRequest);
+        public static AppException MailButtonIncomplete => new("MAIL_015", "Düğme için hem yazı hem adres girin ya da ikisini de boş bırakın.", (int)HttpStatusCode.BadRequest);
+        public static AppException MailUrlInvalid(string message) => new("MAIL_016", message, (int)HttpStatusCode.BadRequest);
+        public static AppException MailVariableUnknown(string name) => new("MAIL_017", $"Bu mailde kullanılamayan alan: {{{{{name}}}}}", (int)HttpStatusCode.BadRequest);
+        public static AppException MailAudienceInvalid => new("MAIL_018", "Mailin kime gideceğini seçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException MailAudienceEmpty => new("MAIL_019", "Seçilen kitlede mail gönderilebilecek kimse yok.", (int)HttpStatusCode.BadRequest);
+        public static AppException MailCampaignNotDraft => new("MAIL_020", "Yalnız taslak hâlindeki gönderim değiştirilebilir, gönderilebilir ya da silinebilir.", (int)HttpStatusCode.Conflict);
+        public static AppException MailScheduleInvalid => new("MAIL_021", "Gönderim zamanı ileri bir tarih olmalı (en fazla bir yıl sonrası).", (int)HttpStatusCode.BadRequest);
+        public static AppException MailCampaignNotCancellable => new("MAIL_022", "Bu gönderim durdurulamaz.", (int)HttpStatusCode.Conflict);
+        public static AppException MailCampaignNotRetryable => new("MAIL_023", "Yalnız tamamlanmış gönderimde yeniden denenebilir.", (int)HttpStatusCode.Conflict);
+        public static AppException MailCampaignChanged => new("MAIL_024", "Gönderimin durumu bu arada değişti; listeyi yenileyip tekrar deneyin.", (int)HttpStatusCode.Conflict);
+        public static AppException MailTestFailed => new("MAIL_025", "Deneme maili gönderilemedi; Mail Ayarları'ndaki varsayılan hesabı kontrol edin.", (int)HttpStatusCode.BadGateway);
+        public static AppException MailUnsubscribeLinkInvalid => new("MAIL_026", "Bağlantı geçersiz. Size gelen en son e-postadaki bağlantıyı kullanın.", (int)HttpStatusCode.NotFound);
+
         // ── ReleaseNote ──
         public static AppException ReleaseNoteNotFound => new("RELNOTE_001", "Sürüm notu bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException ReleaseNoteAlreadyExists => new("RELNOTE_002", "Bu sürümün notu zaten var; listeden düzenleyin.", (int)HttpStatusCode.Conflict);
@@ -348,6 +367,9 @@ namespace Domain.Exceptions
         public static AppException SubscriptionPurchaseDenied => new("BILLING_007", "Paketi yalnız Şirket Yöneticisi satın alabilir.", (int)HttpStatusCode.Forbidden);
         public static AppException ExchangeRateUnavailable => new("BILLING_008", "Güncel döviz kuru okunamadı; biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
         public static AppException BillingCurrencyInvalid => new("BILLING_009", "Para birimi TRY, USD ya da EUR olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException PayTrFieldInvalid(string field, int maxLength) => new("BILLING_010", $"{field} boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+        public static AppException PayTrRejected(string reason) => new("BILLING_011", $"PayTR bilgileri kabul etmedi, kartla ödeme açılmadı: {reason}", (int)HttpStatusCode.BadRequest);
+        public static AppException PayTrUnreachable => new("BILLING_012", "PayTR'ye ulaşılamadığı için bilgiler doğrulanamadı ve kaydedilmedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
 
         // ── Subscription ──
         public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);

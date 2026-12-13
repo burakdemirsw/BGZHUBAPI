@@ -75,7 +75,7 @@ public class StorefrontCheckoutService(
             StorefrontCodes.ChatActions.SelectPayment => await SelectPaymentAsync(widget, session, cart, request, cancellationToken),
             StorefrontCodes.ChatActions.EditCustomer => await EditCustomerAsync(session, cancellationToken),
             StorefrontCodes.ChatActions.EditAddress => await EditAddressAsync(widget, session, cart, cancellationToken),
-            StorefrontCodes.ChatActions.EditPayment => await EditPaymentAsync(widget, cart, cancellationToken),
+            StorefrontCodes.ChatActions.EditPayment => await EditPaymentAsync(widget, session, cart, cancellationToken),
             _ => throw StorefrontErrors.ActionInvalid(action),
         };
     }
@@ -212,7 +212,7 @@ public class StorefrontCheckoutService(
         RequireVerified(widget, session, customer);
 
         var code = request.PaymentMethodCode?.Trim().ToLowerInvariant();
-        var options = await paymentMethodService.GetAvailableAsync(widget, cancellationToken);
+        var options = await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken);
         if (code is null || options.All(o => o.Code != code))
             throw StorefrontErrors.PaymentMethodInvalid;
 
@@ -260,9 +260,9 @@ public class StorefrontCheckoutService(
             : new StorefrontActionResult("Teslimat adresinizi girin.", AddressForm(session, customer, null));
     }
 
-    private async Task<StorefrontActionResult> EditPaymentAsync(StorefrontWidget widget, StorefrontCart cart, CancellationToken cancellationToken)
+    private async Task<StorefrontActionResult> EditPaymentAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
     {
-        var options = await paymentMethodService.GetAvailableAsync(widget, cancellationToken);
+        var options = await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken);
         if (options.Count == 0)
             throw StorefrontErrors.PaymentMethodInvalid;
         return new StorefrontActionResult("Ödeme yöntemini seçin.", PaymentCard(widget, options, cart.PaymentMethodCode));
@@ -312,7 +312,7 @@ public class StorefrontCheckoutService(
                 : Result(lead, "Teslimat adresinizi girin.", AddressForm(session, customer, null));
         }
 
-        var options = await paymentMethodService.GetAvailableAsync(widget, cancellationToken);
+        var options = await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken);
         if (options.Count == 0)
             throw StorefrontErrors.PaymentMethodInvalid;
         if (cart.PaymentMethodCode is null || options.All(o => o.Code != cart.PaymentMethodCode))
@@ -470,9 +470,12 @@ public class StorefrontCheckoutService(
             options.Select(o => new StorefrontPaymentOption(
                     o.Code,
                     o.Name,
-                    o.Code == StorefrontCodes.PaymentMethods.BankTransfer
-                        ? widget.BankTransferInfo
-                        : o.IsCashOnDelivery ? "Ödemeyi siparişi teslim alırken yaparsınız." : null))
+                    o.Code switch
+                    {
+                        StorefrontCodes.PaymentMethods.BankTransfer => widget.BankTransferInfo,
+                        StorefrontCodes.PaymentMethods.CardOnline => "Kart bilgilerinizi PayTR'nin güvenli ödeme formuna girersiniz.",
+                        _ => o.IsCashOnDelivery ? "Ödemeyi siparişi teslim alırken yaparsınız." : null,
+                    }))
                 .ToList(),
             selectedCode);
 

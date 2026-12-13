@@ -31,7 +31,10 @@ public record StorefrontOrderListRequest(
     DateTime? StartDate = null,
     DateTime? EndDate = null);
 
-/// <summary>Listedeki sipariş. SessionId siparişin verildiği sohbettir (Sohbetler ekranına bağlantı için).</summary>
+/// <summary>
+/// Listedeki sipariş. SessionId siparişin verildiği sohbettir (Sohbetler ekranına bağlantı için). CardPaymentStatus kartla
+/// ödendiyse doludur: paid / test (<see cref="StorefrontCardPaymentStatuses"/>).
+/// </summary>
 public record StorefrontOrderListItemResponse(
     Guid Id,
     Guid SessionId,
@@ -43,7 +46,32 @@ public record StorefrontOrderListItemResponse(
     decimal GrandTotal,
     string CurrencyCode,
     string? PaymentMethodName,
-    DateTime CreatedDate);
+    DateTime CreatedDate,
+    string? CardPaymentStatus = null);
+
+/// <summary>Siparişin kartlı ödemesinin ekrandaki durumu.</summary>
+public static class StorefrontCardPaymentStatuses
+{
+    public const string Pending = "pending";
+    public const string Paid = "paid";
+    /// <summary>Deneme ödemesi: para çekilmedi.</summary>
+    public const string Test = "test";
+    public const string Failed = "failed";
+}
+
+/// <summary>
+/// Siparişin kartla ödeme denemesi. Reference PayTR'deki sipariş numarasıdır (merchant_oid); mağaza ödemeyi PayTR panelinde
+/// bununla bulur. PaidAmount taksit farkı eklendiyse Amount'tan büyüktür.
+/// </summary>
+public record StorefrontOrderPaymentResponse(
+    string Status,
+    string Reference,
+    decimal Amount,
+    decimal? PaidAmount,
+    string CurrencyCode,
+    string? ErrorMessage,
+    DateTime CreatedDate,
+    DateTime? PaidDate);
 
 /// <summary>Arama ve tarihe uyan siparişlerin durumlara dağılımı (seçili durumdan bağımsız).</summary>
 public record StorefrontOrderCountsResponse(int All, int Sent, int Sending, int Failed);
@@ -74,7 +102,8 @@ public record StorefrontOrderDetailResponse(
     string? ErrorMessage,
     DateTime CreatedDate,
     DateTime? SentDate,
-    IReadOnlyList<StorefrontOrderPanelLineResponse> Lines);
+    IReadOnlyList<StorefrontOrderPanelLineResponse> Lines,
+    IReadOnlyList<StorefrontOrderPaymentResponse> Payments);
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Taslak siparişler
@@ -89,6 +118,8 @@ public static class StorefrontDraftOrderStages
     public const string Info = "info";
     /// <summary>Adres ve ödeme de seçili; yalnız siparişi onaylamadı.</summary>
     public const string Confirm = "confirm";
+    /// <summary>Siparişi onayladı ve kartla ödeme formu açıldı; ödemeyi tamamlamadı.</summary>
+    public const string Payment = "payment";
 }
 
 /// <summary>
@@ -122,7 +153,7 @@ public record StorefrontDraftOrderListItemResponse(
     DateTime UpdatedDate);
 
 /// <summary>Arama ve tarihe uyan taslakların adımlara dağılımı (seçili adımdan bağımsız).</summary>
-public record StorefrontDraftOrderCountsResponse(int All, int Cart, int Info, int Confirm);
+public record StorefrontDraftOrderCountsResponse(int All, int Cart, int Info, int Confirm, int Payment);
 
 public record StorefrontDraftOrderListResponse(
     IReadOnlyList<StorefrontDraftOrderListItemResponse> Items,

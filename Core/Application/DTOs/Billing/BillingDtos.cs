@@ -99,7 +99,8 @@ public record PayTrCallback(
     string TotalAmount,
     string Hash,
     string? TestMode,
-    string? FailedReasonMessage);
+    string? FailedReasonMessage,
+    string? FailedReasonCode = null);
 
 /// <summary>PayTR ödeme formu isteği; tutar KDV dahil TL'dir.</summary>
 public record PayTrFormRequest(
@@ -111,4 +112,23 @@ public record PayTrFormRequest(
     string Address,
     string ItemName,
     decimal Amount,
-    string ReturnUrl);
+    string ReturnUrl,
+    IReadOnlyList<PayTrBasketItem>? Basket = null,
+    int MaxInstallment = 1,
+    int TimeoutMinutes = 30);
+
+/// <summary>PayTR formunda görünen sepet satırı; verilmezse ItemName tek satır yazılır.</summary>
+public record PayTrBasketItem(string Name, decimal UnitPrice, int Quantity);
+
+/// <summary>Ödemenin geçeceği PayTR mağazası: platformun kendi hesabı ya da müşterinin (mağazanın) hesabı.</summary>
+public record PayTrAccount(string MerchantId, string MerchantKey, string MerchantSalt, bool IsTestMode)
+{
+    /// <summary>Anahtarlar loga yazılmasın.</summary>
+    public override string ToString() => $"PayTR {MerchantId}";
+}
+
+/// <summary>Url: ödeme formunun adresi. Açılamadıysa null; Error PayTR'nin bildirdiği neden, ulaşılamadıysa o da null.</summary>
+public record PayTrFormResult(string? Url, string? Error);
+
+/// <summary>PayTR'deki başarılı ödeme (durum sorgusu): müşteriden çekilen tutar TL olarak.</summary>
+public record PayTrPaymentState(decimal PaidAmount, bool IsTest);

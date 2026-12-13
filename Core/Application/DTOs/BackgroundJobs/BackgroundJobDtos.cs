@@ -14,8 +14,11 @@ public static class BackgroundJobCodes
     public const string ExchangeRateSync = "EXCHANGE_RATE_SYNC";
     public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";
     public const string StorefrontImageIndex = "STOREFRONT_IMAGE_INDEX";
+    public const string StorefrontPaymentCheck = "STOREFRONT_PAYMENT_CHECK";
     public const string AiReportMail = "AI_REPORT_MAIL";
     public const string InboxSync = "INBOX_SYNC";
+    public const string MailDispatch = "MAIL_DISPATCH";
+    public const string SubscriptionMail = "SUBSCRIPTION_MAIL";
 
     /// <summary>
     /// İşin ait olduğu uygulamanın kodu (<see cref="BackgroundJobApps"/>). Yeni iş eklenince buraya da yazılır;
@@ -24,10 +27,10 @@ public static class BackgroundJobCodes
     public static string? AppCodeOf(string? code) => code switch
     {
         MarketplaceQuestionSync or MarketplaceQuestionAutoAnswer or MarketplaceQuestionDeadlinePush => BackgroundJobApps.MarketplaceQuestions,
-        StorefrontCatalogSync or StorefrontImageIndex => BackgroundJobApps.StorefrontAssistant,
+        StorefrontCatalogSync or StorefrontImageIndex or StorefrontPaymentCheck => BackgroundJobApps.StorefrontAssistant,
         WmsOrderSync => BackgroundJobApps.Wms,
         AiReportMail => BackgroundJobApps.AiChat,
-        ExchangeRateSync or InboxSync => BackgroundJobApps.Shared,
+        ExchangeRateSync or InboxSync or MailDispatch or SubscriptionMail => BackgroundJobApps.Shared,
         _ => null,
     };
 }

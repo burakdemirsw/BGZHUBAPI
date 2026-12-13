@@ -29,10 +29,12 @@ namespace Persistance.Concretes.Services.Billing
         IExchangeRateService exchangeRates,
         IAiCreditService creditService,
         IAiCreditSettingsService creditSettings,
+        ISubscriptionMailer mailer,
         IRoleUserService roleUserService,
         IPayTrClient payTrClient,
+        IPayTrSettingsService payTrSettings,
+        IClientAppUrlResolver clientAppUrlResolver,
         IOptions<BillingOptions> billingOptions,
-        IOptions<PayTrOptions> payTrOptions,
         ILogger<SubscriptionCheckoutService> logger) : ISubscriptionCheckoutService
     {
         private const string LocalCurrency = "TRY";
@@ -52,7 +54,9 @@ namespace Persistance.Concretes.Services.Billing
         /// <inheritdoc />
         public async Task<StartCheckoutResponse> StartAsync(Guid userId, StartCheckoutRequest request, string userIp, CancellationToken cancellationToken = default)
         {
-            if (!payTrClient.IsConfigured)
+            var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
+            var payTr = await payTrSettings.GetAsync(cancellationToken);
+            if (!payTr.IsOpenFor(isSystemAdmin))
                 throw AppErrors.CardPaymentNotConfigured;
 
             var phone = (request.Phone ?? string.Empty).Trim();
@@ -64,8 +68,7 @@ namespace Persistance.Concretes.Services.Billing
                 ?? throw AppErrors.UserNotFound;
             if (user.CompanyId is not { } companyId || companyId == Guid.Empty)
                 throw AppErrors.CompanyNotFound;
-            if (!await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken)
-                && !await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken))
+            if (!isSystemAdmin && !await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken))
                 throw AppErrors.SubscriptionPurchaseDenied;
 
             var item = await ResolveItemAsync(new CheckoutItemRequest(request.PlanId, request.BillingPeriod, request.CreditAmount), cancellationToken);
@@ -106,7 +109,7 @@ namespace Persistance.Concretes.Services.Billing
 
             try
             {
-                var iframeUrl = await payTrClient.CreateIframeUrlAsync(new PayTrFormRequest(
+                var form = await payTrClient.CreateFormAsync(AccountOf(payTr), new PayTrFormRequest(
                     payment.Id.ToString("N"),
                     userIp,
                     user.Email,
@@ -115,8 +118,8 @@ namespace Persistance.Concretes.Services.Billing
                     address,
                     item.Description,
                     quote.TotalAmount,
-                    $"{payTrOptions.Value.ReturnBaseUrl.TrimEnd('/')}/subscription?payment={payment.Id}"), cancellationToken);
-                return new StartCheckoutResponse(payment.Id, iframeUrl, quote);
+                    clientAppUrlResolver.BuildUrl($"/subscription?payment={payment.Id}")), cancellationToken);
+                return new StartCheckoutResponse(payment.Id, form.Url ?? throw AppErrors.PaymentFormUnavailable, quote);
             }
             catch (AppException ex)
             {
@@ -155,7 +158,9 @@ namespace Persistance.Concretes.Services.Billing
         /// <inheritdoc />
         public async Task<bool> HandleCallbackAsync(PayTrCallback callback, CancellationToken cancellationToken = default)
         {
-            if (!payTrClient.IsCallbackValid(callback))
+            // Kartla ödeme sonradan kapatılsa da açılmış formun bildirimi işlenir
+            var payTr = await payTrSettings.GetAsync(cancellationToken);
+            if (!payTrClient.IsCallbackValid(AccountOf(payTr), callback))
             {
                 logger.LogWarning("PayTR bildirimi reddedildi: imza doğrulanamadı");
                 return false;
@@ -171,7 +176,7 @@ namespace Persistance.Concretes.Services.Billing
                 return true;
             }
 
-            var rejection = RejectionOf(callback, payment);
+            var rejection = RejectionOf(callback, payment, payTr.IsTestMode);
             if (rejection is null)
                 await CompleteAsync(payment, cancellationToken);
             else
@@ -179,7 +184,10 @@ namespace Persistance.Concretes.Services.Billing
             return true;
         }
 
-        private async Task CompleteAsync(SubscriptionPayment payment, CancellationToken cancellationToken) =>
+        private async Task CompleteAsync(SubscriptionPayment payment, CancellationToken cancellationToken)
+        {
+            var isCompleted = false;
+            Guid? startedSubscriptionId = null;
             await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
                 context.ChangeTracker.Clear();
@@ -205,6 +213,7 @@ namespace Persistance.Concretes.Services.Billing
                     await context.SubscriptionPayments
                         .Where(p => p.Id == payment.Id)
                         .ExecuteUpdateAsync(s => s.SetProperty(p => p.SubscriptionId, subscriptionId), cancellationToken);
+                    startedSubscriptionId = subscriptionId;
                 }
                 else if (payment.AiCreditUsd is { } creditUsd)
                 {
@@ -213,7 +222,15 @@ namespace Persistance.Concretes.Services.Billing
                 }
 
                 await transaction.CommitAsync(cancellationToken);
+                isCompleted = true;
             });
+
+            if (!isCompleted)
+                return;
+            await mailer.PaymentReceivedAsync(payment.Id, cancellationToken);
+            if (startedSubscriptionId is { } id)
+                await mailer.PlanAppliedAsync(id, cancellationToken);
+        }
 
         private async Task RejectAsync(Guid paymentId, string reason, CancellationToken cancellationToken) =>
             await context.SubscriptionPayments
@@ -223,8 +240,11 @@ namespace Persistance.Concretes.Services.Billing
                     .SetProperty(p => p.ErrorMessage, reason)
                     .SetProperty(p => p.UpdatedDate, DateTime.Now), cancellationToken);
 
+        private static PayTrAccount AccountOf(PayTrSetting setting) =>
+            new(setting.MerchantId, setting.MerchantKey, setting.MerchantSalt, setting.IsTestMode);
+
         /// <summary>Ödeme kabul edilmeyecekse nedeni, kabul edilecekse null.</summary>
-        private string? RejectionOf(PayTrCallback callback, SubscriptionPayment payment)
+        private string? RejectionOf(PayTrCallback callback, SubscriptionPayment payment, bool isTestMode)
         {
             if (callback.Status != "success")
             {
@@ -232,7 +252,7 @@ namespace Persistance.Concretes.Services.Billing
                 return reason.Length > MaxErrorLength ? reason[..MaxErrorLength] : reason;
             }
 
-            if (callback.TestMode == "1" && !payTrOptions.Value.TestMode)
+            if (callback.TestMode == "1" && !isTestMode)
             {
                 logger.LogWarning("Canlı kipte deneme ödemesi bildirimi geldi, abonelik başlatılmadı: {PaymentId}", payment.Id);
                 return "Deneme ödemesi.";

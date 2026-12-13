@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Auth;
 using Application.DTOs.RegisterInvitation;
@@ -18,6 +19,20 @@ namespace Application.Services
 
         /// <summary>E-postaya gönderilen kodu doğrular ve oturumu açar.</summary>
         Task<LoginSession> CompleteTwoFactorLoginAsync(Guid challengeId, string? code);
+
+        /// <summary>
+        /// Yalnız Sistem Yöneticisi'ne açık sayfaların (API belgesi) girişi: e-posta / şifreyi ve rolü doğrular, şirket ayarına
+        /// bakmadan her zaman e-postaya kod gönderir. Rolü olmayana kod gitmez (<c>AppErrors.SystemAdminRequired</c>).
+        /// </summary>
+        Task<TwoFactorChallengeResponse> StartSystemAdminLoginAsync(string email, string password);
+
+        /// <summary>
+        /// <see cref="StartSystemAdminLoginAsync"/> ile gönderilen kodu doğrular ve kullanıcıyı döner; token üretmez.
+        /// </summary>
+        Task<User> CompleteSystemAdminLoginAsync(Guid challengeId, string? code);
+
+        /// <summary>Kullanıcı engellenmemiş bir Sistem Yöneticisi mi?</summary>
+        Task<bool> IsActiveSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Yeni kullanıcı kaydı yapar. <paramref name="applicationCode"/> verilirse kullanıcı o uygulamaya bağlanır

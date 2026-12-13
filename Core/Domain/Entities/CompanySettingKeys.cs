@@ -25,6 +25,12 @@
         public const string ReturnClaimRequestDayLimit = "return_claim_request_day_limit";
 
         /// <summary>
+        /// Müşteri sipariş takip sayfasından iade talebi açabilir mi. Varsayılan true; kapalıyken bütün siparişler iadeye
+        /// kapanır, açılmış talepler etkilenmez.
+        /// </summary>
+        public const string ReturnClaimRequestEnabled = "return_claim_request_enabled";
+
+        /// <summary>
         /// Müşteriye gönderilen sipariş bağlantısının (SMS doğrulamasız erişim) geçerlilik süresi, gün. Varsayılan 30.
         /// </summary>
         public const string OrderTrackingLinkLifetimeDays = "order_tracking_link_lifetime_days";

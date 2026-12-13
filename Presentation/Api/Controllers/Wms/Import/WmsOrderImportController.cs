@@ -1,6 +1,6 @@
-﻿using Api.Common.Models;
+﻿using Api.Common;
+using Api.Common.Models;
 using Application.DTOs.Common;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.OrderImport;
 using Wms.Application.Services;
@@ -11,7 +11,7 @@ namespace Api.Controllers.Wms.Import;
 /// Pazaryeri / website siparişlerini WMS'e aktarma uçları. Aktarım müşteri kartını, iletişim ve adreslerini,
 /// ürün / renk / beden / barkodu, sipariş başlığını, satırlarını, tutarlarını ve kargo bilgisini ilgili tablolara açar.
 /// </summary>
-[AllowAnonymous]
+[CompanyAccessRequired]
 [Route("api/wms/order-import")]
 public class WmsOrderImportController : WmsControllerBase
 {

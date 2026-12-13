@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Application.Services.BackgroundJobs;
+using Extension.Application.Services.Webhook;
 using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Repositories;
@@ -10,6 +11,7 @@ using Storefront.Application.Services;
 using Storefront.Persistance.Concretes.Repositories;
 using Storefront.Persistance.Concretes.Services;
 using Storefront.Persistance.Concretes.Services.Catalog;
+using Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
@@ -54,7 +56,9 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontShortcutService, StorefrontShortcutService>();
         services.AddScoped<IStorefrontClickService, StorefrontClickService>();
         services.AddScoped<IStorefrontPaymentSettingsService, StorefrontPaymentSettingsService>();
+        services.AddScoped<IStorefrontPaymentAccountService, StorefrontPaymentAccountService>();
         services.AddScoped<IStorefrontChatService, StorefrontChatService>();
+        services.AddScoped<StorefrontAssistantMessageWriter>();
         // Panel: sohbetleri listeleme / cevaplama. Canlı bildirim (IStorefrontChatNotifier) SignalR'a bağlı olduğu için
         // Api katmanında (Program.cs) kaydedilir.
         services.AddScoped<IStorefrontConversationService, StorefrontConversationService>();
@@ -88,6 +92,14 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();
         services.AddScoped<IStorefrontCatalogProvider, IkasStorefrontCatalogProvider>();
         services.AddScoped<IStorefrontCatalogService, StorefrontCatalogService>();
+        // Ürün bildirimi (webhook): istek ürünü sıraya yazar, tüketici siteden okuyup dizini günceller. Gönderebilen
+        // platformun uyarlayıcısı ve eklenti katmanının çağırdığı işleyeni ayrıca kaydedilir.
+        services.AddScoped<IStorefrontProductLookupProvider, TicimaxStorefrontCatalogProvider>();
+        services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontProductWebhookHandler>();
+        services.AddScoped<IStorefrontCatalogUpdateService, StorefrontCatalogUpdateService>();
+        services.AddSingleton<StorefrontProductNoticeQueue>();
+        services.AddSingleton<IStorefrontProductNoticeQueue>(provider => provider.GetRequiredService<StorefrontProductNoticeQueue>());
+        services.AddHostedService<StorefrontProductNoticeWorker>();
         services.AddScoped<IStorefrontProductService, StorefrontProductService>();
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
@@ -105,6 +117,10 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontPaymentMethodService, StorefrontPaymentMethodService>();
         services.AddScoped<IStorefrontOrderPlacementService, StorefrontOrderPlacementService>();
         services.AddScoped<IStorefrontCheckoutService, StorefrontCheckoutService>();
+        // Kartla ödeme (mağazanın PayTR hesabı; IPayTrClient ana kayıtta): form, sonucun işlenmesi ve yedek kontrol.
+        services.AddScoped<IStorefrontCardPaymentService, StorefrontCardPaymentService>();
+        services.AddScoped<IStorefrontPaymentResultService, StorefrontPaymentResultService>();
+        services.AddScoped<IScheduledJob, StorefrontPaymentCheckJob>();
 
         // Telefon bildirimleri: tipler API açılırken yazılır; sipariş sonucu ve ürün listesi sorunları bildirilir.
         services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, StorefrontPushNotificationTypeProvider>();

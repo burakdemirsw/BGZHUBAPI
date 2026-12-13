@@ -7,9 +7,11 @@ using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Payment;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
+using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Checkout;
+using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services;
 
@@ -18,6 +20,7 @@ public class StorefrontPaymentSettingsService(
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontRepository<StorefrontPaymentMethod> methodRepository,
     IStorefrontRepository<StorefrontPaymentMethodMapping> mappingRepository,
+    IStorefrontRepository<StorefrontPaymentAccount> accountRepository,
     IStorefrontReferenceRepository referenceRepository,
     StorefrontOrderGatewayResolver gatewayResolver) : IStorefrontPaymentSettingsService
 {
@@ -30,8 +33,9 @@ public class StorefrontPaymentSettingsService(
             .GetWhere(m => m.CompanyId == widget.CompanyId && m.CompanyExtensionId == widget.CompanyExtensionId, tracking: false)
             .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
         var gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, cancellationToken);
+        var account = await GetAccountAsync(widget.CompanyId, methods, cancellationToken);
 
-        return methods.Select(m => ToResponse(m, mappings.GetValueOrDefault(m.Code), gateway)).ToList();
+        return methods.Select(m => ToResponse(m, mappings.GetValueOrDefault(m.Code), gateway, account)).ToList();
     }
 
     /// <inheritdoc />
@@ -44,6 +48,7 @@ public class StorefrontPaymentSettingsService(
             .GetWhere(m => m.CompanyId == widget.CompanyId && m.CompanyExtensionId == widget.CompanyExtensionId)
             .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
         var gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, cancellationToken);
+        var account = await GetAccountAsync(widget.CompanyId, methods, cancellationToken);
 
         var items = request.Items ?? [];
         var now = DateTime.UtcNow;
@@ -60,6 +65,8 @@ public class StorefrontPaymentSettingsService(
             // Platformun varsayılanı olmayan yöntem, açıksa kod girilmeden sunulamaz.
             if (item.IsEnabled && type is null && gateway.GetDefaultPaymentType(code) is null)
                 throw StorefrontErrors.PaymentTypeRequired(method.Description);
+            if (item.IsEnabled && StorefrontPaymentRules.RequiresAccount(code) && account is null)
+                throw StorefrontErrors.PaymentAccountRequired;
 
             if (!mappings.TryGetValue(code, out var mapping))
             {
@@ -88,7 +95,10 @@ public class StorefrontPaymentSettingsService(
         var anyAvailable = methods.Any(m =>
         {
             var mapping = mappings.GetValueOrDefault(m.Code);
-            if (mapping is { IsEnabled: false })
+            if (!StorefrontPaymentRules.IsEnabled(m.Code, mapping))
+                return false;
+            // Deneme modundaki hesap sitedeki ziyaretçiye sunulmaz; tek açık yöntem olamaz.
+            if (StorefrontPaymentRules.RequiresAccount(m.Code) && account is not { IsTestMode: false })
                 return false;
             return mapping is { ExternalPaymentType: > 0 } || gateway.GetDefaultPaymentType(m.Code) is not null;
         });
@@ -96,8 +106,16 @@ public class StorefrontPaymentSettingsService(
             throw StorefrontErrors.PaymentMethodRequired;
 
         await mappingRepository.SaveChangesAsync();
-        return methods.Select(m => ToResponse(m, mappings.GetValueOrDefault(m.Code), gateway)).ToList();
+        return methods.Select(m => ToResponse(m, mappings.GetValueOrDefault(m.Code), gateway, account)).ToList();
     }
+
+    /// <summary>Mağazanın PayTR hesabı; hesap isteyen yöntem tanımlı değilse okunmaz.</summary>
+    private async Task<StorefrontPaymentAccount?> GetAccountAsync(Guid companyId, List<StorefrontPaymentMethod> methods, CancellationToken cancellationToken)
+        => methods.Any(m => StorefrontPaymentRules.RequiresAccount(m.Code))
+            ? await accountRepository
+                .GetWhere(a => a.CompanyId == companyId && a.ProviderCode == StorefrontCodes.PaymentProviders.PayTr, tracking: false)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
 
     private async Task<StorefrontWidget> GetWidgetAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -128,14 +146,17 @@ public class StorefrontPaymentSettingsService(
     private static StorefrontPaymentMappingResponse ToResponse(
         StorefrontPaymentMethod method,
         StorefrontPaymentMethodMapping? mapping,
-        IStorefrontOrderGateway gateway)
+        IStorefrontOrderGateway gateway,
+        StorefrontPaymentAccount? account)
         => new(
             method.Code,
             method.Description,
             method.IsCashOnDelivery,
-            mapping?.IsEnabled ?? true,
+            StorefrontPaymentRules.IsEnabled(method.Code, mapping),
             mapping is { ExternalPaymentType: > 0 } ? mapping.ExternalPaymentType : null,
             gateway.GetDefaultPaymentType(method.Code),
             mapping?.ExternalPaymentOptionId,
-            mapping?.ExternalBankAccountId);
+            mapping?.ExternalBankAccountId,
+            StorefrontPaymentRules.RequiresAccount(method.Code),
+            !StorefrontPaymentRules.RequiresAccount(method.Code) || account is not null);
 }

@@ -13,14 +13,17 @@ using Storefront.Application.Services;
 namespace Api.Controllers.Storefront;
 
 /// <summary>
-/// Panel: site chatbotunun sunduğu ödeme yöntemleri (Havale/EFT, Kapıda Ödeme) ve e-ticaret sitesindeki kodları.
+/// Panel: site chatbotunun sunduğu ödeme yöntemleri (Havale/EFT, Kapıda Ödeme, kartla ödeme), e-ticaret sitesindeki kodları
+/// ve kartlı ödemenin geçeceği PayTR hesabı.
 /// Şirket istekte gelmez, oturumdaki kullanıcıdan okunur; widget kurulmadıysa STOREFRONT_002 döner.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
 [Route("api/[controller]")]
-public class StorefrontPaymentMethodsController(IStorefrontPaymentSettingsService paymentSettingsService) : ControllerBase
+public class StorefrontPaymentMethodsController(
+    IStorefrontPaymentSettingsService paymentSettingsService,
+    IStorefrontPaymentAccountService paymentAccountService) : ControllerBase
 {
     private Guid CurrentUserId =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
@@ -43,5 +46,23 @@ public class StorefrontPaymentMethodsController(IStorefrontPaymentSettingsServic
     {
         var data = await paymentSettingsService.SaveAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<StorefrontPaymentMappingResponse>>.Success(data));
+    }
+
+    /// <summary>Mağazanın PayTR hesabı; parola ve gizli anahtar dönmez.</summary>
+    [HttpGet("card-account")]
+    public async Task<ActionResult<ApiResponse<StorefrontPaymentAccountResponse>>> GetCardAccountAsync(CancellationToken cancellationToken)
+    {
+        var data = await paymentAccountService.GetAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<StorefrontPaymentAccountResponse>.Success(data));
+    }
+
+    /// <summary>PayTR bilgilerini doğrular ve kaydeder; boş gelen parola / gizli anahtar değişmez.</summary>
+    [HttpPost("card-account/save")]
+    public async Task<ActionResult<ApiResponse<StorefrontPaymentAccountResponse>>> SaveCardAccountAsync(
+        [FromBody] SaveStorefrontPaymentAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await paymentAccountService.SaveAsync(CurrentUserId, request, ClientIp.Get(HttpContext)?.ToString(), cancellationToken);
+        return Ok(ApiResponse<StorefrontPaymentAccountResponse>.Success(data));
     }
 }

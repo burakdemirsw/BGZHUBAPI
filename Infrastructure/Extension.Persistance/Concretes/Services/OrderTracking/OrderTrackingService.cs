@@ -26,6 +26,10 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         /// <summary>Şirket ayarı tanımlı değilse sipariş tarihinden itibaren iade talebi süresi (gün).</summary>
         private const int DefaultReturnClaimRequestDayLimit = 30;
 
+        /// <summary>Şirket internetten iade talebi almıyorsa müşteriye gösterilen gerekçe.</summary>
+        private const string ReturnRequestDisabledReason =
+            "Bu mağaza internetten iade talebi almıyor. İade için mağazayla iletişime geçebilirsiniz.";
+
         private readonly IOrderTrackingOrderReader _orderReader;
         private readonly IVerificationCodeService _verificationCodeService;
         private readonly ISmsSenderService _smsSenderService;
@@ -337,7 +341,8 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         ///
         /// İade ürün satırı ve adet bazındadır: bir siparişe birden çok talep açılabilir, ancak bir adet
         /// yalnızca bir kez iade edilir (iptal edilmemiş her talep adedi tüketir). Satırların tamamı talep
-        /// edilmişse sipariş de iadeye kapanır. Engel varsa müşteriye gösterilecek gerekçeler de döner.
+        /// edilmişse sipariş de iadeye kapanır. Engel varsa müşteriye gösterilecek gerekçeler de döner. Şirket iade
+        /// talebini kapattıysa (<c>return_claim_request_enabled</c>) diğer kurallara bakılmaz.
         /// </summary>
         private async Task<ReturnEligibility> ResolveReturnEligibilityAsync(
             Guid companyId,
@@ -346,11 +351,15 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             CancellationToken cancellationToken)
         {
             var settings = await _companySettingService.GetValuesAsync(companyId);
+            var isRequestEnabled = settings.GetBool(CompanySettingKeys.ReturnClaimRequestEnabled, true);
             var dayLimit = ResolveReturnClaimRequestDayLimit(settings);
 
             var lines = GetReturnLineReferences(order);
             var claimedQuantities = await _returnClaimQuantityService.GetClaimedQuantitiesAsync(
                 companyId, extensionId, order.OrderNumber, lines, cancellationToken);
+
+            if (!isRequestEnabled)
+                return new ReturnEligibility(false, [ReturnRequestDisabledReason], claimedQuantities);
 
             var reasons = EvaluateReturnEligibility(
                 order.State,

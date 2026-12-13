@@ -96,34 +96,3 @@ public record SendIntegrationConnectedMailRequest(
     string AccountName,
     string ConnectedDate,
     string DetailUrl);
-
-/// <summary>Abonelik değiştirildi maili gönderim isteği.</summary>
-public record SendSubsChangedMailRequest(
-    Guid MailSettingId,
-    string To,
-    string UserName,
-    string PreviousPlan,
-    string NewPlan,
-    string EffectiveDate,
-    string DetailUrl);
-
-/// <summary>Abonelik iptal edildi maili gönderim isteği.</summary>
-public record SendSubsCancelledMailRequest(
-    Guid MailSettingId,
-    string To,
-    string UserName,
-    string PlanName,
-    string CancellationDate,
-    string EndDate,
-    string DetailUrl);
-
-/// <summary>Ödeme alındı maili gönderim isteği.</summary>
-public record SendPaymentReceivedMailRequest(
-    Guid MailSettingId,
-    string To,
-    string UserName,
-    string TransactionId,
-    string PlanName,
-    string Amount,
-    string PaymentDate,
-    string DetailUrl);

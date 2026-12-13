@@ -53,7 +53,10 @@ internal sealed class StorefrontOrderConfiguration : IEntityTypeConfiguration<St
         entity.Property(e => e.ExternalOrderId).HasMaxLength(50);
         entity.Property(e => e.ExternalOrderNumber).HasMaxLength(50);
         entity.Property(e => e.ErrorMessage).HasMaxLength(1000);
-        entity.Property(e => e.IdempotencyKey).HasMaxLength(64).IsRequired();
+        // Ödeme bildirimi ile müşterinin yeni onayı aynı anda gelebilir: okunduktan sonra değişen sipariş üzerine yazılmaz
+        // (DbUpdateConcurrencyException).
+        entity.Property(e => e.StatusCode).IsConcurrencyToken();
+        entity.Property(e => e.IdempotencyKey).HasMaxLength(64).IsRequired().IsConcurrencyToken();
         entity.Property(e => e.CustomerNote).HasMaxLength(500);
         entity.Property(e => e.CreatedIp).HasMaxLength(45);
         entity.HasIndex(e => e.IdempotencyKey).IsUnique();

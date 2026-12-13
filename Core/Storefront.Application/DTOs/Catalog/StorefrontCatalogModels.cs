@@ -79,6 +79,8 @@ public sealed record StorefrontCatalogSyncResult(Guid CompanyExtensionId, bool S
 /// Ürün dizininin durumu (panel). LastRunStatus: succeeded / failed / null (hiç çalışmadı).
 /// IsQueued: senkron sıraya alındı, arka plan görevi birkaç dakika içinde çalıştıracak.
 /// ImageIndex: ürün görsellerinin resimle arama için taranma durumu.
+/// LastProductNoticeDate: sitenin asistana ulaşan son ürün bildirimi (UTC). IsProductWebhookActive: site bildirim gönderiyor;
+/// değişen ürün hemen yenilenir, tam tarama gece yapılır.
 /// </summary>
 public sealed record StorefrontCatalogStatusResponse(
     int ProductCount,
@@ -87,7 +89,9 @@ public sealed record StorefrontCatalogStatusResponse(
     string? LastRunStatus,
     string? LastErrorMessage,
     bool IsQueued,
-    StorefrontImageIndexStatusResponse? ImageIndex = null);
+    StorefrontImageIndexStatusResponse? ImageIndex = null,
+    DateTime? LastProductNoticeDate = null,
+    bool IsProductWebhookActive = false);
 
 /// <summary>Ürün aramasının sonucu (yerel dizinden; fiyat yalnız fikir verir, kartta canlı fiyat gösterilir).</summary>
 public sealed record StorefrontCatalogSearchHit(
@@ -120,8 +124,11 @@ public sealed class StorefrontCatalogSyncOptions
     /// <summary>Görevin sırayı kontrol etme aralığı (saniye); panelden istenen senkron en geç bu sürede başlar.</summary>
     public int PollSeconds { get; set; } = 120;
 
-    /// <summary>Bir eklentinin iki tam senkronu arasındaki süre (dakika).</summary>
+    /// <summary>Ürün bildirimi gelmeyen eklentinin iki tam senkronu arasındaki süre (dakika).</summary>
     public int IntervalMinutes { get; set; } = 360;
+
+    /// <summary>Ürün bildirimi (webhook) gelen eklentinin günlük tam senkronunun saati (Türkiye saati, 0-23).</summary>
+    public int NightlyScanHour { get; set; } = 3;
 
     /// <summary>Bir senkronda okunacak en fazla sayfa (sayfa başına 100 ürün).</summary>
     public int MaxPages { get; set; } = 200;
