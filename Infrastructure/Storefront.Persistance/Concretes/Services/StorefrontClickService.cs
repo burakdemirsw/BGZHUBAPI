@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Storefront.Application.DTOs.Widget;
+using Storefront.Application.Repositories;
+using Storefront.Application.Services;
+using Storefront.Domain.Constants;
+using Storefront.Domain.Entities;
+using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Common;
+
+namespace Storefront.Persistance.Concretes.Services;
+
+/// <inheritdoc />
+public class StorefrontClickService(
+    IStorefrontRepository<StorefrontClick> clickRepository,
+    IStorefrontRepository<StorefrontWidget> widgetRepository,
+    IStorefrontReferenceRepository referenceRepository,
+    IStorefrontShortcutService shortcutService) : IStorefrontClickService
+{
+    private const int MaxDays = 366;
+
+    private static readonly string[] Placements =
+    [
+        StorefrontCodes.ClickPlacements.Launcher,
+        StorefrontCodes.ClickPlacements.Teaser,
+        StorefrontCodes.ClickPlacements.Chat,
+        StorefrontCodes.ClickPlacements.Assistant,
+        StorefrontCodes.ClickPlacements.ProductCard,
+        StorefrontCodes.ClickPlacements.ProductSheet,
+    ];
+
+    private static readonly string[] ProductActions =
+    [
+        StorefrontCodes.ClickTypes.ProductDetails,
+        StorefrontCodes.ClickTypes.ProductCart,
+        StorefrontCodes.ClickTypes.ProductSite,
+    ];
+
+    /// <summary>Yönlendirme olmayan tıklamalar; her biri tek satırdır.</summary>
+    private static readonly string[] FixedTypes = [StorefrontCodes.ClickTypes.ChatOpen, .. ProductActions];
+
+    /// <summary>Tıklanan şey; aynı türde birden çok yönlendirme Target ile ayrılır.</summary>
+    private sealed record ClickTarget(string Type, string? Label, string? Target);
+
+    /// <inheritdoc />
+    public async Task RecordAsync(StorefrontWidget widget, StorefrontClickRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.VisitorId == Guid.Empty || !Placements.Contains(request.Placement))
+            return;
+        if (await ResolveTargetAsync(widget, request, cancellationToken) is not { } target)
+            return;
+
+        var now = DateTime.UtcNow;
+        await clickRepository.AddAsync(new StorefrontClick
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = widget.CompanyId,
+            VisitorId = request.VisitorId,
+            ClickType = target.Type,
+            Placement = request.Placement,
+            Label = target.Label,
+            Target = target.Target,
+            CreatedDate = now,
+            UpdatedDate = now,
+        });
+        await clickRepository.SaveChangesAsync();
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontClickStatsResponse> GetStatsAsync(Guid userId, StorefrontClickStatsRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken)
+            ?? throw StorefrontErrors.CompanyNotResolved;
+        var days = Math.Clamp(request.Days, 1, MaxDays);
+        var since = StorefrontPanelPeriod.LastDays(days, DateTime.UtcNow).From;
+
+        var clicks = clickRepository.GetWhere(c => c.CompanyId == companyId && c.CreatedDate >= since, tracking: false);
+        var shortcutClicks = clicks.Where(c => !FixedTypes.Contains(c.ClickType));
+
+        var rows = await clicks
+            .GroupBy(c => new { c.ClickType, c.Target })
+            .Select(g => new
+            {
+                g.Key.ClickType,
+                g.Key.Target,
+                // Yazısı sonradan değişen yönlendirme tek satırdır; ayarda duruyorsa zaten güncel yazısı gösterilir.
+                Label = g.Max(c => c.Label),
+                VisitorCount = g.Select(c => c.VisitorId).Distinct().Count(),
+                ClickCount = g.Count(),
+                LastClickDate = g.Max(c => c.CreatedDate),
+            })
+            .ToListAsync(cancellationToken);
+
+        var placementRows = await clicks
+            .GroupBy(c => new { c.ClickType, c.Target, c.Placement })
+            .Select(g => new
+            {
+                g.Key.ClickType,
+                g.Key.Target,
+                g.Key.Placement,
+                VisitorCount = g.Select(c => c.VisitorId).Distinct().Count(),
+                ClickCount = g.Count(),
+            })
+            .ToListAsync(cancellationToken);
+
+        var current = await GetCurrentTargetsAsync(companyId, cancellationToken);
+        // Artık ayarda olmayan yönlendirmelerin geçmiş tıklamaları da görünür.
+        var removed = rows
+            .Where(r => !current.Any(t => IsSame(t, r.ClickType, r.Target)))
+            .Select(r => new ClickTarget(r.ClickType, r.Label, r.Target));
+
+        var items = current.Select(t => ToItem(t, isRemoved: false))
+            .Concat(removed.Select(t => ToItem(t, isRemoved: true)))
+            .ToList();
+
+        return new StorefrontClickStatsResponse(
+            days,
+            await CountAsync(clicks, cancellationToken),
+            await CountAsync(shortcutClicks, cancellationToken),
+            items);
+
+        StorefrontClickItemResponse ToItem(ClickTarget target, bool isRemoved)
+        {
+            var row = rows.FirstOrDefault(r => IsSame(target, r.ClickType, r.Target));
+            var placements = placementRows
+                .Where(p => IsSame(target, p.ClickType, p.Target))
+                .OrderByDescending(p => p.ClickCount)
+                .Select(p => new StorefrontClickPlacementResponse(p.Placement, p.VisitorCount, p.ClickCount))
+                .ToList();
+            return new StorefrontClickItemResponse(
+                target.Type, target.Label, target.Target, isRemoved,
+                row?.VisitorCount ?? 0, row?.ClickCount ?? 0, row?.LastClickDate, placements);
+        }
+    }
+
+    private static async Task<StorefrontClickCount> CountAsync(IQueryable<StorefrontClick> clicks, CancellationToken cancellationToken)
+        => new(
+            await clicks.Select(c => c.VisitorId).Distinct().CountAsync(cancellationToken),
+            await clicks.CountAsync(cancellationToken));
+
+    /// <summary>Şu an tıklanabilecekler: sohbeti açma, ürün düğmeleri ve ayardaki yönlendirmeler.</summary>
+    private async Task<List<ClickTarget>> GetCurrentTargetsAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var targets = FixedTypes.Select(type => new ClickTarget(type, null, null)).ToList();
+        var widget = await widgetRepository
+            .GetWhere(w => w.CompanyId == companyId, tracking: false)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (widget is null)
+            return targets;
+
+        // Aynı adres iki düğmede kullanılmışsa tıklamaları ayrılamaz; tek satırda toplanır.
+        foreach (var target in shortcutService.GetSettings(widget).Select(ToTarget))
+        {
+            if (!targets.Any(t => IsSame(t, target.Type, target.Target)))
+                targets.Add(target);
+        }
+        return targets;
+    }
+
+    /// <summary>Ürün düğmesi, sohbeti açma ya da istekteki adresin / sorunun ayardaki karşılığı; yoksa null.</summary>
+    private async Task<ClickTarget?> ResolveTargetAsync(StorefrontWidget widget, StorefrontClickRequest request, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(request.ProductAction))
+            return ProductActions.Contains(request.ProductAction) ? new ClickTarget(request.ProductAction, null, null) : null;
+        if (string.IsNullOrWhiteSpace(request.Url) && string.IsNullOrWhiteSpace(request.Message))
+            return new ClickTarget(StorefrontCodes.ClickTypes.ChatOpen, null, null);
+
+        var settings = shortcutService.GetSettings(widget).Select(ToTarget).ToList();
+        if (!string.IsNullOrWhiteSpace(request.Message))
+            return settings.FirstOrDefault(t => IsSame(t, StorefrontCodes.ShortcutTypes.Message, request.Message.Trim()));
+
+        var url = request.Url!.Trim();
+        if (settings.FirstOrDefault(t => IsSame(t, StorefrontCodes.ShortcutTypes.Link, url)) is { } link)
+            return link;
+
+        // Sipariş takip düğmesi ayardan kaldırılmış olsa da asistan sayfayı gösterir.
+        var pages = await shortcutService.GetAssistantLinksAsync(widget, cancellationToken);
+        return pages.FirstOrDefault(p => p.Type == StorefrontCodes.ShortcutTypes.OrderTracking && string.Equals(p.Url, url, StringComparison.OrdinalIgnoreCase)) is { } tracking
+            ? ToTarget(tracking)
+            : null;
+    }
+
+    private static ClickTarget ToTarget(StorefrontShortcutSetting setting) => new(setting.Type, setting.Label, setting.Type switch
+    {
+        StorefrontCodes.ShortcutTypes.Link => setting.Url,
+        StorefrontCodes.ShortcutTypes.Message => setting.Message,
+        // Takip sayfasının adresini sunucu üretir; değişse de aynı yönlendirmedir.
+        _ => null,
+    });
+
+    /// <summary>SQL Server'ın gruplaması gibi büyük / küçük harfe bakmaz.</summary>
+    private static bool IsSame(ClickTarget target, string type, string? value)
+        => target.Type == type && string.Equals(target.Target, value, StringComparison.OrdinalIgnoreCase);
+}

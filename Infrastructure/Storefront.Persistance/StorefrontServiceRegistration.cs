@@ -51,6 +51,7 @@ public static class StorefrontServiceRegistration
 
         services.AddScoped<IStorefrontWidgetService, StorefrontWidgetService>();
         services.AddScoped<IStorefrontShortcutService, StorefrontShortcutService>();
+        services.AddScoped<IStorefrontClickService, StorefrontClickService>();
         services.AddScoped<IStorefrontPaymentSettingsService, StorefrontPaymentSettingsService>();
         services.AddScoped<IStorefrontChatService, StorefrontChatService>();
         // Panel: sohbetleri listeleme / cevaplama. Canlı bildirim (IStorefrontChatNotifier) SignalR'a bağlı olduğu için

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Storefront.Application.DTOs.Chat;
+using Storefront.Application.DTOs.Widget;
 using Storefront.Application.Services;
 
 namespace Api.Controllers.Storefront;
@@ -103,6 +104,19 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     {
         var data = await chatService.RateAsync(request, GetClientContext(), cancellationToken);
         return Ok(ApiResponse<StorefrontChatRatingResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Sohbet düğmesine, yönlendirmeye ya da ürün düğmesine tıklandı (paneldeki tıklama verileri). Widget cevabı beklemez.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("click")]
+    public async Task<ActionResult<ApiResponse<bool>>> RecordClickAsync(
+        [FromBody] StorefrontClickRequest request,
+        CancellationToken cancellationToken)
+    {
+        await chatService.RecordClickAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
     }
 
     /// <summary>

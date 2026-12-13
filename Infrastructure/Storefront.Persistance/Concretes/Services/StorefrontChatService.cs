@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Conversation;
+using Storefront.Application.DTOs.Widget;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Constants;
@@ -31,6 +32,7 @@ public class StorefrontChatService(
     IStorefrontProductService productService,
     IStorefrontGeographyService geographyService,
     IStorefrontShortcutService shortcutService,
+    IStorefrontClickService clickService,
     IStorefrontChatNotifier notifier,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
@@ -409,6 +411,13 @@ public class StorefrontChatService(
         await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.State, null));
 
         return new StorefrontChatRatingResponse(request.Score, comment);
+    }
+
+    /// <inheritdoc />
+    public async Task RecordClickAsync(StorefrontClickRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        await clickService.RecordAsync(widget, request, cancellationToken);
     }
 
     private static StorefrontChatRatingResponse? ToRating(StorefrontChatSession session)

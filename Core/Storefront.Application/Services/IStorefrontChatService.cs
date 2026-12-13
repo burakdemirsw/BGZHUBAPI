@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Chat;
+using Storefront.Application.DTOs.Widget;
 
 namespace Storefront.Application.Services;
 
@@ -30,6 +31,9 @@ public interface IStorefrontChatService
 
     /// <summary>Ziyaretçinin sohbete verdiği puanı (1-5) ve yorumunu kaydeder; daha önce puan verdiyse değiştirir.</summary>
     Task<StorefrontChatRatingResponse> RateAsync(RateStorefrontChatRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbet düğmesine, yönlendirmeye ya da ürün düğmesine yapılan tıklamayı kaydeder; sohbet oturumu gerekmez.</summary>
+    Task RecordClickAsync(StorefrontClickRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
     /// <summary>Kart düğmesinin işlemini (sepete ekle, sepeti göster, adet değiştir, çıkar) çalıştırır; sonucu asistan mesajı olarak döner.</summary>
     Task<SendStorefrontChatMessageResponse> ExecuteActionAsync(StorefrontChatActionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);

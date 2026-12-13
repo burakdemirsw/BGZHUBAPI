@@ -8,7 +8,7 @@
  *
  * - Bağımlılığı yoktur. Görünüm Shadow DOM içinde çizilir; sitenin stilleri widget'ı, widget'ın stilleri siteyi etkilemez.
  * - Sunucudan gelen metin her zaman metin olarak basılır (innerHTML yalnız sabit SVG simgeleri ve stil için kullanılır).
- * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history | rate. Fiyat istekte gönderilmez; sunucu canlı okur.
+ * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history | rate | click. Fiyat istekte gönderilmez; sunucu canlı okur.
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
  *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
  *   durumda telefon kartını yeniden gösterir. Numara sitede kayıtlı bir üyeninse (phone cevabında isRecognized) siparişte
@@ -36,6 +36,9 @@
  *   Yönlendirme ya bir sayfa açar (order_tracking: sipariş takip, link) ya da sohbeti açıp hazır soruyu sorar (message;
  *   telefon bekleniyorsa girildikten sonra). Hepsi yeni sohbetin başında da durur. Asistanın yönlendirmesi mesajda "link"
  *   kartı olarak gelir.
+ * - Tıklama verileri: sohbet düğmesine, balona, yönlendirmelere ve ürün düğmelerine her tıklama sunucuya bildirilir (click, trackClick); panelde
+ *   kaç kişinin nereye tıkladığı görünür. Kişi, tarayıcıda üretilen rastgele değerle (localStorage visitor) ayırt edilir;
+ *   ad / telefon gönderilmez. Sayfa değişince kendiliğinden açılan sohbet ve panelin önizlemesi sayılmaz.
  * - Sayfa penceresi: isPopup olan yönlendirme yeni sekme yerine sitenin üstünde açılan pencerede (iframe) gösterilir
  *   (openPage); asistanın metnindeki aynı adres de orada açılır. Ctrl / Shift + tık ve "Yeni sekmede aç" yine sekme açar.
  *   Mağazanın kendi sayfası pencerede açılınca widget orada ikinci kez yüklenmez. Sayfanın iframe'e izin verip vermediği
@@ -836,6 +839,38 @@ label.sf-star:hover { transform: scale(1.12); }
     return json ? json.data : null;
   }
 
+  let visitorId = null;
+
+  /** Tarayıcının rastgele değeri (UUID); depolama kapalıysa sayfa açıkken aynı kalır. */
+  function getVisitorId() {
+    if (!visitorId) visitorId = local.get('visitor');
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(visitorId || '')) {
+      const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      visitorId = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+      local.set('visitor', visitorId);
+    }
+    return visitorId;
+  }
+
+  /**
+   * Tıklamayı bildirir; cevabı beklenmez, hatası ziyaretçiyi etkilemez. placement: launcher / teaser / chat / assistant /
+   * product_card / product_sheet. target: yönlendirmenin { url } ya da { message } değeri, ürün düğmesinde { productAction };
+   * verilmezse sohbet açılmıştır.
+   */
+  function trackClick(placement, target) {
+    if (isPreview) return;
+    try {
+      fetch(`${apiBase}/storefront-chat/click`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ publicKey, visitorId: getVisitorId(), placement }, target)),
+        credentials: 'omit',
+        // Sayfadan ayrılırken de gönderilsin.
+        keepalive: true,
+      }).catch(() => {});
+    } catch (e) { /* tıklama sayılamadı */ }
+  }
+
   let sessionToken = local.get('token');
 
   function setToken(token) {
@@ -1063,9 +1098,13 @@ label.sf-star:hover { transform: scale(1.12); }
           fragment.append(el('strong', null, part.slice(2, -2)));
         } else if (/^https?:\/\//i.test(part)) {
           const href = safeUrl(part);
-          const page = href && popupPage(href);
+          const page = href && shortcutPage(href);
+          const open = page && ((e) => {
+            trackClick('assistant', { url: page.url });
+            if (page.isPopup) openPage(e, href, page.label);
+          });
           fragment.append(href
-            ? el('a', { href, target: '_blank', rel: 'noopener noreferrer', onclick: page ? (e) => openPage(e, href, page.label) : null }, part)
+            ? el('a', { href, target: '_blank', rel: 'noopener noreferrer', onclick: open }, part)
             : part);
         } else {
           fragment.append(part);
@@ -1181,7 +1220,7 @@ label.sf-star:hover { transform: scale(1.12); }
     const root = el('div', { class: `sf-root ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${local.get('seen') ? ' sf-seen' : ''}` });
     applyAccent(root, /^#[0-9a-f]{6}$/i.test((config && config.accentColor) || '') ? config.accentColor : DEFAULT_ACCENT);
 
-    const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => toggle() }, icon('chat'));
+    const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => { if (!state.open) trackClick('launcher'); toggle(); } }, icon('chat'));
     const thread = el('div', { class: 'sf-thread' });
     const messages = el('div', { class: 'sf-messages', role: 'log', 'aria-live': 'polite' }, thread);
     const textarea = el('textarea', { rows: 1, maxlength: MAX_MESSAGE_LENGTH, placeholder: DEFAULT_PLACEHOLDER, 'aria-label': 'Mesajınız' });
@@ -1405,11 +1444,11 @@ label.sf-star:hover { transform: scale(1.12); }
   function showTeaser(text) {
     if (destroyed || state.open || ui.teaser) return;
     const teaser = el('div', { class: 'sf-teaser', role: 'status' },
-      el('button', { type: 'button', class: 'sf-teaser-body', onclick: () => toggle(true) },
+      el('button', { type: 'button', class: 'sf-teaser-body', onclick: () => { trackClick('teaser'); toggle(true); } },
         el('span', { class: 'sf-teaser-icon', 'aria-hidden': 'true' }, icon('spark')),
         el('span', null, text)),
       el('button', { type: 'button', class: 'sf-teaser-close', 'aria-label': 'Kapat', title: 'Kapat', onclick: () => stopAttention() }, icon('close')),
-      shortcutButtons(inLauncher, () => stopAttention()));
+      shortcutButtons('teaser', inLauncher, () => stopAttention()));
     ui.teaser = teaser;
     ui.root.append(teaser);
   }
@@ -1432,9 +1471,9 @@ label.sf-star:hover { transform: scale(1.12); }
 
   const SHORTCUT_ICONS = { order_tracking: 'truck', link: 'external', message: 'chat' };
 
-  /** Adresi pencerede açılacak yönlendirme (asistan metnindeki bağlantı da aynı ayara uyar); yoksa undefined. */
-  function popupPage(href) {
-    return list(ui && ui.config.shortcuts).find((shortcut) => shortcut.isPopup && safeUrl(shortcut.url) === href);
+  /** Bu adresi açan yönlendirme (asistan metnindeki bağlantı da aynı ayara uyar ve sayılır); yoksa undefined. */
+  function shortcutPage(href) {
+    return list(ui && ui.config.shortcuts).find((shortcut) => safeUrl(shortcut.url) === href);
   }
 
   /** Sayfayı sitenin üstündeki pencerede açar; Ctrl / Shift / orta tuşla tıklama tarayıcıya bırakılır (yeni sekme). */
@@ -1474,15 +1513,20 @@ label.sf-star:hover { transform: scale(1.12); }
     schedulePoll();
   }
 
-  /** Süzgece uyan yönlendirmelerin düğmeleri. onOpen: sayfa açan düğmeye basılınca. */
-  function shortcutNodes(className, filter, onOpen) {
+  /** Süzgece uyan yönlendirmelerin düğmeleri. placement: tıklama verisindeki yeri. onOpen: sayfa açan düğmeye basılınca. */
+  function shortcutNodes(className, placement, filter, onOpen) {
     return list(ui.config.shortcuts).filter(filter).map((shortcut) => {
       const content = [icon(SHORTCUT_ICONS[shortcut.type] || 'external'), el('span', null, shortcut.label)];
       if (shortcut.type === 'message') {
-        return shortcut.message ? el('button', { type: 'button', class: className, onclick: () => ask(shortcut.message) }, content) : null;
+        const send = () => {
+          trackClick(placement, { message: shortcut.message });
+          ask(shortcut.message);
+        };
+        return shortcut.message ? el('button', { type: 'button', class: className, onclick: send }, content) : null;
       }
       const href = safeUrl(shortcut.url);
       const open = (e) => {
+        trackClick(placement, { url: shortcut.url });
         if (onOpen) onOpen();
         if (shortcut.isPopup) openPage(e, href, shortcut.label);
       };
@@ -1492,8 +1536,8 @@ label.sf-star:hover { transform: scale(1.12); }
 
   const inLauncher = (shortcut) => shortcut.isShownInLauncher;
 
-  function shortcutButtons(filter, onOpen) {
-    const buttons = shortcutNodes('sf-shortcut', filter, onOpen);
+  function shortcutButtons(placement, filter, onOpen) {
+    const buttons = shortcutNodes('sf-shortcut', placement, filter, onOpen);
     return buttons.length ? el('div', { class: 'sf-shortcuts' }, buttons) : null;
   }
 
@@ -1505,7 +1549,7 @@ label.sf-star:hover { transform: scale(1.12); }
 
   /** Açma düğmesinin çevresindeki yelpazeyi kurar; gösterilecek yönlendirme yoksa düğme eskisi gibi çalışır. */
   function startFan() {
-    const petals = shortcutNodes('sf-petal', inLauncher, () => { setFan(false); stopAttention(); });
+    const petals = shortcutNodes('sf-petal', 'launcher', inLauncher, () => { setFan(false); stopAttention(); });
     if (!petals.length) return;
     const step = petals.length > 1 ? Math.min(FAN_STEP, FAN_MAX_ANGLE / (petals.length - 1)) : 0;
     const side = ui.root.classList.contains('sf-left') ? -1 : 1;
@@ -1536,7 +1580,7 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Yeni sohbetin başındaki düğmeler. Telefon beklenirken yalnız sayfa açanlar: soru telefondan sonra sorulabilir. */
   function showShortcuts(linksOnly) {
     if (ui.shortcuts) ui.shortcuts.remove();
-    ui.shortcuts = shortcutButtons((shortcut) => !linksOnly || shortcut.type !== 'message');
+    ui.shortcuts = shortcutButtons('chat', (shortcut) => !linksOnly || shortcut.type !== 'message');
     if (ui.shortcuts) appendNode(ui.shortcuts);
   }
 
@@ -2517,7 +2561,7 @@ label.sf-star:hover { transform: scale(1.12); }
 
   const hintBox = () => el('div', { class: 'sf-hint', role: 'alert', hidden: true });
 
-  function addToCartButton(choice, hint) {
+  function addToCartButton(choice, hint, placement) {
     const { product, variants } = choice;
     const onAdd = () => {
       if (variants.length > 1 && !choice.selected) {
@@ -2525,6 +2569,7 @@ label.sf-star:hover { transform: scale(1.12); }
         hint.hidden = false;
         return;
       }
+      trackClick(placement, { productAction: 'product_cart' });
       runAction('add_to_cart', { productId: product.productId, variantId: choice.selected ? choice.selected.variantId : null, quantity: 1 }, hint);
     };
     return el('button', { type: 'button', class: 'sf-btn sf-btn-primary', disabled: !product.isInStock, onclick: onAdd }, icon('cart'), 'Sepete ekle');
@@ -2554,7 +2599,10 @@ label.sf-star:hover { transform: scale(1.12); }
       if (select) select.value = choice.selected ? choice.selected.variantId : '';
     });
 
-    const open = (e) => openDetails(choice, e.currentTarget);
+    const open = (e) => {
+      trackClick('product_card', { productAction: 'product_details' });
+      openDetails(choice, e.currentTarget);
+    };
     return el('div', { class: `sf-card sf-product${product.isInStock ? '' : ' sf-product-out'}` },
       el('button', { type: 'button', class: 'sf-product-media', 'aria-label': `${product.name}: ürün detayları`, onclick: open },
         image(product.imageUrl, 'sf-product-img', product.name),
@@ -2567,7 +2615,7 @@ label.sf-star:hover { transform: scale(1.12); }
         select,
         hint,
         el('div', { class: 'sf-actions sf-actions-stack' },
-          addToCartButton(choice, hint),
+          addToCartButton(choice, hint, 'product_card'),
           el('button', { type: 'button', class: 'sf-btn', onclick: open }, 'Ürünü İncele'))));
   }
 
@@ -2656,6 +2704,7 @@ label.sf-star:hover { transform: scale(1.12); }
     // masaüstünde tam ekrandaysa ürün görünsün diye normal boyutta açılır.
     const url = safeUrl(product.productUrl);
     const onVisit = () => {
+      trackClick('product_sheet', { productAction: 'product_site' });
       if (isMobile()) tab.set('open', '0');
       else if (state.full) tab.set('full', '0');
     };
@@ -2678,7 +2727,7 @@ label.sf-star:hover { transform: scale(1.12); }
       el('div', { class: 'sf-sheet-foot' },
         hint,
         el('div', { class: 'sf-actions' },
-          addToCartButton(choice, hint),
+          addToCartButton(choice, hint, 'product_sheet'),
           url ? el('a', { class: 'sf-btn', href: url, onclick: onVisit }, icon('external'), 'Sitede aç') : null)));
     const layer = el('div', { class: 'sf-sheet-layer', onclick: (e) => { if (e.target === layer) closeDetails(); } }, sheet);
     bindSheetDrag(head, sheet);
@@ -3174,7 +3223,10 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Asistanın yönlendirdiği sayfa (sipariş takip, iade koşulları vb.). */
   function linkCard(card) {
     const href = safeUrl(card.url);
-    const onclick = card.isPopup ? (e) => openPage(e, href, card.label) : null;
+    const onclick = (e) => {
+      trackClick('assistant', { url: card.url });
+      if (card.isPopup) openPage(e, href, card.label);
+    };
     return el('div', { class: 'sf-actions' },
       href ? el('a', { class: 'sf-btn sf-btn-primary', href, target: '_blank', rel: 'noopener', onclick }, card.label, card.isPopup ? null : icon('external')) : null);
   }

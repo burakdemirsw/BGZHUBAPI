@@ -1042,6 +1042,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     ya da `frame-ancestors` eklenmez, mağazaların sitesinde açılmaz olur.
   - Asistan `show_link` aracıyla sayfanın düğmesini gösterir (`link` kartı); adres modelden değil ayardan gelir. Sipariş / kargo
     durumu sorulunca sipariş takip düğmesi, firma düğmeyi listeden kaldırmış olsa da gösterilir.
+- **Tıklama verileri** (`Migrations/Storefront/2026-12-13/AddStorefrontClicks.sql`, API'den önce çalıştırılır; `IStorefrontClickService`):
+  widget sohbet düğmesine, balona, yönlendirmelere ve ürün düğmelerine her tıklamayı `POST storefront-chat/click` ile bildirir
+  (`dbo.StorefrontClicks`: `ClickType` `chat_open`, `product_details` / `product_cart` / `product_site` ya da yönlendirmenin
+  türü, `Placement` `launcher` / `teaser` / `chat` / `assistant` / `product_card` / `product_sheet`). Hangi ürün olduğu yazılmaz. Panel `POST api/StorefrontWidgets/click-stats` `{days}` ile okur (kişi = ayrı `VisitorId`, gün Türkiye günü).
+  - `VisitorId` tarayıcıda üretilen rastgele değerdir; tıklamaya ad, telefon, IP ya da sohbet oturumu yazılmaz.
+  - Yönlendirmede istekte tür ve yazı yoktur, yalnız adres / hazır soru gelir; karşılığı ayardan bulunur, bulunamazsa tıklama atlanır.
+    Yönlendirme türü + adresi (ya da sorusu) ile ayırt edilir: yazısı değişirse aynı satır, adresi değişirse yeni satır olur.
+  - Sayfa değişince kendiliğinden açılan sohbet ve panelin önizlemesi sayılmaz. Widget'a yeni bir sohbeti açma,
+    yönlendirme ya da ürün düğmesi eklenirse `trackClick` de çağrılır.
 - **Mesai saatleri** (`Migrations/Storefront/2026-12-13/AddStorefrontWorkingHours.sql`): müşteri temsilcisi mesaisi, widget ayarı
   (`StorefrontWidgets.IsWorkingHoursEnabled` varsayılan 0, `WorkingHoursJson` açık günler `{day 1-7, openTime, closeTime}`
   Türkiye saati, `OutOfHoursMessage`; `save` isteğinde `WorkingHours` verilmezse kayıtlı değer korunur, hatalar

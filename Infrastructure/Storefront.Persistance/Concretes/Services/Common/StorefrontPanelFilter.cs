@@ -37,6 +37,13 @@ internal sealed record StorefrontPanelPeriod(DateTime? From, DateTime? To)
             startDate is { } start ? DayStartUtc(start) : null,
             endDate is { } end ? DayStartUtc(end).AddDays(1) : null);
 
+    /// <summary>Bugünle birlikte son <paramref name="days"/> Türkiye günü; bitişi açıktır.</summary>
+    public static StorefrontPanelPeriod LastDays(int days, DateTime utcNow)
+    {
+        var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId)).Date;
+        return Create(today.AddDays(1 - days), null);
+    }
+
     private static DateTime DayStartUtc(DateTime day)
         => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));
 }

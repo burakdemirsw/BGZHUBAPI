@@ -21,7 +21,8 @@ namespace Api.Controllers.Storefront;
 [Route("api/[controller]")]
 public class StorefrontWidgetsController(
     IStorefrontWidgetService widgetService,
-    IStorefrontCatalogService catalogService) : ControllerBase
+    IStorefrontCatalogService catalogService,
+    IStorefrontClickService clickService) : ControllerBase
 {
     private Guid CurrentUserId =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
@@ -52,6 +53,16 @@ public class StorefrontWidgetsController(
     {
         var data = await widgetService.RegenerateKeyAsync(CurrentUserId, cancellationToken);
         return Ok(ApiResponse<StorefrontWidgetResponse>.Success(data));
+    }
+
+    /// <summary>Son günlerde sohbet düğmesine, yönlendirmelere ve ürün düğmelerine kaç kişinin, kaç kez tıkladığı.</summary>
+    [HttpPost("click-stats")]
+    public async Task<ActionResult<ApiResponse<StorefrontClickStatsResponse>>> GetClickStatsAsync(
+        [FromBody] StorefrontClickStatsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await clickService.GetStatsAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontClickStatsResponse>.Success(data));
     }
 
     /// <summary>

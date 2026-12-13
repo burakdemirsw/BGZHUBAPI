@@ -104,6 +104,35 @@ public static class StorefrontCodes
         public const string Message = "message";
     }
 
+    /// <summary>dbo.StorefrontClicks.ClickType: sohbeti açma ve ürün düğmeleri; yönlendirme tıklamalarında <see cref="ShortcutTypes"/> değerleri yazılır.</summary>
+    public static class ClickTypes
+    {
+        public const string ChatOpen = "chat_open";
+        /// <summary>"Ürünü İncele" (ürün kartının görseli ve adı da aynı detayı açar).</summary>
+        public const string ProductDetails = "product_details";
+        /// <summary>"Sepete ekle".</summary>
+        public const string ProductCart = "product_cart";
+        /// <summary>"Sitede aç": ürünün sitedeki sayfası.</summary>
+        public const string ProductSite = "product_site";
+    }
+
+    /// <summary>dbo.StorefrontClicks.Placement: tıklanan düğmenin sitede durduğu yer.</summary>
+    public static class ClickPlacements
+    {
+        /// <summary>Sohbet düğmesinin kendisi ve çevresinde açılan düğmeler.</summary>
+        public const string Launcher = "launcher";
+        /// <summary>Sohbet düğmesinden çıkan balon.</summary>
+        public const string Teaser = "teaser";
+        /// <summary>Yeni sohbetin başı.</summary>
+        public const string Chat = "chat";
+        /// <summary>Asistanın cevabında gösterdiği sayfa.</summary>
+        public const string Assistant = "assistant";
+        /// <summary>Sohbetteki ürün kartı.</summary>
+        public const string ProductCard = "product_card";
+        /// <summary>Sohbetin içinde açılan ürün detayı.</summary>
+        public const string ProductSheet = "product_sheet";
+    }
+
     /// <summary>Müşteri / adres kaynağı (dbo.StorefrontCustomerSources.SourceProvider).</summary>
     public static class SourceProviders
     {

@@ -1,0 +1,5 @@
+Sürüm 1.0.0.44 - 13.12.2026 04:06
+
+E-Ticaret AI Asistanı
+- Sitedeki sohbet düğmesine, balona, yönlendirmelere ve ürün düğmelerine yapılan tıklamalar sayılır; kaç kişinin nereye tıkladığı ayarlar
+  ekranında görünür. Müşterinin adı, telefonu ya da adresi bu kayda yazılmaz.
