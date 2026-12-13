@@ -12,7 +12,8 @@ namespace Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 /// <summary>
 /// Sıradaki ürün bildirimlerini işler (kuyruk tüketicisi; dbo.BackgroundJobs'ta zamanlanmış iş değildir). Ürünler sırayla
 /// okunur ki sitenin servisi yorulmasın; her ürün kendi kapsamında yazılır, birinin hatası diğerlerini durdurmaz. Yenilenen
-/// ürünü bekleyen ziyaretçilere "gelince haber ver" SMS'i buradan hemen gider.
+/// ürünü bekleyen ziyaretçilere "gelince haber ver" SMS'i buradan hemen gider; dakikada bir, bildirim göndermeyen sitelerin
+/// haberleri ve hata alan SMS'ler de tamamlanır.
 /// </summary>
 public sealed class StorefrontProductNoticeWorker(
     IServiceScopeFactory scopeFactory,
@@ -21,6 +22,9 @@ public sealed class StorefrontProductNoticeWorker(
 {
     private const int BatchSize = 25;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan DueAlertInterval = TimeSpan.FromMinutes(1);
+
+    private DateTime _nextDueAlertCheck = DateTime.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -34,6 +38,12 @@ public sealed class StorefrontProductNoticeWorker(
 
                 foreach (var work in queue.TakeDue(DateTime.UtcNow, BatchSize))
                     await RefreshAsync(work, stoppingToken);
+
+                if (DateTime.UtcNow < _nextDueAlertCheck)
+                    continue;
+
+                await SendDueStockAlertsAsync(stoppingToken);
+                _nextDueAlertCheck = DateTime.UtcNow + DueAlertInterval;
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -65,7 +75,7 @@ public sealed class StorefrontProductNoticeWorker(
         }
     }
 
-    /// <summary>Haber gönderilemezse ürün yeniden okunmaz; bekleyen kayıtlara STOREFRONT_STOCK_ALERT işi bakar.</summary>
+    /// <summary>Haber gönderilemezse ürün yeniden okunmaz; bekleyen kaydı <see cref="SendDueStockAlertsAsync"/> tamamlar.</summary>
     private async Task SendStockAlertsAsync(StorefrontCatalogTarget target, string productId, CancellationToken stoppingToken)
     {
         try
@@ -78,6 +88,19 @@ public sealed class StorefrontProductNoticeWorker(
         {
             logger.LogWarning(ex, "Ürün bildiriminden sonra stok haberi gönderilemedi. Extension={ExtensionId}, Product={ProductId}",
                 target.CompanyExtensionId, productId);
+        }
+    }
+
+    private async Task SendDueStockAlertsAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IStorefrontStockAlertSender>().SendDueAsync(stoppingToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Bekleyen stok haberleri tamamlanamadı.");
         }
     }
 

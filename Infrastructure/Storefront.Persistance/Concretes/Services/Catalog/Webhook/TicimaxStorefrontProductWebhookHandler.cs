@@ -33,8 +33,9 @@ public sealed class TicimaxStorefrontProductWebhookHandler(
     /// <inheritdoc />
     public async Task<ExtensionWebhookHandleResult> HandleAsync(ExtensionWebhookContext context, CancellationToken cancellationToken = default)
     {
-        var lookup = ReadLookup(context.Data);
-        if (lookup is null)
+        // Bildirim birden çok varyant taşıyabilir; aynı ürünün varyantları bir kez okunur.
+        var lookups = ExtensionWebhookData.Records(context.Data).Select(ReadLookup).OfType<StorefrontProductLookup>().Distinct().ToList();
+        if (lookups.Count == 0)
             return ExtensionWebhookHandleResult.NotHandled("bildirimde ürün numarası, stok kodu ya da barkod bulunamadı.");
 
         var targets = await referenceRepository.GetCatalogTargetsAsync([ProviderCode], context.CompanyId, cancellationToken);
@@ -42,14 +43,18 @@ public sealed class TicimaxStorefrontProductWebhookHandler(
         if (target is null)
             return ExtensionWebhookHandleResult.NotHandled("asistan bu sitede açık değil.");
 
-        queue.Enqueue(new StorefrontProductNotice(target, lookup));
-        return ExtensionWebhookHandleResult.Handled("ürün güncelleme sırasına alındı.");
+        foreach (var lookup in lookups)
+            queue.Enqueue(new StorefrontProductNotice(target, lookup));
+        return ExtensionWebhookHandleResult.Handled(
+            lookups.Count == 1 ? "ürün güncelleme sırasına alındı." : $"{lookups.Count} ürün güncelleme sırasına alındı.");
     }
 
     /// <summary>
-    /// Ticimax'in ürün bildirimi belgelenmemiştir; alan adları ürün servisindekiler sayılır. Varyasyonda <c>ID</c> varyasyonun
-    /// numarasıdır (ürün <c>UrunKartiID</c>'dedir), ürün kartında ise stok kodu ve barkod yoktur: bu yüzden <c>ID</c> en son
-    /// okunur. <c>UrunID</c> Ticimax siparişlerinde varyasyon numarası olduğu için ürün numarası sayılmaz.
+    /// Ticimax'in ürün bildirimi belgelenmemiştir. Stok bildirimi varyasyon listesidir (<c>ID</c>, <c>UrunKartiID</c>,
+    /// <c>StokAdedi</c>, fiyatlar, <c>Aktif</c>; stok kodu ve barkod yok); diğer işlemlerde alan adları ürün servisindekiler
+    /// sayılır. Varyasyonda <c>ID</c> varyasyonun numarasıdır (ürün <c>UrunKartiID</c>'dedir), ürün kartında ise stok kodu ve
+    /// barkod yoktur: bu yüzden <c>ID</c> en son okunur. <c>UrunID</c> Ticimax siparişlerinde varyasyon numarası olduğu için
+    /// ürün numarası sayılmaz.
     /// </summary>
     internal static StorefrontProductLookup? ReadLookup(JsonObject? data)
     {

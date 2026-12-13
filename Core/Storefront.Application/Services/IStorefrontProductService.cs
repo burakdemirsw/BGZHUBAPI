@@ -30,4 +30,7 @@ public interface IStorefrontProductService
     /// satılabilir adettir.
     /// </summary>
     Task<StorefrontCatalogProductModel?> GetProductAsync(StorefrontWidget widget, string externalProductId, CancellationToken cancellationToken = default);
+
+    /// <summary>Ürünü <see cref="GetProductAsync"/> gibi canlı okur ama kritik stoğu düşmez: sitede satılan adet.</summary>
+    Task<StorefrontCatalogProductModel?> GetSiteProductAsync(StorefrontWidget widget, string externalProductId, CancellationToken cancellationToken = default);
 }

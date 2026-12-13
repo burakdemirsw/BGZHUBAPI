@@ -133,11 +133,11 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontPaymentResultService, StorefrontPaymentResultService>();
         services.AddScoped<IScheduledJob, StorefrontPaymentCheckJob>();
 
-        // "Gelince haber ver": istek sohbette kaydedilir, ürün yeniden satışa girince zamanlanmış iş SMS gönderir.
+        // "Gelince haber ver": istek sohbette kaydedilir, ürün stoğa girince SMS'i ürün bildiriminin işleyicisi hemen gönderir
+        // (StorefrontProductNoticeWorker); zamanlanmış işi yoktur.
         services.AddScoped<IStorefrontStockAlertService, StorefrontStockAlertService>();
         services.AddScoped<IStorefrontStockAlertSender, StorefrontStockAlertSender>();
-        services.AddScoped<IScheduledJob, StorefrontStockAlertJob>();
-        // "Fiyatı düşünce haber ver": aynı düzen; SMS gönderimi iki haberde ortaktır.
+        // "Fiyatı düşünce haber ver": SMS'i zamanlanmış iş gönderir; gönderim sırası iki haberde ortaktır.
         services.AddScoped<IStorefrontPriceAlertService, StorefrontPriceAlertService>();
         services.AddScoped<IStorefrontPriceAlertSender, StorefrontPriceAlertSender>();
         services.AddScoped<IScheduledJob, StorefrontPriceAlertJob>();

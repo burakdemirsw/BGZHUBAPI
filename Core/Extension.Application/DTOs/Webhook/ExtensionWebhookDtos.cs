@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -92,13 +93,31 @@ namespace Extension.Application.DTOs.Webhook
 
     /// <summary>
     /// Bildirim verisinden alan okuma. Sitenin gövdesi sarmalı olabilir (<c>{ "Siparis": { ... } }</c>) ya da olmayabilir;
-    /// alan önce kökte, sonra bir alt nesnede aranır. Alan adları büyük / küçük harf duyarsızdır, sayı metin olarak döner.
+    /// alan önce kökte, sonra bir alt nesnede aranır. Veri liste de olabilir (<see cref="FromList"/>): alan listenin ilk
+    /// kaydından, bütün kayıtlar <see cref="Records"/> ile okunur. Alan adları büyük / küçük harf duyarsızdır, sayı metin
+    /// olarak döner.
     /// </summary>
     public static class ExtensionWebhookData
     {
+        private const string ListField = "data";
+
+        /// <summary>Liste hâlinde gelen veri (Ticimax ürün bildirimi: <c>data=[{ ... }]</c>).</summary>
+        public static JsonObject FromList(JsonArray items)
+            => new(new JsonNodeOptions { PropertyNameCaseInsensitive = true }) { [ListField] = items.DeepClone() };
+
+        /// <summary>Bildirimdeki kayıtlar: veri listeyse listenin kayıtları, değilse verinin kendisi.</summary>
+        public static IReadOnlyList<JsonObject> Records(JsonObject? data)
+        {
+            if (data is null)
+                return [];
+
+            return data.Count == 1 && data[ListField] is JsonArray items ? items.OfType<JsonObject>().ToList() : [data];
+        }
+
         /// <summary>İlk dolu alanın metni; hiçbiri yoksa null.</summary>
         public static string? FindText(JsonObject? data, params string[] fieldNames)
         {
+            data = Records(data).FirstOrDefault();
             if (data is null)
                 return null;
 

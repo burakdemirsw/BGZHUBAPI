@@ -63,7 +63,7 @@ public class StorefrontProductAlertDispatcher<TAlert>(
 
     /// <summary>
     /// Aynı numaranın kayıtları için tek SMS gönderir; gönderildiyse true. Metin yalnız üstlenilen kayıtlara göre yazılır: ürün
-    /// bildirimi ile zamanlanmış iş aynı anda çalışırsa bir kaydı yalnız biri gönderir.
+    /// bildirimi ile tamamlama turu ya da zamanlanmış iş aynı anda çalışırsa bir kaydı yalnız biri gönderir.
     /// </summary>
     public async Task<bool> SendAsync(
         StorefrontWidget widget, IReadOnlyList<TAlert> waiting, Func<IReadOnlyList<TAlert>, string> buildMessage, string providerCode,

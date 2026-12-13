@@ -14,9 +14,10 @@ namespace Api.Controllers.Extension;
 
 /// <summary>
 /// Eklenti bildiriminin HTTP gövdesini okur. Ticimax'in belgesi gövdeyi <c>user</c>, <c>pass</c> ve <c>data</c> olarak
-/// tarif eder ama içerik tipini yazmaz; JSON (data nesne ya da JSON metni; data yoksa kökün kendisi) ve form (data JSON
-/// metni ya da alanlar tek tek: <c>SiparisNo</c>, <c>data[SiparisNo]</c>, <c>data.SiparisNo</c>) kabul edilir. Alan adları
-/// büyük / küçük harf duyarsızdır. <c>user</c> / <c>pass</c> gövdede yoksa adresin sorgu kısmına bakılır.
+/// tarif eder ama içerik tipini yazmaz; JSON (data nesne, liste ya da JSON metni; data yoksa kökün kendisi) ve form (data
+/// JSON metni ya da alanlar tek tek: <c>SiparisNo</c>, <c>data[SiparisNo]</c>, <c>data.SiparisNo</c>) kabul edilir. Ticimax
+/// ürün bildiriminde data bir listedir (<c>data=[{ ... }]</c>). Alan adları büyük / küçük harf duyarsızdır. <c>user</c> /
+/// <c>pass</c> gövdede yoksa adresin sorgu kısmına bakılır.
 /// </summary>
 internal static class WebhookRequestReader
 {
@@ -45,7 +46,7 @@ internal static class WebhookRequestReader
             var form = await request.ReadFormAsync(cancellationToken);
             user = FormValue(form, "user");
             pass = FormValue(form, "pass");
-            data = ParseObject(FormValue(form, "data")) ?? DataFromForm(form);
+            data = ParseData(FormValue(form, "data")) ?? DataFromForm(form);
         }
         else
         {
@@ -57,7 +58,8 @@ internal static class WebhookRequestReader
                 data = root["data"] switch
                 {
                     JsonObject nested => nested,
-                    JsonValue value when value.GetValueKind() == JsonValueKind.String => ParseObject(value.GetValue<string>()),
+                    JsonArray items => ExtensionWebhookData.FromList(items),
+                    JsonValue value when value.GetValueKind() == JsonValueKind.String => ParseData(value.GetValue<string>()),
                     // data sarmalı olmadan gönderildiyse kökün kendisi (kimlik alanları hariç) veridir.
                     _ => WithoutCredentials(root),
                 };
@@ -78,14 +80,24 @@ internal static class WebhookRequestReader
         return length == 0 ? null : new string(buffer, 0, length);
     }
 
-    private static JsonObject? ParseObject(string? text)
+    private static JsonObject? ParseObject(string? text) => ParseNode(text) as JsonObject;
+
+    /// <summary>Bildirimin verisi: nesne ya da kayıt listesi.</summary>
+    private static JsonObject? ParseData(string? text) => ParseNode(text) switch
+    {
+        JsonObject obj => obj,
+        JsonArray items => ExtensionWebhookData.FromList(items),
+        _ => null,
+    };
+
+    private static JsonNode? ParseNode(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
 
         try
         {
-            return JsonNode.Parse(text, NodeOptions) as JsonObject;
+            return JsonNode.Parse(text, NodeOptions);
         }
         catch (JsonException)
         {

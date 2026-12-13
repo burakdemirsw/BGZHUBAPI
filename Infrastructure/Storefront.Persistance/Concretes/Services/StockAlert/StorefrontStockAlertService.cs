@@ -104,6 +104,8 @@ public class StorefrontStockAlertService(
                 ProductName = Rules.Truncate(product.Name, Rules.MaxProductNameLength),
                 VariantLabel = string.IsNullOrWhiteSpace(variant.Label) ? null : Rules.Truncate(variant.Label, MaxVariantLabelLength),
                 StatusCode = StorefrontCodes.ProductAlertStatuses.Waiting,
+                // Ürün şimdi siteden okundu: haber ancak ürün bundan sonra güncellenince doğar.
+                CheckedDate = now,
                 ExpireDate = now + Rules.WaitingPeriod,
                 CreatedDate = now,
                 UpdatedDate = now,

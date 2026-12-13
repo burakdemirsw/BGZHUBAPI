@@ -145,6 +145,10 @@ public class StorefrontProductService(
 
     /// <inheritdoc />
     public async Task<StorefrontCatalogProductModel?> GetProductAsync(StorefrontWidget widget, string externalProductId, CancellationToken cancellationToken = default)
+        => (await GetSiteProductAsync(widget, externalProductId, cancellationToken))?.WithCriticalStock(widget.CriticalStock);
+
+    /// <inheritdoc />
+    public async Task<StorefrontCatalogProductModel?> GetSiteProductAsync(StorefrontWidget widget, string externalProductId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(externalProductId))
             return null;
@@ -154,7 +158,6 @@ public class StorefrontProductService(
         var provider = providers.FirstOrDefault(p => string.Equals(p.ProviderCode, code, StringComparison.OrdinalIgnoreCase))
             ?? throw StorefrontErrors.CatalogProviderNotSupported(code);
 
-        var product = await provider.GetProductAsync(widget.CompanyId, externalProductId.Trim(), cancellationToken);
-        return product?.WithCriticalStock(widget.CriticalStock);
+        return await provider.GetProductAsync(widget.CompanyId, externalProductId.Trim(), cancellationToken);
     }
 }

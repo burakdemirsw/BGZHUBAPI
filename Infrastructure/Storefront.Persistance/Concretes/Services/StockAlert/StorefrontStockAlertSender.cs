@@ -3,14 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.BackgroundJobs;
 using Application.DTOs.Billing;
 using Application.Services;
-using Application.Services.BackgroundJobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.Catalog;
-using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Entities;
@@ -28,7 +25,6 @@ public class StorefrontStockAlertSender(
     IStorefrontRepository<StorefrontCatalogProduct> productRepository,
     IStorefrontProductService productService,
     ISubscriptionServiceGate subscriptionGate,
-    IBackgroundJobService backgroundJobService,
     StorefrontProductAlertDispatcher<StorefrontStockAlert> dispatcher,
     ILogger<StorefrontStockAlertSender> logger) : IStorefrontStockAlertSender
 {
@@ -36,32 +32,17 @@ public class StorefrontStockAlertSender(
     private const int MaxProductsPerRun = 50;
     private const int MaxRowsPerRun = 500;
 
-    private static readonly StorefrontStockAlertOptions Defaults = new();
-
     /// <inheritdoc />
-    public async Task<int> SendForProductAsync(Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default)
-        => await IsSendingTimeAsync(cancellationToken)
-            ? await ProcessAsync(
-                alertRepository.GetWhere(a => a.CompanyExtensionId == companyExtensionId && a.ExternalProductId == externalProductId, tracking: false),
-                cancellationToken)
-            : 0;
+    public Task<int> SendForProductAsync(Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default)
+        => ProcessAsync(
+            alertRepository.GetWhere(a => a.CompanyExtensionId == companyExtensionId && a.ExternalProductId == externalProductId, tracking: false),
+            cancellationToken);
 
     /// <inheritdoc />
     public async Task<int> SendDueAsync(CancellationToken cancellationToken = default)
     {
-        if (!await IsSendingTimeAsync(cancellationToken))
-            return 0;
-
         await dispatcher.CloseOldAsync(cancellationToken);
         return await ProcessAsync(alertRepository.GetWhere(_ => true, tracking: false), cancellationToken);
-    }
-
-    /// <summary>SMS'in gidebileceği saatler işin ayarındadır; dışında gelen ürünün haberini iş sabah gönderir.</summary>
-    private async Task<bool> IsSendingTimeAsync(CancellationToken cancellationToken)
-    {
-        var settings = await backgroundJobService.BindSettingsAsync(BackgroundJobCodes.StorefrontStockAlert, Defaults, cancellationToken);
-        var hour = StorefrontWorkingHours.ToTurkeyTime(DateTime.UtcNow).Hour;
-        return hour >= settings.StartHour && hour < settings.EndHour;
     }
 
     private async Task<int> ProcessAsync(IQueryable<StorefrontStockAlert> candidates, CancellationToken cancellationToken)
@@ -101,8 +82,8 @@ public class StorefrontStockAlertSender(
                 from a in alerts
                 join w in widgets on new { a.CompanyId, a.CompanyExtensionId } equals new { w.CompanyId, w.CompanyExtensionId }
                 join p in products on new { a.CompanyExtensionId, a.ExternalProductId } equals new { p.CompanyExtensionId, p.ExternalProductId }
-                // Satılabilir stok kuralı StorefrontCatalogMapper.InStock ile aynıdır.
-                where (a.CheckedDate == null || p.LastSyncedDate > a.CheckedDate) && (p.MaxVariantStock ?? p.TotalStock) > w.CriticalStock
+                // Kritik stok yalnız sohbetteki satışı sınırlar; SMS siteye götürür, sitede 1 adet olması yeter.
+                where (a.CheckedDate == null || p.LastSyncedDate > a.CheckedDate) && (p.MaxVariantStock ?? p.TotalStock) > 0
                 orderby a.CreatedDate
                 select new DueProduct(w.Id, a.CompanyExtensionId, p.ExternalProductId, p.LastSyncedDate))
             .Take(MaxRowsPerRun)
@@ -111,7 +92,7 @@ public class StorefrontStockAlertSender(
         return rows.Distinct().Take(MaxProductsPerRun).ToList();
     }
 
-    /// <summary>Ürünü siteden okur; beklenen varyantı satılabilen ziyaretçilere SMS gönderir, diğerlerini bekletir.</summary>
+    /// <summary>Ürünü siteden okur; beklenen varyantı stokta olan ziyaretçilere SMS gönderir, diğerlerini bekletir.</summary>
     private async Task<int> ProcessProductAsync(DueProduct due, CancellationToken cancellationToken)
     {
         var widget = await widgetRepository.GetWhere(w => w.Id == due.WidgetId, tracking: false).FirstAsync(cancellationToken);
@@ -121,7 +102,7 @@ public class StorefrontStockAlertSender(
             return 0;
         }
 
-        var product = await productService.GetProductAsync(widget, due.ProductId, cancellationToken);
+        var product = await productService.GetSiteProductAsync(widget, due.ProductId, cancellationToken);
         var available = product is { IsActive: true }
             ? product.ActiveVariants.Where(v => v.IsAvailable).Select(v => v.ExternalVariantId).ToHashSet(StringComparer.Ordinal)
             : [];

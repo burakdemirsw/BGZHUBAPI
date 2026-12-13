@@ -457,7 +457,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   aittir, uygulamaya değil: `dbo.CompanyExtensionWebhooks` (bağlantı başına tek; `Token` 40 karakter ve `UserName` bütün
   şirketlerde tekil, şifrenin yalnız SHA-256 özeti; bağlantı silinince cascade). Bağlantı adresteki anahtardan bulunur;
   gövdede `user` / `pass` gelirse onlar da tutmalıdır (Ticimax'in gövde biçimi belgelenmemiş). Gövde
-  `WebhookRequestReader` (Api) ile okunur: JSON ya da form, `data` nesne / JSON metni / yoksa kök; kayda giden veriden
+  `WebhookRequestReader` (Api) ile okunur: JSON ya da form, `data` nesne / liste / JSON metni / yoksa kök (liste `ExtensionWebhookData.Records` ile okunur); kayda giden veriden
   şifre ve kişisel alanlar (e-posta, telefon, adres) her derinlikte çıkarılır. Her bildirim `dbo.ExtensionWebhookEvents`'e
   yazılır (1 uygulama aldı, 2 alan yok, 3 iletilemedi, 4 reddedildi: adres doğru ama kullanıcı adı / şifre hatalı, hangisinin tutmadığı ve uzunluğu `ResultMessage`'da, değerler yazılmaz —
   `Migrations/Extension/2026-12-13/AddExtensionWebhookRejectedStatus.sql`, API'den önce; adres anahtarı bilinmeyen istek
@@ -1194,8 +1194,10 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     hangi ürünün değiştiği okunur (`UrunKartiID` → `StokKodu` → `Barkod` → `ID`; `UrunID` varyasyon numarası olabildiği için
     okunmaz), ürün siteden alınıp dizine yazılır ve yeni görselleri taramaya girer (`IStorefrontCatalogUpdateService`). Sitede
     bulunmayan ürün pasife alınır; dizinde de yoksa yeni eklenmiş olabilir (bildirim, ürün okunabilir olmadan gelebilir),
-    2 ve 4 dk sonra yeniden denenir. Ticimax'in ürün bildirimi gövdesi belgelenmemiştir ve gerçek örneği henüz görülmedi
-    (2026-12-13); tanınmayan gövde "alan yok" (2) olarak kaydedilir, ilk gerçek bildirimde alanlar kontrol edilir.
+    2 ve 4 dk sonra yeniden denenir. Ticimax'in ürün bildirimi gövdesi belgelenmemiştir; ilk gerçek örnek (2026-12-14) form
+    olarak gelen bir varyasyon listesidir: `data=[{"ID","UrunKartiID","StokAdedi","SatisFiyati","IndirimliFiyati",…,"Aktif"}]`
+    (`ID` varyasyon, `UrunKartiID` ürün numarası; stok kodu ve barkod yok). Listedeki her ürün bir kez sıraya girer; tanınmayan
+    gövde "alan yok" (2) olarak kaydedilir.
   - Sıra bellektedir (`StorefrontProductNoticeQueue`, tüketici `StorefrontProductNoticeWorker`): aynı ürün bir kez, ~10 sn
     gecikmeyle işlenir, hata 3 kez denenir. Bir sitede 300'den çok ürün birikirse tek tek okunmaz, tam tarama istenir (en çok
     saatte bir). API kapanınca kaybolan bildirimi gece taraması tamamlar; bu yüzden tam tarama kaldırılmaz. ikas bildirim
@@ -1206,9 +1208,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `show_stock_alert` aracıyla `stock_alert` kartını gösterir, isteği kaydedemez; kayıt karttaki düğmeyledir (`create_stock_alert`,
   sipariş alınmayan platformda da çalışır). Numara oturumdandır, yoksa karttan istenir; numara başına en fazla 10 bekleyiş, 90 gün.
   - **Haberi ürün bildirimi (webhook) gönderir:** `StorefrontProductNoticeWorker` ürünü dizine yazınca
-    `IStorefrontStockAlertSender.SendForProductAsync`'i hemen çağırır (bildirimden ~15 sn sonra). `STOREFRONT_STOCK_ALERT` işi
-    (60 sn, `SendDueAsync`) yalnız yedektir: bildirim göndermeyen siteler (dizini tarama günceller), gece bekletilenler, hata
-    alanlar. İkisi de ürünü siteden canlı okur ve yalnız işin ayarındaki saatlerde gönderir (09-21).
+    `IStorefrontStockAlertSender.SendForProductAsync`'i hemen çağırır (bildirimden ~15 sn sonra). **Saat sınırı ve zamanlanmış işi
+    yoktur** (kullanıcı kararı, 2026-12-14; `STOREFRONT_STOCK_ALERT` kaldırıldı, `RemoveStorefrontStockAlertJob.sql`). Aynı
+    tüketici dakikada bir `SendDueAsync` ile bildirim göndermeyen sitelerin (dizini tarama günceller) ve hata alan SMS'lerin
+    haberini tamamlar.
+  - Sitede 1 adet olması yeter: kritik stok yalnız sohbetteki satışı sınırlar, SMS siteye götürür (`GetSiteProductAsync`).
   - Kayıt gönderimden önce koşullu güncellemeyle üstlenilir (`Waiting` → `Sending`, `StorefrontProductAlertDispatcher`):
     bildirim ve iş aynı anda çalışsa da SMS bir kez gider.
   - Durum gönderimden önce `Sending` yazılır; yarıda kalan gönderim tekrarlanmaz. Hata 10 dk arayla 3 kez denenir. SMS'te

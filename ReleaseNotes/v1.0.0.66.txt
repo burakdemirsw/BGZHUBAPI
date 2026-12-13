@@ -1,0 +1,10 @@
+Sürüm 1.0.0.66 - 14.12.2026 01:21
+
+E-Ticaret AI Asistanı - Gelince Haber Ver
+- Ürün sitenizde yeniden stoğa girince bekleyen müşteriye SMS hemen gider; saat sınırı kaldırıldı, gece ve gündüz aynıdır.
+- Sitede 1 adet olması yeterlidir; kritik stok yalnız sohbetteki satışı sınırlar.
+- Ticimax'ten gelen ürün ve stok bildirimleri artık işleniyor: sitede stok ya da fiyat değişince ürün listesi hemen
+  güncellenir.
+
+Arka Plan Servisleri
+- "Sohbette gelince haber ver SMS'leri" işi kaldırıldı; haberi artık sitenin bildirimi başlatır.
