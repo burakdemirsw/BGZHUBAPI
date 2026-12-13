@@ -21,3 +21,6 @@ public sealed record StorefrontProductNotice(StorefrontCatalogTarget Target, Sto
 
 /// <summary>Sıradan alınan bildirim; <see cref="Attempt"/> daha önce başarısız olan deneme sayısıdır.</summary>
 public sealed record StorefrontProductNoticeWork(StorefrontProductNotice Notice, int Attempt);
+
+/// <summary>Bildirilen ürünün yenilenmesi; <see cref="UpdatedProductId"/> yalnız dizine yeni bilgisi yazılan ürünün numarasıdır.</summary>
+public sealed record StorefrontProductRefreshResult(bool IsDone, string? UpdatedProductId = null);

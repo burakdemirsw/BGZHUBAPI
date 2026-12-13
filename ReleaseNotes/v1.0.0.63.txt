@@ -1,0 +1,5 @@
+Sürüm 1.0.0.63 - 14.12.2026 00:34
+
+E-Ticaret AI Asistanı - Gelince Haber Ver
+- Siteniz ürünün stoğunun değiştiğini bildirince bekleyen müşteriye SMS hemen gider; önceden dakikada bir yapılan kontrol
+  beklenirdi. Gece gelen ürünün haberi yine sabah verilir.

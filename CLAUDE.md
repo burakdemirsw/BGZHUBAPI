@@ -1205,9 +1205,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   varsayılan kapalı; açıkken `StockAlertSmsCompanyExtensionId` zorunlu: NetGSM / Telsam bağlantısı, `STOREFRONT_074`). Asistan
   `show_stock_alert` aracıyla `stock_alert` kartını gösterir, isteği kaydedemez; kayıt karttaki düğmeyledir (`create_stock_alert`,
   sipariş alınmayan platformda da çalışır). Numara oturumdandır, yoksa karttan istenir; numara başına en fazla 10 bekleyiş, 90 gün.
-  - Gönderimi `STOREFRONT_STOCK_ALERT` işi (60 sn) yapar: dizinde stokta görünen ve son bakıştan (`CheckedDate`) sonra
-    güncellenen ürünü siteden canlı okur. Dizini hem ürün bildirimi (webhook) hem tarama güncellediği için haber ikisinden de
-    doğar; webhook işleyenine ayrıca gönderim yazılmaz. SMS yalnız işin ayarındaki saatlerde gider (09-21, gece taraması 03:00'te).
+  - **Haberi ürün bildirimi (webhook) gönderir:** `StorefrontProductNoticeWorker` ürünü dizine yazınca
+    `IStorefrontStockAlertSender.SendForProductAsync`'i hemen çağırır (bildirimden ~15 sn sonra). `STOREFRONT_STOCK_ALERT` işi
+    (60 sn, `SendDueAsync`) yalnız yedektir: bildirim göndermeyen siteler (dizini tarama günceller), gece bekletilenler, hata
+    alanlar. İkisi de ürünü siteden canlı okur ve yalnız işin ayarındaki saatlerde gönderir (09-21).
+  - Kayıt gönderimden önce koşullu güncellemeyle üstlenilir (`Waiting` → `Sending`, `StorefrontProductAlertDispatcher`):
+    bildirim ve iş aynı anda çalışsa da SMS bir kez gider.
   - Durum gönderimden önce `Sending` yazılır; yarıda kalan gönderim tekrarlanmaz. Hata 10 dk arayla 3 kez denenir. SMS'te
     sağlayıcı kodu açıkça verilir: terminaller `santral` kategorisindedir, kodsuz `SendSmsAsync` onları bulmaz.
   - Süre, numara sınırı ve gönderim sırası fiyat haberiyle ortaktır (`Services/ProductAlert`: `StorefrontProductAlertRules`,
@@ -1499,6 +1502,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `confirm` adres ve ödeme de seçili. Sipariş kaydı açılan sepet (`failed` olsa da) taslakta değil Siparişler'dedir.
   Sekme sayıları arama ve tarihe göre hesaplanır. Ortak okumalar `StorefrontOrderPanelReader`, arama / Türkiye günü
   kuralı `StorefrontPanelFilter`. Menü: `Migrations/Storefront/2026-12-13/AddStorefrontOrderMenus.sql`.
+- **Haber Bekleyenler** (panel, salt okunur; client `/storefront/product-alerts`): `StorefrontProductAlertsController`
+  (`IStorefrontProductAlertPanelService`) `StorefrontStockAlerts` ve `StorefrontPriceAlerts` kayıtlarını döner; tür istekte
+  `type` (`stock` / `price`). `POST list` istekler ve durum sayıları (`waiting` / `sent` / `failed` / `expired`; `sending`
+  bekleyenle sayılır), `POST products` yalnız bekleyenlerin ürün özeti (kişi = farklı numara, en çok beklenen önce). Stok ve
+  fiyat dizindeki son taramanındır. Menü: `Migrations/Storefront/2026-12-14/AddStorefrontProductAlertsMenu.sql`.
 - **Sipariş kaynağı "BGZHUB"dur** (`TicimaxStorefrontOrderGateway.OrderSource` → Ticimax `SiparisKaynagi`; kullanıcı
   kararı). API Nebim'e sipariş yazmaz: sipariş Nebim'e Ticimax üzerinden gider. 2026-12-13'ten önceki siparişler "Web"dir.
   E-Ticaret SMS tanımadığı kaynağa SMS göndermediği için kaynak değişirse `OrderSmsProviderChannels`'a da eklenir

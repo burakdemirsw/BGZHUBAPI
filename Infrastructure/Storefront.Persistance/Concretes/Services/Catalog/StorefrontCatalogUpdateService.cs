@@ -23,12 +23,12 @@ public class StorefrontCatalogUpdateService(
     ISubscriptionServiceGate serviceGate) : IStorefrontCatalogUpdateService
 {
     /// <inheritdoc />
-    public async Task<bool> RefreshProductAsync(StorefrontProductNotice notice, CancellationToken cancellationToken = default)
+    public async Task<StorefrontProductRefreshResult> RefreshProductAsync(StorefrontProductNotice notice, CancellationToken cancellationToken = default)
     {
         var (target, lookup) = notice;
         // Abonelik yenilenince gece taraması arada değişen ürünleri yazar.
         if (await serviceGate.IsStoppedAsync(target.CompanyId, AppCodes.StorefrontAssistant, cancellationToken))
-            return true;
+            return new StorefrontProductRefreshResult(true);
 
         var provider = providers.FirstOrDefault(p => string.Equals(p.ProviderCode, target.ProviderCode, StringComparison.OrdinalIgnoreCase))
             ?? throw StorefrontErrors.CatalogProviderNotSupported(target.ProviderCode);
@@ -38,15 +38,16 @@ public class StorefrontCatalogUpdateService(
         {
             // Dizindeki ürün siteden kaldırılmıştır. Dizinde de yoksa yeni eklenmiş olabilir: yeniden denenir. Stok kodu /
             // barkodla bulunamayan ürünün hangisi olduğu bilinmez; o da yeniden denenir, olmazsa gece taraması düzeltir.
-            return lookup.Kind == StorefrontProductLookupKind.ProductId
-                   && await catalogRepository.DeactivateAsync(target.CompanyExtensionId, lookup.Value, cancellationToken) > 0;
+            return new StorefrontProductRefreshResult(
+                lookup.Kind == StorefrontProductLookupKind.ProductId
+                && await catalogRepository.DeactivateAsync(target.CompanyExtensionId, lookup.Value, cancellationToken) > 0);
         }
 
         await catalogRepository.UpsertAsync(
             target.CompanyExtensionId, [StorefrontCatalogRows.ToRow(target, product, DateTime.UtcNow)], cancellationToken);
         // Ürün kaydedildikten sonra: görsel taraması yalnız dizindeki ürünlere bakar.
         await imageIndexService.QueueAsync(target, [product], cancellationToken);
-        return true;
+        return new StorefrontProductRefreshResult(true, product.ExternalProductId);
     }
 
     /// <inheritdoc />

@@ -5,17 +5,14 @@ using Application.DTOs.BackgroundJobs;
 using Application.Services.BackgroundJobs;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Services;
-using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.StockAlert;
 
 /// <summary>
-/// "Gelince haber ver" SMS'lerinin zamanlanmış işi (dbo.BackgroundJobs: STOREFRONT_STOCK_ALERT). Ürün dizinine bakar; dizini
-/// sitenin ürün bildirimi ya da ürün taraması güncellediği için haber ikisinden de doğar. SMS yalnız belirlenen saatlerde gider.
+/// "Gelince haber ver" SMS'lerinin yedek işi (dbo.BackgroundJobs: STOREFRONT_STOCK_ALERT). Haberi sitenin ürün bildirimi (webhook)
+/// hemen gönderir; bu iş bildirim göndermeyen sitelerin ürünlerini, gece bekletilenleri ve hata alanları tamamlar.
 /// </summary>
-public sealed class StorefrontStockAlertJob(
-    IStorefrontStockAlertSender sender,
-    IBackgroundJobService backgroundJobService) : IScheduledJob
+public sealed class StorefrontStockAlertJob(IStorefrontStockAlertSender sender) : IScheduledJob
 {
     private static readonly StorefrontStockAlertOptions Defaults = new();
 
@@ -33,11 +30,5 @@ public sealed class StorefrontStockAlertJob(
         ]);
 
     public async Task<int?> ExecuteAsync(BackgroundJobLease lease, CancellationToken cancellationToken)
-    {
-        var settings = await backgroundJobService.BindSettingsAsync(BackgroundJobCodes.StorefrontStockAlert, Defaults, cancellationToken);
-        var hour = StorefrontWorkingHours.ToTurkeyTime(DateTime.UtcNow).Hour;
-        return hour >= settings.StartHour && hour < settings.EndHour
-            ? await sender.SendDueAsync(cancellationToken)
-            : 0;
-    }
+        => await sender.SendDueAsync(cancellationToken);
 }

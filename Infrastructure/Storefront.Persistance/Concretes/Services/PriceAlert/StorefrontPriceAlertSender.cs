@@ -117,7 +117,7 @@ public class StorefrontPriceAlertSender(
         {
             cancellationToken.ThrowIfCancellationRequested();
             alert.SentPrice = price!.Amount;
-            if (await dispatcher.SendAsync(widget, [alert], BuildMessage(widget, product!, price), providerCode, cancellationToken))
+            if (await dispatcher.SendAsync(widget, [alert], _ => BuildMessage(widget, product!, price), providerCode, cancellationToken))
                 sent++;
         }
 

@@ -61,13 +61,20 @@ public class StorefrontProductAlertDispatcher<TAlert>(
         return null;
     }
 
-    /// <summary>Aynı numaranın kayıtları için tek SMS gönderir; gönderildiyse true.</summary>
+    /// <summary>
+    /// Aynı numaranın kayıtları için tek SMS gönderir; gönderildiyse true. Metin yalnız üstlenilen kayıtlara göre yazılır: ürün
+    /// bildirimi ile zamanlanmış iş aynı anda çalışırsa bir kaydı yalnız biri gönderir.
+    /// </summary>
     public async Task<bool> SendAsync(
-        StorefrontWidget widget, IReadOnlyList<TAlert> alerts, string message, string providerCode, CancellationToken cancellationToken)
+        StorefrontWidget widget, IReadOnlyList<TAlert> waiting, Func<IReadOnlyList<TAlert>, string> buildMessage, string providerCode,
+        CancellationToken cancellationToken)
     {
         // Gönderimden önce yazılır: API gönderim sırasında kapanırsa aynı SMS ikinci kez gitmez.
-        await SaveStatusAsync(alerts, Statuses.Sending);
+        var alerts = await ClaimAsync(waiting, cancellationToken);
+        if (alerts.Count == 0)
+            return false;
 
+        var message = buildMessage(alerts);
         SmsSendResult result;
         try
         {
@@ -113,6 +120,25 @@ public class StorefrontProductAlertDispatcher<TAlert>(
         return alertRepository
             .GetWhere(a => a.CompanyExtensionId == companyExtensionId && a.ExternalProductId == productId && a.StatusCode == Statuses.Waiting, tracking: false)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.NextTryDate, nextTry).SetProperty(a => a.UpdatedDate, now), cancellationToken);
+    }
+
+    /// <summary>Hâlâ bekleyen kayıtları "gönderiliyor" yapar ve yalnız onları döner.</summary>
+    private async Task<IReadOnlyList<TAlert>> ClaimAsync(IReadOnlyList<TAlert> waiting, CancellationToken cancellationToken)
+    {
+        var claimed = new List<TAlert>(waiting.Count);
+        foreach (var alert in waiting)
+        {
+            var now = DateTime.UtcNow;
+            var updated = await alertRepository
+                .GetWhere(a => a.Id == alert.Id && a.StatusCode == Statuses.Waiting, tracking: false)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.StatusCode, Statuses.Sending).SetProperty(a => a.UpdatedDate, now), cancellationToken);
+            if (updated > 0)
+                claimed.Add(alert);
+        }
+
+        // İzlenen kayıt da "gönderiliyor" olur; yoksa başarısız gönderimden sonra "bekliyor"a dönüş değişiklik sayılmaz, yazılmaz.
+        await SaveStatusAsync(claimed, Statuses.Sending);
+        return claimed;
     }
 
     private async Task SaveStatusAsync(IReadOnlyList<TAlert> alerts, byte statusCode)
