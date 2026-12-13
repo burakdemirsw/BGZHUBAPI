@@ -175,6 +175,12 @@ public sealed record UpdateKnowledgeBaseTypeRequest(
 /// <summary>Tek tip isteği (silme).</summary>
 public sealed record KnowledgeBaseTypeIdRequest(Guid Id);
 
+/// <summary>
+/// Uygulamanın AI'a verilen bilgi bankası metninin doluluğu (aktif talimat ve bilgiler; politikalar sayılmaz).
+/// UsedLength sınırı aşabilir: sığmayan ExcludedCount kayıt AI'a verilmez.
+/// </summary>
+public sealed record KnowledgeBaseCapacityResponse(int MaxLength, int UsedLength, int ExcludedCount);
+
 /// <summary>AI'a verilecek aktif kayıt (uygulamanın talimatı / bilgisi).</summary>
 public sealed record KnowledgeBasePromptEntry(
     string Usage,

@@ -190,8 +190,6 @@ public class StorefrontAssistantService(
         var paymentMethods = (await paymentMethodService.GetAvailableAsync(widget, cancellationToken)).Select(p => p.Name).ToList();
         // Genel kayıtlar önce, sonra şirketin kayıtları; ikisi de sıra numarasına göre.
         var entries = await knowledgeBaseService.GetPromptEntriesAsync(widget.CompanyId, KnowledgeBaseApps.StorefrontAssistant, null, cancellationToken);
-        var instructions = entries.Where(e => e.Usage == KnowledgeBaseUsages.Instruction).ToList();
-        var knowledge = entries.Where(e => e.Usage == KnowledgeBaseUsages.Knowledge).ToList();
 
         var builder = new StringBuilder();
         // Platform politikaları en başta ve sınırsız (Sistem Yöneticisi yazar); kurallar ve mağaza bilgileri sonra gelir.
@@ -230,9 +228,9 @@ public class StorefrontAssistantService(
         AppendWorkingHours(builder, widget, turn.CanOrder);
 
         // Bilgi Bankası'ndaki talimatlar ve bilgiler toplam sınırı aşmayacak kadar eklenir; talimatlar önce gelir.
-        var remaining = _options.MaxKnowledgeLength;
-        AppendEntries(builder, "EK TALİMATLAR", instructions, e => $"- {e.Content}\n", ref remaining);
-        AppendEntries(builder, "MAĞAZA BİLGİLERİ", knowledge, e => $"### {e.Title}\n{e.Content}\n", ref remaining);
+        var knowledge = StorefrontKnowledgePrompt.Build(entries, _options.MaxKnowledgeLength);
+        AppendEntries(builder, "EK TALİMATLAR", knowledge.Instructions);
+        AppendEntries(builder, "MAĞAZA BİLGİLERİ", knowledge.Knowledge);
 
         return builder.ToString();
     }
@@ -285,21 +283,15 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Bu saatler müşteri temsilcileri içindir; sen her saat ürün sorularını {(canOrder ? "yanıtlar, sipariş için yardımcı olursun" : "yanıtlarsın")}. Temsilcinin belirli bir saatte arayacağı ya da yazacağı sözünü verme. Mağaza bilgilerinde farklı bir mesai saati yazıyorsa buradaki geçerlidir.");
     }
 
-    /// <summary>Başlık altına kayıtları sığdığı kadar ekler; sığmayan kayıttan sonrası eklenmez.</summary>
-    private static void AppendEntries(StringBuilder builder, string heading, IReadOnlyList<KnowledgeBasePromptEntry> entries, Func<KnowledgeBasePromptEntry, string> format, ref int remaining)
+    /// <summary>Kayıtları başlık altına ekler; kayıt yoksa başlık da yazılmaz.</summary>
+    private static void AppendEntries(StringBuilder builder, string heading, IReadOnlyList<string> entries)
     {
         if (entries.Count == 0)
             return;
         builder.AppendLine();
         builder.AppendLine(heading);
         foreach (var entry in entries)
-        {
-            var block = format(entry);
-            if (block.Length > remaining)
-                break;
-            builder.Append(block);
-            remaining -= block.Length;
-        }
+            builder.Append(entry);
     }
 
     /// <summary>Oturumun son mesajları (eskiden yeniye). Asistan mesajlarına gösterilen kartların, ziyaretçi mesajına yazarken baktığı ürünün kısa notu eklenir.</summary>

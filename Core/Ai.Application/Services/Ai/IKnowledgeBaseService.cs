@@ -19,6 +19,11 @@ namespace Ai.Application.Services
         /// <summary>Uygulamanın genel kayıtları ve kullanıcının şirketinin kayıtları (talimatlar önce, sıraya göre).</summary>
         Task<List<KnowledgeBaseEntryResponse>> GetEntriesAsync(Guid userId, KnowledgeBaseAppRequest request, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Kullanıcının şirketinde AI'a verilen kayıtların toplam uzunluğu ve sınırı; sınırı olmayan uygulamada null.
+        /// </summary>
+        Task<KnowledgeBaseCapacityResponse?> GetCapacityAsync(Guid userId, KnowledgeBaseAppRequest request, CancellationToken cancellationToken = default);
+
         /// <summary>Kayıt ekler.</summary>
         Task<KnowledgeBaseEntryResponse> CreateAsync(Guid userId, CreateKnowledgeBaseEntryRequest request, CancellationToken cancellationToken = default);
 

@@ -1,0 +1,5 @@
+Sürüm 1.0.0.50 - 13.12.2026 16:01
+
+Bilgi Bankası
+- E-Ticaret AI Asistanı'nın okuyabildiği toplam uzunluğun ne kadarının kullanıldığı ve sınıra sığmayan kayıt sayısı artık
+  hesaplanıyor; Bilgi Bankası ekranındaki doluluk göstergesinde görünür.

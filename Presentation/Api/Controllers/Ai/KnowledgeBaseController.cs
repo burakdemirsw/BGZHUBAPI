@@ -45,6 +45,14 @@ public class KnowledgeBaseController : ControllerBase
         return Ok(ApiResponse<List<KnowledgeBaseEntryResponse>>.Success(data));
     }
 
+    /// <summary>AI'a verilen kayıtların toplam uzunluğu ve sınırı; sınırı olmayan uygulamada veri boş döner.</summary>
+    [HttpPost("capacity")]
+    public async Task<ActionResult<ApiResponse<KnowledgeBaseCapacityResponse?>>> GetCapacityAsync([FromBody] KnowledgeBaseAppRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _knowledgeBaseService.GetCapacityAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<KnowledgeBaseCapacityResponse?>.Success(data));
+    }
+
     /// <summary>Kayıt ekler; genel kayıt ve talimat yalnız Sistem Yöneticisi.</summary>
     [HttpPost("create")]
     public async Task<ActionResult<ApiResponse<KnowledgeBaseEntryResponse>>> CreateAsync([FromBody] CreateKnowledgeBaseEntryRequest request, CancellationToken cancellationToken)

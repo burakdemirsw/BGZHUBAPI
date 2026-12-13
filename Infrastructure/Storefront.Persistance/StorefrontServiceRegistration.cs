@@ -91,6 +91,8 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontProductService, StorefrontProductService>();
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
+        // Bilgi Bankası ekranındaki doluluk göstergesi
+        services.AddSingleton<global::Ai.Application.Services.IKnowledgeBaseCapacityCalculator, StorefrontKnowledgeCapacityCalculator>();
 
         // Sipariş tamamlama: platform başına bir sipariş uyarlayıcısı (üye, adres, sipariş yazar). Uyarlayıcısı olmayan
         // platformda (ikas) asistan ürün danışmanıdır: sepet ve sipariş kapalıdır.

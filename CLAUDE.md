@@ -1167,7 +1167,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `STOREFRONT_ASSISTANT`; widget'ta model seçilmez); log `AiRequestSources.StorefrontChat` + `SourceRecordId` = oturum. Talimat: kurallar + aktif
   ödeme yöntemleri + Bilgi Bankası (`IKnowledgeBaseService.GetPromptEntriesAsync`, uygulama `STOREFRONT_ASSISTANT`, genel +
   şirket kayıtları: politikalar en başta (kuralların da önünde), talimatlar "EK TALİMATLAR", bilgiler "MAĞAZA BİLGİLERİ";
-  son ikisi toplam `MaxKnowledgeLength`, 30.000 karakter; sığmayan kayıt AI'a verilmez). Araçlar yalnız okur: `search_products`,
+  son ikisi toplam `MaxKnowledgeLength`, 30.000 karakter; sığmayan kayıt AI'a verilmez; metni ve sınır hesabını `StorefrontKnowledgePrompt` kurar, Bilgi Bankası ekranındaki doluluk göstergesi `KnowledgeBase/capacity` → `IKnowledgeBaseCapacityCalculator` aynı hesabı kullanır). Araçlar yalnız okur: `search_products`,
   `get_product_details`, `find_similar_products`, `show_products` (ürün kartı, en fazla `MaxProductCards`), `view_cart`; en fazla
   `MaxToolRounds` tur.
   Kumaş, kalıp, ölçü gibi sorular `get_product_details` → `description` ile cevaplanır: Ticimax `UrunKarti.Aciklama`,

@@ -31,7 +31,8 @@ namespace Ai.Persistance.Concretes.Services
         IExtensionDefinitionRepository extensionDefinitionRepository,
         IUserRepository userRepository,
         IRoleUserService roleUserService,
-        IKnowledgeBaseCacheSignal cacheSignal) : IKnowledgeBaseService
+        IKnowledgeBaseCacheSignal cacheSignal,
+        IEnumerable<IKnowledgeBaseCapacityCalculator> capacityCalculators) : IKnowledgeBaseService
     {
         private const int TitleMaxLength = 200;
         private const int ContentMaxLength = 4000;
@@ -98,6 +99,17 @@ namespace Ai.Persistance.Concretes.Services
             return rows
                 .Select(e => ToResponse(e, e.KnowledgeType, extensionNames, CanEdit(isSystemAdmin, e.CompanyId is null, e.KnowledgeType.Usage)))
                 .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<KnowledgeBaseCapacityResponse?> GetCapacityAsync(Guid userId, KnowledgeBaseAppRequest request, CancellationToken cancellationToken = default)
+        {
+            var app = ValidateApp(request?.AppCode);
+            var companyId = await GetCompanyIdAsync(userId, cancellationToken);
+            if (capacityCalculators.FirstOrDefault(c => c.AppCode == app) is not { } calculator)
+                return null;
+
+            return calculator.Calculate(await GetPromptEntriesAsync(companyId, app, null, cancellationToken));
         }
 
         /// <inheritdoc />
