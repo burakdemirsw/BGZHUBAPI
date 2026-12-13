@@ -129,7 +129,6 @@ namespace Ai.Persistance
             services.AddSingleton<IAiChatAnswerPushQueue>(sp => sp.GetRequiredService<AiChatAnswerPushQueue>());
             services.AddHostedService<AiChatAnswerPushWorker>();
 
-            services.AddScoped<IAiChatValidator, SubscriptionValidator>();
             services.AddScoped<IAiChatValidator, EscalateToHumanValidator>();
             services.AddScoped<IAiChatValidator, WorkHoursValidator>();
 

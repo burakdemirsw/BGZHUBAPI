@@ -1,0 +1,88 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+
+namespace Application.DTOs.Billing;
+
+/// <summary>dbo.AiCreditTransactions.TypeCode</summary>
+public static class AiCreditTransactionTypes
+{
+    public const string Load = "LOAD";
+    public const string Manual = "MANUAL";
+}
+
+/// <summary>dbo.AiCreditWallets.AlertLevel</summary>
+public static class AiCreditAlertLevels
+{
+    public const byte None = 0;
+    public const byte Low = 1;
+    public const byte Exhausted = 2;
+}
+
+/// <summary>
+/// Şirketin AI kredisi. Kalan = aylık kredinin kalanı + yüklenen kredi. Müşteriye de döndüğü için dolar maliyeti ve kâr
+/// payı burada yazmaz.
+/// </summary>
+/// <param name="IsUnlimited">Paketin AI kredisi sınırsız; diğer sayılara bakılmaz.</param>
+/// <param name="MonthlyCredits">Paketin bu dönem verdiği kredi.</param>
+/// <param name="UsedCredits">Bu dönem harcanan kredi (yüklenenden harcanan dahil).</param>
+/// <param name="LoadedCredits">Yüklenen krediden kalan; dönem bitince silinmez.</param>
+/// <param name="PeriodEnd">Aylık kredinin yenileneceği tarih; paketi yoksa boş.</param>
+/// <param name="ApproxAnswers">Kalan krediyle alınabilecek yaklaşık AI cevabı.</param>
+public record AiCreditStatus(
+    bool IsUnlimited,
+    decimal MonthlyCredits,
+    decimal UsedCredits,
+    decimal LoadedCredits,
+    decimal RemainingCredits,
+    DateTime? PeriodEnd,
+    int ApproxAnswers,
+    bool IsLow,
+    bool IsExhausted);
+
+/// <summary>Aboneliğim'deki kredi yükleme alanı; tutarlar KDV hariç TL.</summary>
+/// <param name="CreditsPerTry">1 TL'ye verilen kredi (güncel kurla); ekran tutar yazılırken krediyi bununla gösterir.</param>
+public record AiCreditLoadOptions(
+    decimal MinAmount,
+    decimal MaxAmount,
+    IReadOnlyList<decimal> PresetAmounts,
+    decimal CreditsPerTry,
+    decimal AnswersPerCredit);
+
+/// <summary>Yüklenecek tutarın kredi karşılığı.</summary>
+public record AiCreditQuote(decimal AmountTry, decimal MarginPercent, decimal UsdRate, decimal CreditUsd, decimal Credits);
+
+/// <summary>Kredi Ayarları (yalnız Sistem Yöneticisi).</summary>
+/// <param name="UsdRate">Son TCMB dolar satış kuru; okunamadıysa boş.</param>
+/// <param name="ActualAnswerCostUsd">Son 30 günde AI Sohbet'te bir cevabın gerçek ortalama maliyeti; veri azsa boş.</param>
+public record AiCreditSettingsResponse(
+    decimal MarginPercent,
+    decimal CreditsPerUsd,
+    decimal MinLoadAmount,
+    decimal MaxLoadAmount,
+    IReadOnlyList<decimal> PresetAmounts,
+    int LowCreditPercent,
+    decimal AnswerCostUsd,
+    bool AllowWithoutPlan,
+    decimal? UsdRate,
+    decimal? ActualAnswerCostUsd);
+
+public record SaveAiCreditSettingsRequest(
+    decimal MarginPercent,
+    decimal CreditsPerUsd,
+    decimal MinLoadAmount,
+    decimal MaxLoadAmount,
+    List<decimal>? PresetAmounts,
+    int LowCreditPercent,
+    decimal AnswerCostUsd,
+    bool AllowWithoutPlan);
+
+/// <summary>
+/// Sistem Yöneticisi'nin kredi eklemesi. AmountTry (KDV hariç) alınan ödemenin karşılığıdır (havale vb., ödeme kaydı da
+/// yazılır); Credits ücretsiz ekleme ya da eksi sayıyla düzeltmedir. İkisinden yalnız biri verilir.
+/// </summary>
+public record AddAiCreditRequest(Guid CompanyId, decimal? AmountTry, decimal? Credits, string? PaymentMethod, string? Note);
+
+/// <summary>Cüzdana yazılacak kredi hareketi.</summary>
+public record AiCreditEntry(Guid CompanyId, string TypeCode, decimal CreditUsd, Guid? PaymentId = null, string? Note = null, Guid? UserId = null);

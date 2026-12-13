@@ -15,7 +15,12 @@ namespace Extension.Domain.Entities
         /// <summary>Adresteki bildirim türü.</summary>
         public static class Resources
         {
+            /// <summary>Var olan siparişteki değişiklik (Ticimax "Sipariş Durumu Değiştirildi" ve diğer sipariş işlemleri).</summary>
             public const string Order = "order";
+
+            /// <summary>Yeni sipariş (Ticimax "Sipariş Oluştu"); site bunu durum değişikliği olarak bildirmez.</summary>
+            public const string OrderCreated = "order-created";
+
             public const string Product = "product";
         }
 
@@ -23,7 +28,7 @@ namespace Extension.Domain.Entities
         public static readonly IReadOnlyDictionary<string, string[]> SupportedResources =
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
-                [Providers.Ticimax] = [Resources.Order, Resources.Product],
+                [Providers.Ticimax] = [Resources.Order, Resources.OrderCreated, Resources.Product],
             };
 
         /// <summary>Kaydın numarası olarak okunan alanlar, sırayla (ilk dolu olan).</summary>
@@ -31,6 +36,7 @@ namespace Extension.Domain.Entities
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
                 [Resources.Order] = ["SiparisNo", "SiparisID", "ID"],
+                [Resources.OrderCreated] = ["SiparisNo", "SiparisID", "ID"],
                 [Resources.Product] = ["UrunKartiID", "UrunID", "StokKodu", "ID"],
             };
 

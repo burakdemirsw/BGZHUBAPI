@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Application.DTOs.Dashboard;
 
@@ -82,7 +83,7 @@ public record ConversationUsageDailyItem(
     int MessageCount,
     int SuccessfulAiRequestCount,
     int FailedAiRequestCount,
-    decimal AiCostUsd);
+    decimal? AiCostUsd);
 
 public record ConversationUsageReportResponse(
     DateTime StartDate,
@@ -92,8 +93,16 @@ public record ConversationUsageReportResponse(
     int TotalAiRequestCount,
     int TotalSuccessfulAiRequestCount,
     int TotalFailedAiRequestCount,
-    decimal TotalAiCostUsd,
-    List<ConversationUsageDailyItem> Items);
+    decimal? TotalAiCostUsd,
+    List<ConversationUsageDailyItem> Items)
+{
+    /// <summary>Raporun maliyetsiz hâli (Sistem Yöneticisi olmayan kullanıcıya dönen).</summary>
+    public ConversationUsageReportResponse WithoutCosts() => this with
+    {
+        TotalAiCostUsd = null,
+        Items = Items.Select(x => x with { AiCostUsd = null }).ToList()
+    };
+}
 
 // ══════════════════════════════════════
 //  Endpoint 8: Cevaplanamayan İşlem Raporu

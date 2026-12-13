@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Webhook;
@@ -17,8 +18,8 @@ namespace Extension.Application.Services.Webhook
         /// <summary>Sağlayıcı (<c>ExtensionWebhookCodes.Providers</c>).</summary>
         string ProviderCode { get; }
 
-        /// <summary>Bildirim türü (<c>ExtensionWebhookCodes.Resources</c>).</summary>
-        string Resource { get; }
+        /// <summary>Uygulamanın aldığı bildirim türleri (<c>ExtensionWebhookCodes.Resources</c>).</summary>
+        IReadOnlyCollection<string> Resources { get; }
 
         Task<ExtensionWebhookHandleResult> HandleAsync(ExtensionWebhookContext context, CancellationToken cancellationToken = default);
     }

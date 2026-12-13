@@ -14,7 +14,8 @@ namespace Api.Controllers;
 /// <summary>
 /// AI istek logları ve raporlama endpoint'leri.
 /// Loglarda müşteri soruları ve ERP verisi bulunur: kullanıcı yalnız kendi şirketinin loglarını görür; başka şirkete
-/// bakmak ve log silmek (kullanım kotası loglardan sayılır) yalnız Sistem Yöneticisi'ne açıktır.
+/// bakmak ve log silmek (kullanım kotası loglardan sayılır) yalnız Sistem Yöneticisi'ne açıktır. Maliyet alanları da
+/// yalnız ona dolu döner.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
@@ -50,9 +51,12 @@ public class AiRequestLogsController : ControllerBase
     private async Task<AiReportFilterRequest> ScopeFilterAsync(AiReportFilterRequest filter, CancellationToken cancellationToken) =>
         filter with { CompanyId = await ResolveCompanyScopeAsync(filter.CompanyId, cancellationToken) };
 
-    // AI maliyeti yalnız Sistem Yöneticisi'ne döner; diğer kullanıcıların raporunda maliyet alanları boştur
+    // AI maliyeti yalnız Sistem Yöneticisi'ne döner; diğer kullanıcıların log ve raporlarında maliyet alanları boştur
     private Task<bool> CanViewCostsAsync(CancellationToken cancellationToken) =>
         _roleUserService.IsInRoleAsync(CurrentUserId, RoleNames.SystemAdmin, cancellationToken);
+
+    private async Task<List<AiRequestLogSummaryResponse>> HideCostsAsync(List<AiRequestLogSummaryResponse> logs, CancellationToken cancellationToken) =>
+        await CanViewCostsAsync(cancellationToken) ? logs : logs.Select(log => log.WithoutCosts()).ToList();
 
     /// <summary>
     /// Oturumdaki kullanıcının logları yönetip yönetemeyeceğini (bütün şirketler, silme) döner; ekran Sil düğmesini buna
@@ -77,6 +81,7 @@ public class AiRequestLogsController : ControllerBase
     {
         var companyId = await ResolveCompanyScopeAsync(null, cancellationToken);
         var data = await _aiRequestLogService.GetPagedAsync(request, companyId);
+        data = data with { Items = await HideCostsAsync(data.Items, cancellationToken) };
         return Ok(ApiResponse<PagedResult<AiRequestLogSummaryResponse>>.Success(data));
     }
 
@@ -88,6 +93,8 @@ public class AiRequestLogsController : ControllerBase
     {
         var companyId = await ResolveCompanyScopeAsync(null, cancellationToken);
         var data = await _aiRequestLogService.GetByIdAsync(id, companyId);
+        if (!await CanViewCostsAsync(cancellationToken))
+            data = data.WithoutCosts();
         return Ok(ApiResponse<AiRequestLogResponse>.Success(data));
     }
 
@@ -99,7 +106,7 @@ public class AiRequestLogsController : ControllerBase
     {
         await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
         var data = await _aiRequestLogService.GetByCompanyIdAsync(companyId, limit);
-        return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
+        return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(await HideCostsAsync(data, cancellationToken)));
     }
 
     /// <summary>
@@ -111,9 +118,7 @@ public class AiRequestLogsController : ControllerBase
     {
         var companyId = await ResolveCompanyScopeAsync(null, cancellationToken);
         var data = await _aiRequestLogService.GetByConversationIdAsync(conversationId, companyId);
-        if (!await CanViewCostsAsync(cancellationToken))
-            data = data.Select(log => log with { CostUsd = null, LocalCost = null }).ToList();
-        return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
+        return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(await HideCostsAsync(data, cancellationToken)));
     }
 
     /// <summary>
@@ -124,7 +129,7 @@ public class AiRequestLogsController : ControllerBase
     {
         await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
         var data = await _aiRequestLogService.GetFailedLogsAsync(companyId, limit);
-        return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(data));
+        return Ok(ApiResponse<List<AiRequestLogSummaryResponse>>.Success(await HideCostsAsync(data, cancellationToken)));
     }
 
     /// <summary>

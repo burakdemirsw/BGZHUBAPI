@@ -1,0 +1,19 @@
+Sürüm 1.0.0.51 - 13.12.2026 16:37
+
+AI İstek Logları
+- İsteklerin maliyeti yalnız Sistem Yöneticisi'ne gönderilir; diğer kullanıcılar token, süre ve sonucu görmeye devam eder.
+
+Abonelik
+- AI kullanımı artık cevap sayısıyla değil krediyle ölçülür: her işlem, harcadığı kadar kredi düşer. Paketlerin aylık
+  AI kredisi vardır; bitince istenen tutarda kredi yüklenir, yüklenen kredi ay sonunda silinmez.
+- Kredi azalınca ve bitince şirket yöneticilerine e-posta ve telefon bildirimi gider.
+- Kredi bitince yapay zekâ cevap vermeyi durdurur; site sohbetine yazan müşteriye mesajının alındığı bildirilir ve sohbet
+  "Cevap Bekleyen" sekmesine düşer.
+
+Bildirim Ayarları (E-Ticaret SMS)
+- Yeni bildirim: "Yeni sipariş ve durum değişikliği". Sitenizde sipariş oluşunca ya da durumu değişince telefonunuza siparişin numarası ve yeni
+  durumu gelir; o durum için müşteriye SMS gitmese de gönderilir. İstemezseniz Bildirim Ayarları'ndan kapatabilirsiniz.
+
+E-Ticaret SMS
+- Ticimax'in "Sipariş Oluştu" işlemi için ayrı bildirim adresi eklendi. Yeni siparişin SMS'i ve telefon bildirimi sipariş
+  oluşur oluşmaz gider; durumunun değişmesi beklenmez.

@@ -33,7 +33,8 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
     IUserRepository userRepository,
     IRoleUserService roleUserService,
     IMarketplaceQuestionAiModelResolver modelResolver,
-    IOpenAiClientService openAiClientService) : IMarketplaceQuestionKnowledgeSourceService
+    IOpenAiClientService openAiClientService,
+    IAiCreditService aiCreditService) : IMarketplaceQuestionKnowledgeSourceService
 {
     private const string KnowledgeAppCode = KnowledgeBaseApps.MarketplaceQuestions;
     private const int TitleMaxLength = 200;
@@ -169,6 +170,8 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
         var samples = await GetSamplesAsync(companyId, DateTime.UtcNow.AddDays(-lookbackDays), cancellationToken);
         if (samples.Count == 0)
             throw AppErrors.MarketplaceQuestionInvalidRequest($"Son {lookbackDays} günde cevaplanmış soru yok; daha uzun bir süre seçin.");
+
+        await aiCreditService.EnsureCreditAsync(companyId, cancellationToken);
 
         // Talimat bölümleri öneri üretimine girmez; yalnız bilgiler tekrar önerilmesin diye verilir.
         var existing = await CompanyEntries(companyId)

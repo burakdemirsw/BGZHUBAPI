@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services;
 using Inbox.Application.DTOs;
 using Inbox.Application.Services;
 using Inbox.Domain.Constants;
@@ -28,7 +29,8 @@ public sealed class StorefrontChatInboxAdapter(
     IStorefrontRepository<StorefrontCustomer> customerRepository,
     IStorefrontRepository<StorefrontCustomerCommunication> communicationRepository,
     IStorefrontConversationService conversationService,
-    IStorefrontQuickReplyService quickReplyService) : IInboxChannelAdapter
+    IStorefrontQuickReplyService quickReplyService,
+    IAiCreditService aiCreditService) : IInboxChannelAdapter
 {
     private const string ChannelCode = "website";
     /// <summary>Temsilci mesajının en uzun hâli (StorefrontConversationService ile aynı).</summary>
@@ -91,6 +93,9 @@ public sealed class StorefrontChatInboxAdapter(
             return null;
 
         var customer = await GetCustomerAsync(session, cancellationToken);
+        // AI sohbeti yürütürken cevabı o verir; temsilci devraldıysa ya da AI kredisi bittiyse müşterinin son mesajı cevap bekler.
+        var isWaiting = session.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor
+            && (session.IsAiPaused || !await aiCreditService.HasCreditAsync(session.CompanyId, cancellationToken));
         var visitorPhone = string.IsNullOrEmpty(session.VisitorPhone) ? null : "0" + session.VisitorPhone;
 
         return new InboxConversationSnapshot(
@@ -98,10 +103,7 @@ public sealed class StorefrontChatInboxAdapter(
             session.CompanyId,
             new InboxChannelSnapshot(ChannelCode, session.WidgetId.ToString(), widget.CompanyExtensionId, SiteName(widget.AllowedDomains, widget.Title), widget.IsActive),
             InboxCodes.ConversationTypes.Chat,
-            // AI sohbeti yürütürken cevabı o verir; temsilci devraldıysa müşterinin son mesajı cevap bekler.
-            session.IsAiPaused && session.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor
-                ? InboxCodes.ConversationStatuses.Waiting
-                : InboxCodes.ConversationStatuses.Answered,
+            isWaiting ? InboxCodes.ConversationStatuses.Waiting : InboxCodes.ConversationStatuses.Answered,
             session.CreatedDate,
             messages.Select(m => ToMessage(m, session)).ToList())
         {

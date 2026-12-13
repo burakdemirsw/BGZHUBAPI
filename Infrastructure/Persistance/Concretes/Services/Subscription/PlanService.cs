@@ -15,7 +15,10 @@ using Persistance.Context;
 
 namespace Persistance.Concretes.Services.Subscription
 {
-    public class PlanService(AIMessageDbContext context, IHomeContentService homeContentService) : IPlanService
+    public class PlanService(
+        AIMessageDbContext context,
+        IHomeContentService homeContentService,
+        IAiCreditSettingsService creditSettings) : IPlanService
     {
         private const int MaxNameLength = 100;
         private const int MaxAppCodeLength = 50;
@@ -45,7 +48,8 @@ namespace Persistance.Concretes.Services.Subscription
                 .Take(request.PageSize)
                 .ToListAsync();
 
-            return PagedResult<PlanResponse>.Create(items.Select(MapToResponse).ToList(), request.PageNumber, request.PageSize, totalCount);
+            var setting = await creditSettings.GetAsync();
+            return PagedResult<PlanResponse>.Create(items.Select(p => MapToResponse(p, setting)).ToList(), request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<List<PlanResponse>> GetActivePlansAsync()
@@ -56,25 +60,27 @@ namespace Persistance.Concretes.Services.Subscription
                 .OrderBy(p => p.SortOrder)
                 .ToListAsync();
 
-            return plans.Select(MapToResponse).ToList();
+            var setting = await creditSettings.GetAsync();
+            return plans.Select(p => MapToResponse(p, setting)).ToList();
         }
 
         public async Task<PlanResponse> GetByIdAsync(Guid id) =>
             MapToResponse(await context.Plans.AsNoTracking().Include(p => p.PlanApps).FirstOrDefaultAsync(p => p.Id == id)
-                ?? throw AppErrors.PlanNotFound);
+                ?? throw AppErrors.PlanNotFound, await creditSettings.GetAsync());
 
         public async Task<PlanResponse> CreateAsync(CreatePlanRequest request)
         {
             var now = DateTime.Now;
             var entity = new Plan { Id = Guid.NewGuid(), IsActive = true, CreatedDate = now };
-            Apply(entity, request);
+            var setting = await creditSettings.GetAsync();
+            Apply(entity, request, setting);
             SyncApps(entity, request.AppCodes);
 
             context.Plans.Add(entity);
             await context.SaveChangesAsync();
             homeContentService.Invalidate();
 
-            return MapToResponse(entity);
+            return MapToResponse(entity, setting);
         }
 
         public async Task UpdateAsync(Guid id, UpdatePlanRequest request)
@@ -83,9 +89,9 @@ namespace Persistance.Concretes.Services.Subscription
                 ?? throw AppErrors.PlanNotFound;
 
             Apply(entity, new CreatePlanRequest(
-                request.Name, request.Description, request.PriceMonthly, request.PriceYearly, request.CurrencyCode, request.MaxMessageCount,
+                request.Name, request.Description, request.PriceMonthly, request.PriceYearly, request.CurrencyCode, request.MonthlyAiCredits,
                 request.MaxConnectedWebsites, request.MaxUserCount, request.MaxConnectedSocialMediaAccountCount, request.SortOrder,
-                request.AppCodes, request.IsTrial, request.TrialDays, request.IsCustomPrice));
+                request.AppCodes, request.IsTrial, request.TrialDays, request.IsCustomPrice), await creditSettings.GetAsync());
             SyncApps(entity, request.AppCodes);
             entity.IsActive = request.IsActive;
 
@@ -104,10 +110,10 @@ namespace Persistance.Concretes.Services.Subscription
             homeContentService.Invalidate();
         }
 
-        private static void Apply(Plan entity, CreatePlanRequest request)
+        private static void Apply(Plan entity, CreatePlanRequest request, AiCreditSetting setting)
         {
             var name = (request.Name ?? string.Empty).Trim();
-            if (name.Length is 0 or > MaxNameLength || request.PriceMonthly < 0 || request.PriceYearly < 0 || request.MaxMessageCount < 0
+            if (name.Length is 0 or > MaxNameLength || request.PriceMonthly < 0 || request.PriceYearly < 0 || request.MonthlyAiCredits < 0
                 || request.MaxConnectedWebsites < 0 || request.MaxUserCount < 0 || request.MaxConnectedSocialMediaAccountCount < 0
                 || request.TrialDays < 0)
                 throw AppErrors.PlanInvalid;
@@ -117,7 +123,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.PriceMonthly = request.PriceMonthly;
             entity.PriceYearly = request.PriceYearly;
             entity.CurrencyCode = BillingCurrencies.Normalize(request.CurrencyCode);
-            entity.MaxMessageCount = request.MaxMessageCount;
+            entity.MonthlyAiCreditUsd = AiCreditCalculator.ToUsd(request.MonthlyAiCredits, setting);
             entity.MaxConnectedWebsites = request.MaxConnectedWebsites;
             entity.MaxUserCount = request.MaxUserCount;
             entity.MaxConnectedSocialMediaAccountCount = request.MaxConnectedSocialMediaAccountCount;
@@ -145,14 +151,15 @@ namespace Persistance.Concretes.Services.Subscription
                 context.PlanApps.Add(new PlanApp { Id = Guid.NewGuid(), PlanId = entity.Id, AppCode = code, CreatedDate = now, UpdatedDate = now });
         }
 
-        private static PlanResponse MapToResponse(Plan entity) => new(
+        private static PlanResponse MapToResponse(Plan entity, AiCreditSetting setting) => new(
             entity.Id,
             entity.Name,
             entity.Description,
             entity.PriceMonthly,
             entity.PriceYearly,
             entity.CurrencyCode,
-            entity.MaxMessageCount,
+            AiCreditCalculator.ToCredits(entity.MonthlyAiCreditUsd, setting),
+            AiCreditCalculator.ApproxAnswers(entity.MonthlyAiCreditUsd, setting),
             entity.MaxConnectedWebsites,
             entity.MaxUserCount,
             entity.MaxConnectedSocialMediaAccountCount,

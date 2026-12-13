@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Ai.Application.Services;
+using Application.DTOs.Billing;
 using Domain.Enums;
 
 namespace Ai.Application.DTOs.Chat;
@@ -131,18 +132,7 @@ public record ConversationStatsResponse(
     string? LastModel,
     DateTime? FirstMessageDate,
     DateTime? LastMessageDate,
-    ConversationQuotaInfo? Quota);
-
-/// <summary>
-/// Firmanın aktif abonelik planına göre mesaj kotası. Aktif abonelik yoksa null döner.
-/// </summary>
-public record ConversationQuotaInfo(
-    string PlanName,
-    int MaxMessageCount,
-    int UsedMessageCount,
-    int RemainingMessageCount,
-    bool IsUnlimited,
-    DateTime SubscriptionEndDate);
+    AiCreditStatus? AiCredit);
 
 /// <summary>
 /// Conversation detayındaki müşteri bilgisi

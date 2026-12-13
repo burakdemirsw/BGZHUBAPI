@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -40,6 +41,7 @@ public class StorefrontChatService(
     IStorefrontChatNotifier notifier,
     IStorefrontTypingTracker typingTracker,
     IStorefrontPushNotifier pushNotifier,
+    IAiCreditService aiCreditService,
     StorefrontOrderGatewayResolver gatewayResolver,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
@@ -47,6 +49,8 @@ public class StorefrontChatService(
     private const int MaxOriginLength = 200;
     private const int MaxIpLength = 45;
     private const int MaxUserAgentLength = 400;
+    /// <summary>AI cevap veremiyorken (kredi bitti) ziyaretçiye yazılan bilgi; nedeni söylenmez.</summary>
+    private const string WaitingOperatorText = "Mesajınızı aldık. Ekibimiz buradan en kısa sürede cevap verecek.";
 
     /// <summary>Kartlar CardsJson'a camelCase yazılır; widget aynı biçimi okur.</summary>
     private static readonly JsonSerializerOptions CardJson = new(JsonSerializerDefaults.Web);
@@ -243,20 +247,24 @@ public class StorefrontChatService(
         // kaydedilir: AI hata verse de mesaj kaybolmaz ve asistan geçmişi bu mesajla birlikte okur.
         await messageRepository.SaveChangesAsync();
         await NotifyMessageAsync(session, message);
+
+        // Temsilci sohbeti devraldıysa ya da şirketin AI kredisi bittiyse cevabı temsilci verir
+        var isWaitingOperator = session.IsAiPaused || !await aiCreditService.HasCreditAsync(session.CompanyId, cancellationToken);
         // Ziyaretçi sayfayı hemen kapatsa da bildirim gider; sessize alınan sohbette gitmez
         if (!session.IsMuted)
         {
             await pushNotifier.NotifyMessageReceivedAsync(
                 new StorefrontMessagePush(session.CompanyId, session.Id, session.VisitorName,
-                    StorefrontConversationRules.Preview(message.Content, message.CardsJson), session.IsAiPaused),
+                    StorefrontConversationRules.Preview(message.Content, message.CardsJson), isWaitingOperator),
                 CancellationToken.None);
         }
 
-        // Temsilci sohbeti devraldıysa AI cevap vermez; temsilcinin cevabını widget yoklayarak alır. Mesai dışındaysa
-        // ziyaretçi cevapsız kalmasın diye ne zaman dönüleceği yazılır.
-        if (session.IsAiPaused)
+        // Temsilcinin cevabını widget yoklayarak alır. Ziyaretçi cevapsız kalmasın diye mesai dışındaysa ne zaman
+        // dönüleceği, AI beklenirken cevap gelmeyecekse ekibin yazacağı söylenir.
+        if (isWaitingOperator)
         {
-            var notice = await AddOutOfHoursNoticeAsync(widget, session);
+            var notice = await AddOutOfHoursNoticeAsync(widget, session)
+                ?? (session.IsAiPaused ? null : await AddWaitingOperatorNoticeAsync(session));
             return new SendStorefrontChatMessageResponse(notice is null ? [ToResponse(message)] : [ToResponse(message), ToResponse(notice)]);
         }
 
@@ -409,8 +417,6 @@ public class StorefrontChatService(
 
     /// <summary>
     /// Mesai dışıysa ziyaretçiye mesai bilgisini yazar (bir kapalı sürede bir kez); mesai içindeyse ya da ayar kapalıysa null.
-    /// Mesaj temsilci mesajıdır ama göndereni yoktur. Oturumun özetine işlenmez: son mesaj ziyaretçinin kalır, sohbet panelde
-    /// "Cevap Bekleyen"den düşmez.
     /// </summary>
     private async Task<StorefrontChatMessage?> AddOutOfHoursNoticeAsync(StorefrontWidget widget, StorefrontChatSession session)
     {
@@ -420,18 +426,38 @@ public class StorefrontChatService(
             || session.OutOfHoursNoticeDate is { } sent && workingHours.IsSameClosedPeriod(sent, now))
             return null;
 
+        session.OutOfHoursNoticeDate = now;
+        return await AddNoticeAsync(session, workingHours.OutOfHoursText(now), now);
+    }
+
+    /// <summary>Ekibin cevap vereceğini yazar; ziyaretçinin son gördüğü cevap zaten buysa tekrarlanmaz (null).</summary>
+    private async Task<StorefrontChatMessage?> AddWaitingOperatorNoticeAsync(StorefrontChatSession session)
+    {
+        var lastAnswer = await messageRepository
+            .GetWhere(m => m.SessionId == session.Id && m.RoleCode != StorefrontCodes.MessageRoles.Visitor, tracking: false)
+            .OrderByDescending(m => m.CreatedDate)
+            .Select(m => m.Content)
+            .FirstOrDefaultAsync();
+        return lastAnswer == WaitingOperatorText ? null : await AddNoticeAsync(session, WaitingOperatorText, DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Ziyaretçiye bilgi mesajı yazar: temsilci mesajıdır ama göndereni yoktur. Oturumun özetine işlenmez; son mesaj
+    /// ziyaretçinin kalır, sohbet panelde "Cevap Bekleyen"den düşmez.
+    /// </summary>
+    private async Task<StorefrontChatMessage> AddNoticeAsync(StorefrontChatSession session, string text, DateTime now)
+    {
         var notice = new StorefrontChatMessage
         {
             Id = Guid.NewGuid(),
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Operator,
-            Content = workingHours.OutOfHoursText(now),
+            Content = text,
             DeliveredDate = now,
             CreatedDate = now,
             UpdatedDate = now,
         };
         await messageRepository.AddAsync(notice);
-        session.OutOfHoursNoticeDate = now;
         session.UpdatedDate = now;
         await messageRepository.SaveChangesAsync();
         await NotifyMessageAsync(session, notice);

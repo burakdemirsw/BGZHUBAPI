@@ -20,7 +20,8 @@ namespace Persistance.Concretes.Services.Billing
     /// <inheritdoc />
     public sealed class SubscriptionOverviewService(
         AIMessageDbContext context,
-        IAiAnswerCounter answerCounter,
+        IAiCreditService creditService,
+        IAiCreditSettingsService creditSettings,
         IRoleUserService roleUserService,
         IPayTrClient payTrClient,
         IMemoryCache cache,
@@ -60,7 +61,8 @@ namespace Persistance.Concretes.Services.Billing
                 subscription?.EndDate,
                 DaysRemaining(subscription, now),
                 plan?.PlanApps.Select(a => a.AppCode).ToList() ?? new List<string>(),
-                await GetQuotaAsync(subscription, now, cancellationToken),
+                await creditService.GetStatusAsync(companyId, cancellationToken),
+                subscription is not null && subscription.EndDate > now ? await creditSettings.GetLoadOptionsAsync(cancellationToken) : null,
                 plan?.MaxUserCount ?? 0,
                 userCount,
                 plan?.MaxConnectedWebsites ?? 0,
@@ -78,13 +80,14 @@ namespace Persistance.Concretes.Services.Billing
             var companyId = await GetCompanyIdAsync(userId, cancellationToken);
             var now = DateTime.Now;
             var subscription = await GetLatestAsync(companyId, cancellationToken);
-            var quota = await GetQuotaAsync(subscription, now, cancellationToken);
+            var credit = await creditService.GetStatusAsync(companyId, cancellationToken);
             return new SubscriptionStateResponse(
                 StateOf(subscription, now),
                 subscription?.Plan?.Name,
                 subscription?.EndDate,
                 DaysRemaining(subscription, now),
-                quota?.IsExhausted ?? false);
+                credit?.IsLow ?? false,
+                credit?.IsExhausted ?? false);
         }
 
         /// <inheritdoc />
@@ -119,15 +122,6 @@ namespace Persistance.Concretes.Services.Billing
         {
             var companyId = await context.Users.Where(u => u.Id == userId).Select(u => u.CompanyId).FirstOrDefaultAsync(cancellationToken);
             return companyId is { } id && id != Guid.Empty ? id : throw AppErrors.CompanyNotFound;
-        }
-
-        private async Task<AiAnswerQuota?> GetQuotaAsync(SubscriptionEntity? subscription, DateTime now, CancellationToken cancellationToken)
-        {
-            if (subscription?.Plan is not { } plan || subscription.EndDate < now)
-                return null;
-
-            var days = await answerCounter.GetDailyCountsAsync(subscription.CompanyId, subscription.StartDate, cancellationToken);
-            return AiQuotaCalculator.Calculate(subscription.StartDate, now, plan.MaxMessageCount, subscription.ExtraAnswerCount, days);
         }
 
         private string StateOf(SubscriptionEntity? subscription, DateTime now)

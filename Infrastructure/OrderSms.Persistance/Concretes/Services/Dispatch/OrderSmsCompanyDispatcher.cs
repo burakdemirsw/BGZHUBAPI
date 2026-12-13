@@ -426,12 +426,30 @@ public sealed class OrderSmsCompanyDispatcher(
             return WebhookResult.Skipped($"Bildirim {lookbackHours} saatlik geriye bakma süresinden eski; SMS gönderilmedi.");
 
         var statusCode = webhookEvent.ProviderStatusCode.Trim();
+        OrderSmsSourceOrder? order = null;
+        var isStatusRead = statusCode.Length == 0;
+        if (isStatusRead)
+        {
+            // Yeni sipariş bildiriminde durum gelmediyse siparişin sitedeki durumu bildirimin durumu olur.
+            order = await source.GetOrderAsync(target.CompanyId, webhookEvent.OrderNumber, webhookEvent.ExternalOrderId, cancellationToken);
+            if (order is null)
+                return WebhookResult.Skipped("Sipariş e-ticaret sitesinde bulunamadı; SMS gönderilmedi.");
+
+            statusCode = Truncate(order.ProviderStatusCode, 50) ?? string.Empty;
+            webhookEvent.ProviderStatusCode = statusCode;
+        }
+
         if (!context.Statuses.TryGetValue(statusCode, out var status))
             return WebhookResult.Skipped($"Bilinmeyen sipariş durumu ({statusCode}); SMS gönderilmedi.");
+
+        // Telefon bildirimi SMS'ten bağımsızdır (durumun metni kapalı olsa da gider); yeniden denemede tekrarlanmaz.
+        if (webhookEvent.TryCount == 1 || isStatusRead)
+            await pushNotifier.NotifyStatusChangedAsync(target, webhookEvent, context.Statuses, cancellationToken);
+
         if (!context.Templates.ContainsKey(status.StatusCode))
             return WebhookResult.Skipped($"{status.StatusName} durumu için SMS kapalı.");
 
-        var order = await source.GetOrderAsync(target.CompanyId, webhookEvent.OrderNumber, webhookEvent.ExternalOrderId, cancellationToken);
+        order ??= await source.GetOrderAsync(target.CompanyId, webhookEvent.OrderNumber, webhookEvent.ExternalOrderId, cancellationToken);
         if (order is null)
             return WebhookResult.Skipped("Sipariş e-ticaret sitesinde bulunamadı; SMS gönderilmedi.");
 

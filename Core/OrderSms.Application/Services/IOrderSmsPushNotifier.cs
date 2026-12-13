@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using OrderSms.Application.DTOs;
+using OrderSms.Domain.Entities;
 
 namespace OrderSms.Application.Services;
 
@@ -10,6 +12,17 @@ namespace OrderSms.Application.Services;
 /// </summary>
 public interface IOrderSmsPushNotifier
 {
+    /// <summary>
+    /// Sitenin bildirdiği sipariş durumu değişti. Site aynı durumu birden çok kez bildirebilir (ör. adres değişince);
+    /// siparişin önceki bildirimi de aynı durumdaysa bir şey yapmaz. Çağıran her bildirim için bir kez çağırır.
+    /// Durum adları <paramref name="statuses"/> içinden (durum kodu → tanım) gelir.
+    /// </summary>
+    Task NotifyStatusChangedAsync(
+        OrderSmsDispatchTarget target,
+        OrderSmsWebhookEvent webhookEvent,
+        IReadOnlyDictionary<string, OrderSmsProviderStatus> statuses,
+        CancellationToken cancellationToken = default);
+
     /// <summary>E-ticaret sitesi okunamadı. Çağıran yalnız durum ilk kez başarısıza döndüğünde çağırır.</summary>
     Task NotifySourceFailedAsync(OrderSmsDispatchTarget target, string? errorMessage, CancellationToken cancellationToken = default);
 

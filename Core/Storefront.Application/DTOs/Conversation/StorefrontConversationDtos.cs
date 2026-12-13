@@ -7,8 +7,8 @@ using Storefront.Application.DTOs.Chat;
 namespace Storefront.Application.DTOs.Conversation;
 
 /// <summary>
-/// Sohbetler listesinin sekmesi: all (tümü), online (sohbet penceresi şu an açık), waiting (AI durduruldu, son mesaj
-/// ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü), rated (ziyaretçi puan verdi),
+/// Sohbetler listesinin sekmesi: all (tümü), online (sohbet penceresi şu an açık), waiting (AI durduruldu ya da
+/// şirketin AI kredisi bitti, son mesaj ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü), rated (ziyaretçi puan verdi),
 /// disliked (ziyaretçi en az bir cevabı yetersiz buldu), starred (yıldızlı mesajı var), mine (oturumdaki kullanıcıya atanan), archived (arşive kaldırılan).
 /// Arşivdeki sohbet yalnız archived sekmesinde listelenir ve sayılır.
 /// </summary>

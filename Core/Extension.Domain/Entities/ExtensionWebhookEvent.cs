@@ -15,7 +15,7 @@ namespace Extension.Domain.Entities
         /// <summary>Sağlayıcı (<see cref="ExtensionWebhookCodes.Providers"/>).</summary>
         public string ProviderCode { get; set; } = string.Empty;
 
-        /// <summary>Bildirimin türü, adresten (<see cref="ExtensionWebhookCodes.Resources"/>: order, product).</summary>
+        /// <summary>Bildirimin türü, adresten (<see cref="ExtensionWebhookCodes.Resources"/>: order, order-created, product).</summary>
         public string Resource { get; set; } = string.Empty;
 
         /// <summary>Bildirimdeki kaydın numarası (sipariş no, ürün kimliği); bulunamazsa null.</summary>

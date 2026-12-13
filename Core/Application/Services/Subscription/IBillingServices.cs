@@ -22,23 +22,14 @@ namespace Application.Services
         Task<bool> CanUseAppAsync(Guid userId, string appCode, CancellationToken cancellationToken = default);
     }
 
-    /// <summary>Şirkete verilen AI cevaplarını sayar (AI Sohbet, Soru &amp; Cevap, E-Ticaret AI Asistanı).</summary>
-    public interface IAiAnswerCounter
-    {
-        Task<IReadOnlyList<AiAnswerDayCount>> GetDailyCountsAsync(Guid companyId, DateTime from, CancellationToken cancellationToken = default);
-    }
-
     /// <summary>Aboneliği başlatır, uzatır, değiştirir. Ödeme kontrolü çağırandadır.</summary>
     public interface ISubscriptionLifecycleService
     {
         /// <summary>
         /// Aynı paketin süresi bitmemişse süreyi uzatır, yoksa yeni abonelik başlatır. Paket değişiyorsa eski paketin kalan
-        /// günleri fiyat oranında yeni pakete gün olarak, kalan ek AI hakkı da olduğu gibi aktarılır. Aboneliğin Id'si döner.
+        /// günleri fiyat oranında yeni pakete gün olarak aktarılır. Aboneliğin Id'si döner.
         /// </summary>
         Task<Guid> ApplyPlanAsync(Guid companyId, Guid planId, string billingPeriod, DateTime? endDate = null, CancellationToken cancellationToken = default);
-
-        /// <summary>Şirketin son aboneliğine ek AI cevabı yazar; aboneliğin Id'si döner.</summary>
-        Task<Guid> AddExtraAnswersAsync(Guid companyId, int answerCount, CancellationToken cancellationToken = default);
 
         /// <summary>Sistem Yöneticisi'nin paket ataması (havale vb. ödeme kaydıyla birlikte).</summary>
         Task AssignAsync(AssignSubscriptionRequest request, Guid userId, CancellationToken cancellationToken = default);
@@ -68,13 +59,5 @@ namespace Application.Services
         Task<string> CreateIframeUrlAsync(PayTrFormRequest request, CancellationToken cancellationToken = default);
 
         bool IsCallbackValid(PayTrCallback callback);
-    }
-
-    /// <summary>Ek AI paketleri tanımı.</summary>
-    public interface IAiQuotaPackService
-    {
-        Task<List<AiQuotaPackResponse>> GetListAsync(bool onlyActive, CancellationToken cancellationToken = default);
-        Task<AiQuotaPackResponse> SaveAsync(SaveAiQuotaPackRequest request, CancellationToken cancellationToken = default);
-        Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
     }
 }

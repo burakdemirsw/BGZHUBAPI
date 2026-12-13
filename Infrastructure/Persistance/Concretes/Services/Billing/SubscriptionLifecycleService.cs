@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,10 +17,8 @@ using SubscriptionEntity = Domain.Entities.Subscription;
 namespace Persistance.Concretes.Services.Billing
 {
     /// <inheritdoc />
-    public sealed class SubscriptionLifecycleService(AIMessageDbContext context, IAiAnswerCounter answerCounter) : ISubscriptionLifecycleService
+    public sealed class SubscriptionLifecycleService(AIMessageDbContext context) : ISubscriptionLifecycleService
     {
-        private const int MaxPaymentMethodLength = 50;
-
         /// <inheritdoc />
         public async Task<Guid> ApplyPlanAsync(Guid companyId, Guid planId, string billingPeriod, DateTime? endDate = null, CancellationToken cancellationToken = default)
         {
@@ -56,7 +55,6 @@ namespace Persistance.Concretes.Services.Billing
                 StartDate = now,
                 EndDate = end,
                 BillingPeriod = billingPeriod,
-                ExtraAnswerCount = current is null ? 0 : await RemainingExtraAsync(current, now, cancellationToken),
                 TotalMessageLimit = plan.MaxMessageCount,
                 RemainMessageCount = plan.MaxMessageCount,
                 IsActive = true,
@@ -66,21 +64,6 @@ namespace Persistance.Concretes.Services.Billing
 
             CloseRows(activeRows, now);
             context.Subscriptions.Add(subscription);
-            await context.SaveChangesAsync(cancellationToken);
-            return subscription.Id;
-        }
-
-        /// <inheritdoc />
-        public async Task<Guid> AddExtraAnswersAsync(Guid companyId, int answerCount, CancellationToken cancellationToken = default)
-        {
-            var subscription = await context.Subscriptions
-                .Where(s => s.CompanyId == companyId && s.IsActive && !s.IsCancelled)
-                .OrderByDescending(s => s.EndDate)
-                .FirstOrDefaultAsync(cancellationToken)
-                ?? throw AppErrors.NoActiveSubscription;
-
-            subscription.ExtraAnswerCount += answerCount;
-            subscription.UpdatedDate = DateTime.Now;
             await context.SaveChangesAsync(cancellationToken);
             return subscription.Id;
         }
@@ -146,7 +129,6 @@ namespace Persistance.Concretes.Services.Billing
             AssignSubscriptionRequest request, Plan plan, string period, Guid subscriptionId, Guid userId)
         {
             var now = DateTime.Now;
-            var method = string.IsNullOrWhiteSpace(request.PaymentMethod) ? "Havale / EFT" : request.PaymentMethod.Trim();
             return new SubscriptionPayment
             {
                 Id = Guid.NewGuid(),
@@ -157,7 +139,7 @@ namespace Persistance.Concretes.Services.Billing
                 Description = BillingText.PlanDescription(plan.Name, period),
                 Amount = request.PaidAmount!.Value,
                 Currency = "TRY",
-                PaymentMethod = method.Length > MaxPaymentMethodLength ? method[..MaxPaymentMethodLength] : method,
+                PaymentMethod = BillingText.ManualPaymentMethod(request.PaymentMethod),
                 PaymentDate = now,
                 Status = SubscriptionPaymentStatuses.Paid,
                 IsSuccess = true,
@@ -194,17 +176,6 @@ namespace Persistance.Concretes.Services.Billing
         private static decimal DailyPrice(Plan plan, string billingPeriod) =>
             billingPeriod == SubscriptionBillingPeriods.Yearly ? plan.PriceYearly / 365m : plan.PriceMonthly / 30m;
 
-        private async Task<int> RemainingExtraAsync(SubscriptionEntity subscription, DateTime now, CancellationToken cancellationToken)
-        {
-            if (subscription.ExtraAnswerCount <= 0)
-                return 0;
-
-            var days = await answerCounter.GetDailyCountsAsync(subscription.CompanyId, subscription.StartDate, cancellationToken);
-            return AiQuotaCalculator
-                .Calculate(subscription.StartDate, now, subscription.Plan?.MaxMessageCount ?? 0, subscription.ExtraAnswerCount, days)
-                .ExtraRemaining;
-        }
-
         private static void CloseRows(IEnumerable<SubscriptionEntity> rows, DateTime now)
         {
             foreach (var row in rows)
@@ -217,6 +188,22 @@ namespace Persistance.Concretes.Services.Billing
 
     internal static class BillingText
     {
+        private const int MaxPaymentMethodLength = 50;
+        private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
+        public static string Credits(decimal credits) => credits.ToString("#,##0.##", Turkish);
+
+        public static string CreditDescription(decimal credits) => $"AI kredisi · {Credits(credits)} kredi";
+
+        /// <summary>Sistem Yöneticisi'nin yazdığı ödeme yöntemi; boşsa havale.</summary>
+        public static string ManualPaymentMethod(string? method)
+        {
+            var value = method?.Trim();
+            if (string.IsNullOrEmpty(value))
+                return "Havale / EFT";
+            return value.Length > MaxPaymentMethodLength ? value[..MaxPaymentMethodLength] : value;
+        }
+
         public static string PlanDescription(string planName, string billingPeriod) => $"{planName} · {PeriodName(billingPeriod)}";
 
         private static string PeriodName(string billingPeriod) => billingPeriod switch

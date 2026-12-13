@@ -14,7 +14,11 @@ namespace Domain.Entities
         public decimal PriceMonthly { get; set; }
         public decimal PriceYearly { get; set; }
         public string CurrencyCode { get; set; } = "USD";
+        /// <summary>Artık kullanılmaz (yerine MonthlyAiCreditUsd); kolon zorunlu olduğu için durur.</summary>
         public int MaxMessageCount { get; set; }
+
+        /// <summary>Her ay verilen AI kredisi, USD maliyet olarak (bkz. AiCreditWallet).</summary>
+        public decimal MonthlyAiCreditUsd { get; set; }
         public int MaxConnectedWebsites { get; set; }
         public int MaxUserCount { get; set; }
         public int MaxConnectedSocialMediaAccountCount { get; set; }

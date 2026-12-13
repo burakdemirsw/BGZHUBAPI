@@ -37,10 +37,10 @@ public sealed class OrderSmsWebhookService(
             return new OrderSmsWebhookAckResponse(false, "Bu site E-Ticaret SMS'te seçili değil.");
 
         // Sitenin bütün sipariş işlemleri (oluştu, kargoya verildi, adres değişti …) aynı adrese gelir; durumu olmayan
-        // bildirim SMS'i ilgilendirmez.
+        // bildirim SMS'i ilgilendirmez. Yeni sipariş bildiriminde durum yoksa işlenirken siteden okunur.
         var orderNumber = Truncate(notice.OrderNumber, 100);
         var statusCode = Truncate(notice.StatusCode, 50);
-        if (orderNumber is null || statusCode is null)
+        if (orderNumber is null || (statusCode is null && !notice.IsOrderCreated))
             return new OrderSmsWebhookAckResponse(false, "Bildirimde sipariş numarası ya da durumu yok.");
 
         var now = DateTime.UtcNow;
@@ -52,7 +52,7 @@ public sealed class OrderSmsWebhookService(
             ProviderCode = notice.ProviderCode,
             OrderNumber = orderNumber,
             ExternalOrderId = Truncate(notice.OrderId, 50),
-            ProviderStatusCode = statusCode,
+            ProviderStatusCode = statusCode ?? string.Empty,
             Payload = Truncate(notice.Payload, 2000),
             StatusCode = EventStatuses.Pending,
             CreatedDate = now,

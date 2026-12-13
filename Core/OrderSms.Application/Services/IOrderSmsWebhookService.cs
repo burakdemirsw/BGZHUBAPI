@@ -13,7 +13,7 @@ public interface IOrderSmsWebhookService
 {
     /// <summary>
     /// Bildirimi E-Ticaret SMS'e alır. Şirketin seçili sitesi bu bağlantı değilse ya da bildirimde sipariş numarası / durum
-    /// yoksa kaydetmeden reddeder; uygulama kapalıysa "atlandı" olarak kaydeder; aksi hâlde kaydedip kuyruğa alır.
+    /// yoksa kaydetmeden reddeder (yeni sipariş bildiriminde durum zorunlu değildir, işlenirken siteden okunur); uygulama kapalıysa "atlandı" olarak kaydeder; aksi hâlde kaydedip kuyruğa alır.
     /// </summary>
     Task<OrderSmsWebhookAckResponse> AcceptAsync(OrderSmsWebhookNotice notice, CancellationToken cancellationToken = default);
 

@@ -17,17 +17,20 @@ namespace Persistance.Concretes.Services.Subscription
         private readonly IPlanRepository _planRepository;
         private readonly IMailSettingService _mailSettingService;
         private readonly IUserRepository _userRepository;
+        private readonly IAiCreditService _aiCreditService;
 
         public SubscriptionService(
             ISubscriptionRepository repository,
             IPlanRepository planRepository,
             IMailSettingService mailSettingService,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            IAiCreditService aiCreditService)
         {
             _repository = repository;
             _planRepository = planRepository;
             _mailSettingService = mailSettingService;
             _userRepository = userRepository;
+            _aiCreditService = aiCreditService;
         }
 
         public async Task<PagedResult<SubscriptionResponse>> GetPagedAsync(PaginationRequest request)
@@ -63,8 +66,14 @@ namespace Persistance.Concretes.Services.Subscription
                 .Take(request.PageSize)
                 .ToListAsync();
 
+            var current = items.Where(s => s.IsActive && !s.IsCancelled).Select(s => s.CompanyId).ToHashSet();
+            var credits = await _aiCreditService.GetStatusesAsync(current);
+
             return PagedResult<SubscriptionResponse>.Create(
-                items.Select(MapToResponse).ToList(),
+                items.Select(s => MapToResponse(s) with
+                {
+                    AiCredit = s.IsActive && !s.IsCancelled ? credits.GetValueOrDefault(s.CompanyId) : null
+                }).ToList(),
                 request.PageNumber,
                 request.PageSize,
                 totalCount);
@@ -412,8 +421,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.RemainMessageCount,
             entity.CreatedDate,
             entity.UpdatedDate,
-            entity.BillingPeriod,
-            entity.ExtraAnswerCount);
+            entity.BillingPeriod);
 
         public async Task<CompanySubscriptionDetailResponse> GetCompanySubscriptionDetailAsync(Guid companyId)
         {

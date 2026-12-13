@@ -41,7 +41,7 @@ public static class StorefrontPushTypes
 /// <param name="SessionId">Sohbet; bildirime dokununca açılır, aynı sohbetin bildirimleri birbirinin yerine geçer.</param>
 /// <param name="VisitorName">Ziyaretçinin adı (verdiyse); yalnız bildirim metninde gösterilir.</param>
 /// <param name="Preview">Mesajın tek satırlık hâli (fotoğrafta "Fotoğraf").</param>
-/// <param name="IsWaitingOperator">Sohbeti temsilci devralmış; asistan cevap vermeyecek.</param>
+/// <param name="IsWaitingOperator">Asistan cevap vermeyecek: sohbeti temsilci devralmış ya da şirketin AI kredisi bitmiş.</param>
 public sealed record StorefrontMessagePush(
     Guid CompanyId,
     Guid SessionId,

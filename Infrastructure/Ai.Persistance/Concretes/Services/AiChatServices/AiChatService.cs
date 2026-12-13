@@ -23,6 +23,7 @@ using Domain.Entities;
 using Ai.Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
+using IAiCreditService = global::Application.Services.IAiCreditService;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -66,6 +67,7 @@ public class AiChatService : IAiChatService
     private readonly IAiToolGapService _aiToolGapService;
     private readonly IAiChatContextService _contextService;
     private readonly IAiAppModelService _appModelService;
+    private readonly IAiCreditService _aiCreditService;
     private readonly IAiChatConcurrencyLimiter _concurrencyLimiter;
     private readonly IAiChatQueueService _queueService;
     private readonly IAiChatAnswerPushQueue _answerPushQueue;
@@ -92,6 +94,7 @@ public class AiChatService : IAiChatService
         IAiToolGapService aiToolGapService,
         IAiChatContextService contextService,
         IAiAppModelService appModelService,
+        IAiCreditService aiCreditService,
         IAiChatConcurrencyLimiter concurrencyLimiter,
         IAiChatQueueService queueService,
         IAiChatAnswerPushQueue answerPushQueue,
@@ -117,6 +120,7 @@ public class AiChatService : IAiChatService
         _aiToolGapService = aiToolGapService;
         _contextService = contextService;
         _appModelService = appModelService;
+        _aiCreditService = aiCreditService;
         _concurrencyLimiter = concurrencyLimiter;
         _queueService = queueService;
         _answerPushQueue = answerPushQueue;
@@ -164,6 +168,8 @@ public class AiChatService : IAiChatService
 
         if (!conversationExists)
             throw AppErrors.ConversationNotFound;
+
+        await _aiCreditService.EnsureCreditAsync(request.CompanyId, cancellationToken);
 
         // Extension komutu/mention'ı burada doğrulanır ki hatalı istek kuyruğa girmeden 400 alsın.
         var extensions = await _contextService.GetActiveExtensionsAsync(request.CompanyId, cancellationToken);
@@ -221,6 +227,10 @@ public class AiChatService : IAiChatService
             _logger.LogWarning("Nebim extension için erişim kontrolü başarısız oldu. ConversationId={ConversationId}", request.ConversationId);
             return AiChatResponse.Failure("Nebim Integrator'a bağlanılamıyor. Lütfen Nebim entegrasyon ayarlarını kontrol edin.");
         }
+
+        // Kuyrukta beklerken kredi bitmiş olabilir
+        if (!await _aiCreditService.HasCreditAsync(request.CompanyId, cancellationToken))
+            return AiChatResponse.Failure(AppErrors.AiCreditExhausted.Message);
 
         // Model AI Sohbet'in AI Ayarları'ndan (şirketin seçimi → genel varsayılan → ilk aktif sağlayıcı); talimat ve
         // bilgiler Bilgi Bankası'ndan gelir.

@@ -23,7 +23,8 @@ public class OrderSmsWebhookEvent : BaseEntity
     /// <summary>Sitedeki sipariş kimliği (Ticimax ID).</summary>
     public string? ExternalOrderId { get; set; }
 
-    /// <summary>Bildirimdeki yeni sipariş durumu (dbo.OrderSmsProviderStatuses.StatusCode); SMS metni bununla seçilir.</summary>
+    /// <summary>Bildirimdeki yeni sipariş durumu (dbo.OrderSmsProviderStatuses.StatusCode); SMS metni bununla seçilir.
+    /// Yeni sipariş bildiriminde durum yoksa boş yazılır, işlenirken siteden okunup doldurulur.</summary>
     public string ProviderStatusCode { get; set; } = string.Empty;
 
     /// <summary>Bildirimin sipariş bilgisi (şifresiz), inceleme için.</summary>

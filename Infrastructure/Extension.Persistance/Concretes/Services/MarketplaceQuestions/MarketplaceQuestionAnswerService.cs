@@ -42,6 +42,7 @@ public sealed class MarketplaceQuestionAnswerService(
     IMarketplaceQuestionAiModelResolver modelResolver,
     IMarketplaceQuestionKnowledgeSourceService knowledgeService,
     IOpenAiClientService openAiClientService,
+    IAiCreditService aiCreditService,
     IEnumerable<IMarketplaceQuestionAnswerSender> answerSenders,
     IEnumerable<IMarketplaceQuestionProductContextProvider> productContextProviders,
     IMarketplaceQuestionPushNotifier pushNotifier,
@@ -88,6 +89,7 @@ public sealed class MarketplaceQuestionAnswerService(
         ArgumentNullException.ThrowIfNull(request);
 
         var question = await GetAccessibleQuestionAsync(request.QuestionId, userId, tracking: false, cancellationToken);
+        await aiCreditService.EnsureCreditAsync(question.CompanyId, cancellationToken);
         var setting = await GetSettingAsync(question.CompanyId, cancellationToken);
         var model = await modelResolver.ResolveAsync(question.CompanyId, question.CompanyExtensionId, cancellationToken);
 
@@ -194,6 +196,7 @@ public sealed class MarketplaceQuestionAnswerService(
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw AppErrors.MarketplaceQuestionInvalidRequest("pazaryeri bulunamadı.");
 
+        await aiCreditService.EnsureCreditAsync(companyId, cancellationToken);
         var setting = await GetSettingAsync(companyId, cancellationToken);
         // Başka model yalnız Sistem Yöneticisi seçer ve ayarı değiştirmez; seçilmediyse pazaryerine tanımlı model.
         var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
@@ -371,6 +374,10 @@ public sealed class MarketplaceQuestionAnswerService(
         foreach (var question in questions)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            // AI kredisi bittiyse kalan sorular taslaksız kalır; kredi yüklenince sonraki turda cevaplanır
+            if (!await aiCreditService.HasCreditAsync(companyId, cancellationToken))
+                break;
 
             if (!models.TryGetValue(question.CompanyExtensionId, out var model))
             {

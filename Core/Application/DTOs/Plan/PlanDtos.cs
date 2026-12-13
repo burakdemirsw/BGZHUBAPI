@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Application.DTOs.Plan;
 
+/// <param name="ApproxAiAnswers">Aylık krediyle alınabilecek yaklaşık AI cevabı.</param>
 public record PlanResponse(
     Guid Id,
     string Name,
@@ -10,7 +11,8 @@ public record PlanResponse(
     decimal PriceMonthly,
     decimal PriceYearly,
     string CurrencyCode,
-    int MaxMessageCount,
+    decimal MonthlyAiCredits,
+    int ApproxAiAnswers,
     int MaxConnectedWebsites,
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,
@@ -30,7 +32,7 @@ public record CreatePlanRequest(
     decimal PriceMonthly,
     decimal PriceYearly,
     string CurrencyCode,
-    int MaxMessageCount,
+    decimal MonthlyAiCredits,
     int MaxConnectedWebsites,
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,
@@ -47,7 +49,7 @@ public record UpdatePlanRequest(
     decimal PriceMonthly,
     decimal PriceYearly,
     string CurrencyCode,
-    int MaxMessageCount,
+    decimal MonthlyAiCredits,
     int MaxConnectedWebsites,
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,

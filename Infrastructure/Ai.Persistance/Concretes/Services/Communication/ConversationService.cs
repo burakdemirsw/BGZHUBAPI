@@ -14,6 +14,7 @@ using Domain.Enums;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Persistance.Context;
+using IAiCreditService = Application.Services.IAiCreditService;
 
 namespace Ai.Persistance.Concretes.Services.Communication
 {
@@ -25,11 +26,16 @@ namespace Ai.Persistance.Concretes.Services.Communication
     {
         private readonly AIMessageDbContext _context;
         private readonly IConversationRepository _conversationRepository;
+        private readonly IAiCreditService _aiCreditService;
 
-        public ConversationService(AIMessageDbContext context, IConversationRepository conversationRepository)
+        public ConversationService(
+            AIMessageDbContext context,
+            IConversationRepository conversationRepository,
+            IAiCreditService aiCreditService)
         {
             _context = context;
             _conversationRepository = conversationRepository;
+            _aiCreditService = aiCreditService;
         }
 
         // ---- CRUD ----
@@ -390,7 +396,7 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 .Select(l => l.Model)
                 .FirstOrDefaultAsync();
 
-            var quota = await GetQuotaInfoAsync(companyId);
+            var aiCredit = await _aiCreditService.GetStatusAsync(companyId);
 
             return new ConversationStatsResponse(
                 ConversationId: conversationId,
@@ -408,7 +414,7 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 LastModel: lastModel,
                 FirstMessageDate: messageStats?.FirstDate,
                 LastMessageDate: messageStats?.LastDate,
-                Quota: quota);
+                AiCredit: aiCredit);
         }
 
         public async Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked, string? reason = null, string? description = null)
@@ -503,50 +509,6 @@ namespace Ai.Persistance.Concretes.Services.Communication
 
             apply(entity);
             await _context.SaveChangesAsync();
-        }
-
-        // Kullanım sayımı SubscriptionValidator ile aynı kurala dayanır (başarılı AiRequestLog adedi),
-        // böylece UI'da görünen kalan hak ile limit kontrolü tutarlı kalır.
-        private async Task<ConversationQuotaInfo?> GetQuotaInfoAsync(Guid companyId)
-        {
-            var now = DateTime.UtcNow;
-
-            var subscription = await _context.Subscriptions
-                .AsNoTracking()
-                .Where(s => s.CompanyId == companyId
-                         && s.IsActive
-                         && !s.IsCancelled
-                         && s.StartDate <= now
-                         && s.EndDate >= now)
-                .OrderByDescending(s => s.EndDate)
-                .Select(s => new
-                {
-                    s.StartDate,
-                    s.EndDate,
-                    PlanName = s.Plan != null ? s.Plan.Name : string.Empty,
-                    MaxMessageCount = s.Plan != null ? s.Plan.MaxMessageCount : 0
-                })
-                .FirstOrDefaultAsync();
-
-            if (subscription is null)
-                return null;
-
-            var usedMessageCount = await _context.AiRequestLogs
-                .AsNoTracking()
-                .CountAsync(l => l.CompanyId == companyId
-                              && l.IsSuccess
-                              && l.CreatedDate >= subscription.StartDate
-                              && l.CreatedDate <= subscription.EndDate);
-
-            var isUnlimited = subscription.MaxMessageCount <= 0;
-
-            return new ConversationQuotaInfo(
-                PlanName: subscription.PlanName,
-                MaxMessageCount: subscription.MaxMessageCount,
-                UsedMessageCount: usedMessageCount,
-                RemainingMessageCount: isUnlimited ? 0 : Math.Max(0, subscription.MaxMessageCount - usedMessageCount),
-                IsUnlimited: isUnlimited,
-                SubscriptionEndDate: subscription.EndDate);
         }
 
         private static AiChatRenderPayload? DeserializeRenderPayload(string? value)

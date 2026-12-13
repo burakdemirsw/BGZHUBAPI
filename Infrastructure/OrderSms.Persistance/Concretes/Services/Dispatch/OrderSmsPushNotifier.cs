@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,11 +18,13 @@ namespace OrderSms.Persistance.Concretes.Services.Dispatch;
 /// <summary>
 /// E-Ticaret SMS'in telefon bildirimleri. "Siteden sipariş okunamıyor" yalnız sorun başlarken gider (çağıran karar
 /// verir); "SMS'ler gönderilemiyor" toplu gider ve aynı site için şirketin seçtiği saat aralığında bir kez gider (aralık
-/// gönderim kaydına yazılan anahtarla izlenir). Aynı konunun sonraki bildirimi telefonda öncekinin yerine geçer. Hata
+/// gönderim kaydına yazılan anahtarla izlenir); "sipariş durumu değişti" siparişin önceki bildiriminden farklı her durumda
+/// gider. Aynı konunun sonraki bildirimi telefonda öncekinin yerine geçer. Hata
 /// yalnız loglanır, gönderim turunu kesmez.
 /// </summary>
 public sealed class OrderSmsPushNotifier(
     IOrderSmsRepository<OrderSmsMessage> messageRepository,
+    IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
     IPushNotificationPublisher publisher,
     ILogger<OrderSmsPushNotifier> logger) : IOrderSmsPushNotifier
 {
@@ -32,6 +35,51 @@ public sealed class OrderSmsPushNotifier(
 
     /// <summary>Bildirimde gösterilen hata metninin en fazla uzunluğu.</summary>
     private const int MaxErrorLength = 90;
+
+    /// <inheritdoc />
+    public async Task NotifyStatusChangedAsync(
+        OrderSmsDispatchTarget target,
+        OrderSmsWebhookEvent webhookEvent,
+        IReadOnlyDictionary<string, OrderSmsProviderStatus> statuses,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (!statuses.TryGetValue(webhookEvent.ProviderStatusCode.Trim(), out var status))
+                return;
+
+            var state = await publisher.GetTypeStateAsync(target.CompanyId, OrderSmsPushTypes.StatusChanged, cancellationToken);
+            if (!state.IsEnabled)
+                return;
+
+            var sourceId = target.SourceCompanyExtensionId;
+            var orderNumber = webhookEvent.OrderNumber;
+            var receivedAt = webhookEvent.CreatedDate;
+            var previousCode = (await webhookEventRepository
+                .GetWhere(e => e.SourceCompanyExtensionId == sourceId && e.OrderNumber == orderNumber && e.CreatedDate < receivedAt
+                               && e.ProviderStatusCode != string.Empty, tracking: false)
+                .OrderByDescending(e => e.CreatedDate)
+                .Select(e => e.ProviderStatusCode)
+                .FirstOrDefaultAsync(cancellationToken))?.Trim();
+            if (string.Equals(previousCode, status.StatusCode, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var previousName = previousCode is null ? null : statuses.GetValueOrDefault(previousCode)?.StatusName;
+            await publisher.PublishAsync(new PushNotificationMessage(
+                target.CompanyId,
+                OrderSmsPushTypes.StatusChanged,
+                $"Sipariş {orderNumber}: {status.StatusName}",
+                previousName is null
+                    ? $"Sitenizdeki siparişin durumu: {status.StatusName}."
+                    : $"Sitenizdeki siparişin durumu değişti. Önceki durum: {previousName}.",
+                $"{OrderSmsPushTypes.MessagesMenuUrl}?q={Uri.EscapeDataString(orderNumber)}",
+                $"ordersms-status-{sourceId:N}-{orderNumber}"), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "E-Ticaret SMS: sipariş durumu bildirimi gönderilemedi. EventId={EventId}", webhookEvent.Id);
+        }
+    }
 
     /// <inheritdoc />
     public async Task NotifySourceFailedAsync(OrderSmsDispatchTarget target, string? errorMessage, CancellationToken cancellationToken = default)

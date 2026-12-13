@@ -440,7 +440,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
 - **Eklenti bildirimleri (webhook)** (`Migrations/Extension/2026-12-12/AddExtensionWebhooks.sql`): adres
   `POST api/integrations/{provider}/webhook/{resource}/{token}` (`IntegrationWebhooksController`, `[AllowAnonymous]`), ör.
   `ticimax/webhook/order/…`, `ticimax/webhook/product/…`. Desteklenen sağlayıcı / tür `ExtensionWebhookCodes.SupportedResources`
-  (bugün ticimax: order, product); yeni tür = koda eklemek + işleyen. Bildirim kimliği **şirketin eklenti bağlantısına**
+  (bugün ticimax: order, order-created, product); yeni tür = koda eklemek + işleyen. Bildirim kimliği **şirketin eklenti bağlantısına**
   aittir, uygulamaya değil: `dbo.CompanyExtensionWebhooks` (bağlantı başına tek; `Token` 40 karakter ve `UserName` bütün
   şirketlerde tekil, şifrenin yalnız SHA-256 özeti; bağlantı silinince cascade). Bağlantı adresteki anahtardan bulunur;
   gövdede `user` / `pass` gelirse onlar da tutmalıdır (Ticimax'in gövde biçimi belgelenmemiş). Gövde
@@ -1375,13 +1375,33 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   ödeme eşlemesi uçları, menü) tamam. Sonraki faz: Raf Takip'te uçtan uca test. Kural: fiyat ve stok her zaman Ticimax'ten okunur, modelden alınmaz;
   sipariş yalnız özet kartındaki onay düğmesiyle verilir.
 
+### Mesaj Merkezi — Inbox katmanı (2026-12-13)
+Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Katmanlar: `Inbox.Domain` / `Inbox.Application` / `Inbox.Persistance` (`InboxDbContext`, `AddInboxServices`), uçlar `InboxController`, canlı bildirim `/hubs/inbox` (`InboxActivity`; yalnız kimlik ve tür gider, içerik API'den okunur). Hata kodları `INBOX_xxx` (`InboxErrors`).
+- **`Inbox*` tabloları izdüşümdür, kaynak değildir.** Soru / sohbet kendi tablosunda kalır; kaynağa Inbox'tan doğrudan yazılmaz, adaptör kaynağın servisini çağırır. Konuşma `Id` = kaynak kaydın kimliği, mesaj `Id` = kaynak mesajın kimliği; bu yüzden yeniden aktarım zararsızdır.
+- **Yeni kanal = `IInboxChannelAdapter`** (değişenleri listele, kaydı oku, yan bilgi, gönder, durum) + kayıt satırı. Ortak servislere kanal adına göre `if` yazılmaz; ne yapılabildiği `InboxChannelCapabilities` ile bildirilir. Kanal hesabı `InboxChannels` satırıdır (pazaryerinde `CompanyExtension`, sitede `StorefrontWidget`); aynı kanalda birden çok hesap olabilir.
+- **Panel durumu** (okunmamış, atama, arşiv, sabit, AI) kaynakta tutuluyorsa adaptör `ChangeStateAsync`'te kaynağı değiştirip `true` döner; tutulmuyorsa (pazaryeri) Inbox satırında durur ve aktarım onu ezmez.
+- **Aktarım:** kaynak değişince `IInboxProjectionQueue`'ya yazılır (sohbet: `StorefrontChatNotifier`, soru: `IMarketplaceQuestionChangeListener`), `InboxProjectionWorker` işler. Kaçanları ve geçmişi `INBOX_SYNC` zamanlanmış işi alır (`InboxSyncStates`). Kaynağı değiştiren kod kaydın `UpdatedDate`'ini güncellemelidir, yoksa eşitleme işi onu görmez.
+- **Yetki:** kullanıcı kanalın konuşmasını yalnız kanalın kendi menüsünü görebiliyor ve aboneliği uygulamayı kapsıyorsa görür (`InboxAccessService`).
+- **İkinci pazaryeri hesabı henüz bağlanamaz:** `CompanyExtensions` (CompanyId, ExtensionId) tekildir ve soru servisleri hesabı `companyId` ile çözer. Inbox tarafı hazırdır; eklenti katmanı ayrı iştir.
+- Script sırası: `Migrations/Inbox/2026-12-13/CreateInboxTables.sql` (API'den önce) → API → client → `AddInboxMenu.sql`.
+
 ### Abonelik ve Faturalama (2026-12-13)
 
-- Satış modeli paket + aylık AI cevap hakkı + ek hak paketi (`Plans`, `PlanApps`, `AiQuotaPacks`, `Subscriptions`,
-  `SubscriptionPayments`); limitlerde **0 = sınırsız**. Servisler `Persistance/Concretes/Services/Billing`, ayarlar
-  `appsettings` → `Billing` (KDV, uyarı günü, `EnforceAccess`, `GraceDays`) ve `PayTr`.
-- **AI cevabını `AiAnswerCounter` sayar** (AI isteği değil, müşterinin gördüğü cevap). Yeni AI uygulaması eklenince oraya da
-  yazılır; AI çalışmadan üretilen mesaj (düğme yanıtı, otomatik mesaj) sayılmaz.
+- Satış modeli paket + aylık AI kredisi + yüklenen kredi (`Plans`, `PlanApps`, `Subscriptions`, `SubscriptionPayments`,
+  `AiCreditWallets`, `AiCreditTransactions`); limitlerde **0 = sınırsız**. Servisler
+  `Persistance/Concretes/Services/Billing`, ayarlar `appsettings` → `Billing` (KDV, uyarı günü, `EnforceAccess`,
+  `GraceDays`) ve `PayTr`.
+- **AI kullanımı istek sayısıyla değil harcanan tutarla ölçülür.** Cüzdan dolar tutar (DECIMAL 18,8); kredi yalnız
+  gösterimdir (1 $ = `AiCreditSettings.CreditsPerUsd` kredi). Yüklenen TL'den kâr payı (`MarginPercent`) düşülür, kalanı
+  TCMB satış kuruyla dolara çevrilir. Kâr payı, kur ve maliyet müşteriye dönen DTO'ya yazılmaz.
+  - Önce paketin aylık kredisi, sonra yüklenen kredi harcanır. Aylık kredi dönem başında yenilenir, devretmez; yüklenen
+    kredi silinmez.
+  - Harcamayı `AiRequestLogService` düşer (her AI isteğinin gerçek maliyeti, `IAiCreditService.ChargeAsync`): yeni AI
+    uygulaması isteğini loglarsa ayrıca bir şey yazılmaz, loglamazsa bedava çalışır.
+  - **Yeni AI giriş noktası isteği göndermeden krediye bakar:** kullanıcının başlattığı işte `EnsureCreditAsync` (402),
+    arka plan / site sohbetinde `HasCreditAsync` (AI susar, mesaj temsilciye kalır).
+  - Paketi hiç olmamış şirkette AI, Kredi Ayarları'ndaki `AllowWithoutPlan` açıkken çalışır; kredi okunamazsa AI durdurulmaz.
+  - `Migrations/2026-12-13/AddAiCredits.sql` API'den önce çalıştırılır.
 - **`Billing:EnforceAccess` kapalıyken kimse engellenmez**, yalnız uyarı gösterilir. Açılınca
   `[AppAccessRequired("APP_CODE")]` olan uçlar paketi olmayan şirkete kapanır; yeni uygulamanın panel controller'ı bu
   niteliği alır ve kodu paketlere eklenir. Arka plan işleri, webhook'lar ve sitedeki sohbet bu kontrolün dışındadır.
@@ -1448,7 +1468,9 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
 - **Bildirim (webhook)** (`Migrations/OrderSms/2026-12-12/AddOrderSmsWebhook.sql`): adres ve kimlik eklenti katmanındadır
   (5.6 "Eklenti bildirimleri"; Ticimax sipariş adresi `api/integrations/ticimax/webhook/order/{token}`, kimlik Ticimax
   bağlantısına ait). `TicimaxOrderSmsWebhookHandler` (`IExtensionWebhookHandler`) sipariş alanlarını (`SiparisNo`,
-  `SiparisDurumu`, `ID`; sarmalı ya da sarmalsız) okuyup `IOrderSmsWebhookService.AcceptAsync`'e verir. Şirketin seçili
+  `SiparisDurumu`, `ID`; sarmalı ya da sarmalsız) okuyup `IOrderSmsWebhookService.AcceptAsync`'e verir. Ticimax yeni siparişi
+  durum değişikliği saymaz: "Sipariş Oluştu" `…/webhook/order-created/{token}` adresine girilir; bu bildirimde durum yoksa ya
+  da sayı değilse `ProviderStatusCode` boş yazılır, işlenirken siparişin sitedeki durumu okunup doldurulur. Şirketin seçili
   sitesi bu bağlantı değilse ya da bildirimde sipariş no / durum yoksa (Ticimax'in bütün sipariş işlemleri aynı adrese
   gelebilir) kaydetmeden geçer. Aksi hâlde bildirim `OrderSmsWebhookEvents`'e yazılır (durum 1 bekliyor / 2 işlendi /
   3 atlandı / 4 başarısız; uygulama kapalıysa "atlandı"), yanıt hemen döner; `OrderSmsWebhookQueue` (bellek içi kanal) +
@@ -1459,6 +1481,10 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   bekleyen) ve başarısız bildirimler takip turunda yeniden işlenir. Bildirim bilgileri oluşturulmamış sitede SMS gitmez:
   `GET status` `isWebhookConfigured` (`CompanyExtensionWebhooks`, salt okunur `OrderSmsWebhookRef`) döner, false ise
   `warnings`'e yazar; ayrıca E-Ticaret SMS'e gelen son bildirimin zamanını ve bugünkü sayısını döner.
+- **Sipariş durumu telefon bildirimi** (`ORDER_SMS_STATUS_CHANGED`, `OrderSmsPushNotifier.NotifyStatusChangedAsync`): bildirim
+  ilk işlendiğinde, geçerlilik kontrollerinden sonra ve durumun metni kapalı olsa da gider; siparişin önceki bildirimi aynı
+  durumdaysa gitmez. Sipariş siteden okunmadan gönderildiği için sipariş kaynağı (pazaryeri) ayrımı yapılmaz; elle tarama
+  bu bildirimi göndermez.
 - **Panel** `OrderSmsController` (`api/OrderSms`, şirket kullanıcıdan): `GET settings` (şirketteki seçenekler + uygulamanın
   desteklediği ama şirkete eklenmemiş `addableSources` / `addableSmsTerminals`), `POST settings/save`
   (`lookbackHours` null ise kayıtlı değer kalır), `GET status` (eksikler `warnings`'te; seçili sitenin bağlantı testi

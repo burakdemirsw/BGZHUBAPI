@@ -332,10 +332,11 @@ namespace Domain.Exceptions
         public static AppException PlanNotPurchasable => new("PLAN_010", "Bu paket kartla satın alınamaz; bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
         public static AppException AppNotInPlan => new("PLAN_011", "Aboneliğiniz bu uygulamayı kapsamıyor ya da süresi doldu. Aboneliğim ekranından paketinizi yenileyebilirsiniz.", (int)HttpStatusCode.Forbidden);
 
-        // ── AiQuotaPack (Ek AI Paketleri) ──
-        public static AppException AiQuotaPackNotFound => new("AI_QUOTA_PACK_001", "Ek AI paketi bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException AiQuotaPackInvalid => new("AI_QUOTA_PACK_002", "Ek AI paketinin adı, cevap sayısı ve fiyatı zorunludur.", (int)HttpStatusCode.BadRequest);
-        public static AppException AiQuotaPackInUse => new("AI_QUOTA_PACK_003", "Bu ek paket satın alınmış; silmek yerine pasif yapın.", (int)HttpStatusCode.Conflict);
+        // ── AiCredit (AI kredisi) ──
+        public static AppException AiCreditExhausted => new("AI_CREDIT_001", "AI krediniz bitti. Aboneliğim ekranından kredi yükleyince yapay zekâ yeniden çalışır.", (int)HttpStatusCode.PaymentRequired);
+        public static AppException AiCreditSettingsInvalid => new("AI_CREDIT_002", "Kredi ayarları geçersiz: oranlar ve tutarlar sıfırdan büyük, hazır tutarlar en az / en çok yükleme arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiCreditEntryInvalid => new("AI_CREDIT_003", "Ya alınan tutarı ya da eklenecek krediyi girin.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiCreditAmountInvalid(decimal min, decimal max) => new("AI_CREDIT_004", $"Yüklenecek tutar {min:0.##} - {max:0.##} TL arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 
         // ── Billing (Abonelik ödemesi) ──
         public static AppException BillingPeriodInvalid => new("BILLING_001", "Ödeme dönemi aylık ya da yıllık olmalıdır.", (int)HttpStatusCode.BadRequest);

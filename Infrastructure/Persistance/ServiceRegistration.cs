@@ -127,16 +127,19 @@ namespace Persistance
             services.AddScoped<ISubscriptionUsageRepository, SubscriptionUsageRepository>();
             services.AddScoped<ISubscriptionUsageService, Persistance.Concretes.Services.Subscription.SubscriptionUsageService>();
 
-            // Abonelik ve ödeme: paket, AI cevap hakkı, PayTR
+            // Abonelik ve ödeme: paket, AI kredisi, PayTR
             services.AddOptions<BillingOptions>().BindConfiguration(BillingOptions.SectionName);
             services.AddOptions<PayTrOptions>().BindConfiguration(PayTrOptions.SectionName);
             services.AddHttpClient(PayTrClient.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
             services.AddSingleton<IPayTrClient, PayTrClient>();
-            services.AddScoped<IAiAnswerCounter, AiAnswerCounter>();
+            services.AddScoped<IAiCreditSettingsService, AiCreditSettingsService>();
+            services.AddScoped<IAiCreditService, AiCreditService>();
+            services.AddScoped<IAiCreditAdminService, AiCreditAdminService>();
+            services.AddScoped<IAiCreditNotifier, AiCreditNotifier>();
+            services.AddSingleton<IPushNotificationTypeProvider, BillingPushNotificationTypeProvider>();
             services.AddScoped<ISubscriptionLifecycleService, SubscriptionLifecycleService>();
             services.AddScoped<ISubscriptionOverviewService, SubscriptionOverviewService>();
             services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();
-            services.AddScoped<IAiQuotaPackService, AiQuotaPackService>();
 
             // Zamanlanmış işler: tek zamanlayıcı, uygulamaların IScheduledJob kayıtlarını dbo.BackgroundJobs'a göre çalıştırır.
             services.AddScoped<IBackgroundJobRepository, BackgroundJobRepository>();

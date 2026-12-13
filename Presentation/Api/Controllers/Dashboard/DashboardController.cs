@@ -1,9 +1,11 @@
 using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Dashboard;
+using Application.DTOs.RoleUser;
 using Application.Repositories;
 using Application.Services;
 using Ai.Application.Services;
@@ -20,19 +22,22 @@ namespace Api.Controllers.Dashboard
         private readonly IDashboardService _dashboardService;
         private readonly IAiRequestLogService _aiRequestLogService;
         private readonly IUserRepository _userRepository;
+        private readonly IRoleUserService _roleUserService;
 
         public DashboardController(
             IDashboardService dashboardService,
             IAiRequestLogService aiRequestLogService,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            IRoleUserService roleUserService)
         {
             _dashboardService = dashboardService;
             _aiRequestLogService = aiRequestLogService;
             _userRepository = userRepository;
+            _roleUserService = roleUserService;
         }
 
         /// <summary>
-        /// Şirket ve tarih aralığına göre sohbet raporunu döner.
+        /// Şirket ve tarih aralığına göre sohbet raporunu döner. AI maliyeti yalnız Sistem Yöneticisi'ne dolu gelir.
         /// </summary>
         [HttpGet("{companyId:guid}/reports/conversations")]
         public async Task<ActionResult<ApiResponse<ConversationUsageReportResponse>>> GetConversationReport(
@@ -45,13 +50,16 @@ namespace Api.Controllers.Dashboard
 
             var (normalizedStartDate, normalizedEndDate) = NormalizeDateRange(startDate, endDate);
             var data = await _dashboardService.GetConversationUsageReportAsync(companyId, normalizedStartDate, normalizedEndDate);
+            if (!await _roleUserService.IsInRoleAsync(GetUserIdFromClaims(), RoleNames.SystemAdmin, cancellationToken))
+                data = data.WithoutCosts();
             return Ok(ApiResponse<ConversationUsageReportResponse>.Success(data));
         }
 
         /// <summary>
-        /// Şirket ve tarih aralığına göre AI maliyet raporunu döner.
+        /// Şirket ve tarih aralığına göre AI maliyet raporunu döner (yalnız Sistem Yöneticisi).
         /// </summary>
         [HttpGet("{companyId:guid}/reports/ai-cost")]
+        [SystemAdminRequired]
         public async Task<ActionResult<ApiResponse<AiCostReportResponse>>> GetAiCostReport(
             Guid companyId,
             [FromQuery] DateTime? startDate,

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Conversation;
@@ -30,6 +31,7 @@ public partial class StorefrontConversationService(
     IStorefrontReferenceRepository referenceRepository,
     IStorefrontChatAttachmentService attachmentService,
     IStorefrontTypingTracker typingTracker,
+    IAiCreditService aiCreditService,
     IStorefrontChatNotifier notifier) : IStorefrontConversationService
 {
     private const int MaxPageSize = 100;
@@ -56,25 +58,27 @@ public partial class StorefrontConversationService(
         var onlineSince = now.AddSeconds(-StorefrontConversationRules.OnlineWindowSeconds);
         var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
         var page = Math.Max(1, request.Page);
+        // AI kredisi biten şirkette asistan hiçbir sohbete cevap vermez: cevapsız kalan her ziyaretçi temsilciyi bekler.
+        var isAiOutOfCredit = !await aiCreditService.HasCreditAsync(companyId, cancellationToken);
 
         // Mesajı olmayan oturum (widget açılıp yazılmadan kapatılan) listelenmez.
         var companySessions = sessionRepository.GetWhere(s => s.CompanyId == companyId && s.LastMessageDate != null, tracking: false);
 
         var counts = new StorefrontConversationCountsResponse(
-            await ApplyTab(companySessions, StorefrontConversationTabs.All, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Online, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Waiting, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Unread, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Ordered, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Rated, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Disliked, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Mine, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Archived, onlineSince, userId).CountAsync(cancellationToken),
-            await ApplyTab(companySessions, StorefrontConversationTabs.Starred, onlineSince, userId).CountAsync(cancellationToken));
+            await ApplyTab(companySessions, StorefrontConversationTabs.All, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Online, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Waiting, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Unread, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Ordered, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Rated, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Disliked, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Mine, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Archived, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
+            await ApplyTab(companySessions, StorefrontConversationTabs.Starred, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken));
 
         var labelCounts = await GetLabelCountsAsync(companySessions, cancellationToken);
 
-        var tabSessions = ApplyLabel(ApplyTab(companySessions, request.Tab, onlineSince, userId), request.LabelId);
+        var tabSessions = ApplyLabel(ApplyTab(companySessions, request.Tab, onlineSince, userId, isAiOutOfCredit), request.LabelId);
         var query = ApplySearch(ApplyDates(tabSessions, request.StartDate, request.EndDate), request.Search);
         var totalCount = await query.CountAsync(cancellationToken);
         var ratingAverage = NormalizeTab(request.Tab) == StorefrontConversationTabs.Rated
@@ -195,7 +199,7 @@ public partial class StorefrontConversationService(
     private static string? NormalizeTab(string? tab) => tab?.Trim().ToLowerInvariant();
 
     /// <summary>Sekmenin süzgeci; arşivdeki sohbet yalnız archived sekmesindedir.</summary>
-    private IQueryable<StorefrontChatSession> ApplyTab(IQueryable<StorefrontChatSession> query, string? tab, DateTime onlineSince, Guid userId)
+    private IQueryable<StorefrontChatSession> ApplyTab(IQueryable<StorefrontChatSession> query, string? tab, DateTime onlineSince, Guid userId, bool isAiOutOfCredit)
     {
         if (NormalizeTab(tab) == StorefrontConversationTabs.Archived)
             return query.Where(s => s.IsArchived);
@@ -206,7 +210,7 @@ public partial class StorefrontConversationService(
         return NormalizeTab(tab) switch
         {
             StorefrontConversationTabs.Online => query.Where(s => s.LastSeenDate >= onlineSince),
-            StorefrontConversationTabs.Waiting => query.Where(s => s.IsAiPaused && s.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor),
+            StorefrontConversationTabs.Waiting => query.Where(s => (s.IsAiPaused || isAiOutOfCredit) && s.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor),
             StorefrontConversationTabs.Unread => query.Where(s => s.UnreadCount > 0 || s.IsMarkedUnread),
             StorefrontConversationTabs.Ordered => query.Where(s => orders.Any(o => o.SessionId == s.Id && o.StatusCode == StorefrontCodes.OrderStatuses.Sent)),
             StorefrontConversationTabs.Rated => query.Where(s => s.RatingScore != null),

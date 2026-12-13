@@ -5,7 +5,7 @@ using System.Linq;
 namespace Ai.Application.DTOs.AiRequestLog;
 
 /// <summary>
-/// AI istek logu yanıt modeli.
+/// AI istek logu yanıt modeli. Maliyet alanları yalnız Sistem Yöneticisi'ne dolu döner (<see cref="WithoutCosts"/>).
 /// </summary>
 public record AiRequestLogResponse(
     Guid Id,
@@ -31,7 +31,11 @@ public record AiRequestLogResponse(
     Guid? SourceRecordId,
     string? LocalCurrencyCode,
     decimal? ExchangeRate,
-    decimal? LocalCost);
+    decimal? LocalCost)
+{
+    /// <summary>Logun maliyetsiz hâli (Sistem Yöneticisi olmayan kullanıcıya dönen).</summary>
+    public AiRequestLogResponse WithoutCosts() => this with { CostUsd = null, ExchangeRate = null, LocalCost = null };
+}
 
 /// <summary>
 /// AI istek logu oluşturma isteği.
@@ -62,7 +66,8 @@ public record CreateAiRequestLogRequest(
 public record AiRequestLogAccessResponse(bool CanManage);
 
 /// <summary>
-/// AI istek logu liste yanıtı (özet bilgiler).
+/// AI istek logu liste yanıtı (özet bilgiler). Maliyet alanları yalnız Sistem Yöneticisi'ne dolu döner
+/// (<see cref="WithoutCosts"/>).
 /// </summary>
 public record AiRequestLogSummaryResponse(
     Guid Id,
@@ -81,7 +86,11 @@ public record AiRequestLogSummaryResponse(
     string? Source,
     Guid? SourceRecordId,
     string? LocalCurrencyCode,
-    decimal? LocalCost);
+    decimal? LocalCost)
+{
+    /// <summary>Logun maliyetsiz hâli (Sistem Yöneticisi olmayan kullanıcıya dönen).</summary>
+    public AiRequestLogSummaryResponse WithoutCosts() => this with { CostUsd = null, LocalCost = null };
+}
 
 // ══════════════════════════════════════════════════════════════════════════════
 // RAPOR DTO'LARI

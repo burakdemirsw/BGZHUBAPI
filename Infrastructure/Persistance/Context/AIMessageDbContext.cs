@@ -108,7 +108,9 @@ namespace Persistance.Context
         // Subscription Management
         public DbSet<Plan> Plans { get; set; }
         public DbSet<PlanApp> PlanApps { get; set; }
-        public DbSet<AiQuotaPack> AiQuotaPacks { get; set; }
+        public DbSet<AiCreditSetting> AiCreditSettings { get; set; }
+        public DbSet<AiCreditWallet> AiCreditWallets { get; set; }
+        public DbSet<AiCreditTransaction> AiCreditTransactions { get; set; }
         public DbSet<Subscription> Subscriptions { get; set; }
         public DbSet<SubscriptionPayment> SubscriptionPayments { get; set; }
         public DbSet<SubscriptionUsage> SubscriptionUsages { get; set; }
@@ -2527,6 +2529,7 @@ namespace Persistance.Context
                 entity.Property(e => e.PriceMonthly).IsRequired().HasPrecision(18, 2);
                 entity.Property(e => e.PriceYearly).IsRequired().HasPrecision(18, 2);
                 entity.Property(e => e.MaxMessageCount).IsRequired();
+                entity.Property(e => e.MonthlyAiCreditUsd).HasPrecision(18, 8);
                 entity.Property(e => e.MaxConnectedWebsites).IsRequired();
                 entity.Property(e => e.MaxUserCount).IsRequired();
                 entity.Property(e => e.MaxConnectedSocialMediaAccountCount).IsRequired();
@@ -2548,13 +2551,37 @@ namespace Persistance.Context
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
-            modelBuilder.Entity<AiQuotaPack>(entity =>
+            modelBuilder.Entity<AiCreditSetting>(entity =>
             {
-                entity.ToTable("AiQuotaPacks");
+                entity.ToTable("AiCreditSettings");
                 entity.HasKey(e => e.Id);
-                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.Price).IsRequired().HasPrecision(18, 2);
-                entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10);
+                entity.Property(e => e.Id).ValueGeneratedNever();
+                entity.Property(e => e.MarginPercent).HasPrecision(5, 2);
+                entity.Property(e => e.CreditsPerUsd).HasPrecision(18, 4);
+                entity.Property(e => e.MinLoadAmount).HasPrecision(18, 2);
+                entity.Property(e => e.MaxLoadAmount).HasPrecision(18, 2);
+                entity.Property(e => e.PresetAmounts).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.AnswerCostUsd).HasPrecision(18, 8);
+            });
+
+            modelBuilder.Entity<AiCreditWallet>(entity =>
+            {
+                entity.ToTable("AiCreditWallets");
+                entity.HasKey(e => e.CompanyId);
+                entity.Property(e => e.CompanyId).ValueGeneratedNever();
+                entity.Property(e => e.LoadedUsd).HasPrecision(18, 8);
+                entity.Property(e => e.LastLoadUsd).HasPrecision(18, 8);
+                entity.Property(e => e.PeriodAllowanceUsd).HasPrecision(18, 8);
+                entity.Property(e => e.PeriodUsedUsd).HasPrecision(18, 8);
+            });
+
+            modelBuilder.Entity<AiCreditTransaction>(entity =>
+            {
+                entity.ToTable("AiCreditTransactions");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.TypeCode).IsRequired().HasMaxLength(10);
+                entity.Property(e => e.CreditUsd).HasPrecision(18, 8);
+                entity.Property(e => e.Note).HasMaxLength(300);
             });
 
             modelBuilder.Entity<Subscription>(entity =>
@@ -2608,6 +2635,9 @@ namespace Persistance.Context
                 entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
                 entity.Property(e => e.VatRate).HasPrecision(5, 2);
                 entity.Property(e => e.NetAmount).HasPrecision(18, 2);
+                entity.Property(e => e.AiCreditUsd).HasPrecision(18, 8);
+                entity.Property(e => e.AiCreditMarginPercent).HasPrecision(5, 2);
+                entity.Property(e => e.AiCreditUsdRate).HasPrecision(18, 6);
                 entity.Property(e => e.Currency).IsRequired().HasMaxLength(10).HasDefaultValue("USD");
                 entity.Property(e => e.PaymentMethod).HasMaxLength(50);
                 entity.Property(e => e.PaymentDate).IsRequired();

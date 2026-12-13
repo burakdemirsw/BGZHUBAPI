@@ -5,9 +5,12 @@ using System.Threading.Tasks;
 using Application.DTOs.SiteReference;
 using Application.Repositories;
 using Application.Services;
+using Domain.Entities;
 using Extension.Application.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Persistance.Concretes.Services.Billing;
+using Persistance.Context;
 
 namespace Persistance.Concretes.Services
 {
@@ -22,17 +25,20 @@ namespace Persistance.Concretes.Services
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ISiteReferenceRepository _siteReferenceRepository;
         private readonly IPlanRepository _planRepository;
+        private readonly AIMessageDbContext _context;
         private readonly IMemoryCache _cache;
 
         public HomeContentService(
             IExtensionDefinitionRepository extensionDefinitionRepository,
             ISiteReferenceRepository siteReferenceRepository,
             IPlanRepository planRepository,
+            AIMessageDbContext context,
             IMemoryCache cache)
         {
             _extensionDefinitionRepository = extensionDefinitionRepository;
             _siteReferenceRepository = siteReferenceRepository;
             _planRepository = planRepository;
+            _context = context;
             _cache = cache;
         }
 
@@ -57,13 +63,20 @@ namespace Persistance.Concretes.Services
                 .ToListAsync(cancellationToken);
 
             // Deneme paketi satılmadığı için fiyat listesinde yer almaz.
-            var plans = await _planRepository
+            // Kredi oranı doğrudan okunur: kredi ayarları servisi bu servise bağlıdır (önbelleği boşaltır).
+            var creditSetting = await _context.AiCreditSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? new AiCreditSetting();
+            var plans = (await _planRepository
                 .GetWhere(p => p.IsActive && !p.IsTrial, tracking: false)
+                .Include(p => p.PlanApps)
                 .OrderBy(p => p.SortOrder)
+                .ToListAsync(cancellationToken))
                 .Select(p => new HomePlanResponse(
-                    p.Name, p.Description, p.PriceMonthly, p.PriceYearly, p.CurrencyCode, p.MaxMessageCount, p.MaxUserCount,
-                    p.MaxConnectedWebsites, p.IsCustomPrice, p.PlanApps.OrderBy(a => a.AppCode).Select(a => a.AppCode).ToList()))
-                .ToListAsync(cancellationToken);
+                    p.Name, p.Description, p.PriceMonthly, p.PriceYearly, p.CurrencyCode,
+                    AiCreditCalculator.ToCredits(p.MonthlyAiCreditUsd, creditSetting),
+                    AiCreditCalculator.ApproxAnswers(p.MonthlyAiCreditUsd, creditSetting),
+                    p.MaxUserCount, p.MaxConnectedWebsites, p.IsCustomPrice,
+                    p.PlanApps.Select(a => a.AppCode).Order().ToList()))
+                .ToList();
 
             var content = new HomeContentResponse(integrations, references, plans);
             _cache.Set(CacheKey, content, CacheDuration);

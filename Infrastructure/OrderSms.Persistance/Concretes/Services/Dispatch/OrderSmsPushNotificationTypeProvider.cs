@@ -34,6 +34,12 @@ public sealed class OrderSmsPushNotificationTypeProvider : IPushNotificationType
             PushNotificationParameterDefinition.Int(
                 "En sık kaç saatte bir",
                 "Sorun sürerse bildirim en fazla bu aralıkla tekrar gelir (1-24 saat).",
-                3, 1, 24))
+                3, 1, 24)),
+        new(OrderSmsPushTypes.StatusChanged,
+            "Yeni sipariş ve durum değişikliği",
+            "Sitenizde yeni sipariş oluştuğunda ve bir siparişin durumu değiştiğinde (ör. Kargoya Verildi); o durum için müşteriye SMS gitmese de gelir. Aynı siparişin yeni bildirimi öncekinin yerine geçer. Siparişiniz çoksa sık bildirim gelir.",
+            OrderSmsPushTypes.MessagesMenuUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 3)
     ];
 }

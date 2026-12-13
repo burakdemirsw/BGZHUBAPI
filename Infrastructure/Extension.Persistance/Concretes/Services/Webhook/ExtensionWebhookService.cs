@@ -188,7 +188,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         {
             var handlers = _handlers
                 .Where(h => ExtensionCodeNormalizer.Normalize(h.ProviderCode) == webhookEvent.ProviderCode
-                            && string.Equals(h.Resource, webhookEvent.Resource, StringComparison.OrdinalIgnoreCase))
+                            && h.Resources.Contains(webhookEvent.Resource, StringComparer.OrdinalIgnoreCase))
                 .ToList();
             if (handlers.Count == 0)
                 return new DispatchOutcome(EventStatuses.Ignored, false, "Bu bildirimi işleyen uygulama yok; yalnız kaydedildi.");

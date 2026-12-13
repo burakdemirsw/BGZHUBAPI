@@ -33,23 +33,9 @@ public static class SubscriptionStates
     public const string Expired = "EXPIRED";
 }
 
-/// <summary>AI cevap hakkı. MonthlyLimit 0 ise sınırsızdır; ek hak yalnız aylık hak aşılınca harcanır.</summary>
-public record AiAnswerQuota(
-    int MonthlyLimit,
-    int UsedThisPeriod,
-    int ExtraRemaining,
-    DateTime PeriodStart,
-    DateTime PeriodEnd)
-{
-    public bool IsUnlimited => MonthlyLimit <= 0;
-    public int Remaining => IsUnlimited ? 0 : Math.Max(0, MonthlyLimit - UsedThisPeriod) + ExtraRemaining;
-    public bool IsExhausted => !IsUnlimited && Remaining <= 0;
-}
-
-/// <summary>Bir gün verilen AI cevabı sayısı.</summary>
-public record AiAnswerDayCount(DateTime Day, int Count);
-
 /// <summary>Aboneliğim ekranı: paket, süre, kullanım ve ödeme için gereken bilgiler. Limitlerde 0 = sınırsız.</summary>
+/// <param name="AiCredit">AI kredisi; şirkete hiç paket atanmamış ve kredi yüklenmemişse boş.</param>
+/// <param name="CreditLoad">Kredi yükleme alanı; geçerli paketi yoksa ya da döviz kuru okunamadıysa boş.</param>
 public record SubscriptionOverviewResponse(
     string State,
     string? CompanyName,
@@ -60,7 +46,8 @@ public record SubscriptionOverviewResponse(
     DateTime? EndDate,
     int DaysRemaining,
     List<string> AppCodes,
-    AiAnswerQuota? AiAnswers,
+    AiCreditStatus? AiCredit,
+    AiCreditLoadOptions? CreditLoad,
     int MaxUserCount,
     int UserCount,
     int MaxWebsiteCount,
@@ -72,7 +59,8 @@ public record SubscriptionOverviewResponse(
     string? BillingAddress);
 
 /// <summary>Uygulamalar ekranındaki kısa uyarı için durum.</summary>
-public record SubscriptionStateResponse(string State, string? PlanName, DateTime? EndDate, int DaysRemaining, bool IsAiAnswerExhausted);
+public record SubscriptionStateResponse(
+    string State, string? PlanName, DateTime? EndDate, int DaysRemaining, bool IsAiCreditLow, bool IsAiCreditExhausted);
 
 /// <summary>Sistem Yöneticisi'nin şirkete paket ataması; tutar verilirse ödeme kaydı da yazılır (havale vb.).</summary>
 public record AssignSubscriptionRequest(
@@ -83,14 +71,10 @@ public record AssignSubscriptionRequest(
     decimal? PaidAmount,
     string? PaymentMethod);
 
-public record AiQuotaPackResponse(Guid Id, string Name, int AnswerCount, decimal Price, string CurrencyCode, int SortOrder, bool IsActive);
+/// <summary>Ne alınacağı: ya paket (PlanId + BillingPeriod) ya AI kredisi (CreditAmount: yüklenecek TL, KDV hariç).</summary>
+public record CheckoutItemRequest(Guid? PlanId, string? BillingPeriod, decimal? CreditAmount);
 
-public record SaveAiQuotaPackRequest(Guid? Id, string Name, int AnswerCount, decimal Price, string CurrencyCode, int SortOrder, bool IsActive);
-
-/// <summary>Ne alınacağı: ya paket (PlanId + BillingPeriod) ya ek AI paketi (AiQuotaPackId).</summary>
-public record CheckoutItemRequest(Guid? PlanId, string? BillingPeriod, Guid? AiQuotaPackId);
-
-/// <summary>Ödenecek tutarın dökümü; NetAmount, VatAmount ve TotalAmount TL'dir.</summary>
+/// <summary>Ödenecek tutarın dökümü; NetAmount, VatAmount ve TotalAmount TL'dir. Credits kredi yüklemede dolar.</summary>
 public record CheckoutQuoteResponse(
     string Description,
     decimal ListPrice,
@@ -99,9 +83,10 @@ public record CheckoutQuoteResponse(
     decimal NetAmount,
     decimal VatRate,
     decimal VatAmount,
-    decimal TotalAmount);
+    decimal TotalAmount,
+    decimal? Credits = null);
 
-public record StartCheckoutRequest(Guid? PlanId, string? BillingPeriod, Guid? AiQuotaPackId, string Phone, string Address);
+public record StartCheckoutRequest(Guid? PlanId, string? BillingPeriod, decimal? CreditAmount, string Phone, string Address);
 
 public record StartCheckoutResponse(Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote);
 

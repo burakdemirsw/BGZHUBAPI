@@ -19,6 +19,7 @@ namespace Storefront.Persistance.Concretes.Services.Chat;
 public sealed class StorefrontVoiceService(
     ISpeechToTextService speechToTextService,
     IFileUploadService fileUploadService,
+    IAiCreditService aiCreditService,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontVoiceService> logger) : IStorefrontVoiceService
 {
@@ -79,6 +80,10 @@ public sealed class StorefrontVoiceService(
     public async Task<string?> TranscribeAsync(
         Guid companyId, Guid sessionId, Guid? userId, StorefrontVoiceRecording recording, CancellationToken cancellationToken = default)
     {
+        // Kredi yoksa kayıt yazıya dökülmez; temsilci dinleyebilir
+        if (!await aiCreditService.HasCreditAsync(companyId, cancellationToken))
+            return null;
+
         var text = await speechToTextService.TranscribeAsync(
             new SpeechToTextRequest(
                 recording.Audio,

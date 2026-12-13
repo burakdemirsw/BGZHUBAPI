@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using Application.DTOs.Billing;
 
 namespace Application.DTOs.Subscription;
 
+/// <param name="AiCredit">Şirketin AI kredisi; yalnız listede ve geçerli abonelikte dolar.</param>
 public record SubscriptionResponse(
     Guid Id,
     Guid CompanyId,
@@ -21,7 +23,7 @@ public record SubscriptionResponse(
     DateTime CreatedDate,
     DateTime UpdatedDate,
     string BillingPeriod,
-    int ExtraAnswerCount);
+    AiCreditStatus? AiCredit = null);
 
 public record CreateSubscriptionRequest(
     Guid CompanyId,

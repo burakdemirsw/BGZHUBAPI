@@ -20,14 +20,18 @@ namespace Domain.Entities
         /// <summary>SubscriptionPaymentStatuses; eski kayıtlarda boş (IsSuccess'e bakılır).</summary>
         public string? Status { get; set; }
         public Guid? PlanId { get; set; }
-        public Guid? AiQuotaPackId { get; set; }
         public string? BillingPeriod { get; set; }
 
         /// <summary>Müşterinin gördüğü açıklama (ör. "Profesyonel Plan · Yıllık").</summary>
         public string? Description { get; set; }
 
-        /// <summary>Ek AI paketinde alınan cevap sayısı (paket sonradan değişse de alınan değişmez).</summary>
-        public int ExtraAnswerCount { get; set; }
+        /// <summary>
+        /// Kredi yüklemede verilecek AI kredisi (USD) ve hesaplandığı kâr payı / dolar kuru. Ödeme başlarken belirlenir: müşteri
+        /// öderken kur ya da ayar değişse de gördüğü krediyi alır.
+        /// </summary>
+        public decimal? AiCreditUsd { get; set; }
+        public decimal? AiCreditMarginPercent { get; set; }
+        public decimal? AiCreditUsdRate { get; set; }
 
         // Tahsil edilen Amount'un nasıl bulunduğu: liste fiyatı × kur = NetAmount, + KDV = Amount
         public decimal? ListPrice { get; set; }

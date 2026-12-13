@@ -10,7 +10,7 @@ namespace Extension.Application.DTOs.Webhook
     /// (JSON ya da form) buna çevirir.
     /// </summary>
     /// <param name="ProviderCode">Adresteki sağlayıcı (ticimax).</param>
-    /// <param name="Resource">Adresteki tür (order, product).</param>
+    /// <param name="Resource">Adresteki tür (order, order-created, product).</param>
     /// <param name="Token">Adresteki gizli anahtar; bağlantıyı bulur.</param>
     /// <param name="UserName">Gövdedeki kullanıcı adı (<c>user</c>); gelirse doğrulanır.</param>
     /// <param name="Password">Gövdedeki şifre (<c>pass</c>); gelirse doğrulanır.</param>
@@ -38,7 +38,7 @@ namespace Extension.Application.DTOs.Webhook
     /// <param name="IsConfigured">Anahtar, kullanıcı adı ve şifre oluşturuldu mu (şifre yalnız oluşturulunca döner).</param>
     /// <param name="Token">Adresteki gizli anahtar; oluşturulmadıysa null.</param>
     /// <param name="UserName">Sitenin webhook ekranına girilecek kullanıcı adı; oluşturulmadıysa null.</param>
-    /// <param name="Resources">Sağlayıcının bildirim türleri (order, product).</param>
+    /// <param name="Resources">Sağlayıcının bildirim türleri (order, order-created, product).</param>
     /// <param name="LastReceivedDate">Son bildirimin zamanı (UTC).</param>
     /// <param name="TodayCount">Bugün (Türkiye saati) gelen bildirim sayısı.</param>
     public sealed record ExtensionWebhookInfoResponse(

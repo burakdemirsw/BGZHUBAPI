@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers.Subscription;
 
-/// <summary>Paket / ek AI paketi için kartla ödeme (PayTR iFrame).</summary>
+/// <summary>Paket / AI kredisi için kartla ödeme (PayTR iFrame).</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(AuthenticationSchemes = "Admin")]

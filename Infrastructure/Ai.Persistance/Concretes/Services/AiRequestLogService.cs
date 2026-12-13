@@ -12,6 +12,7 @@ using Ai.Application.Repositories;
 using Ai.Application.Services;
 using Ai.Domain.Entities;
 using Domain.Exceptions;
+using IAiCreditService = Application.Services.IAiCreditService;
 using IExchangeRateService = Application.Services.IExchangeRateService;
 
 namespace Ai.Persistance.Concretes.Services
@@ -19,21 +20,24 @@ namespace Ai.Persistance.Concretes.Services
     /// <summary>
     /// AI istek logları servisi - OpenAI ve diğer AI servislerine yapılan HTTP isteklerini yönetir.
     /// Maliyet USD olarak gelir; yerel para (LocalCurrencyCode = "TRY") karşılığı (LocalCost) log yazılırken en son TCMB
-    /// USD kuruyla hesaplanır.
+    /// USD kuruyla hesaplanır. Bütün AI istekleri buradan geçtiği için şirketin AI kredisi de burada düşülür.
     /// </summary>
     public class AiRequestLogService : IAiRequestLogService
     {
         private readonly IAiRequestLogRepository _repository;
         private readonly IExchangeRateService _exchangeRateService;
+        private readonly IAiCreditService _aiCreditService;
         private readonly ILogger<AiRequestLogService> _logger;
 
         public AiRequestLogService(
             IAiRequestLogRepository repository,
             IExchangeRateService exchangeRateService,
+            IAiCreditService aiCreditService,
             ILogger<AiRequestLogService> logger)
         {
             _repository = repository;
             _exchangeRateService = exchangeRateService;
+            _aiCreditService = aiCreditService;
             _logger = logger;
         }
 
@@ -151,8 +155,25 @@ namespace Ai.Persistance.Concretes.Services
 
             await _repository.AddAsync(entity);
             await _repository.SaveChangesAsync();
+            await ChargeCreditAsync(entity);
 
             return MapToResponse(entity);
+        }
+
+        /// <summary>Maliyeti şirketin AI kredisinden düşer; düşülemezse cevap yine verilir, hata loglanır.</summary>
+        private async Task ChargeCreditAsync(AiRequestLog log)
+        {
+            if (log.CostUsd is not { } costUsd)
+                return;
+
+            try
+            {
+                await _aiCreditService.ChargeAsync(log.CompanyId, costUsd);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "AI kredisi düşülemedi. LogId={LogId}, CompanyId={CompanyId}, CostUsd={CostUsd}", log.Id, log.CompanyId, costUsd);
+            }
         }
 
         /// <summary>
