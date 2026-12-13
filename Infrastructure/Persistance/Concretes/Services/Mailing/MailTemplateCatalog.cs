@@ -31,13 +31,13 @@ namespace Persistance.Concretes.Services.Mailing
         {
             [MailVariables.UserName] = "Ayşe",
             [MailVariables.CompanyName] = "Örnek Tekstil",
-            [MailVariables.PlanName] = "Profesyonel",
-            [MailVariables.PreviousPlanName] = "Başlangıç",
+            [MailVariables.PlanName] = "Hepsi Birlikte",
+            [MailVariables.PreviousPlanName] = "E-Ticaret SMS, AI Sohbet",
             [MailVariables.StartDate] = "01.03.2027",
             [MailVariables.EndDate] = "01.04.2027",
             [MailVariables.DaysLeft] = "7",
             [MailVariables.CancelDate] = "15.03.2027",
-            [MailVariables.PaymentDescription] = "Profesyonel · Aylık",
+            [MailVariables.PaymentDescription] = "E-Ticaret SMS, AI Sohbet · Aylık",
             [MailVariables.PaymentAmount] = "1.200,00 TL",
             [MailVariables.PaymentMethod] = "Kredi kartı",
             [MailVariables.PaymentDate] = "01.03.2027",
@@ -46,12 +46,12 @@ namespace Persistance.Concretes.Services.Mailing
 
         public static readonly IReadOnlyList<MailTemplateDefinition> All =
         [
-            Account(MailTemplateCodes.TrialStarted, "Deneme süresi başladı", "Deneme paketi başlayınca (abonelik hatırlatma servisi açıksa).",
+            Account(MailTemplateCodes.TrialStarted, "Deneme süresi başladı", "Deneme başlayınca (abonelik hatırlatma servisi açıksa).",
                 "BGZHUB deneme süreniz başladı", "Deneme süreniz başladı",
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} için {{PlanName}} paketi açıldı. {{EndDate}} tarihine kadar ücretsiz kullanabilirsiniz.
+                {{CompanyName}} için deneme süreniz açıldı. Bütün uygulamaları {{EndDate}} tarihine kadar ücretsiz kullanabilirsiniz.
 
                 Başlamak için:
                 - Uygulamalar ekranından ihtiyacınız olan uygulamayı seçin.
@@ -65,83 +65,83 @@ namespace Persistance.Concretes.Services.Mailing
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} deneme süresi {{EndDate}} tarihinde sona eriyor. Ara vermeden devam etmek için size uygun paketi şimdiden seçebilirsiniz.
+                {{CompanyName}} deneme süresi {{EndDate}} tarihinde sona eriyor. Ara vermeden devam etmek için kullandığınız uygulamaların lisansını şimdiden alabilirsiniz.
 
                 Ayarlarınız ve bağlantılarınız olduğu gibi kalır.
                 """,
-                "Paketleri Gör", SubscriptionUrl, MailVariables.PlanName, MailVariables.EndDate, MailVariables.DaysLeft),
+                "Lisansları Gör", SubscriptionUrl, MailVariables.PlanName, MailVariables.EndDate, MailVariables.DaysLeft),
 
-            Account(MailTemplateCodes.SubscriptionStarted, "Abonelik başladı", "Paket atanınca ya da satın alınınca.",
-                "{{PlanName}} aboneliğiniz başladı", "Aboneliğiniz başladı",
+            Account(MailTemplateCodes.SubscriptionStarted, "Lisans başladı", "Lisans verilince ya da satın alınınca.",
+                "{{PlanName}} lisansınız başladı", "Lisansınız başladı",
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} için {{PlanName}} paketi açıldı, hemen kullanabilirsiniz.
+                {{CompanyName}} için {{PlanName}} lisansı açıldı, hemen kullanabilirsiniz.
 
-                | Paket | {{PlanName}}
+                | Lisans | {{PlanName}}
                 | Başlangıç | {{StartDate}}
                 | Bitiş | {{EndDate}}
                 """,
                 "Aboneliğimi Aç", SubscriptionUrl, MailVariables.PlanName, MailVariables.StartDate, MailVariables.EndDate),
 
-            Account(MailTemplateCodes.SubscriptionChanged, "Paket değişti", "Süresi devam eden şirket başka bir pakete geçince.",
-                "Paketiniz değişti: {{PlanName}}", "Paketiniz değişti",
+            Account(MailTemplateCodes.SubscriptionChanged, "Lisans değişti", "Süresi devam eden lisanslar yeni alınan lisansla birleşince (örn. Hepsi Birlikte alınınca).",
+                "Lisansınız değişti: {{PlanName}}", "Lisansınız değişti",
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} artık {{PlanName}} paketini kullanıyor.
+                {{CompanyName}} artık {{PlanName}} lisansını kullanıyor. Önceki lisansın kalan günleri yeni süreye eklendi.
 
-                | Önceki paket | {{PreviousPlanName}}
-                | Yeni paket | {{PlanName}}
+                | Önceki lisans | {{PreviousPlanName}}
+                | Yeni lisans | {{PlanName}}
                 | Bitiş | {{EndDate}}
                 """,
                 "Aboneliğimi Aç", SubscriptionUrl,
                 MailVariables.PlanName, MailVariables.PreviousPlanName, MailVariables.StartDate, MailVariables.EndDate),
 
-            Account(MailTemplateCodes.SubscriptionRenewed, "Abonelik uzadı", "Aynı paketin süresi uzayınca.",
-                "Aboneliğiniz {{EndDate}} tarihine kadar uzadı", "Aboneliğiniz uzadı",
+            Account(MailTemplateCodes.SubscriptionRenewed, "Lisans uzadı", "Aynı lisansın süresi uzayınca.",
+                "Lisansınız {{EndDate}} tarihine kadar uzadı", "Lisansınız uzadı",
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} için {{PlanName}} paketinin süresi uzatıldı.
+                {{CompanyName}} için {{PlanName}} lisansının süresi uzatıldı.
 
-                | Paket | {{PlanName}}
+                | Lisans | {{PlanName}}
                 | Yeni bitiş | {{EndDate}}
                 """,
                 "Aboneliğimi Aç", SubscriptionUrl, MailVariables.PlanName, MailVariables.StartDate, MailVariables.EndDate),
 
-            Account(MailTemplateCodes.SubscriptionExpiring, "Abonelik bitiyor", "Ücretli paketin bitişine az kala (abonelik hatırlatma servisi açıksa).",
-                "Aboneliğiniz {{DaysLeft}} gün içinde bitiyor", "Aboneliğiniz {{DaysLeft}} gün içinde bitiyor",
+            Account(MailTemplateCodes.SubscriptionExpiring, "Lisans bitiyor", "Ücretli lisansın bitişine az kala (abonelik hatırlatma servisi açıksa).",
+                "{{PlanName}} lisansınız {{DaysLeft}} gün içinde bitiyor", "Lisansınız {{DaysLeft}} gün içinde bitiyor",
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} için {{PlanName}} paketinin süresi {{EndDate}} tarihinde doluyor. Kartınızdan otomatik ödeme alınmaz; devam etmek için süreyi uzatmanız gerekir.
+                {{CompanyName}} için {{PlanName}} lisansının süresi {{EndDate}} tarihinde doluyor. Kartınızdan otomatik ödeme alınmaz; devam etmek için süreyi uzatmanız gerekir.
 
                 Şimdi uzatırsanız kalan günleriniz yanmaz, yeni süre bitiş tarihine eklenir.
                 """,
                 "Süreyi Uzat", SubscriptionUrl, MailVariables.PlanName, MailVariables.EndDate, MailVariables.DaysLeft),
 
-            Account(MailTemplateCodes.SubscriptionExpired, "Abonelik süresi doldu", "Deneme ya da paket süresi dolunca (abonelik hatırlatma servisi açıksa).",
-                "{{PlanName}} paketinizin süresi doldu", "Paketinizin süresi doldu",
+            Account(MailTemplateCodes.SubscriptionExpired, "Lisans süresi doldu", "Deneme ya da lisans süresi dolunca (abonelik hatırlatma servisi açıksa).",
+                "{{PlanName}} lisansınızın süresi doldu", "Lisansınızın süresi doldu",
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} için {{PlanName}} paketinin süresi {{EndDate}} tarihinde doldu. Kullanmaya devam etmek için paketinizi yenileyin.
+                {{CompanyName}} için {{PlanName}} lisansının süresi {{EndDate}} tarihinde doldu. Kullanmaya devam etmek için lisansınızı yenileyin.
 
-                Yenilenmezse kısa bir ek sürenin sonunda yapay zekâ, SMS gönderimi ve otomatik işler durur.
+                Yenilenmezse kısa bir ek sürenin sonunda bu lisanstaki uygulamaların yapay zekâsı, SMS gönderimi ve otomatik işleri durur. Diğer lisanslarınız etkilenmez.
                 """,
-                "Paketi Yenile", SubscriptionUrl, MailVariables.PlanName, MailVariables.EndDate),
+                "Lisansı Yenile", SubscriptionUrl, MailVariables.PlanName, MailVariables.EndDate),
 
-            Account(MailTemplateCodes.SubscriptionCancelled, "Abonelik iptal edildi", "Abonelik iptal edilince.",
-                "Aboneliğiniz iptal edildi", "Aboneliğiniz iptal edildi",
+            Account(MailTemplateCodes.SubscriptionCancelled, "Lisans iptal edildi", "Lisans iptal edilince.",
+                "{{PlanName}} lisansınız iptal edildi", "Lisansınız iptal edildi",
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} için {{PlanName}} aboneliği {{CancelDate}} tarihinde iptal edildi. Yüklediğiniz AI kredisi silinmez.
+                {{CompanyName}} için {{PlanName}} lisansı {{CancelDate}} tarihinde iptal edildi. Yüklediğiniz AI kredisi silinmez.
 
-                Yeniden başlamak isterseniz paketinizi istediğiniz zaman seçebilirsiniz.
+                Yeniden başlamak isterseniz lisansınızı istediğiniz zaman alabilirsiniz.
                 """,
-                "Paketleri Gör", SubscriptionUrl, MailVariables.PlanName, MailVariables.CancelDate),
+                "Lisansları Gör", SubscriptionUrl, MailVariables.PlanName, MailVariables.CancelDate),
 
             Account(MailTemplateCodes.PaymentReceived, "Ödeme alındı", "Kartla ödeme onaylanınca ya da alınan ödeme kaydedilince.",
                 "Ödemenizi aldık: {{PaymentAmount}}", "Ödemenizi aldık",
@@ -231,9 +231,9 @@ namespace Persistance.Concretes.Services.Mailing
 
                 | İndirim | [oran ya da tutar]
                 | Son gün | [tarih]
-                | Koşul | [hangi paketlerde geçerli]
+                | Koşul | [hangi lisanslarda geçerli]
                 """,
-                "Paketleri Gör", SubscriptionUrl),
+                "Lisansları Gör", SubscriptionUrl),
 
             Campaign(MailTemplateCodes.WinBack, "Geri dönüş daveti", MailCategories.Marketing,
                 "Sizi yeniden aramızda görmek isteriz", "Sizi yeniden aramızda görmek isteriz",

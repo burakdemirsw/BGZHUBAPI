@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Chat;
@@ -59,7 +60,7 @@ public partial class StorefrontConversationService(
         var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
         var page = Math.Max(1, request.Page);
         // AI kredisi biten şirkette asistan hiçbir sohbete cevap vermez: cevapsız kalan her ziyaretçi temsilciyi bekler.
-        var isAiOutOfCredit = !await aiCreditService.HasCreditAsync(companyId, cancellationToken);
+        var isAiOutOfCredit = !await aiCreditService.HasCreditAsync(companyId, AppCodes.StorefrontAssistant, cancellationToken);
 
         // Mesajı olmayan oturum (widget açılıp yazılmadan kapatılan) listelenmez.
         var companySessions = sessionRepository.GetWhere(s => s.CompanyId == companyId && s.LastMessageDate != null, tracking: false);

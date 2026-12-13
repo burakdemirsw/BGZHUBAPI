@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.DTOs.BackgroundJobs;
 using Application.Services;
 using Application.Services.BackgroundJobs;
@@ -45,7 +46,7 @@ public sealed class MarketplaceQuestionAutoAnswerJob(
     {
         var settings = await backgroundJobService.BindSettingsAsync(BackgroundJobCodes.MarketplaceQuestionAutoAnswer, _defaults, cancellationToken);
 
-        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(AppCodes.MarketplaceQuestions, cancellationToken);
         var companyIds = (await aiSettingService.GetAutoAnswerCompanyIdsAsync(cancellationToken))
             .FindAll(companyId => !stoppedCompanyIds.Contains(companyId));
         if (companyIds.Count == 0)

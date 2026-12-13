@@ -7,6 +7,7 @@ using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
 using Ai.Domain.Entities;
+using Application.DTOs.Billing;
 using Application.DTOs.RoleUser;
 using Application.Repositories;
 using Application.Services;
@@ -171,7 +172,7 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
         if (samples.Count == 0)
             throw AppErrors.MarketplaceQuestionInvalidRequest($"Son {lookbackDays} günde cevaplanmış soru yok; daha uzun bir süre seçin.");
 
-        await aiCreditService.EnsureCreditAsync(companyId, cancellationToken);
+        await aiCreditService.EnsureCreditAsync(companyId, AppCodes.MarketplaceQuestions, cancellationToken);
 
         // Talimat bölümleri öneri üretimine girmez; yalnız bilgiler tekrar önerilmesin diye verilir.
         var existing = await CompanyEntries(companyId)

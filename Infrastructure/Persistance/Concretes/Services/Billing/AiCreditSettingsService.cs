@@ -94,7 +94,7 @@ namespace Persistance.Concretes.Services.Billing
             await context.SaveChangesAsync(cancellationToken);
 
             cache.Remove(CacheKey);
-            homeContentService.Invalidate(); // ana sayfadaki fiyat listesinde paketin kredisi yazar
+            homeContentService.Invalidate(); // ana sayfadaki fiyat listesinde lisansın kredisi yazar
         }
 
         /// <inheritdoc />

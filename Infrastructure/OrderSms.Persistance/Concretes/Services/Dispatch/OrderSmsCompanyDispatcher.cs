@@ -1,3 +1,4 @@
+using Application.DTOs.Billing;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -191,7 +192,7 @@ public sealed class OrderSmsCompanyDispatcher(
         SmsSendResult result;
         try
         {
-            result = await smsSender.SendSmsAsync(message.CompanyId, message.PhoneNumber!, message.Message!, smsProviderCode, cancellationToken);
+            result = await smsSender.SendSmsAsync(message.CompanyId, AppCodes.OrderSms, message.PhoneNumber!, message.Message!, smsProviderCode, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

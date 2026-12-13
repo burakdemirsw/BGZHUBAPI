@@ -5,7 +5,8 @@ using Domain.Entities.Common;
 namespace Domain.Entities
 {
     /// <summary>
-    /// Abonelik paketi. Limitlerde 0 = sınırsız.
+    /// Satılan lisans: tek uygulama ya da birden çok uygulama birlikte (PlanApps). Şirketin aynı anda birden çok lisansı
+    /// olabilir. Limitlerde 0 = sınırsız.
     /// </summary>
     public class Plan : BaseEntity
     {
@@ -17,8 +18,11 @@ namespace Domain.Entities
         /// <summary>Artık kullanılmaz (yerine MonthlyAiCreditUsd); kolon zorunlu olduğu için durur.</summary>
         public int MaxMessageCount { get; set; }
 
-        /// <summary>Her ay verilen AI kredisi, USD maliyet olarak (bkz. AiCreditWallet).</summary>
+        /// <summary>Her ay hediye verilen AI kredisi, USD maliyet olarak (bkz. AiCreditWallet); 0 = yok.</summary>
         public decimal MonthlyAiCreditUsd { get; set; }
+
+        /// <summary>AI kullanımı krediden düşmez (özel anlaşma); MonthlyAiCreditUsd'ye bakılmaz.</summary>
+        public bool IsAiCreditUnlimited { get; set; }
         public int MaxConnectedWebsites { get; set; }
         public int MaxUserCount { get; set; }
         public int MaxConnectedSocialMediaAccountCount { get; set; }

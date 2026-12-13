@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
+using Application.DTOs.Billing;
 using Application.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -81,7 +82,7 @@ public sealed class StorefrontVoiceService(
         Guid companyId, Guid sessionId, Guid? userId, StorefrontVoiceRecording recording, CancellationToken cancellationToken = default)
     {
         // Kredi yoksa kayıt yazıya dökülmez; temsilci dinleyebilir
-        if (!await aiCreditService.HasCreditAsync(companyId, cancellationToken))
+        if (!await aiCreditService.HasCreditAsync(companyId, AppCodes.StorefrontAssistant, cancellationToken))
             return null;
 
         var text = await speechToTextService.TranscribeAsync(

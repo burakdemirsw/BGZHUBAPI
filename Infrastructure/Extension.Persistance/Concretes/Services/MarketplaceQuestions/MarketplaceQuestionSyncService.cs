@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.DTOs.BackgroundJobs;
 using Application.DTOs.Common;
 using Application.Services;
@@ -191,7 +192,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
     {
         var now = DateTime.UtcNow;
         // Aboneliği biten şirketin sırası ilerlemez: yenilenince kaldığı yerden devam eder.
-        var stoppedCompanyIds = await _serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var stoppedCompanyIds = await _serviceGate.GetStoppedCompanyIdsAsync(AppCodes.MarketplaceQuestions, cancellationToken);
         var due = await _syncStateRepository
             .GetWhere(s => s.IsEnabled
                 && !stoppedCompanyIds.Contains(s.CompanyId)

@@ -79,7 +79,9 @@ namespace Persistance.Concretes.Services.Mailing
                 case MailAudiences.Active:
                     return companies.Where(c => running.Any(s => s.CompanyId == c.Id && s.BillingPeriod != SubscriptionBillingPeriods.Trial));
                 case MailAudiences.Trial:
-                    return companies.Where(c => running.Any(s => s.CompanyId == c.Id && s.BillingPeriod == SubscriptionBillingPeriods.Trial));
+                    // Deneme sürerken lisans alan şirket artık müşteridir
+                    return companies.Where(c => running.Any(s => s.CompanyId == c.Id && s.BillingPeriod == SubscriptionBillingPeriods.Trial)
+                        && !running.Any(s => s.CompanyId == c.Id && s.BillingPeriod != SubscriptionBillingPeriods.Trial));
                 case MailAudiences.Ended:
                     return companies.Where(c => context.Subscriptions.Any(s => s.CompanyId == c.Id) && !running.Any(s => s.CompanyId == c.Id));
                 case MailAudiences.NoPlan:

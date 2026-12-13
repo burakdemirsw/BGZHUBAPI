@@ -16,18 +16,19 @@ namespace Application.Services
     public interface IAiCreditService
     {
         /// <summary>
-        /// AI çalıştırılabilir mi. Başlamış cevap yarıda kesilmediği için yalnız işin başında sorulur. Kredi okunamazsa true
+        /// Uygulama (AppCodes) AI çalıştırabilir mi: lisansı sürüyor ve şirketin kredisi var. Kredi bütün uygulamalarda ortaktır.
+        /// Başlamış cevap yarıda kesilmediği için yalnız işin başında sorulur. Kredi okunamazsa true
         /// döner: faturalamadaki hata müşterinin AI'ını durdurmaz.
         /// </summary>
-        Task<bool> HasCreditAsync(Guid companyId, CancellationToken cancellationToken = default);
+        Task<bool> HasCreditAsync(Guid companyId, string appCode, CancellationToken cancellationToken = default);
 
-        /// <summary>Kredi bittiyse <c>AiCreditExhausted</c> fırlatır.</summary>
-        Task EnsureCreditAsync(Guid companyId, CancellationToken cancellationToken = default);
+        /// <summary>Uygulamanın lisansı yoksa <c>AppNotInPlan</c>, kredi bittiyse <c>AiCreditExhausted</c> fırlatır.</summary>
+        Task EnsureCreditAsync(Guid companyId, string appCode, CancellationToken cancellationToken = default);
 
         /// <summary>AI isteğinin maliyetini düşer; kredi azaldıysa ya da bittiyse bir kez haber verir.</summary>
         Task ChargeAsync(Guid companyId, decimal costUsd, CancellationToken cancellationToken = default);
 
-        /// <summary>Kredi durumu; hiç paketi olmamış ve kredi yüklenmemiş şirkette null.</summary>
+        /// <summary>Kredi durumu; hiç lisansı olmamış ve kredi yüklenmemiş şirkette null.</summary>
         Task<AiCreditStatus?> GetStatusAsync(Guid companyId, CancellationToken cancellationToken = default);
 
         /// <summary>Birden çok şirketin kredi durumu; kredisi olmayan şirket sonuçta yer almaz.</summary>

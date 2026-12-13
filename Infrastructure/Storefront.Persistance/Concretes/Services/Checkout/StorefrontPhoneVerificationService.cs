@@ -1,3 +1,4 @@
+using Application.DTOs.Billing;
 using System;
 using System.Linq;
 using System.Security.Cryptography;
@@ -47,7 +48,7 @@ public class StorefrontPhoneVerificationService(
         var site = StorefrontDomainRules.Split(widget.AllowedDomains).FirstOrDefault() ?? widget.Title;
         var message = $"{site} sipariş doğrulama kodunuz: {code}. Kod {(int)CodeLifetime.TotalMinutes} dakika geçerlidir. Kodu kimseyle paylaşmayın.";
 
-        var result = await smsSender.SendSmsAsync(widget.CompanyId, "0" + phone, message, null, cancellationToken);
+        var result = await smsSender.SendSmsAsync(widget.CompanyId, AppCodes.StorefrontAssistant, "0" + phone, message, null, cancellationToken);
         if (!result.IsSuccess)
         {
             // Telefon ve kod loga yazılmaz.

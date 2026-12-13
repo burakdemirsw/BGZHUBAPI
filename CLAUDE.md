@@ -698,7 +698,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
   reponun `ReleaseNotes/` klasöründedir: madde `sonraki-surum.txt`'ye yazılır, `api.js` yayında `v<sürüm>.txt`'ye taşır.
   Tablo: `Migrations/2026-12-11/AddReleaseNotes.sql` (gömülü, `DeploySchema` kurar).
 - **Ana sayfa içeriği**: `POST api/HomeContent/get` (giriş istemez, 5 dk önbellek) aktif eklentilerin adını ve logosunu,
-  aktif referansları ve satıştaki paketleri (deneme paketi hariç) döner (`IHomeContentService`). Referanslar `dbo.SiteReferences`
+  aktif referansları ve satıştaki lisansları (deneme hariç) döner (`IHomeContentService`). Referanslar `dbo.SiteReferences`
   (`Migrations/2026-12-12/AddSiteReferences.sql`), yönetimi `SiteReferencesController` (`list` / `save` / `delete`, yalnız
   Sistem Yöneticisi): `save`'de `OrderIndex` istenen sıradır, diğerleri kayar; logo adresi https olmalı.
 - **Uygulama bazında AI kullanımı**: `POST api/AiRequestLogs/reports/apps` (`IAiAppUsageReportService`). Kaynak → uygulama
@@ -1441,26 +1441,40 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Katma
 
 ### Abonelik ve Faturalama (2026-12-13)
 
-- Satış modeli paket + aylık AI kredisi + yüklenen kredi (`Plans`, `PlanApps`, `Subscriptions`, `SubscriptionPayments`,
-  `AiCreditWallets`, `AiCreditTransactions`); limitlerde **0 = sınırsız**. Servisler
+- **Uygulamalar lisansla satılır:** `Plans` = satılan lisans (tek uygulama ya da "Hepsi Birlikte"; açtığı uygulamalar
+  `PlanApps`), `Subscriptions` = şirketin lisansı. **Bir şirkette aynı anda birden çok lisans sürer, bitişleri ayrıdır**;
+  "şirketin aboneliği" diye tek satır okunmaz. AI ücreti ayrıdır: aylık hediye kredi + yüklenen kredi (`AiCreditWallets`,
+  `AiCreditTransactions`), bütün AI uygulamaları aynı krediyi harcar. Kullanıcı / site limitinde **0 = sınırsız**, aylık AI
+  kredisinde **0 = yok** (sınırsız yalnız `Plans.IsAiCreditUnlimited`). Servisler
   `Persistance/Concretes/Services/Billing`, ayarlar `appsettings` → `Billing` (KDV, uyarı günü, `EnforceAccess`,
   `GraceDays`); PayTR mağazası veritabanındadır (aşağıda).
+  - Aynı lisans yeniden alınınca süresi uzar. Alınan lisans bütün uygulamalarını açtığı lisansları kapatır, kalan günlerin değeri
+    yenisine gün olarak eklenir (`SubscriptionLifecycleService`); kapsanan uygulama ayrıca satılmaz. Deneme, ücretli lisansı
+    kapatmaz.
+  - Tek ödemeyle birden çok lisans alınır; satırları `SubscriptionPaymentItems`'tadır (`SubscriptionPayments.PlanId` yalnız tek
+    lisansta dolu).
+  - Uygulama kodları `AppCodes`'tadır; AI kullanan yeni uygulama `AppCodes.UsesAi`'ye eklenir (kredi alanı ve yükleme ona bakar).
+  - Scriptler: `Migrations/2026-12-13/AddAppLicences.sql` API'den önce, `AddAppLicencePlans.sql` (satılan lisanslar) API ve
+    client'tan sonra.
 - **AI kullanımı istek sayısıyla değil harcanan tutarla ölçülür.** Cüzdan dolar tutar (DECIMAL 18,8); kredi yalnız
   gösterimdir (1 $ = `AiCreditSettings.CreditsPerUsd` kredi). Yüklenen TL'den kâr payı (`MarginPercent`) düşülür, kalanı
   TCMB satış kuruyla dolara çevrilir. Kâr payı, kur ve maliyet müşteriye dönen DTO'ya yazılmaz.
-  - Önce paketin aylık kredisi, sonra yüklenen kredi harcanır. Aylık kredi dönem başında yenilenir, devretmez; yüklenen
-    kredi silinmez.
+  - Önce lisansların aylık kredisi (süren lisansların toplamı), sonra yüklenen kredi harcanır. Aylık kredi dönem başında
+    yenilenir, devretmez; yüklenen kredi silinmez. Dönem içinde lisans değişince harcanan korunur, yalnız hak değişir.
   - Harcamayı `AiRequestLogService` düşer (her AI isteğinin gerçek maliyeti, `IAiCreditService.ChargeAsync`): yeni AI
     uygulaması isteğini loglarsa ayrıca bir şey yazılmaz, loglamazsa bedava çalışır.
   - **Yeni AI giriş noktası isteği göndermeden krediye bakar:** kullanıcının başlattığı işte `EnsureCreditAsync` (402),
-    arka plan / site sohbetinde `HasCreditAsync` (AI susar, mesaj temsilciye kalır).
-  - Paketi hiç olmamış şirkette AI, Kredi Ayarları'ndaki `AllowWithoutPlan` açıkken çalışır; kredi okunamazsa AI durdurulmaz.
+    arka plan / site sohbetinde `HasCreditAsync` (AI susar, mesaj temsilciye kalır). İkisi de `appCode` alır: o uygulamanın
+    lisansı yoksa kredi olsa da AI çalışmaz.
+  - Lisansı hiç olmamış şirkette AI, Kredi Ayarları'ndaki `AllowWithoutPlan` açıkken çalışır; kredi okunamazsa AI durdurulmaz.
   - `Migrations/2026-12-13/AddAiCredits.sql` API'den önce çalıştırılır.
 - **`Billing:EnforceAccess` kapalıyken kimse engellenmez**, yalnız uyarı gösterilir. Açılınca
-  `[AppAccessRequired("APP_CODE")]` olan uçlar paketi olmayan şirkete kapanır; yeni uygulamanın panel controller'ı bu
-  niteliği alır ve kodu paketlere eklenir. Arka plan işleri, webhook'lar ve sitedeki sohbet bu kontrolün dışındadır.
-- **Aboneliği bitmiş (+ `GraceDays`) ya da iptal edilmiş şirkette SMS ve arka plan işleri durur** (`ISubscriptionServiceGate`,
-  `EnforceAccess`'e bağlı değildir; hiç aboneliği olmamış şirket durmaz). SMS kontrolü yalnız `SmsSenderService`'tedir.
+  `[AppAccessRequired("APP_CODE")]` olan uçlar o uygulamanın lisansı olmayan şirkete kapanır; yeni uygulamanın panel
+  controller'ı bu niteliği alır ve uygulamaya lisans açılır ("Hepsi Birlikte"ye de eklenir). Arka plan işleri, webhook'lar ve sitedeki sohbet bu kontrolün dışındadır.
+- **Lisansı bitmiş (+ `GraceDays`), iptal edilmiş ya da olmayan uygulamanın SMS'i ve arka plan işleri durur, şirketin öteki
+  uygulamaları çalışır** (`ISubscriptionServiceGate`, uygulama koduyla sorulur; WMS gibi lisanssız alanlar `null` gönderir:
+  süren herhangi bir lisans yeter). `EnforceAccess`'e bağlı değildir; hiç lisansı olmamış şirket durmaz. SMS kontrolü yalnız
+  `SmsSenderService`'tedir; `SendSmsAsync` uygulama kodu ister.
   - **Yeni arka plan işi / bildirim tüketicisi durdurulan şirketleri atlar** (`GetStoppedCompanyIdsAsync`). Sıradan sınırlı
     sayıda kayıt alan iş bunu sorguda yapar, yoksa durdurulan şirketler sırayı doldurur. Yenilenince müşterilere birikmiş
     mesaj gitmemelidir.
@@ -1468,11 +1482,11 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Katma
 - Ödeme PayTR iFrame ile (`SubscriptionCheckout`): abonelik yalnız imzası ve tutarı doğrulanan bildirimle (`paytr-callback`)
   başlar, tarayıcının dönüş adresine güvenilmez; aynı bildirim iki kez gelirse ikinci abonelik açılmaz. Fiyat döviz ise
   TCMB satış kuruyla TL'ye çevrilir. Kartla otomatik yenileme yoktur.
-  - **PayTR mağaza bilgileri `dbo.PayTrSettings`'tedir (tek satır), panelden yönetilir** (Paketler → Kartla Ödeme,
+  - **PayTR mağaza bilgileri `dbo.PayTrSettings`'tedir (tek satır), panelden yönetilir** (Lisanslar → Kartla Ödeme,
     `PayTrSettingsController`, yalnız Sistem Yöneticisi); `appsettings`'e yazılmaz. Parola ve gizli anahtar yanıtta dönmez,
     loga yazılmaz. Okuma / kaydetme `IPayTrSettingsService`'tedir; `IPayTrClient` hesabı çağırandan alır.
   - Kartla ödeme (`IsActive`) yalnız PayTR bilgileri kabul ederse açılır (kaydederken deneme formu açtırılır); kapalıyken
-    bilgiler denenmeden kaydedilir. Deneme modunda yalnız Sistem Yöneticisi ödeyebilir, yoksa müşteri paketi bedava alır.
+    bilgiler denenmeden kaydedilir. Deneme modunda yalnız Sistem Yöneticisi ödeyebilir, yoksa müşteri lisansı bedava alır.
   - `Migrations/2026-12-13/AddPayTrSettings.sql` API'den önce çalıştırılır.
 
 ### Müşteri Mailleri (2026-12-13)

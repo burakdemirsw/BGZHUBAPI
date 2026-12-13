@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
+using Application.DTOs.Billing;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -45,7 +46,7 @@ public class StorefrontKnowledgeSuggestionService(
         if (conversations.Count == 0)
             throw StorefrontErrors.KnowledgeSuggestionNothingToAnalyze;
 
-        await aiCreditService.EnsureCreditAsync(companyId, cancellationToken);
+        await aiCreditService.EnsureCreditAsync(companyId, AppCodes.StorefrontAssistant, cancellationToken);
         var model = await appModelService.ResolveAsync(KnowledgeBaseApps.StorefrontAssistant, companyId, cancellationToken)
             ?? throw StorefrontErrors.KnowledgeSuggestionModelMissing;
 

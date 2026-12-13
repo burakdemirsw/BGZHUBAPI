@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers.Subscription;
 
-/// <summary>Paket ve kredi ödemelerinin PayTR mağazası (Paketler &gt; Kartla Ödeme; yalnız Sistem Yöneticisi).</summary>
+/// <summary>Lisans ve kredi ödemelerinin PayTR mağazası (Lisanslar &gt; Kartla Ödeme; yalnız Sistem Yöneticisi).</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(AuthenticationSchemes = "Admin")]

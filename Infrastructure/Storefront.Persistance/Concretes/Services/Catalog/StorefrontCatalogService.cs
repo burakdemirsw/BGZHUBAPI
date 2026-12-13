@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.DTOs.BackgroundJobs;
 using Application.Services;
 using Application.Services.BackgroundJobs;
@@ -77,7 +78,7 @@ public class StorefrontCatalogService(
     {
         var settings = await backgroundJobService.BindSettingsAsync(
             BackgroundJobCodes.StorefrontCatalogSync, CopyDefaults(options.Value), cancellationToken);
-        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(AppCodes.StorefrontAssistant, cancellationToken);
         var targets = (await referenceRepository.GetCatalogTargetsAsync(StorefrontCodes.SourceProviders.Supported, null, cancellationToken))
             .Where(t => !stoppedCompanyIds.Contains(t.CompanyId))
             .ToList();

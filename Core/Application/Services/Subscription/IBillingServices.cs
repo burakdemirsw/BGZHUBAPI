@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Billing;
 using Application.DTOs.SubscriptionPayment;
+using Domain.Entities;
 
 namespace Application.Services
 {
@@ -26,22 +27,29 @@ namespace Application.Services
     public interface ISubscriptionLifecycleService
     {
         /// <summary>
-        /// Aynı paketin süresi bitmemişse süreyi uzatır, yoksa yeni abonelik başlatır. Paket değişiyorsa eski paketin kalan
-        /// günleri fiyat oranında yeni pakete gün olarak aktarılır. Aboneliğin Id'si döner.
+        /// Şirkete verilebilecek lisanslar. Seçilen yoksa, içlerinden biri başka bir seçilenin ya da şirketin süren lisansının
+        /// içindeyse hata fırlatır: müşteri aynı uygulamaya iki kez ödemez.
+        /// </summary>
+        Task<List<Plan>> ResolvePlansAsync(Guid companyId, IReadOnlyCollection<Guid>? planIds, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Aynı lisansın süresi bitmemişse süreyi uzatır, yoksa yeni abonelik başlatır; şirketin başka uygulamalardaki lisansları
+        /// sürer. Yeni lisansın içinde kalan lisanslar kapanır (ör. tek uygulamadan hepsine geçiş), kalan günleri fiyat oranında
+        /// yeni lisansa gün olarak aktarılır. Aboneliğin Id'si döner.
         /// </summary>
         Task<Guid> ApplyPlanAsync(Guid companyId, Guid planId, string billingPeriod, DateTime? endDate = null, CancellationToken cancellationToken = default);
 
-        /// <summary>Sistem Yöneticisi'nin paket ataması (havale vb. ödeme kaydıyla birlikte).</summary>
+        /// <summary>Sistem Yöneticisi'nin lisans vermesi (havale vb. ödeme kaydıyla birlikte).</summary>
         Task AssignAsync(AssignSubscriptionRequest request, Guid userId, CancellationToken cancellationToken = default);
 
-        /// <summary>Gün sayısı verilmiş deneme paketi varsa yeni açılan şirkete başlatır.</summary>
+        /// <summary>Gün sayısı verilmiş deneme lisansı varsa yeni açılan şirkete başlatır.</summary>
         Task StartTrialIfConfiguredAsync(Guid companyId, CancellationToken cancellationToken = default);
     }
 
     /// <summary>Kartla ödeme: tutar hesabı, ödeme formu, PayTR bildirimi.</summary>
     public interface ISubscriptionCheckoutService
     {
-        Task<CheckoutQuoteResponse> GetQuoteAsync(CheckoutItemRequest request, CancellationToken cancellationToken = default);
+        Task<CheckoutQuoteResponse> GetQuoteAsync(Guid userId, CheckoutItemRequest request, CancellationToken cancellationToken = default);
         Task<StartCheckoutResponse> StartAsync(Guid userId, StartCheckoutRequest request, string userIp, CancellationToken cancellationToken = default);
         Task<CheckoutStatusResponse> GetStatusAsync(Guid userId, Guid paymentId, CancellationToken cancellationToken = default);
         Task<List<SubscriptionPaymentResponse>> GetMyPaymentsAsync(Guid userId, CancellationToken cancellationToken = default);

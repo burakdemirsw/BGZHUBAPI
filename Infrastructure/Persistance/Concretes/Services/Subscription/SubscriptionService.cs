@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.DTOs.Common;
 using Application.DTOs.Subscription;
 using Application.Repositories;
@@ -13,18 +14,15 @@ namespace Persistance.Concretes.Services.Subscription
     public class SubscriptionService : ISubscriptionService
     {
         private readonly ISubscriptionRepository _repository;
-        private readonly IPlanRepository _planRepository;
         private readonly ISubscriptionMailer _subscriptionMailer;
         private readonly IAiCreditService _aiCreditService;
 
         public SubscriptionService(
             ISubscriptionRepository repository,
-            IPlanRepository planRepository,
             ISubscriptionMailer subscriptionMailer,
             IAiCreditService aiCreditService)
         {
             _repository = repository;
-            _planRepository = planRepository;
             _subscriptionMailer = subscriptionMailer;
             _aiCreditService = aiCreditService;
         }
@@ -35,7 +33,7 @@ namespace Persistance.Concretes.Services.Subscription
 
             var query = _repository.GetAll(tracking: false)
                 .Include(s => s.Company)
-                .Include(s => s.Plan)
+                .Include(s => s.Plan!).ThenInclude(p => p.PlanApps)
                 .AsQueryable();
 
             // Şirket verilmezse bütün şirketler listelenir (uç yalnız Sistem Yöneticisi'ne açıktır)
@@ -68,7 +66,9 @@ namespace Persistance.Concretes.Services.Subscription
             return PagedResult<SubscriptionResponse>.Create(
                 items.Select(s => MapToResponse(s) with
                 {
-                    AiCredit = s.IsActive && !s.IsCancelled ? credits.GetValueOrDefault(s.CompanyId) : null
+                    AiCredit = s.IsActive && !s.IsCancelled && s.Plan!.PlanApps.Any(a => AppCodes.UsesAi(a.AppCode))
+                        ? credits.GetValueOrDefault(s.CompanyId)
+                        : null
                 }).ToList(),
                 request.PageNumber,
                 request.PageSize,
@@ -87,113 +87,6 @@ namespace Persistance.Concretes.Services.Subscription
                 throw AppErrors.SubscriptionNotFound;
 
             return MapToResponse(entity);
-        }
-
-        public async Task<SubscriptionResponse?> GetActiveByCompanyIdAsync(Guid companyId)
-        {
-            var entity = await _repository
-                .GetWhere(s => s.CompanyId == companyId && s.IsActive && !s.IsCancelled, tracking: false)
-                .Include(s => s.Company)
-                .Include(s => s.Plan)
-                .FirstOrDefaultAsync();
-
-            return entity is null ? null : MapToResponse(entity);
-        }
-
-        public async Task<SubscriptionResponse> CreateAsync(CreateSubscriptionRequest request)
-        {
-            if (request.CompanyId == Guid.Empty)
-                throw AppErrors.CompanyNotFound;
-
-            if (request.PlanId == Guid.Empty)
-                throw AppErrors.PlanNotFound;
-
-            if (request.StartDate == default)
-                throw AppErrors.SubscriptionStartDateRequired;
-
-            if (request.EndDate == default || request.EndDate <= request.StartDate)
-                throw AppErrors.SubscriptionEndDateInvalid;
-
-            if (request.TotalMessageLimit <= 0)
-                throw AppErrors.SubscriptionTotalLimitInvalid;
-
-            await EnsureTrialNotUsedAsync(request.CompanyId, request.PlanId);
-
-            var entity = new Domain.Entities.Subscription
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = request.CompanyId,
-                PlanId = request.PlanId,
-                StartDate = request.StartDate,
-                EndDate = request.EndDate,
-                TotalMessageLimit = request.TotalMessageLimit,
-                UsedMessageCount = 0,
-                RemainMessageCount = request.TotalMessageLimit,
-                IsActive = true,
-                IsCancelled = false,
-                CreatedDate = DateTime.Now,
-                UpdatedDate = DateTime.Now
-            };
-
-            await _repository.AddAsync(entity);
-            await _repository.SaveChangesAsync();
-
-            return MapToResponse(entity);
-        }
-
-        /// <summary>Deneme paketini bir şirket yalnız bir kez kullanabilir (biten / iptal edilen abonelikler dahil).</summary>
-        private async Task EnsureTrialNotUsedAsync(Guid companyId, Guid planId)
-        {
-            var alreadyUsed = await _repository
-                .GetWhere(s => s.CompanyId == companyId && s.PlanId == planId && s.Plan!.IsTrial, tracking: false)
-                .AnyAsync();
-
-            if (alreadyUsed)
-                throw AppErrors.SubscriptionStarterPlanOnlyOnce;
-        }
-
-        public async Task UpdateAsync(Guid id, UpdateSubscriptionRequest request)
-        {
-            var entity = await _repository.GetByIdAsync(id);
-            if (entity is null)
-                throw AppErrors.SubscriptionNotFound;
-
-            if (request.CompanyId == Guid.Empty)
-                throw AppErrors.CompanyNotFound;
-
-            if (request.PlanId == Guid.Empty)
-                throw AppErrors.PlanNotFound;
-
-            if (request.StartDate == default)
-                throw AppErrors.SubscriptionStartDateRequired;
-
-            if (request.EndDate == default || request.EndDate <= request.StartDate)
-                throw AppErrors.SubscriptionEndDateInvalid;
-
-            if (request.TotalMessageLimit < 0)
-                throw AppErrors.SubscriptionTotalLimitInvalid;
-
-            if (request.UsedMessageCount < 0)
-                throw AppErrors.SubscriptionUsedCountInvalid;
-
-            if (request.RemainMessageCount < 0)
-                throw AppErrors.SubscriptionRemainCountInvalid;
-
-            entity.CompanyId = request.CompanyId;
-            entity.PlanId = request.PlanId;
-            entity.StartDate = request.StartDate;
-            entity.EndDate = request.EndDate;
-            entity.IsActive = request.IsActive;
-            entity.IsCancelled = request.IsCancelled;
-            entity.CancelledDate = request.CancelledDate;
-            entity.CancelledUserId = request.CancelledUserId;
-            entity.TotalMessageLimit = request.TotalMessageLimit;
-            entity.UsedMessageCount = request.UsedMessageCount;
-            entity.RemainMessageCount = request.RemainMessageCount;
-            entity.UpdatedDate = DateTime.Now;
-
-            _repository.Update(entity);
-            await _repository.SaveChangesAsync();
         }
 
         public async Task CancelAsync(Guid id, Guid cancelledUserId)
@@ -228,80 +121,6 @@ namespace Persistance.Concretes.Services.Subscription
             await _repository.SaveChangesAsync();
         }
 
-        public async Task<SubscriptionResponse> ChangeSubscriptionAsync(ChangeSubscriptionRequest request)
-        {
-            if (request.CompanyId == Guid.Empty)
-                throw AppErrors.CompanyNotFound;
-
-            if (request.NewPlanId == Guid.Empty)
-                throw AppErrors.PlanNotFound;
-
-            // 1. CompanyId ile aktif aboneliği bul
-            var currentSubscription = await _repository
-                .GetWhere(s => s.CompanyId == request.CompanyId && s.IsActive && !s.IsCancelled, tracking: true)
-                .FirstOrDefaultAsync()
-                ?? throw AppErrors.NoActiveSubscription;
-
-            // 2. Yeni planı bul ve MaxMessageCount'u al
-            var newPlan = await _planRepository
-                .GetWhere(p => p.Id == request.NewPlanId && p.IsActive, tracking: false)
-                .FirstOrDefaultAsync()
-                ?? throw AppErrors.PlanNotFound;
-
-            // 3. Mevcut plan ile aynı plana geçiş engellensin
-            if (currentSubscription.PlanId == request.NewPlanId)
-                throw AppErrors.SubscriptionSamePlanNotAllowed;
-
-            await EnsureTrialNotUsedAsync(request.CompanyId, request.NewPlanId);
-
-            // 3. Kalan mesaj hakkını hesapla
-            var remainingMessages = Math.Max(0, currentSubscription.RemainMessageCount);
-
-            // 4. Eski aboneliği iptal et
-            currentSubscription.IsActive = false;
-            currentSubscription.IsCancelled = true;
-            currentSubscription.CancelledDate = DateTime.Now;
-            currentSubscription.UpdatedDate = DateTime.Now;
-
-            _repository.Update(currentSubscription);
-
-            // 5. Yeni abonelik oluştur (kalan hak + yeni plan limiti)
-            var now = DateTime.Now;
-            var newTotalLimit = newPlan.MaxMessageCount + remainingMessages;
-
-            if (newTotalLimit <= 0)
-                throw AppErrors.SubscriptionTotalLimitInvalid;
-
-            if (request.CompanyId == Guid.Empty)
-                throw AppErrors.CompanyNotFound;
-
-            if (request.NewPlanId == Guid.Empty)
-                throw AppErrors.PlanNotFound;
-
-            var newSubscription = new Domain.Entities.Subscription
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = request.CompanyId,
-                PlanId = request.NewPlanId,
-                StartDate = now,
-                EndDate = now.AddMonths(1),
-                TotalMessageLimit = newTotalLimit,
-                UsedMessageCount = 0,
-                RemainMessageCount = newTotalLimit,
-                IsActive = true,
-                IsCancelled = false,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
-
-            await _repository.AddAsync(newSubscription);
-            await _repository.SaveChangesAsync();
-
-            await _subscriptionMailer.PlanAppliedAsync(newSubscription.Id);
-
-            return MapToResponse(newSubscription);
-        }
-
         // ══════════════════════════════════════════════════════════════════════
         // Mapping
         // ══════════════════════════════════════════════════════════════════════
@@ -324,98 +143,5 @@ namespace Persistance.Concretes.Services.Subscription
             entity.CreatedDate,
             entity.UpdatedDate,
             entity.BillingPeriod);
-
-        public async Task<CompanySubscriptionDetailResponse> GetCompanySubscriptionDetailAsync(Guid companyId)
-        {
-            if (companyId == Guid.Empty)
-                throw AppErrors.CompanyNotFound;
-
-            // Aktif aboneliği; Plan, Company, Payments ve Usages ile birlikte çek
-            var subscription = await _repository
-                .GetWhere(s => s.CompanyId == companyId && s.IsActive && !s.IsCancelled, tracking: false)
-                .Include(s => s.Company)
-                .Include(s => s.Plan)
-                .Include(s => s.SubscriptionPayments.OrderByDescending(p => p.PaymentDate))
-                .Include(s => s.SubscriptionUsages.OrderByDescending(u => u.PeriodStart))
-                .FirstOrDefaultAsync();
-
-            // Aktif abonelik yoksa sadece temel bilgiyle dön
-            if (subscription is null)
-            {
-                return new CompanySubscriptionDetailResponse(
-                    CompanyId: companyId,
-                    CompanyName: null,
-                    HasActiveSubscription: false,
-                    SubscriptionId: null,
-                    SubscriptionStartDate: null,
-                    SubscriptionEndDate: null,
-                    IsCancelled: null,
-                    CancelledDate: null,
-                    TotalMessageLimit: 0,
-                    UsedMessageCount: 0,
-                    RemainMessageCount: 0,
-                    UsagePercentage: 0,
-                    DaysRemaining: 0,
-                    Plan: null,
-                    Payments: [],
-                    Usages: []);
-            }
-
-            var plan = subscription.Plan;
-            var daysRemaining = Math.Max(0, (subscription.EndDate - DateTime.Now).Days);
-            var usagePercentage = subscription.TotalMessageLimit > 0
-                ? Math.Round((double)subscription.UsedMessageCount / subscription.TotalMessageLimit * 100, 2)
-                : 0;
-
-            var planDetail = plan is null ? null : new PlanDetailInfo(
-                PlanId: plan.Id,
-                Name: plan.Name,
-                Description: plan.Description,
-                PriceMonthly: plan.PriceMonthly,
-                PriceYearly: plan.PriceYearly,
-                CurrencyCode: plan.CurrencyCode,
-                MaxMessageCount: plan.MaxMessageCount,
-                MaxConnectedWebsites: plan.MaxConnectedWebsites,
-                MaxUserCount: plan.MaxUserCount,
-                MaxConnectedSocialMediaAccountCount: plan.MaxConnectedSocialMediaAccountCount,
-                IsActive: plan.IsActive);
-
-            var payments = subscription.SubscriptionPayments
-                .Select(p => new SubscriptionPaymentInfo(
-                    Id: p.Id,
-                    Amount: p.Amount,
-                    Currency: p.Currency,
-                    PaymentMethod: p.PaymentMethod,
-                    PaymentDate: p.PaymentDate,
-                    IsSuccess: p.IsSuccess,
-                    ErrorMessage: p.ErrorMessage))
-                .ToList();
-
-            var usages = subscription.SubscriptionUsages
-                .Select(u => new SubscriptionUsageInfo(
-                    Id: u.Id,
-                    PeriodStart: u.PeriodStart,
-                    PeriodEnd: u.PeriodEnd,
-                    UsedMessage: u.UsedMessage))
-                .ToList();
-
-            return new CompanySubscriptionDetailResponse(
-                CompanyId: companyId,
-                CompanyName: subscription.Company?.Name,
-                HasActiveSubscription: true,
-                SubscriptionId: subscription.Id,
-                SubscriptionStartDate: subscription.StartDate,
-                SubscriptionEndDate: subscription.EndDate,
-                IsCancelled: subscription.IsCancelled,
-                CancelledDate: subscription.CancelledDate,
-                TotalMessageLimit: subscription.TotalMessageLimit,
-                UsedMessageCount: subscription.UsedMessageCount,
-                RemainMessageCount: subscription.RemainMessageCount,
-                UsagePercentage: usagePercentage,
-                DaysRemaining: daysRemaining,
-                Plan: planDetail,
-                Payments: payments,
-                Usages: usages);
-        }
     }
 }

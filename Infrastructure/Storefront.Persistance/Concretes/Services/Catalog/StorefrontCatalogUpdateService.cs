@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Catalog;
@@ -26,7 +27,7 @@ public class StorefrontCatalogUpdateService(
     {
         var (target, lookup) = notice;
         // Abonelik yenilenince gece taraması arada değişen ürünleri yazar.
-        if (await serviceGate.IsStoppedAsync(target.CompanyId, cancellationToken))
+        if (await serviceGate.IsStoppedAsync(target.CompanyId, AppCodes.StorefrontAssistant, cancellationToken))
             return true;
 
         var provider = providers.FirstOrDefault(p => string.Equals(p.ProviderCode, target.ProviderCode, StringComparison.OrdinalIgnoreCase))

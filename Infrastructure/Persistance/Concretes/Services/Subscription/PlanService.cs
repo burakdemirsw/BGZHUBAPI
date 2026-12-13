@@ -91,7 +91,7 @@ namespace Persistance.Concretes.Services.Subscription
             Apply(entity, new CreatePlanRequest(
                 request.Name, request.Description, request.PriceMonthly, request.PriceYearly, request.CurrencyCode, request.MonthlyAiCredits,
                 request.MaxConnectedWebsites, request.MaxUserCount, request.MaxConnectedSocialMediaAccountCount, request.SortOrder,
-                request.AppCodes, request.IsTrial, request.TrialDays, request.IsCustomPrice), await creditSettings.GetAsync());
+                request.AppCodes, request.IsTrial, request.TrialDays, request.IsCustomPrice, request.IsAiCreditUnlimited), await creditSettings.GetAsync());
             SyncApps(entity, request.AppCodes);
             entity.IsActive = request.IsActive;
 
@@ -102,7 +102,8 @@ namespace Persistance.Concretes.Services.Subscription
         public async Task DeleteAsync(Guid id)
         {
             var entity = await context.Plans.FirstOrDefaultAsync(p => p.Id == id) ?? throw AppErrors.PlanNotFound;
-            if (await context.Subscriptions.AnyAsync(s => s.PlanId == id) || await context.SubscriptionPayments.AnyAsync(p => p.PlanId == id))
+            if (await context.Subscriptions.AnyAsync(s => s.PlanId == id) || await context.SubscriptionPayments.AnyAsync(p => p.PlanId == id)
+                || await context.SubscriptionPaymentItems.AnyAsync(i => i.PlanId == id))
                 throw AppErrors.PlanInUse;
 
             context.Plans.Remove(entity);
@@ -131,10 +132,11 @@ namespace Persistance.Concretes.Services.Subscription
             entity.IsTrial = request.IsTrial;
             entity.TrialDays = request.IsTrial ? request.TrialDays : 0;
             entity.IsCustomPrice = request.IsCustomPrice;
+            entity.IsAiCreditUnlimited = request.IsAiCreditUnlimited;
             entity.UpdatedDate = DateTime.Now;
         }
 
-        /// <summary>Paketin uygulamalarını gelen listeye eşitler; liste null ise dokunmaz.</summary>
+        /// <summary>Lisansın uygulamalarını gelen listeye eşitler; liste null ise dokunmaz. Uygulamasız lisans hiçbir şey açmaz.</summary>
         private void SyncApps(Plan entity, List<string>? appCodes)
         {
             if (appCodes is null)
@@ -144,6 +146,8 @@ namespace Persistance.Concretes.Services.Subscription
                 .Select(c => (c ?? string.Empty).Trim().ToUpperInvariant())
                 .Where(c => c.Length is > 0 and <= MaxAppCodeLength)
                 .ToHashSet();
+            if (codes.Count == 0)
+                throw AppErrors.PlanAppsRequired;
 
             context.PlanApps.RemoveRange(entity.PlanApps.Where(a => !codes.Contains(a.AppCode)).ToList());
             var now = DateTime.Now;
@@ -170,6 +174,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.PlanApps.Select(a => a.AppCode).Order().ToList(),
             entity.IsTrial,
             entity.TrialDays,
-            entity.IsCustomPrice);
+            entity.IsCustomPrice,
+            entity.IsAiCreditUnlimited);
     }
 }

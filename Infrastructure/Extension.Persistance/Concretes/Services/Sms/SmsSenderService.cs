@@ -13,7 +13,7 @@ namespace Extension.Persistance.Concretes.Services.Sms
     /// <summary>
     /// Şirketin <c>sms</c> kategorisindeki aktif extension'ını bulur ve gönderimi o sağlayıcıya devreder.
     /// Birden fazla aktif sağlayıcı varsa <c>CompanyExtensions.Priority</c> küçük olan kazanır.
-    /// Aboneliği biten şirketin SMS'i gönderilmez; bütün SMS'ler buradan geçtiği için kontrol yalnız buradadır.
+    /// Uygulamanın lisansı bittiyse SMS gönderilmez; bütün SMS'ler buradan geçtiği için kontrol yalnız buradadır.
     /// Yeni bir sağlayıcı eklemek: servisini yazıp buraya tek satır eşleme eklemek yeterlidir.
     /// </summary>
     public class SmsSenderService : ISmsSenderService
@@ -43,13 +43,14 @@ namespace Extension.Persistance.Concretes.Services.Sms
         /// </summary>
         public async Task<SmsSendResult> SendSmsAsync(
             Guid companyId,
+            string appCode,
             string phoneNumber,
             string message,
             string? providerCode = null,
             CancellationToken cancellationToken = default)
         {
             // Metin sipariş takip sayfasında mağazanın müşterisine de görünebilir; abonelikten söz edilmez.
-            if (await _serviceGate.IsStoppedAsync(companyId, cancellationToken))
+            if (await _serviceGate.IsStoppedAsync(companyId, appCode, cancellationToken))
                 return new SmsSendResult(false, null, "SUBSCRIPTION_ENDED", "SMS gönderimi şu anda kapalı.");
 
             providerCode ??= await _companyExtensionRepository

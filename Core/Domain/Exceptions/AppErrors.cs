@@ -353,12 +353,17 @@ namespace Domain.Exceptions
         public static AppException MaxConnectedSocialMediaAccountCountExceeded => new("PLAN_006", "Plana tanımlı maksimum sosyal medya hesabı sayısına ulaşıldı.", (int)HttpStatusCode.Forbidden);
         public static AppException SubscriptionExpired => new("PLAN_007", "Abonelik süresi dolmuş.", (int)HttpStatusCode.Forbidden);
 
-        public static AppException PlanInvalid => new("PLAN_008", "Paket adı zorunludur; fiyat ve limitler negatif olamaz.", (int)HttpStatusCode.BadRequest);
-        public static AppException PlanInUse => new("PLAN_009", "Bu paketi kullanan abonelik ya da ödeme var; silmek yerine pasif yapın.", (int)HttpStatusCode.Conflict);
-        public static AppException PlanNotPurchasable => new("PLAN_010", "Bu paket kartla satın alınamaz; bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
-        public static AppException AppNotInPlan => new("PLAN_011", "Aboneliğiniz bu uygulamayı kapsamıyor ya da süresi doldu. Aboneliğim ekranından paketinizi yenileyebilirsiniz.", (int)HttpStatusCode.Forbidden);
+        public static AppException PlanInvalid => new("PLAN_008", "Lisans adı zorunludur; fiyat ve limitler negatif olamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException PlanInUse => new("PLAN_009", "Bu lisansı kullanan abonelik ya da ödeme var; silmek yerine pasif yapın.", (int)HttpStatusCode.Conflict);
+        public static AppException PlanNotPurchasable => new("PLAN_010", "Bu lisans kartla satın alınamaz; bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException AppNotInPlan => new("PLAN_011", "Bu uygulamanın lisansı yok ya da süresi doldu. Aboneliğim ekranından lisans alabilirsiniz.", (int)HttpStatusCode.Forbidden);
 
-        public static AppException SubscriptionEnded => new("PLAN_012", "Aboneliğinizin süresi dolduğu için SMS gönderimi durdu. Aboneliğim ekranından yenileyince yeniden başlar.", (int)HttpStatusCode.PaymentRequired);
+        public static AppException SubscriptionEnded => new("PLAN_012", "E-Ticaret SMS lisansınızın süresi dolduğu için SMS gönderimi durdu. Aboneliğim ekranından yenileyince yeniden başlar.", (int)HttpStatusCode.PaymentRequired);
+        public static AppException PlanAppsRequired => new("PLAN_013", "Lisansın açtığı en az bir uygulama seçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException LicenceRequired => new("PLAN_014", "Alınacak en az bir lisans seçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException LicenceAlreadyCovered(string licenceName, string coveringName) => new("PLAN_015", $"{licenceName} zaten {coveringName} lisansının içinde; ayrıca almanız gerekmez.", (int)HttpStatusCode.Conflict);
+        public static AppException AiLicenceRequired => new("PLAN_017", "AI kredisi yüklemek için yapay zekâ kullanan bir uygulamanın lisansı gerekir.", (int)HttpStatusCode.Forbidden);
+        public static AppException LicenceCurrencyMismatch => new("PLAN_016", "Farklı para birimindeki lisanslar birlikte alınamaz; ayrı ayrı alın.", (int)HttpStatusCode.BadRequest);
 
         // ── AiCredit (AI kredisi) ──
         public static AppException AiCreditExhausted => new("AI_CREDIT_001", "AI krediniz bitti. Aboneliğim ekranından kredi yükleyince yapay zekâ yeniden çalışır.", (int)HttpStatusCode.PaymentRequired);
@@ -368,12 +373,12 @@ namespace Domain.Exceptions
 
         // ── Billing (Abonelik ödemesi) ──
         public static AppException BillingPeriodInvalid => new("BILLING_001", "Ödeme dönemi aylık ya da yıllık olmalıdır.", (int)HttpStatusCode.BadRequest);
-        public static AppException TrialEndDateRequired => new("BILLING_002", "Deneme paketi için bitiş tarihi girin.", (int)HttpStatusCode.BadRequest);
+        public static AppException TrialEndDateRequired => new("BILLING_002", "Deneme lisansı için bitiş tarihi girin.", (int)HttpStatusCode.BadRequest);
         public static AppException PaymentAmountInvalid => new("BILLING_003", "Alınan tutar negatif olamaz.", (int)HttpStatusCode.BadRequest);
         public static AppException PaymentFormUnavailable => new("BILLING_004", "Ödeme formu açılamadı; biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
         public static AppException CardPaymentNotConfigured => new("BILLING_005", "Kartla ödeme henüz açık değil; bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
         public static AppException BillingContactRequired => new("BILLING_006", "Ödeme için geçerli bir telefon ve açık adres girin.", (int)HttpStatusCode.BadRequest);
-        public static AppException SubscriptionPurchaseDenied => new("BILLING_007", "Paketi yalnız Şirket Yöneticisi satın alabilir.", (int)HttpStatusCode.Forbidden);
+        public static AppException SubscriptionPurchaseDenied => new("BILLING_007", "Lisansı yalnız Şirket Yöneticisi satın alabilir.", (int)HttpStatusCode.Forbidden);
         public static AppException ExchangeRateUnavailable => new("BILLING_008", "Güncel döviz kuru okunamadı; biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
         public static AppException BillingCurrencyInvalid => new("BILLING_009", "Para birimi TRY, USD ya da EUR olmalıdır.", (int)HttpStatusCode.BadRequest);
         public static AppException PayTrFieldInvalid(string field, int maxLength) => new("BILLING_010", $"{field} boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);

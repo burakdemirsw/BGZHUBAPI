@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Sms;
@@ -46,7 +47,7 @@ public sealed class OrderSmsDispatchService(
         var targets = await referenceRepository.GetDispatchTargetsAsync(null, cancellationToken);
         await DeleteOldWebhookEventsAsync(cancellationToken);
 
-        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(AppCodes.OrderSms, cancellationToken);
         foreach (var target in targets.Where(t => !stoppedCompanyIds.Contains(t.CompanyId)))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -123,7 +124,7 @@ public sealed class OrderSmsDispatchService(
         SmsSendResult result;
         try
         {
-            result = await smsSender.SendSmsAsync(companyId, phone, text, smsProviderCode, cancellationToken);
+            result = await smsSender.SendSmsAsync(companyId, AppCodes.OrderSms, phone, text, smsProviderCode, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -140,7 +141,7 @@ public sealed class OrderSmsDispatchService(
     /// <summary>Aboneliği biten şirkette kayıt açılmadan durulur; başarısız kayıtlar yenilemeden sonra yeniden denenmesin.</summary>
     private async Task EnsureNotStoppedAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        if (await serviceGate.IsStoppedAsync(companyId, cancellationToken))
+        if (await serviceGate.IsStoppedAsync(companyId, AppCodes.OrderSms, cancellationToken))
             throw AppErrors.SubscriptionEnded;
     }
 

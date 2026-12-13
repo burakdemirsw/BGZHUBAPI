@@ -518,7 +518,7 @@ namespace Persistance.Concretes.Services
             return company;
         }
 
-        /// <summary>Yeni şirkete deneme paketi başlatır (tanımlıysa); başlatılamaması kaydı durdurmaz.</summary>
+        /// <summary>Yeni şirkete deneme lisansı başlatır (tanımlıysa); başlatılamaması kaydı durdurmaz.</summary>
         private async Task StartTrialAsync(Guid companyId)
         {
             try
@@ -527,7 +527,7 @@ namespace Persistance.Concretes.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Yeni şirkete deneme paketi başlatılamadı: {CompanyId}", companyId);
+                _logger.LogError(ex, "Yeni şirkete deneme lisansı başlatılamadı: {CompanyId}", companyId);
             }
         }
 
@@ -574,6 +574,7 @@ namespace Persistance.Concretes.Services
             return await _subscriptionRepository
                 .GetWhere(s => s.CompanyId == companyId.Value && s.IsActive && !s.IsCancelled && s.EndDate >= DateTime.Now, tracking: false)
                 .Include(s => s.Plan)
+                .OrderByDescending(s => s.EndDate)
                 .FirstOrDefaultAsync();
         }
 

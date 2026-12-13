@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
+using Application.DTOs.Billing;
 using Application.DTOs.RoleUser;
 using Application.Repositories;
 using Application.Services;
@@ -89,7 +90,7 @@ public sealed class MarketplaceQuestionAnswerService(
         ArgumentNullException.ThrowIfNull(request);
 
         var question = await GetAccessibleQuestionAsync(request.QuestionId, userId, tracking: false, cancellationToken);
-        await aiCreditService.EnsureCreditAsync(question.CompanyId, cancellationToken);
+        await aiCreditService.EnsureCreditAsync(question.CompanyId, AppCodes.MarketplaceQuestions, cancellationToken);
         var setting = await GetSettingAsync(question.CompanyId, cancellationToken);
         var model = await modelResolver.ResolveAsync(question.CompanyId, question.CompanyExtensionId, cancellationToken);
 
@@ -196,7 +197,7 @@ public sealed class MarketplaceQuestionAnswerService(
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw AppErrors.MarketplaceQuestionInvalidRequest("pazaryeri bulunamadı.");
 
-        await aiCreditService.EnsureCreditAsync(companyId, cancellationToken);
+        await aiCreditService.EnsureCreditAsync(companyId, AppCodes.MarketplaceQuestions, cancellationToken);
         var setting = await GetSettingAsync(companyId, cancellationToken);
         // Başka model yalnız Sistem Yöneticisi seçer ve ayarı değiştirmez; seçilmediyse pazaryerine tanımlı model.
         var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
@@ -376,7 +377,7 @@ public sealed class MarketplaceQuestionAnswerService(
             cancellationToken.ThrowIfCancellationRequested();
 
             // AI kredisi bittiyse kalan sorular taslaksız kalır; kredi yüklenince sonraki turda cevaplanır
-            if (!await aiCreditService.HasCreditAsync(companyId, cancellationToken))
+            if (!await aiCreditService.HasCreditAsync(companyId, AppCodes.MarketplaceQuestions, cancellationToken))
                 break;
 
             if (!models.TryGetValue(question.CompanyExtensionId, out var model))

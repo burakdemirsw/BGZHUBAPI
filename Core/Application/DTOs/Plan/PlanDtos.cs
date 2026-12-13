@@ -23,9 +23,10 @@ public record PlanResponse(
     List<string> AppCodes,
     bool IsTrial,
     int TrialDays,
-    bool IsCustomPrice);
+    bool IsCustomPrice,
+    bool IsAiCreditUnlimited);
 
-/// <summary>Limitlerde 0 = sınırsız. AppCodes pakete dahil uygulamaların kodlarıdır.</summary>
+/// <summary>Limitlerde 0 = sınırsız; aylık AI kredisinde 0 = yok. AppCodes lisansın açtığı uygulamaların kodlarıdır.</summary>
 public record CreatePlanRequest(
     string Name,
     string Description,
@@ -40,9 +41,10 @@ public record CreatePlanRequest(
     List<string>? AppCodes = null,
     bool IsTrial = false,
     int TrialDays = 0,
-    bool IsCustomPrice = false);
+    bool IsCustomPrice = false,
+    bool IsAiCreditUnlimited = false);
 
-/// <summary>Limitlerde 0 = sınırsız. AppCodes boş (null) gelirse paketin uygulamaları değişmez.</summary>
+/// <summary>Limitlerde 0 = sınırsız. AppCodes boş (null) gelirse lisansın uygulamaları değişmez.</summary>
 public record UpdatePlanRequest(
     string Name,
     string Description,
@@ -58,4 +60,5 @@ public record UpdatePlanRequest(
     List<string>? AppCodes = null,
     bool IsTrial = false,
     int TrialDays = 0,
-    bool IsCustomPrice = false);
+    bool IsCustomPrice = false,
+    bool IsAiCreditUnlimited = false);

@@ -22,34 +22,49 @@ namespace Persistance.Concretes.Services.Billing
         IOptions<BillingOptions> billingOptions,
         ILogger<SubscriptionServiceGate> logger) : ISubscriptionServiceGate
     {
-        private const string CacheKey = "billing:stopped-companies";
+        private const string CacheKey = "billing:company-licences";
         private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(1);
 
-        /// <inheritdoc />
-        public async Task<IReadOnlySet<Guid>> GetStoppedCompanyIdsAsync(CancellationToken cancellationToken = default)
+        /// <param name="Known">Aboneliği olmuş bütün şirketler.</param>
+        /// <param name="Current">Geçerli lisansı olanlar.</param>
+        private sealed record Licences(HashSet<Guid> Known, HashSet<Guid> Current, HashSet<(Guid CompanyId, string AppCode)> Apps)
         {
-            if (cache.TryGetValue(CacheKey, out IReadOnlySet<Guid>? cached) && cached is not null)
+            public bool IsStopped(Guid companyId, string? appCode) =>
+                Known.Contains(companyId) && !(appCode is null ? Current.Contains(companyId) : Apps.Contains((companyId, appCode)));
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlySet<Guid>> GetStoppedCompanyIdsAsync(string? appCode, CancellationToken cancellationToken = default) =>
+            await GetLicencesAsync(cancellationToken) is { } licences
+                ? licences.Known.Where(companyId => licences.IsStopped(companyId, appCode)).ToHashSet()
+                : new HashSet<Guid>();
+
+        /// <inheritdoc />
+        public async Task<bool> IsStoppedAsync(Guid companyId, string? appCode, CancellationToken cancellationToken = default) =>
+            await GetLicencesAsync(cancellationToken) is { } licences && licences.IsStopped(companyId, appCode);
+
+        private async Task<Licences?> GetLicencesAsync(CancellationToken cancellationToken)
+        {
+            if (cache.TryGetValue(CacheKey, out Licences? cached) && cached is not null)
                 return cached;
 
             try
             {
-                var current = context.Subscriptions.WhereCurrent(DateTime.Now, billingOptions.Value.GraceDays);
-                IReadOnlySet<Guid> stopped = (await context.Subscriptions
-                    .Where(s => !current.Any(c => c.CompanyId == s.CompanyId))
-                    .Select(s => s.CompanyId)
-                    .Distinct()
-                    .ToListAsync(cancellationToken)).ToHashSet();
-                return cache.Set(CacheKey, stopped, CacheDuration);
+                var known = await context.Subscriptions.Select(s => s.CompanyId).Distinct().ToListAsync(cancellationToken);
+                var current = await context.Subscriptions.AsNoTracking()
+                    .WhereCurrent(DateTime.Now, billingOptions.Value.GraceDays)
+                    .Select(s => new { s.CompanyId, AppCodes = s.Plan!.PlanApps.Select(a => a.AppCode).ToList() })
+                    .ToListAsync(cancellationToken);
+                return cache.Set(CacheKey, new Licences(
+                    known.ToHashSet(),
+                    current.Select(s => s.CompanyId).ToHashSet(),
+                    current.SelectMany(s => s.AppCodes.Select(code => (s.CompanyId, code))).ToHashSet()), CacheDuration);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Aboneliği biten şirketler okunamadı, işler durdurulmadı.");
-                return new HashSet<Guid>();
+                logger.LogError(ex, "Şirketlerin lisansları okunamadı, işler durdurulmadı.");
+                return null;
             }
         }
-
-        /// <inheritdoc />
-        public async Task<bool> IsStoppedAsync(Guid companyId, CancellationToken cancellationToken = default) =>
-            (await GetStoppedCompanyIdsAsync(cancellationToken)).Contains(companyId);
     }
 }

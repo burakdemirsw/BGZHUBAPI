@@ -76,8 +76,8 @@ namespace Application.Services
     /// <summary>Abonelik ve ödeme mailleri. Hata fırlatmaz; kayıt tamamlandıktan (commit) sonra çağrılır.</summary>
     public interface ISubscriptionMailer
     {
-        /// <summary>Paket başladı, uzadı ya da değişti.</summary>
-        Task PlanAppliedAsync(Guid subscriptionId, CancellationToken cancellationToken = default);
+        /// <summary>Lisanslar başladı, uzadı ya da değişti; birlikte verilenler tek mailde yazılır.</summary>
+        Task PlansAppliedAsync(IReadOnlyCollection<Guid> subscriptionIds, CancellationToken cancellationToken = default);
         Task CancelledAsync(Guid subscriptionId, CancellationToken cancellationToken = default);
         Task PaymentReceivedAsync(Guid paymentId, CancellationToken cancellationToken = default);
         Task AiCreditAlertAsync(Guid companyId, byte alertLevel, AiCreditStatus status, CancellationToken cancellationToken = default);

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Application.DTOs.Billing;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -169,7 +170,7 @@ public class AiChatService : IAiChatService
         if (!conversationExists)
             throw AppErrors.ConversationNotFound;
 
-        await _aiCreditService.EnsureCreditAsync(request.CompanyId, cancellationToken);
+        await _aiCreditService.EnsureCreditAsync(request.CompanyId, AppCodes.AiChat, cancellationToken);
 
         // Extension komutu/mention'ı burada doğrulanır ki hatalı istek kuyruğa girmeden 400 alsın.
         var extensions = await _contextService.GetActiveExtensionsAsync(request.CompanyId, cancellationToken);
@@ -229,7 +230,7 @@ public class AiChatService : IAiChatService
         }
 
         // Kuyrukta beklerken kredi bitmiş olabilir
-        if (!await _aiCreditService.HasCreditAsync(request.CompanyId, cancellationToken))
+        if (!await _aiCreditService.HasCreditAsync(request.CompanyId, AppCodes.AiChat, cancellationToken))
             return AiChatResponse.Failure(AppErrors.AiCreditExhausted.Message);
 
         // Model AI Sohbet'in AI Ayarları'ndan (şirketin seçimi → genel varsayılan → ilk aktif sağlayıcı); talimat ve

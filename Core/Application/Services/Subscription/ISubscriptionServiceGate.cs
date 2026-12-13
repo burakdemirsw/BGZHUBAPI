@@ -8,15 +8,18 @@ using System.Threading.Tasks;
 namespace Application.Services
 {
     /// <summary>
-    /// Aboneliği biten şirkette kullanıcısız çalışan işleri (arka plan işleri, gelen bildirimler) ve SMS'i durdurur. Bitişten
-    /// sonra Billing:GraceDays kadar beklenir; iptalde beklenmez. Hiç aboneliği olmamış şirket durdurulmaz. Panel ekranlarının
-    /// kısıtlaması ayrıdır (<see cref="ISubscriptionOverviewService.CanUseAppAsync"/>).
+    /// Uygulamanın lisansı olmayan şirkette kullanıcısız çalışan işleri (arka plan işleri, gelen bildirimler), SMS'i ve AI'ı
+    /// durdurur; şirketin lisansı süren diğer uygulamaları çalışmaya devam eder. Bitişten sonra Billing:GraceDays kadar beklenir,
+    /// iptalde beklenmez. Hiç aboneliği olmamış şirket durdurulmaz. Panel ekranlarının kısıtlaması ayrıdır (<see cref="ISubscriptionOverviewService.CanUseAppAsync"/>).
     /// </summary>
     public interface ISubscriptionServiceGate
     {
-        /// <summary>İşleri durdurulan şirketler. Bir dakika önbelleklenir; okunamazsa boş döner (hiçbir şirket durmaz).</summary>
-        Task<IReadOnlySet<Guid>> GetStoppedCompanyIdsAsync(CancellationToken cancellationToken = default);
+        /// <summary>
+        /// Uygulamanın işleri durdurulan şirketler. Lisanslar bir dakika önbelleklenir; okunamazsa boş döner (hiçbir şirket durmaz).
+        /// </summary>
+        /// <param name="appCode">İşin ait olduğu uygulama (AppCodes); lisansı ayrı satılmayan uygulamada null: süren herhangi bir lisans yeter.</param>
+        Task<IReadOnlySet<Guid>> GetStoppedCompanyIdsAsync(string? appCode, CancellationToken cancellationToken = default);
 
-        Task<bool> IsStoppedAsync(Guid companyId, CancellationToken cancellationToken = default);
+        Task<bool> IsStoppedAsync(Guid companyId, string? appCode, CancellationToken cancellationToken = default);
     }
 }

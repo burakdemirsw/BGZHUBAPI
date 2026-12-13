@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.DTOs.BackgroundJobs;
 using Application.Services;
 using Application.Services.BackgroundJobs;
@@ -71,7 +72,7 @@ public class StorefrontImageIndexService(
         var remaining = Math.Max(settings.MaxImagesPerRun, 1);
         var indexed = 0;
 
-        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(AppCodes.StorefrontAssistant, cancellationToken);
         foreach (var extensionId in await imageRepository.GetExtensionsAsync(stoppedCompanyIds, cancellationToken))
         {
             var collection = StorefrontImageRules.CollectionName(extensionId, embeddingService.ModelVersion);

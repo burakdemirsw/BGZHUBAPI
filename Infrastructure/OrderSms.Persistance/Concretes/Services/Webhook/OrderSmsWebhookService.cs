@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -91,7 +92,7 @@ public sealed class OrderSmsWebhookService(
 
         var companyId = webhookEvent.CompanyId;
         // Bildirim bekletilmez: abonelik yenilenince birikmiş siparişlere toplu SMS gitmesin.
-        if (await serviceGate.IsStoppedAsync(companyId, cancellationToken))
+        if (await serviceGate.IsStoppedAsync(companyId, AppCodes.OrderSms, cancellationToken))
         {
             await SkipAsync(webhookEvent, "Aboneliğin süresi dolduğu için SMS gönderilmedi.");
             return;

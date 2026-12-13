@@ -43,8 +43,9 @@ namespace Persistance.Concretes.Services.Billing
                 ?? throw AppErrors.CompanyNotFound;
 
             var now = DateTime.Now;
-            var subscription = await GetLatestAsync(companyId, cancellationToken);
-            var plan = subscription?.Plan;
+            var subscriptions = await GetActiveAsync(companyId, cancellationToken);
+            var running = subscriptions.Where(s => s.EndDate > now).ToList();
+            var appCodes = AppCodesOf(running);
             var userCount = await context.Users.CountAsync(u => u.CompanyId == companyId && !u.IsBlocked, cancellationToken);
             var websiteCount = await context.CompanyExtensions
                 .CountAsync(e => e.CompanyId == companyId && e.IsEnabled && e.Extension.CategoryCode == WebsiteCategoryCode, cancellationToken);
@@ -53,20 +54,16 @@ namespace Persistance.Concretes.Services.Billing
             var payTr = await payTrSettings.GetAsync(cancellationToken);
 
             return new SubscriptionOverviewResponse(
-                StateOf(subscription, now),
+                StateOf(SummaryRows(subscriptions, now), now),
                 company.Name,
-                subscription?.PlanId,
-                plan?.Name,
-                subscription?.BillingPeriod,
-                subscription?.StartDate,
-                subscription?.EndDate,
-                DaysRemaining(subscription, now),
-                plan?.PlanApps.Select(a => a.AppCode).ToList() ?? new List<string>(),
-                await creditService.GetStatusAsync(companyId, cancellationToken),
-                subscription is not null && subscription.EndDate > now ? await creditSettings.GetLoadOptionsAsync(cancellationToken) : null,
-                plan?.MaxUserCount ?? 0,
+                subscriptions.Where(s => s.EndDate > now || !IsTrial(s) || running.Count == 0).Select(s => new SubscriptionLicenceResponse(
+                    s.PlanId, s.Plan!.Name, StateOf([s], now), s.BillingPeriod, s.StartDate, s.EndDate, DaysRemaining(s.EndDate, now), AppCodesOf([s]))).ToList(),
+                appCodes,
+                VisibleCredit(await creditService.GetStatusAsync(companyId, cancellationToken), appCodes),
+                appCodes.Any(AppCodes.UsesAi) ? await creditSettings.GetLoadOptionsAsync(cancellationToken) : null,
+                WidestLimit(running.Select(s => s.Plan!.MaxUserCount)),
                 userCount,
-                plan?.MaxConnectedWebsites ?? 0,
+                WidestLimit(running.Select(s => s.Plan!.MaxConnectedWebsites)),
                 websiteCount,
                 canPurchase,
                 payTr.IsOpenFor(isSystemAdmin),
@@ -80,16 +77,20 @@ namespace Persistance.Concretes.Services.Billing
         {
             var companyId = await GetCompanyIdAsync(userId, cancellationToken);
             var now = DateTime.Now;
-            var subscription = await GetLatestAsync(companyId, cancellationToken);
-            var credit = await creditService.GetStatusAsync(companyId, cancellationToken);
+            var subscriptions = await GetActiveAsync(companyId, cancellationToken);
+            var summary = SummaryRows(subscriptions, now);
+            var endDate = summary.Count == 0 ? (DateTime?)null : summary.Min(s => s.EndDate);
+            var appCodes = AppCodesOf(subscriptions.Where(s => s.EndDate > now));
+            var credit = VisibleCredit(await creditService.GetStatusAsync(companyId, cancellationToken), appCodes);
             return new SubscriptionStateResponse(
-                StateOf(subscription, now),
-                subscription?.Plan?.Name,
-                subscription?.EndDate,
-                DaysRemaining(subscription, now),
+                StateOf(summary, now),
+                summary.Count == 1 ? summary[0].Plan!.Name : summary.Count > 1 ? $"{summary.Count} lisans" : null,
+                endDate,
+                endDate is { } end ? DaysRemaining(end, now) : 0,
                 credit?.IsLow ?? false,
                 credit?.IsExhausted ?? false,
-                credit);
+                credit,
+                appCodes);
         }
 
         /// <inheritdoc />
@@ -105,20 +106,23 @@ namespace Persistance.Concretes.Services.Billing
                     return null; // bütün uygulamalar
 
                 var companyId = await GetCompanyIdAsync(userId, cancellationToken);
-                var subscription = await GetLatestAsync(companyId, cancellationToken);
-                return subscription?.Plan is null || subscription.EndDate.AddDays(_billing.GraceDays) < DateTime.Now
-                    ? new HashSet<string>()
-                    : subscription.Plan.PlanApps.Select(a => a.AppCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                return (await context.Subscriptions
+                    .Where(s => s.CompanyId == companyId)
+                    .WhereCurrent(DateTime.Now, _billing.GraceDays)
+                    .SelectMany(s => s.Plan!.PlanApps)
+                    .Select(a => a.AppCode)
+                    .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             });
             return allowedApps is null || allowedApps.Contains(appCode);
         }
 
-        private Task<SubscriptionEntity?> GetLatestAsync(Guid companyId, CancellationToken cancellationToken) =>
+        /// <summary>İptal edilmemiş lisanslar (süresi dolup yenilenmeyen dahil), bitişi en yakın olan önce.</summary>
+        private Task<List<SubscriptionEntity>> GetActiveAsync(Guid companyId, CancellationToken cancellationToken) =>
             context.Subscriptions.AsNoTracking()
                 .Include(s => s.Plan!).ThenInclude(p => p.PlanApps)
                 .Where(s => s.CompanyId == companyId && s.IsActive && !s.IsCancelled)
-                .OrderByDescending(s => s.EndDate)
-                .FirstOrDefaultAsync(cancellationToken);
+                .OrderBy(s => s.EndDate)
+                .ToListAsync(cancellationToken);
 
         private async Task<Guid> GetCompanyIdAsync(Guid userId, CancellationToken cancellationToken)
         {
@@ -126,15 +130,43 @@ namespace Persistance.Concretes.Services.Billing
             return companyId is { } id && id != Guid.Empty ? id : throw AppErrors.CompanyNotFound;
         }
 
-        private string StateOf(SubscriptionEntity? subscription, DateTime now)
+        /// <summary>
+        /// Genel durumu belirleyen lisanslar: süren ücretliler; yoksa süren deneme; o da yoksa en son biten. Ücretli lisansı olan
+        /// müşteriye denemenin bitişi uyarı olarak gösterilmez.
+        /// </summary>
+        private static List<SubscriptionEntity> SummaryRows(List<SubscriptionEntity> subscriptions, DateTime now)
         {
-            if (subscription is null) return SubscriptionStates.None;
-            if (subscription.EndDate < now) return SubscriptionStates.Expired;
-            if (subscription.EndDate < now.AddDays(_billing.ExpiringSoonDays)) return SubscriptionStates.Expiring;
-            return subscription.BillingPeriod == SubscriptionBillingPeriods.Trial ? SubscriptionStates.Trial : SubscriptionStates.Active;
+            var running = subscriptions.Where(s => s.EndDate > now).ToList();
+            var paid = running.Where(s => !IsTrial(s)).ToList();
+            if (paid.Count > 0) return paid;
+            return running.Count > 0 ? running : subscriptions.TakeLast(1).ToList();
         }
 
-        private static int DaysRemaining(SubscriptionEntity? subscription, DateTime now) =>
-            subscription is null ? 0 : Math.Max(0, (int)Math.Ceiling((subscription.EndDate - now).TotalDays));
+        private string StateOf(List<SubscriptionEntity> rows, DateTime now)
+        {
+            if (rows.Count == 0) return SubscriptionStates.None;
+            var endDate = rows.Min(s => s.EndDate);
+            if (endDate < now) return SubscriptionStates.Expired;
+            if (endDate < now.AddDays(_billing.ExpiringSoonDays)) return SubscriptionStates.Expiring;
+            return rows.All(IsTrial) ? SubscriptionStates.Trial : SubscriptionStates.Active;
+        }
+
+        private static bool IsTrial(SubscriptionEntity subscription) => subscription.BillingPeriod == SubscriptionBillingPeriods.Trial;
+
+        private static List<string> AppCodesOf(IEnumerable<SubscriptionEntity> subscriptions) =>
+            subscriptions.SelectMany(s => s.Plan!.PlanApps).Select(a => a.AppCode).Distinct().Order().ToList();
+
+        /// <summary>AI kullanmayan müşteriye kredi gösterilmez ("krediniz bitti" yazmaz); yüklediği kredi varsa gösterilir.</summary>
+        private static AiCreditStatus? VisibleCredit(AiCreditStatus? credit, List<string> appCodes) =>
+            credit is not null && (credit.LoadedCredits > 0 || appCodes.Any(AppCodes.UsesAi)) ? credit : null;
+
+        /// <summary>Lisansların en geniş limiti; biri sınırsızsa (0) sınırsız.</summary>
+        private static int WidestLimit(IEnumerable<int> limits)
+        {
+            var all = limits.ToList();
+            return all.Count == 0 || all.Contains(0) ? 0 : all.Max();
+        }
+
+        private static int DaysRemaining(DateTime endDate, DateTime now) => Math.Max(0, (int)Math.Ceiling((endDate - now).TotalDays));
     }
 }

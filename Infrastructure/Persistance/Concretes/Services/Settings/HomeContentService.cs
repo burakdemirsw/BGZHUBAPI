@@ -62,7 +62,7 @@ namespace Persistance.Concretes.Services
                 .Select(r => new HomeReferenceResponse(r.Name, r.SiteUrl, r.LogoUrl, r.IsLogoLight))
                 .ToListAsync(cancellationToken);
 
-            // Deneme paketi satılmadığı için fiyat listesinde yer almaz.
+            // Deneme lisansı satılmadığı için fiyat listesinde yer almaz.
             // Kredi oranı doğrudan okunur: kredi ayarları servisi bu servise bağlıdır (önbelleği boşaltır).
             var creditSetting = await _context.AiCreditSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? new AiCreditSetting();
             var plans = (await _planRepository
@@ -75,7 +75,7 @@ namespace Persistance.Concretes.Services
                     AiCreditCalculator.ToCredits(p.MonthlyAiCreditUsd, creditSetting),
                     AiCreditCalculator.ApproxAnswers(p.MonthlyAiCreditUsd, creditSetting),
                     p.MaxUserCount, p.MaxConnectedWebsites, p.IsCustomPrice,
-                    p.PlanApps.Select(a => a.AppCode).Order().ToList()))
+                    p.PlanApps.Select(a => a.AppCode).Order().ToList(), p.IsAiCreditUnlimited))
                 .ToList();
 
             var content = new HomeContentResponse(integrations, references, plans);

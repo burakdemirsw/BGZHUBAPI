@@ -33,18 +33,26 @@ public static class SubscriptionStates
     public const string Expired = "EXPIRED";
 }
 
-/// <summary>Aboneliğim ekranı: paket, süre, kullanım ve ödeme için gereken bilgiler. Limitlerde 0 = sınırsız.</summary>
-/// <param name="AiCredit">AI kredisi; şirkete hiç paket atanmamış ve kredi yüklenmemişse boş.</param>
-/// <param name="CreditLoad">Kredi yükleme alanı; geçerli paketi yoksa ya da döviz kuru okunamadıysa boş.</param>
+/// <summary>Şirketin bir lisansı; süresi dolan lisans yenilenene kadar listede kalır.</summary>
+/// <param name="PlanId">Aynı lisans yeniden alınınca süresi uzar.</param>
+public record SubscriptionLicenceResponse(
+    Guid PlanId,
+    string PlanName,
+    string State,
+    string BillingPeriod,
+    DateTime StartDate,
+    DateTime EndDate,
+    int DaysRemaining,
+    List<string> AppCodes);
+
+/// <summary>Aboneliğim ekranı: lisanslar, süreleri, kullanım ve ödeme için gereken bilgiler. Limitlerde 0 = sınırsız.</summary>
+/// <param name="AppCodes">Süren lisansların açtığı uygulamalar.</param>
+/// <param name="AiCredit">AI kredisi; AI kullanan lisansı ve yüklenmiş kredisi yoksa boş.</param>
+/// <param name="CreditLoad">Kredi yükleme alanı; AI kullanan geçerli lisans yoksa ya da döviz kuru okunamadıysa boş.</param>
 public record SubscriptionOverviewResponse(
     string State,
     string? CompanyName,
-    Guid? PlanId,
-    string? PlanName,
-    string? BillingPeriod,
-    DateTime? StartDate,
-    DateTime? EndDate,
-    int DaysRemaining,
+    List<SubscriptionLicenceResponse> Licences,
     List<string> AppCodes,
     AiCreditStatus? AiCredit,
     AiCreditLoadOptions? CreditLoad,
@@ -58,24 +66,30 @@ public record SubscriptionOverviewResponse(
     string? BillingPhone,
     string? BillingAddress);
 
-/// <summary>Yan menüdeki paket / kalan kredi ve Uygulamalar ekranındaki kısa uyarı için durum.</summary>
+/// <summary>Yan menüdeki lisans / kalan kredi ve Uygulamalar ekranı için kısa durum.</summary>
+/// <param name="PlanName">Tek lisansta adı, birden çoğunda "3 lisans".</param>
+/// <param name="EndDate">En yakın bitiş tarihi.</param>
 public record SubscriptionStateResponse(
     string State, string? PlanName, DateTime? EndDate, int DaysRemaining, bool IsAiCreditLow, bool IsAiCreditExhausted,
-    AiCreditStatus? AiCredit);
+    AiCreditStatus? AiCredit, List<string> AppCodes);
 
-/// <summary>Sistem Yöneticisi'nin şirkete paket ataması; tutar verilirse ödeme kaydı da yazılır (havale vb.).</summary>
+/// <summary>Sistem Yöneticisi'nin şirkete lisans vermesi; tutar verilirse ödeme kaydı da yazılır (havale vb.).</summary>
+/// <param name="EndDate">Verilirse seçilen bütün lisansların bitişi olur.</param>
 public record AssignSubscriptionRequest(
     Guid CompanyId,
-    Guid PlanId,
+    List<Guid> PlanIds,
     string BillingPeriod,
     DateTime? EndDate,
     decimal? PaidAmount,
     string? PaymentMethod);
 
-/// <summary>Ne alınacağı: ya paket (PlanId + BillingPeriod) ya AI kredisi (CreditAmount: yüklenecek TL, KDV hariç).</summary>
-public record CheckoutItemRequest(Guid? PlanId, string? BillingPeriod, decimal? CreditAmount);
+/// <summary>Ne alınacağı: ya lisanslar (PlanIds + BillingPeriod) ya AI kredisi (CreditAmount: yüklenecek TL, KDV hariç).</summary>
+public record CheckoutItemRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmount);
+
+public record CheckoutLineResponse(string Name, decimal ListPrice);
 
 /// <summary>Ödenecek tutarın dökümü; NetAmount, VatAmount ve TotalAmount TL'dir. Credits kredi yüklemede dolar.</summary>
+/// <param name="Lines">Alınan lisanslar; kredi yüklemede boş.</param>
 public record CheckoutQuoteResponse(
     string Description,
     decimal ListPrice,
@@ -85,9 +99,10 @@ public record CheckoutQuoteResponse(
     decimal VatRate,
     decimal VatAmount,
     decimal TotalAmount,
+    IReadOnlyList<CheckoutLineResponse> Lines,
     decimal? Credits = null);
 
-public record StartCheckoutRequest(Guid? PlanId, string? BillingPeriod, decimal? CreditAmount, string Phone, string Address);
+public record StartCheckoutRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmount, string Phone, string Address);
 
 public record StartCheckoutResponse(Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote);
 

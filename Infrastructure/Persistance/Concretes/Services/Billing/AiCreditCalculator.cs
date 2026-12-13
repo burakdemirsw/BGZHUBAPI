@@ -14,7 +14,7 @@ namespace Persistance.Concretes.Services.Billing
     public static class AiCreditCalculator
     {
         /// <summary>
-        /// Aylık kredinin dönemi: abonelik gününde yenilenir (takvim ayında değil), yıllık pakette de ay ay verilir. Sınırlar
+        /// Aylık kredinin dönemi: abonelik gününde yenilenir (takvim ayında değil), yıllık lisansta da ay ay verilir. Sınırlar
         /// başlangıçtan hesaplanır: 31'inde başlayan abonelik şubattan sonra 28'ine kaymaz. Süresi biten abonelikte son
         /// dönemde kalınır, yeni kredi verilmez.
         /// </summary>
@@ -28,13 +28,9 @@ namespace Persistance.Concretes.Services.Billing
             return (anchor.AddMonths(month), anchor.AddMonths(month + 1));
         }
 
-        /// <summary>Paketin dönemlik kredisi. Pakette 0 sınırsız demektir, cüzdanda null tutulur; paket yoksa kredi de yoktur.</summary>
-        public static decimal? AllowanceOf(Plan? plan)
-        {
-            if (plan is null)
-                return 0;
-            return plan.MonthlyAiCreditUsd > 0 ? plan.MonthlyAiCreditUsd : null;
-        }
+        /// <summary>Lisansların dönemlik kredilerinin toplamı; biri sınırsızsa null (cüzdanda null = sınırsız).</summary>
+        public static decimal? AllowanceOf(IReadOnlyCollection<Plan> plans) =>
+            plans.Any(p => p.IsAiCreditUnlimited) ? null : plans.Sum(p => p.MonthlyAiCreditUsd);
 
         public static AiCreditStatus StatusOf(AiCreditWallet wallet, AiCreditSetting setting)
         {

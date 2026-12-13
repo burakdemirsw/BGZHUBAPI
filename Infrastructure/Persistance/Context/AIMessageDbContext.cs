@@ -120,6 +120,7 @@ namespace Persistance.Context
         public DbSet<AiCreditTransaction> AiCreditTransactions { get; set; }
         public DbSet<Subscription> Subscriptions { get; set; }
         public DbSet<SubscriptionPayment> SubscriptionPayments { get; set; }
+        public DbSet<SubscriptionPaymentItem> SubscriptionPaymentItems { get; set; }
         public DbSet<SubscriptionUsage> SubscriptionUsages { get; set; }
 
         // AI Request Logs
@@ -2608,6 +2609,17 @@ namespace Persistance.Context
                 entity.HasOne(e => e.Plan)
                     .WithMany(p => p.PlanApps)
                     .HasForeignKey(e => e.PlanId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<SubscriptionPaymentItem>(entity =>
+            {
+                entity.ToTable("SubscriptionPaymentItems");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.ListPrice).HasPrecision(18, 2);
+                entity.HasOne<SubscriptionPayment>()
+                    .WithMany()
+                    .HasForeignKey(e => e.PaymentId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
 

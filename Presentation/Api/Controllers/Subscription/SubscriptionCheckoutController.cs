@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers.Subscription;
 
-/// <summary>Paket / AI kredisi için kartla ödeme (PayTR iFrame).</summary>
+/// <summary>Uygulama lisansı / AI kredisi için kartla ödeme (PayTR iFrame).</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(AuthenticationSchemes = "Admin")]
@@ -20,7 +20,7 @@ public class SubscriptionCheckoutController(ISubscriptionCheckoutService service
     /// <summary>Ödenecek tutar: kur, KDV ve toplam.</summary>
     [HttpPost("quote")]
     public async Task<ActionResult<ApiResponse<CheckoutQuoteResponse>>> GetQuote([FromBody] CheckoutItemRequest request, CancellationToken cancellationToken) =>
-        Ok(ApiResponse<CheckoutQuoteResponse>.Success(await service.GetQuoteAsync(request, cancellationToken)));
+        Ok(ApiResponse<CheckoutQuoteResponse>.Success(await service.GetQuoteAsync(CurrentUserId, request, cancellationToken)));
 
     /// <summary>Ödeme kaydı açar ve PayTR formunun adresini döner.</summary>
     [HttpPost("start")]

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -247,7 +248,7 @@ public class StorefrontChatService(
         await messageWriter.NotifyAsync(session, message);
 
         // Temsilci sohbeti devraldıysa ya da şirketin AI kredisi bittiyse cevabı temsilci verir
-        var isWaitingOperator = session.IsAiPaused || !await aiCreditService.HasCreditAsync(session.CompanyId, cancellationToken);
+        var isWaitingOperator = session.IsAiPaused || !await aiCreditService.HasCreditAsync(session.CompanyId, AppCodes.StorefrontAssistant, cancellationToken);
         // Ziyaretçi sayfayı hemen kapatsa da bildirim gider; sessize alınan sohbette gitmez
         if (!session.IsMuted)
         {

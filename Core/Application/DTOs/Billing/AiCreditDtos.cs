@@ -24,11 +24,11 @@ public static class AiCreditAlertLevels
 /// Şirketin AI kredisi. Kalan = aylık kredinin kalanı + yüklenen kredi. Müşteriye de döndüğü için dolar maliyeti ve kâr
 /// payı burada yazmaz.
 /// </summary>
-/// <param name="IsUnlimited">Paketin AI kredisi sınırsız; diğer sayılara bakılmaz.</param>
-/// <param name="MonthlyCredits">Paketin bu dönem verdiği kredi.</param>
+/// <param name="IsUnlimited">AI kullanımı krediden düşmez (özel anlaşma); diğer sayılara bakılmaz.</param>
+/// <param name="MonthlyCredits">Lisansların bu dönem verdiği toplam kredi.</param>
 /// <param name="UsedCredits">Bu dönem harcanan kredi (yüklenenden harcanan dahil).</param>
 /// <param name="LoadedCredits">Yüklenen krediden kalan; dönem bitince silinmez.</param>
-/// <param name="PeriodEnd">Aylık kredinin yenileneceği tarih; paketi yoksa boş.</param>
+/// <param name="PeriodEnd">Aylık kredinin yenileneceği tarih; lisansı yoksa boş.</param>
 /// <param name="ApproxAnswers">Kalan krediyle alınabilecek yaklaşık AI cevabı.</param>
 public record AiCreditStatus(
     bool IsUnlimited,

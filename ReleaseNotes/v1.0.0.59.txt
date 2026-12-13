@@ -1,0 +1,11 @@
+Sürüm 1.0.0.59 - 13.12.2026 23:30
+
+Abonelik
+- Uygulamalar artık ayrı ayrı lisansla alınabilir; bir şirket aynı anda birden çok lisans kullanabilir ve her birinin bitiş
+  tarihi ayrıdır. Birkaç lisans tek ödemeyle alınır.
+- Bir uygulamanın lisansı bitince yalnız o uygulamanın SMS gönderimi, yapay zekâsı ve otomatik işleri durur; öteki uygulamalar
+  çalışmaya devam eder.
+- Bütün uygulamaları açan lisansa geçildiğinde eldeki lisansların kalan günleri fiyat oranında yeni lisansa eklenir.
+- Yapay zekâ ücreti lisanstan ayrıdır: AI kullanan uygulamanın lisansıyla her ay hediye kredi gelir, sonrası yüklenen krediden
+  harcanır. Yapay zekâ kullanmayan uygulamalarda AI ücreti yoktur.
+- Süresi aynı gün biten lisanslar için tek hatırlatma maili gider.

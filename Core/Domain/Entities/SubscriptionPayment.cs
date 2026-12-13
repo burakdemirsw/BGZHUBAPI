@@ -19,6 +19,8 @@ namespace Domain.Entities
 
         /// <summary>SubscriptionPaymentStatuses; eski kayıtlarda boş (IsSuccess'e bakılır).</summary>
         public string? Status { get; set; }
+
+        /// <summary>Tek lisans alındıysa o; ödemenin bütün lisansları SubscriptionPaymentItem'dadır.</summary>
         public Guid? PlanId { get; set; }
         public string? BillingPeriod { get; set; }
 

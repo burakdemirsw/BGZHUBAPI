@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
 using Application.DTOs.Company;
 using Application.Services;
 using Domain.Entities;
@@ -132,7 +133,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             var code = await _verificationCodeService.CreateAsync(
                 new CreateVerificationCodeRequest(companyId, extensionId, normalizedOrderNumber));
 
-            var smsResult = await _smsSenderService.SendSmsAsync(companyId, phone, BuildSmsMessage(code.Key), smsProviderCode, cancellationToken);
+            var smsResult = await _smsSenderService.SendSmsAsync(companyId, AppCodes.OrderTracking, phone, BuildSmsMessage(code.Key), smsProviderCode, cancellationToken);
             if (!smsResult.IsSuccess)
                 throw AppErrors.OrderTrackingSmsFailed(smsResult.ErrorMessage);
 
@@ -164,7 +165,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             if (string.IsNullOrWhiteSpace(phone))
                 throw AppErrors.OrderTrackingPhoneNotFound;
 
-            var smsResult = await _smsSenderService.SendSmsAsync(companyId, phone, message, smsProviderCode, cancellationToken);
+            var smsResult = await _smsSenderService.SendSmsAsync(companyId, AppCodes.OrderTracking, phone, message, smsProviderCode, cancellationToken);
             if (!smsResult.IsSuccess)
                 throw AppErrors.OrderTrackingSmsFailed(smsResult.ErrorMessage);
 

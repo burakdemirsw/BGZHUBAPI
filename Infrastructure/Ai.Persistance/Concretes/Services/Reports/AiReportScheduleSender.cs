@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Ai.Application.DTOs.Report;
 using Ai.Application.Repositories;
 using Ai.Domain.Entities;
+using Application.DTOs.Billing;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
@@ -39,7 +40,7 @@ internal sealed class AiReportScheduleSender(
     internal async Task<int> SendDueAsync(int maxReports, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(AppCodes.AiChat, cancellationToken);
         var dueIds = await scheduleRepository
             .GetWhere(schedule => schedule.IsActive && schedule.NextRunDate <= now
                 && !stoppedCompanyIds.Contains(schedule.Report.CompanyId), tracking: false)

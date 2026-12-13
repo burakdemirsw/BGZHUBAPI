@@ -22,33 +22,40 @@ namespace Persistance.Concretes.Services.Billing
         /// <summary>Servis açıldığında eskiden başlamış / bitmiş aboneliklere mail gitmesin diye geriye bakılan süre.</summary>
         private static readonly TimeSpan RecentWindow = TimeSpan.FromDays(2);
 
-        /// <summary>Paket değişince eski satır, yenisiyle aynı anda kapatılır.</summary>
+        /// <summary>Başka lisansa geçince eski satır, yenisiyle aynı anda kapatılır.</summary>
         private static readonly TimeSpan SameChangeWindow = TimeSpan.FromMinutes(1);
         private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
         /// <inheritdoc />
-        public Task PlanAppliedAsync(Guid subscriptionId, CancellationToken cancellationToken = default) => GuardAsync(async () =>
+        public Task PlansAppliedAsync(IReadOnlyCollection<Guid> subscriptionIds, CancellationToken cancellationToken = default) => GuardAsync(async () =>
         {
-            if (await FindAsync(subscriptionId, cancellationToken) is not { } subscription)
-                return;
-            if (subscription.BillingPeriod == SubscriptionBillingPeriods.Trial)
+            var subscriptions = await context.Subscriptions.AsNoTracking()
+                .Include(s => s.Plan)
+                .Where(s => subscriptionIds.Contains(s.Id))
+                .OrderBy(s => s.Plan!.SortOrder)
+                .ToListAsync(cancellationToken);
+
+            var applied = new List<(string Code, string? PreviousPlanName, SubscriptionEntity Subscription)>();
+            foreach (var subscription in subscriptions)
             {
-                await EnqueueTrialStartedAsync(subscription, cancellationToken);
-                return;
+                if (IsTrial(subscription))
+                    await EnqueueTrialStartedAsync(subscription, cancellationToken);
+                else if (subscription.UpdatedDate > subscription.CreatedDate)
+                    applied.Add((MailTemplateCodes.SubscriptionRenewed, null, subscription)); // satır yeni açılmadı, süresi uzadı
+                else if (await FindPreviousPlanNamesAsync(subscription, cancellationToken) is { } previous)
+                    applied.Add((MailTemplateCodes.SubscriptionChanged, previous, subscription));
+                else
+                    applied.Add((MailTemplateCodes.SubscriptionStarted, null, subscription));
             }
 
-            var variables = VariablesOf(subscription);
-            var code = MailTemplateCodes.SubscriptionStarted;
-            if (subscription.UpdatedDate > subscription.CreatedDate)
+            // Birlikte alınan lisanslar tek mailde yazılır
+            foreach (var group in applied.GroupBy(a => (a.Code, a.PreviousPlanName, a.Subscription.EndDate.Date)))
             {
-                code = MailTemplateCodes.SubscriptionRenewed; // satır yeni açılmadı, süresi uzadı
+                var variables = VariablesOf(group.Select(a => a.Subscription).ToList());
+                if (group.Key.PreviousPlanName is { } previous)
+                    variables[MailVariables.PreviousPlanName] = previous;
+                await outbox.EnqueueAsync(new AccountMail(group.First().Subscription.CompanyId, group.Key.Code, variables), cancellationToken);
             }
-            else if (await FindPreviousPlanNameAsync(subscription, cancellationToken) is { } previousPlanName)
-            {
-                code = MailTemplateCodes.SubscriptionChanged;
-                variables[MailVariables.PreviousPlanName] = previousPlanName;
-            }
-            await outbox.EnqueueAsync(new AccountMail(subscription.CompanyId, code, variables), cancellationToken);
         });
 
         /// <inheritdoc />
@@ -56,7 +63,7 @@ namespace Persistance.Concretes.Services.Billing
         {
             if (await FindAsync(subscriptionId, cancellationToken) is not { } subscription)
                 return;
-            var variables = VariablesOf(subscription);
+            var variables = VariablesOf([subscription]);
             variables[MailVariables.CancelDate] = DateText(subscription.CancelledDate ?? DateTime.Now);
             await outbox.EnqueueAsync(new AccountMail(subscription.CompanyId, MailTemplateCodes.SubscriptionCancelled, variables), cancellationToken);
         });
@@ -94,26 +101,34 @@ namespace Persistance.Concretes.Services.Billing
                 .ToListAsync(cancellationToken);
 
             var written = 0;
-            foreach (var subscription in rows.GroupBy(s => s.CompanyId).Select(g => g.MaxBy(s => s.EndDate)!))
+            var licensedCompanies = rows.Where(s => !IsTrial(s) && s.EndDate > now).Select(s => s.CompanyId).ToHashSet();
+            // Lisans almış müşteriye denemenin bitişi yazılmaz; aynı gün biten lisanslar tek mailde toplanır
+            var groups = rows
+                .Where(s => !IsTrial(s) || !licensedCompanies.Contains(s.CompanyId))
+                .GroupBy(s => (s.CompanyId, IsTrial: IsTrial(s), s.EndDate.Date))
+                .Select(g => g.OrderBy(s => s.StartDate).ThenBy(s => s.Id).ToList());
+            foreach (var group in groups)
             {
-                if (subscription.EndDate <= now)
+                var first = group[0];
+                if (group.Max(s => s.EndDate) <= now)
                 {
                     written += await outbox.EnqueueAsync(new AccountMail(
-                        subscription.CompanyId, MailTemplateCodes.SubscriptionExpired, VariablesOf(subscription),
-                        $"EXPIRED:{subscription.Id:N}:{DateKey(subscription.EndDate)}"), cancellationToken);
+                        first.CompanyId, MailTemplateCodes.SubscriptionExpired, VariablesOf(group),
+                        $"EXPIRED:{first.Id:N}:{DateKey(first.EndDate)}"), cancellationToken);
                     continue;
                 }
 
-                if (subscription.BillingPeriod == SubscriptionBillingPeriods.Trial && subscription.StartDate > recent)
-                    written += await EnqueueTrialStartedAsync(subscription, cancellationToken);
-                written += await EnqueueExpiringAsync(subscription, reminderDays, now, cancellationToken);
+                if (IsTrial(first) && first.StartDate > recent)
+                    written += await EnqueueTrialStartedAsync(first, cancellationToken);
+                written += await EnqueueExpiringAsync(group, reminderDays, now, cancellationToken);
             }
             return written;
         }
 
         private async Task<int> EnqueueExpiringAsync(
-            SubscriptionEntity subscription, IReadOnlyCollection<int> reminderDays, DateTime now, CancellationToken cancellationToken)
+            List<SubscriptionEntity> group, IReadOnlyCollection<int> reminderDays, DateTime now, CancellationToken cancellationToken)
         {
+            var subscription = group[0];
             var daysLeft = (int)Math.Ceiling((subscription.EndDate - now).TotalDays);
             // 7 günlük denemeye başladığı gün "7 gün kaldı" yazılmaz
             var totalDays = (subscription.EndDate - subscription.StartDate).TotalDays;
@@ -121,37 +136,42 @@ namespace Persistance.Concretes.Services.Billing
             if (reminder == 0)
                 return 0;
 
-            var variables = VariablesOf(subscription);
+            var variables = VariablesOf(group);
             variables[MailVariables.DaysLeft] = daysLeft.ToString(CultureInfo.InvariantCulture);
-            var code = subscription.BillingPeriod == SubscriptionBillingPeriods.Trial ? MailTemplateCodes.TrialExpiring : MailTemplateCodes.SubscriptionExpiring;
+            var code = IsTrial(subscription) ? MailTemplateCodes.TrialExpiring : MailTemplateCodes.SubscriptionExpiring;
             return await outbox.EnqueueAsync(new AccountMail(
                 subscription.CompanyId, code, variables, $"EXPIRING:{subscription.Id:N}:{DateKey(subscription.EndDate)}:{reminder}"), cancellationToken);
         }
 
         private Task<int> EnqueueTrialStartedAsync(SubscriptionEntity subscription, CancellationToken cancellationToken) =>
             outbox.EnqueueAsync(new AccountMail(
-                subscription.CompanyId, MailTemplateCodes.TrialStarted, VariablesOf(subscription), $"TRIAL:{subscription.Id:N}"), cancellationToken);
+                subscription.CompanyId, MailTemplateCodes.TrialStarted, VariablesOf([subscription]), $"TRIAL:{subscription.Id:N}"), cancellationToken);
 
         private Task<SubscriptionEntity?> FindAsync(Guid id, CancellationToken cancellationToken) =>
             context.Subscriptions.AsNoTracking().Include(s => s.Plan).FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
 
-        /// <summary>Bu abonelik açılırken süresi dolmadan kapanan paket; yoksa null (ilk abonelik).</summary>
-        private Task<string?> FindPreviousPlanNameAsync(SubscriptionEntity current, CancellationToken cancellationToken)
+        /// <summary>Bu lisans açılırken süresi dolmadan kapanan ücretli lisanslar; yoksa null.</summary>
+        private async Task<string?> FindPreviousPlanNamesAsync(SubscriptionEntity current, CancellationToken cancellationToken)
         {
             var changedAfter = current.CreatedDate - SameChangeWindow;
-            return context.Subscriptions.AsNoTracking()
-                .Where(s => s.CompanyId == current.CompanyId && s.Id != current.Id && !s.IsActive
+            var names = await context.Subscriptions.AsNoTracking()
+                .Where(s => s.CompanyId == current.CompanyId && s.Id != current.Id && !s.IsActive && !s.IsCancelled
+                    && s.BillingPeriod != SubscriptionBillingPeriods.Trial
                     && s.UpdatedDate >= changedAfter && s.EndDate > current.StartDate)
-                .OrderByDescending(s => s.EndDate)
+                .OrderBy(s => s.Plan!.SortOrder)
                 .Select(s => s.Plan!.Name)
-                .FirstOrDefaultAsync(cancellationToken)!;
+                .ToListAsync(cancellationToken);
+            return names.Count == 0 ? null : string.Join(", ", names.Distinct());
         }
 
-        private static Dictionary<string, string> VariablesOf(SubscriptionEntity subscription) => new()
+        private static bool IsTrial(SubscriptionEntity subscription) => subscription.BillingPeriod == SubscriptionBillingPeriods.Trial;
+
+        /// <summary>Lisans adları virgülle birleşir; tarihler ilk lisansındır (birlikte verilenler aynı gün biter).</summary>
+        private static Dictionary<string, string> VariablesOf(IReadOnlyList<SubscriptionEntity> subscriptions) => new()
         {
-            [MailVariables.PlanName] = subscription.Plan?.Name ?? "BGZHUB",
-            [MailVariables.StartDate] = DateText(subscription.StartDate),
-            [MailVariables.EndDate] = DateText(subscription.EndDate)
+            [MailVariables.PlanName] = string.Join(", ", subscriptions.Select(s => s.Plan?.Name ?? "BGZHUB")),
+            [MailVariables.StartDate] = DateText(subscriptions[0].StartDate),
+            [MailVariables.EndDate] = DateText(subscriptions[0].EndDate)
         };
 
         private static string DateText(DateTime date) => date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);

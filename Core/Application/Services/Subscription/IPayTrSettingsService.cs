@@ -8,7 +8,7 @@ using Domain.Entities;
 
 namespace Application.Services
 {
-    /// <summary>Paket ve kredi ödemelerinin PayTR mağazası (mağazaların kendi PayTR hesabıyla ilgisi yoktur).</summary>
+    /// <summary>Lisans ve kredi ödemelerinin PayTR mağazası (mağazaların kendi PayTR hesabıyla ilgisi yoktur).</summary>
     public interface IPayTrSettingsService
     {
         /// <summary>Kayıtlı ayar; hiç kaydedilmediyse kapalı ve boş ayar döner.</summary>

@@ -16,11 +16,13 @@ namespace Extension.Application.Services.Sms
         /// Numaraya mesajı şirketin aktif SMS sağlayıcısıyla gönderir. Sağlayıcı yoksa veya
         /// gönderim reddedilirse <see cref="SmsSendResult.IsSuccess"/> false döner.
         /// </summary>
+        /// <param name="appCode">SMS'i gönderen uygulama (AppCodes); lisansı bittiyse SMS gönderilmez.</param>
         /// <param name="providerCode">
         /// Kullanılacak sağlayıcı kodu (netgsm, telsam ...). Boşsa şirketin aktif SMS extension'ı seçilir.
         /// </param>
         Task<SmsSendResult> SendSmsAsync(
             Guid companyId,
+            string appCode,
             string phoneNumber,
             string message,
             string? providerCode = null,

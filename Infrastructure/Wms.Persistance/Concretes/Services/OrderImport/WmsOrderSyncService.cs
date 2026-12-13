@@ -93,7 +93,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             // Arka plan taraması: oturum kullanıcısı yoktur, kayıtların sahibi sistem kullanıcısıdır.
             var ownerId = await _systemUserProvider.ResolveAsync(null, cancellationToken);
             var targets = await ResolveTargetsAsync(null, null, cancellationToken);
-            var stoppedCompanyIds = await _serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+            var stoppedCompanyIds = await _serviceGate.GetStoppedCompanyIdsAsync(null, cancellationToken);
             var results = new List<WmsOrderSyncResult>();
 
             foreach (var target in targets.Where(t => !stoppedCompanyIds.Contains(t.CompanyId)))
