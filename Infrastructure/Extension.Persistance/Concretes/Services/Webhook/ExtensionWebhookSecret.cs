@@ -12,6 +12,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
     {
         public const int TokenLength = 40;
 
+        public const int PasswordLength = 32;
+
         private const string UserNamePrefix = "bgzhub-";
         private const string LowerAlphabet = "abcdefghijkmnpqrstuvwxyz23456789";
         private const string TokenAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -21,7 +23,7 @@ namespace Extension.Persistance.Concretes.Services.Webhook
 
         public static string NewUserName() => UserNamePrefix + RandomText(LowerAlphabet, 10);
 
-        public static string NewPassword() => RandomText(LowerAlphabet, 32);
+        public static string NewPassword() => RandomText(LowerAlphabet, PasswordLength);
 
         public static string Hash(string password)
             => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password)));

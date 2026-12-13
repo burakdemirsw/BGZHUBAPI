@@ -22,6 +22,10 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         private const int ExternalIdMaxLength = 100;
         private const int PayloadMaxLength = 4000;
         private const int ResultMessageMaxLength = 1000;
+
+        /// <summary>Kullanıcı adı / şifresi tutmayan isteğin kaydı bu metinle başlar (durumu "başarısız"; alınan bildirim sayılmaz).</summary>
+        private const string RejectedMessagePrefix = "Reddedildi: ";
+
         private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(1);
         private static long _lastCleanupTicks;
 
@@ -77,12 +81,9 @@ namespace Extension.Persistance.Concretes.Services.Webhook
 
             // Anahtar tek başına yeterlidir (sitenin gövde biçimi belgelenmemiştir); site kullanıcı adı / şifre
             // gönderiyorsa onlar da tutmalıdır.
-            if (webhook is null
-                || ExtensionCodeNormalizer.Normalize(webhook.ExtensionCode) != provider
-                || (request.UserName is { } userName && !string.Equals(userName.Trim(), webhook.UserName, StringComparison.Ordinal))
-                || (request.Password is { } password && !ExtensionWebhookSecret.Verify(password, webhook.PasswordHash)))
+            if (webhook is null || ExtensionCodeNormalizer.Normalize(webhook.ExtensionCode) != provider)
             {
-                _logger.LogWarning("Eklenti bildirimi reddedildi: adres anahtarı, kullanıcı adı ya da şifre hatalı. Provider={Provider}, Resource={Resource}", provider, resource);
+                _logger.LogWarning("Eklenti bildirimi reddedildi: adres anahtarı hatalı. Provider={Provider}, Resource={Resource}", provider, resource);
                 throw AppErrors.ExtensionWebhookUnauthorized;
             }
 
@@ -99,6 +100,13 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 CreatedDate = now,
                 UpdatedDate = now,
             };
+
+            if (FindCredentialMismatch(request, webhook.UserName, webhook.PasswordHash) is { } mismatch)
+            {
+                _logger.LogWarning("Eklenti bildirimi reddedildi: {Reason} Provider={Provider}, Resource={Resource}", mismatch, provider, resource);
+                await SaveRejectedEventAsync(webhookEvent, mismatch);
+                throw AppErrors.ExtensionWebhookUnauthorized;
+            }
 
             var outcome = webhook.IsEnabled
                 ? await DispatchAsync(webhookEvent, request, cancellationToken)
@@ -125,7 +133,9 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 .Select(w => new { w.Token, w.UserName, w.PasswordHash })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var events = _eventRepository.GetWhere(e => e.CompanyExtensionId == companyExtensionId, tracking: false);
+            var events = _eventRepository.GetWhere(
+                e => e.CompanyExtensionId == companyExtensionId
+                     && (e.ResultMessage == null || !e.ResultMessage.StartsWith(RejectedMessagePrefix)), tracking: false);
             var lastReceivedDate = await events.MaxAsync(e => (DateTime?)e.CreatedDate, cancellationToken);
             var todayStart = TurkeyTodayStartUtc();
             var todayCount = await events.CountAsync(e => e.CreatedDate >= todayStart, cancellationToken);
@@ -181,6 +191,46 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 extension.CompanyId, companyExtensionId, userId);
 
             return new ExtensionWebhookCredentialsResponse(webhook.Token, webhook.UserName, password);
+        }
+
+        /// <summary>
+        /// Sitenin gönderdiği kullanıcı adı / şifre tutmuyorsa nedeni, tutuyorsa (ya da gönderilmediyse) null. Nedende
+        /// değerlerin kendisi yazılmaz; yalnız hangisinin tutmadığı ve uzunluklar.
+        /// </summary>
+        private static string? FindCredentialMismatch(ExtensionWebhookRequest request, string expectedUserName, string? passwordHash)
+        {
+            var reasons = new List<string>(2);
+
+            if (request.UserName?.Trim() is { } userName && !string.Equals(userName, expectedUserName, StringComparison.Ordinal))
+            {
+                var detail = string.Equals(userName, expectedUserName, StringComparison.OrdinalIgnoreCase) ? ", yalnız büyük / küçük harf farklı" : "";
+                reasons.Add($"kullanıcı adı tutmadı (gelen {userName.Length}, beklenen {expectedUserName.Length} karakter{detail})");
+            }
+
+            if (request.Password is { } password && !ExtensionWebhookSecret.Verify(password, passwordHash))
+            {
+                var normalized = string.Concat(password.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
+                var detail = ExtensionWebhookSecret.Verify(normalized, passwordHash) ? ", yalnız boşluk ya da büyük / küçük harf farklı" : "";
+                reasons.Add($"şifre tutmadı (gelen {password.Length}, beklenen {ExtensionWebhookSecret.PasswordLength} karakter{detail})");
+            }
+
+            return reasons.Count == 0 ? null : string.Join("; ", reasons) + ".";
+        }
+
+        /// <summary>Reddedilen isteği nedeniyle kaydeder; kayıt yazılamazsa siteye yine 401 döner.</summary>
+        private async Task SaveRejectedEventAsync(ExtensionWebhookEvent webhookEvent, string reason)
+        {
+            webhookEvent.StatusCode = EventStatuses.Failed;
+            webhookEvent.ResultMessage = Truncate(RejectedMessagePrefix + reason, ResultMessageMaxLength);
+            try
+            {
+                await _eventRepository.AddAsync(webhookEvent);
+                await _eventRepository.SaveChangesAsync();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Reddedilen eklenti bildirimi kaydedilemedi. CompanyExtensionId={CompanyExtensionId}", webhookEvent.CompanyExtensionId);
+            }
         }
 
         /// <summary>Bildirimi o türü işleyen uygulamalara verir; biri hata verirse diğerleri yine alır.</summary>
