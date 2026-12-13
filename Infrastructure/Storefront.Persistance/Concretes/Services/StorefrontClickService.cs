@@ -35,6 +35,7 @@ public class StorefrontClickService(
         StorefrontCodes.ClickPlacements.Assistant,
         StorefrontCodes.ClickPlacements.ProductCard,
         StorefrontCodes.ClickPlacements.ProductSheet,
+        StorefrontCodes.ClickPlacements.Footer,
     ];
 
     private static readonly string[] ProductActions =
@@ -45,7 +46,7 @@ public class StorefrontClickService(
     ];
 
     /// <summary>Yönlendirme olmayan tıklamalar; her biri tek satırdır.</summary>
-    private static readonly string[] FixedTypes = [StorefrontCodes.ClickTypes.ChatOpen, .. ProductActions];
+    private static readonly string[] FixedTypes = [StorefrontCodes.ClickTypes.ChatOpen, .. ProductActions, StorefrontCodes.ClickTypes.PoweredBy];
 
     /// <summary>Tıklanan şey; aynı türde birden çok yönlendirme Target ile ayrılır.</summary>
     private sealed record ClickTarget(string Type, string? Label, string? Target);
@@ -161,7 +162,7 @@ public class StorefrontClickService(
             await clicks.Select(c => c.VisitorId).Distinct().CountAsync(cancellationToken),
             await clicks.CountAsync(cancellationToken));
 
-    /// <summary>Şu an tıklanabilecekler: sohbeti açma, ürün düğmeleri ve ayardaki yönlendirmeler.</summary>
+    /// <summary>Şu an tıklanabilecekler: sohbeti açma, ürün düğmeleri, "Powered by" bağlantısı ve ayardaki yönlendirmeler.</summary>
     private List<ClickTarget> GetCurrentTargets(StorefrontWidget? widget)
     {
         var targets = FixedTypes.Select(type => new ClickTarget(type, null, null)).ToList();
@@ -230,9 +231,11 @@ public class StorefrontClickService(
                 .FirstOrDefaultAsync(cancellationToken);
     }
 
-    /// <summary>Ürün düğmesi, sohbeti açma ya da istekteki adresin / sorunun ayardaki karşılığı; yoksa null.</summary>
+    /// <summary>"Powered by" bağlantısı, ürün düğmesi, sohbeti açma ya da istekteki adresin / sorunun ayardaki karşılığı; yoksa null.</summary>
     private async Task<ClickTarget?> ResolveTargetAsync(StorefrontWidget widget, StorefrontClickRequest request, CancellationToken cancellationToken)
     {
+        if (request.Placement == StorefrontCodes.ClickPlacements.Footer)
+            return new ClickTarget(StorefrontCodes.ClickTypes.PoweredBy, null, null);
         if (!string.IsNullOrWhiteSpace(request.ProductAction))
             return ProductActions.Contains(request.ProductAction)
                 ? new ClickTarget(request.ProductAction, null, await FindProductIdAsync(widget, request.ProductId, cancellationToken))

@@ -53,7 +53,7 @@ namespace Persistance.Concretes.Services
                 .OrderBy(e => e.Category.SortOrder)
                 .ThenBy(e => e.Category.Name)
                 .ThenBy(e => e.Name)
-                .Select(e => new HomeIntegrationResponse(e.Name, e.PhotoUrl))
+                .Select(e => new HomeIntegrationResponse(e.Name, e.PhotoUrl, e.Category.Name))
                 .ToListAsync(cancellationToken);
             var references = await _siteReferenceRepository
                 .GetWhere(r => r.IsActive, tracking: false)

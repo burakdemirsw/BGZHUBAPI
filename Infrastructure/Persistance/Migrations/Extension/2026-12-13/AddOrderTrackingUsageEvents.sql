@@ -9,6 +9,8 @@
                                      VisitorId tarayıcıda üretilen rastgele değerdir; ad, telefon, IP ve sipariş
                                      numarası tutulmaz.
 
+    "Powered by" bağlantısının tıklamaları (powered_by) AddOrderTrackingPoweredByUsage.sql ile eklenir.
+
     API'den önce çalıştırılır. İdempotenttir; tekrar çalıştırılabilir. Çalıştırma: sqlcmd -f 65001
 */
 

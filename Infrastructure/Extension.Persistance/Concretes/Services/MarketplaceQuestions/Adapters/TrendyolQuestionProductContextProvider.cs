@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Helpers.SizeAdvice;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.MarketplaceQuestions;
@@ -15,17 +17,21 @@ namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters
 /// <summary>
 /// Trendyol sorusunun ürününü (productMainId; yoksa barkod) onaylı ürün içeriğinden ve V2 stok listesinden okuyup
 /// AI'a verilecek özete çevirir: başlık, açıklama (beden ölçüleri çoğunlukla buradadır), özellikler, renk / beden stok durumu.
+/// Beden hesabı için aynı ürünü yapılandırılmış olarak da döner.
 /// Stok adedi verilmez; yalnızca stokta / tükendi bilgisi geçer.
 /// </summary>
 public sealed partial class TrendyolQuestionProductContextProvider(ITrendyolService trendyolService) : IMarketplaceQuestionProductContextProvider
 {
     // Uzun açıklamalar modelin bağlamını doldurmasın; ölçü tablosu genelde ilk paragraflardadır.
     private const int MaxDescriptionLength = 3000;
+    /// <summary>Beden hesabı için okunan metin: ölçüler açıklamanın sonunda da olabilir.</summary>
+    private const int MaxSizeDescriptionLength = 20000;
     private const int InventoryPageSize = 100;
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     public string ProviderCode => "trendyol";
 
-    public async Task<string?> GetProductContextAsync(Guid companyId, string? productCode, string? barcode, CancellationToken cancellationToken = default)
+    public async Task<MarketplaceQuestionProductContext?> GetProductContextAsync(Guid companyId, string? productCode, string? barcode, CancellationToken cancellationToken = default)
     {
         TrendyolApprovedProductResponse? products = null;
         if (!string.IsNullOrWhiteSpace(productCode))
@@ -38,8 +44,37 @@ public sealed partial class TrendyolQuestionProductContextProvider(ITrendyolServ
             return null;
 
         var stockByBarcode = await GetStockByBarcodeAsync(companyId, contents[0].ProductMainId, cancellationToken);
-        return Format(contents, stockByBarcode);
+        return new MarketplaceQuestionProductContext(
+            Format(contents, stockByBarcode),
+            ToSizeProduct(contents, stockByBarcode),
+            FindAttribute(contents, "cinsiyet"));
     }
+
+    /// <summary>
+    /// Beden hesabının ürünü. Kalıp ve esneklik Trendyol'da açıklama yerine özellikte yazabilir ("Kalıp: Bol"); hesap
+    /// açıklamadaki "bol kalıp" yazımını okuduğu için açıklamanın sonuna eklenir.
+    /// </summary>
+    private static SizeAdviceProduct ToSizeProduct(List<TrendyolApprovedProduct> contents, Dictionary<string, int> stockByBarcode)
+    {
+        var first = contents[0];
+        var description = new StringBuilder(ToPlainText(first.Description, MaxSizeDescriptionLength));
+        if (FindAttribute(contents, "kalıp") is { } fit)
+            description.Append('\n').Append(fit).Append(" kalıp");
+
+        var variants = contents
+            .SelectMany(c => c.Variants)
+            .Where(v => v.IsOnSale != false)
+            .Select(v => new SizeAdviceVariant(VariantLabel(v), v.Barcode is null || !stockByBarcode.TryGetValue(v.Barcode, out var quantity) || quantity > 0))
+            .ToList();
+        return new SizeAdviceProduct(first.Title, first.Category?.Name, description.ToString(), variants);
+    }
+
+    private static string? FindAttribute(List<TrendyolApprovedProduct> contents, string name) =>
+        contents
+            .SelectMany(c => c.Attributes)
+            .Where(a => a.AttributeName?.Trim().ToLower(Turkish) == name)
+            .Select(AttributeValue)
+            .FirstOrDefault(v => !string.IsNullOrEmpty(v));
 
     private async Task<Dictionary<string, int>> GetStockByBarcodeAsync(Guid companyId, string? productMainId, CancellationToken cancellationToken)
     {
@@ -77,7 +112,7 @@ public sealed partial class TrendyolQuestionProductContextProvider(ITrendyolServ
         if (attributes.Count > 0)
             text.AppendLine($"Özellikler: {string.Join("; ", attributes)}");
 
-        var description = ToPlainText(first.Description);
+        var description = ToPlainText(first.Description, MaxDescriptionLength);
         if (description.Length > 0)
             text.AppendLine($"Açıklama: {description}");
 
@@ -137,7 +172,7 @@ public sealed partial class TrendyolQuestionProductContextProvider(ITrendyolServ
     private static bool IsColorAttribute(string? name) =>
         name is not null && (name.Contains("renk", StringComparison.OrdinalIgnoreCase) || name.Contains("color", StringComparison.OrdinalIgnoreCase));
 
-    private static string ToPlainText(string? html)
+    private static string ToPlainText(string? html, int maxLength)
     {
         if (string.IsNullOrWhiteSpace(html))
             return string.Empty;
@@ -148,7 +183,7 @@ public sealed partial class TrendyolQuestionProductContextProvider(ITrendyolServ
         text = SpaceRegex().Replace(text, " ");
         text = NewLineRegex().Replace(text, "\n").Trim();
 
-        return text.Length <= MaxDescriptionLength ? text : text[..MaxDescriptionLength] + "…";
+        return text.Length <= maxLength ? text : text[..maxLength] + "…";
     }
 
     [GeneratedRegex(@"<\s*(br|/p|/li|/div|/h\d|/tr)\s*/?\s*>", RegexOptions.IgnoreCase)]

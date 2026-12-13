@@ -46,6 +46,7 @@ public sealed class MarketplaceQuestionAnswerService(
     IAiCreditService aiCreditService,
     IEnumerable<IMarketplaceQuestionAnswerSender> answerSenders,
     IEnumerable<IMarketplaceQuestionProductContextProvider> productContextProviders,
+    IMarketplaceQuestionSizeAdviceService sizeAdviceService,
     IMarketplaceQuestionPushNotifier pushNotifier,
     IEnumerable<IMarketplaceQuestionChangeListener> changeListeners,
     ILogger<MarketplaceQuestionAnswerService> logger) : IMarketplaceQuestionAnswerService
@@ -263,7 +264,8 @@ public sealed class MarketplaceQuestionAnswerService(
             generation.ProductContext,
             generation.KnowledgeCount,
             generation.Error,
-            log);
+            log,
+            generation.SizeAdvice);
     }
 
     /// <inheritdoc />
@@ -698,7 +700,12 @@ public sealed class MarketplaceQuestionAnswerService(
         Guid? userId,
         CancellationToken cancellationToken)
     {
-        var productContext = await TryGetProductContextAsync(source, cancellationToken);
+        var product = await TryGetProductContextAsync(source, cancellationToken);
+        var productContext = product?.Text;
+        var sizeAdvice = product is null
+            ? null
+            : await sizeAdviceService.AdviseAsync(
+                source.CompanyId, product, source.QuestionText, source.CustomerHistory.Select(h => h.Question), cancellationToken);
         var knowledge = await knowledgeService.GetActiveForPromptAsync(source.CompanyId, source.ProductCode, cancellationToken);
 
         var input = new MarketplaceQuestionAiPromptInput(
@@ -709,7 +716,8 @@ public sealed class MarketplaceQuestionAnswerService(
             productContext,
             source.CustomerHistory,
             source.ApprovedAnswers,
-            knowledge);
+            knowledge,
+            sizeAdvice);
 
         var maxLength = FindSender(source.ProviderCode)?.MaxAnswerLength ?? DefaultMaxAnswerLength;
         var style = MarketplaceQuestionAiPromptBuilder.ResolveStyle(tone, length, setting?.DefaultTone, setting?.DefaultLength);
@@ -736,7 +744,8 @@ public sealed class MarketplaceQuestionAnswerService(
             Tone = style.Tone,
             Length = style.Length,
             CustomerHistoryCount = source.CustomerHistory.Count,
-            ApprovedAnswerCount = source.ApprovedAnswers.Count
+            ApprovedAnswerCount = source.ApprovedAnswers.Count,
+            SizeAdvice = sizeAdvice
         };
         if (!result.Success || string.IsNullOrWhiteSpace(result.Response))
             return generation with { Error = result.Error ?? "model boş cevap döndü." };
@@ -748,6 +757,9 @@ public sealed class MarketplaceQuestionAnswerService(
             reasons.Add(draft.ReviewReason ?? "AI cevabın kontrol edilmesini istedi.");
         if (productContext is null && ProductDependentCategories.Contains(draft.Category))
             reasons.Add("Ürün bilgisi pazaryerinden alınamadı; ölçü / stok bilgisini kontrol edin.");
+        if (sizeAdvice is not null && draft.Category == MarketplaceQuestionAiCategories.SizeRecommendation
+            && MarketplaceQuestionSizeAdviceService.FindReviewReason(sizeAdvice, draft.Answer) is { } sizeReason)
+            reasons.Add(sizeReason);
         if (MarketplaceQuestionAiPromptBuilder.FindRuleViolation(draft.Answer, MinAnswerLength, maxLength) is { } violation)
             reasons.Add(violation);
         if (knowledge.Count == 0)
@@ -755,15 +767,28 @@ public sealed class MarketplaceQuestionAnswerService(
 
         return generation with
         {
-            Reasoning = draft.Reasoning,
+            Reasoning = DescribeReasoning(sizeAdvice, draft.Reasoning),
             Draft = new MarketplaceQuestionAiDraftResponse(
                 draft.Answer,
                 draft.Category,
                 reasons.Count > 0,
                 reasons.Count > 0 ? string.Join(" ", reasons.Distinct()) : null,
                 productContext is not null,
-                result.Model)
+                result.Model,
+                sizeAdvice)
         };
+    }
+
+    /// <summary>AI Geçmişi'ndeki gerekçe; beden hesabı yapıldıysa sonucu başa yazılır (kalıcı kaydı budur).</summary>
+    private static string? DescribeReasoning(MarketplaceQuestionSizeAdvice? advice, string? reasoning)
+    {
+        if (advice is null)
+            return reasoning;
+
+        var size = advice.Size is null
+            ? "uygun beden yok"
+            : $"{advice.Size} (güven {MarketplaceQuestionSizeAdviceService.ConfidenceText(advice.Confidence)})";
+        return $"Beden hesabı: {advice.CustomerText} için {size}. {reasoning}".TrimEnd();
     }
 
     /// <summary>
@@ -1009,7 +1034,7 @@ public sealed class MarketplaceQuestionAnswerService(
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>Ürün bilgisi alınamazsa taslak yine üretilir; AI bilginin olmadığını bilir ve gözden geçirme ister.</summary>
-    private async Task<string?> TryGetProductContextAsync(DraftSource source, CancellationToken cancellationToken)
+    private async Task<MarketplaceQuestionProductContext?> TryGetProductContextAsync(DraftSource source, CancellationToken cancellationToken)
     {
         var provider = productContextProviders.FirstOrDefault(p => string.Equals(p.ProviderCode, source.ProviderCode, StringComparison.OrdinalIgnoreCase));
         if (provider is null)
@@ -1117,7 +1142,10 @@ public sealed class MarketplaceQuestionAnswerService(
         public int CustomerHistoryCount { get; init; }
         public int ApprovedAnswerCount { get; init; }
 
-        /// <summary>Modelin kısa gerekçesi.</summary>
+        /// <summary>Soruda ölçü yazıyorsa beden hesabı.</summary>
+        public MarketplaceQuestionSizeAdvice? SizeAdvice { get; init; }
+
+        /// <summary>Modelin kısa gerekçesi; beden hesabı yapıldıysa başında sonucu.</summary>
         public string? Reasoning { get; init; }
     }
 }

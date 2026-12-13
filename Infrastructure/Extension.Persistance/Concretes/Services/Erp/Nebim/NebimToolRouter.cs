@@ -13,6 +13,7 @@ using Extension.Application.Services.Nebim;
 using Ai.Domain.Entities;
 using Extension.Domain.Entities;
 using Domain.Exceptions;
+using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -20,7 +21,7 @@ using Microsoft.Extensions.Options;
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// <summary>
 /// Veritabanındaki Nebim query kayıtlarından tool listesi üretir ve tool'u NebimIntegrator RunProc ile çalıştırır.
-/// Nebim veritabanına doğrudan bağlanılmaz; ProcedureName'i olmayan sorgu modele sunulmaz.
+/// Nebim veritabanına doğrudan bağlanılmaz; ProcedureName'i olmayan ve müşterinin Nebim'ine kurulamayan sorgu modele sunulmaz.
 /// Query kataloğu şirket bazında kısa süreli önbelleklenir; her mesajda tüm tanımlar tekrar yüklenmez.
 /// </summary>
 public sealed class NebimToolRouter : INebimToolRouter
@@ -30,17 +31,20 @@ public sealed class NebimToolRouter : INebimToolRouter
 
     private readonly INebimQueryRepository _nebimQueryRepository;
     private readonly NebimProcedureRunner _procedureRunner;
+    private readonly NebimProcedureSetupReader _setupReader;
     private readonly IMemoryCache _cache;
     private readonly TimeSpan _cacheDuration;
 
     public NebimToolRouter(
         INebimQueryRepository nebimQueryRepository,
         NebimProcedureRunner procedureRunner,
+        NebimProcedureSetupReader setupReader,
         IMemoryCache cache,
         IOptions<AiChatProcessingOptions> options)
     {
         _nebimQueryRepository = nebimQueryRepository;
         _procedureRunner = procedureRunner;
+        _setupReader = setupReader;
         _cache = cache;
         _cacheDuration = TimeSpan.FromSeconds(Math.Max(1, options.Value.ConfigCacheSeconds));
     }
@@ -174,6 +178,9 @@ public sealed class NebimToolRouter : INebimToolRouter
             .Include(q => q.Parameters)
             .OrderBy(q => q.ToolName)
             .ToListAsync(cancellationToken);
+
+        var unavailableNames = await _setupReader.GetUnavailableNamesAsync(companyId, cancellationToken);
+        queries.RemoveAll(query => unavailableNames.Contains(query.ProcedureName!.Trim()));
 
         _cache.Set(cacheKey, queries, _cacheDuration);
         return queries;

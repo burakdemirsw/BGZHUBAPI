@@ -23,13 +23,15 @@ public sealed record MarketplaceQuestionAiDraftRequest(
 /// <param name="ReviewReason">NeedsReview true ise nedeni.</param>
 /// <param name="HasProductInfo">Pazaryerinden ürün bilgisi (açıklama, özellik, stok) alınabildi mi.</param>
 /// <param name="Model">Cevabı üreten model kodu.</param>
+/// <param name="SizeAdvice">Müşteri ölçüsünü yazıp beden sorduysa yapılan beden hesabı; yoksa boş.</param>
 public sealed record MarketplaceQuestionAiDraftResponse(
     string AnswerText,
     string Category,
     bool NeedsReview,
     string? ReviewReason,
     bool HasProductInfo,
-    string? Model);
+    string? Model,
+    MarketplaceQuestionSizeAdvice? SizeAdvice = null);
 
 /// <summary>Cevabı soru pazaryerine gönderme isteği.</summary>
 public sealed record SendMarketplaceQuestionAnswerRequest(

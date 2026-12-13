@@ -61,6 +61,7 @@ public sealed record MarketplaceQuestionTestLog(
 /// <param name="KnowledgeCount">AI'a verilen aktif bilgi kaynağı sayısı.</param>
 /// <param name="Error">AI çağrısı başarısızsa nedeni.</param>
 /// <param name="Log">AI'a giden metin ve ham cevap; yalnız Sistem Yöneticisi'ne doludur.</param>
+/// <param name="SizeAdvice">Soruda ölçü yazıp beden sorulduysa yapılan beden hesabı; yoksa boş.</param>
 public sealed record MarketplaceQuestionTestAnswerResponse(
     string? AnswerText,
     string? Category,
@@ -73,7 +74,8 @@ public sealed record MarketplaceQuestionTestAnswerResponse(
     string? ProductContext,
     int KnowledgeCount,
     string? Error,
-    MarketplaceQuestionTestLog? Log);
+    MarketplaceQuestionTestLog? Log,
+    MarketplaceQuestionSizeAdvice? SizeAdvice = null);
 
 /// <summary>Test Alanı'nda seçilebilecek ürün: şirketin sorularında geçen ürünler (son soru tarihine göre).</summary>
 public sealed record MarketplaceQuestionTestProductResponse(

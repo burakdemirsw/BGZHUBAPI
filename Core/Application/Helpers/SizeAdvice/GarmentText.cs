@@ -1,35 +1,36 @@
+#nullable enable
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace Storefront.Persistance.Concretes.Services.SizeAdvice;
+namespace Application.Helpers.SizeAdvice;
 
 /// <summary>Ürün açıklamasındaki ölçüler (çevre, cm); yazmayan ölçü boştur.</summary>
-internal sealed record StorefrontGirths(double? Chest, double? Waist, double? Hip)
+public sealed record BodyGirths(double? Chest, double? Waist, double? Hip)
 {
     public bool IsEmpty => Chest is null && Waist is null && Hip is null;
 }
 
 /// <summary>Mankenin ölçüleri ve giydiği beden.</summary>
-internal sealed record StorefrontGarmentModel(int? HeightCm, int? WeightKg, StorefrontGirths Body, string? WornSize);
+public sealed record GarmentModel(int? HeightCm, int? WeightKg, BodyGirths Body, string? WornSize);
 
 /// <summary>
 /// Ürün açıklamasından okunan bilgiler. <see cref="IsStretch"/> ve <see cref="IsLoose"/> açıklamada geçmiyorsa boştur.
 /// <see cref="SizeShift"/>: "bir beden büyük / küçük tercih edin" notu (+1 / -1).
 /// </summary>
-internal sealed record StorefrontGarmentInfo(
-    StorefrontGirths Girths,
+public sealed record GarmentInfo(
+    BodyGirths Girths,
     string? MeasuredSize,
     bool? IsStretch,
     bool? IsLoose,
     int SizeShift,
-    StorefrontGarmentModel? Model);
+    GarmentModel? Model);
 
 /// <summary>
 /// Mağazanın ürün açıklamasını okur: "Göğüs Çevresi: 96 cm", "Esnek değildir", "Ölçümler S bedene göre yapılmıştır",
 /// "Model Bilgisi: 1.70 cm 55 kg … Çekimde M beden kullanılmıştır". Mankenin ölçüleri ürününkiyle karışmasın diye metin ikiye ayrılır.
 /// </summary>
-internal static partial class StorefrontGarmentText
+public static partial class GarmentText
 {
     private const string SizePattern = @"(x{0,3}s|m|x{0,3}l|[2-5]\s?xl|std|standart|\d{2})";
     private const double MinWidth = 25;
@@ -41,14 +42,14 @@ internal static partial class StorefrontGarmentText
     /// <summary>Manken bölümünün sonu yazmıyorsa bölüm bu kadar karakter sayılır.</summary>
     private const int ModelSectionLength = 220;
 
-    /// <param name="text">Ürün açıklamasının düz metni (StorefrontHtmlText).</param>
-    public static StorefrontGarmentInfo Parse(string? text)
+    /// <param name="text">Ürün açıklamasının düz metni .</param>
+    public static GarmentInfo Parse(string? text)
     {
         var value = Fold(text);
         var (garment, modelText) = SplitModel(value);
 
-        return new StorefrontGarmentInfo(
-            new StorefrontGirths(
+        return new GarmentInfo(
+            new BodyGirths(
                 Girth(ChestRegex(), garment) ?? FlatWidth(garment),
                 Girth(WaistRegex(), garment),
                 Girth(HipRegex(), garment)),
@@ -71,17 +72,17 @@ internal static partial class StorefrontGarmentText
         return (text[..start.Index] + "\n" + rest[length..], rest[..length]);
     }
 
-    private static StorefrontGarmentModel? ReadModel(string? modelText, string fullText)
+    private static GarmentModel? ReadModel(string? modelText, string fullText)
     {
         if (modelText is null)
             return null;
 
         var height = ModelHeightRegex().Match(modelText);
         var weight = WeightRegex().Match(modelText);
-        var model = new StorefrontGarmentModel(
+        var model = new GarmentModel(
             height.Success ? (int.Parse(height.Groups[1].Value, CultureInfo.InvariantCulture) * 100) + int.Parse(height.Groups[2].Value, CultureInfo.InvariantCulture) : null,
             weight.Success ? int.Parse(weight.Groups[1].Value, CultureInfo.InvariantCulture) : null,
-            new StorefrontGirths(Girth(ChestRegex(), modelText), Girth(WaistRegex(), modelText), Girth(HipRegex(), modelText)),
+            new BodyGirths(Girth(ChestRegex(), modelText), Girth(WaistRegex(), modelText), Girth(HipRegex(), modelText)),
             Group(WornSizeRegex().Match(fullText)));
         return model is { HeightCm: null, WeightKg: null, WornSize: null } && model.Body.IsEmpty ? null : model;
     }
@@ -111,10 +112,10 @@ internal static partial class StorefrontGarmentText
     private static string? Group(Match match) => match.Success ? match.Groups[1].Value : null;
 
     /// <summary>Küçük harf, Türkçe karakterler Latin karşılığına; noktalama ve satırlar kalır.</summary>
-    private static string Fold(string? text)
+    public static string Fold(string? text)
         => string.Concat((text ?? string.Empty).ToLower(CultureInfo.GetCultureInfo("tr-TR")).Select(ch => ch switch
         {
-            'ç' => "c", 'ğ' => "g", 'ı' => "i", 'ö' => "o", 'ş' => "s", 'ü' => "u", '̇' => "", _ => ch.ToString(),
+            'ç' => "c", 'ğ' => "g", 'ı' => "i", 'ö' => "o", 'ş' => "s", 'ü' => "u", 'â' => "a", 'î' => "i", 'û' => "u", 'ə' => "e", '̇' => "", _ => ch.ToString(),
         }));
 
     [GeneratedRegex(@"gogus\s*(cevres\w*|eni?\b|genislig\w*)?\s*:?\s*(\d{2,3})")]

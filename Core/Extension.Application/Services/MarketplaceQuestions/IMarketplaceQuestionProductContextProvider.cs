@@ -1,12 +1,19 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Helpers.SizeAdvice;
 
 namespace Extension.Application.Services.MarketplaceQuestions;
 
+/// <summary>Sorunun pazaryerindeki ürünü.</summary>
+/// <param name="Text">AI'a verilecek düz metin özet (başlık, açıklama, özellikler, renk / beden stok durumu).</param>
+/// <param name="SizeProduct">Beden hesabının okuduğu ürün: açıklamanın tamamı ve satıştaki seçenekler.</param>
+/// <param name="Gender">Pazaryerindeki cinsiyet özelliği ("Kadın", "Erkek", "Unisex"); yoksa boş.</param>
+public sealed record MarketplaceQuestionProductContext(string Text, SizeAdviceProduct SizeProduct, string? Gender);
+
 /// <summary>
-/// Sorunun ürününü pazaryerinden okuyup AI'a verilecek düz metin özete (başlık, açıklama, özellikler, renk / beden
-/// stok durumu) çeviren adaptör. Sağlayıcısı için kayıt yoksa AI ürün bilgisi olmadan çalışır.
+/// Sorunun ürününü pazaryerinden okuyan adaptör: AI'a verilecek özet ve beden hesabının ürünü. Sağlayıcısı için kayıt
+/// yoksa AI ürün bilgisi olmadan çalışır ve beden hesabı yapılmaz.
 /// </summary>
 public interface IMarketplaceQuestionProductContextProvider
 {
@@ -14,5 +21,5 @@ public interface IMarketplaceQuestionProductContextProvider
     string ProviderCode { get; }
 
     /// <summary>Ürün bulunamazsa null döner. Sağlayıcı hatasında istisna fırlatır; çağıran ürün bilgisi olmadan devam eder.</summary>
-    Task<string?> GetProductContextAsync(Guid companyId, string? productCode, string? barcode, CancellationToken cancellationToken = default);
+    Task<MarketplaceQuestionProductContext?> GetProductContextAsync(Guid companyId, string? productCode, string? barcode, CancellationToken cancellationToken = default);
 }

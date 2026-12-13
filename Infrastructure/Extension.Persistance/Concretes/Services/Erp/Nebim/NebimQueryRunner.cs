@@ -10,11 +10,11 @@ namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 
 /// <summary>
 /// AI'ın yazdığı sorguyu Nebim'deki sabit prosedürle çalıştırır. Sorgu metin olarak gönderilir, denetimi prosedür yapar ve
-/// müşterinin veritabanında nesne bırakmaz (client reposunda nebim-sql/procedures/ozel-sorgu/ai_run_query.sql).
+/// müşterinin veritabanında nesne bırakmaz (nebim-sql/procedures/ozel-sorgu/ai_run_query.sql).
 /// </summary>
 public sealed class NebimQueryRunner(NebimProcedureRunner procedureRunner)
 {
-    private const string ProcedureName = "ai_run_query";
+    internal const string ProcedureName = "ai_run_query";
 
     /// <param name="Parameters">Parametreler ve değerleri (JSON nesnesi).</param>
     /// <param name="OrderBy">Sıralanan sonuç kolonu; boşsa ilk kolon.</param>

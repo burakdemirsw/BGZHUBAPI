@@ -1,0 +1,54 @@
+using System;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
+
+/// <summary>
+/// Integrator'ın SQL hata metnini okur. Metin sunucunun dilindedir; hata numarası ve alan adları dilden bağımsızdır:
+/// <c>Error No : 2812 … Procedure Name : ai_run_query … Error Desc : …</c> (satır sonları JSON kaçışlı gelir).
+/// </summary>
+internal static partial class NebimErrorReader
+{
+    /// <summary>SQL Server: saklı yordam bulunamadı.</summary>
+    private const string MissingProcedureError = "2812";
+
+    internal static bool IsMissingProcedure(string? error, string procedureName)
+    {
+        if (string.IsNullOrEmpty(error) || ErrorNumber().Match(error) is not { Success: true } number || number.Groups[1].Value != MissingProcedureError)
+            return false;
+
+        var name = ProcedureName().Match(error);
+        return name.Success && name.Groups[1].Value.Equals(procedureName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Hatanın yalnız açıklaması; bulunamazsa metnin başı.</summary>
+    internal static string Describe(string error, int maxLength)
+    {
+        var description = ErrorDescription().Match(error);
+        var text = (description.Success ? UnescapeJson(description.Groups[1].Value) : error).Trim();
+        return text.Length > maxLength ? text[..maxLength].TrimEnd() + "…" : text;
+    }
+
+    /// <summary>HTTP hatasında gövde ham JSON olarak gelir (<c>\u0027</c>); kaçış yoksa metin olduğu gibi kalır.</summary>
+    private static string UnescapeJson(string text)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<string>($"\"{text}\"") ?? text;
+        }
+        catch (JsonException)
+        {
+            return text;
+        }
+    }
+
+    [GeneratedRegex(@"Error No\s*:\s*(\d+)")]
+    private static partial Regex ErrorNumber();
+
+    [GeneratedRegex(@"Procedure Name\s*:\s*(?:dbo\.)?([A-Za-z0-9_]+)")]
+    private static partial Regex ProcedureName();
+
+    [GeneratedRegex(@"Error Desc\s*:\s*((?:(?!\\r|\\n|[\r\n""]).)+)")]
+    private static partial Regex ErrorDescription();
+}

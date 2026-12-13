@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -12,12 +13,13 @@ using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
 using Extension.Domain.Entities;
 using Domain.Exceptions;
+using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// <summary>
 /// Nebim Integrator istemcisi. Her post öncesi yeni session açar.
 /// </summary>
-public sealed class NebimIntegratorService : INebimIntegratorService
+public sealed class NebimIntegratorService : INebimIntegratorService, INebimProcedureInstallerClient
 {
     private const string ProviderCode = "nebim";
     private const string UserNameKey = "userName";
@@ -67,21 +69,38 @@ public sealed class NebimIntegratorService : INebimIntegratorService
     {
         if (string.IsNullOrWhiteSpace(request.ProcName))
             throw AppErrors.NebimProcNameRequired;
+        // Kurucu nesne oluşturabilir: AI aracından ve genel uçtan çağrılamaz
+        if (NebimReservedProcedures.IsReserved(request.ProcName))
+            throw AppErrors.NebimProcNameReserved;
 
         var content = JsonSerializer.Serialize(request, RequestJsonOptions);
         return SendCommandAsync(companyId, RunProcCommand, HttpMethod.Get, content, $"RunProc:{request.ProcName}", ExtensionToolTypes.Read);
     }
 
+    /// <inheritdoc />
+    public Task<string> OpenSessionAsync(Guid companyId, CancellationToken cancellationToken = default) => ConnectAsync(companyId, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<string> RunInstallerAsync(Guid companyId, string sessionId, IReadOnlyList<NebimProcParameter> parameters, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+
+        var content = JsonSerializer.Serialize(new NebimRunProcRequest(NebimProcedurePackage.InstallerName, parameters), RequestJsonOptions);
+        return SendCommandAsync(companyId, RunProcCommand, HttpMethod.Get, content, $"RunProc:{NebimProcedurePackage.InstallerName}", ExtensionToolTypes.Read, sessionId);
+    }
+
+    /// <param name="sessionId">Açık oturum; boşsa bu istek için yeni oturum açılır.</param>
     private async Task<string> SendCommandAsync(
         Guid companyId,
         string command,
         HttpMethod method,
         string content,
         string operationName,
-        string toolType)
+        string toolType,
+        string? sessionId = null)
     {
         var credentials = await _credentialProvider.GetCredentialsAsync(companyId, ProviderCode);
-        var sessionId = await ConnectAsync(companyId, credentials);
+        sessionId ??= await ConnectAsync(companyId, credentials);
 
         _logContextAccessor.Set(companyId, ProviderCode, operationName, toolType);
 

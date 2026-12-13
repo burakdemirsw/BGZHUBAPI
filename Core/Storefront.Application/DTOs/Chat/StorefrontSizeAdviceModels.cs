@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Storefront.Application.DTOs.Chat;
 
 /// <summary>
-/// Beden önerisi için ziyaretçinin verdiği bilgiler (cm / kg). Gender ve Preference StorefrontCodes.SizeGenders /
+/// Beden önerisi için ziyaretçinin verdiği bilgiler (cm / kg). Gender ve Preference SizeGenders /
 /// SizePreferences değerleridir; boşsa cinsiyet üründen ve mağazadan anlaşılır, tercih "normal" sayılır.
 /// </summary>
 public sealed record StorefrontSizeInput(
@@ -16,7 +16,7 @@ public sealed record StorefrontSizeInput(
     string? Preference = null);
 
 /// <summary>
-/// Beden önerisinin sonucu. Status: StorefrontCodes.SizeAdviceStatuses. Card gösterilecek karttır (bilgi eksikse form);
+/// Beden önerisinin sonucu. Status: SizeAdviceStatuses. Card gösterilecek karttır (bilgi eksikse form);
 /// Summary ziyaretçiye söylenecek cümle, öneri yapılamıyorsa nedenidir.
 /// </summary>
 public sealed record StorefrontSizeAdvice(string Status, string Summary, StorefrontChatCard? Card = null);
@@ -35,7 +35,7 @@ public sealed record StorefrontSizeFormCard(
 
 /// <summary>
 /// Önerilen beden. Bedeni sunucu hesaplar, AI üretmez. Size boşsa üründe uygun beden yoktur. Confidence:
-/// StorefrontCodes.SizeConfidences. Product yalnız önerilen (ve varsa diğer) bedenin seçeneklerini taşır; "Sepete ekle"
+/// SizeConfidences. Product yalnız önerilen (ve varsa diğer) bedenin seçeneklerini taşır; "Sepete ekle"
 /// bu seçeneklerle çalışır.
 /// </summary>
 public sealed record StorefrontSizeResultCard(

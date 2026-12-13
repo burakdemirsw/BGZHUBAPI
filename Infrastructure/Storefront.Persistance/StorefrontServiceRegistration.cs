@@ -2,6 +2,7 @@ using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Application.Helpers.SizeAdvice;
 using Application.Services.BackgroundJobs;
 using Extension.Application.Services.Webhook;
 using Storefront.Application.DTOs.Catalog;
@@ -53,6 +54,7 @@ public static class StorefrontServiceRegistration
         // Panelin kendi adresleri (Cors:AllowedOrigins) önizleme için her widget'ta izinlidir.
         var panelOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
         services.Configure<StorefrontChatOptions>(configuration.GetSection(StorefrontChatOptions.SectionName));
+        services.Configure<SizeAdviceOptions>(configuration.GetSection(SizeAdviceOptions.SectionName));
         services.PostConfigure<StorefrontChatOptions>(o => o.PanelOrigins = panelOrigins);
 
         services.AddScoped<IStorefrontCatalogRepository, StorefrontCatalogRepository>();

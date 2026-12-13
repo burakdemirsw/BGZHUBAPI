@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using Ai.Application.Services;
+using Application.Helpers.SizeAdvice;
 using Storefront.Application.DTOs.Chat;
-using Storefront.Domain.Constants;
 
 namespace Storefront.Persistance.Concretes.Services.SizeAdvice;
 
@@ -38,13 +38,13 @@ internal static class StorefrontSizeAdviceTool
                 {
                     Type = "string",
                     Description = "Ürünü giyecek kişi; yalnız ziyaretçi yazdıysa ya da üründen açıkça belliyse ver.",
-                    Enum = [StorefrontCodes.SizeGenders.Female, StorefrontCodes.SizeGenders.Male],
+                    Enum = [SizeGenders.Female, SizeGenders.Male],
                 },
                 ["preference"] = new()
                 {
                     Type = "string",
                     Description = "İstediği duruş: slim (bol olmasın, otursun), regular, loose (bol, rahat olsun). Yazmadıysa verme.",
-                    Enum = [.. StorefrontCodes.SizePreferences.All],
+                    Enum = [.. SizePreferences.All],
                 },
             },
             Required = ["product_id"],

@@ -8,6 +8,7 @@ using Extension.Application.Services.Nebim;
 using Extension.Application.Services.Sms;
 using Extension.Application.DTOs.MarketplaceQuestions;
 using Extension.Application.Services.MarketplaceQuestions;
+using Application.Helpers.SizeAdvice;
 using Application.Services.BackgroundJobs;
 using Extension.Persistance.Concretes.Repositories;
 using Extension.Persistance.Concretes.Services;
@@ -19,6 +20,7 @@ using Extension.Persistance.Concretes.Services.OrderTracking.Providers;
 using Extension.Persistance.Concretes.Services.Sms;
 using Extension.Persistance.Concretes.Services.Verification;
 using Extension.Persistance.Concretes.Services.Erp.Nebim;
+using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 using Extension.Persistance.Concretes.Services.InvoiceIntegrator;
 using Extension.Persistance.Concretes.Services.Marketplace;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions;
@@ -82,6 +84,17 @@ namespace Extension.Persistance
             services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
             services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
             services.AddScoped<INebimIntegratorService, NebimIntegratorService>();
+            // Nebim hazırlığı: sohbetin okuma prosedürleri (nebim-sql, API'ye gömülü) müşterinin Nebim'ine buradan kurulur
+            services.AddSingleton<NebimProcedurePackage>();
+            services.AddSingleton<NebimProcedureSetupQueue>();
+            services.AddScoped<INebimProcedureInstallerClient, NebimIntegratorService>();
+            services.AddScoped<INebimProcedureSetupRepository, NebimProcedureSetupRepository>();
+            services.AddScoped<NebimProcedureSetupReader>();
+            services.AddScoped<NebimProcedureInstaller>();
+            services.AddScoped<NebimMissingProcedureRecovery>();
+            services.AddScoped<INebimProcedureSetupService, NebimProcedureSetupService>();
+            services.AddScoped<IExtensionConnectionReadyHandler, NebimConnectionReadyHandler>();
+            services.AddHostedService<NebimProcedureSetupWorker>();
             services.AddScoped<NebimProcedureRunner>();
             services.AddScoped<NebimQueryRunner>();
             services.AddScoped<NebimToolRouter>();
@@ -187,10 +200,13 @@ namespace Extension.Persistance
             services.AddScoped<IMarketplaceQuestionAnswerSender, TrendyolQuestionAnswerSender>();
             services.AddScoped<IMarketplaceQuestionAnswerSender, HepsiburadaQuestionAnswerSender>();
             services.AddScoped<IMarketplaceQuestionProductContextProvider, TrendyolQuestionProductContextProvider>();
+            services.AddScoped<IMarketplaceQuestionSizeAdviceService, MarketplaceQuestionSizeAdviceService>();
             services.AddScoped<IMarketplaceQuestionAnswerService, MarketplaceQuestionAnswerService>();
 
             // Soru & Cevap AI ayarı (ton, uzunluk, pazaryerine göre otomatik cevaplama) + otomatik cevaplama işi (varsayılan 5 dk).
             services.AddOptions<MarketplaceQuestionAutoAnswerOptions>().BindConfiguration(MarketplaceQuestionAutoAnswerOptions.SectionName);
+            // Beden hesabının ayarı (site asistanıyla ortak)
+            services.AddOptions<SizeAdviceOptions>().BindConfiguration(SizeAdviceOptions.SectionName);
             services.AddScoped<IMarketplaceQuestionAiSettingRepository, MarketplaceQuestionAiSettingRepository>();
             services.AddScoped<IMarketplaceQuestionAiChannelSettingRepository, MarketplaceQuestionAiChannelSettingRepository>();
             services.AddScoped<IMarketplaceQuestionAiDraftRepository, MarketplaceQuestionAiDraftRepository>();

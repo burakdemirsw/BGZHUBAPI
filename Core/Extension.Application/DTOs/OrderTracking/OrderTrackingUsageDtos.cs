@@ -17,9 +17,12 @@ public static class OrderTrackingUsageCodes
         public const string ReturnStart = "return_start";
         public const string ReturnCreated = "return_created";
 
-        /// <summary>Müşterinin izlediği sırayla; panel bu sırayla gösterir.</summary>
+        /// <summary>Sayfanın altındaki "Powered by bogazicisoft.com" bağlantısına tıklama.</summary>
+        public const string PoweredBy = "powered_by";
+
+        /// <summary>Müşterinin izlediği sırayla, sonda "Powered by" bağlantısı; panel bu sırayla gösterir.</summary>
         public static readonly string[] All =
-            [PageOpen, OrderFound, CodeSent, OrderView, CargoTrack, InvoiceView, ReturnStart, ReturnCreated];
+            [PageOpen, OrderFound, CodeSent, OrderView, CargoTrack, InvoiceView, ReturnStart, ReturnCreated, PoweredBy];
     }
 
     public static class Sources

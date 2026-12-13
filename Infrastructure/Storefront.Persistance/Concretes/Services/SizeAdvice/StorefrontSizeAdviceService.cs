@@ -1,13 +1,13 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Helpers.SizeAdvice;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
-using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Common;
@@ -18,7 +18,7 @@ namespace Storefront.Persistance.Concretes.Services.SizeAdvice;
 public class StorefrontSizeAdviceService(
     IStorefrontProductService productService,
     IStorefrontRepository<StorefrontCatalogProduct> productRepository,
-    IOptions<StorefrontChatOptions> options) : IStorefrontSizeAdviceService
+    IOptions<SizeAdviceOptions> options) : IStorefrontSizeAdviceService
 {
     /// <summary>Ölçüler açıklamanın sonunda olabilir; AI'a verilen kısa metin yerine açıklamanın tamamına yakını okunur.</summary>
     private const int MaxDescriptionLength = 20000;
@@ -30,44 +30,39 @@ public class StorefrontSizeAdviceService(
     {
         Validate(input);
 
-        var kind = StorefrontGarmentType.Of(product);
-        if (kind == StorefrontGarmentKind.Unsupported)
-            return Unsupported();
-
-        var isMale = input.Gender switch
+        bool? isMale = input.Gender switch
         {
-            StorefrontCodes.SizeGenders.Male => true,
-            StorefrontCodes.SizeGenders.Female => false,
-            _ => StorefrontGarmentType.IsMale(product) ?? await IsMaleStoreAsync(widget, cancellationToken),
+            SizeGenders.Male => true,
+            SizeGenders.Female => false,
+            _ => GarmentType.IsMale(product.Name, product.Category) ?? await IsMaleStoreAsync(widget, cancellationToken),
         };
-        var sizes = StorefrontSizeScale.Of(product, isMale ?? false);
-        if (sizes.Count == 0 && (isMale is not null || StorefrontSizeScale.Of(product, isMale: true).Count == 0))
-            return Unsupported();
+        var advice = SizeAdvisor.Advise(
+            new SizeAdviceProduct(
+                product.Name,
+                product.Category,
+                StorefrontHtmlText.ToPlainText(product.DescriptionHtml, MaxDescriptionLength),
+                product.ActiveVariants.Where(v => v.Price > 0).Select(v => new SizeAdviceVariant(v.Label, v.IsAvailable)).ToList()),
+            new SizeAdviceCustomer(
+                (double?)input.HeightCm,
+                (double?)input.WeightKg,
+                new BodyGirths((double?)input.ChestCm, (double?)input.WaistCm, (double?)input.HipCm),
+                isMale,
+                input.Preference),
+            options.Value.SizeStepCm);
 
-        var measured = new StorefrontGirths((double?)input.ChestCm, (double?)input.WaistCm, (double?)input.HipCm);
-        if (isMale is null || !StorefrontSizeCalculator.HasEnoughInput(kind, (double?)input.HeightCm, (double?)input.WeightKg, measured))
+        if (advice.Status == SizeAdviceStatuses.Unsupported)
+            return new StorefrontSizeAdvice(advice.Status, UnsupportedText);
+        if (advice.Choice is not { } choice)
             return new StorefrontSizeAdvice(
-                StorefrontCodes.SizeAdviceStatuses.NeedsInput,
+                SizeAdviceStatuses.NeedsInput,
                 "Size uygun bedeni bulmam için boyunuzu ve kilonuzu yazar mısınız?",
                 new StorefrontSizeFormCard(product.ExternalProductId, product.Name,
                     StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains), isMale is null, input.HeightCm, input.WeightKg));
 
-        var choice = StorefrontSizeCalculator.Choose(new StorefrontSizeRequest(
-            kind,
-            isMale.Value,
-            sizes,
-            product.ActiveVariants.Where(v => v.IsAvailable).Select(v => StorefrontSizeScale.FromVariant(v, isMale.Value)?.Label).OfType<string>().ToHashSet(),
-            StorefrontGarmentText.Parse(StorefrontHtmlText.ToPlainText(product.DescriptionHtml, MaxDescriptionLength)),
-            (double?)input.HeightCm,
-            (double?)input.WeightKg,
-            measured,
-            StorefrontCodes.SizePreferences.All.Contains(input.Preference) ? input.Preference! : StorefrontCodes.SizePreferences.Regular,
-            options.Value.SizeStepCm));
-
-        var card = ToCard(widget, product, choice, isMale.Value);
+        var card = ToCard(widget, product, choice, isMale!.Value);
         var summary = card.IsInStock || choice.Size is null ? choice.Summary : $"{choice.Summary} Bu beden şu anda tükendi.";
         return new StorefrontSizeAdvice(
-            choice.Size is null ? StorefrontCodes.SizeAdviceStatuses.NoSize : StorefrontCodes.SizeAdviceStatuses.Recommended,
+            advice.Status,
             summary,
             card with { Summary = summary });
     }
@@ -89,14 +84,12 @@ public class StorefrontSizeAdviceService(
             : new StorefrontActionResult(advice.Summary, advice.Card);
     }
 
-    private static StorefrontSizeAdvice Unsupported() => new(StorefrontCodes.SizeAdviceStatuses.Unsupported, UnsupportedText);
-
     /// <summary>Kartta yalnız önerilen ve diğer bedenin seçenekleri olur; önerilen beden önce gelir.</summary>
-    private static StorefrontSizeResultCard ToCard(StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontSizeChoice choice, bool isMale)
+    private static StorefrontSizeResultCard ToCard(StorefrontWidget widget, StorefrontCatalogProductModel product, SizeChoice choice, bool isMale)
     {
         string?[] labels = [choice.Size, choice.AlternativeSize];
         var variants = product.ActiveVariants
-            .Select(v => (Variant: v, Index: StorefrontSizeScale.FromVariant(v, isMale) is { } size ? System.Array.IndexOf(labels, size.Label) : -1))
+            .Select(v => (Variant: v, Index: SizeScale.FromLabel(v.Label, isMale) is { } size ? System.Array.IndexOf(labels, size.Label) : -1))
             .Where(v => v.Index >= 0)
             .OrderBy(v => v.Index)
             .Select(v => v.Variant)
@@ -111,7 +104,7 @@ public class StorefrontSizeAdviceService(
             choice.Reasons,
             choice.AlternativeSize,
             choice.AlternativeNote,
-            variants.Any(v => v.IsAvailable && StorefrontSizeScale.FromVariant(v, isMale)!.Label == choice.Size),
+            variants.Any(v => v.IsAvailable && SizeScale.FromLabel(v.Label, isMale)!.Label == choice.Size),
             variants.Count == 0 ? null : StorefrontProductCards.Create(product with { Variants = variants }, widget.AllowedDomains));
     }
 

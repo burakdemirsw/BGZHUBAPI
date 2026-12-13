@@ -1,11 +1,12 @@
-namespace Storefront.Persistance.Concretes.Services.SizeAdvice;
+#nullable enable
+namespace Application.Helpers.SizeAdvice;
 
 /// <summary>
 /// Boy ve kilodan göğüs ve basen çevresi tahmini. Katsayılar herkese açık ANSUR II vücut ölçüsü araştırmasından (1.986 kadın,
 /// 4.082 erkek) doğrusal regresyonla çıkarıldı; ortalama hata kadında göğüs 3,4 / basen 2,3 cm, erkekte 2,6 / 2,1 cm'dir,
 /// yani yaklaşık bir beden. Bel tahmin edilmez: hata daha büyüktür ve araştırmada bel göbek hizasından ölçülmüştür.
 /// </summary>
-internal static class StorefrontBodyEstimator
+public static class BodyEstimator
 {
     private const double MinReliableBmi = 18;
     private const double MaxReliableBmi = 35;

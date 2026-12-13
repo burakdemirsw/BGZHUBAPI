@@ -1,0 +1,1091 @@
+[
+ {
+  "Id": "BF95A55D-5ED7-4323-B5C8-9C8F59242090",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "customer_by_customerName",
+  "ToolName": "customer_by_customerName",
+  "ProcedureName": "ai_customer_by_customerName",
+  "IsActive": true,
+  "ToolDescription": "Gets Customer Code From Customer Name.",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CustomerName\": {\n      \"type\": \"string\"\n    },\n    \"CommAddress\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"CurrAccCode\",\n    \"CustomerName\",\n    \"CommAddress\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "CustomerName",
+    "JsonName": "CustomerName",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "CustomerName"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Address"
+   },
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   },
+   {
+    "Name": "Inner"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "FC5E57FD-7A6B-4137-9942-103BEF6D8F5C",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_curracccode_by_IdentityNum",
+  "ToolName": "get_curracccode_by_IdentityNum",
+  "ProcedureName": "ai_get_curracccode_by_IdentityNum",
+  "IsActive": true,
+  "ToolDescription": "get curracccode by IdentityNum",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    },\n    \"TaxNumber\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"CurrAccCode\",\n    \"CurrAccDescription\",\n    \"TaxNumber\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "TaxNumber",
+    "JsonName": "TaxNumber",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "TaxNumber"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Customer"
+   }
+  ]
+ },
+ {
+  "Id": "F514297D-E135-4B1A-A601-0F957F69DFD1",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_curracccode_by_mail",
+  "ToolName": "get_curracccode_by_mail",
+  "ProcedureName": "ai_get_curracccode_by_mail",
+  "IsActive": true,
+  "ToolDescription": "get curracccode by mail",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CustomerName\": {\n      \"type\": \"string\"\n    },\n    \"Email\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"CurrAccCode\",\n    \"CustomerName\",\n    \"Email\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "Email",
+    "JsonName": "Email",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "Email"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Customer"
+   }
+  ]
+ },
+ {
+  "Id": "1B8F3C9D-B88B-4431-A240-EF7D3F017718",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_curracccode_by_taxnumber",
+  "ToolName": "get_curracccode_by_taxnumber",
+  "ProcedureName": "ai_get_curracccode_by_taxnumber",
+  "IsActive": true,
+  "ToolDescription": "get curracccode by taxnumber",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    },\n    \"TaxNumber\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"CurrAccCode\",\n    \"CurrAccDescription\",\n    \"TaxNumber\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "TaxNumber",
+    "JsonName": "TaxNumber",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "TaxNumber"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Customer"
+   }
+  ]
+ },
+ {
+  "Id": "E60A4A02-1A4D-41A5-9007-CDED2B659E0C",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_customer_addresses_by_curracccode",
+  "ToolName": "get_customer_addresses_by_curracccode",
+  "ProcedureName": "ai_get_customer_addresses_by_curracccode",
+  "IsActive": true,
+  "ToolDescription": "get customer addresses by curracccode",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    },\n    \"AddressTypeDescription\": {\n      \"type\": \"string\"\n    },\n    \"DistrictDescription\": {\n      \"type\": \"string\"\n    },\n    \"CityDescription\": {\n      \"type\": \"string\"\n    },\n    \"StateDescription\": {\n      \"type\": \"string\"\n    },\n    \"CountryDescription\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"CurrAccCode\",\n    \"CurrAccDescription\",\n    \"AddressTypeDescription\",\n    \"DistrictDescription\",\n    \"CityDescription\",\n    \"StateDescription\",\n    \"CountryDescription\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "CurrAccCode",
+    "JsonName": "CurrAccCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "CurrAccCode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Address"
+   },
+   {
+    "Name": "Customer"
+   }
+  ]
+ },
+ {
+  "Id": "9D1B6A3E-68D2-4483-B136-11FBA16D48ED",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_customer_from_communication_address",
+  "ToolName": "get_customer_from_communication_address",
+  "ProcedureName": "ai_get_customer_from_communication_address",
+  "IsActive": true,
+  "ToolDescription": "get customer from communication address",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"top 10 CurrAccDescription\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CommAddress\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"top 10 CurrAccDescription\",\n    \"CurrAccCode\",\n    \"CommAddress\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "commAddress",
+    "JsonName": "commAddress",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "commAddress"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Customer"
+   }
+  ]
+ },
+ {
+  "Id": "554CAA80-A7D3-4041-8155-3AA6B2838AAF",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_inner_list_by_innerprocesscode_startdate_enddate",
+  "ToolName": "get_inner_list_by_innerprocesscode_startdate_enddate",
+  "ProcedureName": "ai_get_inner_list_by_innerprocesscode_startdate_enddate",
+  "IsActive": true,
+  "ToolDescription": "get inner list by innerprocesscode startdate enddate",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InnerNumber\": {\n      \"type\": \"number\"\n    },\n    \"OperationDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"OperationTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"Description\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseCode\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseDescription\": {\n      \"type\": \"string\"\n    },\n    \"ToWarehouseCode\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"InnerNumber\",\n    \"OperationDate\",\n    \"OperationTime\",\n    \"Description\",\n    \"WarehouseCode\",\n    \"WarehouseDescription\",\n    \"ToWarehouseCode\",\n    \"WarehouseDescription\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "StartDate",
+    "JsonName": "StartDate",
+    "DataType": "datetime",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "StartDate"
+   },
+   {
+    "ParameterName": "EndDate",
+    "JsonName": "EndDate",
+    "DataType": "datetime",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 2,
+    "Description": "EndDate"
+   },
+   {
+    "ParameterName": "InnerProcessCode",
+    "JsonName": "InnerProcessCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 3,
+    "Description": "InnerProcessCode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Warehouse"
+   },
+   {
+    "Name": "Inner"
+   }
+  ]
+ },
+ {
+  "Id": "CBBA0731-4ADE-4A81-ADED-375B6D826F70",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_inner_process_lines",
+  "ToolName": "get_inner_process_lines",
+  "ProcedureName": "ai_get_inner_process_lines",
+  "IsActive": true,
+  "ToolDescription": "get inner process lines",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OperationDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"OperationTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"ItemCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemDescription\": {\n      \"type\": \"string\"\n    },\n    \"ColorCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorDescription\": {\n      \"type\": \"string\"\n    },\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    },\n    \"Qty1\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"OperationDate\",\n    \"OperationTime\",\n    \"ItemCode\",\n    \"ItemDescription\",\n    \"ColorCode\",\n    \"ColorDescription\",\n    \"ItemDim1Code\",\n    \"Qty1\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "InnerNumber",
+    "JsonName": "InnerNumber",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "InnerNumber"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Color"
+   },
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Warehouse"
+   },
+   {
+    "Name": "Inner"
+   }
+  ]
+ },
+ {
+  "Id": "44EB0EEC-CFEE-49FE-9AE6-B85D65A6093C",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_invoice_by_curracccode",
+  "ToolName": "get_invoice_by_curracccode",
+  "ProcedureName": "ai_get_invoice_by_curracccode",
+  "IsActive": true,
+  "ToolDescription": "get invoice by curracccode",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"InvoiceTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"InvoiceNumber\",\n    \"InvoiceTime\",\n    \"InvoiceDate\",\n    \"CurrAccCode\",\n    \"CurrAccDescription\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "CurrAccCode",
+    "JsonName": "CurrAccCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "CurrAccCode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Customer"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "6F46524D-4830-46BF-BFF2-BC606950275F",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_invoice_by_customerCode",
+  "ToolName": "get_invoice_by_customerCode",
+  "ProcedureName": "ai_get_invoice_by_customerCode",
+  "IsActive": true,
+  "ToolDescription": "Gets Invoice From Customer Code.",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"EInvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"InvoiceDate\": {\n      \"type\": \"number\"\n    },\n    \"InvoiceTime\": {\n      \"type\": \"number\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CustomerName\": {\n      \"type\": \"string\"\n    },\n    \"OfficeCode\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseCode\": {\n      \"type\": \"string\"\n    },\n    \"NetLineTotal\": {\n      \"type\": \"number\"\n    },\n    \"InvoiceUrl\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"InvoiceNumber\",\n    \"EInvoiceNumber\",\n    \"InvoiceDate\",\n    \"InvoiceTime\",\n    \"CurrAccCode\",\n    \"CustomerName\",\n    \"OfficeCode\",\n    \"WarehouseCode\",\n    \"NetLineTotal\",\n    \"InvoiceUrl\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "CurrAccCode",
+    "JsonName": "CurrAccCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "CurrAccCode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Address"
+   },
+   {
+    "Name": "Office"
+   },
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   },
+   {
+    "Name": "Warehouse"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "737D1245-0716-4493-81A3-110DDF1ED2F2",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_invoice_by_itemCode",
+  "ToolName": "get_invoice_by_itemCode",
+  "ProcedureName": "ai_get_invoice_by_itemCode",
+  "IsActive": true,
+  "ToolDescription": "get invoice by itemCode",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InvoiceDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    },\n    \"InvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"ItemCode\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"InvoiceDate\",\n    \"InvoiceTime\",\n    \"CurrAccCode\",\n    \"CurrAccDescription\",\n    \"InvoiceNumber\",\n    \"ItemCode\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "ItemCode",
+    "JsonName": "ItemCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "ItemCode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "F872FC79-B874-4809-ADAF-CE025F85FC4F",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_invoice_detail_by_invoice_number",
+  "ToolName": "get_invoice_detail_by_invoice_number",
+  "ProcedureName": "ai_get_invoice_detail_by_invoice_number",
+  "IsActive": true,
+  "ToolDescription": "get invoice detail by invoice number",
+  "ExamplePrompt": "Check order X12345",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OrderNumber\": {\n      \"type\": \"number\"\n    },\n    \"OrderDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"OrderTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"TotalPrice\": {\n      \"type\": \"number\"\n    },\n    \"Description\": {\n      \"type\": \"number\"\n    },\n    \"DocumentNumber\": {\n      \"type\": \"number\"\n    },\n    \"InternalDescription\": {\n      \"type\": \"string\"\n    },\n    \"--------------------------------- InvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"InvoiceDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"EInvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"InvoiceUrl\": {\n      \"type\": \"string\"\n    },\n    \"------------------------------------ Customer\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"------------------------------------ SalesUrl\": {\n      \"type\": \"number\"\n    },\n    \"CargoTrackingUrl\": {\n      \"type\": \"number\"\n    },\n    \"Phone\": {\n      \"type\": \"string\"\n    },\n    \"Mail\": {\n      \"type\": \"string\"\n    },\n    \"--------------------------------------- City\": {\n      \"type\": \"string\"\n    },\n    \"District\": {\n      \"type\": \"string\"\n    },\n    \"Address\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"OrderNumber\",\n    \"OrderDate\",\n    \"OrderTime\",\n    \"TotalPrice\",\n    \"Description\",\n    \"DocumentNumber\",\n    \"InternalDescription\",\n    \"--------------------------------- InvoiceNumber\",\n    \"InvoiceDate\",\n    \"InvoiceTime\",\n    \"EInvoiceNumber\",\n    \"InvoiceUrl\",\n    \"------------------------------------ Customer\",\n    \"CurrAccCode\",\n    \"------------------------------------ SalesUrl\",\n    \"CargoTrackingUrl\",\n    \"Phone\",\n    \"Mail\",\n    \"--------------------------------------- City\",\n    \"District\",\n    \"Address\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "search",
+    "JsonName": "search",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "Order number or document number to search for."
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Address"
+   },
+   {
+    "Name": "Office"
+   },
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   },
+   {
+    "Name": "Warehouse"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "EF6CCB9F-D044-4CF4-A53C-7BF9A12D2527",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_invoice_lines",
+  "ToolName": "get_invoice_lines",
+  "ProcedureName": "ai_get_invoice_lines",
+  "IsActive": true,
+  "ToolDescription": "get invoice lines",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"InvoiceDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"ItemCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemDescription\": {\n      \"type\": \"string\"\n    },\n    \"ColorDescription\": {\n      \"type\": \"string\"\n    },\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    },\n    \"Qty1\": {\n      \"type\": \"number\"\n    },\n    \"Loc_NetAmount\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"InvoiceNumber\",\n    \"InvoiceDate\",\n    \"InvoiceTime\",\n    \"ItemCode\",\n    \"ItemDescription\",\n    \"ColorDescription\",\n    \"ItemDim1Code\",\n    \"Qty1\",\n    \"Loc_NetAmount\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "InvoiceNumber",
+    "JsonName": "InvoiceNumber",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "InvoiceNumber"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Color"
+   },
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "BA6E03EF-C502-46BD-91D8-DE62C8E18DDF",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_invoicenumber_by_einvoicenumber",
+  "ToolName": "get_invoicenumber_by_einvoicenumber",
+  "ProcedureName": "ai_get_invoicenumber_by_einvoicenumber",
+  "IsActive": false,
+  "ToolDescription": "get invoicenumber by einvoicenumber",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InvoiceDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"EInvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"InvoiceDate\",\n    \"InvoiceTime\",\n    \"InvoiceNumber\",\n    \"EInvoiceNumber\",\n    \"CurrAccCode\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "EInvoiceNumber",
+    "JsonName": "EInvoiceNumber",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "EInvoiceNumber"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Address"
+   },
+   {
+    "Name": "Office"
+   },
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   },
+   {
+    "Name": "Warehouse"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "F0D3E884-D3D9-4088-8BB3-3AAF88DADA69",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_invoicenumber_by_ordernumber",
+  "ToolName": "get_invoicenumber_by_ordernumber",
+  "ProcedureName": "ai_get_invoicenumber_by_ordernumber",
+  "IsActive": true,
+  "ToolDescription": "get invoicenumber by ordernumber",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InvoiceDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"EInvoiceNumber\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"InvoiceDate\",\n    \"InvoiceTime\",\n    \"InvoiceNumber\",\n    \"EInvoiceNumber\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "OrderNumber",
+    "JsonName": "OrderNumber",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "OrderNumber"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Address"
+   },
+   {
+    "Name": "Office"
+   },
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   },
+   {
+    "Name": "Warehouse"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "B0F5DE48-914E-4B83-B4F5-EFF0CC55668A",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_invoices_by_startdate_enddate",
+  "ToolName": "get_invoices_by_startdate_enddate",
+  "ProcedureName": "ai_get_invoices_by_startdate_enddate",
+  "IsActive": true,
+  "ToolDescription": "gets invoices list by dates",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InvoiceDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"InvoiceNumber\": {\n      \"type\": \"number\"\n    },\n    \"Description\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"InvoiceDate\",\n    \"InvoiceTime\",\n    \"InvoiceNumber\",\n    \"Description\",\n    \"CurrAccCode\",\n    \"CurrAccDescription\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "StartDate",
+    "JsonName": "StartDate",
+    "DataType": "datetime",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "StartDate"
+   },
+   {
+    "ParameterName": "EndDate",
+    "JsonName": "EndDate",
+    "DataType": "datetime",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 2,
+    "Description": "EndDate"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   },
+   {
+    "Name": "Invoice"
+   }
+  ]
+ },
+ {
+  "Id": "387F20F5-95C6-423E-B1A1-2860E31F8F83",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_order_by_itemcode",
+  "ToolName": "get_order_by_itemcode",
+  "ProcedureName": "ai_get_order_by_itemcode",
+  "IsActive": true,
+  "ToolDescription": "get order by itemcode",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OrderDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"OrderTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    },\n    \"OrderNumber\": {\n      \"type\": \"number\"\n    },\n    \"ItemCode\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"OrderDate\",\n    \"OrderTime\",\n    \"CurrAccCode\",\n    \"CurrAccDescription\",\n    \"OrderNumber\",\n    \"ItemCode\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "ItemCode",
+    "JsonName": "ItemCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "ItemCode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   }
+  ]
+ },
+ {
+  "Id": "1DF5D91D-7A2F-4363-B620-E8D88F351110",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_order_lines",
+  "ToolName": "get_order_lines",
+  "ProcedureName": "ai_get_order_lines",
+  "IsActive": true,
+  "ToolDescription": "get order lines",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OrderNumber\": {\n      \"type\": \"number\"\n    },\n    \"DocumentNumber\": {\n      \"type\": \"number\"\n    },\n    \"ItemCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemDescription\": {\n      \"type\": \"string\"\n    },\n    \"ColorCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorDescription\": {\n      \"type\": \"string\"\n    },\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    },\n    \"OrderedQty\": {\n      \"type\": \"number\"\n    },\n    \"CancelledQty\": {\n      \"type\": \"number\"\n    },\n    \"NetQty\": {\n      \"type\": \"number\"\n    },\n    \"UnitPrice\": {\n      \"type\": \"number\"\n    },\n    \"LineTotal\": {\n      \"type\": \"number\"\n    },\n    \"NetLineTotal\": {\n      \"type\": \"number\"\n    },\n    \"IsCancelledLine\": {\n      \"type\": \"boolean\"\n    },\n    \"CancelStatus\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"OrderNumber\",\n    \"DocumentNumber\",\n    \"ItemCode\",\n    \"ItemDescription\",\n    \"ColorCode\",\n    \"ColorDescription\",\n    \"ItemDim1Code\",\n    \"OrderedQty\",\n    \"CancelledQty\",\n    \"NetQty\",\n    \"UnitPrice\",\n    \"LineTotal\",\n    \"NetLineTotal\",\n    \"IsCancelledLine\",\n    \"CancelStatus\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "OrderNumber",
+    "JsonName": "OrderNumber",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "OrderNumber"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Color"
+   },
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Order"
+   }
+  ]
+ },
+ {
+  "Id": "E307F0B6-0FE3-48B8-9CE7-676887204763",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_ordernumber_by_curacccode",
+  "ToolName": "get_ordernumber_by_curacccode",
+  "ProcedureName": "ai_get_ordernumber_by_curacccode",
+  "IsActive": true,
+  "ToolDescription": "get ordernumber by curacccode",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OrderDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"OrderTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"OrderNumber\": {\n      \"type\": \"number\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"OrderDate\",\n    \"OrderTime\",\n    \"OrderNumber\",\n    \"CurrAccCode\",\n    \"CurrAccDescription\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "CurrAccCode",
+    "JsonName": "CurrAccCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "CurrAccCode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   }
+  ]
+ },
+ {
+  "Id": "3263CDAC-1054-44E4-A355-4E64B9E2D8DB",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_orders_by_startdate_enddate",
+  "ToolName": "get_orders_by_startdate_enddate",
+  "ProcedureName": "ai_get_orders_by_startdate_enddate",
+  "IsActive": true,
+  "ToolDescription": "gets order list by dates",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OrderDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"OrderTime\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"OrderNumber\": {\n      \"type\": \"number\"\n    },\n    \"DocumentNumber\": {\n      \"type\": \"number\"\n    },\n    \"CurrAccCode\": {\n      \"type\": \"string\"\n    },\n    \"CurrAccDescription\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"OrderDate\",\n    \"OrderTime\",\n    \"OrderNumber\",\n    \"DocumentNumber\",\n    \"CurrAccCode\",\n    \"CurrAccDescription\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "StartDate",
+    "JsonName": "StartDate",
+    "DataType": "datetime",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "StartDate"
+   },
+   {
+    "ParameterName": "EndDate",
+    "JsonName": "EndDate",
+    "DataType": "datetime",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 2,
+    "Description": "EndDate"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Order"
+   },
+   {
+    "Name": "Customer"
+   }
+  ]
+ },
+ {
+  "Id": "058C7126-4CA1-4224-A8CD-7D62922E9608",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "get_shelf_stock_by_itemcode_colorcode_itemdim1code_warehousecode",
+  "ToolName": "get_shelf_stock_by_itemcode_colorcode_itemdim1code_warehousecode",
+  "ProcedureName": "ai_get_shelf_stock_by_itemcode_colorcode_itemdim1code_warehousecode",
+  "IsActive": true,
+  "ToolDescription": "get shelf stock by itemcode colorcode itemdim1code warehousecode",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"WarehouseCode\": {\n      \"type\": \"string\"\n    },\n    \"ShelfNo\": {\n      \"type\": \"number\"\n    },\n    \"ItemCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorDescription\": {\n      \"type\": \"string\"\n    },\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    },\n    \"Quantity\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"WarehouseCode\",\n    \"ShelfNo\",\n    \"ItemCode\",\n    \"ItemCode\",\n    \"ColorCode\",\n    \"ColorDescription\",\n    \"ItemDim1Code\",\n    \"Quantity\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "ItemCode",
+    "JsonName": "ItemCode",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "ItemCode"
+   },
+   {
+    "ParameterName": "warehouseCode",
+    "JsonName": "warehouse_code",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": "",
+    "SortOrder": 2,
+    "Description": "Opsiyonel depo filtresi"
+   },
+   {
+    "ParameterName": "colorcode",
+    "JsonName": "colorcode",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": "",
+    "SortOrder": 3,
+    "Description": "colorcode"
+   },
+   {
+    "ParameterName": "itemdim1code",
+    "JsonName": "itemdim1code",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": "",
+    "SortOrder": 4,
+    "Description": "itemdim1code"
+   },
+   {
+    "ParameterName": "ShelfNo",
+    "JsonName": "ShelfNo",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": "",
+    "SortOrder": 5,
+    "Description": "ShelfNo"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Color"
+   },
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Office"
+   },
+   {
+    "Name": "Dimention"
+   },
+   {
+    "Name": "Stock"
+   },
+   {
+    "Name": "Warehouse"
+   },
+   {
+    "Name": "Shelf Stock"
+   }
+  ]
+ },
+ {
+  "Id": "4CC0FB03-CF97-42C3-8377-26E4E7602DAF",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "gets_all_barcodes_of_item_by_itemcode_and_barcodeTypeCode",
+  "ToolName": "gets_all_barcodes_of_item_by_itemcode_and_barcodeTypeCode",
+  "ProcedureName": "ai_gets_all_barcodes_of_item_by_itemcode_and_barcodeTypeCode",
+  "IsActive": true,
+  "ToolDescription": "gets all barcodes of item by itemcode and barcodeTypeCode",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"ItemCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    },\n    \"Barcode\": {\n      \"type\": \"string\"\n    },\n    \"BarcodeTypeCode\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"ItemCode\",\n    \"ColorCode\",\n    \"ItemDim1Code\",\n    \"Barcode\",\n    \"BarcodeTypeCode\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "ItemCode",
+    "JsonName": "ItemCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "ItemCode"
+   },
+   {
+    "ParameterName": "BarcodeTypeCode",
+    "JsonName": "BarcodeTypeCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 2,
+    "Description": "BarcodeTypeCode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Dimention"
+   }
+  ]
+ },
+ {
+  "Id": "76C6EE09-F374-4DC6-A055-F5FEB701C2E7",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "list_all_barcode_types",
+  "ToolName": "list_all_barcode_types",
+  "ProcedureName": "ai_list_all_barcode_types",
+  "IsActive": true,
+  "ToolDescription": "list all barcode types",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"ItemDim1Code\"\n  ]\n}",
+  "Params": null,
+  "Cats": [
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Dimention"
+   }
+  ]
+ },
+ {
+  "Id": "1205823D-48C8-4096-883E-F6C93ADA887F",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "list_all_dimentions",
+  "ToolName": "list_all_dimentions",
+  "ProcedureName": "ai_list_all_dimentions",
+  "IsActive": true,
+  "ToolDescription": "List all Dimentions",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"ItemDim1Code\"\n  ]\n}",
+  "Params": null,
+  "Cats": [
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Dimention"
+   }
+  ]
+ },
+ {
+  "Id": "09F81C8F-38D1-408B-BB0C-09DB63DA1111",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "list_all_inner_process_description",
+  "ToolName": "list_all_inner_process_description",
+  "ProcedureName": "ai_list_all_inner_process_description",
+  "IsActive": true,
+  "ToolDescription": "list all inner process description",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"InnerProcessCode\": {\n      \"type\": \"string\"\n    },\n    \"InnerProcessDescription\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"InnerProcessCode\",\n    \"InnerProcessDescription\"\n  ]\n}",
+  "Params": null,
+  "Cats": [
+   {
+    "Name": "Inner"
+   }
+  ]
+ },
+ {
+  "Id": "1A5A4F52-4F65-4D77-8A16-6A1B109BCD42",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "list_all_offices",
+  "ToolName": "list_all_offices",
+  "ProcedureName": "ai_list_all_offices",
+  "IsActive": true,
+  "ToolDescription": "List all offices",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OfficeCode\": {\n      \"type\": \"string\"\n    },\n    \"OfficeDescription\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"OfficeCode\",\n    \"OfficeDescription\"\n  ]\n}",
+  "Params": null,
+  "Cats": [
+   {
+    "Name": "Office"
+   },
+   {
+    "Name": "Warehouse"
+   }
+  ]
+ },
+ {
+  "Id": "A5A8115B-A00A-4B28-A183-BAC57C7601DD",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "list_all_color",
+  "ToolName": "list_color",
+  "ProcedureName": "ai_list_color",
+  "IsActive": true,
+  "ToolDescription": "List All Color List",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"ColorCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorDescription\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"ColorCode\",\n    \"ColorDescription\"\n  ]\n}",
+  "Params": null,
+  "Cats": [
+   {
+    "Name": "Color"
+   },
+   {
+    "Name": "Product"
+   }
+  ]
+ },
+ {
+  "Id": "93BBAC19-EF3B-4AE9-9029-3AEB657E03B3",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "product_360_by_item_or_barcode",
+  "ToolName": "product_360_by_item_or_barcode",
+  "ProcedureName": "ai_product_360_by_item_or_barcode",
+  "IsActive": false,
+  "ToolDescription": "Gets comprehensive product info by item code or barcode (description, barcodes, stock summary, stock by warehouse, color breakdown).",
+  "ExamplePrompt": "Barkod 869XXXXXXXXXX için tüm ürün bilgisini getir.",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"ItemCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    },\n    \"InputBarcode\": {\n      \"type\": \"string\"\n    },\n    \"ProductDescription\": {\n      \"type\": \"string\"\n    },\n    \"ProductPhotoUrl\": {\n      \"type\": \"string\"\n    },\n    \"TotalQty\": {\n      \"type\": \"number\"\n    },\n    \"WarehouseCount\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"ItemCode\",\n    \"ColorCode\",\n    \"ItemDim1Code\",\n    \"ItemCode\",\n    \"InputBarcode\",\n    \"ProductDescription\",\n    \"ProductPhotoUrl\",\n    \"TotalQty\",\n    \"WarehouseCount\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "itemCode",
+    "JsonName": "item_code",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": null,
+    "SortOrder": 1,
+    "Description": "Ürün kodu (itemCode veya barcode zorunlu)"
+   },
+   {
+    "ParameterName": "barcode",
+    "JsonName": "barcode",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": null,
+    "SortOrder": 2,
+    "Description": "Barkod (itemCode veya barcode zorunlu)"
+   },
+   {
+    "ParameterName": "warehouseCode",
+    "JsonName": "warehouse_code",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": null,
+    "SortOrder": 3,
+    "Description": "Opsiyonel depo filtresi"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Stock"
+   }
+  ]
+ },
+ {
+  "Id": "F1851A89-B9DF-4FCF-9641-71C9C720B832",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "stock_by_barcode_and_warehouseCode",
+  "ToolName": "stock_by_barcode_and_warehouseCode",
+  "ProcedureName": "ai_stock_by_barcode_and_warehouseCode",
+  "IsActive": true,
+  "ToolDescription": "stock by barcode and warehouseCode",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OfficeCode\": {\n      \"type\": \"string\"\n    },\n    \"OfficeDescription\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseDescription\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    },\n    \"ColorDescription\": {\n      \"type\": \"string\"\n    },\n    \"Stock\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"OfficeCode\",\n    \"OfficeDescription\",\n    \"WarehouseDescription\",\n    \"WarehouseCode\",\n    \"ItemCode\",\n    \"ColorCode\",\n    \"ItemDim1Code\",\n    \"ColorDescription\",\n    \"Stock\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "warehouseCode",
+    "JsonName": "warehouseCode",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "warehouseCode"
+   },
+   {
+    "ParameterName": "barcode",
+    "JsonName": "barcode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 2,
+    "Description": "barcode"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Stock"
+   },
+   {
+    "Name": "Warehouse"
+   }
+  ]
+ },
+ {
+  "Id": "21C43E9E-67A4-4DB9-91EE-162873C62DC5",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "stock_by_itemcode_and_warehouseCode",
+  "ToolName": "stock_by_itemcode_and_warehouseCode",
+  "ProcedureName": "ai_stock_by_itemcode_and_warehouseCode",
+  "IsActive": true,
+  "ToolDescription": "Gets Nebim stock quantity for a given item code in a specific warehouse.",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"OfficeCode\": {\n      \"type\": \"string\"\n    },\n    \"OfficeDescription\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseDescription\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemCode\": {\n      \"type\": \"string\"\n    },\n    \"ColorCode\": {\n      \"type\": \"string\"\n    },\n    \"ItemDim1Code\": {\n      \"type\": \"string\"\n    },\n    \"ColorDescription\": {\n      \"type\": \"string\"\n    },\n    \"Stock\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"OfficeCode\",\n    \"OfficeDescription\",\n    \"WarehouseDescription\",\n    \"WarehouseCode\",\n    \"ItemCode\",\n    \"ColorCode\",\n    \"ItemDim1Code\",\n    \"ColorDescription\",\n    \"Stock\"\n  ]\n}",
+  "Params": [
+   {
+    "ParameterName": "WarehouseCode",
+    "JsonName": "WarehouseCode",
+    "DataType": "string",
+    "IsRequired": false,
+    "DefaultValue": "",
+    "SortOrder": 1,
+    "Description": "WarehouseCode"
+   },
+   {
+    "ParameterName": "ItemCode",
+    "JsonName": "ItemCode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 2,
+    "Description": "ItemCode"
+   },
+   {
+    "ParameterName": "colorcode",
+    "JsonName": "colorcode",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 3,
+    "Description": "colorcode"
+   },
+   {
+    "ParameterName": "itemdim1code",
+    "JsonName": "itemdim1code",
+    "DataType": "string",
+    "IsRequired": true,
+    "DefaultValue": "",
+    "SortOrder": 4,
+    "Description": "itemdim1code"
+   }
+  ],
+  "Cats": [
+   {
+    "Name": "Product"
+   },
+   {
+    "Name": "Stock"
+   },
+   {
+    "Name": "Warehouse"
+   }
+  ]
+ },
+ {
+  "Id": "44A5037E-9FED-44FF-AB04-E383C8441898",
+  "CompanyId": "ACA432F9-EC4B-41AD-87EF-22C946769BDF",
+  "QueryKey": "warehouse_list",
+  "ToolName": "warehouse_list",
+  "ProcedureName": "ai_get_nebim_warehouses",
+  "IsActive": true,
+  "ToolDescription": "Gets Nebim warehouse and office definitions with store relation information.",
+  "ExamplePrompt": "",
+  "SchemaJson": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"top 100 IsOfficeWarehouse\": {\n      \"type\": \"string\"\n    },\n    \"StoreDescription\": {\n      \"type\": \"string\"\n    },\n    \"StoreCode\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseCode\": {\n      \"type\": \"string\"\n    },\n    \"WarehouseDescription\": {\n      \"type\": \"string\"\n    },\n    \"OfficeCode\": {\n      \"type\": \"string\"\n    },\n    \"OfficeDescription\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"top 100 IsOfficeWarehouse\",\n    \"StoreDescription\",\n    \"StoreCode\",\n    \"WarehouseCode\",\n    \"WarehouseDescription\",\n    \"OfficeCode\",\n    \"OfficeDescription\"\n  ]\n}",
+  "Params": null,
+  "Cats": [
+   {
+    "Name": "Warehouse"
+   }
+  ]
+ }
+]

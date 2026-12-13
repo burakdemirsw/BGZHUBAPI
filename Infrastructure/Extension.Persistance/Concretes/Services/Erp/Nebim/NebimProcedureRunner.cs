@@ -3,17 +3,23 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Exceptions;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Nebim;
+using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 using Microsoft.Extensions.Logging;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 
 /// <summary>
 /// Nebim'deki prosedürü Integrator RunProc ile çalıştırıp yanıtı araç sonucuna çevirir: tarihler okunur metne döner, sayfalama
-/// kolonları satırlardan ayrılır. Hata fırlatılmaz; başarısız sonuç olarak döner ve loglanır.
+/// kolonları satırlardan ayrılır. Nebim'de bulunamayan prosedür kurulabiliyorsa kurulup bir kez daha denenir. Hata
+/// fırlatılmaz; başarısız sonuç olarak döner ve loglanır.
 /// </summary>
-public sealed class NebimProcedureRunner(INebimIntegratorService nebimIntegratorService, ILogger<NebimProcedureRunner> logger)
+public sealed class NebimProcedureRunner(
+    INebimIntegratorService nebimIntegratorService,
+    NebimMissingProcedureRecovery missingProcedureRecovery,
+    ILogger<NebimProcedureRunner> logger)
 {
     private const string IntegratorRouteType = "integrator";
 
@@ -30,8 +36,7 @@ public sealed class NebimProcedureRunner(INebimIntegratorService nebimIntegrator
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            var rawResponseJson = NebimResponseNormalizer.Normalize(
-                await nebimIntegratorService.RunProcAsync(companyId, buildRequest(), cancellationToken));
+            var rawResponseJson = NebimResponseNormalizer.Normalize(await RunProcAsync(companyId, buildRequest(), cancellationToken));
             var (responseJson, totalCount) = NebimPagingColumnReader.Extract(rawResponseJson);
 
             return new NebimToolExecutionResponse(
@@ -46,6 +51,21 @@ public sealed class NebimProcedureRunner(INebimIntegratorService nebimIntegrator
             return new NebimToolExecutionResponse(
                 false, toolName, queryKey, IntegratorRouteType, "{}", null, (int)stopwatch.ElapsedMilliseconds, ex.Message);
         }
+    }
+
+    private async Task<string> RunProcAsync(Guid companyId, NebimRunProcRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
+        }
+        catch (AppException ex)
+        {
+            if (!await missingProcedureRecovery.TryInstallAsync(companyId, request.ProcName, ex.Message, cancellationToken))
+                throw;
+        }
+
+        return await nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
     }
 
     private static int? TryResolveRowCount(string responseJson)

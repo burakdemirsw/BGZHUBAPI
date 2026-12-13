@@ -1,25 +1,25 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Storefront.Domain.Constants;
 
-namespace Storefront.Persistance.Concretes.Services.SizeAdvice;
+namespace Application.Helpers.SizeAdvice;
 
 /// <summary>Hesabın girdisi. <see cref="Sizes"/> ürünün satıştaki bedenleri (küçükten büyüğe), <see cref="InStock"/> stokta olanların adları.</summary>
-internal sealed record StorefrontSizeRequest(
-    StorefrontGarmentKind Kind,
+public sealed record SizeRequest(
+    GarmentKind Kind,
     bool IsMale,
-    IReadOnlyList<StorefrontSize> Sizes,
+    IReadOnlyList<GarmentSize> Sizes,
     IReadOnlySet<string> InStock,
-    StorefrontGarmentInfo Garment,
+    GarmentInfo Garment,
     double? HeightCm,
     double? WeightKg,
-    StorefrontGirths Measured,
+    BodyGirths Measured,
     string Preference,
     double SizeStepCm);
 
 /// <summary>Seçilen beden; <see cref="Size"/> boşsa üründe uygun beden yoktur.</summary>
-internal sealed record StorefrontSizeChoice(
+public sealed record SizeChoice(
     string? Size,
     string Confidence,
     string Summary,
@@ -28,12 +28,12 @@ internal sealed record StorefrontSizeChoice(
     string? AlternativeNote = null);
 
 /// <summary>
-/// Beden seçimi. Önce ziyaretçinin vücut ölçülerine en yakın beden bulunur, sonra ürünün açıklamadaki ölçüsünün bu vücuda
-/// yetip yetmediğine bakılır. Kumaşın ne kadar esnediği mankenden anlaşılır: ürün mankene olduysa aynı oran ziyaretçiye de olur.
+/// Beden seçimi. Önce müşterinin vücut ölçülerine en yakın beden bulunur, sonra ürünün açıklamadaki ölçüsünün bu vücuda
+/// yetip yetmediğine bakılır. Kumaşın ne kadar esnediği mankenden anlaşılır: ürün mankene olduysa aynı oran müşteriye de olur.
 /// </summary>
-internal static class StorefrontSizeCalculator
+public static class SizeCalculator
 {
-    /// <summary>İki beden bu kadar yakınsa (cm) ziyaretçi ikisinin arasındadır.</summary>
+    /// <summary>İki beden bu kadar yakınsa (cm) müşteri ikisinin arasındadır.</summary>
     private const double BetweenSizesCm = 1.2;
     /// <summary>En büyük bedeni bu kadar (cm) aşan vücut ölçüsü, beden aralığının dışındadır.</summary>
     private const double AboveRangeCm = 3;
@@ -46,7 +46,7 @@ internal static class StorefrontSizeCalculator
     private const double SnugEaseCm = 3;
     private const int NoticeableHeightDifferenceCm = 8;
 
-    public static StorefrontSizeChoice Choose(StorefrontSizeRequest request)
+    public static SizeChoice Choose(SizeRequest request)
     {
         var body = ReadBody(request);
         if (request.Sizes is [{ IsOneSize: true } oneSize])
@@ -73,17 +73,17 @@ internal static class StorefrontSizeCalculator
             return NoSize(request, body, sizes[^1]);
 
         var regular = index;
-        if (request.Preference == StorefrontCodes.SizePreferences.Slim && !isTight && !isAbove && index > 0
+        if (request.Preference == SizePreferences.Slim && !isTight && !isAbove && index > 0
             && (fits[index - 1] is { IsEnough: true } || (!hasGarment && between == index - 1)))
             index--;
-        else if (request.Preference == StorefrontCodes.SizePreferences.Loose && index < sizes.Count - 1)
+        else if (request.Preference == SizePreferences.Loose && index < sizes.Count - 1)
             index++;
 
         var size = sizes[index];
         var confidence = Confidence(request, body, hasGarment, isTight || isAbove, between is not null);
         var (alternative, note) = Alternative(request, sizes, fits, index, regular, between);
 
-        return new StorefrontSizeChoice(
+        return new SizeChoice(
             size.Label,
             confidence,
             isTight ? $"Size en yakın beden {size.Label}, ama {fits[index]!.TightPart} dar gelebilir." : $"Bu üründe size {size.Label} beden öneriyoruz.",
@@ -92,12 +92,12 @@ internal static class StorefrontSizeCalculator
             note);
     }
 
-    private static StorefrontSizeChoice ForOneSize(StorefrontSizeRequest request, Body body, StorefrontSize size)
+    private static SizeChoice ForOneSize(SizeRequest request, Body body, GarmentSize size)
     {
         var fit = Fit(request, body, size);
-        return new StorefrontSizeChoice(
+        return new SizeChoice(
             fit is null or { IsEnough: true } ? size.Label : null,
-            fit is null ? StorefrontCodes.SizeConfidences.Low : Confidence(request, body, true, false, false),
+            fit is null ? SizeConfidences.Low : Confidence(request, body, true, false, false),
             fit switch
             {
                 null => "Bu ürün tek beden; açıklamasında ölçüsü yazmadığı için size olup olmayacağını kesin söyleyemiyoruz.",
@@ -107,8 +107,8 @@ internal static class StorefrontSizeCalculator
             Reasons(request, body, size, fit, isAbove: false));
     }
 
-    private static StorefrontSizeChoice NoSize(StorefrontSizeRequest request, Body body, StorefrontSize largest)
-        => new(null, StorefrontCodes.SizeConfidences.Low,
+    private static SizeChoice NoSize(SizeRequest request, Body body, GarmentSize largest)
+        => new(null, SizeConfidences.Low,
             $"Bu ürünün en büyük bedeni {largest.Label}; ölçülerinize göre dar gelebilir, bu yüzden önermiyoruz.",
             Reasons(request, body, largest, Fit(request, body, largest), isAbove: false));
 
@@ -117,7 +117,7 @@ internal static class StorefrontSizeCalculator
     /// iki beden arasında kalan ya da bol kalıpta bir küçük beden.
     /// </summary>
     private static (string? Size, string? Note) Alternative(
-        StorefrontSizeRequest request, List<StorefrontSize> sizes, List<FitResult?> fits, int index, int regular, int? between)
+        SizeRequest request, List<GarmentSize> sizes, List<FitResult?> fits, int index, int regular, int? between)
     {
         if (!request.InStock.Contains(sizes[index].Label))
         {
@@ -142,27 +142,27 @@ internal static class StorefrontSizeCalculator
         return (null, null);
     }
 
-    private static string Confidence(StorefrontSizeRequest request, Body body, bool hasGarment, bool isRisky, bool isBetween)
+    private static string Confidence(SizeRequest request, Body body, bool hasGarment, bool isRisky, bool isBetween)
     {
         if (isRisky)
-            return StorefrontCodes.SizeConfidences.Low;
+            return SizeConfidences.Low;
 
         var score = body.IsMeasured ? 3 : 2;
         if (!hasGarment)
             score--;
-        if (isBetween && request.Preference == StorefrontCodes.SizePreferences.Regular)
+        if (isBetween && request.Preference == SizePreferences.Regular)
             score--;
-        if (!body.IsMeasured && request is { HeightCm: { } height, WeightKg: { } weight } && !StorefrontBodyEstimator.IsReliable(height, weight))
+        if (!body.IsMeasured && request is { HeightCm: { } height, WeightKg: { } weight } && !BodyEstimator.IsReliable(height, weight))
             score--;
         return score switch
         {
-            >= 3 => StorefrontCodes.SizeConfidences.High,
-            2 => StorefrontCodes.SizeConfidences.Medium,
-            _ => StorefrontCodes.SizeConfidences.Low,
+            >= 3 => SizeConfidences.High,
+            2 => SizeConfidences.Medium,
+            _ => SizeConfidences.Low,
         };
     }
 
-    private static List<string> Reasons(StorefrontSizeRequest request, Body body, StorefrontSize size, FitResult? fit, bool isAbove)
+    private static List<string> Reasons(SizeRequest request, Body body, GarmentSize size, FitResult? fit, bool isAbove)
     {
         var reasons = new List<string> { body.Describe() };
         if (fit is not null)
@@ -176,7 +176,7 @@ internal static class StorefrontSizeCalculator
         {
             if (model is { HeightCm: { } height, WeightKg: { } weight, WornSize: { } worn })
                 reasons.Add($"{height} cm, {weight} kg olan manken {worn.ToUpperInvariant()} beden giymiş.");
-            if (request.Kind is not StorefrontGarmentKind.Top && model.HeightCm is { } modelHeight && request.HeightCm is { } own
+            if (request.Kind is not GarmentKind.Top && model.HeightCm is { } modelHeight && request.HeightCm is { } own
                 && Math.Abs(modelHeight - own) >= NoticeableHeightDifferenceCm)
                 reasons.Add($"Mankenden {Math.Abs(modelHeight - own):0} cm {(own < modelHeight ? "kısasınız; boyu sizde daha uzun" : "uzunsunuz; boyu sizde daha kısa")} durur.");
         }
@@ -184,7 +184,7 @@ internal static class StorefrontSizeCalculator
         return reasons;
     }
 
-    private static string FitText(StorefrontSizeRequest request, FitResult fit)
+    private static string FitText(SizeRequest request, FitResult fit)
         => !fit.IsEnough ? "; dar gelebilir"
             : fit.EaseCm >= RoomyEaseCm ? "; rahat durur"
             : fit.EaseCm >= SnugEaseCm ? "; bedeninize tam oturur"
@@ -192,18 +192,18 @@ internal static class StorefrontSizeCalculator
             : "; vücuda oturur";
 
     /// <summary>Ürünün bu bedeni vücuda yetiyor mu; açıklamada karşılaştırılacak ölçü yoksa null.</summary>
-    private static FitResult? Fit(StorefrontSizeRequest request, Body body, StorefrontSize size)
+    private static FitResult? Fit(SizeRequest request, Body body, GarmentSize size)
     {
         var garment = request.Garment;
-        var measured = StorefrontSizeScale.Parse(garment.MeasuredSize, request.IsMale);
+        var measured = SizeScale.Parse(garment.MeasuredSize, request.IsMale);
         // Ölçünün hangi bedene ait olduğu yazmıyorsa en küçük bedeninkidir.
         var baseRank = measured?.Rank ?? request.Sizes[0].Rank;
-        var worn = StorefrontSizeScale.Parse(garment.Model?.WornSize, request.IsMale);
+        var worn = SizeScale.Parse(garment.Model?.WornSize, request.IsMale);
         var tolerance = body.IsMeasured ? MeasuredToleranceCm : EstimatedToleranceCm;
 
         var parts = new List<(FitResult Result, double Shortfall)>();
-        Add("göğüs", garment.Girths.Chest, body.Chest, garment.Model?.Body.Chest, isUsed: request.Kind is not StorefrontGarmentKind.Bottom);
-        Add("bel", garment.Girths.Waist, body.Waist, garment.Model?.Body.Waist, isUsed: request.Kind is not StorefrontGarmentKind.Outerwear);
+        Add("göğüs", garment.Girths.Chest, body.Chest, garment.Model?.Body.Chest, isUsed: request.Kind is not GarmentKind.Bottom);
+        Add("bel", garment.Girths.Waist, body.Waist, garment.Model?.Body.Waist, isUsed: request.Kind is not GarmentKind.Outerwear);
         Add("basen", garment.Girths.Hip, body.Hip, garment.Model?.Body.Hip, isUsed: true);
         return parts.Count == 0 ? null : parts.MaxBy(p => p.Shortfall).Result;
 
@@ -223,17 +223,17 @@ internal static class StorefrontSizeCalculator
     }
 
     /// <summary>Esnemeyen üründe rahat hareket için vücuttan fazla olması gereken çevre.</summary>
-    private static double EaseCm(StorefrontGarmentKind kind) => kind switch
+    private static double EaseCm(GarmentKind kind) => kind switch
     {
-        StorefrontGarmentKind.Outerwear => 6,
-        StorefrontGarmentKind.Bottom => 1,
+        GarmentKind.Outerwear => 6,
+        GarmentKind.Bottom => 1,
         _ => 2,
     };
 
-    private static Body ReadBody(StorefrontSizeRequest request)
+    private static Body ReadBody(SizeRequest request)
     {
         var estimate = request is { HeightCm: { } height, WeightKg: { } weight }
-            ? StorefrontBodyEstimator.Estimate(height, weight, request.IsMale)
+            ? BodyEstimator.Estimate(height, weight, request.IsMale)
             : ((double Chest, double Hip)?)null;
         return new Body(
             request.Kind,
@@ -249,24 +249,24 @@ internal static class StorefrontSizeCalculator
         public string TightPart => Part switch { "göğüs" => "göğüste", "bel" => "belde", _ => "basende" };
     }
 
-    /// <summary>Ziyaretçinin ölçüleri: girdiği ölçü, yoksa boy ve kilodan tahmin.</summary>
-    private sealed record Body(StorefrontGarmentKind Kind, double? Chest, double? Waist, double? Hip, StorefrontGirths Measured)
+    /// <summary>Müşterinin ölçüleri: girdiği ölçü, yoksa boy ve kilodan tahmin.</summary>
+    private sealed record Body(GarmentKind Kind, double? Chest, double? Waist, double? Hip, BodyGirths Measured)
     {
-        /// <summary>Ürünün türü için belirleyici ölçüleri ziyaretçi kendisi verdi.</summary>
+        /// <summary>Ürünün türü için belirleyici ölçüleri müşteri kendisi verdi.</summary>
         public bool IsMeasured => Kind switch
         {
-            StorefrontGarmentKind.Bottom => Measured.Hip is not null || Measured.Waist is not null,
-            StorefrontGarmentKind.Full => Measured.Chest is not null && (Measured.Hip is not null || Measured.Waist is not null),
+            GarmentKind.Bottom => Measured.Hip is not null || Measured.Waist is not null,
+            GarmentKind.Full => Measured.Chest is not null && (Measured.Hip is not null || Measured.Waist is not null),
             _ => Measured.Chest is not null,
         };
 
         /// <summary>Vücudun bedenden farkı (cm); artı ise vücut bedenden büyüktür.</summary>
-        public double Gap(StorefrontBodySize size)
+        public double Gap(BodySize size)
         {
             var (chest, waist, hip) = Kind switch
             {
-                StorefrontGarmentKind.Bottom => (0d, 0.4, 0.6),
-                StorefrontGarmentKind.Full => (0.4, 0.2, 0.4),
+                GarmentKind.Bottom => (0d, 0.4, 0.6),
+                GarmentKind.Full => (0.4, 0.2, 0.4),
                 _ => (0.7, 0d, 0.3),
             };
             var parts = new[]
@@ -278,13 +278,13 @@ internal static class StorefrontSizeCalculator
             return parts.Sum(p => p.Weight * p.Difference) / parts.Sum(p => p.Weight);
         }
 
-        public bool IsUsable => Kind is StorefrontGarmentKind.Bottom ? Waist is not null || Hip is not null : Chest is not null || (Kind is StorefrontGarmentKind.Full && (Waist ?? Hip) is not null);
+        public bool IsUsable => Kind is GarmentKind.Bottom ? Waist is not null || Hip is not null : Chest is not null || (Kind is GarmentKind.Full && (Waist ?? Hip) is not null);
 
         public string Describe()
         {
             var given = Join(Measured.Chest, Measured.Waist, Measured.Hip);
             var estimated = Join(
-                Measured.Chest is null && Kind is not StorefrontGarmentKind.Bottom ? Chest : null,
+                Measured.Chest is null && Kind is not GarmentKind.Bottom ? Chest : null,
                 null,
                 Measured.Hip is null ? Hip : null);
             return (given, estimated) switch
@@ -300,7 +300,7 @@ internal static class StorefrontSizeCalculator
     }
 
     /// <summary>Verilen ölçüler bu tür ürün için yeterli mi (boy ve kilo ya da belirleyici ölçü).</summary>
-    public static bool HasEnoughInput(StorefrontGarmentKind kind, double? heightCm, double? weightKg, StorefrontGirths measured)
+    public static bool HasEnoughInput(GarmentKind kind, double? heightCm, double? weightKg, BodyGirths measured)
         => (heightCm is not null && weightKg is not null)
             || new Body(kind, measured.Chest, measured.Waist, measured.Hip, measured).IsUsable;
 }

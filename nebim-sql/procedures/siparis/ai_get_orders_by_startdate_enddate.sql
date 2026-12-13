@@ -1,0 +1,41 @@
+-- Tarih aralığındaki siparişler, yeniden eskiye. En fazla 7 gün. Sayfalı.
+-- Çıkan OrderNumber: ai_get_order_lines, ai_get_order_flow, ai_get_linked_documents
+CREATE OR ALTER PROCEDURE [dbo].[ai_get_orders_by_startdate_enddate]
+    @EndDate NVARCHAR(40),
+    @StartDate NVARCHAR(40),
+    @Page NVARCHAR(10) = NULL,
+    @PageSize NVARCHAR(10) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @From DATE, @To DATE, @Skip INT, @Take INT;
+    SELECT @From = StartDate, @To = EndDate FROM dbo.ai_fn_date_range(@StartDate, @EndDate);
+    SELECT @Skip = SkipRows, @Take = TakeRows FROM dbo.ai_fn_paging(@Page, @PageSize);
+
+    IF @From IS NULL OR @To IS NULL OR @From > @To OR DATEDIFF(DAY, @From, @To) > 7
+    BEGIN
+        RAISERROR('Tarih araligi en fazla 7 gun olabilir ve baslangic tarihi bitis tarihinden sonra olamaz.', 16, 1);
+        RETURN;
+    END;
+
+    SELECT h.OrderDate,
+           h.OrderTime,
+           h.OrderNumber,
+           h.DocumentNumber,
+           h.CurrAccCode,
+           CurrAccDescription = ISNULL(d.CurrAccDescription, ''),
+           TotalCount = COUNT(*) OVER (),
+           TotalPages = CAST(CEILING(COUNT(*) OVER () * 1.0 / @Take) AS INT)
+    FROM trOrderHeader AS h WITH (NOLOCK)
+        LEFT JOIN cdCurrAccDesc AS d WITH (NOLOCK)
+            ON d.CurrAccTypeCode = h.CurrAccTypeCode
+               AND d.CurrAccCode = h.CurrAccCode
+               AND d.LangCode = 'TR'
+    WHERE h.OrderDate BETWEEN @From AND @To
+    ORDER BY h.OrderDate DESC,
+             h.OrderTime DESC,
+             h.OrderNumber DESC
+    OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;
+END;
+GO

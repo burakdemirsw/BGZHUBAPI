@@ -43,7 +43,7 @@
  *   Yönlendirme ya bir sayfa açar (order_tracking: sipariş takip, link) ya da sohbeti açıp hazır soruyu sorar (message;
  *   telefon bekleniyorsa girildikten sonra). Hepsi yeni sohbetin başında da durur. Asistanın yönlendirmesi mesajda "link"
  *   kartı olarak gelir.
- * - Tıklama verileri: sohbet düğmesine, balona, yönlendirmelere ve ürün düğmelerine her tıklama sunucuya bildirilir (click, trackClick); panelde
+ * - Tıklama verileri: sohbet düğmesine, balona, yönlendirmelere, ürün düğmelerine ve alttaki "Powered by" bağlantısına her tıklama sunucuya bildirilir (click, trackClick); panelde
  *   kaç kişinin nereye tıkladığı görünür. Kişi, tarayıcıda üretilen rastgele değerle (localStorage visitor) ayırt edilir;
  *   ad / telefon gönderilmez. Sayfa değişince kendiliğinden açılan sohbet ve panelin önizlemesi sayılmaz.
  * - Sayfa penceresi: isPopup olan yönlendirme yeni sekme yerine sitenin üstünde açılan pencerede (iframe) gösterilir
@@ -1195,8 +1195,8 @@ label.sf-star:hover { transform: scale(1.12); }
 
   /**
    * Tıklamayı bildirir; cevabı beklenmez, hatası ziyaretçiyi etkilemez. placement: launcher / teaser / chat / assistant /
-   * product_card / product_sheet. target: yönlendirmenin { url } ya da { message } değeri, ürün düğmesinde { productAction, productId };
-   * verilmezse sohbet açılmıştır.
+   * product_card / product_sheet / footer ("Powered by" bağlantısı). target: yönlendirmenin { url } ya da { message } değeri, ürün düğmesinde { productAction, productId };
+   * footer dışında verilmezse sohbet açılmıştır.
    */
   function trackClick(placement, target) {
     if (isPreview) return;
@@ -1603,7 +1603,7 @@ label.sf-star:hover { transform: scale(1.12); }
   function footnote() {
     return [
       el('div', { class: 'sf-footnote' }, icon('spark'), 'Yapay zekâ destekli asistan'),
-      el('div', { class: 'sf-powered' }, 'Powered by ', el('a', { href: 'https://bogazicisoft.com/', target: '_blank', rel: 'noopener' }, 'bogazicisoft.com')),
+      el('div', { class: 'sf-powered' }, 'Powered by ', el('a', { href: 'https://bogazicisoft.com/', target: '_blank', rel: 'noopener', onclick: () => trackClick('footer') }, 'bogazicisoft.com')),
     ];
   }
 

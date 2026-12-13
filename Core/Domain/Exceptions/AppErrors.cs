@@ -631,6 +631,7 @@ namespace Domain.Exceptions
         public static AppException NebimIntegratorConnectionFailed => new("NEBIM_001", "Nebim Integrator bağlantısı kurulamadı.", (int)HttpStatusCode.BadGateway);
         public static AppException NebimProcNameRequired => new("NEBIM_002", "Çalıştırılacak sorgu adı (ProcName) zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException NebimCustomQueryNotFound => new("NEBIM_003", "Özel sorgu bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException NebimProcNameReserved => new("NEBIM_005", "Bu prosedür yalnız Nebim kurulumunda kullanılır, çalıştırılamaz.", (int)HttpStatusCode.Forbidden);
         public static AppException NebimCustomQueryInUse(int reportCount) => new("NEBIM_004", $"Bu sorguyu {reportCount} kayıtlı rapor kullanıyor; silinirse raporlar açılmaz. Sohbette kullanılmasını istemiyorsanız sorguyu kapatın.", (int)HttpStatusCode.Conflict);
 
         /// <summary>

@@ -22,7 +22,8 @@ public sealed record MarketplaceQuestionAiPromptInput(
     string? ProductContext,
     IReadOnlyList<MarketplaceQuestionQaPair> CustomerHistory,
     IReadOnlyList<MarketplaceQuestionQaPair> ApprovedAnswers,
-    IReadOnlyList<string>? Knowledge = null);
+    IReadOnlyList<string>? Knowledge = null,
+    MarketplaceQuestionSizeAdvice? SizeAdvice = null);
 
 /// <summary>AI çıktısının çözümlenmiş hali.</summary>
 /// <param name="Reasoning">Modelin kısa gerekçesi (AI Geçmişi'nde gösterilir; müşteriye gitmez).</param>
@@ -123,8 +124,22 @@ public static partial class MarketplaceQuestionAiPromptBuilder
     /// <summary>Varsayılan bölümlerin birleşimi; şirketin aktif talimat kaydı yoksa kullanılır.</summary>
     public static readonly string DefaultInstructions = ComposeInstructions(DefaultInstructionSections);
 
-    // Panelden değiştirilemez: ton ve uzunluk seçimi, pazaryeri sınırı ve cevabın okunduğu JSON biçimi.
+    // Panelden değiştirilemez: beden hesabının nasıl kullanılacağı, ton ve uzunluk seçimi, pazaryeri sınırı ve cevabın
+    // okunduğu JSON biçimi. Beden hesabı kuralı buradadır: şirketin talimatı kaynak bölümlerini tek tek sayıyor ve eski
+    // bilgi kaynakları "kesin beden önerisi verilemez" diyebiliyor.
     private const string FixedInstructions = """
+        BEDEN HESABI
+        Mesajda BEDEN HESABI bölümü varsa bedeni mağazanın sistemi, müşterinin ölçüsü ve ürünün ölçüsüyle hesaplamıştır.
+        - Müşteri kendisine uyacak bedeni soruyorsa cevapta bu bedeni öner; boy ya da kilodan kendin başka beden çıkarma.
+          Talimatta ya da bilgi kaynaklarında beden önerilmediği yazsa da bu bedeni yaz.
+        - Nedenlerden en önemlisini bir cümleyle ekle ve bunun bir öneri olduğunu belli et. Müşterinin tahmini vücut
+          ölçülerini cevaba yazma.
+        - Müşteri başka bir beden sorduysa ("L olur mu?") onu da cevapla: önerilenden büyükse bol, küçükse dar durabilir.
+        - Önerilen beden tükendiyse bunu söyle; diğer seçenek varsa onu da yaz.
+        - Uygun beden yok deniyorsa beden önerme, nazikçe açıkla.
+        - Okunan ölçüler sorudakiyle uyuşmuyorsa (ör. soru iki kişi için) hesabı kullanma ve needsReview=true yap.
+        - Müşteri beden sormuyorsa hesaptan söz etme.
+
         ÜSLUP
         {TONE}
 
@@ -139,7 +154,7 @@ public static partial class MarketplaceQuestionAiPromptBuilder
 
     /// <summary>
     /// Talimat (system) metni: platform politikaları (varsa), şirketin talimatı (boşsa <see cref="DefaultInstructions"/>) ve
-    /// sabit bölüm (ton, uzunluk, çıktı biçimi). Ton ve uzunluk <see cref="ResolveStyle"/> ile çözülmüş olmalıdır;
+    /// sabit bölüm (beden hesabı, ton, uzunluk, çıktı biçimi). Ton ve uzunluk <see cref="ResolveStyle"/> ile çözülmüş olmalıdır;
     /// tanınmayanlar varsayılana düşer.
     /// </summary>
     public static string BuildInstructions(
@@ -164,7 +179,7 @@ public static partial class MarketplaceQuestionAiPromptBuilder
                 : s.Title.Trim().ToUpper(tr) + "\n" + s.Content.Trim().ReplaceLineEndings("\n")));
     }
 
-    /// <summary>Talimatın panelden değiştirilemeyen bölümü (ton, uzunluk, JSON çıktı biçimi); ekranda salt okunur gösterilir.</summary>
+    /// <summary>Talimatın panelden değiştirilemeyen bölümü (beden hesabı, ton, uzunluk, JSON çıktı biçimi); ekranda salt okunur gösterilir.</summary>
     public static string BuildFixedInstructions(string? tone, string? length, int maxAnswerLength = DefaultMaxAnswerLength)
     {
         var toneGuide = tone is not null && ToneGuides.TryGetValue(tone.Trim(), out var t) ? t : ToneGuides[DefaultTone];
@@ -233,6 +248,8 @@ public static partial class MarketplaceQuestionAiPromptBuilder
         text.AppendLine("ÜRÜN BİLGİSİ:");
         text.AppendLine(string.IsNullOrWhiteSpace(input.ProductContext) ? "(pazaryerinden alınamadı)" : input.ProductContext.Trim());
 
+        AppendSizeAdvice(text, input.SizeAdvice);
+
         AppendPairs(text, "ONAYLI CEVAPLAR (aynı ürüne mağazanın daha önce verdiği cevaplar)", input.ApprovedAnswers);
 
         return text.ToString().TrimEnd();
@@ -289,6 +306,23 @@ public static partial class MarketplaceQuestionAiPromptBuilder
         if (PhoneRegex().IsMatch(answer))
             return "Cevapta telefon numarası var; pazaryeri reddedebilir.";
         return null;
+    }
+
+    private static void AppendSizeAdvice(StringBuilder text, MarketplaceQuestionSizeAdvice? advice)
+    {
+        if (advice is null)
+            return;
+
+        text.AppendLine();
+        text.AppendLine("BEDEN HESABI:");
+        text.AppendLine($"- Sorudan okunan ölçüler: {advice.CustomerText}");
+        text.AppendLine(advice.Size is null
+            ? "- Önerilen beden: uygun beden yok"
+            : $"- Önerilen beden: {advice.Size} ({(advice.IsInStock ? "stokta" : "tükendi")}, güven {MarketplaceQuestionSizeAdviceService.ConfidenceText(advice.Confidence)})");
+        text.AppendLine($"- Sonuç: {advice.Summary}");
+        text.AppendLine($"- Nedenler: {string.Join(" ", advice.Reasons)}");
+        if (advice.AlternativeSize is not null)
+            text.AppendLine($"- Diğer seçenek: {advice.AlternativeSize}. {advice.AlternativeNote}");
     }
 
     private static void AppendPairs(StringBuilder text, string title, IReadOnlyList<MarketplaceQuestionQaPair> pairs)

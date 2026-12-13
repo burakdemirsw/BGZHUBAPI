@@ -1,0 +1,20 @@
+Sürüm 1.0.0.62 - 14.12.2026 00:15
+
+E-Ticaret AI Asistanı
+- Sohbet penceresinin altındaki "Powered by bogazicisoft.com" bağlantısına yapılan tıklamalar da sayılır.
+
+Sipariş Takip & İade
+- Sipariş takip sayfasının altındaki "Powered by bogazicisoft.com" bağlantısına yapılan tıklamalar da sayılır.
+
+AI Sohbet - Nebim
+- AI'ın Nebim'den bilgi alırken kullandığı hazır sorgular müşterinin Nebim'ine kendiliğinden kuruluyor ve güncelleniyor. Raf takibi
+  kullanılmayan Nebim'de de çalışıyor.
+
+Entegrasyonlar
+- Herkese açık Entegrasyonlar sayfasında firmalar türüne göre (pazaryeri, kargo, ERP vb.) gruplanabiliyor.
+
+Soru & Cevap Merkezi
+- Beden sorularında AI artık bedeni tahmin etmiyor: müşterinin yazdığı boy, kilo ve ölçüler ürünün ölçüleri, kalıbı ve kumaşıyla
+  karşılaştırılıp beden hesaplanıyor, AI cevabı bu bedenle yazıyor. Ürün bilgisi Trendyol'dan alınan sorularda çalışır.
+- Hesabın güveni düşükse, üründe uygun beden yoksa ya da cevapta hesaplanan beden yazmıyorsa cevap otomatik gönderilmez,
+  kontrolünüze kalır.

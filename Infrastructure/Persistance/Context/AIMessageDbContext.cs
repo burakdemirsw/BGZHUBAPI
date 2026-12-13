@@ -79,6 +79,7 @@ namespace Persistance.Context
         public DbSet<NebimQueryCategoryMap> NebimQueryCategoryMaps { get; set; }
         public DbSet<NebimQueryParameter> NebimQueryParameters { get; set; }
         public DbSet<NebimCustomQuery> NebimCustomQueries { get; set; }
+        public DbSet<NebimProcedureSetup> NebimProcedureSetups { get; set; }
 
         // Segment
         public DbSet<Segment> Segments { get; set; }
@@ -1786,6 +1787,30 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.CompanyId, e.Name })
                     .IsUnique()
                     .HasDatabaseName("UX_NebimCustomQueries_CompanyId_Name");
+            });
+
+            // Sohbet prosedürlerinin Nebim'e kurulum sonucu; tablo: Migrations/Extension/2026-12-13/AddNebimProcedureSetups.sql
+            modelBuilder.Entity<NebimProcedureSetup>(entity =>
+            {
+                entity.ToTable("NebimProcedureSetups");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.CompanyId).IsRequired();
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.PackageVersion).IsRequired().HasMaxLength(64);
+                entity.Property(e => e.Message).HasMaxLength(1000);
+                entity.Property(e => e.CheckedDate).IsRequired();
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .IsUnique()
+                    .HasDatabaseName("UX_NebimProcedureSetups_CompanyId");
             });
 
             // User -> Company relationship

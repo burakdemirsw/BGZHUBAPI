@@ -15,4 +15,12 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <!-- AI Sohbet'in Nebim prosedürleri ve kurucusu: NebimProcedureInstaller müşterinin Nebim'ine kurar. Eski yolun (API
+       1.0.0.35 ve öncesi) üç prosedürü pakete girmez. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\nebim-sql\procedures\**\*.sql"
+                      Exclude="..\..\nebim-sql\procedures\ozel-sorgu\ai_list_custom_queries.sql;..\..\nebim-sql\procedures\ozel-sorgu\ai_run_custom_query.sql;..\..\nebim-sql\procedures\ozel-sorgu\ai_save_custom_query.sql"
+                      LogicalName="NebimSql.Procedures/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\nebim-sql\kurucu\ai_install_object.sql" LogicalName="NebimSql.Installer.sql" />
+  </ItemGroup>
 </Project>

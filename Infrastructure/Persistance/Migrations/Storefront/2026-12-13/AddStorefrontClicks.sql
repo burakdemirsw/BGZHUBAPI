@@ -8,6 +8,8 @@
                              product_sheet (ürün detayı).
                              VisitorId tarayıcıda üretilen rastgele değerdir; ad, telefon ve IP tutulmaz.
 
+    "Powered by" bağlantısının tıklamaları AddStorefrontPoweredByClicks.sql ile eklenir.
+
     Önkoşul: CreateStorefrontTables.sql. API'den önce çalıştırılır.
     İdempotenttir; tekrar çalıştırılabilir. Çalıştırma: sqlcmd -f 65001
 */

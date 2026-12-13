@@ -34,8 +34,9 @@ public record SaveSiteReferenceRequest(
 
 public record DeleteSiteReferenceRequest(Guid Id);
 
-/// <summary>Ana sayfada görünen eklenti (entegrasyon): kod ve iç bilgi taşımaz.</summary>
-public record HomeIntegrationResponse(string Name, string? LogoUrl);
+/// <summary>Entegrasyonlar sayfasında görünen eklenti: kod ve iç bilgi taşımaz.</summary>
+/// <param name="Category">Eklenti kategorisinin adı (Pazaryeri, Kargo vb.); sayfa firmaları buna göre gruplar.</param>
+public record HomeIntegrationResponse(string Name, string? LogoUrl, string Category);
 
 /// <summary>Ana sayfada görünen referans firma.</summary>
 public record HomeReferenceResponse(string Name, string? SiteUrl, string? LogoUrl, bool IsLogoLight);

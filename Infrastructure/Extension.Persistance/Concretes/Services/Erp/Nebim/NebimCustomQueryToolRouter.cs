@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Ai.Application.Services;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Nebim;
+using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 
@@ -17,7 +18,8 @@ namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 public sealed class NebimCustomQueryToolRouter(
     NebimToolRouter toolRouter,
     INebimCustomQueryService customQueryService,
-    NebimQueryRunner queryRunner) : INebimToolRouter
+    NebimQueryRunner queryRunner,
+    NebimProcedureSetupReader setupReader) : INebimToolRouter
 {
     // Bu adların tanımı koddadır; NebimQueries'teki kayıtları modele verilmez, yalnız aracın açık olup olmadığını söyler.
     private static readonly HashSet<string> ReplacedTools = new(StringComparer.OrdinalIgnoreCase)
@@ -29,7 +31,8 @@ public sealed class NebimCustomQueryToolRouter(
     public async Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         var selection = await toolRouter.SelectToolsAsync(companyId, cancellationToken);
-        var tools = ReplaceCustomQueryTools(selection.Tools);
+        var unavailableNames = await setupReader.GetUnavailableNamesAsync(companyId, cancellationToken);
+        var tools = ReplaceCustomQueryTools(selection.Tools, canRunQuery: !unavailableNames.Contains(NebimQueryRunner.ProcedureName));
 
         return selection with { Tools = tools, CandidateToolNames = tools.ConvertAll(tool => tool.Name) };
     }
@@ -108,10 +111,11 @@ public sealed class NebimCustomQueryToolRouter(
     }
 
     /// <summary>AI'ın sorgu yazması <c>save_custom_query</c>, kayıtlı sorguların çalışması <c>run_custom_query</c> kaydıyla açılıp kapanır.</summary>
-    private static List<OpenAiTool> ReplaceCustomQueryTools(List<OpenAiTool> tools)
+    /// <param name="canRunQuery">Sorguyu çalıştıran prosedür müşterinin Nebim'inde kurulabildi.</param>
+    private static List<OpenAiTool> ReplaceCustomQueryTools(List<OpenAiTool> tools, bool canRunQuery)
     {
         var result = tools.Where(tool => !ReplacedTools.Contains(tool.Name)).ToList();
-        if (!tools.Exists(tool => NebimCustomQueryTools.IsRun(tool.Name)))
+        if (!canRunQuery || !tools.Exists(tool => NebimCustomQueryTools.IsRun(tool.Name)))
             return result;
 
         result.Add(NebimCustomQueryToolDefinitions.Run());

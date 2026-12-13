@@ -129,7 +129,7 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     }
 
     /// <summary>
-    /// Sohbet düğmesine, yönlendirmeye ya da ürün düğmesine tıklandı (paneldeki tıklama verileri). Widget cevabı beklemez.
+    /// Sohbet düğmesine, yönlendirmeye, ürün düğmesine ya da "Powered by" bağlantısına tıklandı (paneldeki tıklama verileri). Widget cevabı beklemez.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("click")]

@@ -32,17 +32,20 @@ public sealed class ExtensionConnectionTestService : IExtensionConnectionTestSer
 
     private readonly ICompanyExtensionRepository _companyExtensionRepository;
     private readonly IEnumerable<IExtensionConnectionTester> _testers;
+    private readonly IEnumerable<IExtensionConnectionReadyHandler> _readyHandlers;
     private readonly IExtensionConnectionTestScope _testScope;
     private readonly ILogger<ExtensionConnectionTestService> _logger;
 
     public ExtensionConnectionTestService(
         ICompanyExtensionRepository companyExtensionRepository,
         IEnumerable<IExtensionConnectionTester> testers,
+        IEnumerable<IExtensionConnectionReadyHandler> readyHandlers,
         IExtensionConnectionTestScope testScope,
         ILogger<ExtensionConnectionTestService> logger)
     {
         _companyExtensionRepository = companyExtensionRepository;
         _testers = testers;
+        _readyHandlers = readyHandlers;
         _testScope = testScope;
         _logger = logger;
     }
@@ -74,6 +77,12 @@ public sealed class ExtensionConnectionTestService : IExtensionConnectionTestSer
 
         _companyExtensionRepository.Update(companyExtension);
         await _companyExtensionRepository.SaveChangesAsync();
+
+        if (isPassed)
+        {
+            foreach (var handler in _readyHandlers.Where(x => x.ProviderCode == code))
+                handler.OnReady(companyId);
+        }
 
         var isReady = ExtensionConnectionReadiness.IsReady(
             companyExtension.Extension.Code, companyExtension.IsConnectionTestPassed, companyExtension.IsLegacyConnection);
