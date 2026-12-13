@@ -1156,7 +1156,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - **Ürün bildirimi (webhook):** `ticimax/webhook/product/…` bildirimi `TicimaxStorefrontProductWebhookHandler`'a gelir. Yalnız
     hangi ürünün değiştiği okunur (`UrunKartiID` → `StokKodu` → `Barkod` → `ID`; `UrunID` varyasyon numarası olabildiği için
     okunmaz), ürün siteden alınıp dizine yazılır ve yeni görselleri taramaya girer (`IStorefrontCatalogUpdateService`). Sitede
-    bulunmayan ürün pasife alınır. Ticimax'in ürün bildirimi gövdesi belgelenmemiştir ve gerçek örneği henüz görülmedi
+    bulunmayan ürün pasife alınır; dizinde de yoksa yeni eklenmiş olabilir (bildirim, ürün okunabilir olmadan gelebilir),
+    2 ve 4 dk sonra yeniden denenir. Ticimax'in ürün bildirimi gövdesi belgelenmemiştir ve gerçek örneği henüz görülmedi
     (2026-12-13); tanınmayan gövde "alan yok" (2) olarak kaydedilir, ilk gerçek bildirimde alanlar kontrol edilir.
   - Sıra bellektedir (`StorefrontProductNoticeQueue`, tüketici `StorefrontProductNoticeWorker`): aynı ürün bir kez, ~10 sn
     gecikmeyle işlenir, hata 3 kez denenir. Bir sitede 300'den çok ürün birikirse tek tek okunmaz, tam tarama istenir (en çok

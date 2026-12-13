@@ -58,9 +58,10 @@ public record SubscriptionOverviewResponse(
     string? BillingPhone,
     string? BillingAddress);
 
-/// <summary>Uygulamalar ekranındaki kısa uyarı için durum.</summary>
+/// <summary>Yan menüdeki paket / kalan kredi ve Uygulamalar ekranındaki kısa uyarı için durum.</summary>
 public record SubscriptionStateResponse(
-    string State, string? PlanName, DateTime? EndDate, int DaysRemaining, bool IsAiCreditLow, bool IsAiCreditExhausted);
+    string State, string? PlanName, DateTime? EndDate, int DaysRemaining, bool IsAiCreditLow, bool IsAiCreditExhausted,
+    AiCreditStatus? AiCredit);
 
 /// <summary>Sistem Yöneticisi'nin şirkete paket ataması; tutar verilirse ödeme kaydı da yazılır (havale vb.).</summary>
 public record AssignSubscriptionRequest(

@@ -46,7 +46,13 @@ public sealed class StorefrontProductNoticeWorker(
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IStorefrontCatalogUpdateService>().RefreshProductAsync(work.Notice, stoppingToken);
+            var isDone = await scope.ServiceProvider.GetRequiredService<IStorefrontCatalogUpdateService>().RefreshProductAsync(work.Notice, stoppingToken);
+            if (isDone)
+                return;
+
+            var willRetry = queue.Retry(work, DateTime.UtcNow);
+            logger.LogInformation("Bildirilen ürün sitede bulunamadı. Extension={ExtensionId}, {Kind}={Value}, WillRetry={WillRetry}",
+                work.Notice.Target.CompanyExtensionId, work.Notice.Lookup.Kind, work.Notice.Lookup.Value, willRetry);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
         {

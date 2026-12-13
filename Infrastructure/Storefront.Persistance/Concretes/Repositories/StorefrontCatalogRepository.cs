@@ -67,7 +67,7 @@ public class StorefrontCatalogRepository(StorefrontDbContext context) : IStorefr
     }
 
     /// <inheritdoc />
-    public Task DeactivateAsync(Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default)
+    public Task<int> DeactivateAsync(Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
         return context.Set<StorefrontCatalogProduct>()

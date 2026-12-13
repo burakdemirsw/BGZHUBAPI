@@ -1,0 +1,8 @@
+Sürüm 1.0.0.56 - 13.12.2026 22:30
+
+Yan Menü
+- Yan menüde şirketin paketi ve kalan AI kredisi gösterilebiliyor.
+
+E-Ticaret AI Asistanı
+- Sitenize yeni eklenen ürün, bildirimi geldiği anda siteden henüz okunamıyorsa birkaç dakika içinde yeniden denenir;
+  önceden gece taramasını bekliyordu.

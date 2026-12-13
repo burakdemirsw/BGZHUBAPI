@@ -11,7 +11,11 @@ public interface IStorefrontCatalogUpdateService
     /// Ürünü siteden okuyup dizine yazar, yeni görsellerini resimle arama sırasına alır. Sitede bulunmayan ürün pasife alınır.
     /// Site okunamazsa istisna fırlatır.
     /// </summary>
-    Task RefreshProductAsync(StorefrontProductNotice notice, CancellationToken cancellationToken = default);
+    /// <returns>
+    /// Ürün ne sitede ne dizinde (aktif) bulunduysa false: yeni eklenen ürünün bildirimi, ürün siteden okunabilir olmadan
+    /// gelmiş olabilir; çağıran biraz sonra yeniden dener.
+    /// </returns>
+    Task<bool> RefreshProductAsync(StorefrontProductNotice notice, CancellationToken cancellationToken = default);
 
     /// <summary>Çok sayıda ürün aynı anda değişince: tek tek okumak yerine eklentiyi tam tarama sırasına alır.</summary>
     Task RequestFullScanAsync(StorefrontCatalogTarget target, CancellationToken cancellationToken = default);

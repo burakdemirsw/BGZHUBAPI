@@ -21,8 +21,8 @@ public interface IStorefrontCatalogRepository
     /// <summary>Verilen tarihten beri senkronda görülmeyen aktif ürünleri pasife alır; etkilenen satır sayısını döner.</summary>
     Task<int> DeactivateNotSyncedSinceAsync(Guid companyExtensionId, DateTime since, CancellationToken cancellationToken = default);
 
-    /// <summary>Sitede artık bulunmayan ürünü pasife alır; ürün dizinde yoksa bir şey yapmaz.</summary>
-    Task DeactivateAsync(Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default);
+    /// <summary>Sitede artık bulunmayan ürünü pasife alır; etkilenen satır sayısını döner (dizinde yoksa ya da zaten pasifse 0).</summary>
+    Task<int> DeactivateAsync(Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default);
 
     /// <summary>Eklentinin aktif ürün sayısı.</summary>
     Task<int> CountActiveAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
