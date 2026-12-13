@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.Repositories;
@@ -17,12 +18,17 @@ public class StorefrontCatalogUpdateService(
     IEnumerable<IStorefrontProductLookupProvider> providers,
     IStorefrontCatalogRepository catalogRepository,
     IStorefrontRepository<StorefrontCatalogSyncState> stateRepository,
-    IStorefrontImageIndexService imageIndexService) : IStorefrontCatalogUpdateService
+    IStorefrontImageIndexService imageIndexService,
+    ISubscriptionServiceGate serviceGate) : IStorefrontCatalogUpdateService
 {
     /// <inheritdoc />
     public async Task RefreshProductAsync(StorefrontProductNotice notice, CancellationToken cancellationToken = default)
     {
         var (target, lookup) = notice;
+        // Abonelik yenilenince gece taraması arada değişen ürünleri yazar.
+        if (await serviceGate.IsStoppedAsync(target.CompanyId, cancellationToken))
+            return;
+
         var provider = providers.FirstOrDefault(p => string.Equals(p.ProviderCode, target.ProviderCode, StringComparison.OrdinalIgnoreCase))
             ?? throw StorefrontErrors.CatalogProviderNotSupported(target.ProviderCode);
 

@@ -92,6 +92,15 @@ namespace Ai.Persistance
             services.AddScoped<IAiAppModelSettingRepository, AiAppModelSettingRepository>();
             services.AddScoped<IAiAppModelService, AiAppModelService>();
 
+            // Şirkete özel OpenAI anahtarı: proje / anahtar açma ve isteğin hangi anahtarla gideceği
+            services.Configure<OpenAiAdminOptions>(configuration.GetSection(OpenAiAdminOptions.SectionName));
+            services.AddHttpClient(OpenAiAdminClient.HttpClientName);
+            services.AddSingleton<IOpenAiAdminClient, OpenAiAdminClient>();
+            services.AddSingleton<CompanyAiKeyCipher>();
+            services.AddScoped<ICompanyAiKeyRepository, CompanyAiKeyRepository>();
+            services.AddScoped<ICompanyAiKeyRouter, CompanyAiKeyRouter>();
+            services.AddScoped<ICompanyAiKeyService, CompanyAiKeyService>();
+
             // Ortak bilgi bankası (AI uygulamalarının bilgi ve talimatları)
             services.AddScoped<IKnowledgeBaseTypeRepository, KnowledgeBaseTypeRepository>();
             services.AddScoped<IKnowledgeBaseEntryRepository, KnowledgeBaseEntryRepository>();

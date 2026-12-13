@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services;
+using Domain.Exceptions;
 using Extension.Application.DTOs.Sms;
 using Extension.Application.Services.Sms;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +31,7 @@ public sealed class OrderSmsDispatchService(
     OrderSmsCompanyDispatcher dispatcher,
     IOptions<OrderSmsDispatchOptions> options,
     ISmsSenderService smsSender,
+    ISubscriptionServiceGate serviceGate,
     IServiceScopeFactory scopeFactory,
     ILogger<OrderSmsDispatchService> logger) : IOrderSmsDispatchService
 {
@@ -43,7 +46,8 @@ public sealed class OrderSmsDispatchService(
         var targets = await referenceRepository.GetDispatchTargetsAsync(null, cancellationToken);
         await DeleteOldWebhookEventsAsync(cancellationToken);
 
-        foreach (var target in targets)
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        foreach (var target in targets.Where(t => !stoppedCompanyIds.Contains(t.CompanyId)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -65,6 +69,7 @@ public sealed class OrderSmsDispatchService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        await EnsureNotStoppedAsync(companyId, cancellationToken);
         var target = (await referenceRepository.GetDispatchTargetsAsync(companyId, cancellationToken)).FirstOrDefault()
                      ?? throw OrderSmsErrors.TargetUnavailable;
 
@@ -86,6 +91,7 @@ public sealed class OrderSmsDispatchService(
     public async Task<OrderSmsMessageResponse> RetryAsync(Guid userId, Guid messageId, CancellationToken cancellationToken = default)
     {
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        await EnsureNotStoppedAsync(companyId, cancellationToken);
         var message = await messageRepository
             .GetWhere(m => m.Id == messageId && m.CompanyId == companyId)
             .FirstOrDefaultAsync(cancellationToken)
@@ -107,6 +113,7 @@ public sealed class OrderSmsDispatchService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        await EnsureNotStoppedAsync(companyId, cancellationToken);
         var phone = OrderSmsPhoneNumber.Normalize(request.PhoneNumber) ?? throw OrderSmsErrors.PhoneInvalid;
         var smsProviderCode = await ResolveSmsProviderCodeAsync(companyId, cancellationToken);
         var (template, statusName) = await ResolveTestTemplateAsync(companyId, request.OrderStatusCode, cancellationToken);
@@ -128,6 +135,13 @@ public sealed class OrderSmsDispatchService(
             result.IsSuccess,
             text,
             result.IsSuccess ? null : result.ErrorMessage ?? result.ErrorCode ?? "SMS gönderilemedi.");
+    }
+
+    /// <summary>Aboneliği biten şirkette kayıt açılmadan durulur; başarısız kayıtlar yenilemeden sonra yeniden denenmesin.</summary>
+    private async Task EnsureNotStoppedAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        if (await serviceGate.IsStoppedAsync(companyId, cancellationToken))
+            throw AppErrors.SubscriptionEnded;
     }
 
     /// <summary>Ayardaki SMS terminalinin kodu; seçilmemiş ya da şirkette kapalıysa hata.</summary>

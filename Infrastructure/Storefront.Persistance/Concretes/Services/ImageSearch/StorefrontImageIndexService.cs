@@ -28,6 +28,7 @@ public class StorefrontImageIndexService(
     IHttpClientFactory httpClientFactory,
     IEnumerable<IStorefrontCatalogProvider> providers,
     IBackgroundJobService backgroundJobService,
+    ISubscriptionServiceGate serviceGate,
     IOptions<StorefrontImageIndexOptions> options,
     ILogger<StorefrontImageIndexService> logger) : IStorefrontImageIndexService
 {
@@ -70,7 +71,8 @@ public class StorefrontImageIndexService(
         var remaining = Math.Max(settings.MaxImagesPerRun, 1);
         var indexed = 0;
 
-        foreach (var extensionId in await imageRepository.GetExtensionsAsync(cancellationToken))
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        foreach (var extensionId in await imageRepository.GetExtensionsAsync(stoppedCompanyIds, cancellationToken))
         {
             var collection = StorefrontImageRules.CollectionName(extensionId, embeddingService.ModelVersion);
             if (await vectorStore.EnsureCollectionAsync(collection, embeddingService.EmbeddingDimension, cancellationToken))

@@ -155,6 +155,7 @@ namespace Persistance
             services.AddScoped<ISubscriptionMailer, SubscriptionMailer>();
             services.AddScoped<ISubscriptionLifecycleService, SubscriptionLifecycleService>();
             services.AddScoped<ISubscriptionOverviewService, SubscriptionOverviewService>();
+            services.AddScoped<ISubscriptionServiceGate, SubscriptionServiceGate>();
             services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();
 
             // Zamanlanmış işler: tek zamanlayıcı, uygulamaların IScheduledJob kayıtlarını dbo.BackgroundJobs'a göre çalıştırır.

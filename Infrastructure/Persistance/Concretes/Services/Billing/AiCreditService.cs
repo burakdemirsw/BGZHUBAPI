@@ -158,14 +158,11 @@ namespace Persistance.Concretes.Services.Billing
         }
 
         /// <summary>Geçerli abonelikler, sonu en ileride olan önce. Bitenler ek süre boyunca sayılır: kalan kredi hemen kesilmez.</summary>
-        private IQueryable<SubscriptionEntity> CurrentSubscriptions(DateTime now)
-        {
-            var graceStart = now.AddDays(-billingOptions.Value.GraceDays);
-            return context.Subscriptions.AsNoTracking()
+        private IQueryable<SubscriptionEntity> CurrentSubscriptions(DateTime now) =>
+            context.Subscriptions.AsNoTracking()
                 .Include(s => s.Plan)
-                .Where(s => s.IsActive && !s.IsCancelled && s.StartDate <= now && s.EndDate > graceStart)
+                .WhereCurrent(now, billingOptions.Value.GraceDays)
                 .OrderByDescending(s => s.EndDate);
-        }
 
         private static bool IsCurrent(AiCreditWallet? wallet, SubscriptionEntity? subscription, DateTime now) =>
             wallet is not null

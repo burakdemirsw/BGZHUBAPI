@@ -32,6 +32,7 @@ public class OpenAiClientService : IOpenAiClientService
     private readonly INvidiaService _nvidiaService;
     private readonly IAiChatContextService _contextService;
     private readonly IAiRequestLogService _aiRequestLogService;
+    private readonly ICompanyAiKeyRouter _companyAiKeyRouter;
     private readonly IOptions<AiChatLlmOptions> _chatLlmOptions;
     private readonly AiChatProcessingOptions _processingOptions;
     private readonly ILogger<OpenAiClientService> _logger;
@@ -69,6 +70,7 @@ public class OpenAiClientService : IOpenAiClientService
         INvidiaService nvidiaService,
         IAiChatContextService contextService,
         IAiRequestLogService aiRequestLogService,
+        ICompanyAiKeyRouter companyAiKeyRouter,
         IOptions<AiChatLlmOptions> chatLlmOptions,
         IOptions<AiChatProcessingOptions> processingOptions,
         ILogger<OpenAiClientService> logger)
@@ -77,6 +79,7 @@ public class OpenAiClientService : IOpenAiClientService
         _nvidiaService = nvidiaService;
         _contextService = contextService;
         _aiRequestLogService = aiRequestLogService;
+        _companyAiKeyRouter = companyAiKeyRouter;
         _chatLlmOptions = chatLlmOptions;
         _processingOptions = processingOptions.Value;
         _logger = logger;
@@ -191,7 +194,7 @@ public class OpenAiClientService : IOpenAiClientService
             _logger.LogInformation("OpenAI Responses API isteği gönderiliyor: Model={Model}, {InputCount} item, Tools={HasTools}",
                 selectedModel, input.Count, tools is { Count: > 0 });
 
-            var http = await SendWithFailureLogAsync(attemptLogContext, apiUrl, json, settings.ApiKey, _processingOptions.LlmTimeoutSeconds, selectedModel, cancellationToken);
+            var http = await SendOpenAiAsync(attemptLogContext, apiUrl, json, settings.ApiKey, selectedModel, cancellationToken);
 
             // Düşünme kayıtları onları üreten modele özeldir (yedek modele geçildiyse reddedilir); sohbet düşmesin, onlarsız denenir.
             if (http.StatusCode == HttpStatusCode.BadRequest && input.Exists(IsReasoningItem))
@@ -202,7 +205,7 @@ public class OpenAiClientService : IOpenAiClientService
 
                 requestBody.Input = WithoutReasoning(input);
                 json = JsonSerializer.Serialize(requestBody, SnakeCaseWriteOptions);
-                http = await SendWithFailureLogAsync(attemptLogContext, apiUrl, json, settings.ApiKey, _processingOptions.LlmTimeoutSeconds, selectedModel, cancellationToken);
+                http = await SendOpenAiAsync(attemptLogContext, apiUrl, json, settings.ApiKey, selectedModel, cancellationToken);
             }
 
             if (!http.IsSuccess)
@@ -560,6 +563,18 @@ public class OpenAiClientService : IOpenAiClientService
         => new(false, null, error, model, null, null, null, null, null, null);
 
     private const string UnparsableResponseError = "AI yanıtı çözümlenemedi.";
+
+    /// <summary>OpenAI isteğini şirketin kendi anahtarıyla, yoksa ortak anahtarla gönderir.</summary>
+    private Task<LlmHttpResult> SendOpenAiAsync(
+        AiRequestLogContext? logContext,
+        string apiUrl,
+        string json,
+        string sharedApiKey,
+        string model,
+        CancellationToken cancellationToken)
+        => _companyAiKeyRouter.SendAsync(logContext?.CompanyId, apiUrl, sharedApiKey,
+            apiKey => SendWithFailureLogAsync(logContext, apiUrl, json, apiKey, _processingOptions.LlmTimeoutSeconds, model, cancellationToken),
+            cancellationToken);
 
     /// <summary>
     /// LLM isteğini gönderir. Taşıma katmanı tekrar denemeler bitince bağlantı hatası / zaman aşımı / iptali fırlatır;

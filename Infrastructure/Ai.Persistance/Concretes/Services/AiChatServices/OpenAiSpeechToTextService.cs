@@ -17,6 +17,7 @@ public sealed class OpenAiSpeechToTextService(
     ILlmHttpTransport transport,
     IAiChatContextService contextService,
     IAiRequestLogService aiRequestLogService,
+    ICompanyAiKeyRouter companyAiKeyRouter,
     IOptions<SpeechToTextOptions> options,
     ILogger<OpenAiSpeechToTextService> logger) : ISpeechToTextService
 {
@@ -40,8 +41,9 @@ public sealed class OpenAiSpeechToTextService(
         var url = ResolveUrl(settings.ApiUrl);
         try
         {
-            var response = await transport.SendContentAsync(
-                HttpMethod.Post, url, () => CreateContent(request), settings.ApiKey, _options.TimeoutSeconds, cancellationToken);
+            var response = await companyAiKeyRouter.SendAsync(request.LogContext.CompanyId, url, settings.ApiKey,
+                apiKey => transport.SendContentAsync(HttpMethod.Post, url, () => CreateContent(request), apiKey, _options.TimeoutSeconds, cancellationToken),
+                cancellationToken);
             var text = response.IsSuccess ? ReadText(response.Body) : null;
             await LogAsync(request, url, response, text, null);
             if (!response.IsSuccess)

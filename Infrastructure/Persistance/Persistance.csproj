@@ -66,6 +66,8 @@
     <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddAiReports.sql" LogicalName="AiReports.Tables.sql" />
     <!-- Kaydedilen Nebim özel sorgusunun sıralaması -->
     <EmbeddedResource Include="Migrations\Extension\2026-12-13\AddNebimCustomQueryOrderBy.sql" LogicalName="NebimCustomQueries.OrderBy.sql" />
+    <!-- Şirkete özel OpenAI projesi ve API anahtarı -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-13\AddCompanyAiKeys.sql" LogicalName="CompanyAiKeys.Tables.sql" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Concretes\Services\E-Commerce\**" />

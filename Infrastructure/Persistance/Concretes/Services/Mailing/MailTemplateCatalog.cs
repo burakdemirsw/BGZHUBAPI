@@ -127,6 +127,8 @@ namespace Persistance.Concretes.Services.Mailing
                 Merhaba {{UserName}},
 
                 {{CompanyName}} için {{PlanName}} paketinin süresi {{EndDate}} tarihinde doldu. Kullanmaya devam etmek için paketinizi yenileyin.
+
+                Yenilenmezse kısa bir ek sürenin sonunda yapay zekâ, SMS gönderimi ve otomatik işler durur.
                 """,
                 "Paketi Yenile", SubscriptionUrl, MailVariables.PlanName, MailVariables.EndDate),
 

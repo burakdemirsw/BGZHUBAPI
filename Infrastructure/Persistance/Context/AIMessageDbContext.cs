@@ -53,6 +53,7 @@ namespace Persistance.Context
         public DbSet<AiToolGapReason> AiToolGapReasons { get; set; }
         public DbSet<AiToolGap> AiToolGaps { get; set; }
         public DbSet<AiAppModelSetting> AiAppModelSettings { get; set; }
+        public DbSet<CompanyAiKey> CompanyAiKeys { get; set; }
         public DbSet<AiReport> AiReports { get; set; }
         public DbSet<AiReportSchedule> AiReportSchedules { get; set; }
         public DbSet<AiReportDelivery> AiReportDeliveries { get; set; }
@@ -1445,6 +1446,28 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.AppCode, e.CompanyId })
                     .IsUnique()
                     .HasDatabaseName("UQ_AiAppModelSettings_App_Company");
+            });
+
+            // Şirketin OpenAI projesi ve şifreli API anahtarı: şirket başına tek satır.
+            modelBuilder.Entity<CompanyAiKey>(entity =>
+            {
+                entity.ToTable("CompanyAiKeys");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.OpenAiProjectId).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.ProjectName).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.ServiceAccountId).HasMaxLength(100);
+                entity.Property(e => e.EncryptedApiKey).HasMaxLength(1000);
+                entity.Property(e => e.ApiKeyHint).HasMaxLength(10);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CompanyAiKeys_CompanyId");
             });
 
             // AI Sohbet'ten kaydedilen özel raporlar: tarif saklanır, sonuç saklanmaz.

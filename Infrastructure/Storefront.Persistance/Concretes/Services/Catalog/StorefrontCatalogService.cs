@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.BackgroundJobs;
+using Application.Services;
 using Application.Services.BackgroundJobs;
 using Extension.Application.Repositories;
 using Extension.Domain.Entities;
@@ -35,6 +36,7 @@ public class StorefrontCatalogService(
     IExtensionWebhookEventRepository webhookEventRepository,
     IServiceScopeFactory scopeFactory,
     IBackgroundJobService backgroundJobService,
+    ISubscriptionServiceGate serviceGate,
     IStorefrontImageIndexService imageIndexService,
     IOptions<StorefrontCatalogSyncOptions> options) : IStorefrontCatalogService
 {
@@ -75,7 +77,10 @@ public class StorefrontCatalogService(
     {
         var settings = await backgroundJobService.BindSettingsAsync(
             BackgroundJobCodes.StorefrontCatalogSync, CopyDefaults(options.Value), cancellationToken);
-        var targets = await referenceRepository.GetCatalogTargetsAsync(StorefrontCodes.SourceProviders.Supported, null, cancellationToken);
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var targets = (await referenceRepository.GetCatalogTargetsAsync(StorefrontCodes.SourceProviders.Supported, null, cancellationToken))
+            .Where(t => !stoppedCompanyIds.Contains(t.CompanyId))
+            .ToList();
         if (targets.Count == 0)
             return [];
 

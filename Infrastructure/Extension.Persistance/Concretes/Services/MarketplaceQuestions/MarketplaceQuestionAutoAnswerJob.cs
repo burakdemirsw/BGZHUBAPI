@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.BackgroundJobs;
+using Application.Services;
 using Application.Services.BackgroundJobs;
 using Extension.Application.DTOs.MarketplaceQuestions;
 using Extension.Application.Services.MarketplaceQuestions;
@@ -20,6 +21,7 @@ public sealed class MarketplaceQuestionAutoAnswerJob(
     IServiceScopeFactory scopeFactory,
     IMarketplaceQuestionAiSettingService aiSettingService,
     IBackgroundJobService backgroundJobService,
+    ISubscriptionServiceGate serviceGate,
     IOptions<MarketplaceQuestionAutoAnswerOptions> options,
     ILogger<MarketplaceQuestionAutoAnswerJob> logger) : IScheduledJob
 {
@@ -43,7 +45,9 @@ public sealed class MarketplaceQuestionAutoAnswerJob(
     {
         var settings = await backgroundJobService.BindSettingsAsync(BackgroundJobCodes.MarketplaceQuestionAutoAnswer, _defaults, cancellationToken);
 
-        var companyIds = await aiSettingService.GetAutoAnswerCompanyIdsAsync(cancellationToken);
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var companyIds = (await aiSettingService.GetAutoAnswerCompanyIdsAsync(cancellationToken))
+            .FindAll(companyId => !stoppedCompanyIds.Contains(companyId));
         if (companyIds.Count == 0)
             return 0;
 

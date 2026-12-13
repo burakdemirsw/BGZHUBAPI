@@ -206,6 +206,13 @@ namespace Domain.Exceptions
         public static AppException AiReportMailLimitReached(int limit) => new("AI_038", $"Şirketinizin günlük rapor maili sınırına ({limit}) ulaşıldı. Yarın yeniden deneyin.", (int)HttpStatusCode.TooManyRequests);
         public static AppException AiReportMailFailed => new("AI_039", "Rapor maili gönderilemedi. Adresleri denetleyip birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
 
+        // ── Şirkete özel OpenAI anahtarı ──
+        public static AppException OpenAiAdminKeyMissing => new("AI_040", "Sunucuda OpenAI yönetici anahtarı tanımlı değil; şirkete özel anahtar açılamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException OpenAiAdminRequestFailed(string message) => new("AI_041", message, (int)HttpStatusCode.BadGateway);
+        public static AppException CompanyAiKeyNotFound => new("AI_042", "Bu şirketin kendi OpenAI anahtarı yok.", (int)HttpStatusCode.NotFound);
+        public static AppException CompanyAiKeyAlreadyExists => new("AI_043", "Bu şirketin zaten kendi OpenAI anahtarı var. Değiştirmek için anahtarı yenileyin.", (int)HttpStatusCode.Conflict);
+        public static AppException CompanyAiKeyInvalidLimit => new("AI_044", "Aylık limit 1 ile 100.000 dolar arasında, en fazla iki ondalıklı olmalı.", (int)HttpStatusCode.BadRequest);
+
         // ── AiRequestLog ──
         public static AppException AiRequestLogNotFound => new("AI_011", "AI istek logu bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -350,6 +357,8 @@ namespace Domain.Exceptions
         public static AppException PlanInUse => new("PLAN_009", "Bu paketi kullanan abonelik ya da ödeme var; silmek yerine pasif yapın.", (int)HttpStatusCode.Conflict);
         public static AppException PlanNotPurchasable => new("PLAN_010", "Bu paket kartla satın alınamaz; bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
         public static AppException AppNotInPlan => new("PLAN_011", "Aboneliğiniz bu uygulamayı kapsamıyor ya da süresi doldu. Aboneliğim ekranından paketinizi yenileyebilirsiniz.", (int)HttpStatusCode.Forbidden);
+
+        public static AppException SubscriptionEnded => new("PLAN_012", "Aboneliğinizin süresi dolduğu için SMS gönderimi durdu. Aboneliğim ekranından yenileyince yeniden başlar.", (int)HttpStatusCode.PaymentRequired);
 
         // ── AiCredit (AI kredisi) ──
         public static AppException AiCreditExhausted => new("AI_CREDIT_001", "AI krediniz bitti. Aboneliğim ekranından kredi yükleyince yapay zekâ yeniden çalışır.", (int)HttpStatusCode.PaymentRequired);

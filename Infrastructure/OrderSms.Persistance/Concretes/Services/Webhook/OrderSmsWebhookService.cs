@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -21,6 +22,7 @@ public sealed class OrderSmsWebhookService(
     IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
     IOrderSmsWebhookQueue queue,
     OrderSmsCompanyDispatcher dispatcher,
+    ISubscriptionServiceGate serviceGate,
     IOptions<OrderSmsDispatchOptions> options,
     ILogger<OrderSmsWebhookService> logger) : IOrderSmsWebhookService
 {
@@ -88,6 +90,13 @@ public sealed class OrderSmsWebhookService(
             return;
 
         var companyId = webhookEvent.CompanyId;
+        // Bildirim bekletilmez: abonelik yenilenince birikmiş siparişlere toplu SMS gitmesin.
+        if (await serviceGate.IsStoppedAsync(companyId, cancellationToken))
+        {
+            await SkipAsync(webhookEvent, "Aboneliğin süresi dolduğu için SMS gönderilmedi.");
+            return;
+        }
+
         var isEnabled = await settingRepository
             .GetWhere(s => s.CompanyId == companyId, tracking: false)
             .Select(s => s.IsEnabled)
@@ -98,16 +107,21 @@ public sealed class OrderSmsWebhookService(
 
         if (target is null)
         {
-            var now = DateTime.UtcNow;
-            webhookEvent.StatusCode = EventStatuses.Skipped;
-            webhookEvent.ResultMessage = "Uygulama kapalı ya da e-ticaret sitesi / SMS terminali şirkette kapalı; SMS gönderilmedi.";
-            webhookEvent.ProcessedDate = now;
-            webhookEvent.UpdatedDate = now;
-            await webhookEventRepository.SaveChangesAsync();
+            await SkipAsync(webhookEvent, "Uygulama kapalı ya da e-ticaret sitesi / SMS terminali şirkette kapalı; SMS gönderilmedi.");
             return;
         }
 
         await dispatcher.ProcessWebhookEventAsync(target, options.Value, webhookEvent, cancellationToken);
+    }
+
+    private async Task SkipAsync(OrderSmsWebhookEvent webhookEvent, string reason)
+    {
+        var now = DateTime.UtcNow;
+        webhookEvent.StatusCode = EventStatuses.Skipped;
+        webhookEvent.ResultMessage = reason;
+        webhookEvent.ProcessedDate = now;
+        webhookEvent.UpdatedDate = now;
+        await webhookEventRepository.SaveChangesAsync();
     }
 
     private static string? Truncate(string? value, int maxLength)

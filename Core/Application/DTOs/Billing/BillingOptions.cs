@@ -18,8 +18,8 @@ public sealed class BillingOptions
     public bool EnforceAccess { get; set; }
 
     /// <summary>
-    /// Bitiş tarihinden sonra tanınan ek süre: son dönemin kalan AI kredisi bu süre boyunca kullanılır, EnforceAccess
-    /// açıksa uygulamalar da açık kalır.
+    /// Bitiş tarihinden sonra tanınan ek süre: son dönemin kalan AI kredisi bu süre boyunca kullanılır, arka plan işleri ve
+    /// SMS çalışır, EnforceAccess açıksa uygulamalar da açık kalır.
     /// </summary>
     public int GraceDays { get; set; } = 7;
 }

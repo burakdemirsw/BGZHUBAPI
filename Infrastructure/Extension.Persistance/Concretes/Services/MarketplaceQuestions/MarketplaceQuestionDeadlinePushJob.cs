@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.BackgroundJobs;
+using Application.Services;
 using Application.Services.BackgroundJobs;
 using Extension.Application.DTOs.MarketplaceQuestions;
 using Extension.Application.Services.MarketplaceQuestions;
@@ -16,6 +17,7 @@ namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 /// </summary>
 public sealed class MarketplaceQuestionDeadlinePushJob(
     IMarketplaceQuestionPushNotifier notifier,
+    ISubscriptionServiceGate serviceGate,
     IOptions<MarketplaceQuestionDeadlinePushOptions> options) : IScheduledJob
 {
     private readonly MarketplaceQuestionDeadlinePushOptions _defaults = options.Value;
@@ -32,7 +34,9 @@ public sealed class MarketplaceQuestionDeadlinePushJob(
 
     public async Task<int?> ExecuteAsync(BackgroundJobLease lease, CancellationToken cancellationToken)
     {
-        var companyIds = await notifier.GetDeadlineCandidateCompanyIdsAsync(cancellationToken);
+        var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
+        var companyIds = (await notifier.GetDeadlineCandidateCompanyIdsAsync(cancellationToken))
+            .FindAll(companyId => !stoppedCompanyIds.Contains(companyId));
         var notified = 0;
         foreach (var companyId in companyIds)
         {

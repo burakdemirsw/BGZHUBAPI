@@ -1,0 +1,10 @@
+Sürüm 1.0.0.55 - 13.12.2026 21:55
+
+Abonelik
+- Aboneliğin süresi dolunca 7 günlük ek sürenin sonunda SMS gönderimi ve otomatik işler durur: pazaryeri sorularının
+  çekilmesi ve otomatik cevaplanması, soru süresi bildirimleri, zamanlanmış rapor mailleri, ürün ve sipariş çekme.
+- Paket yenilenince hepsi kendiliğinden yeniden başlar. Arada değişen siparişler için müşterilere toplu SMS gönderilmez.
+
+Şirket Detayı
+- Şirkete kendi OpenAI anahtarı açılabiliyor: şirketin yapay zekâ istekleri bu anahtarla gider, harcaması ayrı izlenir ve
+  aylık harcama limiti konabilir. Kendi anahtarı olmayan şirketler ortak anahtarla çalışmayı sürdürür.

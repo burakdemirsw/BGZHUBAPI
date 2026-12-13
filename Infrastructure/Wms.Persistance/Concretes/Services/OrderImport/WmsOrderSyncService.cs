@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
+using Application.Services;
 using Extension.Application.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -33,6 +34,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly IWmsOrderImportSettingService _settingService;
         private readonly IWmsOperationLogService _logService;
+        private readonly ISubscriptionServiceGate _serviceGate;
         private readonly ILogger<WmsOrderSyncService> _logger;
 
         public WmsOrderSyncService(
@@ -44,6 +46,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             IExtensionDefinitionRepository extensionDefinitionRepository,
             IWmsOrderImportSettingService settingService,
             IWmsOperationLogService logService,
+            ISubscriptionServiceGate serviceGate,
             ILogger<WmsOrderSyncService> logger)
         {
             _context = context;
@@ -54,6 +57,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             _extensionDefinitionRepository = extensionDefinitionRepository;
             _settingService = settingService;
             _logService = logService;
+            _serviceGate = serviceGate;
             _logger = logger;
         }
 
@@ -89,9 +93,10 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             // Arka plan taraması: oturum kullanıcısı yoktur, kayıtların sahibi sistem kullanıcısıdır.
             var ownerId = await _systemUserProvider.ResolveAsync(null, cancellationToken);
             var targets = await ResolveTargetsAsync(null, null, cancellationToken);
+            var stoppedCompanyIds = await _serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
             var results = new List<WmsOrderSyncResult>();
 
-            foreach (var target in targets)
+            foreach (var target in targets.Where(t => !stoppedCompanyIds.Contains(t.CompanyId)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try

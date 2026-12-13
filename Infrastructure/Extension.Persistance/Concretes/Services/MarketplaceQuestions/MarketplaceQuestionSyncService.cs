@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.BackgroundJobs;
 using Application.DTOs.Common;
+using Application.Services;
 using Application.Services.BackgroundJobs;
 using Domain.Exceptions;
 using Extension.Application.DTOs.BackgroundJobExtensionSettings;
@@ -51,6 +52,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
     private readonly IBackgroundJobExtensionSettingService _jobExtensionSettingService;
     private readonly IMarketplaceQuestionPushNotifier _pushNotifier;
     private readonly IEnumerable<IMarketplaceQuestionChangeListener> _changeListeners;
+    private readonly ISubscriptionServiceGate _serviceGate;
     private readonly MarketplaceQuestionSyncOptions _defaultOptions;
 
     // appsettings + dbo.BackgroundJobSettings birleşimi; scope boyunca bir kez çözülür.
@@ -69,6 +71,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         IBackgroundJobExtensionSettingService jobExtensionSettingService,
         IMarketplaceQuestionPushNotifier pushNotifier,
         IEnumerable<IMarketplaceQuestionChangeListener> changeListeners,
+        ISubscriptionServiceGate serviceGate,
         IOptions<MarketplaceQuestionSyncOptions> options,
         ILogger<MarketplaceQuestionSyncService> logger)
     {
@@ -83,6 +86,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         _jobExtensionSettingService = jobExtensionSettingService;
         _pushNotifier = pushNotifier;
         _changeListeners = changeListeners;
+        _serviceGate = serviceGate;
         _defaultOptions = options.Value;
         _logger = logger;
     }
@@ -186,8 +190,11 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
     public async Task<List<Guid>> GetDueSyncStateIdsAsync(int maxCount, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
+        // Aboneliği biten şirketin sırası ilerlemez: yenilenince kaldığı yerden devam eder.
+        var stoppedCompanyIds = await _serviceGate.GetStoppedCompanyIdsAsync(cancellationToken);
         var due = await _syncStateRepository
             .GetWhere(s => s.IsEnabled
+                && !stoppedCompanyIds.Contains(s.CompanyId)
                 && s.NextRunDate <= now
                 && (s.LockedUntil == null || s.LockedUntil < now)
                 && s.CompanyExtension.IsEnabled

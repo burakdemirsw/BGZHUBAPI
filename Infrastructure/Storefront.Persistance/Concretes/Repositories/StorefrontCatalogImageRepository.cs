@@ -89,8 +89,8 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
     }
 
     /// <inheritdoc />
-    public Task<List<Guid>> GetExtensionsAsync(CancellationToken cancellationToken = default)
-        => Images.Select(i => i.CompanyExtensionId).Distinct().ToListAsync(cancellationToken);
+    public Task<List<Guid>> GetExtensionsAsync(IReadOnlySet<Guid> excludedCompanyIds, CancellationToken cancellationToken = default)
+        => Images.Where(i => !excludedCompanyIds.Contains(i.CompanyId)).Select(i => i.CompanyExtensionId).Distinct().ToListAsync(cancellationToken);
 
     /// <inheritdoc />
     public Task<int> ResetIndexedAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
