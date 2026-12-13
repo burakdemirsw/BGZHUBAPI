@@ -12,8 +12,8 @@ namespace Storefront.Persistance.Concretes.Services.Push;
 
 /// <summary>
 /// E-Ticaret AI Asistanı'nın telefon bildirimleri. Sipariş bildirimi siparişin verildiği sohbeti açar; aynı siparişin
-/// sonraki bildirimi telefonda öncekinin yerine geçer. Müşteri adı ve telefonu yalnız bildirim metnindedir (gönderim
-/// kaydına başlık yazılır). Hata yalnız loglanır.
+/// sonraki bildirimi telefonda öncekinin yerine geçer; mesaj bildiriminde bu, aynı sohbet için geçerlidir. Müşteri adı,
+/// telefonu ve mesajı yalnız bildirim metnindedir (gönderim kaydına başlık yazılır). Hata yalnız loglanır.
 /// </summary>
 public sealed class StorefrontPushNotifier(
     IPushNotificationPublisher publisher,
@@ -65,6 +65,26 @@ public sealed class StorefrontPushNotifier(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Asistan ürün listesi bildirimi gönderilemedi. CompanyId={CompanyId}", companyId);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task NotifyMessageReceivedAsync(StorefrontMessagePush message, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await publisher.PublishAsync(new PushNotificationMessage(
+                message.CompanyId,
+                StorefrontPushTypes.NewMessage,
+                message.IsWaitingOperator ? "Sitenizden yeni mesaj · cevabınızı bekliyor" : "Sitenizden yeni mesaj",
+                Join(message.VisitorName, message.Preview),
+                $"{StorefrontPushTypes.ConversationsUrl}?id={message.SessionId}",
+                $"sf-message-{message.SessionId:N}",
+                [message.SessionId.ToString()]), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Asistan mesaj bildirimi gönderilemedi. SessionId={SessionId}", message.SessionId);
         }
     }
 

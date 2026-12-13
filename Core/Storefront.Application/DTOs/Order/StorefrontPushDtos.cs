@@ -31,7 +31,23 @@ public static class StorefrontPushTypes
 
     /// <summary>Ürün listesi siteden okunamıyor (yalnız sorun ilk başladığında).</summary>
     public const string CatalogSyncFailed = "SF_CATALOG_SYNC_FAILED";
+
+    /// <summary>Ziyaretçi sitedeki sohbete mesaj yazdı.</summary>
+    public const string NewMessage = "SF_NEW_MESSAGE";
 }
+
+/// <summary>Bildirimin konusu olan ziyaretçi mesajı.</summary>
+/// <param name="CompanyId">Sohbetin şirketi.</param>
+/// <param name="SessionId">Sohbet; bildirime dokununca açılır, aynı sohbetin bildirimleri birbirinin yerine geçer.</param>
+/// <param name="VisitorName">Ziyaretçinin adı (verdiyse); yalnız bildirim metninde gösterilir.</param>
+/// <param name="Preview">Mesajın tek satırlık hâli (fotoğrafta "Fotoğraf").</param>
+/// <param name="IsWaitingOperator">Sohbeti temsilci devralmış; asistan cevap vermeyecek.</param>
+public sealed record StorefrontMessagePush(
+    Guid CompanyId,
+    Guid SessionId,
+    string? VisitorName,
+    string Preview,
+    bool IsWaitingOperator);
 
 /// <summary>Bildirimin konusu olan asistan siparişi.</summary>
 /// <param name="CompanyId">Siparişin şirketi.</param>

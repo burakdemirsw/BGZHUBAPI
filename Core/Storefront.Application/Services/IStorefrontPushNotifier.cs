@@ -6,8 +6,8 @@ using Storefront.Application.DTOs.Order;
 namespace Storefront.Application.Services;
 
 /// <summary>
-/// E-Ticaret AI Asistanı'nın telefon bildirimleri. Hata dışarı taşınmaz (yalnız loglanır); sipariş ve senkron akışını
-/// kesmez.
+/// E-Ticaret AI Asistanı'nın telefon bildirimleri. Hata dışarı taşınmaz (yalnız loglanır); sohbet, sipariş ve senkron
+/// akışını kesmez.
 /// </summary>
 public interface IStorefrontPushNotifier
 {
@@ -22,4 +22,7 @@ public interface IStorefrontPushNotifier
 
     /// <summary>Ürün listesi siteden okunamadı. Çağıran yalnız durum ilk kez başarısıza döndüğünde çağırır.</summary>
     Task NotifyCatalogSyncFailedAsync(Guid companyId, Guid companyExtensionId, string? errorMessage, CancellationToken cancellationToken = default);
+
+    /// <summary>Ziyaretçi sitedeki sohbete mesaj yazdı (asistan cevaplasa da, sohbeti temsilci devralmış olsa da).</summary>
+    Task NotifyMessageReceivedAsync(StorefrontMessagePush message, CancellationToken cancellationToken = default);
 }

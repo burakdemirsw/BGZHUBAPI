@@ -1,0 +1,5 @@
+Sürüm 1.0.0.45 - 13.12.2026 04:08
+
+E-Ticaret AI Asistanı
+- Sitenizdeki sohbete mesaj yazıldığında telefonunuza ya da bilgisayarınıza bildirim gelir; dokununca o sohbet açılır.
+  Asistan cevap verse de gelir. Bildirim Ayarları'ndaki "Yeni mesaj geldi" anahtarından kapatabilirsiniz.

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Conversation;
+using Storefront.Application.DTOs.Order;
 using Storefront.Application.DTOs.Widget;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
@@ -34,6 +35,7 @@ public class StorefrontChatService(
     IStorefrontShortcutService shortcutService,
     IStorefrontClickService clickService,
     IStorefrontChatNotifier notifier,
+    IStorefrontPushNotifier pushNotifier,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
 {
@@ -192,6 +194,11 @@ public class StorefrontChatService(
         // kaydedilir: AI hata verse de mesaj kaybolmaz ve asistan geçmişi bu mesajla birlikte okur.
         await messageRepository.SaveChangesAsync();
         await NotifyMessageAsync(session, message);
+        // Ziyaretçi sayfayı hemen kapatsa da bildirim gider
+        await pushNotifier.NotifyMessageReceivedAsync(
+            new StorefrontMessagePush(session.CompanyId, session.Id, session.VisitorName,
+                StorefrontConversationRules.Preview(message.Content, message.CardsJson), session.IsAiPaused),
+            CancellationToken.None);
 
         // Temsilci sohbeti devraldıysa AI cevap vermez; temsilcinin cevabını widget yoklayarak alır. Mesai dışındaysa
         // ziyaretçi cevapsız kalmasın diye ne zaman dönüleceği yazılır.

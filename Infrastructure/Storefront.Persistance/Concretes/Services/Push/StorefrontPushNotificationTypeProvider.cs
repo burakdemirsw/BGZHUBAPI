@@ -7,7 +7,7 @@ namespace Storefront.Persistance.Concretes.Services.Push;
 
 /// <summary>
 /// E-Ticaret AI Asistanı'nın bildirim tipleri. API açılırken dbo.PushNotificationTypes'a yazılır; şirket Bildirim
-/// Ayarları'ndan aç / kapatır. Bildirimi, bildirimin açtığı ekranın menüsüne yetkili kullanıcılar alır: sipariş
+/// Ayarları'ndan aç / kapatır. Bildirimi, bildirimin açtığı ekranın menüsüne yetkili kullanıcılar alır: sipariş ve mesaj
 /// bildirimlerini Sohbetler'e, ürün listesi bildirimini Ayarlar'a yetkili olanlar.
 /// </summary>
 public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTypeProvider
@@ -43,6 +43,12 @@ public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTy
             "Asistan ürünleri sitenizden okuyamadığında; ürün, fiyat ve stok bilgisi güncel olmayabilir. Yalnız sorun ilk başladığında gelir, düzelene kadar tekrar etmez.",
             StorefrontPushTypes.SettingsMenuUrl,
             IsDefaultEnabled: true,
-            SortOrder: 4)
+            SortOrder: 4),
+        new(StorefrontPushTypes.NewMessage,
+            "Yeni mesaj geldi",
+            "Ziyaretçi sitenizdeki sohbete mesaj yazdığında; asistan cevap verse de gelir. Aynı sohbetin yeni bildirimi öncekinin yerine geçer. Sohbeti siz devraldıysanız cevabınızın beklendiği yazar.",
+            StorefrontPushTypes.ConversationsUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 5)
     ];
 }
