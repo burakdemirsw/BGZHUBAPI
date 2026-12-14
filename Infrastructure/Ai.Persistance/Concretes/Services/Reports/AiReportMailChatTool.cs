@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Ai.Application.DTOs.Report;
 using Ai.Application.Services;
 using Ai.Domain.Entities;
+using Ai.Persistance.Concretes.Services.AiChatServices;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Nebim;
 using Microsoft.Extensions.Logging;
@@ -20,16 +21,14 @@ namespace Ai.Persistance.Concretes.Services.Reports;
 internal sealed class AiReportMailChatTool(
     AiReportMailTargetResolver targetResolver,
     AiReportMailRecipientResolver recipientResolver,
-    AiReportMailApproval approval,
+    AiChatActionApproval approval,
     IAiReportService reportService,
     IAiReportMailService mailService,
     IAiReportRunner reportRunner,
     ILogger<AiReportMailChatTool> logger) : IAiReportMailChatTool
 {
     internal const string ToolName = "send_report_mail";
-    internal const string DoneStatus = "done";
 
-    private const string WaitingStatus = "needs_confirmation";
     private const string RouteType = "report_mail";
     private const string NowFrequency = "now";
     private const string DateFormat = "yyyy-MM-dd";
@@ -88,7 +87,7 @@ internal sealed class AiReportMailChatTool(
 
         internal string SavedReference(Guid reportId) => ReferenceOf(Target.SavedKey(reportId));
 
-        private string ReferenceOf(string targetKey) => AiReportMailApproval.CreateReference(
+        private string ReferenceOf(string targetKey) => AiChatActionApproval.CreateReference(
             targetKey, string.Join(',', Addresses.Order(StringComparer.Ordinal)), When, Note, Schedule?.SkipIfEmpty);
     }
 
@@ -111,12 +110,14 @@ internal sealed class AiReportMailChatTool(
             var request = JsonSerializer.Deserialize<Request>(argumentsJson, ArgumentJsonOptions) ?? throw new JsonException();
             var plan = await BuildPlanAsync(context, userId, request, cancellationToken);
 
-            return await approval.GetStateAsync(context, plan.Reference, cancellationToken) switch
+            var found = await approval.FindAsync(context.ConversationId, context.PreviousExecutions, ToolName, plan.Reference, cancellationToken);
+
+            return found.State switch
             {
-                AiReportMailApprovalState.Done => Failure(AlreadyDoneMessage),
+                AiChatApprovalState.Done => Failure(AlreadyDoneMessage),
                 _ when !plan.NeedsApproval => await ApplyAsync(context, userId, plan, cancellationToken),
-                AiReportMailApprovalState.WaitingUser => Failure(WaitingMessage),
-                AiReportMailApprovalState.Given when request.Confirmed == true => await ApplyAsync(context, userId, plan, cancellationToken),
+                AiChatApprovalState.WaitingUser => Failure(WaitingMessage),
+                AiChatApprovalState.Given when request.Confirmed == true => await ApplyAsync(context, userId, plan, cancellationToken),
                 _ => Preview(plan)
             };
         }
@@ -182,7 +183,7 @@ internal sealed class AiReportMailChatTool(
         => Success(new
         {
             success = true,
-            status = WaitingStatus,
+            status = AiChatActionApproval.WaitingStatus,
             reference = plan.Reference,
             report = plan.Target.Name,
             period = plan.Target.PeriodLabel,
@@ -213,7 +214,7 @@ internal sealed class AiReportMailChatTool(
         return Success(new
         {
             success = true,
-            status = DoneStatus,
+            status = AiChatActionApproval.DoneStatus,
             reference = plan.Reference,
             savedReference = plan.SavedReference(reportId),
             report = plan.Target.Name,

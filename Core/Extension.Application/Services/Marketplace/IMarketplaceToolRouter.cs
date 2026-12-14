@@ -31,4 +31,20 @@ public interface IMarketplaceToolRouter
         string toolName,
         string argumentsJson,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tool, kullanıcı özetini görüp onaylamadan çalıştırılmamalı mı. Onayı çağıran denetler; <see cref="ExecuteToolAsync"/>
+    /// işi doğrudan yapar.
+    /// </summary>
+    bool RequiresApproval(string toolName);
+
+    /// <summary>Onay isteyen tool'un isteğindeki, gönderilmeden görülebilen hata; yoksa null.</summary>
+    string? FindChangeError(string toolName, string argumentsJson);
+}
+
+/// <summary>Onay isteyen tool'ların ortak parametresi.</summary>
+public static class MarketplaceChangeApproval
+{
+    /// <summary>Kullanıcının onayladığı özetin kimliği; ilk çağrıda boştur.</summary>
+    public const string ChangeIdArgument = "changeId";
 }

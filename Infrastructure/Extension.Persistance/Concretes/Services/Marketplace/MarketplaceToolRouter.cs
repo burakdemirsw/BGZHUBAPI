@@ -115,6 +115,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly ITicimaxService _ticimaxService;
     private readonly IIdeasoftService _ideasoftService;
     private readonly IIkasService _ikasService;
+    private readonly IIkasMcpService _ikasMcpService;
     private readonly IShopifyService _shopifyService;
     private readonly IHepsiburadaService _hepsiburadaService;
     private readonly ICicekSepetiService _cicekSepetiService;
@@ -141,6 +142,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         ITicimaxService ticimaxService,
         IIdeasoftService ideasoftService,
         IIkasService ikasService,
+        IIkasMcpService ikasMcpService,
         IShopifyService shopifyService,
         IHepsiburadaService hepsiburadaService,
         ICicekSepetiService cicekSepetiService,
@@ -160,6 +162,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         _ticimaxService = ticimaxService;
         _ideasoftService = ideasoftService;
         _ikasService = ikasService;
+        _ikasMcpService = ikasMcpService;
         _shopifyService = shopifyService;
         _hepsiburadaService = hepsiburadaService;
         _cicekSepetiService = cicekSepetiService;
@@ -175,6 +178,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         [
             CreateTicimaxToolSet(),
             CreateIkasToolSet(),
+            CreateIkasMcpToolSet(),
             CreateHepsiburadaToolSet(),
             CreateShopifyToolSet(),
             CreateTrendyolToolSet(),

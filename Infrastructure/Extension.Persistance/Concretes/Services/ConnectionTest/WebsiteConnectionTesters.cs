@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Exceptions;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services.ConnectionTest;
 using Extension.Application.Services.Marketplace;
@@ -29,15 +30,28 @@ public sealed class TicimaxConnectionTester(ITicimaxService service) : IExtensio
     }
 }
 
-/// <summary>İkas: stok lokasyonları (önce erişim anahtarı alınır; anahtar / gizli anahtar yanlışsa burada hata verir).</summary>
-public sealed class IkasConnectionTester(IIkasService service) : IExtensionConnectionTester
+/// <summary>
+/// İkas: stok lokasyonları (önce erişim anahtarı alınır; anahtar / gizli anahtar yanlışsa burada hata verir). MCP anahtarı
+/// girildiyse o da denenir ve aynı mağazanın olduğuna bakılır: sohbet bir mağazayı okuyup başkasını değiştirmesin.
+/// </summary>
+public sealed class IkasConnectionTester(IIkasService service, IIkasMcpService mcpService) : IExtensionConnectionTester
 {
+    private const string MerchantQuery = "query getMerchant { getMerchant { id } }";
+
     public string ProviderCode => ExtensionConnectionTestCodes.Ikas;
 
     public async Task<string> TestAsync(Guid companyId, CancellationToken cancellationToken)
     {
         await service.GetStockLocationsAsync(companyId, cancellationToken);
-        return "İkas'a bağlanıldı, mağaza bilgileri okunabiliyor.";
+
+        if (await mcpService.FindMerchantIdAsync(companyId, cancellationToken) is not { } mcpMerchantId)
+            return "İkas'a bağlanıldı, mağaza bilgileri okunabiliyor.";
+
+        var data = await service.ExecuteGraphQlAsync(companyId, new GraphQlQueryRequest(MerchantQuery), cancellationToken);
+        if (data?.GetProperty("getMerchant").GetProperty("id").GetString() != mcpMerchantId)
+            throw AppErrors.IkasMcpStoreMismatch;
+
+        return "İkas'a bağlanıldı, mağaza bilgileri okunabiliyor. MCP anahtarı da çalışıyor.";
     }
 }
 

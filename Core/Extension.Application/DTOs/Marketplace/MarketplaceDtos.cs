@@ -81,6 +81,11 @@ public sealed record MarketplaceToolResult(
     /// </summary>
     public bool IsShownOnScreen { get; init; } = true;
 
+    /// <summary>
+    /// Aracın modele verilmek üzere kendi hazırladığı sonuç; boşsa <see cref="DataJson"/> özetlenir (ilk satırlar, ilk alanlar).
+    /// </summary>
+    public string? ModelResultJson { get; init; }
+
     public static MarketplaceToolResult Ok(string provider, string toolName, string dataJson, int? rowCount = null)
         => new(true, provider, toolName, dataJson, rowCount, null);
 

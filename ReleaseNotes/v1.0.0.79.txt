@@ -1,0 +1,7 @@
+Sürüm 1.0.0.79 - 14.12.2026 20:16
+
+AI Sohbet
+- İkas'ta yapabildikleri arttı: terk edilmiş sepetler, siparişin geldiği kaynak ve ödeme hareketleri gibi bilgileri de sorabilirsiniz.
+  Bunun için İkas bağlantınıza MCP Anahtarı eklemeniz gerekir.
+- İkas'ta değişiklik de yaptırabilirsiniz: ürün açma ve düzenleme, kampanya ve kupon oluşturma, sipariş iptali ve iade gibi. Yapılacak işlem
+  önce size gösterilir, siz onaylamadan hiçbir şey değişmez. Bu izin kapalı gelir, Araç İzinleri'nden açılır.

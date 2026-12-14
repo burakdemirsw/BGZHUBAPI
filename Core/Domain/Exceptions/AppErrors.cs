@@ -495,6 +495,14 @@ namespace Domain.Exceptions
         public static AppException IkasSummaryDateRangeRequired => new("IKAS_023", "startDate ve endDate zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasStorefrontChannelNotFound => new("IKAS_024", "İkas mağazasında web sitesi satış kanalı bulunamadı.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasSiteProductsUnreadable => new("IKAS_025", "İkas ürünleri okunamadı; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+        public static AppException IkasMcpTokenMissing => new("IKAS_026", "İkas MCP anahtarı girilmemiş. Eklenti Ayarları'nda İkas'ın MCP Anahtarı alanını doldurun.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasMcpOperationNameRequired => new("IKAS_027", "İşlemin adı zorunludur; sorguya ad verin (ör. query siparisler { … }).", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasMcpQueryOnly => new("IKAS_028", "Bu araç yalnız okur; mağazada kayıt değiştiren işlem burada çalıştırılamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasMcpChangeRequired => new("IKAS_029", "Değişiklik için adı olan bir mutation gönderilmelidir.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasMcpInvalidDate(string value) => new("IKAS_030", $"Tarih okunamadı: {value}. Biçim: date:2026-12-14 ya da date:2026-12-14 16:30.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasMcpInvalidVariables => new("IKAS_031", "variables geçerli bir JSON nesnesi olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasMcpResultTooLong(int length, int maxLength) => new("IKAS_032", $"Sonuç çok uzun ({length} karakter, en fazla {maxLength}); daha az alan isteyin ya da sayfadaki kayıt sayısını (limit) düşürün.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasMcpStoreMismatch => new("IKAS_033", "MCP anahtarı başka bir İkas mağazasına ait. Anahtarı bu mağazanın panelinden alın ya da alanı boş bırakın.", (int)HttpStatusCode.BadRequest);
 
         // ── Shopify ──
         /// <summary>
@@ -530,6 +538,8 @@ namespace Domain.Exceptions
         public static AppException ExtensionGraphQlQueryRequired => new("GRAPHQL_001", "GraphQL sorgusu (query) zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException ExtensionGraphQlMutationNotAllowed => new("GRAPHQL_002", "Sorgu mağaza verisini değiştiren bir mutation/subscription içeriyor; çalıştırmak için AllowMutation=true gönderin.", (int)HttpStatusCode.BadRequest);
         public static AppException ExtensionGraphQlFailed(string provider, string detail) => new("GRAPHQL_003", $"{provider} GraphQL isteği başarısız: {detail}", (int)HttpStatusCode.BadGateway);
+        public static AppException McpTokenRejected(string provider) => new("MCP_001", $"{provider} MCP anahtarı kabul edilmedi. Anahtarı panelden yeniden alıp Eklenti Ayarları'na girin.", (int)HttpStatusCode.BadGateway);
+        public static AppException McpCallFailed(string provider, string detail) => new("MCP_002", $"{provider} MCP isteği başarısız: {detail}", (int)HttpStatusCode.BadGateway);
 
         // ── Hepsiburada ──
         public static AppException HepsiburadaStockFilterRequired => new("HEPSIBURADA_001", "barcode veya productCode alanlarından en az biri zorunludur.", (int)HttpStatusCode.BadRequest);

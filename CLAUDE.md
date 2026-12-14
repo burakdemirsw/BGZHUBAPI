@@ -449,7 +449,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   cascade silinir, bağlı eklentisi olan tip silinmez). Tip CRUD'u `CompanyExtensionService` içinde (`api/CompanyExtensions/types*`,
   kod güncellenmez); tanım yanıtında `TypeCodes` (tip sırasıyla), tanım ekleme / güncellemede `TypeCodes` opsiyonel
   (güncellemede null = kayıttaki tipler korunur, boş liste hepsini kaldırır; bilinmeyen kod `EXTENSION_027`). Tip
-  sınıflandırmadır; webhook alma aşağıdaki "Eklenti bildirimleri" maddesindedir, MCP aracı çağırma ayrıca yazılır. Migration:
+  sınıflandırmadır; webhook alma aşağıdaki "Eklenti bildirimleri" maddesindedir, MCP aracı çağırma yalnız İkas'ta vardır (bkz. "İkas MCP"). Migration:
   `Migrations/Extension/2026-12-12/AddExtensionTypes.sql` (API'den önce; ilk çalıştırmada bütün eklentilere `api`), menü:
   `Migrations/2026-12-12/AddExtensionTypesMenu.sql` (yalnız Sistem Yöneticisi). Client: `/admin/extension-types`.
 - **Eklenti bildirimleri (webhook)** (`Migrations/Extension/2026-12-12/AddExtensionWebhooks.sql`): adres
@@ -2121,7 +2121,11 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
   - Kaydı değiştiren tool'un açıklamasında "Bu bir yazma işlemidir … yalnızca kullanıcı … açıkça onayladıktan sonra
     çağır" yazar ve önce mevcut değeri okutacak tool'u söyler. **Tip bu ifadeden okunur** (`ExtensionToolTypes.FromDescription`:
     "yazma işlemidir" geçen tool `WRITE`, diğerleri `READ`); ifadeyi yazmayan yazma tool'u okuma sayılır ve açık başlar.
-    Tek tek işlem için teknik bir onay kapısı yoktur; para iadesi ve sipariş iptali bu yüzden şu an tool değildir.
+    Bu tool'larda onay yalnız talimattadır; para iadesi ve sipariş iptali bu yüzden ayrı tool olarak yazılmaz. **Geri alınması
+    zor işlem onay kapısından geçer**: `IMarketplaceToolRouter.RequiresApproval` true dönen tool'u `AiChatService` router'a değil
+    `IMarketplaceChangeChatTool`'a verir. İlk çağrı yalnız özet ve `changeId` döner; iş, kullanıcı sonraki mesajında onaylayınca
+    gösterilen hâliyle bir kez yapılır (başarısız olursa da onay tükenir). Onay kaydı tool sonucunda durur, ortak okuyan
+    `AiChatActionApproval`'dır (`send_report_mail` de onu kullanır); yeni kapı yazılmaz. İlk kullanan: `ikas_run_api_change`.
   - Tool eklenince "Neler yapabilirim?" listesine (`dbo.ExtensionChatFeatures`) idempotent scriptle özellik de eklenir.
   - **Sipariş listeleyen tool `OrderListTools`'a eklenir** (`MarketplaceToolRouter.ResultView.cs`): zorunlu `resultView`
     (`list` / `count`) parametresi ve toplam (`MarketplaceToolResult.TotalCount`) oradan gelir, tanıma elle yazılmaz.
@@ -2178,7 +2182,7 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     rapor, yoksa sohbetteki son rapor / liste gider (kaydedilmemişse kaydedilir, `SaveFromChatAsync`; aynı tarif daha önce
     kaydedildiyse o kullanılır). Rapor aynı yanıtta hazırlanmış olabilir ("Trendyol'da gecikenleri bana mail at"). Yalnız
     kullanıcının kendisine ve hemen giden mail onay istemez; boş rapor hemen gönderilmez. Diğerlerinde **onayı sunucu denetler**
-    (`AiReportMailApproval`): model `confirmed` dese de iş, aynı özet önceki bir yanıtta gösterilmediyse yapılmaz; rapor,
+    (`AiChatActionApproval`): model `confirmed` dese de iş, aynı özet önceki bir yanıtta gösterilmediyse yapılmaz; rapor,
     alıcı, zaman ya da not değişirse özet yeniden gösterilir, onay tek kullanımlıktır. Alıcı adı şirket kullanıcılarından
     bulunur; dış adres yalnız kullanıcı bu sohbette kendisi yazdıysa kabul edilir (listede / dosyada geçen adrese gitmez).
     Zamanlama sohbetten yalnız kurulur; değiştirme ve kaldırma Özel Raporlar ekranındadır.
@@ -2234,6 +2238,18 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 
 ### Sağlayıcı Notları
 - **İkas**: Token `POST https://{store_name}.myikas.com/api/admin/oauth/token` (client_credentials); GraphQL `https://api.myikas.com/api/{api_version}/admin/graphql`. `listOrder` sorgusu `IkasGraphQlQueries.BuildListOrderQuery` içinde; tarih filtresi `orderedAt` (unix ms), sayfa limiti en fazla 200. Ürünlerde (`listProduct`) tarih argümanı **yoktur** (`updatedAt` gönderilirse GRAPHQL_VALIDATION_FAILED): `GetProductsByDateRangeAsync` `sort: "-updatedAt"` sayfalarını baştan tarayıp aralığı serviste süzer, alt sınırın altına inince durur; en fazla 50 × 200 ürün taranır, aşılırsa `IKAS_010`. AI tool'u `ikas_get_orders` orderNumber verilmezse listeleme yapar; çıktı her iki yolda da düz `List<IkasOrder>`'dır (render katmanı bu şekli bekler). Sohbet araçlarının yazma metotları `IkasService.Chat.cs`'tedir (`saveProductStockLocations`, `saveVariantPrices`, `fulfillOrder`, `updateOrderPackageStatus`).
+- **İkas MCP** (`https://api.myikas.com/api/v2/admin/mcp`, streamable HTTP; 2026-12-14): hazır `ikas_*` tool'larının yapmadığı bütün
+  yönetim işlemleri buradan yapılır (63 işlem: 23 okuma, 40 değişiklik). Bağlantı ayarı `mcp_token` (opsiyonel; `Authorization`
+  başlığına `Bearer` olmadan yazılır), servis `IIkasMcpService` → `Website/Mcp/`, tool'lar `MarketplaceToolRouter.IkasMcp.cs`:
+  `ikas_get_api_operations` → `ikas_get_api_schema` → `ikas_get_api_data` (okuma) / `ikas_run_api_change` (yazma, onay kapılı, kapalı
+  başlar). İkas'ın yeni işlemi için tool yazılmaz, listeden kendiliğinden gelir.
+  - Okuma yolu değişiklik isteğini göndermeden reddeder (`GraphQlOperationGuard`). Listede olmayan işlem çalışmaz (`NOT_ALLOWED`):
+    kampanya açılır ama listelenemez. Tarih filtresiz `listOrder` büyük mağazada zaman aşımına düşer.
+  - Tarih isteğe `date:yyyy-MM-dd[ HH:mm]` (Türkiye saati) yazılır, `GraphQlTimestamps` iki yönde çevirir. Şema modele kısaltılarak
+    verilir (`GraphQlSchemaText`); 40.000 karakteri aşan sonuç hata döner, model daha az alan ister.
+  - Ekrandaki tabloyu modelin seçtiği `columns` çizer, ID kolonu gösterilmez. Bağlantı testi anahtarı da dener ve anahtar başka
+    mağazanınsa reddeder. Migration: `Migrations/Extension/2026-12-14/AddIkasMcp.sql`.
+  - Değişiklik işlemi gerçek mağazada henüz denenmedi (yalnız okumalar denendi).
 - **Trendyol**: `ITrendyolService` tipli model döner (`TrendyolOrderResponse`, `TrendyolClaimResponse`, `TrendyolQuestionResponse`, `TrendyolProductInventoryResponse` vb.; modeller Trendyol örnek servis cevaplarına göredir), hata/doğrulamada `InvalidOperationException` fırlatır; router sonucu JSON'a çevirir. Kargo takip numarası gibi long'u aşabilen kimlikler `NumberOrStringJsonConverter` ile string tutulur. `https://apigw.trendyol.com/integration/{order|product|qna|inventory}/sellers/{seller_id}/...`; Basic auth (`api_key:api_secret`), tarihler unix ms, `page`/`size` sayfalama. Sipariş listesi `GET /orders` (`size` en fazla 200); paket bazlı ayrı GET yok, paket numarası `GET /orders?shipmentPackageIds={id}` ile sorgulanır. Müşteri soruları `qna` modülü: `GET /questions/filter` (tarih aralığı en fazla 14 gün, parametresiz son 1 hafta, `size` en fazla 50, `status` WAITING_FOR_ANSWER/ANSWERED/REPORTED/REJECTED/UNANSWERED) ve `POST /questions/{id}/answers` (`{"text"}` 10-2000 karakter, yalnızca WAITING_FOR_ANSWER cevaplanır, süre 3 iş günü). İadeler `order` modülü: `GET /claims` (`claimIds` verilirse diğer filtreler yok sayılır; `claimItemStatus` Created/WaitingInAction/Accepted/Cancelled/Rejected/Unresolved/InAnalysis/WaitingFraudCheck) ve `PUT /claims/{claimId}/items/approve` (`{"claimLineItemIdList":[...],"params":{}}`, yalnızca WaitingInAction onaylanır; 48 saat aksiyonsuz kalan iade otomatik kabul edilir). Ürün listeleme `product` modülü V2: `GET /products/approved/inventory-and-price` (filtresiz tüm onaylı ürünler; `barcode`, `barcodes` en fazla 50, `productMainId`, `stockCode`, `contentId`, `status` archived/blacklisted/locked/onSale/notOnSale, `orderByDirection`; `size` en fazla 100, page × size en fazla 10.000, ötesi `nextPageToken`). V1 `GET /products` (filterProducts) 15 Ekim 2026'da kapanır, kullanılmaz. Ürün içeriği (başlık, marka, kategori, görsel, özellik, varyant) `GET /products/approved` (filterApprovedProducts; content = model + renk, barkodlar `variants` altında): `GetApprovedProductsAsync` + ürün kodu (`productMainId`) / barkod / tarih kısayolları; tarih `startDate`/`endDate` + `dateQueryType` (VARIANT_CREATED_DATE, VARIANT_MODIFIED_DATE, CONTENT_MODIFIED_DATE), sınırlar V2 stok listesiyle aynı. HTTP `api/extension/trendyol/products{,-by-code,-by-barcode,-by-date}`; WMS katalog aktarımı `TrendyolItemSourceAdapter` (aynı productMainId'li content'ler tek ürün kartı, renk/beden `ItemImport.{Color,Size}VariantKeywords` ayarıyla özellik adından okunur). Stok/fiyat güncelleme `inventory` modülü: `POST /products/price-and-inventory` (`{"items":[{barcode, quantity?, salePrice?, listPrice?}]}`, en fazla 1000 kalem, quantity en fazla 20.000, salePrice ≤ listPrice, aynı istek 15 dk tekrar edilemez, yalnızca değişen alanlar gönderilir) → `batchRequestId`; sonuç `product` modülü `GET /products/batch-requests/{batchRequestId}` (kalem bazlı IN_PROGRESS/SUCCESS/FAILED, 4 saat saklanır). Yazma tool'ları (`trendyol_answer_customer_question`, `trendyol_approve_claim_items`, `trendyol_update_price_and_inventory`) tool açıklamasında kullanıcı onayı ister.
 - **Shopify**: `https://{shop}.myshopify.com/admin/api/{api_version}/graphql.json`; tek sorgu maliyet limiti 1000 puan → sipariş listesinde sayfa boyutu en fazla 10 ve alan seti tekil sorguya göre dardır (`OrderListFields`). Arama söz dizimi: `created_at:>=`, `financial_status:`, `fulfillment_status:`. Uygulama 60 günden eski siparişleri yalnızca `read_all_orders` scope'u ile görebilir.
 - **Boyner**: `https://merchantapi.boyner.com.tr/sapigw/suppliers/{seller_id}/...`; Trendyol ile aynı sözleşme (Basic auth, unix ms, `page`/`size`).
@@ -2259,7 +2275,7 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 ### Credential Anahtarları (CompanyExtensionSettings)
 | Provider | Zorunlu | Opsiyonel |
 |----------|---------|-----------|
-| `ikas` | `store_name`, `api_key`, `api_secret` | `api_version` (varsayılan `v1`) |
+| `ikas` | `store_name`, `api_key`, `api_secret` | `api_version` (varsayılan `v1`), `mcp_token` (MCP anahtarı) |
 | `trendyol` | `seller_id`, `api_key`, `api_secret` | — |
 | `shopify` | `shop`, `access_token`, `api_version` | — |
 | `boyner` | `seller_id`, `client_id`/`api_key`, `client_secret`/`api_secret` | `base_url`, `user_agent` |

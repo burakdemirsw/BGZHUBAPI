@@ -67,6 +67,8 @@ namespace Ai.Persistance
             services.AddScoped<IKnowledgeBaseChatTool, KnowledgeBaseChatTool>();
             services.AddScoped<NebimLastQueryReader>();
             services.AddScoped<INebimCustomQueryChatTool, NebimCustomQueryChatTool>();
+            services.AddScoped<AiChatActionApproval>();
+            services.AddScoped<IMarketplaceChangeChatTool, MarketplaceChangeChatTool>();
             services.AddScoped<IAiChatService, AiChatService>();
             services.AddScoped<IAiChatExportService, AiChatExportService>();
             services.AddScoped<IAiChatListReader, AiChatListReader>();
@@ -87,7 +89,6 @@ namespace Ai.Persistance
             services.AddScoped<IAiReportMailService, AiReportMailService>();
             services.AddScoped<AiReportMailTargetResolver>();
             services.AddScoped<AiReportMailRecipientResolver>();
-            services.AddScoped<AiReportMailApproval>();
             services.AddScoped<IAiReportMailChatTool, AiReportMailChatTool>();
             services.AddScoped<IScheduledJob, AiReportMailJob>();
 

@@ -24,6 +24,7 @@ using Extension.Persistance.Concretes.Services.Marketplace;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters;
 using Extension.Persistance.Concretes.Services.Website;
+using Extension.Persistance.Concretes.Services.Website.Mcp;
 using Extension.Application.Services.Webhook;
 using Extension.Persistance.Concretes.Services.Webhook;
 using Microsoft.Extensions.DependencyInjection;
@@ -111,6 +112,8 @@ namespace Extension.Persistance
             services.AddScoped<ITicimaxService, TicimaxService>();
             services.AddScoped<IIdeasoftService, IdeasoftService>();
             services.AddScoped<IIkasService, IkasService>();
+            services.AddScoped<McpHttpClient>();
+            services.AddScoped<IIkasMcpService, IkasMcpService>();
             services.AddScoped<IShopifyService, ShopifyService>();
             services.AddScoped<IHepsiburadaService, HepsiburadaService>();
             services.AddScoped<ICicekSepetiService, CicekSepetiService>();

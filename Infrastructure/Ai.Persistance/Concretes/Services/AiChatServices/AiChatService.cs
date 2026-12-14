@@ -66,6 +66,7 @@ public class AiChatService : IAiChatService
     private readonly IAiReportMailChatTool _reportMailChatTool;
     private readonly IKnowledgeBaseChatTool _knowledgeBaseChatTool;
     private readonly INebimCustomQueryChatTool _customQueryChatTool;
+    private readonly IMarketplaceChangeChatTool _marketplaceChangeChatTool;
     private readonly IAiToolGapService _aiToolGapService;
     private readonly IAiChatContextService _contextService;
     private readonly IAiAppModelService _appModelService;
@@ -94,6 +95,7 @@ public class AiChatService : IAiChatService
         IAiReportMailChatTool reportMailChatTool,
         IKnowledgeBaseChatTool knowledgeBaseChatTool,
         INebimCustomQueryChatTool customQueryChatTool,
+        IMarketplaceChangeChatTool marketplaceChangeChatTool,
         IAiToolGapService aiToolGapService,
         IAiChatContextService contextService,
         IAiAppModelService appModelService,
@@ -121,6 +123,7 @@ public class AiChatService : IAiChatService
         _reportMailChatTool = reportMailChatTool;
         _knowledgeBaseChatTool = knowledgeBaseChatTool;
         _customQueryChatTool = customQueryChatTool;
+        _marketplaceChangeChatTool = marketplaceChangeChatTool;
         _aiToolGapService = aiToolGapService;
         _contextService = contextService;
         _appModelService = appModelService;
@@ -514,6 +517,10 @@ public class AiChatService : IAiChatService
                 new NebimCustomQueryChatContext(request.CompanyId, request.UserId, request.ConversationId, previousExecutions), functionName, resolvedArguments, cancellationToken);
 
         var isNebim = string.Equals(activeExtensionCode, NebimExtensionCode, StringComparison.OrdinalIgnoreCase);
+        if (!isNebim && _marketplaceChangeChatTool.RequiresApproval(functionName))
+            return await _marketplaceChangeChatTool.ExecuteAsync(
+                new MarketplaceChangeChatContext(request.CompanyId, request.ConversationId, previousExecutions), functionName, resolvedArguments, cancellationToken);
+
         if (!isNebim && _marketplaceToolRouter.CanHandle(functionName))
         {
             var marketplaceResult = await _marketplaceToolRouter.ExecuteToolAsync(request.CompanyId, functionName, resolvedArguments, cancellationToken);
@@ -530,6 +537,7 @@ public class AiChatService : IAiChatService
             {
                 TotalCount = marketplaceResult.TotalCount,
                 IsShownOnScreen = marketplaceResult.IsShownOnScreen,
+                ModelResultJson = marketplaceResult.ModelResultJson,
                 ArgumentsJson = resolvedArguments,
                 IsExportable = _marketplaceListReader.CanRead(functionName)
             };
