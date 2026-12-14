@@ -1174,10 +1174,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   formunda bağlantıyı gösterir (`privacyNotice`). Onay kutusu değildir, onay kaydı tutulmaz. Kişisel bilgi isteyen yeni
   form da bu satırı alır.
 - **Sitedeki üyeyi tanıma** (`Migrations/Storefront/2026-12-13/AddStorefrontMemberRecognition.sql`; `IStorefrontMemberService`):
-  telefon girilince numara sitedeki üyelerde aranır (`IStorefrontOrderGateway.FindMemberByPhoneAsync`, 8 sn sınır; hata
-  sohbeti durdurmaz). **`phone` isteği aramayı beklemez**: site 8-10 sn'de cevap veriyor, bekleyen ziyaretçi sohbete
+  telefon girilince numara sitedeki üyelerde aranır (`IStorefrontOrderGateway.FindMemberByPhoneAsync`; hata sohbeti
+  durdurmaz). **`phone` isteği aramayı beklemez**: site 8-10 sn'de cevap veriyor, bekleyen ziyaretçi sohbete
   giremeden ayrılıyordu. Arama kuyruğa yazılır (`IStorefrontMemberLookupQueue` → `StorefrontMemberLookupWorker`, aynı anda en
-  çok 4 arama, `RecognizeQueuedAsync`); arka planda bulunamadıysa `start_checkout`'ta yeniden aranır (orada beklenir).
+  çok 4 arama, 30 sn sınır, `RecognizeQueuedAsync`). `start_checkout` süren aramayı en çok 10 sn bekler (`WaitAsync`), ikincisini
+  açmaz; arama hata verdiyse 8 sn sınırla yeniden arar, site "üye yok" dediyse 10 dk aramaz (`StorefrontMemberCache`).
   Bulunan üye müşteri olarak kaydedilip oturuma bağlanır (`IsCustomerRecognized = 1`); arama sürerken telefon değiştiyse
   sonuç yazılmaz. Widget tanındığını `history` cevabındaki `IsRecognized`'dan öğrenip "Tekrar hoş geldiniz" yazar (`phone`
   cevabındaki `IsRecognized` yalnız önceden tanınmış oturumda doludur). `phone` adımına siteye giden başka bir çağrı
@@ -1185,6 +1186,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   formu atlanır; adres adımında sitedeki adresler sorulur (`saved_addresses` kartı: `use_saved_address` + `savedAddressId` /
   `new_address`; okunamazsa `STOREFRONT_138`). Seçilen adresin sitedeki kaydı kullanılır, üyeye ikinci kez eklenmez.
   Formla girilen müşteride de telefon aynıysa adresler sorulur; e-postayla eşleşen üyenin adresi önerilmez.
+  - Üye tanınınca adresleri arka planda okunur ve 15 dk bellekte tutulur (`StorefrontMemberCache`); üyeye sohbetten adres
+    eklenince silinir. Üyesi bilinen müşteride numarayla yeniden aranmaz: üye kimliğiyle okunup telefonu karşılaştırılır
+    (`IsMemberPhoneAsync`).
+  - Aynı numarayla birden çok üyelik varsa kayıtlı adresi olan, en son giriş yapılan üye seçilir (`PickMemberAsync`; sipariş
+    sorgusu da bu üyeyi kullanır). Müşteri başka bir üyeye bağlıysa karşılığı bu üyeye çevrilir (`MoveSourceAsync`) ve
+    adreslerinin sitedeki kimlikleri silinir: siparişin üyesi ile adresi hep aynı üyeye ait olmalıdır.
+  - Site okunamazsa ya da üyenin telefonu farklıysa müşterinin sohbette daha önce kullandığı adresler önerilir
+    (`StorefrontSavedAddress`, kimliği `chat-…`). Site okundu ve adresi yoksa yalnız siteye hiç yazılmamış olanlar önerilir
+    (ötekiler sitede silinmiştir).
   **Telefon doğrulanmadığı için siteden gelen bilgi ziyaretçiye açık yazılmaz**: ad, e-posta ve adres
   `StorefrontMaskRules` ile maskelenir, düzenleme formları boş açılır; SMS ile doğrulanan oturumda açıktır. İşaretler:
   `StorefrontChatSessions.IsCustomerRecognized` (ad / e-posta) ve `StorefrontCarts.IsSavedAddress` (adres). Yeni kart ya da

@@ -38,9 +38,13 @@ public interface IStorefrontOrderGateway
 
     /// <summary>
     /// Cep telefonu (5XXXXXXXXX) bu numara olan üyeyi bulur; yoksa null. Yalnız telefonu birebir aynı olan üye döner
-    /// (e-postayla eşleşme kabul edilmez). Site kısa sürede cevap vermezse istisna fırlatır.
+    /// (e-postayla eşleşme kabul edilmez). Numarayla birden çok üyelik varsa kayıtlı adresi olan, en son giriş yapılan üye
+    /// seçilir. Site <paramref name="timeout"/> (verilmezse kısa bir süre) içinde cevap vermezse istisna fırlatır.
     /// </summary>
-    Task<StorefrontGatewayMember?> FindMemberByPhoneAsync(Guid companyId, string mobilePhone, CancellationToken cancellationToken = default);
+    Task<StorefrontGatewayMember?> FindMemberByPhoneAsync(Guid companyId, string mobilePhone, CancellationToken cancellationToken = default, TimeSpan? timeout = null);
+
+    /// <summary>Üye aktif mi ve sitedeki telefonu bu numara mı? Üye kimliğiyle okunduğu için numarayla aramadan hızlıdır.</summary>
+    Task<bool> IsMemberPhoneAsync(Guid companyId, string externalCustomerId, string mobilePhone, CancellationToken cancellationToken = default);
 
     /// <summary>Üyenin sitedeki aktif, yurt içi teslimat adresleri; en son eklenen önce.</summary>
     Task<IReadOnlyList<StorefrontGatewaySavedAddress>> GetMemberAddressesAsync(Guid companyId, string externalCustomerId, CancellationToken cancellationToken = default);

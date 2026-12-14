@@ -1,0 +1,7 @@
+Sürüm 1.0.0.74 - 14.12.2026 15:53
+
+E-Ticaret AI Asistanı
+- Sipariş verirken müşterinin sitenizdeki kayıtlı adresleri artık daha güvenilir ve daha hızlı gelir: telefon girilince
+  önceden okunur, müşteri adresini listeden seçer ya da yeni adres girer.
+- Siteniz o an cevap vermezse müşterinin sohbette daha önce kullandığı adresler önerilir.
+- Aynı telefonla birden çok üyelik varsa kayıtlı adresi olan üyelik kullanılır, sipariş de o üyeye açılır.

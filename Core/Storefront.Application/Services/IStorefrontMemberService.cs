@@ -15,20 +15,28 @@ public interface IStorefrontMemberService
 {
     /// <summary>
     /// Oturumun telefonuyla (VisitorPhone) sitede üye arar; bulursa müşteri olarak kaydeder, oturuma bağlar ve true döner.
-    /// Oturumun müşterisi varsa aranmaz. Site cevap vermezse sohbet durmaz, false döner.
+    /// Oturumun müşterisi varsa aranmaz; sıradaki araması sürüyorsa yenisi açılmaz, onun sonucu beklenir. Site cevap vermezse
+    /// sohbet durmaz, false döner.
     /// </summary>
     Task<bool> RecognizeAsync(StorefrontWidget widget, StorefrontChatSession session, string? clientIp, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Sıradaki aramayı yapar (isteğin dışında, kendi kapsamında çağrılır): oturumu okur, telefonu hâlâ aynıysa ve müşterisi
-    /// yoksa <see cref="RecognizeAsync"/> ile tanır. Tanınırsa açık panel ekranlarına bildirir; ziyaretçi sonucu sohbetin
-    /// yoklamasında öğrenir.
+    /// yoksa sitede arar. Tanınırsa açık panel ekranlarına bildirir (ziyaretçi sonucu sohbetin yoklamasında öğrenir) ve adres
+    /// adımında beklenmesin diye üyenin adreslerini önceden okur.
     /// </summary>
     Task RecognizeQueuedAsync(StorefrontMemberLookup lookup, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Müşterinin sitedeki kayıtlı adresleri (en fazla 5, en son eklenen önce). Üyenin telefonu müşterininkiyle aynı
-    /// değilse ya da site cevap vermezse boş döner; ziyaretçi adresini formla girer.
+    /// değilse, sitede adresi yoksa ya da site cevap vermezse sohbette daha önce kullandığı adresler; onlar da yoksa boş döner
+    /// ve ziyaretçi adresini formla girer.
     /// </summary>
-    Task<IReadOnlyList<StorefrontGatewaySavedAddress>> GetSavedAddressesAsync(StorefrontWidget widget, StorefrontCustomer customer, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StorefrontSavedAddress>> GetSavedAddressesAsync(StorefrontWidget widget, StorefrontCustomer customer, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// <see cref="GetSavedAddressesAsync"/> ile önerilen adresi müşterinin teslimat adresi yapar; adres artık yoksa ya da
+    /// okunamıyorsa null. Kaydetmez.
+    /// </summary>
+    Task<StorefrontCustomerAddress?> UseSavedAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, string? savedAddressId, CancellationToken cancellationToken = default);
 }

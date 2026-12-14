@@ -49,6 +49,8 @@ public class TicimaxStorefrontOrderGateway(
     private const int MaxErrorLogLength = 1000;
     /// <summary>Telefonla arananlar arasında en fazla bu kadar üyeye bakılır.</summary>
     private const int MaxMemberMatches = 20;
+    /// <summary>Aynı numarayla birden çok üyelik varsa en çok bu kadarına bakılır.</summary>
+    private const int MaxMemberCandidates = 5;
     /// <summary>Ziyaretçi beklerken yapılan okumalar: site yavaşsa sohbet bekletilmez, üye bulunamamış gibi devam edilir.</summary>
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan StateTimeout = TimeSpan.FromSeconds(30);
@@ -150,7 +152,7 @@ public class TicimaxStorefrontOrderGateway(
                 return ids.Where(id => id > 0).OrderBy(id => id).ToList();
             }, ids => new { ids });
         if (existing.Count > 0)
-            return existing[0].ToString(CultureInfo.InvariantCulture);
+            return (await PickExistingMemberAsync(companyId, existing, customer.MobilePhone, cancellationToken)).ToString(CultureInfo.InvariantCulture);
 
         var now = DateTime.Now;
         var member = new CustomerApi.Uye
@@ -192,31 +194,97 @@ public class TicimaxStorefrontOrderGateway(
     }
 
     /// <inheritdoc />
-    public async Task<StorefrontGatewayMember?> FindMemberByPhoneAsync(Guid companyId, string mobilePhone, CancellationToken cancellationToken = default)
+    public async Task<StorefrontGatewayMember?> FindMemberByPhoneAsync(Guid companyId, string mobilePhone, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
     {
         var (siteUrl, code) = await GetCredentialsAsync(companyId, cancellationToken);
-        using var client = new CustomerApi.UyeServisClient(CreateBinding(siteUrl, LookupTimeout), new EndpointAddress(BuildEndpoint(siteUrl, "UyeServis.svc")));
+        using var client = new CustomerApi.UyeServisClient(CreateBinding(siteUrl, timeout ?? LookupTimeout), new EndpointAddress(BuildEndpoint(siteUrl, "UyeServis.svc")));
 
         // Sitede numara 5XX…, 05XX… ya da +90… yazılmış olabilir: önce 10 hane, bulunamazsa başında 0 ile aranır.
         foreach (var phone in new[] { mobilePhone, ToTicimaxPhone(mobilePhone) })
         {
             cancellationToken.ThrowIfCancellationRequested();
             var members = await CallAsync(companyId, "storefront_find_member_by_phone", new { },
-                async () => await client.SelectUyelerAsync(code, BuildPhoneFilter(phone), MemberPaging) ?? [],
+                async () => await client.SelectUyelerAsync(code, BuildMemberFilter(phone: phone), MemberPaging) ?? [],
                 found => new { found.Length });
 
-            // Servisin araması geniş olabilir; yalnız numarası birebir aynı olan üye kabul edilir. Aynı numarayla birden
-            // çok üye varsa en son giriş yapılan kullanılır.
-            var match = members
-                .Where(m => m is { ID: > 0, Aktif: true } && (IsSamePhone(m.CepTelefonu, mobilePhone) || IsSamePhone(m.Telefon, mobilePhone)))
-                .OrderByDescending(m => m.SonGirisTarihi)
-                .ThenByDescending(m => m.ID)
-                .FirstOrDefault();
-            if (match is not null)
+            // Servisin araması geniş olabilir; yalnız numarası birebir aynı olan üye kabul edilir.
+            if (await PickMemberAsync(companyId, members.Where(m => IsActiveWithPhone(m, mobilePhone)), cancellationToken) is { } match)
                 return new StorefrontGatewayMember(match.ID.ToString(CultureInfo.InvariantCulture), match.Isim, match.Soyisim, match.Mail);
         }
 
         return null;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> IsMemberPhoneAsync(Guid companyId, string externalCustomerId, string mobilePhone, CancellationToken cancellationToken = default)
+        => IsActiveWithPhone(await ReadMemberAsync(companyId, ParseId(externalCustomerId, "üye"), cancellationToken), mobilePhone);
+
+    /// <summary>Üyeyi kimliğiyle okur; yoksa null.</summary>
+    private async Task<CustomerApi.Uye?> ReadMemberAsync(Guid companyId, int memberId, CancellationToken cancellationToken)
+    {
+        var (siteUrl, code) = await GetCredentialsAsync(companyId, cancellationToken);
+        using var client = new CustomerApi.UyeServisClient(CreateBinding(siteUrl, LookupTimeout), new EndpointAddress(BuildEndpoint(siteUrl, "UyeServis.svc")));
+        var members = await CallAsync(companyId, "storefront_get_member", new { memberId },
+            async () => await client.SelectUyelerAsync(code, BuildMemberFilter(memberId: memberId), MemberPaging) ?? [],
+            found => new { found.Length });
+        return members.FirstOrDefault(m => m?.ID == memberId);
+    }
+
+    /// <summary>
+    /// Aynı numarayla açılmış üyeliklerden kayıtlı adresi olan, en son giriş yapılan; hiçbirinin adresi yoksa en son giriş
+    /// yapılan. Üye yoksa null. Adresler okunamazsa en son giriş yapılan kullanılır.
+    /// </summary>
+    private async Task<CustomerApi.Uye?> PickMemberAsync(Guid companyId, IEnumerable<CustomerApi.Uye> members, CancellationToken cancellationToken)
+    {
+        var candidates = members
+            .OrderByDescending(m => m.SonGirisTarihi)
+            .ThenByDescending(m => m.ID)
+            .Take(MaxMemberCandidates)
+            .ToList();
+        if (candidates.Count <= 1)
+            return candidates.FirstOrDefault();
+
+        try
+        {
+            foreach (var member in candidates)
+            {
+                if ((await GetMemberAddressesAsync(companyId, member.ID.ToString(CultureInfo.InvariantCulture), cancellationToken)).Count > 0)
+                    return member;
+            }
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Storefront üyeliklerinin adresleri okunamadı, en son giriş yapılan üye kullanılıyor. Company={CompanyId}", companyId);
+        }
+
+        return candidates[0];
+    }
+
+    /// <summary>
+    /// E-posta ya da telefonla bulunan üyelerden siparişin açılacağı üye: telefonu müşterininkiyle aynı olan tercih edilir;
+    /// yoksa (yalnız e-postayla eşleşti) ya da üyeler okunamazsa ilk açılan üye.
+    /// </summary>
+    private async Task<int> PickExistingMemberAsync(Guid companyId, IReadOnlyList<int> memberIds, string mobilePhone, CancellationToken cancellationToken)
+    {
+        if (memberIds.Count == 1)
+            return memberIds[0];
+
+        try
+        {
+            var members = new List<CustomerApi.Uye>();
+            foreach (var id in memberIds.Take(MaxMemberCandidates))
+            {
+                if (await ReadMemberAsync(companyId, id, cancellationToken) is { } member && IsActiveWithPhone(member, mobilePhone))
+                    members.Add(member);
+            }
+
+            return (await PickMemberAsync(companyId, members, cancellationToken))?.ID ?? memberIds[0];
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Storefront müşterisinin üyelikleri okunamadı, ilk üye kullanılıyor. Company={CompanyId}", companyId);
+            return memberIds[0];
+        }
     }
 
     /// <inheritdoc />
@@ -247,7 +315,7 @@ public class TicimaxStorefrontOrderGateway(
     }
 
     /// <summary>Ticimax int filtrelerinde -1 "tümü" demektir.</summary>
-    private static CustomerApi.UyeFiltre BuildPhoneFilter(string phone) => new()
+    private static CustomerApi.UyeFiltre BuildMemberFilter(string phone = "", int memberId = -1) => new()
     {
         Aktif = -1,
         AlisverisYapti = -1,
@@ -256,7 +324,7 @@ public class TicimaxStorefrontOrderGateway(
         IlceID = -1,
         MailIzin = -1,
         SmsIzin = -1,
-        UyeID = -1,
+        UyeID = memberId,
         Mail = string.Empty,
         MusteriKodu = string.Empty,
         Telefon = phone,
@@ -270,6 +338,9 @@ public class TicimaxStorefrontOrderGateway(
         SiralamaDegeri = "ID",
         SiralamaYonu = "DESC",
     };
+
+    private static bool IsActiveWithPhone(CustomerApi.Uye? member, string mobilePhone)
+        => member is { ID: > 0, Aktif: true } && (IsSamePhone(member.CepTelefonu, mobilePhone) || IsSamePhone(member.Telefon, mobilePhone));
 
     /// <summary>Sitedeki numara (boşluklu, 0'lı ya da +90'lı olabilir) aranan 5XXXXXXXXX ile aynı mı?</summary>
     private static bool IsSamePhone(string? value, string mobilePhone)

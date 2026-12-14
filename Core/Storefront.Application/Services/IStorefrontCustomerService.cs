@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Chat;
@@ -18,8 +19,8 @@ public interface IStorefrontCustomerService
     Task<StorefrontCustomer> SaveCheckoutCustomerAsync(Guid companyId, StorefrontCheckoutCustomerInput? input, string? createdIp, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Sitede telefonla bulunan üyeyi müşteri olarak kaydeder ve karşılığını yazar. Üyenin sitede adı ya da soyadı yoksa
-    /// null döner (bilgiler formla alınır).
+    /// Sitede telefonla bulunan üyeyi müşteri olarak kaydeder ve karşılığını yazar (müşteri daha önce başka bir üyeye
+    /// bağlandıysa karşılığı bu üyeye çevrilir). Üyenin sitede adı ya da soyadı yoksa null döner (bilgiler formla alınır).
     /// </summary>
     Task<StorefrontCustomer?> SaveMemberAsync(StorefrontWidget widget, string providerCode, string phone, StorefrontGatewayMember member, string? createdIp, CancellationToken cancellationToken = default);
 
@@ -37,6 +38,12 @@ public interface IStorefrontCustomerService
 
     /// <summary>Sitedeki kayıtlı adresi müşterinin teslimat adresi yapar; aynı adres kayıtlıysa o kullanılır. Kaydetmez.</summary>
     Task<StorefrontCustomerAddress> SaveSavedAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontGatewaySavedAddress saved, CancellationToken cancellationToken = default);
+
+    /// <summary>Müşterinin sohbette daha önce kullandığı teslimat adresleri, en son kullanılan önce.</summary>
+    Task<IReadOnlyList<StorefrontCustomerAddress>> GetPreviousAddressesAsync(Guid customerId, int count, CancellationToken cancellationToken = default);
+
+    /// <summary>Daha önce kullanılan adresi yeniden müşterinin teslimat adresi yapar; adres müşterinin değilse null. Kaydetmez.</summary>
+    Task<StorefrontCustomerAddress?> UsePreviousAddressAsync(StorefrontCustomer customer, Guid addressId, CancellationToken cancellationToken = default);
 
     /// <summary>Sitedeki adres eksiksiz ve saklanabilir uzunlukta mı (değilse ziyaretçiye önerilmez)?</summary>
     bool CanStoreAddress(StorefrontGatewaySavedAddress saved);

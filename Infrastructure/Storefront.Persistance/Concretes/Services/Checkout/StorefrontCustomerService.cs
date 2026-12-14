@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +26,7 @@ public class StorefrontCustomerService(
     IStorefrontRepository<StorefrontCustomerAddressSource> addressSourceRepository,
     StorefrontOrderGatewayResolver gatewayResolver,
     IStorefrontGeographyService geographyService,
+    StorefrontMemberCache memberCache,
     ILogger<StorefrontCustomerService> logger) : IStorefrontCustomerService
 {
     private const int MaxNameLength = 100;
@@ -61,8 +63,11 @@ public class StorefrontCustomerService(
         var customer = await UpsertAsync(widget.CompanyId, firstName, lastName, phone, email, createdIp, cancellationToken);
         await customerRepository.SaveChangesAsync();
 
-        if (customer.Sources.All(s => s.CompanyExtensionId != widget.CompanyExtensionId))
+        var source = customer.Sources.FirstOrDefault(s => s.CompanyExtensionId == widget.CompanyExtensionId);
+        if (source is null)
             await LinkSourceAsync(widget, customer, providerCode, member.ExternalId, cancellationToken);
+        else if (source.ExternalCustomerId != member.ExternalId)
+            await MoveSourceAsync(source, member.ExternalId, cancellationToken);
         return customer;
     }
 
@@ -198,10 +203,7 @@ public class StorefrontCustomerService(
             address.UpdatedDate = now;
         }
 
-        var defaults = await GetOrAddDefaultAsync(customer, now);
-        defaults.ShippingAddressId = address.Id;
-        defaults.BillingAddressId = address.Id;
-        defaults.UpdatedDate = now;
+        await SetDefaultAddressAsync(customer, address, now);
         return address;
     }
 
@@ -239,6 +241,7 @@ public class StorefrontCustomerService(
             new StorefrontGatewayCustomer(customer.FirstName, customer.LastName, mobile, GetEmail(customer)),
             source?.ExternalCustomerId,
             cancellationToken);
+        memberCache.RemoveMissing(widget.CompanyExtensionId, mobile);
 
         var now = DateTime.UtcNow;
         if (source is not null)
@@ -258,10 +261,7 @@ public class StorefrontCustomerService(
     {
         // Dış kayıt başka bir müşteriyle eşleşmişse (aynı e-posta, farklı telefon) karşılık yazılmaz; her seferinde
         // dış sistemde yeniden aranır.
-        var linkedElsewhere = await sourceRepository
-            .GetWhere(s => s.CompanyExtensionId == widget.CompanyExtensionId && s.ExternalCustomerId == externalId, tracking: false)
-            .AnyAsync(cancellationToken);
-        if (linkedElsewhere)
+        if (await IsLinkedAsync(widget.CompanyExtensionId, externalId, cancellationToken))
             return;
 
         var now = DateTime.UtcNow;
@@ -281,6 +281,37 @@ public class StorefrontCustomerService(
         customer.Sources.Add(source);
         await SaveSourceAsync(source, () => { customer.Sources.Remove(source); sourceRepository.Remove(source); });
     }
+
+    /// <summary>
+    /// Müşteri önceden başka bir üyeye (e-postayla bulunan ya da aynı numaranın eski üyeliği) bağlanmıştı; sipariş artık
+    /// telefonuyla bulunan üyeye açılır. Adreslerin sitedeki kimliği eski üyeye ait olduğu için silinir, adres gerekirse yeni
+    /// üyeye eklenir.
+    /// </summary>
+    private async Task MoveSourceAsync(StorefrontCustomerSource source, string externalId, CancellationToken cancellationToken)
+    {
+        if (await IsLinkedAsync(source.CompanyExtensionId, externalId, cancellationToken))
+            return;
+
+        var previousId = source.ExternalCustomerId;
+        var now = DateTime.UtcNow;
+        source.ExternalCustomerId = externalId;
+        source.LastSyncedDate = now;
+        source.UpdatedDate = now;
+
+        var addressSources = await addressSourceRepository
+            .GetWhere(s => s.CompanyExtensionId == source.CompanyExtensionId && s.Address!.CustomerId == source.CustomerId)
+            .ToListAsync(cancellationToken);
+        foreach (var addressSource in addressSources)
+            addressSourceRepository.Remove(addressSource);
+
+        await SaveSourceAsync(source, () => source.ExternalCustomerId = previousId);
+    }
+
+    /// <summary>Sitedeki üye bir müşteriyle eşleşmiş mi (üye başına tek karşılık vardır)?</summary>
+    private Task<bool> IsLinkedAsync(Guid companyExtensionId, string externalId, CancellationToken cancellationToken)
+        => sourceRepository
+            .GetWhere(s => s.CompanyExtensionId == companyExtensionId && s.ExternalCustomerId == externalId, tracking: false)
+            .AnyAsync(cancellationToken);
 
     /// <inheritdoc />
     public async Task<StorefrontCustomerAddress> SaveSavedAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontGatewaySavedAddress saved, CancellationToken cancellationToken = default)
@@ -347,10 +378,28 @@ public class StorefrontCustomerService(
             address.UpdatedDate = now;
         }
 
-        var defaults = await GetOrAddDefaultAsync(customer, now);
-        defaults.ShippingAddressId = address.Id;
-        defaults.BillingAddressId = address.Id;
-        defaults.UpdatedDate = now;
+        await SetDefaultAddressAsync(customer, address, now);
+        return address;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StorefrontCustomerAddress>> GetPreviousAddressesAsync(Guid customerId, int count, CancellationToken cancellationToken = default)
+        => await addressRepository
+            .GetWhere(a => a.CustomerId == customerId && a.IsActive && a.AddressTypeCode == StorefrontCodes.AddressTypes.Shipping, tracking: false)
+            .Include(a => a.Sources)
+            .OrderByDescending(a => a.UpdatedDate)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<StorefrontCustomerAddress?> UsePreviousAddressAsync(StorefrontCustomer customer, Guid addressId, CancellationToken cancellationToken = default)
+    {
+        if (await GetAddressAsync(customer.Id, addressId, cancellationToken) is not { } address)
+            return null;
+
+        var now = DateTime.UtcNow;
+        address.UpdatedDate = now;
+        await SetDefaultAddressAsync(customer, address, now);
         return address;
     }
 
@@ -371,6 +420,7 @@ public class StorefrontCustomerService(
         var gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, cancellationToken);
         var externalAddressId = await gateway.AddAddressAsync(
             widget.CompanyId, externalCustomerId, ToGatewayAddress(address, GetMobile(customer)), cancellationToken);
+        memberCache.RemoveAddresses(widget.CompanyExtensionId, externalCustomerId);
 
         var now = DateTime.UtcNow;
         var source = new StorefrontCustomerAddressSource
@@ -416,6 +466,14 @@ public class StorefrontCustomerService(
             detach();
             logger.LogWarning(ex, "Storefront dış sistem karşılığı yazılamadı (eşzamanlı istek olabilir): {Type}", source.GetType().Name);
         }
+    }
+
+    private async Task SetDefaultAddressAsync(StorefrontCustomer customer, StorefrontCustomerAddress address, DateTime now)
+    {
+        var defaults = await GetOrAddDefaultAsync(customer, now);
+        defaults.ShippingAddressId = address.Id;
+        defaults.BillingAddressId = address.Id;
+        defaults.UpdatedDate = now;
     }
 
     private async Task<StorefrontCustomerDefault> GetOrAddDefaultAsync(StorefrontCustomer customer, DateTime now)

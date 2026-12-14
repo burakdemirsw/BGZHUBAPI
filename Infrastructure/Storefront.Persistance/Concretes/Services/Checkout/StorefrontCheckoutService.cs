@@ -178,18 +178,15 @@ public class StorefrontCheckoutService(
         return await NextStepAsync(widget, session, cart, customer, "Adresiniz kaydedildi.", cancellationToken);
     }
 
-    /// <summary>Ziyaretçi kayıtlı adresini seçti; adres siteden yeniden okunur, istekte yalnız seçimi gelir.</summary>
+    /// <summary>Ziyaretçi kayıtlı adresini seçti; adres sunucuda yeniden bulunur, istekte yalnız seçimi gelir.</summary>
     private async Task<StorefrontActionResult> UseSavedAddressAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontChatActionRequest request, CancellationToken cancellationToken)
     {
         var customer = await RequireCustomerAsync(session, cancellationToken);
         RequireVerified(widget, session, customer);
 
-        var saved = (await memberService.GetSavedAddressesAsync(widget, customer, cancellationToken))
-            .FirstOrDefault(a => a.ExternalId == request.SavedAddressId)
+        var address = await memberService.UseSavedAddressAsync(widget, customer, request.SavedAddressId, cancellationToken)
             ?? throw StorefrontErrors.SavedAddressUnavailable;
-
-        var address = await customerService.SaveSavedAddressAsync(widget, customer, saved, cancellationToken);
         AssignCustomer(cart, customer);
         cart.ShippingAddressId = address.Id;
         cart.BillingAddressId = address.Id;
@@ -258,8 +255,7 @@ public class StorefrontCheckoutService(
         if (!cart.IsSavedAddress)
             return new StorefrontActionResult("Teslimat adresinizi güncelleyin.", AddressForm(session, customer, address));
 
-        var selectedId = address?.Sources.FirstOrDefault(s => s.CompanyExtensionId == widget.CompanyExtensionId)?.ExternalAddressId;
-        return await BuildSavedAddressesAsync(widget, session, customer, selectedId, cancellationToken) is { } saved
+        return await BuildSavedAddressesAsync(widget, session, customer, address, cancellationToken) is { } saved
             ? new StorefrontActionResult("Siparişinizi hangi adrese gönderelim?", saved)
             : new StorefrontActionResult("Teslimat adresinizi girin.", AddressForm(session, customer, null));
     }
@@ -272,7 +268,7 @@ public class StorefrontCheckoutService(
 
     /// <summary>
     /// Eksik ilk adımın kartı: müşteri bilgisi (sitedeki üyeden tanındıysa istenmez) → (ayar açıksa) telefon doğrulama →
-    /// teslimat adresi (sitede kayıtlıysa önce o sorulur) → ödeme yöntemi → sipariş özeti. <paramref name="stock"/> bu istekte yapılmış stok kontrolüdür; verilirse özet siteyi yeniden okumaz.
+    /// teslimat adresi (kayıtlı adresi varsa önce o sorulur) → ödeme yöntemi → sipariş özeti. <paramref name="stock"/> bu istekte yapılmış stok kontrolüdür; verilirse özet siteyi yeniden okumaz.
     /// </summary>
     private async Task<StorefrontActionResult> NextStepAsync(
         StorefrontWidget widget,
@@ -309,8 +305,8 @@ public class StorefrontCheckoutService(
         {
             return await BuildSavedAddressesAsync(widget, session, customer, null, cancellationToken) is { } saved
                 ? Result(lead, saved.Options.Count == 1
-                    ? "Sitemizde kayıtlı bir adresiniz var. Siparişinizi bu adrese gönderelim mi?"
-                    : "Sitemizde kayıtlı adresleriniz var. Siparişinizi hangisine gönderelim?", saved)
+                    ? "Kayıtlı bir adresiniz var. Siparişinizi bu adrese gönderelim mi?"
+                    : "Kayıtlı adresleriniz var. Siparişinizi hangisine gönderelim?", saved)
                 : Result(lead, "Teslimat adresinizi girin.", AddressForm(session, customer, null));
         }
 
@@ -385,13 +381,17 @@ public class StorefrontCheckoutService(
     private bool IsPhoneVerified(StorefrontChatSession session, StorefrontCustomer customer)
         => customerService.GetMobile(customer) is { } mobile && phoneVerification.IsVerified(session, mobile);
 
-    /// <summary>Sitedeki kayıtlı adreslerin seçim kartı; kayıtlı adres yoksa (ya da okunamadıysa) null.</summary>
+    /// <summary>Kayıtlı adreslerin seçim kartı (<paramref name="selected"/> sepetteki adres); kayıtlı adres yoksa null.</summary>
     private async Task<StorefrontSavedAddressesCard?> BuildSavedAddressesAsync(
-        StorefrontWidget widget, StorefrontChatSession session, StorefrontCustomer customer, string? selectedId, CancellationToken cancellationToken)
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCustomer customer, StorefrontCustomerAddress? selected, CancellationToken cancellationToken)
     {
         var addresses = await memberService.GetSavedAddressesAsync(widget, customer, cancellationToken);
         if (addresses.Count == 0)
             return null;
+
+        // Sepetteki adres listede sitedeki kimliğiyle ya da (site okunamadıysa) sohbetteki kaydıyla yer alır.
+        var selectedSiteId = selected?.Sources.FirstOrDefault(s => s.CompanyExtensionId == widget.CompanyExtensionId)?.ExternalAddressId;
+        var selectedPreviousId = selected is null ? null : StorefrontSavedAddress.PreviousId(selected.Id);
 
         var isVerified = IsPhoneVerified(session, customer);
         return new StorefrontSavedAddressesCard(
@@ -400,12 +400,12 @@ public class StorefrontCheckoutService(
                 var location = $"{a.District.Trim()} / {a.City.Trim()}";
                 return isVerified
                     ? new StorefrontSavedAddressOption(
-                        a.ExternalId,
+                        a.Id,
                         string.IsNullOrWhiteSpace(a.Title) ? location : $"{a.Title.Trim()} — {location}",
                         string.IsNullOrWhiteSpace(a.RecipientName) ? a.AddressLine.Trim() : $"{a.RecipientName.Trim()}, {a.AddressLine.Trim()}")
-                    : new StorefrontSavedAddressOption(a.ExternalId, location, StorefrontMaskRules.AddressLine(a.AddressLine));
+                    : new StorefrontSavedAddressOption(a.Id, location, StorefrontMaskRules.AddressLine(a.AddressLine));
             }).ToList(),
-            addresses.Any(a => a.ExternalId == selectedId) ? selectedId : null);
+            addresses.FirstOrDefault(a => a.Id == selectedSiteId || a.Id == selectedPreviousId)?.Id);
     }
 
     /// <summary>Müşteriyi e-ticaret sitesinde açmayı dener; olmazsa sipariş onayında tekrar denenir.</summary>

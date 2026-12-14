@@ -134,6 +134,7 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontGeographyService, StorefrontGeographyService>();
         services.AddScoped<IStorefrontCustomerService, StorefrontCustomerService>();
         services.AddScoped<IStorefrontMemberService, StorefrontMemberService>();
+        services.AddSingleton<StorefrontMemberCache>();
         // Sitedeki üyeyi tanıma: telefonu kaydeden istek aramayı sıraya yazar, tüketici sitede arar (ziyaretçi beklemez).
         services.AddSingleton<StorefrontMemberLookupQueue>();
         services.AddSingleton<IStorefrontMemberLookupQueue>(provider => provider.GetRequiredService<StorefrontMemberLookupQueue>());
