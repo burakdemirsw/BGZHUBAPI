@@ -8,7 +8,6 @@ using Storefront.Application.DTOs.Order;
 using Storefront.Application.DTOs.Payment;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
-using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Checkout;
@@ -21,7 +20,6 @@ public class StorefrontPaymentSettingsService(
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontRepository<StorefrontPaymentMethod> methodRepository,
     IStorefrontRepository<StorefrontPaymentMethodMapping> mappingRepository,
-    IStorefrontRepository<StorefrontPaymentAccount> accountRepository,
     IStorefrontReferenceRepository referenceRepository,
     StorefrontOrderGatewayResolver gatewayResolver) : IStorefrontPaymentSettingsService
 {
@@ -34,9 +32,8 @@ public class StorefrontPaymentSettingsService(
         var mappings = await mappingRepository
             .GetWhere(m => m.CompanyId == widget.CompanyId && m.CompanyExtensionId == widget.CompanyExtensionId, tracking: false)
             .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
-        var account = await GetAccountAsync(widget.CompanyId, methods, cancellationToken);
 
-        return methods.Select(m => ToResponse(m, mappings.GetValueOrDefault(m.Code), gateway, account, widget.IsOrderEnabled)).ToList();
+        return methods.Select(m => ToResponse(m, mappings.GetValueOrDefault(m.Code), gateway, widget.IsOrderEnabled)).ToList();
     }
 
     /// <inheritdoc />
@@ -49,7 +46,6 @@ public class StorefrontPaymentSettingsService(
         var mappings = await mappingRepository
             .GetWhere(m => m.CompanyId == widget.CompanyId && m.CompanyExtensionId == widget.CompanyExtensionId)
             .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
-        var account = await GetAccountAsync(widget.CompanyId, methods, cancellationToken);
 
         var enabledBefore = methods
             .Where(m => StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code)))
@@ -67,11 +63,9 @@ public class StorefrontPaymentSettingsService(
             var optionId = ToOptionalCode(item.ExternalPaymentOptionId, method.Description);
             var bankAccountId = ToOptionalCode(item.ExternalBankAccountId, method.Description);
 
-            // Platformun varsayılanı olmayan yöntem, açıksa kod girilmeden sunulamaz.
-            if (item.IsEnabled && type is null && gateway.GetDefaultPaymentType(code) is null)
+            // Platformun varsayılanı olmayan yöntem, açıksa kod girilmeden sunulamaz; kartla ödemede siteye sipariş yazılmaz, kod gerekmez.
+            if (item.IsEnabled && type is null && !StorefrontPaymentRules.IsSiteCheckout(code) && gateway.GetDefaultPaymentType(code) is null)
                 throw StorefrontErrors.PaymentTypeRequired(method.Description);
-            if (item.IsEnabled && StorefrontPaymentRules.RequiresAccount(code) && account is null)
-                throw StorefrontErrors.PaymentAccountRequired;
 
             if (!mappings.TryGetValue(code, out var mapping))
             {
@@ -102,35 +96,23 @@ public class StorefrontPaymentSettingsService(
         var anyAvailable = methods.Any(m =>
         {
             var mapping = mappings.GetValueOrDefault(m.Code);
-            if (!StorefrontPaymentRules.IsEnabled(m.Code, mapping))
-                return false;
-            // Deneme modundaki hesap sitedeki ziyaretçiye sunulmaz; tek açık yöntem olamaz.
-            if (StorefrontPaymentRules.RequiresAccount(m.Code) && account is not { IsTestMode: false })
-                return false;
-            return StorefrontPaymentRules.ExternalType(gateway, m.Code, mapping) is not null;
+            return StorefrontPaymentRules.IsEnabled(m.Code, mapping) && StorefrontPaymentRules.ExternalType(gateway, m.Code, mapping) is not null;
         });
         if (!anyAvailable)
             throw StorefrontErrors.PaymentMethodRequired;
 
-        // Yeni açılan yöntemle siteye sipariş yazılabilmeli; sipariş alma kapalıyken denetim onu açarken yapılır.
+        // Yeni açılan yöntemle siteye sipariş yazılabilmeli; sipariş alma kapalıyken denetim onu açarken yapılır. Kartla ödemede
+        // siparişi site alır, yazılmaz.
         var added = methods
-            .Where(m => !enabledBefore.Contains(m.Code) && StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code)))
+            .Where(m => !enabledBefore.Contains(m.Code) && !StorefrontPaymentRules.IsSiteCheckout(m.Code) && StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code)))
             .Select(m => new StorefrontGatewayPaymentMethod(m.Code, m.Description))
             .ToList();
         if (widget.IsOrderEnabled && added.Count > 0)
             await gateway.EnsureReadyAsync(widget.CompanyId, added, cancellationToken);
 
         await mappingRepository.SaveChangesAsync();
-        return methods.Select(m => ToResponse(m, mappings.GetValueOrDefault(m.Code), gateway, account, widget.IsOrderEnabled)).ToList();
+        return methods.Select(m => ToResponse(m, mappings.GetValueOrDefault(m.Code), gateway, widget.IsOrderEnabled)).ToList();
     }
-
-    /// <summary>Mağazanın PayTR hesabı; hesap isteyen yöntem tanımlı değilse okunmaz.</summary>
-    private async Task<StorefrontPaymentAccount?> GetAccountAsync(Guid companyId, List<StorefrontPaymentMethod> methods, CancellationToken cancellationToken)
-        => methods.Any(m => StorefrontPaymentRules.RequiresAccount(m.Code))
-            ? await accountRepository
-                .GetWhere(a => a.CompanyId == companyId && a.ProviderCode == StorefrontCodes.PaymentProviders.PayTr, tracking: false)
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
 
     private async Task<StorefrontWidget> GetWidgetAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -165,7 +147,6 @@ public class StorefrontPaymentSettingsService(
         StorefrontPaymentMethod method,
         StorefrontPaymentMethodMapping? mapping,
         IStorefrontOrderGateway gateway,
-        StorefrontPaymentAccount? account,
         bool isOrderEnabled)
         => new(
             method.Code,
@@ -176,11 +157,10 @@ public class StorefrontPaymentSettingsService(
             gateway.GetDefaultPaymentType(method.Code),
             mapping?.ExternalPaymentOptionId,
             mapping?.ExternalBankAccountId,
-            StorefrontPaymentRules.RequiresAccount(method.Code),
-            !StorefrontPaymentRules.RequiresAccount(method.Code) || account is not null,
+            StorefrontPaymentRules.IsSiteCheckout(method.Code),
             method.IsCashOnDelivery
                 ? new StorefrontCashOnDeliverySettings(mapping?.MaxOrderAmount, StorefrontCashOnDeliveryRules.ReadTiers(mapping))
                 : null,
-            gateway.UsesPlatformCodes,
+            gateway.UsesPlatformCodes && !StorefrontPaymentRules.IsSiteCheckout(method.Code),
             isOrderEnabled);
 }

@@ -20,9 +20,6 @@ public interface IStorefrontPushNotifier
     /// <summary>Sipariş oluşturulamadı (site kabul etmedi ya da üye / adres yazılamadı).</summary>
     Task NotifyOrderFailedAsync(StorefrontOrderPush order, CancellationToken cancellationToken = default);
 
-    /// <summary>Kartla ödeme alındı ama sipariş sitede oluşturulamadı ya da aynı sipariş ikinci kez ödendi; mağaza ilgilenmeli.</summary>
-    Task NotifyPaidOrderProblemAsync(StorefrontOrderPush order, CancellationToken cancellationToken = default);
-
     /// <summary>Müşteri siparişini sohbetten iptal etti ya da iptal talebi gönderdi.</summary>
     Task NotifyOrderCancelledAsync(StorefrontOrderCancelPush cancel, CancellationToken cancellationToken = default);
 

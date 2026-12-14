@@ -5,9 +5,10 @@ namespace Storefront.Application.DTOs.Payment;
 
 /// <summary>
 /// Panel: ödeme yönteminin widget'ın bağlı olduğu eklentideki karşılığı. ExternalPaymentType boşsa sipariş platformun
-/// varsayılan koduyla (DefaultExternalPaymentType) gönderilir. RequiresAccount: yöntem mağazanın ödeme hesabını (PayTR)
-/// ister; hesap kaydedilmediyse IsConfigured false'tur ve yöntem açılamaz. CashOnDelivery yalnız kapıda ödemede doludur.
-/// UsesPlatformCode: yönteme sitenin sayısal kodu girilebilir; false ise yöntem sitede türüyle bulunur, kod sorulmaz.
+/// varsayılan koduyla (DefaultExternalPaymentType) gönderilir. IsSiteCheckout: kartla ödeme; ürünler sitenin sepetine eklenir ve
+/// sipariş sitenin kendi ödeme sayfasında verilir, siteye sohbetten sipariş yazılmaz. CashOnDelivery yalnız kapıda ödemede doludur.
+/// UsesPlatformCode: yönteme sitenin sayısal kodu girilebilir; false ise kod sorulmaz (yöntem sitede türüyle bulunur ya da siparişi
+/// site alır).
 /// IsOrderEnabled: sohbetten sipariş alınıyor; kapalıyken açık yöntemler de müşteriye sunulmaz.
 /// </summary>
 public record StorefrontPaymentMappingResponse(
@@ -19,8 +20,7 @@ public record StorefrontPaymentMappingResponse(
     int? DefaultExternalPaymentType,
     int? ExternalPaymentOptionId,
     int? ExternalBankAccountId,
-    bool RequiresAccount,
-    bool IsConfigured,
+    bool IsSiteCheckout,
     StorefrontCashOnDeliverySettings? CashOnDelivery,
     bool UsesPlatformCode,
     bool IsOrderEnabled);
@@ -51,33 +51,3 @@ public record SaveStorefrontPaymentMappingItem(
     int? ExternalPaymentOptionId,
     int? ExternalBankAccountId,
     StorefrontCashOnDeliverySettings? CashOnDelivery = null);
-
-/// <summary>
-/// Panel: mağazanın PayTR hesabı. Parola ve gizli anahtar dönmez, yalnız kayıtlı olduğu (IsConfigured) bilinir. CallbackUrl
-/// PayTR Mağaza Paneli'ndeki "Bildirim URL" alanına yazılacak adrestir.
-/// </summary>
-public record StorefrontPaymentAccountResponse(
-    bool IsConfigured,
-    string? MerchantId,
-    bool IsTestMode,
-    int MaxInstallment,
-    string CallbackUrl,
-    DateTime? UpdatedDate);
-
-/// <summary>
-/// Hesabı kaydeder. MerchantKey ve MerchantSalt boş gelirse kayıtlı değer korunur. MaxInstallment: 1 tek çekim, 2-12 en fazla
-/// taksit, 0 mağazanın PayTR'deki sınırı.
-/// </summary>
-public record SaveStorefrontPaymentAccountRequest(
-    string? MerchantId,
-    string? MerchantKey,
-    string? MerchantSalt,
-    bool IsTestMode,
-    int MaxInstallment)
-{
-    /// <summary>Anahtarlar loga yazılmasın.</summary>
-    public override string ToString() => $"PayTR {MerchantId}";
-}
-
-/// <summary>PayTR formundan dönen ziyaretçiye gösterilen sayfa. ReturnUrl sohbetin açık olduğu sitedir.</summary>
-public sealed record StorefrontPaymentReturn(string Status, string? ReturnUrl);

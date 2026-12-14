@@ -90,8 +90,7 @@ INSERT INTO @Providers (ProviderCode, Alias) VALUES
     (N'hepsijetcargo', N'hepsijet'), (N'hepsijetcargo', N'hepsijet kargo'), (N'hepsijetcargo', N'hepsijetkargo'),
     (N'yurticicargo', N'yurtici'), (N'yurticicargo', N'yurtiçi'), (N'yurticicargo', N'yurtiçi kargo'), (N'yurticicargo', N'yurticikargo'),
     (N'arascargo', N'aras'), (N'arascargo', N'aras kargo'), (N'arascargo', N'araskargo'),
-    (N'suratcargo', N'surat'), (N'suratcargo', N'sürat'), (N'suratcargo', N'sürat kargo'), (N'suratcargo', N'suratkargo'),
-    (N'trendyolefaturam', N'trendyolefaturam'), (N'trendyolefaturam', N'trendyol e-faturam'), (N'trendyolefaturam', N'efaturam');
+    (N'suratcargo', N'surat'), (N'suratcargo', N'sürat'), (N'suratcargo', N'sürat kargo'), (N'suratcargo', N'suratkargo');
 
 -- IsWrite: yazma aracı. IsOpen: kayıt açılırken açık mı (yalnız yeni yazma araçları 0).
 DECLARE @Tools TABLE (ProviderCode NVARCHAR(50) NOT NULL, SortOrder INT NOT NULL, ToolName NVARCHAR(200) NOT NULL,
@@ -217,13 +216,7 @@ INSERT INTO @Tools (ProviderCode, SortOrder, ToolName, DisplayName, IsWrite, IsO
     (N'hepsijetcargo', 0, N'hepsijet_get_tracking', N'Gönderinin durumunu sorgula', 0, 1),
     (N'yurticicargo', 0, N'yurtici_get_tracking', N'Gönderinin durumunu sorgula', 0, 1),
     (N'arascargo', 0, N'aras_get_tracking', N'Gönderinin durumunu sorgula', 0, 1),
-    (N'suratcargo', 0, N'surat_get_tracking', N'Gönderinin durumunu sorgula', 0, 1),
-    (N'trendyolefaturam', 0, N'trendyolefaturam_get_taxpayers', N'E-fatura mükellefi sorgula', 0, 1),
-    (N'trendyolefaturam', 1, N'trendyolefaturam_get_earchive_status', N'E-arşiv faturanın durumunu gör', 0, 1),
-    (N'trendyolefaturam', 2, N'trendyolefaturam_get_einvoice_status', N'E-faturanın durumunu gör', 0, 1),
-    (N'trendyolefaturam', 3, N'trendyolefaturam_get_sent_reply', N'Alıcının e-faturaya verdiği yanıtı gör', 0, 1),
-    (N'trendyolefaturam', 4, N'trendyolefaturam_cancel_earchive', N'E-arşiv faturayı iptal et', 1, 1),
-    (N'trendyolefaturam', 5, N'trendyolefaturam_resend_einvoice', N'E-faturayı yeniden gönder', 1, 1);
+    (N'suratcargo', 0, N'surat_get_tracking', N'Gönderinin durumunu sorgula', 0, 1);
 
 -- Eklenti ↔ sağlayıcı
 DECLARE @Extensions TABLE (ExtensionId UNIQUEIDENTIFIER NOT NULL PRIMARY KEY, ProviderCode NVARCHAR(50) NOT NULL);

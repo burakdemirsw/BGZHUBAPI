@@ -54,7 +54,7 @@ public sealed class OrderSmsReportService(
                 Day = g.Key,
                 Sent = g.Count(x => x.StatusCode == Statuses.Sent),
                 Failed = g.Count(x => x.StatusCode == Statuses.Failed),
-                Pending = g.Count(x => x.StatusCode == Statuses.Sending || x.StatusCode == Statuses.WaitingTracking),
+                Pending = g.Count(x => x.StatusCode == Statuses.Sending || x.StatusCode == Statuses.WaitingTracking || x.StatusCode == Statuses.Held),
             })
             .ToListAsync(cancellationToken);
 
@@ -67,7 +67,7 @@ public sealed class OrderSmsReportService(
                 Total = g.Count(),
                 Sent = g.Count(x => x.StatusCode == Statuses.Sent),
                 Failed = g.Count(x => x.StatusCode == Statuses.Failed),
-                Pending = g.Count(x => x.StatusCode == Statuses.Sending || x.StatusCode == Statuses.WaitingTracking),
+                Pending = g.Count(x => x.StatusCode == Statuses.Sending || x.StatusCode == Statuses.WaitingTracking || x.StatusCode == Statuses.Held),
             })
             .ToListAsync(cancellationToken);
 

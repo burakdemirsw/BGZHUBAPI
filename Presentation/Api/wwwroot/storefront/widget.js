@@ -15,6 +15,9 @@
  *   üyeninse sonuç yoklamada gelir (history cevabında isRecognized) ve bilgi mesajı o zaman gösterilir. Siparişte kayıtlı
  *   iletişim bilgileri (customer_form kartında saved; use_saved_customer) ve kayıtlı adres (saved_addresses) önerilir;
  *   ziyaretçi isterse yenisini girer. Telefon doğrulanmadığı için üyenin bilgileri sunucudan maskeli gelir.
+ * - Telefon ilk cevaptan sonra isteniyorsa (session, message ve action cevabında isPhoneAsked) aynı form cevabın altında durur,
+ *   yazma alanı açık kalır; "Şimdi değil" denince o sohbette bir daha çıkmaz (offerPhone). Telefon gerektiren düğme (yetkiliye
+ *   bildirme) STOREFRONT_129 dönerse form orada istenir ve kaydedilince işlem kendiliğinden yinelenir. Formlar PHONE_GATES'tedir.
  * - KVKK: ayarda aydınlatma metni adresi varsa (config.privacyNoticeUrl) ad / telefon istenen formlarda (başlangıç kartı,
  *   siparişteki iletişim bilgileri) bağlantısı gösterilir (privacyNotice); yeni sekmede açılır.
  * - Yarım kalan sepet: mağaza açtıysa (config.asksAdvertSms) telefon istenen formlarda kampanya ve hatırlatma SMS'i izni
@@ -104,10 +107,13 @@
  * - "location", "contact" ve "sticker" kartları: bağlanan kanallardan gelen konum, kişi kartı ve çıkartma.
  * - Yazıyor bilgisi: temsilci yazarken yoklama cevabında isOperatorTyping gelir (en geç 5 sn'de görünür). Ziyaretçi yazarken
  *   en sık 4 sn'de bir typing gönderilir; yazdığı metin gitmez.
- * - Kartla ödeme: sipariş onaylanınca "card_payment" kartı gelir ve PayTR'nin ödeme formu sayfa penceresinde açılır
- *   (openPayment). Kart bilgisi yalnız o forma girilir; widget görmez, sunucumuza gitmez. Sonucu sunucu bildirir
- *   (order_result, yoklamayla gelir) ve pencere kapanır; dönüş sayfasının haberi (postMessage) yalnız yoklamayı öne alır,
- *   siparişi onaylamaz. Formun süresi geçtiyse düğme siparişi yeniden özetletir.
+ * - Kartla ödeme: ödeme yöntemi olarak kart seçilince "site_checkout" kartı gelir; widget sohbetteki ürünleri ziyaretçinin sitedeki
+ *   sepetine ekler (üye girişi yaptıysa üyeliğindeki sepete) ve sitenin kendi ödeme sayfasını açar (startSiteCheckout). Sipariş orada
+ *   verilir; kart bilgisi sohbete girilmez, sonuç sohbete yazılmaz. Sitenin sepeti platforma göre SITE_CARTS'ta tanımlıdır.
+ * - Sitenin sepeti: "Sepete ekle"ye basılınca ürün ziyaretçinin sitedeki sepetine de girer (üye girişi gerekmez); adet azalınca, ürün
+ *   çıkınca ya da sipariş sohbette verilince oradan da düşer. Sunucu işlemden sonra sohbetteki sepetin son hâlini gönderir
+ *   (siteCart), syncSiteCart sitedekini ona göre düzeltir. Yalnız sohbetin eklediği adet geri alınır, müşterinin sitede kendi
+ *   eklediğine dokunulmaz. Site kabul etmezse sohbetteki sepet yine geçerlidir.
  * - Beden önerisi: asistan boy ve kiloyu bilmiyorsa "size_form" kartını gösterir; form (recommend_size) AI çağırmadan "size_result"
  *   kartını getirir. Bedeni sunucu hesaplar; kartta neden, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri vardır.
  * - Bedenimi Bul: config.isSizeFinderEnabled açıksa sitenin ürün sayfasında, beden seçeneklerinin altına düğme konur
@@ -159,7 +165,6 @@
       clearInterval(pageTimer);
       clearTimeout(visibilityTimer);
       if (stopPlacement) stopPlacement();
-      window.removeEventListener('message', onPaymentReturn);
       cancelRecording();
       if (host) host.remove();
       if (sizeFinder) sizeFinder.remove();
@@ -272,7 +277,7 @@
   const QUARTER_NOT_LISTED = '-';
 
   /** Durumu sunucudaki sepete / sipariş adımına bağlı kartlar: yalnız son asistan mesajındaki kullanılabilir. */
-  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'order_summary', 'card_payment', 'order_result', 'order_lookup', 'order_code', 'return_form'];
+  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'site_checkout', 'order_summary', 'order_result', 'order_lookup', 'order_code', 'return_form'];
 
   /** Siparişle ilgili sonuçlar; asistanın yazdığı cevap değil, ziyaretçinin siparişi ya da talebidir. */
   const ORDER_CARDS = ['order_status', 'return_result'];
@@ -282,12 +287,6 @@
 
   /** "Haber ver" kartları; kaydedilen istek ziyaretçinin işlemidir, asistanın cevabı değil. */
   const ALERT_CARDS = ['stock_alert', 'price_alert'];
-
-  /** Ödeme penceresinde yalnız PayTR'nin formu açılır. */
-  const PAYMENT_FORM_PREFIX = 'https://www.paytr.com/odeme/guvenli/';
-  const PAYMENT_PAGE_TITLE = 'Güvenli ödeme';
-  /** Ödemeden dönüş sayfasının (sunucuda storefront-payment/return) gönderdiği haberin adı. */
-  const PAYMENT_MESSAGE_SOURCE = 'bgzhub-payment';
 
   const CITIES = ['Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 'Ankara', 'Antalya', 'Ardahan', 'Artvin',
     'Aydın', 'Balıkesir', 'Bartın', 'Batman', 'Bayburt', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale',
@@ -649,6 +648,11 @@ button:disabled { cursor: default; }
 .sf-composer textarea::placeholder { color: var(--sf-muted); }
 .sf-locked .sf-composer-box { opacity: .6; }
 .sf-gate { align-self: center; max-width: 440px; }
+/* İsteğe bağlı form cevap beklenirken gizlenir: mesajla yazıyor göstergesinin arasında kalmasın */
+.sf-busy .sf-gate[data-kind="offer"]:not([aria-busy]) { display: none; }
+.sf-gate-done { align-self: center; display: inline-flex; align-items: center; gap: 6px; color: var(--sf-muted); font-size: 12.5px; }
+.sf-gate-done .sf-icon { color: var(--sf-success); }
+.sf-gate-done .sf-icon svg { width: 16px; height: 16px; }
 .sf-composer textarea:disabled { cursor: not-allowed; }
 .sf-send {
   width: 38px; height: 38px; flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--sf-gradient); color: var(--sf-accent-text);
@@ -1409,6 +1413,15 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   const isTracked = (token) => readChats().some((chat) => chat.token === token);
+
+  /** Açık sohbetin kaydına "bir daha sorma" işareti koyar (ratingOff: puan, phoneOff: telefon). */
+  function flagChat(flag) {
+    const chats = readChats();
+    const chat = chats.find((item) => item.token === sessionToken);
+    if (!chat) return;
+    chat[flag] = true;
+    writeChats(chats);
+  }
 
   /** Listede görünen tek satırlık metin. */
   function snippet(text) {
@@ -2203,7 +2216,6 @@ label.sf-star:hover { transform: scale(1.12); }
       action: el('a', { class: 'sf-btn sf-btn-link', href, target: '_blank', rel: 'noopener' }, icon('external'), 'Yeni sekmede aç'),
       body: el('div', { class: 'sf-page-body' }, loading, frame),
     });
-    ui.page.frame = frame;
   }
 
   /** Sitenin üstünde pencere açar. action: başlıktaki ek düğme, isFit: pencere içeriği kadar yer kaplar. */
@@ -2237,28 +2249,6 @@ label.sf-star:hover { transform: scale(1.12); }
     current.covered.forEach((node) => node.toggleAttribute('inert', false));
     if (!isMobile() && current.opener && current.opener.isConnected) current.opener.focus({ preventScroll: true });
     schedulePoll();
-  }
-
-  /** Ödeme formunu açar; adres PayTR'nin değilse açılmaz (false). */
-  function openPayment(card, opener) {
-    const href = safeUrl(card.paymentUrl);
-    if (!href || !href.startsWith(PAYMENT_FORM_PREFIX)) return false;
-    showPage(href, PAYMENT_PAGE_TITLE, opener);
-    ui.page.isPayment = true;
-    return true;
-  }
-
-  /**
-   * Ödemeden dönüş sayfası açıldı: sonuç hemen yoklanır. Ödeme olmadıysa pencere kapanır (sohbetten yeniden denenir);
-   * olduysa sipariş sonucu gelince kapanır. Haber sonuç sayılmaz, sonucu sunucu yazar.
-   */
-  function onPaymentReturn(event) {
-    const page = ui && ui.page;
-    if (!page || !page.isPayment || event.source !== page.frame.contentWindow) return;
-    if (!event.data || event.data.source !== PAYMENT_MESSAGE_SOURCE) return;
-    if (event.data.status === 'failed') closePage();
-    clearTimeout(pollTimer);
-    poll();
   }
 
   /** Süzgece uyan yönlendirmelerin düğmeleri. placement: tıklama verisindeki yeri. onOpen: sayfa açan düğmeye basılınca. */
@@ -2562,9 +2552,9 @@ label.sf-star:hover { transform: scale(1.12); }
     if (isChatVisible() && !isMobile()) focusInput();
   }
 
-  /** Yazma alanına, telefon bekleniyorsa telefon alanına odaklanır. */
+  /** Yazma alanına, telefon bekleniyorsa telefon alanına odaklanır (isteğe bağlı form odağı almaz). */
   function focusInput() {
-    const gate = state.phoneRequired && ui.phoneGate && ui.phoneGate.isConnected ? ui.phoneGate : null;
+    const gate = ui.phoneGate && ui.phoneGate.isConnected && ui.phoneGate.dataset.kind !== 'offer' ? ui.phoneGate : null;
     if (!gate) return ui.textarea.focus();
     // Ad yazılıysa sıra telefondadır. ("name" formun kendi özelliği de olduğundan alan namedItem ile alınır.)
     const name = gate.elements.namedItem('name');
@@ -2601,8 +2591,12 @@ label.sf-star:hover { transform: scale(1.12); }
       markStale();
       if (cartNotice) appendSystem(cartNotice);
       cartNotice = null;
-      if (needsPhone) showPhoneGate();
-      else setPhoneRequired(false);
+      if (needsPhone) {
+        showPhoneGate('start');
+      } else {
+        setPhoneRequired(false);
+        offerPhone(!!(data && data.isPhoneAsked), history.slice(-1));
+      }
     } catch (e) {
       appendSystem(e.message, () => ensureLoaded());
     } finally {
@@ -2816,6 +2810,7 @@ label.sf-star:hover { transform: scale(1.12); }
     const token = sessionToken;
     closeDetails();
     closeRating();
+    removePhoneGate('action');
     const cards = [{ type: 'voice', localUrl: voice.url, durationSeconds: voice.seconds }];
     if (product) cards.unshift({ type: 'viewed_product', name: product.name, imageUrl: product.imageUrl });
     const pending = addMessage({ role: 'visitor', cards }, true);
@@ -2827,9 +2822,10 @@ label.sf-star:hover { transform: scale(1.12); }
       clearPrompt();
       URL.revokeObjectURL(voice.url);
       appendMessages(data && data.messages);
+      offerPhone(!!(data && data.isPhoneAsked), data && data.messages);
     } catch (e) {
       pending.remove();
-      if (e.code === PHONE_REQUIRED) showPhoneGate();
+      if (e.code === PHONE_REQUIRED) showPhoneGate('start');
       // Kabul edilmeyen kayıt yeniden gönderilmez; bağlantı vb. hatada kayıt kaybolmaz.
       else appendSystem(e.message, VOICE_REJECTED.indexOf(e.code) < 0 && e.code !== VISITOR_BLOCKED ? () => { if (token === sessionToken) sendVoice(voice); } : null);
       if (e.code === VOICE_UNAVAILABLE) disableVoice();
@@ -2859,7 +2855,6 @@ label.sf-star:hover { transform: scale(1.12); }
   const RECOGNIZED_TEXT = 'Tekrar hoş geldiniz! Sitemizde kayıtlısınız; sipariş verirken bilgilerinizi yeniden yazmanıza gerek yok, isterseniz kayıtlı adresinizi kullanırız.';
   /** Telefon kaydedilince numara sitedeki üyelerde arka planda aranır; sonuç bu süre içinde gelmezse artık beklenmez. */
   const MEMBER_WAIT_MS = 60 * 1000;
-  const GATE_BUSY_LABEL = 'Açılıyor…';
 
   /** Üye araması beklenen sohbet { token, until }; beklenmiyorsa null. */
   let memberWait = null;
@@ -2884,8 +2879,33 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   // ---------------------------------------------------------------------------------------------------------------
-  // Sohbetten önce telefon
+  // Ad soyad ve telefon formu
   // ---------------------------------------------------------------------------------------------------------------
+
+  /**
+   * Formun istendiği yerler. start: sohbetten önce, yazma alanı girilene kadar kapalıdır. offer: ilk cevaptan sonra, zorunlu değildir.
+   * action: telefon gerektiren düğmeye basıldı (yetkiliye bildirme). cancel: formu kapatan düğme; start kapatılamaz.
+   */
+  const PHONE_GATES = {
+    start: {
+      title: 'Sohbete başlayalım',
+      text: 'Size daha iyi yardımcı olabilmemiz ve gerektiğinde ulaşabilmemiz için bilgilerinizi girin.',
+      submit: 'Sohbete başla', waiting: 'Açılıyor…',
+    },
+    offer: {
+      title: 'Size ulaşabilelim',
+      text: 'İsterseniz bilgilerinizi bırakın; sohbet yarıda kalırsa size ulaşalım.',
+      submit: 'Kaydet', waiting: 'Kaydediliyor…', cancel: 'Şimdi değil',
+    },
+    action: {
+      title: 'Size nasıl ulaşalım?',
+      text: 'Devam etmek için adınızı ve cep telefonunuzu girin.',
+      submit: 'Devam et', waiting: 'Kaydediliyor…', cancel: 'Vazgeç',
+    },
+  };
+
+  /** Ziyaretçiden zaten bir şey isteyen ya da alışverişi süren kartlar; altlarında ayrıca telefon istenmez, sonraki cevap beklenir. */
+  const NO_PHONE_OFFER_CARDS = STATEFUL_CARDS.concat(ALERT_CARDS, ORDER_CARDS, ['cart_added', 'size_form', 'operator_request']);
 
   /** Yazma alanını telefon girilene kadar kapatır / açar. */
   function setPhoneRequired(required) {
@@ -2953,45 +2973,86 @@ label.sf-star:hover { transform: scale(1.12); }
   let lastName = '';
   let lastPhone = '';
 
-  /** Başlangıç kartı (ad soyad tek kutuda, telefon): sohbetin sonunda durur, telefon kaydedilince kalkar. Zaten ekrandaysa yalnız ona odaklanır. */
-  function showPhoneGate() {
-    closeDetails(true);
-    setPhoneRequired(true);
-    if (!ui.phoneGate || !ui.phoneGate.isConnected) {
+  /**
+   * İlk cevaptan sonra telefonu ister; ziyaretçi girmeden de yazabilir. Cevabın başı görünsün diye forma kaydırılmaz. Bu sohbette
+   * "Şimdi değil" denmişse ya da son cevap zaten bir şey istiyorsa göstermez.
+   */
+  function offerPhone(isAsked, messages) {
+    const isWaiting = list(messages).some((message) => list(message.cards).some((card) => NO_PHONE_OFFER_CARDS.indexOf(card.type) >= 0));
+    if (!isAsked || isWaiting) {
+      removePhoneGate('offer');
+      return;
+    }
+    const chat = readChats().find((item) => item.token === sessionToken);
+    if (state.phoneRequired || state.blocked || ui.phoneGate || (chat && chat.phoneOff)) return;
+    showPhoneGate('offer');
+  }
+
+  /** Formu kaldırır; yazılanlar sonraki forma hazır gelir. kind verilirse yalnız o form kaldırılır. */
+  function removePhoneGate(kind) {
+    const gate = ui.phoneGate;
+    if (!gate || (kind && gate.dataset.kind !== kind)) return;
+    lastName = gate.elements.namedItem('name').value;
+    lastPhone = gate.elements.namedItem('phone').value;
+    gate.remove();
+    ui.phoneGate = null;
+  }
+
+  /**
+   * Ad soyad (tek kutuda) ve telefon formu (PHONE_GATES): sohbetin sonunda durur, telefon kaydedilince kalkar. onSaved: telefon
+   * kaydedildikten sonra çalışır.
+   */
+  function showPhoneGate(kind, onSaved) {
+    const gate = PHONE_GATES[kind];
+    if (kind !== 'offer') closeDetails(true);
+    if (kind === 'start') setPhoneRequired(true);
+    if (ui.phoneGate && ui.phoneGate.dataset.kind !== kind) removePhoneGate();
+    if (!ui.phoneGate) {
       const error = errorBox();
       const name = input('name', lastName, { autocomplete: 'name', autocapitalize: 'words', placeholder: 'Örn. Ayşe Yılmaz', maxlength: 200 });
       const phone = input('phone', lastPhone, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '05XX XXX XX XX', maxlength: 20 });
       bindPhoneFormat(phone);
-      const form = el('form', { class: 'sf-card sf-form sf-gate', novalidate: true },
-        el('div', { class: 'sf-card-title' }, icon('user'), 'Sohbete başlayalım'),
-        el('div', { class: 'sf-muted' }, 'Size daha iyi yardımcı olabilmemiz ve gerektiğinde ulaşabilmemiz için bilgilerinizi girin.'),
+      const form = el('form', { class: 'sf-card sf-form sf-gate', 'data-kind': kind, novalidate: true },
+        el('div', { class: 'sf-card-title' }, icon('user'), gate.title),
+        el('div', { class: 'sf-muted' }, gate.text),
         field('Ad Soyad', name),
         field('Cep telefonu', phone),
         ui.config.asksAdvertSms ? advertSmsField() : null,
         privacyNotice(),
         error,
-        el('div', { class: 'sf-actions' }, el('button', { type: 'submit', class: 'sf-btn sf-btn-primary' }, 'Sohbete başla')));
+        el('div', { class: 'sf-actions' },
+          gate.cancel ? el('button', { type: 'button', class: 'sf-btn', onclick: () => dismissPhoneGate(kind) }, gate.cancel) : null,
+          el('button', { type: 'submit', class: 'sf-btn sf-btn-primary' }, gate.submit)));
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        startChat(name, phone, error);
+        savePhone(name, phone, error, onSaved);
       });
       ui.phoneGate = form;
       appendNode(form);
     }
+    if (kind === 'offer') return;
     scrollToBottom();
     if (state.open && !isMobile()) setTimeout(focusInput, 50);
   }
 
+  /** "Şimdi değil" bu sohbette hatırlanır; "Vazgeç" yalnız formu kapatır (düğmeye yeniden basılabilir). */
+  function dismissPhoneGate(kind) {
+    removePhoneGate();
+    if (kind === 'offer') flagChat('phoneOff');
+    if (!isMobile()) focusInput();
+  }
+
   /**
-   * "Sohbete başla"ya basıldı: düğme ne beklendiğini söyler, alanlar kilitlenir (yavaş bağlantıda form takılmış görünmesin).
+   * Form gönderildi: düğme ne beklendiğini söyler, alanlar kilitlenir (yavaş bağlantıda form takılmış görünmesin).
    * Dönen işlev formu eski hâline getirir; istek hata verirse çağrılır.
    */
   function showGateWaiting(form) {
+    const waiting = PHONE_GATES[form.dataset.kind].waiting;
     const button = form.querySelector('button[type="submit"]');
     const controls = Array.from(form.querySelectorAll('input'));
     const label = button.textContent;
     button.textContent = '';
-    button.append(el('span', { class: 'sf-spinner', 'aria-hidden': 'true' }), GATE_BUSY_LABEL);
+    button.append(el('span', { class: 'sf-spinner', 'aria-hidden': 'true' }), waiting);
     button.classList.add('sf-waiting');
     form.setAttribute('aria-busy', 'true');
     controls.forEach((control) => { control.readOnly = true; });
@@ -3003,8 +3064,10 @@ label.sf-star:hover { transform: scale(1.12); }
     };
   }
 
-  async function startChat(nameInput, phoneInput, error) {
+  async function savePhone(nameInput, phoneInput, error, onSaved) {
     if (state.busy) return;
+    const { kind } = ui.phoneGate.dataset;
+    let isSaved = false;
     const fail = (control, text) => {
       error.textContent = text;
       error.hidden = false;
@@ -3021,16 +3084,16 @@ label.sf-star:hover { transform: scale(1.12); }
     setBusy(true);
     try {
       const saved = await call('phone', { name, phone, acceptsAdvertSms: !!(consent && consent.checked) });
+      removePhoneGate();
       lastName = name;
-      lastPhone = phone;
-      ui.phoneGate.remove();
-      ui.phoneGate = null;
       setPhoneRequired(false);
       if (saved && saved.isBlocked) {
         setBlocked(true);
         appendSystem(`${BLOCKED_PLACEHOLDER}.`);
         return;
       }
+      isSaved = true;
+      if (kind === 'offer') appendNode(el('div', { class: 'sf-gate-done', role: 'status' }, icon('check'), 'Teşekkürler, bilgileriniz kaydedildi.'));
       // Yeni sohbette açılış mesajı şimdi gelir; geçmişi olan sohbete eklenmez.
       const isNew = !ui.thread.querySelector('.sf-msg');
       if (isNew) addWelcome();
@@ -3047,16 +3110,15 @@ label.sf-star:hover { transform: scale(1.12); }
       scrollToBottom();
       if (!isMobile()) focusInput();
       sendQuestion();
+      if (isSaved && onSaved) onSaved();
     }
   }
 
-  /** Sohbetin sonunda duran, mesaj olmayan öğeler (puanlama kartı, yazıyor göstergesi); yeni mesaj bunların üstüne gelir. */
-  const isTail = (node) => !!node && (node === ui.rating || node === ui.typing || node === ui.operatorTyping);
+  /** Sohbetin sonunda duran, mesaj olmayan öğeler (telefon formu, puanlama kartı, yazıyor göstergesi); yeni mesaj bunların üstüne gelir. */
+  const isTail = (node) => !!node && (node === ui.phoneGate || node === ui.rating || node === ui.typing || node === ui.operatorTyping);
 
   function appendNode(node) {
-    const tail = [ui.operatorTyping, ui.rating, ui.typing].find((item) => item && item !== node && item.isConnected);
-    if (tail) ui.thread.insertBefore(node, tail);
-    else ui.thread.append(node);
+    ui.thread.insertBefore(node, Array.from(ui.thread.children).find((item) => item !== node && isTail(item)) || null);
   }
 
   /** Mesajı çizip ekler; gün değiştiyse önce gün ayırıcısı ("Bugün", "Dün", tarih). Ekrandaki mesaj tekrar eklenmez. */
@@ -3173,8 +3235,6 @@ label.sf-star:hover { transform: scale(1.12); }
     // Siparişi alınan ziyaretçinin işi bitmiştir; beklemeden puan istenir.
     const results = list(messages).flatMap((message) => list(message.cards)).filter((card) => card.type === 'order_result');
     if (results.some((card) => card.status === 'sent')) askRating();
-    // Reddedilen kartta pencere açık kalır: PayTR formunda başka kartla yeniden denenebilir.
-    if (ui.page && ui.page.isPayment && results.some((card) => card.status !== 'payment_failed')) closePage();
     // Uzun kartlarda cevabın başı görünsün.
     if (firstAnswer) ui.messages.scrollTop = Math.max(0, firstAnswer.offsetTop - 12);
     else scrollToBottom();
@@ -3216,6 +3276,7 @@ label.sf-star:hover { transform: scale(1.12); }
     unsent = null;
     closeDetails();
     closeRating();
+    removePhoneGate('action');
     ui.textarea.value = '';
     autosize(ui.textarea);
     setPhoto(null);
@@ -3237,6 +3298,7 @@ label.sf-star:hover { transform: scale(1.12); }
         }));
       }
       appendMessages(data && data.messages);
+      offerPhone(!!(data && data.isPhoneAsked), data && data.messages);
     } catch (e) {
       pending.remove();
       unsent = { text, product };
@@ -3248,7 +3310,7 @@ label.sf-star:hover { transform: scale(1.12); }
       if (e.code === PHOTO_UNAVAILABLE) disablePhoto();
       else if (photo && !ui.photo && PHOTO_REJECTED.indexOf(e.code) < 0) setPhoto(photo);
       // Ayar sohbet açıkken açıldıysa: mesaj kaybolmaz, telefon girilince tekrar gönderilir.
-      if (e.code === PHONE_REQUIRED) showPhoneGate();
+      if (e.code === PHONE_REQUIRED) showPhoneGate('start');
       else appendSystem(e.message);
       if (e.code === VISITOR_BLOCKED) setBlocked(true);
     } finally {
@@ -3380,11 +3442,11 @@ label.sf-star:hover { transform: scale(1.12); }
     return !list(answer && answer.cards).some((card) => STATEFUL_CARDS.indexOf(card.type) >= 0 && card.type !== 'order_result');
   }
 
-  /** Puanı kendiliğinden ister: mağaza kapattıysa, puan verilmiş ya da bu sohbette kart kapatılmışsa istemez. */
+  /** Puanı kendiliğinden ister: mağaza kapattıysa, puan verilmiş, bu sohbette kart kapatılmış ya da telefon formu açıksa istemez. */
   function askRating() {
     if (!isRatingOn()) return;
     const chat = readChats().find((item) => item.token === sessionToken);
-    if (state.rating || state.phoneRequired || ui.rating || !hasVisitorMessage() || (chat && chat.ratingOff)) return;
+    if (state.rating || state.phoneRequired || ui.phoneGate || ui.rating || !hasVisitorMessage() || (chat && chat.ratingOff)) return;
     showRating(false);
   }
 
@@ -3397,12 +3459,7 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Ziyaretçi kartı kapattı: bu sohbette kendiliğinden bir daha çıkmaz, başlıktaki yıldızdan açılabilir. */
   function dismissRating() {
     closeRating();
-    const chats = readChats();
-    const chat = chats.find((item) => item.token === sessionToken);
-    if (chat) {
-      chat.ratingOff = true;
-      writeChats(chats);
-    }
+    flagChat('ratingOff');
     if (!isMobile()) focusInput();
   }
 
@@ -3516,16 +3573,20 @@ label.sf-star:hover { transform: scale(1.12); }
     if (state.busy || !state.loaded) return;
     if (errorBox) errorBox.hidden = true;
     closeRating();
+    removePhoneGate('action');
     setBusy(true, BUSY_LABELS[action]);
+    let siteCheckout = null;
     try {
       const data = await call('action', Object.assign({ action }, extra));
       closeDetails();
       appendMessages(data && data.messages);
-      const payment = list(data && data.messages).flatMap((message) => list(message.cards)).find((card) => card.type === 'card_payment');
-      if (payment) openPayment(payment, null);
+      offerPhone(!!(data && data.isPhoneAsked), data && data.messages);
+      syncSiteCart(data && data.siteCart);
+      siteCheckout = list(data && data.messages).flatMap((message) => list(message.cards)).find((card) => card.type === 'site_checkout');
     } catch (e) {
       if (e.code === PHONE_REQUIRED) {
-        showPhoneGate();
+        // Telefon girilince basılan düğmenin işlemi kendiliğinden yinelenir.
+        showPhoneGate('action', () => runAction(action, extra, errorBox));
       } else if (errorBox && errorBox.isConnected) {
         errorBox.textContent = e.message;
         errorBox.hidden = false;
@@ -3535,6 +3596,213 @@ label.sf-star:hover { transform: scale(1.12); }
     } finally {
       setBusy(false);
       schedulePoll();
+    }
+    // Stok kontrolünde sepet değiştiyse ziyaretçi önce değişikliği görür, düğmeye kendisi basar.
+    if (siteCheckout && !(siteCheckout.changes && siteCheckout.changes.length)) startSiteCheckout(siteCheckout, null);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Sitenin kendi sepeti ve ödeme sayfası
+  // ---------------------------------------------------------------------------------------------------------------
+
+  const SITE_CART_ERROR = 'Ürünler sitedeki sepetinize eklenemedi. Tekrar deneyin ya da başka bir ödeme yöntemi seçin.';
+  /** Sayfa bu süre içinde değişmezse (ya da ziyaretçi geri dönerse) sohbet yeniden kullanılabilir olur. */
+  const SITE_CHECKOUT_RELEASE_MS = 5000;
+
+  /**
+   * Sitelerin sepeti. isSite: sayfa bu platformda mı. add: satırları ziyaretçinin sitedeki sepetine ekler; site kabul etmezse nedeniyle
+   * hata fırlatır. checkoutUrl: sitenin ödeme sayfası. Yeni platform buraya eklenir, sunucuda SupportsSiteCheckout açılır.
+   * quantities: sitedeki sepette varyant başına adet (Map). remove: varyanttan verilen adet kadar düşer. refresh: sitenin sepet simgesi ve
+   * açık sepet sayfası yeni hâliyle çizilir.
+   */
+  const SITE_CARTS = [
+    // Ticimax: sitenin kendi sayfalarının da kullandığı adresler.
+    {
+      // Ödeme sayfası ayrı bir uygulamadır, ticimaxApi orada yoktur; site orada sepetin çereziyle tanınır.
+      isSite: () => !!window.ticimaxApi || /(?:^|;\s*)Ticimax_Cart_SessionID=/.test(document.cookie),
+      add: async (lines) => {
+        // Sepette zaten duran ürün yeniden eklenmez, yalnız eksik adet tamamlanır: düğmeye iki kez basınca sepet büyümez.
+        const current = await siteRequest(`/api/cart/GetMemberCart?c=${Date.now()}&ProductType=0`);
+        const products = list(current.cart && current.cart.products);
+        const missing = lines
+          .map((line) => ({
+            name: line.variantLabel ? `${line.productName} (${line.variantLabel})` : line.productName,
+            UrunId: Number(line.variantId),
+            Adet: line.quantity - products
+              .filter((product) => String(product.variantId) === String(line.variantId))
+              .reduce((sum, product) => sum + Number(product.piece || 0), 0),
+          }))
+          .filter((line) => line.Adet > 0);
+        if (!missing.length) return;
+
+        // Site, birden çok ürünlü isteği stok yüzünden reddederse ziyaretçinin sepetindeki ürünleri de siler; tek ürünlü
+        // istekte silmez. Bu yüzden sepette ürün varsa tek tek eklenir. Yarıda kalırsa düğme eksik kalanları tamamlar.
+        const batches = products.length ? missing.map((line) => [line]) : [missing];
+        try {
+          for (const batch of batches) {
+            const result = await siteRequest('/api/cart/AddToCartProducts', {
+              CartProducts: batch.map((line) => ({ UrunId: line.UrunId, Adet: line.Adet })),
+              IsIntegral: false,
+            });
+            if (result.isError) {
+              const reason = result.errorMessage || SITE_CART_ERROR;
+              throw new ChatError(batch.length === 1 && batch[0].name ? `${batch[0].name}: ${reason}` : reason, 0, null);
+            }
+          }
+        } finally {
+          // Site sepeti tarayıcıda saklar; kopya silinmezse ödeme sayfası eski sepeti gösterebilir.
+          if (window.cart && typeof window.cart.clearCache === 'function') window.cart.clearCache();
+        }
+      },
+      checkoutUrl: () => (window.siteSettings && window.siteSettings.aktifSepetUrl) || '/checkout',
+      quantities: async () => {
+        const quantities = new Map();
+        (await ticimaxCartProducts()).forEach((product) => {
+          const id = String(product.variantId);
+          quantities.set(id, (quantities.get(id) || 0) + Number(product.piece || 0));
+        });
+        return quantities;
+      },
+      remove: async (variantId, quantity) => {
+        let left = quantity;
+        for (const product of (await ticimaxCartProducts()).filter((item) => String(item.variantId) === variantId)) {
+          if (left <= 0) return;
+          const piece = Number(product.piece || 0);
+          // Sitenin sepetinde adet azaltma ve ürünü çıkarma ayrı adreslerdir; azaltmada kalan adet gönderilir.
+          const result = piece > left
+            ? await siteRequest('/api/cart/UpdatePiece', { variantId: product.variantId, basketProductId: product.basketProductId, type: 'remove', piece: piece - left })
+            : await siteRequest('/api/cart/RemoveProduct', {
+              VariantId: product.variantId, BasketProductId: product.basketProductId, CampaignId: product.campaningId || 0, Quantity: piece,
+              VirtualProduct: !!product.virtualProduct, VirtualProduct2: !!product.virtualProduct2,
+            });
+          if (result.isError) throw new ChatError(result.errorMessage || SITE_CART_ERROR, 0, null);
+          left -= piece;
+        }
+      },
+      refresh: () => {
+        const { cart } = window;
+        if (cart && typeof cart.clearCache === 'function') cart.clearCache();
+        if (cart && cart.get && typeof cart.get.execute === 'function') cart.get.execute();
+        // Ödeme sayfası sepeti yalnız açılırken okur. Yenilenince sohbet açık kalır; yazılmakta olan mesaj varsa yenilenmez.
+        const isCartPage = window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/checkout';
+        if (!cart && isCartPage && !state.busy && !ui.textarea.value.trim()) window.location.reload();
+      },
+    },
+  ];
+
+  /** Ziyaretçinin Ticimax sitesindeki sepetinde duran ürünler. */
+  async function ticimaxCartProducts() {
+    const data = await siteRequest(`/api/cart/GetMemberCart?c=${Date.now()}&ProductType=0`);
+    return list(data.cart && data.cart.products);
+  }
+
+  /** Site kısa sürede çok sepet isteğini reddeder; yapılamayan değişiklik bu süre sonra bir kez daha denenir. */
+  const SITE_CART_RETRY_MS = 15000;
+
+  /** Süren sepet eşitlemesi: işlemler sırayla yapılır, ödeme sayfası açılmadan önce bitmesi beklenir. */
+  let siteCartSync = Promise.resolve();
+  /** Sohbetteki sepetin sunucudan gelen son hâli { token, lines }. */
+  let lastCart = null;
+
+  /** Sohbetteki sepetin son hâlini sitenin sepetine uygular; sohbeti bekletmez. lines: sunucunun gönderdiği satırlar, yoksa sepet değişmemiştir. */
+  function syncSiteCart(lines) {
+    const site = !isPreview && Array.isArray(lines) ? SITE_CARTS.find((item) => item.isSite()) : null;
+    if (!site) return;
+    const cart = { token: sessionToken, lines };
+    lastCart = cart;
+    const isLatest = () => !destroyed && (lastCart === cart || lastCart.token !== cart.token);
+    // Adet düğmesine art arda basılınca ara adetler siteye gönderilmez. Site kabul etmezse sohbetteki sepet yine geçerlidir;
+    // kartla ödemede eksik kalan ürün yeniden eklenir.
+    const run = () => {
+      const result = siteCartSync.then(() => (isLatest() ? matchSiteCart(site, cart) : true)).catch(() => false);
+      siteCartSync = result;
+      return result;
+    };
+    run().then((isDone) => { if (!isDone) setTimeout(run, SITE_CART_RETRY_MS); });
+  }
+
+  /**
+   * Sohbetin kaydında varyant başına iki adet tutulur (siteCart): wanted, sohbetteki sepette en son istenen; added, sitenin sepetine
+   * sohbetin eklediği. Yalnız wanted'daki değişiklik uygulanır ve en çok added kadarı geri alınır: müşterinin sitede kendi eklediği
+   * ürün silinmez, sitede kendi çıkardığı ürün geri konmaz. Site bir değişikliği kabul etmediyse false.
+   */
+  async function matchSiteCart(site, { token, lines }) {
+    const chat = readChats().find((item) => item.token === token);
+    const known = Object.assign({}, chat && chat.siteCart);
+    const current = new Map(lines.map((line) => [String(line.variantId), line]));
+    const changed = Array.from(new Set(Array.from(current.keys()).concat(Object.keys(known))))
+      .filter((id) => (current.has(id) ? current.get(id).quantity : 0) !== (known[id] ? known[id].wanted : 0));
+    if (!changed.length) return true;
+
+    const quantities = await site.quantities();
+    let isUpdated = false;
+    let isDone = true;
+    for (const id of changed) {
+      const line = current.get(id);
+      const wanted = line ? line.quantity : 0;
+      const last = known[id] || { wanted: 0, added: 0 };
+      const present = quantities.get(id) || 0;
+      const missing = Math.min(wanted - last.wanted, wanted - present);
+      const extra = Math.min(last.wanted - wanted, last.added, present);
+      try {
+        if (missing > 0) await site.add([{ variantId: id, productName: line.productName, quantity: present + missing }]);
+        else if (extra > 0) await site.remove(id, extra);
+        isUpdated = isUpdated || missing > 0 || extra > 0;
+        if (wanted) known[id] = { wanted, added: Math.max(0, last.added + Math.max(missing, 0) - Math.max(extra, 0)) };
+        else delete known[id];
+      } catch (e) {
+        // Kaydı değişmediği için bu ürün yeniden denenir; diğerleri eklenmeye devam eder.
+        isDone = false;
+      }
+    }
+
+    const chats = readChats();
+    const saved = chats.find((item) => item.token === token);
+    if (saved) {
+      saved.siteCart = known;
+      writeChats(chats);
+    }
+    if (isUpdated) site.refresh();
+    return isDone;
+  }
+
+  /** Sitenin kendi adresine istek (ziyaretçinin sitedeki oturumuyla); body verilirse POST. */
+  async function siteRequest(path, body) {
+    try {
+      const response = await fetch(path, body
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(body), credentials: 'same-origin' }
+        : { credentials: 'same-origin' });
+      if (!response.ok) throw new Error(String(response.status));
+      return (await response.json()) || {};
+    } catch (e) {
+      throw new ChatError(SITE_CART_ERROR, 0, null);
+    }
+  }
+
+  /** Ürünleri sitenin sepetine ekler ve sitenin ödeme sayfasını açar. Hata, verilirse kartın kutusunda, yoksa sohbette gösterilir. */
+  async function startSiteCheckout(card, errorBox) {
+    if (state.busy) return;
+    if (errorBox) errorBox.hidden = true;
+    setBusy(true, 'Ürünleriniz sitedeki sepetinize ekleniyor…');
+    try {
+      if (isPreview) throw new ChatError('Bu bir önizleme: sitenizde bu adımda ürünler müşterinin sitedeki sepetine eklenir ve sitenizin ödeme sayfası açılır.', 0, null);
+      const site = SITE_CARTS.find((item) => item.isSite());
+      if (!site) throw new ChatError(SITE_CART_ERROR, 0, null);
+      await siteCartSync;
+      await site.add(list(card.lines));
+      // Ödeme sayfasının üstünü sohbet kapatmasın.
+      tab.set('open', '0');
+      window.location.assign(site.checkoutUrl());
+      setTimeout(() => setBusy(false), SITE_CHECKOUT_RELEASE_MS);
+    } catch (e) {
+      setBusy(false);
+      const message = e instanceof ChatError ? e.message : SITE_CART_ERROR;
+      if (errorBox && errorBox.isConnected) {
+        errorBox.textContent = message;
+        errorBox.hidden = false;
+      } else {
+        appendSystem(message);
+      }
     }
   }
 
@@ -5081,7 +5349,7 @@ svg { width: 18px; height: 18px; }
     const view = el('div', { class: 'sf-card sf-operator-ask', 'data-stateful': '' },
       el('div', { class: 'sf-card-title' }, icon('bell'), 'Yetkiliye bildireyim mi?'),
       reason,
-      el('div', { class: 'sf-muted' }, 'Mağazanın yetkilisine haber verilir, cevabını bu sohbete yazar.'),
+      el('div', { class: 'sf-muted' }, `Mağazanın yetkilisine haber verilir, cevabını bu sohbete yazar.${card.isPhoneRequired ? ' Size ulaşabilmesi için önce adınızı ve telefonunuzu soracağız.' : ''}`),
       error,
       el('div', { class: 'sf-actions' },
         el('button', { type: 'button', class: 'sf-btn', onclick: () => view.remove() }, 'Hayır'),
@@ -5390,33 +5658,22 @@ svg { width: 18px; height: 18px; }
     });
   }
 
-  /** Ödeme formunun süresi doldu mu. */
-  const isPaymentExpired = (card) => !!card.expireDate && messageDate(card.expireDate) <= new Date();
-
-  /** Kartla ödeme: form kendiliğinden açılır; kapatılırsa buradan yeniden açılır. */
-  function cardPaymentCard(card) {
+  /** Kartla ödeme: sitenin ödeme sayfası kendiliğinden açılır; ziyaretçi sohbete dönerse buradan yeniden geçer. */
+  function siteCheckoutCard(card) {
     const error = errorBox();
-    const pay = (e) => {
-      if (isPaymentExpired(card)) {
-        runAction('start_checkout', {}, error);
-      } else if (!openPayment(card, e.currentTarget)) {
-        error.textContent = 'Ödeme sayfası açılamadı. Lütfen başka bir ödeme yöntemi seçin.';
-        error.hidden = false;
-      }
-    };
     return el('div', { class: 'sf-card' },
       el('div', { class: 'sf-card-title' }, icon('wallet'), 'Kartla ödeme'),
-      card.isTest ? el('div', { class: 'sf-notice' }, 'Deneme ödemesi: karttan para çekilmez. Siteye deneme notuyla sipariş düşer.') : null,
-      el('div', { class: 'sf-row' }, el('span', { class: 'sf-muted' }, 'Ödenecek tutar'), el('strong', { class: 'sf-nowrap' }, money(card.amount, card.currencyCode))),
-      el('div', { class: 'sf-muted' }, `Kart bilgilerinizi PayTR'nin güvenli sayfasında girersiniz; sohbette istenmez. Siparişiniz ödeme alınınca verilir.${card.expireDate ? ` Ödeme sayfası ${timeLabel(messageDate(card.expireDate))} saatine kadar açıktır.` : ''}`),
+      cartChanges(card),
+      list(card.lines).map((line) => el('div', { class: 'sf-row' },
+        el('span', null, `${line.productName}${line.variantLabel ? ` (${line.variantLabel})` : ''} × ${line.quantity}`),
+        el('span', { class: 'sf-nowrap' }, money(line.lineTotal, card.currencyCode)))),
+      el('div', { class: 'sf-total' }, el('span', null, `Toplam (${card.itemCount} adet)`), el('span', null, money(card.total, card.currencyCode))),
+      card.couponCode ? el('div', { class: 'sf-notice' }, `Kupon kodunuz: ${card.couponCode}. İndirim için ödeme sayfasında girin.`) : null,
+      el('div', { class: 'sf-muted' }, 'Siparişinizi sitenin ödeme sayfasında tamamlarsınız. Kart bilgileriniz sohbette istenmez.'),
       error,
       el('div', { class: 'sf-actions' },
-        el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: pay }, 'Ödemeye geç'),
-        changePaymentButton(error)));
-  }
-
-  function changePaymentButton(error) {
-    return el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('edit_payment', {}, error) }, 'Ödeme yöntemini değiştir');
+        el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => startSiteCheckout(card, error) }, 'Ödemeye geç'),
+        el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('edit_payment', {}, error) }, 'Ödeme yöntemini değiştir')));
   }
 
   /** Sipariş sonucunun görünümü (status → başlık, simge, renk); tanınmayan durum "oluşturulamadı" sayılır. */
@@ -5424,7 +5681,6 @@ svg { width: 18px; height: 18px; }
     sent: { title: 'Siparişiniz alındı', icon: 'check', tone: 'sent' },
     pending: { title: 'Siparişiniz işleniyor', icon: 'clock', tone: 'pending' },
     failed: { title: 'Sipariş oluşturulamadı', icon: 'alert', tone: 'failed' },
-    payment_failed: { title: 'Ödeme tamamlanmadı', icon: 'alert', tone: 'failed', canChangePayment: true },
   };
 
   function orderResultCard(card) {
@@ -5442,8 +5698,7 @@ svg { width: 18px; height: 18px; }
       card.message ? el('div', { class: 'sf-muted' }, card.message) : null,
       failed ? error : null,
       failed ? el('div', { class: 'sf-actions' },
-        el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('start_checkout', {}, error) }, 'Tekrar dene'),
-        result.canChangePayment ? changePaymentButton(error) : null) : null);
+        el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('start_checkout', {}, error) }, 'Tekrar dene')) : null);
   }
 
   /** Asistanın yönlendirdiği sayfa (sipariş takip, iade koşulları vb.). */
@@ -5589,8 +5844,8 @@ svg { width: 18px; height: 18px; }
     address_form: addressFormCard,
     saved_addresses: savedAddressesCard,
     payment_options: paymentOptionsCard,
+    site_checkout: siteCheckoutCard,
     order_summary: orderSummaryCard,
-    card_payment: cardPaymentCard,
     order_result: orderResultCard,
     stock_alert: stockAlertCard,
     price_alert: priceAlertCard,
@@ -5633,7 +5888,6 @@ svg { width: 18px; height: 18px; }
 
   function init() {
     readCartCode();
-    window.addEventListener('message', onPaymentReturn);
     loadConfig().then(applyVisibility, (e) => {
       console.warn(`[Sohbet] Widget yüklenemedi: ${e.message} (anahtar doğru ve bu alan adı widget ayarlarında izinli mi?)`);
     });

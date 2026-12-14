@@ -27,6 +27,8 @@ internal sealed class OrderSmsSettingConfiguration : IEntityTypeConfiguration<Or
     {
         entity.ToTable("OrderSmsSettings", "dbo");
         entity.HasKey(e => e.Id);
+        entity.Property(e => e.QuietHoursStart).HasColumnType("time(0)");
+        entity.Property(e => e.QuietHoursEnd).HasColumnType("time(0)");
         entity.HasIndex(e => e.CompanyId).IsUnique();
     }
 }

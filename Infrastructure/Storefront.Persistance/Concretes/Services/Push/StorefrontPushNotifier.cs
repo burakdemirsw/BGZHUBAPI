@@ -51,13 +51,6 @@ public sealed class StorefrontPushNotifier(
             cancellationToken);
 
     /// <inheritdoc />
-    public Task NotifyPaidOrderProblemAsync(StorefrontOrderPush order, CancellationToken cancellationToken = default) =>
-        PublishOrderAsync(order, StorefrontPushTypes.OrderFailed,
-            $"Ödeme alındı, siparişi kontrol edin · {Money(order)}",
-            Join(order.CustomerName, order.CustomerMobile) + $". {order.ErrorMessage}",
-            cancellationToken);
-
-    /// <inheritdoc />
     public async Task NotifyOrderCancelledAsync(StorefrontOrderCancelPush cancel, CancellationToken cancellationToken = default)
     {
         try
@@ -167,12 +160,8 @@ public sealed class StorefrontPushNotifier(
         + (cancel.IsPaid ? " Ödenmişti; iadesini siz yapın." : "")
         + (cancel.IsExported ? " Başka programa da aktarılmış; orada da iptal edin." : "");
 
-    private static string PaymentText(StorefrontOrderPush order) => order switch
-    {
-        { IsBankTransfer: true } => $"{order.PaymentName} (ödeme bekleniyor)",
-        { IsPaid: true } => $"{order.PaymentName} (ödendi)",
-        _ => order.PaymentName,
-    };
+    private static string PaymentText(StorefrontOrderPush order) =>
+        order.IsBankTransfer ? $"{order.PaymentName} (ödeme bekleniyor)" : order.PaymentName;
 
     /// <summary>"1.250,00 TL"</summary>
     private static string Money(StorefrontOrderPush order)

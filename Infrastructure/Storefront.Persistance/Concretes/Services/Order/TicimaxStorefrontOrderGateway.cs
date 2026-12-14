@@ -76,14 +76,14 @@ public class TicimaxStorefrontOrderGateway(
 
     /// <summary>
     /// Ticimax'in ödeme tipi kodları (WebSiparisOdeme.OdemeTipi; bkz. Extension TicimaxPaymentTypeMap):
-    /// 1 Havale, 2 Kapıda Ödeme (Nakit), 3 Kapıda Ödeme (Kredi Kartı), 25 PayTR. Eklenti için eşleme girilirse o kullanılır.
+    /// 1 Havale, 2 Kapıda Ödeme (Nakit), 3 Kapıda Ödeme (Kredi Kartı). Eklenti için eşleme girilirse o kullanılır. Kartla ödemede
+    /// sipariş sitenin ödeme sayfasında verilir (<see cref="SupportsSiteCheckout"/>), buradan yazılmaz.
     /// </summary>
     private static readonly Dictionary<string, int> DefaultPaymentTypes = new(StringComparer.Ordinal)
     {
         [StorefrontCodes.PaymentMethods.BankTransfer] = 1,
         [StorefrontCodes.PaymentMethods.CashOnDeliveryCash] = 2,
         [StorefrontCodes.PaymentMethods.CashOnDeliveryCard] = 3,
-        [StorefrontCodes.PaymentMethods.CardOnline] = 25,
     };
 
     /// <inheritdoc />
@@ -100,6 +100,9 @@ public class TicimaxStorefrontOrderGateway(
 
     /// <inheritdoc />
     public bool CanReadMemberOrders => true;
+
+    /// <inheritdoc />
+    public bool SupportsSiteCheckout => true;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid companyId, CancellationToken cancellationToken = default)
@@ -454,7 +457,7 @@ public class TicimaxStorefrontOrderGateway(
                 Tutar = (double)order.GrandTotal,
                 KapidaOdemeTutari = (double)order.Payment.Fee,
                 OdemeDurumu = (int)PaymentStatusOf(order.Payment),
-                OdemeNotu = order.Payment.CardPayment is { } card ? $"PayTR sipariş no: {card.Reference}" : string.Empty,
+                OdemeNotu = string.Empty,
                 Tarih = now,
             },
         };
@@ -465,7 +468,6 @@ public class TicimaxStorefrontOrderGateway(
             shippingAddressId,
             billingAddressId,
             paymentType = order.Payment.ExternalPaymentType,
-            cardPayment = order.Payment.CardPayment,
             paymentFee = order.Payment.Fee,
             coupon = order.CouponCode,
             discount = order.DiscountTotal,
@@ -641,20 +643,15 @@ public class TicimaxStorefrontOrderGateway(
 
     /// <summary>
     /// Ödemenin Ticimax'teki onay durumu. Mağazanın kontrol edeceği ödeme (havale) onay bekler; kapıda ödemede beklenecek
-    /// bir ödeme yoktur, sipariş onaylı açılır. Deneme kart ödemesinde para çekilmedi; sipariş sitede ödenmiş görünmez.
+    /// bir ödeme yoktur, sipariş onaylı açılır.
     /// </summary>
-    private static WebOdemeDurumlari PaymentStatusOf(StorefrontGatewayPayment payment) => payment switch
-    {
-        { CardPayment: { } card } => card.IsTest ? WebOdemeDurumlari.OnayBekliyor : WebOdemeDurumlari.Onaylandi,
-        { IsCashOnDelivery: true } => WebOdemeDurumlari.Onaylandi,
-        _ => WebOdemeDurumlari.OnayBekliyor,
-    };
+    private static WebOdemeDurumlari PaymentStatusOf(StorefrontGatewayPayment payment)
+        => payment.IsCashOnDelivery ? WebOdemeDurumlari.Onaylandi : WebOdemeDurumlari.OnayBekliyor;
 
     private static string BuildNote(StorefrontGatewayOrder order)
     {
         var parts = new[]
         {
-            order.Payment.CardPayment is { IsTest: true } ? "[Deneme ödemesi - tahsilat yok]" : null,
             order.CouponCode is { } coupon ? $"[Kupon {coupon}: {order.DiscountTotal.ToString("N2", CultureInfo.GetCultureInfo("tr-TR"))} TL indirim]" : null,
             order.Note,
         };

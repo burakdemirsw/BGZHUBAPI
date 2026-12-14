@@ -37,6 +37,12 @@ public interface IStorefrontOrderGateway
     bool CanReadMemberOrders { get; }
 
     /// <summary>
+    /// Kartla ödeme sunulabilir: sohbetteki sepet, ziyaretçinin tarayıcısında sitenin kendi sepetine taşınıp sitenin ödeme sayfası
+    /// açılabiliyor. Taşımayı widget yapar (widget.js → SITE_CARTS); platform oraya da eklenir.
+    /// </summary>
+    bool SupportsSiteCheckout { get; }
+
+    /// <summary>
     /// Sohbetten sipariş almak açılırken: siteye bu yöntemlerle sipariş yazılabilir mi? Yazılamıyorsa nedenini ve ne yapılacağını
     /// söyleyen hatayı fırlatır.
     /// </summary>

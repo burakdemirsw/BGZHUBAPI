@@ -12,7 +12,7 @@ public sealed record OrderSmsReportRequest(
     DateTime? EndDate = null);
 
 /// <summary>Aralıktaki kayıtların duruma göre sayıları.</summary>
-/// <param name="Pending">Gönderiliyor ve takip numarası bekleyen kayıtlar.</param>
+/// <param name="Pending">Gönderiliyor, takip numarası ya da sessiz saatin bitmesini bekleyen kayıtlar.</param>
 public sealed record OrderSmsReportTotals(
     int Total,
     int Sent,

@@ -1,4 +1,5 @@
 using System;
+using OrderSms.Application.DTOs;
 
 namespace OrderSms.Persistance.Concretes.Services.Common;
 
@@ -23,6 +24,10 @@ internal static class OrderSmsTime
     /// <summary>Türkiye saatine göre bugünün başlangıcı (UTC).</summary>
     public static DateTime TodayStartUtc()
         => TurkeyToUtc(UtcToTurkey(DateTime.UtcNow).Date);
+
+    /// <summary>Şu an sessiz saatteyse biteceği an (UTC); değilse ya da sessiz saat yoksa null.</summary>
+    public static DateTime? QuietEndUtc(OrderSmsQuietHours? quietHours)
+        => quietHours?.EndAfter(UtcToTurkey(DateTime.UtcNow)) is { } end ? TurkeyToUtc(end) : null;
 
     private static TimeZoneInfo ResolveTurkey()
     {

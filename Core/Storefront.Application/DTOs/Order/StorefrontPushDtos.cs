@@ -103,7 +103,6 @@ public sealed record StorefrontOrderCancelPush(
 /// <param name="CustomerName">Müşterinin adı soyadı.</param>
 /// <param name="CustomerMobile">Müşteriye dönülebilsin diye bildirim metninde gösterilir (gönderim kaydına yazılmaz).</param>
 /// <param name="ErrorMessage">Sipariş oluşturulamadıysa nedeni.</param>
-/// <param name="IsPaid">Ödeme sohbette kartla alındı.</param>
 public sealed record StorefrontOrderPush(
     Guid CompanyId,
     Guid OrderId,
@@ -115,5 +114,4 @@ public sealed record StorefrontOrderPush(
     bool IsBankTransfer,
     string CustomerName,
     string? CustomerMobile,
-    string? ErrorMessage,
-    bool IsPaid = false);
+    string? ErrorMessage);

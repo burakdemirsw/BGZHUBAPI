@@ -28,6 +28,7 @@ public class StorefrontCheckoutService(
     IStorefrontPhoneVerificationService phoneVerification,
     IStorefrontPaymentMethodService paymentMethodService,
     IStorefrontOrderPlacementService orderPlacement,
+    IStorefrontCouponService couponService,
     ILogger<StorefrontCheckoutService> logger) : IStorefrontCheckoutService
 {
     private static readonly HashSet<string> Actions = new(StringComparer.Ordinal)
@@ -80,7 +81,7 @@ public class StorefrontCheckoutService(
             StorefrontCodes.ChatActions.SelectPayment => await SelectPaymentAsync(widget, session, cart, request, cancellationToken),
             StorefrontCodes.ChatActions.EditCustomer => await EditCustomerAsync(widget, session, cancellationToken),
             StorefrontCodes.ChatActions.EditAddress => await EditAddressAsync(widget, session, cart, cancellationToken),
-            StorefrontCodes.ChatActions.EditPayment => await EditPaymentAsync(widget, session, cart, cancellationToken),
+            StorefrontCodes.ChatActions.EditPayment => await EditPaymentAsync(widget, cart, cancellationToken),
             _ => throw StorefrontErrors.ActionInvalid(action),
         };
     }
@@ -224,11 +225,8 @@ public class StorefrontCheckoutService(
     private async Task<StorefrontActionResult> SelectPaymentAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontChatActionRequest request, CancellationToken cancellationToken)
     {
-        var customer = await RequireCustomerAsync(session, cancellationToken);
-        RequireVerified(widget, session, customer);
-
         var code = request.PaymentMethodCode?.Trim().ToLowerInvariant();
-        var payments = await GetPaymentsAsync(widget, session, cart, cancellationToken);
+        var payments = await GetPaymentsAsync(widget, cart, cancellationToken);
         if (payments.OverLimit.FirstOrDefault(o => o.Code == code) is { } overLimit)
             throw LimitExceeded(overLimit, cart.CurrencyCode);
         if (code is null || payments.Options.All(o => o.Code != code))
@@ -238,7 +236,38 @@ public class StorefrontCheckoutService(
         cart.UpdatedDate = DateTime.UtcNow;
         await cartRepository.SaveChangesAsync();
 
-        return await NextStepAsync(widget, session, cart, customer, null, cancellationToken);
+        return StorefrontPaymentRules.IsSiteCheckout(code)
+            ? await OpenSiteCheckoutAsync(widget, session, cart, cancellationToken)
+            : await NextStepAsync(widget, session, cart, null, null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Kartla ödeme: ürünleri widget ziyaretçinin sitedeki sepetine ekler ve sitenin ödeme sayfasını açar. Site, stokta olmayan tek ürün
+    /// yüzünden hepsini reddettiği için stok önce kontrol edilir. Sepet açık kalır: ziyaretçi sohbete dönüp başka yöntem seçebilir.
+    /// </summary>
+    private async Task<StorefrontActionResult> OpenSiteCheckoutAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+    {
+        var stock = await orderPlacement.CheckStockAsync(widget, cart, cancellationToken);
+        if (cart.Lines.Count == 0)
+            return StorefrontOrderPlacementService.SoldOutResult(cart, stock);
+
+        var total = StorefrontCartService.ToCard(cart).Total;
+        var coupon = await couponService.GetStateAsync(widget, session, cancellationToken);
+        return new StorefrontActionResult(
+            stock.Changed
+                ? "Stok kontrolünde sepetiniz güncellendi. Güncel ürünlerinizi kontrol edin; \"Ödemeye geç\"e basınca sitemizdeki sepetinize eklenir ve ödeme sayfası açılır."
+                : "Kartla ödemeyi sitemizin ödeme sayfasında yaparsınız. Ürünleriniz sitemizdeki sepetinize eklenir ve ödeme sayfası açılır.",
+            new StorefrontSiteCheckoutCard(
+                cart.Lines
+                    .OrderBy(l => l.CreatedDate)
+                    .Select(l => new StorefrontSiteCheckoutLine(l.ExternalVariantId, l.ProductName, l.VariantDescription, l.Quantity, l.UnitPrice * l.Quantity))
+                    .ToList(),
+                cart.Lines.Sum(l => l.Quantity),
+                total,
+                cart.CurrencyCode,
+                stock.Notes,
+                coupon.OfferedCode));
     }
 
     private async Task<StorefrontActionResult> EditCustomerAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken)
@@ -268,14 +297,15 @@ public class StorefrontCheckoutService(
             : new StorefrontActionResult("Teslimat adresinizi girin.", AddressForm(session, customer, null));
     }
 
-    private async Task<StorefrontActionResult> EditPaymentAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+    private async Task<StorefrontActionResult> EditPaymentAsync(StorefrontWidget widget, StorefrontCart cart, CancellationToken cancellationToken)
     {
-        var payments = await RequirePaymentsAsync(widget, session, cart, cancellationToken);
+        var payments = await GetPaymentsAsync(widget, cart, cancellationToken);
+        EnsureSelectable(payments, cart.CurrencyCode);
         return new StorefrontActionResult("Ödeme yöntemini seçin.", PaymentCard(widget, cart, payments, cart.PaymentMethodCode));
     }
 
     /// <summary>
-    /// Eksik ilk adımın kartı: müşteri bilgisi → (ayar açıksa) telefon doğrulama → sitedeki üyeden tanındıysa kayıtlı
+    /// Eksik ilk adımın kartı: (kartla ödeme açıksa ödeme yöntemi →) müşteri bilgisi → (ayar açıksa) telefon doğrulama → sitedeki üyeden tanındıysa kayıtlı
     /// bilgilerinin onayı (doğrulamadan sonra sorulur ki bilgiler açık görünsün) → teslimat adresi (kayıtlı adresi varsa önce o sorulur) → ödeme yöntemi → sipariş özeti. <paramref name="stock"/> bu istekte yapılmış stok kontrolüdür; verilirse özet siteyi yeniden okumaz.
     /// </summary>
     private async Task<StorefrontActionResult> NextStepAsync(
@@ -287,6 +317,13 @@ public class StorefrontCheckoutService(
         CancellationToken cancellationToken,
         StorefrontStockCheck? stock = null)
     {
+        // Kartla ödemede bilgileri site kendi ödeme sayfasında ister; yöntem en başta sorulur ki kart seçecek ziyaretçi formları
+        // boşuna doldurmasın.
+        var payments = await GetPaymentsAsync(widget, cart, cancellationToken);
+        if (payments.Options.Any(o => StorefrontPaymentRules.IsSiteCheckout(o.Code))
+            && (StorefrontPaymentRules.IsSiteCheckout(cart.PaymentMethodCode) || payments.Options.All(o => o.Code != cart.PaymentMethodCode)))
+            return Result(lead, "Ödemeyi nasıl yapmak istersiniz?", PaymentCard(widget, cart, payments, cart.PaymentMethodCode));
+
         customer ??= session.CustomerId is { } customerId ? await customerService.GetAsync(customerId, cancellationToken) : null;
         var mobile = customer is null ? null : customerService.GetMobile(customer);
         if (customer is null || mobile is null)
@@ -324,7 +361,7 @@ public class StorefrontCheckoutService(
                 : Result(lead, "Teslimat adresinizi girin.", AddressForm(session, customer, null));
         }
 
-        var payments = await RequirePaymentsAsync(widget, session, cart, cancellationToken);
+        EnsureSelectable(payments, cart.CurrencyCode);
         if (cart.PaymentMethodCode is null || payments.Options.All(o => o.Code != cart.PaymentMethodCode))
             return Result(lead, "Ödeme yöntemini seçin.", PaymentCard(widget, cart, payments, null));
 
@@ -490,23 +527,19 @@ public class StorefrontCheckoutService(
     }
 
     /// <summary>Sohbette sunulan yöntemler; kapıda ödemenin üst limitini aşan sepette o yöntem ayrı tutulur.</summary>
-    private async Task<CheckoutPayments> GetPaymentsAsync(
-        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+    private async Task<CheckoutPayments> GetPaymentsAsync(StorefrontWidget widget, StorefrontCart cart, CancellationToken cancellationToken)
     {
         var total = StorefrontCartService.ToCard(cart).Total;
-        var methods = (await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken))
+        var methods = (await paymentMethodService.GetAvailableAsync(widget, cancellationToken))
             .ToLookup(o => StorefrontCashOnDeliveryRules.IsWithinLimit(o, total));
         return new CheckoutPayments(methods[true].ToList(), methods[false].ToList(), total);
     }
 
     /// <summary>Seçilebilir en az bir yöntem ister; hepsi üst limite takıldıysa nedeni yazar.</summary>
-    private async Task<CheckoutPayments> RequirePaymentsAsync(
-        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+    private static void EnsureSelectable(CheckoutPayments payments, string currencyCode)
     {
-        var payments = await GetPaymentsAsync(widget, session, cart, cancellationToken);
-        if (payments.Options.Count > 0)
-            return payments;
-        throw payments.OverLimit.Count > 0 ? LimitExceeded(payments.OverLimit[0], cart.CurrencyCode) : StorefrontErrors.PaymentMethodInvalid;
+        if (payments.Options.Count == 0)
+            throw payments.OverLimit.Count > 0 ? LimitExceeded(payments.OverLimit[0], currencyCode) : StorefrontErrors.PaymentMethodInvalid;
     }
 
     private static AppException LimitExceeded(StorefrontPaymentMethodOption option, string currencyCode)
@@ -532,7 +565,7 @@ public class StorefrontCheckoutService(
                     o.Code switch
                     {
                         StorefrontCodes.PaymentMethods.BankTransfer => widget.BankTransferInfo,
-                        StorefrontCodes.PaymentMethods.CardOnline => "Kart bilgilerinizi PayTR'nin güvenli ödeme formuna girersiniz.",
+                        StorefrontCodes.PaymentMethods.CardOnline => "Ürünleriniz sitemizdeki sepetinize eklenir, ödemeyi sitemizin ödeme sayfasında yaparsınız.",
                         _ => o.IsCashOnDelivery ? CashOnDeliveryDescription(o, cart, payments.ProductTotal) : null,
                     }))
                 .ToList(),

@@ -64,7 +64,8 @@ public record StartStorefrontChatSessionRequest(string PublicKey, string? Sessio
 /// Oturum: token yalnız bu cevapta açık döner, sunucuda özeti tutulur. IsPhoneRequired: ziyaretçi sohbete yazmadan
 /// önce cep telefonunu girmeli (widget ayarı açık ve oturumda telefon yok); widget bunu storefront-chat/phone ile gönderir.
 /// Rating: ziyaretçinin bu sohbete daha önce verdiği puan (vermediyse null). IsBlocked: mağaza bu ziyaretçiyi engelledi;
-/// widget yazma alanını kapatır.
+/// widget yazma alanını kapatır. IsPhoneAsked: ziyaretçi bu sohbette yazmış, ad soyad ve telefonu istenir ama zorunlu değildir
+/// (ayar: ilk cevaptan sonra); sohbet telefonsuz da sürer.
 /// </summary>
 public record StorefrontChatSessionResponse(
     string SessionToken,
@@ -73,7 +74,8 @@ public record StorefrontChatSessionResponse(
     IReadOnlyList<StorefrontChatMessageResponse> Messages,
     bool IsPhoneRequired,
     StorefrontChatRatingResponse? Rating = null,
-    bool IsBlocked = false);
+    bool IsBlocked = false,
+    bool IsPhoneAsked = false);
 
 /// <summary>
 /// Ziyaretçinin sohbet başında girdiği cep telefonu (05XX XXX XX XX, +90 ile ya da boşluksuz da yazılabilir) ve tek kutudaki
@@ -180,14 +182,21 @@ public record StorefrontChatTypingRequest(string PublicKey, string SessionToken)
 /// devraldıysa ve mesai dışındaysa cevap yerine mesai dışı bilgisi (role: operator) gelir. Recent yalnız yoklamada
 /// (After verilen geçmiş isteği) dolar; IsOperatorTyping (temsilci şu an yazıyor) ve IsBlocked (ziyaretçi engellendi) de öyle.
 /// IsRecognized yalnız geçmiş isteğinde dolar: girilen telefon sitede kayıtlı bir üyenin (arama telefon kaydedildikten sonra
-/// arka planda yapılır; widget sonucu buradan öğrenir).
+/// arka planda yapılır; widget sonucu buradan öğrenir). IsPhoneAsked yalnız mesaj ve kart işleminde dolar: ad soyad ve telefon
+/// cevaptan sonra istenir, zorunlu değildir. SiteCart yalnız sepeti değiştiren ya da kapatan kart işleminde dolar: sohbetteki
+/// açık sepetin son hâli (sipariş verildiyse boş); widget sitenin sepetini buna göre düzeltir.
 /// </summary>
 public record SendStorefrontChatMessageResponse(
     IReadOnlyList<StorefrontChatMessageResponse> Messages,
     StorefrontRecentMessages? Recent = null,
     bool IsOperatorTyping = false,
     bool IsBlocked = false,
-    bool IsRecognized = false);
+    bool IsRecognized = false,
+    bool IsPhoneAsked = false,
+    IReadOnlyList<StorefrontSiteCartLine>? SiteCart = null);
+
+/// <summary>Sohbetteki sepetin satırı; VariantId varyantın sitedeki kimliğidir.</summary>
+public record StorefrontSiteCartLine(string VariantId, string ProductName, int Quantity);
 
 /// <summary>
 /// Sohbette duran son mesajlar. Panelden silinen mesaj Ids'te olmaz; widget, ekranında olup burada olmayanı kaldırır. Since:

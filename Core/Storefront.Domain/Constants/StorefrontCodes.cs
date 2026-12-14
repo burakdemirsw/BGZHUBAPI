@@ -72,16 +72,16 @@ public static class StorefrontCodes
         public const byte Sending = 1;
         public const byte Sent = 2;
         public const byte Failed = 3;
-        /// <summary>Kartla ödeme formu açıldı, ödeme beklenir; site henüz siparişi bilmez. Panelde taslak sayılır.</summary>
+        /// <summary>Sohbette kart ödemesi alındığı dönemden kalan, ödemesi tamamlanmamış sipariş; yeni kayıt açılmaz. Panelde taslak sayılır.</summary>
         public const byte AwaitingPayment = 4;
     }
 
-    /// <summary>dbo.StorefrontPayments.StatusCode</summary>
+    /// <summary>dbo.StorefrontPayments.StatusCode (sohbette kart ödemesi alındığı dönemin kayıtları; yalnız okunur)</summary>
     public static class PaymentStatuses
     {
         public const byte Pending = 1;
         public const byte Paid = 2;
-        /// <summary>Reddedildi ya da süresi doldu. Müşteri aynı formda yeniden denerse sonradan Paid olabilir.</summary>
+        /// <summary>Reddedildi ya da süresi doldu.</summary>
         public const byte Failed = 3;
     }
 
@@ -143,19 +143,13 @@ public static class StorefrontCodes
         public static readonly string[] All = [NetGsm, Telsam];
     }
 
-    /// <summary>dbo.StorefrontPaymentAccounts.ProviderCode</summary>
-    public static class PaymentProviders
-    {
-        public const string PayTr = "paytr";
-    }
-
     /// <summary>dbo.StorefrontPaymentMethods.Code (seed'lenen kodlar)</summary>
     public static class PaymentMethods
     {
         public const string BankTransfer = "bank_transfer";
         public const string CashOnDeliveryCash = "cod_cash";
         public const string CashOnDeliveryCard = "cod_card";
-        /// <summary>Kartla online ödeme; mağazanın PayTR hesabı tanımlıysa sunulur.</summary>
+        /// <summary>Kartla online ödeme; ürünler sitenin sepetine eklenir, ziyaretçi sitenin kendi ödeme sayfasında öder.</summary>
         public const string CardOnline = "card_online";
     }
 
@@ -315,7 +309,9 @@ public static class StorefrontCodes
         public const string PaymentOptions = "payment_options";
         public const string OrderSummary = "order_summary";
         public const string OrderResult = "order_result";
-        /// <summary>Kartla ödeme: PayTR'nin ödeme formunu açan kart.</summary>
+        /// <summary>Kartla ödeme: ürünleri sitenin sepetine ekleyip sitenin ödeme sayfasını açan kart.</summary>
+        public const string SiteCheckout = "site_checkout";
+        /// <summary>Sohbette kart ödemesi alındığı dönemin kartı; yalnız eski mesajlarda bulunur, yenisi yazılmaz.</summary>
         public const string CardPayment = "card_payment";
         /// <summary>Bir sayfaya yönlendiren düğme (sipariş takip, iade koşulları vb.).</summary>
         public const string Link = "link";
@@ -479,7 +475,7 @@ public static class StorefrontCodes
         public const string Pending = "pending";
         /// <summary>Sipariş oluşturulamadı; ziyaretçi tekrar deneyebilir.</summary>
         public const string Failed = "failed";
-        /// <summary>Kartla ödeme tamamlanmadı; sipariş verilmedi, ziyaretçi tekrar deneyebilir.</summary>
+        /// <summary>Kartla ödeme tamamlanmadı; yalnız eski mesajlarda bulunur (bkz. CardTypes.CardPayment).</summary>
         public const string PaymentFailed = "payment_failed";
     }
 }

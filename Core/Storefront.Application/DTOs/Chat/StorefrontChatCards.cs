@@ -7,7 +7,7 @@ namespace Storefront.Application.DTOs.Chat;
 
 /// <summary>
 /// Asistan mesajında gösterilen düğmeli kart. JSON'da "type" alanı kartın türünü verir (product, cart_added, cart,
-/// customer_form, phone_verification, address_form, payment_options, order_summary, card_payment, order_result, link, stock_alert, order_lookup, order_code, order_status; ziyaretçi mesajında
+/// customer_form, phone_verification, address_form, payment_options, site_checkout, order_summary, order_result, link, stock_alert, order_lookup, order_code, order_status; ziyaretçi mesajında
 /// viewed_product ve photo, temsilci mesajında attachment; ikisinde de voice); widget kartı bu değere göre çizer. Kartlar StorefrontChatMessages.CardsJson'a camelCase yazılır.
 /// Fiyatlar KDV dahildir ve dış sistemden canlı okunmuştur; AI fiyat üretmez.
 /// </summary>
@@ -22,6 +22,7 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontSavedAddressesCard), StorefrontCodes.CardTypes.SavedAddresses)]
 [JsonDerivedType(typeof(StorefrontOrderSummaryCard), StorefrontCodes.CardTypes.OrderSummary)]
 [JsonDerivedType(typeof(StorefrontOrderResultCard), StorefrontCodes.CardTypes.OrderResult)]
+[JsonDerivedType(typeof(StorefrontSiteCheckoutCard), StorefrontCodes.CardTypes.SiteCheckout)]
 [JsonDerivedType(typeof(StorefrontCardPaymentCard), StorefrontCodes.CardTypes.CardPayment)]
 [JsonDerivedType(typeof(StorefrontLinkCard), StorefrontCodes.CardTypes.Link)]
 [JsonDerivedType(typeof(StorefrontSizeFormCard), StorefrontCodes.CardTypes.SizeForm)]
@@ -70,9 +71,9 @@ public sealed record StorefrontLinkCard(string Label, string Url, bool IsPopup =
 
 /// <summary>
 /// "Yetkiliye bildireyim mi?" kartı (action: request_operator). Reason asistanın yazdığı konudur. IsSent: mağazaya bildirildi;
-/// kart onay olarak gösterilir.
+/// kart onay olarak gösterilir. IsPhoneRequired: bildirmeden önce ad soyad ve telefon istenir; kart bunu önceden söyler.
 /// </summary>
-public sealed record StorefrontOperatorRequestCard(string? Reason, bool IsSent) : StorefrontChatCard;
+public sealed record StorefrontOperatorRequestCard(string? Reason, bool IsSent, bool IsPhoneRequired = false) : StorefrontChatCard;
 
 /// <summary>
 /// "Gelince haber ver" kartı (action: create_stock_alert, productId + variantId). Variants stokta olmayan seçeneklerdir.
@@ -373,8 +374,32 @@ public sealed record StorefrontPaymentOptionsCard(
     string? SelectedCode,
     string? Notice = null) : StorefrontChatCard;
 
-/// <summary>Seçilebilir ödeme yöntemi; Description havale için banka bilgisi, kapıda ödeme için eklenecek ücrettir.</summary>
+/// <summary>
+/// Seçilebilir ödeme yöntemi; Description havale için banka bilgisi, kapıda ödeme için eklenecek ücret, kartla ödeme için ödemenin
+/// nerede yapılacağıdır.
+/// </summary>
 public sealed record StorefrontPaymentOption(string Code, string Name, string? Description);
+
+/// <summary>
+/// Kartla ödeme: widget Lines'taki ürünleri ziyaretçinin sitedeki sepetine ekler ve sitenin ödeme sayfasını açar. Sipariş orada
+/// verilir; sohbete sonuç yazılmaz. Changes son stok kontrolünde sepette değişenlerdir; doluysa sayfa kendiliğinden açılmaz,
+/// ziyaretçi düğmeye basar. CouponCode sohbette verilen kupondur; ödeme sayfasında ziyaretçi girer.
+/// </summary>
+public sealed record StorefrontSiteCheckoutCard(
+    IReadOnlyList<StorefrontSiteCheckoutLine> Lines,
+    int ItemCount,
+    decimal Total,
+    string CurrencyCode,
+    IReadOnlyList<string> Changes,
+    string? CouponCode) : StorefrontChatCard;
+
+/// <summary>Sitenin sepetine eklenecek satır; VariantId varyantın sitedeki kimliğidir.</summary>
+public sealed record StorefrontSiteCheckoutLine(
+    string VariantId,
+    string ProductName,
+    string? VariantLabel,
+    int Quantity,
+    decimal LineTotal);
 
 /// <summary>
 /// Sipariş özeti: "Siparişi onayla" (action: confirm_order, confirmationKey + isteğe bağlı note) ve düzenleme
@@ -419,8 +444,8 @@ public sealed record StorefrontCouponCard(
     DateTime? EndDate) : StorefrontChatCard;
 
 /// <summary>
-/// Kartla ödeme: PaymentUrl'deki PayTR formu sohbet penceresinde açılır (ExpireDate'e kadar, UTC); kart bilgisi yalnız o forma
-/// girilir. Sipariş ödeme alınınca siteye yazılır, sonucu ayrı mesajla (order_result) gelir. IsTest: para çekilmez.
+/// Sohbette kart ödemesi alındığı dönemin kartı. Yenisi yazılmaz; eski mesajlar okunabilsin diye durur (kartla ödeme artık
+/// <see cref="StorefrontSiteCheckoutCard"/>).
 /// </summary>
 public sealed record StorefrontCardPaymentCard(
     string PaymentUrl,
@@ -431,8 +456,8 @@ public sealed record StorefrontCardPaymentCard(
 
 /// <summary>
 /// Sipariş sonucu. Status: sent (sipariş iletildi, OrderNumber dolu), pending (sonuç kesin değil; mağaza kontrol eder),
-/// failed (oluşturulamadı; tekrar onaylanabilir), payment_failed (kartla ödeme tamamlanmadı; sipariş verilmedi, tekrar
-/// denenebilir). BankTransferInfo havale seçildiyse doludur.
+/// failed (oluşturulamadı; tekrar onaylanabilir), payment_failed (yalnız eski mesajlarda: kartla ödeme tamamlanmadı).
+/// BankTransferInfo havale seçildiyse doludur.
 /// </summary>
 public sealed record StorefrontOrderResultCard(
     string Status,

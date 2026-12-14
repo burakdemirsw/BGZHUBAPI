@@ -10,8 +10,8 @@ namespace Storefront.Application.Services;
 /// Sipariş onayı. Stok ve fiyat özet gösterilirken ve onay anında siteden okunur; okunamazsa sipariş verilmez
 /// (StockCheckFailed). Özet değiştiyse (ya da istekteki anahtar güncel özetle eşleşmiyorsa) sipariş verilmez, güncel özet
 /// döner; ürünlerin hepsi tükendiyse nedeniyle birlikte boş sepet döner. Sepet başına tek sipariş kaydı vardır (çift tıklama ikinci
-/// sipariş açmaz). Gönderimin sonucu belirsizse sipariş tekrar gönderilmez, "işleniyor" döner. Kartla ödemede onay siparişi
-/// siteye yazmaz: sipariş "ödeme bekleniyor" olarak kaydedilir ve ödeme formu açılır; site siparişi ödeme alınınca görür.
+/// sipariş açmaz). Gönderimin sonucu belirsizse sipariş tekrar gönderilmez, "işleniyor" döner. Kartla ödemede sipariş sitenin
+/// ödeme sayfasında verilir, buraya gelmez.
 /// </summary>
 public interface IStorefrontOrderPlacementService
 {
@@ -36,27 +36,4 @@ public interface IStorefrontOrderPlacementService
         string? note,
         string? clientIp,
         CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Kartla ödemesi alınmış ("gönderiliyor" yapılmış) siparişi siteye yazar; hata fırlatmaz. Sipariş yazılamazsa müşteriye
-    /// yeniden ödememesi söylenir, mağazaya telefon bildirimi gider.
-    /// </summary>
-    Task<StorefrontActionResult> SendPaidAsync(StorefrontChatSession session, StorefrontOrder order, StorefrontPayment payment);
-
-    /// <summary>
-    /// Ödemesi alındı ama siparişe işlenemedi: nedenini kaydeder, mağazaya bildirir, müşteriye yeniden ödememesini söyleyen
-    /// sonucu döner.
-    /// </summary>
-    Task<StorefrontActionResult> HoldPaidAsync(StorefrontOrder order, StorefrontPayment payment, StorefrontPaidHoldReason reason);
-}
-
-/// <summary>Alınan ödemenin siparişe işlenememe nedeni.</summary>
-public enum StorefrontPaidHoldReason
-{
-    /// <summary>Müşteri ödeme formu açıkken siparişi değiştirdi ya da eksik tutar geldi.</summary>
-    OrderChanged,
-    /// <summary>Sipariş daha önce verilmişti; bu fazladan bir ödeme.</summary>
-    AlreadyPlaced,
-    /// <summary>Siparişin siteye gönderimi yarıda kaldı; sitede açılmış olabilir.</summary>
-    SendInterrupted,
 }

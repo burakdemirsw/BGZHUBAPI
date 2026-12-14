@@ -32,8 +32,8 @@ public record StorefrontOrderListRequest(
     DateTime? EndDate = null);
 
 /// <summary>
-/// Listedeki sipariş. SessionId siparişin verildiği sohbettir (Sohbetler ekranına bağlantı için). CardPaymentStatus kartla
-/// ödendiyse doludur: paid / test (<see cref="StorefrontCardPaymentStatuses"/>). CancelStatus müşteri siparişi sohbetten iptal
+/// Listedeki sipariş. SessionId siparişin verildiği sohbettir (Sohbetler ekranına bağlantı için). CardPaymentStatus kart
+/// ödemesinin sohbette alındığı dönemde kartla ödendiyse doludur: paid / test (<see cref="StorefrontCardPaymentStatuses"/>). CancelStatus müşteri siparişi sohbetten iptal
 /// ettiyse doludur: cancelled / requested (<see cref="StorefrontOrderCancellationStatuses"/>).
 /// </summary>
 public record StorefrontOrderListItemResponse(
@@ -123,7 +123,7 @@ public static class StorefrontDraftOrderStages
     public const string Info = "info";
     /// <summary>Adres ve ödeme de seçili; yalnız siparişi onaylamadı.</summary>
     public const string Confirm = "confirm";
-    /// <summary>Siparişi onayladı ve kartla ödeme formu açıldı; ödemeyi tamamlamadı.</summary>
+    /// <summary>Kartla ödemeyi seçti ve sitenin ödeme sayfasına geçti; siparişi orada verdiyse sohbet bunu bilmez.</summary>
     public const string Payment = "payment";
 }
 

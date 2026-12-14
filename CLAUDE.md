@@ -417,14 +417,14 @@ prompt) alanı çekirdek katmanlardan ayrı üç projede yaşar.
 
 ### 5.6 Extension Katmanları (Extension.Domain / Extension.Application / Extension.Persistance)
 
-**Amacı**: Pazaryeri, website, kargo, ERP (Nebim) ve e-fatura entegrasyonları çekirdek katmanlardan
+**Amacı**: Pazaryeri, website, kargo ve ERP (Nebim) entegrasyonları çekirdek katmanlardan
 ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Application/Persistance'a dokunmaz.
 
 | Proje | Konum | İçeriği |
 |-------|-------|---------|
 | `Extension.Domain` | `Core/Extension.Domain/` | `ExtensionCategory`, `ExtensionType`, `ExtensionDefinitionType`, `ExtensionDefinition`, `ExtensionSettingDefinition`, `ExtensionFunctionTool`, `CompanyExtension`, `CompanyExtensionSetting`, `ExtensionRequestLog`, `NebimQuery*` entity'leri |
-| `Extension.Application` | `Core/Extension.Application/` | `IXxxService` / `IXxxRepository` sözleşmeleri ve DTO'lar: `DTOs/{Marketplace,InvoiceIntegrator,Nebim,ExtensionRequestLog,Company}`, `Services/{Marketplace,InvoiceIntegrator,Nebim}`, `Repositories/{Extension,Nebim}` |
-| `Extension.Persistance` | `Infrastructure/Extension.Persistance/` | `Concretes/Repositories/`, `Concretes/Services/{Marketplace,Website,Cargo,Erp/Nebim,InvoiceIntegrator}`, `ServiceRegistration.cs` (`AddExtensionServices`) |
+| `Extension.Application` | `Core/Extension.Application/` | `IXxxService` / `IXxxRepository` sözleşmeleri ve DTO'lar: `DTOs/{Marketplace,Nebim,ExtensionRequestLog,Company}`, `Services/{Marketplace,Nebim}`, `Repositories/{Extension,Nebim}` |
+| `Extension.Persistance` | `Infrastructure/Extension.Persistance/` | `Concretes/Repositories/`, `Concretes/Services/{Marketplace,Website,Cargo,Erp/Nebim}`, `ServiceRegistration.cs` (`AddExtensionServices`) |
 
 **Kuralları:**
 - `Extension.Domain`, `Domain` ve `Ai.Domain`'e bağımlıdır (`BaseEntity` + `Company`/`User`/`Conversation`/`Message` navigation'ları).
@@ -1183,7 +1183,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   sayaçta olursa aynı ağdaki birkaç açık sohbet (mobil operatörde IP ortaktır) herkesin mesajını engeller.
   Diğer sınırlar `StorefrontChat` ayar bölümünde (`MaxMessageLength`, `MaxMessagesPerSession`, `HistoryLimit`).
 - **Sohbetten önce telefon** (`Migrations/Storefront/2026-12-12/AddStorefrontPhoneBeforeChat.sql`): widget ayarı
-  `StorefrontWidgets.IsPhoneRequiredBeforeChat` (varsayılan 1; `save` isteğinde verilmezse kayıtlı değer korunur). Açıksa
+  `StorefrontWidgets.IsPhoneRequiredBeforeChat` (`save` isteğinde verilmezse kayıtlı değer korunur). Açıksa
   `session` cevabında `IsPhoneRequired` döner, ziyaretçi `POST storefront-chat/phone` ile cep telefonunu girer
   (`NormalizeMobile`, doğrulanmaz; SMS doğrulaması siparişte kalır) ve oturuma `StorefrontChatSessions.VisitorPhone`
   (5XXXXXXXXX) yazılır. Telefon yokken `message` / `action` `STOREFRONT_129` döner; widget bu kodla telefon kartını
@@ -1484,6 +1484,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     (`ResolveOwnOrderAsync`, iptalle ortak).
   - IBAN, hesap sahibi ve fotoğraf sohbete, modele ya da loga yazılmaz; yalnız talebe gider. `return_result` kartında talep
     numarası, kargo kodu ve son gönderim günü bulunur.
+- **Telefon ilk cevaptan sonra** (`Migrations/Storefront/2026-12-14/AddStorefrontPhoneAfterAnswer.sql`, gömülü):
+  `StorefrontWidgets.IsPhoneAskedAfterAnswer`; yeni widget bununla başlar, eski widget'ların ayarı değişmez. Telefonun ne zaman
+  isteneceği yalnız `StorefrontPhoneRequestRules`'tadır (sohbetten önce / ilk cevaptan sonra / yalnız siparişte). Cevaplarda
+  `IsPhoneAsked` döner, widget formu cevabın altında gösterir; girmeden de yazılır. Yetkiliye bildirmede zorunludur: telefon yoksa
+  `request_operator` `STOREFRONT_129` döner, widget formu isteyip işlemi kendisi yineler; `notify_operator` kartı gösterir, bildirmez.
 - **Yetkiliye bildirme** (`Migrations/Storefront/2026-12-14/AddStorefrontOperatorRequest.sql`, gömülü, `AppSchemaInstaller` API
   açılırken kurar; `IStorefrontOperatorRequestService`, `Services/OperatorRequest`): asistan çözemediği konuda "Yetkiliye bildireyim
   mi?" diye sorar; ziyaretçi onaylayınca mağazaya `SF_OPERATOR_REQUESTED` bildirimi gider.
@@ -1557,27 +1562,27 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     olmayan ürün dönmez**. Site okunamadıysa "benzer ürün yok" denmez, hata döner.
   - Görsel okuma / küçültme SkiaSharp iledir (`SkiaImageReader`). ImageSharp eklenmez: açığı kapatılmış sürümleri derlemede
     lisans anahtarı ister.
-- **Kartla ödeme (PayTR)** (`Migrations/Storefront/2026-12-13/AddStorefrontCardPayment.sql` API'den önce,
-  `EnableStorefrontCardPayment.sql` API yayınlandıktan sonra çalıştırılır): yöntem `card_online`. Para **mağazanın kendi PayTR
-  hesabına** geçer (`StorefrontPaymentAccounts`, şirket başına tek); aboneliklerin PayTR hesabıyla (`dbo.PayTrSettings`) ilgisi yoktur,
-  yalnız istemci (`IPayTrClient`) ortaktır. Yalnız TRY; karşılığı Ticimax ödeme tipi 25.
-  - **Kart bilgisi hiçbir yerde istenmez, tutulmaz, loglanmaz**: yalnız PayTR'nin formuna girilir. Parola ve gizli anahtar
-    panele dönmez. Asistan sohbette kart numarası istemez; kural talimattadır.
-  - Yöntem varsayılan kapalıdır (`StorefrontPaymentRules`) ve hesap ister. Deneme modunda (`IsTestMode`) yalnız panelin
-    önizlemesinde (Origin panelse) sunulur, sitedeki ziyaretçi görmez.
-  - Akış: onayda sipariş `AwaitingPayment` (4) yazılır, siteye **gönderilmez**, `card_payment` kartı döner → PayTR
-    `POST storefront-payment/paytr-callback` ile bildirir (imza mağazanın anahtarıyla doğrulanır) → sipariş siteye yazılır
-    (`SendPaidAsync`) → sonuç sohbete asistan mesajı olur (`order_result`). Dönüş sayfası (`storefront-payment/return/{id}`)
-    siparişi onaylamaz, yalnız PayTR'ye durum sorar ve widget'a haber verir.
-  - Aynı ödeme iki siparişe dönmez: `StorefrontOrders.StatusCode` / `IdempotencyKey` ve `StorefrontPayments.StatusCode` eşzamanlılık
-    denetimlidir. Çakışmada bildirime "OK" dönmez, PayTR yeniden gönderir; bu hata yakalanıp yutulmaz.
-  - **Alınan para kaybolmaz:** sipariş verilemiyorsa (sepet değişti, başka yöntemle verildi, gönderim yarıda kaldı) ödeme
-    `Paid` kalır, nedeni yazılır ve mağazaya bildirim gider (`HoldPaidAsync`). Ödemesi alınmış sipariş müşteriye yeniden
-    ödetilmez. İade PayTR panelinden yapılır; API iade yapmaz.
-  - Bildirim gelmezse `STOREFRONT_PAYMENT_CHECK` işi (120 sn) PayTR'ye sorar; süresi (`PaymentFormMinutes`, 30 dk) geçeni kapatır.
-  - PayTR mağazada tek Bildirim URL'si tutar: mağazanın sitesi aynı PayTR mağazasını kullanıyorsa sohbet için ayrı PayTR mağazası
-    gerekir. Adres `StorefrontChat:ApiBaseUrl`'den üretilir (varsayılan canlı API).
-  - Siparişler ekranı ödeme bekleyeni göstermez; o kayıt Taslak Siparişler'de `payment` adımıdır.
+- **Kartla ödeme sitenin kendi ödeme sayfasında yapılır** (yöntem `card_online`, `StorefrontPaymentRules.IsSiteCheckout`): sohbette kart
+  ödemesi alınmaz, siteye sohbetten sipariş yazılmaz. Ziyaretçi yöntemi seçince (`select_payment`) stok siteden okunur,
+  `site_checkout` kartı döner; widget ürünleri sitenin sepetine ekleyip sitenin ödeme sayfasını açar. PayTR yalnız aboneliklerdedir.
+  - **Sitenin sepetine yalnız widget yazar** (`widget.js` → `SITE_CARTS`): istek sitenin kendi adresine ziyaretçinin oturumuyla gider;
+    üye girişi yapmışsa üye sepeti, yapmamışsa tarayıcının sepetidir. API'den yazılmaz (ziyaretçinin oturumu sunucuda yoktur).
+    Yeni platform: `SITE_CARTS`'a kayıt + `IStorefrontOrderGateway.SupportsSiteCheckout`. Bugün yalnız Ticimax.
+  - **Sohbetteki sepet sitenin sepetine de yansır** (yalnız kartla ödemede değil): sepeti değiştiren ya da siparişle kapatan işlemin
+    cevabında `SiteCart` (açık sepetin satırları) döner, widget (`syncSiteCart`) farkı uygular. Yalnız sohbetin eklediği adet geri
+    alınır; müşterinin sitede kendi eklediği silinmez, kendi çıkardığı geri konmaz. Site reddederse sohbet etkilenmez, 15 sn sonra bir
+    kez daha denenir. Ticimax'ın `/checkout` sayfası ayrı uygulamadır (`window.ticimaxApi` yok): site orada `Ticimax_Cart_SessionID`
+    çereziyle tanınır, sepet değişince sayfa yenilenir.
+  - Ticimax: `GET /api/cart/GetMemberCart` ve `POST /api/cart/AddToCartProducts` (`UrunId` = varyant). Sepette zaten duran adet yeniden
+    eklenmez, eksiği tamamlanır. **Çok satırlı istek stok yüzünden reddedilirse site, sepetteki diğer ürünleri de siler; tek satırlıda
+    silmez**: sepet doluysa satırlar tek tek gönderilir. Kısa sürede çok istekte "Lütfen Daha Sonra Tekrar Deneyiniz" döner.
+  - Yöntem açıksa ödeme **ilk adımda** sorulur: kartı seçen ad, adres ve SMS kodu girmeden siteye geçer. Varsayılan kapalıdır.
+    Stok kontrolünde sepet değiştiyse sayfa kendiliğinden açılmaz, ziyaretçi düğmeye basar.
+  - Siparişi site alır; sohbet sonucunu bilmez. Sepet açık kalır ve Taslak Siparişler'de `payment` adımında görünür; Siparişler'de ve
+    bildirimlerde yer almaz. Sohbette verilen kuponu ziyaretçi ödeme sayfasında girer.
+  - **Kart bilgisi sohbette istenmez, tutulmaz, loglanmaz**; kural talimattadır.
+  - `StorefrontPayments`, `card_payment` kartı ve `payment_failed` sonucu yalnız eski kayıtlar okunsun diye durur. Eski PayTR düzenini
+    `Migrations/Storefront/2026-12-14/RemoveStorefrontPayTr.sql` temizler (API yayınlandıktan sonra çalıştırılır).
 - **AI cevabı** (`StorefrontAssistantService`): model uygulamanın AI Ayarları'ndan (`IAiAppModelService`,
   `STOREFRONT_ASSISTANT`; widget'ta model seçilmez); log `AiRequestSources.StorefrontChat` + `SourceRecordId` = oturum. Talimat: kurallar + aktif
   ödeme yöntemleri + Bilgi Bankası (`IKnowledgeBaseService.GetPromptEntriesAsync`, uygulama `STOREFRONT_ASSISTANT`, genel +
@@ -1598,7 +1603,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   kartındaki "Siparişi tamamla" (`start_checkout`) eksik ilk adımın kartını döner: `customer_form` (`save_customer`) →
   widget ayarı açıksa `phone_verification` (`verify_phone` / `resend_code`) → `address_form` (`save_address`; sitede kayıtlı adres varsa önce `saved_addresses`) →
   `payment_options` (`select_payment`) → `order_summary` (`confirm_order` + `confirmationKey`; `edit_customer` /
-  `edit_address` / `edit_payment`) → (kartla ödemede `card_payment` →) `order_result` (sent / pending / failed / payment_failed). Adres ve ödeme sepette
+  `edit_address` / `edit_payment`) → `order_result` (sent / pending / failed). Kartla ödeme açıksa `payment_options` en başta sorulur;
+  kart seçilirse `site_checkout` ile sohbetteki adımlar biter. Adres ve ödeme sepette
   (`StorefrontCarts.ShippingAddressId` / `BillingAddressId` = teslimat, `PaymentMethodCode`), doğrulama oturumda tutulur.
   - Müşteri cep telefonuyla tanınır (`StorefrontCustomerService`): kayıtlı numarada aynı müşteri kullanılır, ad / e-posta son
     girilen olur; e-posta başka müşterideyse bu müşteriye taşınır. Formlar yalnız bu oturumda girilenle doldurulur
@@ -1619,7 +1625,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     Ücret özette ayrı satırdır, `StorefrontOrders.PaymentFee`'ye yazılır, `GrandTotal`'e dahildir ve özet anahtarına girer. Ticimax'e
     `Odeme.KapidaOdemeTutari` olarak gider, `Odeme.Tutar` ücret dahil toplamdır. Kayıtta `CashOnDelivery` gelmezse ayar değişmez.
     Asistan ücreti Bilgi Bankası'ndan değil bu ayardan söyler.
-    Ticimax'e ödeme durumu havalede "Onay Bekliyor", kapıda ödemede ve alınmış kart ödemesinde "Onaylandı" yazılır
+    Ticimax'e ödeme durumu havalede "Onay Bekliyor", kapıda ödemede "Onaylandı" yazılır
     (`PaymentStatusOf`); onaysız kapıda ödeme satırını Sipariş Takip & İade kapıda ödeme saymaz.
   - Onay (`StorefrontOrderPlacementService`): stok ve fiyat "Siparişi tamamla"da (`start_checkout`; form ve SMS kodundan
     önce), özet gösterilirken ve onay anında Ticimax'ten okunur (`CheckStockAsync`); stok kontrolü olmadan sipariş
@@ -1901,7 +1907,7 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Katma
   - **Yeni arka plan işi / bildirim tüketicisi durdurulan şirketleri atlar** (`GetStoppedCompanyIdsAsync`). Sıradan sınırlı
     sayıda kayıt alan iş bunu sorguda yapar, yoksa durdurulan şirketler sırayı doldurur. Yenilenince müşterilere birikmiş
     mesaj gitmemelidir.
-  - Kapsam dışı: alınmış ödemenin sonucu (`STOREFRONT_PAYMENT_CHECK`), Mesaj Merkezi eşitlemesi, hesap mailleri.
+  - Kapsam dışı: Mesaj Merkezi eşitlemesi, hesap mailleri.
 - Ödeme PayTR iFrame ile (`SubscriptionCheckout`): abonelik yalnız imzası ve tutarı doğrulanan bildirimle (`paytr-callback`)
   başlar, tarayıcının dönüş adresine güvenilmez; aynı bildirim iki kez gelirse ikinci abonelik açılmaz. Fiyat döviz ise
   TCMB satış kuruyla TL'ye çevrilir. Kartla otomatik yenileme yoktur.
@@ -1952,7 +1958,7 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   (sitedeki kargo kodu → `ExtensionDefinitions` kargo kategorisi, `TrackingUrlTemplate` `{TrackingNumber}` içerir),
   `OrderSmsSyncStates` (site başına elle tarama penceresi), `OrderSmsMessages` (`SourceCompanyExtensionId + OrderNumber +
   ProviderStatusCode` tekil; `ProviderStatusName` o anki ad; `StatusCode` 1 gönderiliyor / 2 gönderildi / 3 başarısız /
-  4 takip no bekleniyor). Script eski olay tablolarında (`OrderSmsEvents`, `OrderSmsStatusMappings`) veri varsa durur,
+  4 takip no bekleniyor / 5 sessiz saatin bitmesi bekleniyor). Script eski olay tablolarında (`OrderSmsEvents`, `OrderSmsStatusMappings`) veri varsa durur,
   yoksa onları kaldırır.
 - **SMS terminali** veritabanında `santral` kategorisindedir; `SmsSenderService`'in kendi seçimi (`sms` kategorisi) bunları
   bulmadığı için sağlayıcı kodu her gönderimde açıkça verilir (`OrderSmsCodes.SmsProviders`: netgsm, telsam).
@@ -1981,12 +1987,24 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   takip süresi doldu / metin kapatıldı hariç). Metin takip no / link istiyorsa ve sipariş henüz takip no almadıysa kayıt
   `WaitingTracking` olur, `TrackingWaitHours` boyunca yeniden okunur. Kargo adı eşlemedeki uygulama kargosundan, takip
   linki siteden ya da eşleme şablonundan. Siparişte görülen yeni kargo firması eşleme listesine kendiliğinden eklenir.
+- **Sessiz saatler** (`Migrations/OrderSms/2026-12-14/AddOrderSmsQuietHours.sql`, API açılırken de çalışır): şirket açarsa
+  (`OrderSmsSettings.IsQuietHoursEnabled`, varsayılan kapalı; `QuietHoursStart` / `QuietHoursEnd` Türkiye saati, varsayılan
+  22:00 - 09:00, gece yarısını geçebilir; hesap `OrderSmsQuietHours.EndAfter`) bu aralıkta kendiliğinden SMS gitmez. Kayıt
+  metni doldurulmuş olarak `Held` (5) açılır, `SendAfterDate`'e aralığın bitişi (UTC) yazılır; takip turu
+  (`SendHeldAsync`) aralık bitince ya da ayar kapatılınca açılış sırasıyla gönderir (bir turda en fazla 200). Yeniden
+  denemeler ve takip numarası gelen SMS'ler de bekletilir (`SendOrHoldAsync`); yeni bir otomatik gönderim yolu eklenirse o da
+  buradan geçer. Siparişin bekleyen SMS'i varken yeni durumunun SMS'i de sıraya girer (müşteri sırayla okur).
+  - Panelden tek sipariş denemesi, deneme SMS'i ve kaydı "şimdi gönder" (`messages/retry`) kullanıcının kararıdır, sessiz
+    saate bakmaz; "Şimdi Tara" bekletir (`heldCount`).
+  - Veritabanı ortak olduğundan iki API kopyası aynı kaydı görebilir: gönderen önce `TryClaimHeldAsync` ile ayırır, tek SMS
+    gider. Beklerken metni / kaynağı kapatılan, uygulama kapatılıp açıldığı ya da geriye bakma süresi kadar geciktiği için
+    geç kalan SMS gönderilmez (`ORDERSMS_HOLD`). Geriye bakma süresi bekletilen kayıtta `SendAfterDate`'ten sayılır.
 - **Zamanlanmış iş yoktur** (12.12.2026'da kaldırıldı: `ORDER_SMS_DISPATCH`, `OrderSmsDispatchJob`, `OrderSmsJobSettings`;
   `RemoveOrderSmsBackgroundJob.sql` iş satırını ve E-Ticaret SMS başlığındaki Arka Plan Servisleri menüsünü siler).
   Uygulama Arka Plan Servisleri ekranında görünmez. Bildirimle açılan işin kalanını **takip turu** yürütür:
   `OrderSmsWebhookWorker` `FollowUpSeconds` (varsayılan 120 sn, en az 30) aralığıyla
-  `IOrderSmsDispatchService.RunFollowUpsAsync`'i çağırır; uygulaması açık her şirkette kuyruğun kaçırdığı / başarısız
-  bildirimler işlenir, başarısız SMS'ler yeniden denenir, takip numarası bekleyenlere bakılır, 30 günden eski bildirim
+  `IOrderSmsDispatchService.RunFollowUpsAsync`'i çağırır; uygulaması açık her şirkette sessiz saati biten SMS'ler gider,
+  kuyruğun kaçırdığı / başarısız bildirimler işlenir, başarısız SMS'ler yeniden denenir, takip numarası bekleyenlere bakılır, 30 günden eski bildirim
   kayıtları silinir. Sipariş taraması yapmaz. Ayarlar appsettings `OrderSmsDispatch`'ten okunur (`OrderSmsDispatchOptions`:
   FollowUpSeconds, MaxTryCount, RetryDelayMinutes, TrackingWaitHours; elle tarama için OverlapMinutes, MaxOrdersPerRun);
   bölüm yoksa sınıftaki varsayılanlar geçerlidir, panelden değiştirilmez.
@@ -2013,7 +2031,8 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   bu bildirimi göndermez.
 - **Panel** `OrderSmsController` (`api/OrderSms`, şirket kullanıcıdan): `GET settings` (şirketteki seçenekler + uygulamanın
   desteklediği ama şirkete eklenmemiş `addableSources` / `addableSmsTerminals`), `POST settings/save`
-  (`lookbackHours` null ise kayıtlı değer kalır), `GET status` (eksikler `warnings`'te; seçili sitenin bağlantı testi
+  (`lookbackHours`, `isQuietHoursEnabled`, `quietHoursStart` / `quietHoursEnd` (`HH:mm`) null ise kayıtlı değer kalır),
+  `GET status` (`heldCount`, şu an sessiz saatteyse `quietUntilDate`; eksikler `warnings`'te; seçili sitenin bağlantı testi
   geçmediyse `isSourceReady` false ve uyarı, kural `ExtensionConnectionReadiness`),
   `POST test-sms` (`orderStatusCode` verilirse o durumun metni örnek değerlerle), `POST run` (uygulama kapalıyken yalnız
   sipariş numarasıyla), `GET templates` (seçili sitenin bütün durumları; site seçilmediyse boş), `POST templates/save`,
@@ -2208,7 +2227,6 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 | İdefix | https://developer.idefix.com/api (yetkilendirme: https://developer.idefix.com/authorization) | `IIdefixService` → `Marketplace/IdefixService.cs` | `idefix` | `GetOrdersAsync(IdefixOrderQuery)` → ham JSON (`MarketplaceToolResult`) |
 | Beymen | https://partner-docs.beymen.com/ (soru-cevap: https://partner-docs.beymen.com/#soru-cevap-entegrasyonu) | `IBeymenService` → `Marketplace/BeymenService.cs` | `beymen` | `GetOrdersAsync(BeymenOrderQuery)` → `BeymenOrderResponse` |
 | Hepsiburada | https://developers.hepsiburada.com/tr/companies/hepsiburada?category=baslangic&product=baslangic&version=v1.0&guide=getting-started&view=guide — sipariş listeleme referansı: https://developers.hepsiburada.com/tr/hepsiburada/reference/get_orders-merchantid-merchantid — Satıcıya Sor: https://developers.hepsiburada.com/tr/companies/hepsiburada?category=saticiya-sor-entegrasyonu&product=saticiya-sor-entegrasyonu&version=v1.0&op=Soru+Listesi&view=endpoint | `IHepsiburadaService` → `Marketplace/HepsiburadaService.cs` | `hepsiburada` | `GetOrderListAsync(HepsiburadaOrderListQuery)` → `HepsiburadaOrderPageResponse` |
-| Trendyol E-Faturam (InvoiceIntegrator) | https://developers.trendyolefaturam.com/OpenApi/trendyol-e-faturam-entegrasyon-dokumani (bireysel API kullanıcısı; Docusaurus SPA — şema sayfanın JS chunk'larında gömülü) | `ITrendyolEFaturamService` (`Core/Extension.Application/Services/InvoiceIntegrator/`) → `Extension.Persistance/Concretes/Services/InvoiceIntegrator/TrendyolEFaturamService.cs`; DTO'lar `Core/Extension.Application/DTOs/InvoiceIntegrator/` | `trendyolefaturam` | — (fatura oluşturma/iptal/durum, mükellef sorgulama) |
 | Ticimax | SOAP (site bazlı): `https://{site}/Servis/SiparisServis.svc`, `https://{site}/Servis/UyeServis.svc`, `https://{site}/Servis/UrunServis.svc` — örnek site: https://outfit-man.com | `ITicimaxService` → `Website/TicimaxService.cs`; WCF proxy'ler `Core/Application/Connected Services/Ticimax{Order,Customer,Product}Service/` | `ticimax` | `GetOrdersAsync(TicimaxOrderQuery)` → `List<WebSiparis>` |
 | Çiçeksepeti | https://ciceksepeti.dev (ürün: `urun/urun-listeleme-v2`, `urun/stokvefiyat-guncelleme-v2`, `urun/urunislemleri-kontrolu`; sipariş: `siparis/siparis-listeleme`, `siparis/fatura-gonderim`; iade: `iade-siparisler/iade-siparislerin-cekilmesi`, `iade-siparisler/iade-siparisi-teslim-aldim`; soru: `soru-cevap-yonetimi/urun-sorularini-{cekme,cevaplama}`) — site WebFetch'e 403 verir, tarayıcı User-Agent'lı curl ile okunur | `ICicekSepetiService` → `Marketplace/CicekSepetiService.cs` | `ciceksepeti` | `GetOrdersAsync(CicekSepetiOrderQuery)` → `CicekSepetiOrderResponse` |
 | Modanisa | https://marketplace-docs.modanisa.net/home (sipariş: `/find-orderv2`, ürün: `/find-product`, fiyat: `/update-price`, stok: `/update-quantity`) | `IModanisaService` → `Marketplace/ModanisaService.cs` | `modanisa` | `GetOrdersAsync(ModanisaOrderQuery)` → `MarketplaceToolResult` (ham JSON) |
@@ -2222,7 +2240,6 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 - **Beymen**: Prod `https://partner-api.beymen.com/`, test `https://stage-partner-api.beymen.com/` (`siteurl` ile değiştirilir); Basic auth (`api_key:api_secret`), tarihler `yyyy-MM-dd` (gün hassasiyetinde), `page`/`size` sayfalama. Siparişler `GET /orders`. Müşteri soruları: `GET /questions/filter` (`status` sayısal QnAStatus: 0 PendingResponse, 1 IssueReported, 2 Rejected, 3 PendingPlatformReview, 4 MerchantResponded, 5 PlatformResponded; servis enum adını da kabul edip sayıya çevirir; `size` varsayılan 10), `POST /questions/{id}/answer` (`{"answer"}`) ve `POST /questions/{id}/report-issue` (`{"reportReason"}`); yazma uçları gövdesiz 200 döner, servis `{"success":true}` ile sarar. Yazma tool'ları (`beymen_answer_customer_question`, `beymen_report_question_issue`) tool açıklamasında kullanıcı onayı ister. Ürünler `GET /products` (`barcode`, `modelCode`, `stockCode`, `status`; `page` 0 tabanlı) — her ürün tek varyanttır, kart = `modelCode`; servis tipli model döner (`BeymenProductListResponse`), hatada `AppErrors.BeymenApiError` fırlatır. Ürün kodu önce model kodu, yoksa stok kodu olarak aranır. Ürün API'sinde tarih filtresi **yoktur**: `by-date-range` aralıktaki siparişleri sayfa sayfa tarar ve satırlardaki modellerin kartlarını döner (`HasMore` + `NextPage`); WMS adaptörü (`BeymenItemSourceAdapter`) her sayfada bir sipariş sayfası işler.
 - **İdefix**: Kimlik doğrulama `X-API-KEY` header'ı = `base64(api_key:api_secret)` (Basic değil); `vendor_id` yola girer. İki modül: PIM (ürün, stok/fiyat, ürün ve sipariş soruları) `pim_base_url`, OMS (sevkiyat, fatura linki, iade) `oms_base_url` — test ortamında ayrı host'lardır (`https://ide-pimapi.idefiks.net/api/connector`, `https://ide-omsapi.idefiks.net/api/shipment/connect`, IP yetkisi ister). Siparişler satıcı bazlı "shipment"tır: `orderNumber` ana sipariş, `id` sevkiyat numarası (fatura linki sevkiyat id'sine gider). Uçlar: `GET pim/pool/{vendorId}/list`, `POST pim/catalog/{vendorId}/inventory-upload` (→ `batchRequestId`; fiyat verilip `comparePrice` boşsa 0 gönderilir) + `GET .../inventory-result/{batchId}`, `GET oms/{vendorId}/list`, `POST oms/{vendorId}/{shipmentId}/invoice-link`, `GET oms/{vendorId}/claim-list`, `GET pim/vendor/{vendorId}/question/{filter|id}` + `POST .../question/{id}/answer` (`answer_body`), `GET pim/vendor/{vendorId}/order-question/{filter|id}` + `POST .../order-question/{id}/answer` (`answer_body`, `type`). OMS tarihleri `yyyy/MM/dd HH:mm:ss` (Türkiye saati), soru uçları unix ms; soru listesinde `limit` en fazla 50. Servis ham JSON (`MarketplaceToolResult`) döner; tool tanımları `IdefixToolCatalog`, adları `IdefixToolNames`'tedir (router yalnızca delege eder). Yazma tool'ları (`idefix_update_price_and_inventory`, `idefix_send_invoice_link`, `idefix_answer_customer_question`, `idefix_answer_order_question`) kullanıcı onayı ister. HTTP `api/extension/idefix/...`. Extension kaydı: `Migrations/Extension/2026-09-22/AddIdefixExtension.sql`.
 - **Hepsiburada**: Tekil sipariş/paket sorgusu `order_base_url` (varsayılan `https://mpop.hepsiburada.com`); listeleme OMS `oms_base_url` (varsayılan `https://oms-external.hepsiburada.com`) → `GET /orders/merchantid/{seller_id}?offset&limit&begindate&enddate`. `limit` en fazla 100, `offset` 0'dan başlar; tarih biçimi `yyyy-MM-dd HH:mm`; aralık en fazla 24 saat (aşılırsa Hepsiburada `enddate`'i yok sayıp `begindate`+24s uygular). Satıcıya Sor `asktoseller_base_url` (varsayılan `https://api-asktoseller-merchant.hepsiburada.com`, test `https://api-asktoseller-merchant-sit.hepsiburada.com`), diğer API'lerden farklı olarak `merchantId` header'ı da ister: `GET /api/v1.0/issues` (`page` 1 tabanlı, `size` varsayılan 25; `status` sayısal 1 WaitingForAnswer / 2 Answered / 3 Rejected / 4 AutoClosed, çoklu durum tekrarlı `status=` parametresiyle; `sortBy` 0 CreatedAt / 1 ModifiedAt, `desc` varsayılan true; `source` 1 sipariş dışı / 2 siparişle ilgili; servis enum adını da kabul edip sayıya çevirir), `POST /api/v1.0/issues/{number}/answer` (multipart/form-data: `Answer` en fazla 2000 karakter + opsiyonel `file[]`; cevap süresi 1 iş günü, `expireDate` dolunca soru AutoClosed olur ve cevaplanamaz) ve `GET /api/v1.0/issues/count` (durum bazlı sayılar). Yanıt şeması belgelenmediğinden bu üç uç ham JSON (`MarketplaceToolResult`) döner. Yazma tool'u (`hepsiburada_answer_customer_question`) tool açıklamasında kullanıcı onayı ister. Ürün bilgisi: `GetProductsByBarcodeAsync` / `GetProductsByProductCodeAsync` (kod "HB" ile başlıyorsa hbSku, değilse merchantSku) katalog `all-products-of-merchant` ucunu kullanır; katalogda tarih filtresi olmadığından `GetProductsByDateRangeAsync` aralıktaki OMS siparişlerini 24 saatlik pencerelerle tarar (en fazla 31 gün, 150 istek) ve sipariş alan ürünlerin katalog bilgisini sayfalı döner (katalogda yoksa sipariş satırından doldurulur). WMS'e aktarımda (`HepsiburadaItemSourceAdapter`) aynı variantGroupId'li kayıtlar tek ürün kartıdır; ürün kodu tek varyantta merchantSku, çok varyantta SKU'ların ortak ön ekidir; `DateField` yok sayılır.
-- **Trendyol E-Faturam**: Canlı `https://apigateway.trendyolecozum.com`, test `https://stage-apigateway.trendyolefaturam.com` (`base_url`). `POST /api/auth/signin` (`{email,password}`) token'ı yanıt header'ında `x-access-token` olarak döner; sonraki isteklerde aynı header gönderilir. Token `IMemoryCache`'te JWT `exp`'e kadar tutulur, 401'de bir kez yeniden giriş yapılır; signIn loglamasız istemciyle atılır (şifre ExtensionRequestLogs'a düşmez). Fatura gövdelerindeki zorunlu `companyId`/`userId` istekte yoksa `company_id`/`user_id` ayarından, o da yoksa token claim'lerinden doldurulur; `source` varsayılanı `WEB`. Tutarlar **kuruş** (`long`): 114,55 TL → 11455. İnternet satışı e-arşivde `paymentInfo.purchaseUrl` + `paymentMeans` ve `deliveryInfo` zorunlu. Uçlar: `GET /api/invoice/taxpayers/{taxId}`, `POST .../documents/earchive`, `earchive-by-file` ve `outgoing-einvoice-by-file` (multipart: `invoiceFile` XML + `additionalInformation` JSON), `POST .../earchive/cancel`, `GET .../earchive/status/{uuid}`, `POST .../outgoing-einvoice`, `GET .../outgoing-einvoice/status/{uuid}`, `GET .../sent-reply/{companyId}/{uuid}`, `POST .../outgoing-einvoice/resend`. İptal/yeniden gönderim gövdesiz 200 döner; hatalar problem+json (`title`/`detail`). Status kodları: 10 PROCESSING … 205 CONFIRMED, 305 CANCELLED, 405 FAILED. AI tool'ları yalnızca sorgu + onaylı yazma (`trendyolefaturam_get_taxpayers`, `_get_earchive_status`, `_get_einvoice_status`, `_get_sent_reply`, `_cancel_earchive`, `_resend_einvoice`); fatura oluşturma yalnızca HTTP (`api/extension/trendyolefaturam/...`) üzerinden. Extension kaydı: `Migrations/Extension/2026-09-19/AddTrendyolEFaturamExtension.sql`.
 - **Ticimax**: WCF `BasicHttpBinding` (https ise Transport security). `SelectSiparis(UyeKodu, WebSiparisFiltre, WebSiparisSayfalama)`; int filtrelerde `-1` = tümü. Sıralama `ID DESC`, sayfa boyutu en fazla 100, ürün/ödeme detayları (`UrunGetir`/`OdemeGetir`) açık gelir. Servis hatası yutulur ve boş liste döner (log'a yazılır). Sohbet araçlarının metotları `TicimaxService.Chat.cs`'tedir; sipariş durumu yalnız hazırlık / teslimat durumlarına alınır (iptal, iade, silme reddedilir), stok güncellemesinden sonra stok yeniden okunur.
 - **Çiçeksepeti**: Canlı `https://apis.ciceksepeti.com/api/v1/`, test `https://sandbox-apis.ciceksepeti.com/api/v1/` (`base_url`; test ve canlı API key'leri ayrıdır). Header `x-api-key`; `User-Agent` = `seller_id` veya `"{seller_id}-{integrator_name}"` (seller_id boşsa gönderilmez). Ürünler `GET Products` (`Page` 1 tabanlı, `PageSize` en fazla 60; aynı sorgu 10 dk'da bir). Stok/fiyat `PUT Products/price-and-stock` (tedarikçi `stockCode` ile, en fazla 200 kalem, `stockQuantity` veya `salesPrice` zorunlu, `listPrice` yalnızca `salesPrice` ile; aynı gövde 30 dk'da bir) → `batchId`, sonuç `GET Products/batch-status/{batchId}` (Pending/Processing/Success/Failed/Warning). Siparişler `POST Order/GetOrders` (alt sipariş = `orderItemId` bazında satır; `page` 0 tabanlı, `pageSize` en fazla 100, `orderNo`/`orderItemNo` yoksa tarih zorunlu ve en fazla 14 gün; aynı gövde dakikada bir). Fatura `POST Branch/SendInvoiceMail` (`orderItemId` + base64 PDF `document` veya PDF `documentUrl`; müşteriye mail atılır; yalnızca HTTP, AI tool'u yok). İadeler `POST Order/getcanceledorders` (tarih yoksa son 1 ay, en fazla 1 ay; sipariş tarihi ile iptal-iade tarihi birlikte gönderilemez) ve `POST Order/refundprocessstartreceivedprocess` (`orderItemIds`; yalnızca "İade Süreci Başladı" → "İade Tedarikçide"). Sorular `GET sellerquestions` (`CreateStartDate`/`CreateEndDate` unix ms, `Id` yoksa zorunlu, en fazla 32 gün), `PUT sellerquestions/{id}` (`branchActionId` 1 yayınla: answer; 2 yalnızca müşteriye: answer + `branchActionDetailId`; 3 uygunsuz içerik: `branchDescription`; 4 başka satıcıya ait: hepsi boş — servis bu kuralları doğrular), `GET sellerquestions/actions`. Doküman ile örnek yanıtın tipleri uyuşmadığından kargo firması/teslimat tipi/parça no metin (`NumberOrStringJsonConverter`), `isOrderStatusActive` gibi alanlar `FlexibleBooleanJsonConverter` ile okunur. Servis tipli model döner, hatada `AppErrors.CicekSepetiApiError`; yazma/okuma şeması belgelenmemiş uçlar `CicekSepetiRawResponse` (ham JSON) döner. HTTP `api/extension/ciceksepeti/{products, products/price-and-stock, products/batch-status, orders, orders/invoice, claims, claims/refund-received, customer-questions, customer-questions/answer, customer-questions/actions}`. Yazma tool'ları (`ciceksepeti_update_price_and_stock`, `ciceksepeti_mark_refund_received`, `ciceksepeti_answer_customer_question`) tool açıklamasında kullanıcı onayı ister. İstek sınırları (rate limit) serviste uygulanmaz. Extension kaydı: `Migrations/Extension/2026-09-22/AddCicekSepetiExtension.sql`.
 - **Modanisa**: Canlı `https://marketplace.modanisa.com/api/marketplace`, test `https://marketplace-stg.modanisa.com/api/marketplace` (`base_url`; test ortamı için sunucu IP'si Modanisa'ya bildirilmeli). Basic auth (`username:password`); `User-Agent` zorunlu: `"{username} - {integrator_name}"`, ayar boşsa `SelfIntegration`. Tarih biçimi `yyyy-MM-dd HH:mm:ss`, `page` 1 tabanlı. Doküman GET parametrelerini hem tabloda hem örnekte JSON gövde olarak verdiğinden GET istekleri sorgu dizesi + JSON gövdeyi birlikte taşır. Siparişler `GET /orderListV2` (`startDateTime`/`endDateTime` zorunlu, aralık en fazla 7 gün — verilmezse son 7 gün; `paymentStatus` approved/pending/rejected, `dateType` order/payment, `orderId`, `sort` ASC/DESC). Ürünler `GET /products/filter` (`product_id`, `barcode`, `request_id`, `start_date`/`end_date` gönderim tarihi, `approve`, `product_type` api/all) — gönderim durumu + hata + varyant/stok döner. Fiyat `POST /updateProductPrice` (`{"Products":[{variant_id|barcode, price, old_price?}]}`, old_price > price) ve stok `POST /updateProductStock` (`{"Products":[{variant_id|barcode, quantity}]}`) asenkron işlenir, `batchId` döner. Modanisa bazı hataları 200 + `"success": false` ile döndüğünden servis gövdedeki `success`'i de kontrol eder. Tüm uçlar ham JSON (`MarketplaceToolResult`) döner; HTTP `api/extension/modanisa/{orders, products, products/price, products/stock}`. Yazma tool'ları (`modanisa_update_price`, `modanisa_update_stock`) tool açıklamasında kullanıcı onayı ister. Extension kaydı: `Migrations/Extension/2026-09-22/AddModanisaExtension.sql`.
@@ -2258,5 +2275,4 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 | `yurticicargo` | `api_key_go`/`user_name` + `api_secret_go`/`password` (gönderici ödemeli), `api_key_ao` + `api_secret_ao` (alıcı ödemeli) | `ws_url`, `tax_number`, `tax_office_name`, `tax_office_id` |
 | `suratcargo` | `api_key_go`/`user_name` + `password_go`/`password` (gönderici ödemeli), `api_key_ao` + `password_ao` (alıcı ödemeli); iptal için `customer_code_go`/`customer_code` ve `customer_code_ao` | `ws_url` |
 | `hepsijetcargo` | `user_name`, `password`; oluşturma için `company_name`, `abbreviation_code`, `company_address_id`, `xdock_abbreviation_code`, `sender_city`, `sender_address` | `sender_town` (boşsa `sender_city`) |
-| `trendyolefaturam` | `email`, `password` | `base_url` (varsayılan canlı gateway), `source` (varsayılan `WEB`), `company_id`, `user_id` (boşsa token'dan) |
 | `nebim` | `nebim_integrator_url`, `databaseName`, `userGroupCode`, `userName`, `password` | — (Nebim veritabanına doğrudan bağlanılmaz; tüm sorgular Integrator `RunProc` ile `NebimQueries.ProcedureName` üzerinden çalışır) |

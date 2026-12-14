@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -136,6 +137,16 @@ public class StorefrontCartService(
     {
         var cart = await GetOpenCartAsync(session.Id, cancellationToken);
         return cart is null ? new StorefrontCartCard([], 0, 0, DefaultCurrency) : ToCard(cart);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StorefrontSiteCartLine>> GetSiteLinesAsync(StorefrontChatSession session, CancellationToken cancellationToken = default)
+    {
+        var cart = await GetOpenCartAsync(session.Id, cancellationToken);
+        return cart?.Lines
+            .OrderBy(l => l.CreatedDate)
+            .Select(l => new StorefrontSiteCartLine(l.ExternalVariantId, l.ProductName, l.Quantity))
+            .ToList() ?? [];
     }
 
     private Task<StorefrontCart?> GetOpenCartAsync(Guid sessionId, CancellationToken cancellationToken)

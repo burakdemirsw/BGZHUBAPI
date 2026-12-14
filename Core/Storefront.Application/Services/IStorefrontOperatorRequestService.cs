@@ -18,10 +18,16 @@ public interface IStorefrontOperatorRequestService
     bool IsEnabled(StorefrontWidget widget);
 
     /// <summary>
+    /// Ziyaretçinin telefonu bilinmeden talep iletilmez (ayar: telefon ilk cevaptan sonra isteniyor): yetkili, sohbetten ayrılan
+    /// müşteriye ulaşamaz. Telefon karttaki düğmeye basılınca istenir.
+    /// </summary>
+    bool IsPhoneRequired(StorefrontWidget widget, StorefrontChatSession session);
+
+    /// <summary>
     /// Onay kartını hazırlar ve konuyu oturuma yazar; oturumu kaydetmez (asistan mesajıyla birlikte kaydedilir). İstek zaten
     /// açıksa yeniden sorulmaz, null döner.
     /// </summary>
-    StorefrontOperatorRequestCard? Offer(StorefrontChatSession session, string? reason);
+    StorefrontOperatorRequestCard? Offer(StorefrontWidget widget, StorefrontChatSession session, string? reason);
 
     /// <summary>
     /// İsteği açar ve mağazaya bildirir. İstek zaten açıksa yalnız son bildirimin üzerinden yeterli süre geçtiyse hatırlatır.

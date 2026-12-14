@@ -1,0 +1,9 @@
+Sürüm 1.0.0.77 - 14.12.2026 18:00
+
+E-Ticaret AI Asistanı
+- ikas sitelerinde sohbetten sipariş alınabilir. Sipariş ikas mağazanıza ödemesi beklenen sipariş olarak açılır; havale / EFT ve kapıda ödeme çalışır. Mağaza ayardan açana kadar kapalıdır. Açarken bağlantınızın izni ve ödeme yöntemleriniz kontrol edilir, eksik varsa ne yapacağınız yazılır.
+- Sohbetten sipariş alma Ticimax sitelerinde de kapatılabilir.
+- Birden çok ikas mağazası bağlı olduğunda bağlantılar birbirine karışmaz.
+
+E-Ticaret SMS
+- Sessiz saatler: şirketin seçtiği saatlerde müşteriye SMS gitmez; SMS'ler kaydedilip saat bitince sırayla gönderilir. Başarısız SMS'lerin yeniden denemesi ve takip numarası sonradan gelen SMS'ler de bu saatlerde bekler. Mağaza ayardan açana kadar kapalıdır.

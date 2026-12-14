@@ -7,12 +7,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Extension.Application.DTOs.InvoiceIntegrator;
 using Extension.Application.DTOs.Marketplace;
 using Ai.Application.Services;
-using Extension.Application.Services.InvoiceIntegrator;
 using Extension.Application.Services.Marketplace;
-using Extension.Persistance.Concretes.Services.InvoiceIntegrator;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
@@ -72,12 +69,6 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string YurticiGetTrackingTool = "yurtici_get_tracking";
     private const string ArasGetTrackingTool = "aras_get_tracking";
     private const string SuratGetTrackingTool = "surat_get_tracking";
-    private const string TrendyolEFaturamGetTaxPayersTool = "trendyolefaturam_get_taxpayers";
-    private const string TrendyolEFaturamGetEArchiveStatusTool = "trendyolefaturam_get_earchive_status";
-    private const string TrendyolEFaturamGetEInvoiceStatusTool = "trendyolefaturam_get_einvoice_status";
-    private const string TrendyolEFaturamGetSentReplyTool = "trendyolefaturam_get_sent_reply";
-    private const string TrendyolEFaturamCancelEArchiveTool = "trendyolefaturam_cancel_earchive";
-    private const string TrendyolEFaturamReSendEInvoiceTool = "trendyolefaturam_resend_einvoice";
 
     // Modeller sayısal argümanları bazen string olarak gönderir ("quantity":"10"); bu durumda argümanlar düşmesin.
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -114,10 +105,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         ["arascargo"] = "arascargo",
         ["surat"] = "suratcargo",
         ["suratkargo"] = "suratcargo",
-        ["suratcargo"] = "suratcargo",
-        ["trendyolefaturam"] = TrendyolEFaturamService.ProviderCode,
-        ["trendyolefatura"] = TrendyolEFaturamService.ProviderCode,
-        ["efaturam"] = TrendyolEFaturamService.ProviderCode
+        ["suratcargo"] = "suratcargo"
     };
 
     private readonly ITrendyolService _trendyolService;
@@ -137,7 +125,6 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly IYurticiCargoService _yurticiCargoService;
     private readonly IArasCargoService _arasCargoService;
     private readonly ISuratCargoService _suratCargoService;
-    private readonly ITrendyolEFaturamService _trendyolEFaturamService;
     private readonly IExtensionRequestLogContextAccessor _extensionRequestLogContextAccessor;
 
     /// <summary>
@@ -164,7 +151,6 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         IYurticiCargoService yurticiCargoService,
         IArasCargoService arasCargoService,
         ISuratCargoService suratCargoService,
-        ITrendyolEFaturamService trendyolEFaturamService,
         IExtensionRequestLogContextAccessor extensionRequestLogContextAccessor)
     {
         _trendyolService = trendyolService;
@@ -184,7 +170,6 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         _yurticiCargoService = yurticiCargoService;
         _arasCargoService = arasCargoService;
         _suratCargoService = suratCargoService;
-        _trendyolEFaturamService = trendyolEFaturamService;
         _extensionRequestLogContextAccessor = extensionRequestLogContextAccessor;
         _extraToolSets =
         [
@@ -285,15 +270,6 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             "yurticicargo" => [BuildYurticiTrackingTool()],
             "arascargo" => [BuildArasTrackingTool()],
             "suratcargo" => [BuildSuratTrackingTool()],
-            TrendyolEFaturamService.ProviderCode =>
-            [
-                BuildTrendyolEFaturamTaxPayersTool(),
-                BuildTrendyolEFaturamEArchiveStatusTool(),
-                BuildTrendyolEFaturamEInvoiceStatusTool(),
-                BuildTrendyolEFaturamSentReplyTool(),
-                BuildTrendyolEFaturamCancelEArchiveTool(),
-                BuildTrendyolEFaturamReSendEInvoiceTool()
-            ],
             _ => []
         };
 
@@ -385,8 +361,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(ArasGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(SuratGetTrackingTool, StringComparison.OrdinalIgnoreCase)
             || IsCicekSepetiTool(toolName)
-            || IsN11Tool(toolName)
-            || IsTrendyolEFaturamTool(toolName);
+            || IsN11Tool(toolName);
     }
 
     private static bool IsCicekSepetiTool(string toolName)
@@ -399,14 +374,6 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             || toolName.Equals(CicekSepetiGetCustomerQuestionsTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(CicekSepetiAnswerCustomerQuestionTool, StringComparison.OrdinalIgnoreCase)
             || toolName.Equals(CicekSepetiGetQuestionActionsTool, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsTrendyolEFaturamTool(string toolName)
-        => toolName.Equals(TrendyolEFaturamGetTaxPayersTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TrendyolEFaturamGetEArchiveStatusTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TrendyolEFaturamGetEInvoiceStatusTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TrendyolEFaturamGetSentReplyTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TrendyolEFaturamCancelEArchiveTool, StringComparison.OrdinalIgnoreCase)
-            || toolName.Equals(TrendyolEFaturamReSendEInvoiceTool, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsModanisaTool(string toolName)
         => toolName.Equals(ModanisaGetOrdersTool, StringComparison.OrdinalIgnoreCase)
@@ -513,9 +480,6 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
 
         if (IsN11Tool(toolName))
             return N11ToolNames.ProviderCode;
-
-        if (IsTrendyolEFaturamTool(toolName))
-            return TrendyolEFaturamService.ProviderCode;
 
         return "unknown";
     }
@@ -956,52 +920,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             }
         }
 
-        if (IsTrendyolEFaturamTool(toolName))
-            return await ExecuteTrendyolEFaturamToolAsync(companyId, toolName, payload, cancellationToken);
-
         return MarketplaceToolResult.Fail("unknown", toolName, "Marketplace tool bulunamadı.");
-    }
-
-    private async Task<MarketplaceToolResult> ExecuteTrendyolEFaturamToolAsync(Guid companyId, string toolName, string payload, CancellationToken cancellationToken)
-    {
-        const string provider = TrendyolEFaturamService.ProviderCode;
-
-        if (toolName.Equals(TrendyolEFaturamGetTaxPayersTool, StringComparison.OrdinalIgnoreCase))
-        {
-            var query = DeserializeOrDefault<TrendyolEFaturamTaxPayerQuery>(payload) ?? new TrendyolEFaturamTaxPayerQuery();
-            return await ExecuteTypedAsync(provider, TrendyolEFaturamGetTaxPayersTool,
-                () => _trendyolEFaturamService.GetTaxPayersAsync(companyId, query, cancellationToken), r => r.Count);
-        }
-
-        if (toolName.Equals(TrendyolEFaturamCancelEArchiveTool, StringComparison.OrdinalIgnoreCase))
-        {
-            var request = DeserializeOrDefault<TrendyolEFaturamCancelEArchiveRequest>(payload) ?? new TrendyolEFaturamCancelEArchiveRequest();
-            return await ExecuteTypedAsync(provider, TrendyolEFaturamCancelEArchiveTool,
-                () => _trendyolEFaturamService.CancelEArchiveAsync(companyId, request, cancellationToken), _ => 1);
-        }
-
-        if (toolName.Equals(TrendyolEFaturamReSendEInvoiceTool, StringComparison.OrdinalIgnoreCase))
-        {
-            var request = DeserializeOrDefault<TrendyolEFaturamReSendEInvoiceRequest>(payload) ?? new TrendyolEFaturamReSendEInvoiceRequest();
-            return await ExecuteTypedAsync(provider, TrendyolEFaturamReSendEInvoiceTool,
-                () => _trendyolEFaturamService.ReSendOutgoingEInvoiceAsync(companyId, request, cancellationToken), _ => 1);
-        }
-
-        // Kalan tool'lar tek bir faturayı ETTN ile sorgular.
-        var invoiceQuery = DeserializeOrDefault<TrendyolEFaturamInvoiceQuery>(payload);
-        if (invoiceQuery?.InvoiceUuid is not { } invoiceUuid || invoiceUuid == Guid.Empty)
-            return MarketplaceToolResult.Fail(provider, toolName, "invoiceUuid (fatura ETTN) zorunludur.");
-
-        if (toolName.Equals(TrendyolEFaturamGetEArchiveStatusTool, StringComparison.OrdinalIgnoreCase))
-            return await ExecuteTypedAsync(provider, TrendyolEFaturamGetEArchiveStatusTool,
-                () => _trendyolEFaturamService.GetEArchiveStatusAsync(companyId, invoiceUuid, cancellationToken), _ => 1);
-
-        if (toolName.Equals(TrendyolEFaturamGetEInvoiceStatusTool, StringComparison.OrdinalIgnoreCase))
-            return await ExecuteTypedAsync(provider, TrendyolEFaturamGetEInvoiceStatusTool,
-                () => _trendyolEFaturamService.GetOutgoingEInvoiceStatusAsync(companyId, invoiceUuid, cancellationToken), _ => 1);
-
-        return await ExecuteTypedAsync(provider, TrendyolEFaturamGetSentReplyTool,
-            () => _trendyolEFaturamService.GetSentReplyAsync(companyId, invoiceUuid, cancellationToken), _ => 1);
     }
 
     /// <summary>
@@ -2198,94 +2117,6 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["referenceId"] = new() { Type = "string", Description = "Sürat takipte kullanılacak referenceId/WebSiparisKodu (zorunlu)." }
                 },
                 Required = ["referenceId"]
-            }
-        };
-
-    private static OpenAiTool BuildTrendyolEFaturamTaxPayersTool()
-        => new()
-        {
-            Type = "function",
-            Name = TrendyolEFaturamGetTaxPayersTool,
-            Description = "Trendyol E-Faturam'da bir VKN/TCKN'nin e-fatura mükellefi olup olmadığını ve posta kutusu etiketlerini (alias) sorgular. Sonuç boşsa alıcı e-fatura mükellefi değildir ve e-arşiv fatura kesilir; doluysa e-fatura kesilir ve alias targetAlias olarak kullanılır. Gerekli ayarlar: email, password.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Type = "object",
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["taxId"] = new() { Type = "string", Description = "10 haneli VKN veya 11 haneli TCKN." },
-                    ["showDeleted"] = new() { Type = "boolean", Description = "true ise silinmiş etiketleri de getirir (opsiyonel)." }
-                },
-                Required = ["taxId"]
-            }
-        };
-
-    private static OpenAiTool BuildTrendyolEFaturamEArchiveStatusTool()
-        => BuildTrendyolEFaturamInvoiceQueryTool(
-            TrendyolEFaturamGetEArchiveStatusTool,
-            "Trendyol E-Faturam'da bir e-arşiv faturanın durumunu ETTN ile getirir. " + TrendyolEFaturamStatusLegend + " gibStatus: REPORTED (GİB'e raporlandı) / READY_TO_BE_REPORTED (raporlanmayı bekliyor).");
-
-    private static OpenAiTool BuildTrendyolEFaturamEInvoiceStatusTool()
-        => BuildTrendyolEFaturamInvoiceQueryTool(
-            TrendyolEFaturamGetEInvoiceStatusTool,
-            "Trendyol E-Faturam'da bir giden e-faturanın durumunu ETTN ile getirir. " + TrendyolEFaturamStatusLegend);
-
-    private static OpenAiTool BuildTrendyolEFaturamSentReplyTool()
-        => BuildTrendyolEFaturamInvoiceQueryTool(
-            TrendyolEFaturamGetSentReplyTool,
-            "Trendyol E-Faturam'da giden bir ticari e-faturaya alıcının verdiği yanıtı getirir. responseType: APPROVED (kabul), AUTO_APPROVED (süre dolunca otomatik kabul), DENIED (red), RETURNED (iade); red/iade gerekçesi note alanındadır.");
-
-    private static OpenAiTool BuildTrendyolEFaturamCancelEArchiveTool()
-        => new()
-        {
-            Type = "function",
-            Name = TrendyolEFaturamCancelEArchiveTool,
-            Description = "Trendyol E-Faturam'da bir e-arşiv faturayı iptal eder. Bu geri alınamaz bir yazma işlemidir: yalnızca kullanıcı iptal edilecek faturayı (ETTN/fatura no) açıkça onayladıktan sonra çağır. Gerekli ayarlar: email, password.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Type = "object",
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["invoiceUuid"] = new() { Type = "string", Format = "uuid", Description = "İptal edilecek e-arşiv faturanın ETTN'si (UUID)." }
-                },
-                Required = ["invoiceUuid"]
-            }
-        };
-
-    private static OpenAiTool BuildTrendyolEFaturamReSendEInvoiceTool()
-        => new()
-        {
-            Type = "function",
-            Name = TrendyolEFaturamReSendEInvoiceTool,
-            Description = "Trendyol E-Faturam'da giden bir e-faturayı yeniden gönderir; alıcı etiketi yanlışsa newTargetAlias ile doğru etiket verilir (trendyolefaturam_get_taxpayers ile bulunur). Bu bir yazma işlemidir: yalnızca kullanıcı açıkça onayladıktan sonra çağır. Gerekli ayarlar: email, password.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Type = "object",
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["invoiceUuid"] = new() { Type = "string", Format = "uuid", Description = "Yeniden gönderilecek e-faturanın ETTN'si (UUID)." },
-                    ["newTargetAlias"] = new() { Type = "string", Description = "Yeni alıcı etiketi, örn. urn:mail:defaultpk@firma.com.tr (opsiyonel)." }
-                },
-                Required = ["invoiceUuid"]
-            }
-        };
-
-    private const string TrendyolEFaturamStatusLegend =
-        "status kodları: 10 PROCESSING, 20 PROCESSING_DOCUMENT, 29 DOCUMENT_ERROR, 30 CREATED, 40 SENT_TO_GIB, 50 WAITING_FOR_REPLY, 100 DENYING, 105 DENIED, 200 CONFIRMING, 205 CONFIRMED, 305 CANCELLED, 405 FAILED.";
-
-    private static OpenAiTool BuildTrendyolEFaturamInvoiceQueryTool(string toolName, string description)
-        => new()
-        {
-            Type = "function",
-            Name = toolName,
-            Description = description + " Gerekli ayarlar: email, password.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Type = "object",
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["invoiceUuid"] = new() { Type = "string", Format = "uuid", Description = "Faturanın ETTN'si (UUID)." }
-                },
-                Required = ["invoiceUuid"]
             }
         };
 }

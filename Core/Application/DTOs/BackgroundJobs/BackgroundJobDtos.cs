@@ -14,7 +14,6 @@ public static class BackgroundJobCodes
     public const string ExchangeRateSync = "EXCHANGE_RATE_SYNC";
     public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";
     public const string StorefrontImageIndex = "STOREFRONT_IMAGE_INDEX";
-    public const string StorefrontPaymentCheck = "STOREFRONT_PAYMENT_CHECK";
     public const string StorefrontPriceAlert = "STOREFRONT_PRICE_ALERT";
     public const string StorefrontTransferFollowUp = "STOREFRONT_TRANSFER_FOLLOW_UP";
     public const string StorefrontCartReminder = "STOREFRONT_CART_REMINDER";
@@ -34,7 +33,7 @@ public static class BackgroundJobCodes
     public static string? AppCodeOf(string? code) => code switch
     {
         MarketplaceQuestionSync or MarketplaceQuestionAutoAnswer or MarketplaceQuestionDeadlinePush => BackgroundJobApps.MarketplaceQuestions,
-        StorefrontCatalogSync or StorefrontImageIndex or StorefrontPaymentCheck
+        StorefrontCatalogSync or StorefrontImageIndex
             or StorefrontPriceAlert or StorefrontTransferFollowUp or StorefrontCartReminder or StorefrontProductPairs
             or StorefrontOperatorWait => BackgroundJobApps.StorefrontAssistant,
         WmsOrderSync => BackgroundJobApps.Wms,

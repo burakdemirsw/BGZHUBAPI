@@ -8,11 +8,12 @@ namespace OrderSms.Persistance.Concretes.Services.Common;
 internal static class OrderSmsMessageMapper
 {
     /// <summary>
-    /// Panelden yeniden gönderilebilir mi: gönderilmemiş (başarısız ya da sonucu bilinmeyen), metni ve numarası olan kayıt.
-    /// Takip numarası bekleyen kaydın metni henüz yazılmadığı için gönderilemez.
+    /// Panelden gönderilebilir mi: gönderilmemiş (başarısız, sonucu bilinmeyen ya da sessiz saatte bekleyen), metni ve
+    /// numarası olan kayıt. Takip numarası bekleyen kaydın metni henüz yazılmadığı için gönderilemez.
     /// </summary>
     public static bool CanRetry(OrderSmsMessage message)
         => message.StatusCode is OrderSmsCodes.MessageStatuses.Failed or OrderSmsCodes.MessageStatuses.Sending
+               or OrderSmsCodes.MessageStatuses.Held
            && !string.IsNullOrWhiteSpace(message.Message)
            && !string.IsNullOrWhiteSpace(message.PhoneNumber);
 
@@ -31,5 +32,6 @@ internal static class OrderSmsMessageMapper
         message.SentDate,
         message.ErrorMessage,
         message.CreatedDate,
-        CanRetry(message));
+        CanRetry(message),
+        message.StatusCode == OrderSmsCodes.MessageStatuses.Held ? message.SendAfterDate : null);
 }

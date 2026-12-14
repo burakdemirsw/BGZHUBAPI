@@ -104,6 +104,11 @@ public sealed class OrderSmsDispatchService(
             throw OrderSmsErrors.MessageNotRetryable;
 
         var smsProviderCode = await ResolveSmsProviderCodeAsync(companyId, cancellationToken);
+
+        // Sessiz saatte bekleyen SMS'i kullanıcı beklemeden gönderebilir; takip turu aynı anda aldıysa ikinci kez gitmez.
+        if (message.StatusCode == OrderSmsCodes.MessageStatuses.Held && !await dispatcher.TryClaimHeldAsync(message.Id, cancellationToken))
+            throw OrderSmsErrors.MessageAlreadySent;
+
         await dispatcher.SendAsync(message, smsProviderCode, cancellationToken);
 
         return OrderSmsMessageMapper.ToResponse(message);

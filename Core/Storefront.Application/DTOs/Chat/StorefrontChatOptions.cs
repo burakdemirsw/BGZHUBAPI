@@ -38,10 +38,6 @@ public class StorefrontChatOptions
     /// çözülemez.
     /// </summary>
     public string ClientBaseUrl { get; set; } = "https://hub.raftakip.com";
-    /// <summary>API'nin internetteki adresi: PayTR'nin ödeme bildirimi ve ödemeden dönüş sayfası bu adrestedir.</summary>
-    public string ApiBaseUrl { get; set; } = "https://hubapi.raftakip.com";
-    /// <summary>Kartla ödeme formunun açık kalacağı süre (dakika).</summary>
-    public int PaymentFormMinutes { get; set; } = 30;
 
     /// <summary>AI'a bağlam olarak verilen son mesaj sayısı.</summary>
     public int AssistantHistoryLimit { get; set; } = 20;

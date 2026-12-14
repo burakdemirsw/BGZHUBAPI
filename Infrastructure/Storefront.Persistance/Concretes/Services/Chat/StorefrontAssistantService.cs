@@ -242,7 +242,7 @@ public class StorefrontAssistantService(
         var (widget, session) = (turn.Widget, turn.Session);
         var site = StorefrontDomainRules.Split(widget.AllowedDomains).FirstOrDefault() ?? "e-ticaret";
         // Eklenti için kapatılan yöntem önerilmez (sohbette sunulan seçeneklerle aynı liste).
-        var paymentMethods = await paymentMethodService.GetAvailableAsync(widget, session, cancellationToken: cancellationToken);
+        var paymentMethods = await paymentMethodService.GetAvailableAsync(widget, cancellationToken);
         // Genel kayıtlar önce, sonra şirketin kayıtları; ikisi de sıra numarasına göre.
         var entries = await knowledgeBaseService.GetPromptEntriesAsync(widget.CompanyId, KnowledgeBaseApps.StorefrontAssistant, null, cancellationToken);
 
@@ -288,7 +288,7 @@ public class StorefrontAssistantService(
         if (cashOnDeliveryRules.Count > 0)
             builder.AppendLine($"- Kapıda ödeme ücreti ve üst limiti: {string.Join(" ", cashOnDeliveryRules)} Ücret sorulursa yalnız bunu esas al (mağaza bilgilerinde farklı yazsa da); ücret sipariş özetinde toplama kendiliğinden eklenir. Limiti aşan sepette kapıda ödeme sözü verme, diğer ödeme yöntemlerini söyle.");
         if (paymentMethods.Any(p => p.Code == StorefrontCodes.PaymentMethods.CardOnline))
-            builder.AppendLine("- Kartla ödeme, sipariş onaylanınca gösterilen karttan açılan PayTR'nin güvenli ödeme formunda yapılır; kart bilgisi sohbete yazılmaz. Ödemenin alınıp alınmadığını yalnız gösterilen sonuç kartından bilirsin, tahmin etme. Ödeme tamamlanmadıysa karttaki \"Tekrar dene\" ya da \"Ödeme yöntemini değiştir\" düğmesini söyle; iade isteyeni mağazaya yönlendir.");
+            builder.AppendLine("- Kartla ödeme sitenin kendi ödeme sayfasında yapılır: ziyaretçi \"Siparişi tamamla\"dan sonra kartı seçince sepetindeki ürünler sitedeki sepetine eklenir ve ödeme sayfası açılır; siparişini orada verir. Üye girişi yaptıysa ürünler üyeliğindeki sepete eklenir. Taksit ve kart kampanyalarını ödeme sayfasında göreceğini söyle, kendin bilgi verme. Orada verilen siparişi ve ödemeyi sohbette görmezsin: alındı ya da alınmadı deme.");
         StorefrontCouponTool.AppendRules(builder, turn.Coupon, turn.CanOrder);
         builder.AppendLine($"- {(turn.Coupon == StorefrontCouponState.None ? "İndirim, kupon" : "Yukarıdaki kupon dışında indirim, kupon")}, özel fiyat ya da kesin teslim tarihi sözü verme. Mağaza bilgilerinde olmayan konularda kesin konuşma, müşteri hizmetlerine yönlendir.");
         builder.AppendLine("- Site ve ürünler dışındaki konulara girme; nazikçe alışverişe dön.");
@@ -527,6 +527,9 @@ public class StorefrontAssistantService(
                         break;
                     case StorefrontCodes.CardTypes.OrderSummary:
                         notes.Add($"sipariş özeti gösterildi ({GetNumber(card, "itemCount")} ürün, ödeme: {GetString(card, "paymentMethodName")})");
+                        break;
+                    case StorefrontCodes.CardTypes.SiteCheckout:
+                        notes.Add($"kartla ödeme seçildi; {GetNumber(card, "itemCount")} ürün sitenin sepetine eklenip sitenin ödeme sayfası açıldı, siparişin verilip verilmediği bilinmiyor");
                         break;
                     case StorefrontCodes.CardTypes.CardPayment:
                         notes.Add("kartla ödeme formu gösterildi; ödeme alındıysa ayrıca sipariş sonucu yazılır");
@@ -1058,10 +1061,13 @@ public class StorefrontAssistantService(
     /// <summary>Onay alınmadıysa yalnız sorar (kart); bildirim ancak ziyaretçi onaylayınca ya da kendisi isteyince gider.</summary>
     private async Task<string> NotifyOperatorAsync(string? reason, bool isConfirmed, AssistantTurn turn, CancellationToken cancellationToken)
     {
-        if (!isConfirmed && operatorRequestService.Offer(turn.Session, reason) is { } offer)
+        var isPhoneRequired = operatorRequestService.IsPhoneRequired(turn.Widget, turn.Session);
+        if ((!isConfirmed || isPhoneRequired) && operatorRequestService.Offer(turn.Widget, turn.Session, reason) is { } offer)
         {
             SetOperatorRequestCard(turn, offer);
-            return Serialize(new { status = "confirmation_shown", note = "Henüz bildirilmedi; ziyaretçi karttaki düğmeyle ya da yazarak onaylayacak." });
+            return isPhoneRequired
+                ? Serialize(new { status = "phone_required", note = "Henüz bildirilmedi. Ziyaretçi karttaki \"Evet, bildir\" düğmesine basıp açılan forma ad soyad ve telefonunu yazınca bildirilir; bunu kısaca söyle. Telefonu mesajla isteme." })
+                : Serialize(new { status = "confirmation_shown", note = "Henüz bildirilmedi; ziyaretçi karttaki düğmeyle ya da yazarak onaylayacak." });
         }
         if (!isConfirmed)
             return Serialize(new { status = "already_notified" });

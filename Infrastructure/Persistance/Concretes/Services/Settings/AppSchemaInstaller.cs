@@ -44,6 +44,8 @@ namespace Persistance.Concretes.Services.Settings
             "SmartAlerts.Tables.sql",
             "StorefrontOrderReturn.Fields.sql",
             "StorefrontOrderEnabled.Fields.sql",
+            "OrderSmsQuietHours.Fields.sql",
+            "StorefrontPhoneAfterAnswer.Fields.sql",
         ];
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

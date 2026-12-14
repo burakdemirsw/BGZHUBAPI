@@ -13,8 +13,7 @@ using Storefront.Persistance.Concretes.Services.Common;
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
 /// <summary>
-/// Sohbete asistan mesajı yazar, sohbetin özetini günceller ve açık panel ekranlarına bildirir. Ziyaretçinin isteğine verilen
-/// cevapta da sonradan gelen sonuçta da (kartla ödeme) kullanılır.
+/// Sohbete asistan mesajı yazar, sohbetin özetini günceller ve açık panel ekranlarına bildirir.
 /// </summary>
 public class StorefrontAssistantMessageWriter(
     IStorefrontRepository<StorefrontChatMessage> messageRepository,

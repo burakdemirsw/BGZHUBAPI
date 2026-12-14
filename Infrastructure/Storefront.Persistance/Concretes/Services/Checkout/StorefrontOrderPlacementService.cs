@@ -28,12 +28,9 @@ public class StorefrontOrderPlacementService(
     IStorefrontRepository<StorefrontOrder> orderRepository,
     IStorefrontRepository<StorefrontOrderLine> orderLineRepository,
     IStorefrontRepository<StorefrontPaymentMethod> paymentMethodRepository,
-    IStorefrontRepository<StorefrontPayment> paymentRepository,
-    IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontCustomerService customerService,
     IStorefrontPhoneVerificationService phoneVerification,
     IStorefrontPaymentMethodService paymentMethodService,
-    IStorefrontCardPaymentService cardPaymentService,
     IStorefrontProductService productService,
     IStorefrontCouponService couponService,
     StorefrontOrderGatewayResolver gatewayResolver,
@@ -60,7 +57,7 @@ public class StorefrontOrderPlacementService(
     /// <inheritdoc />
     public async Task<StorefrontActionResult> BuildSummaryAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontCustomer customer, StorefrontStockCheck? stock = null, CancellationToken cancellationToken = default)
     {
-        var (address, payment) = await ResolveCheckoutAsync(widget, session, cart, customer, cancellationToken);
+        var (address, payment) = await ResolveCheckoutAsync(widget, cart, customer, cancellationToken);
 
         // Özet canlı fiyat ve stokla gösterilir; aynı istekte az önce bakıldıysa site ikinci kez okunmaz.
         stock ??= await CheckStockAsync(widget, cart, cancellationToken);
@@ -93,7 +90,7 @@ public class StorefrontOrderPlacementService(
             var placed = await orderRepository
                 .GetWhere(o => o.SessionId == session.Id && o.IdempotencyKey == key, tracking: false)
                 .FirstOrDefaultAsync(cancellationToken);
-            if (placed is not null && !await CanConfirmAgainAsync(placed, cancellationToken))
+            if (placed is not null && !CanConfirmAgain(placed))
                 return await ExistingResultAsync(widget, placed, cancellationToken);
         }
 
@@ -108,19 +105,14 @@ public class StorefrontOrderPlacementService(
         if (widget.IsPhoneVerificationEnabled && !phoneVerification.IsVerified(session, mobile))
             throw StorefrontErrors.PhoneVerificationRequired;
 
-        var (address, payment) = await ResolveCheckoutAsync(widget, session, cart, customer, cancellationToken);
-        var isCard = payment.Code == StorefrontCodes.PaymentMethods.CardOnline;
-        var payer = new StorefrontPaymentCustomer(
-            $"{customer.FirstName} {customer.LastName}".Trim(), mobile, customerService.GetEmail(customer), FormatPaymentAddress(address), clientIp);
-        if (isCard)
-            cardPaymentService.EnsureReady(payer);
+        var (address, payment) = await ResolveCheckoutAsync(widget, cart, customer, cancellationToken);
 
         // Sepetin siparişi gönderiliyor ya da gönderildiyse ikinci sipariş açılmaz.
         var order = await orderRepository
             .GetWhere(o => o.CartId == cart.Id)
             .Include(o => o.Lines)
             .FirstOrDefaultAsync(cancellationToken);
-        if (order is not null && !await CanConfirmAgainAsync(order, cancellationToken))
+        if (order is not null && !CanConfirmAgain(order))
             return await ExistingResultAsync(widget, order, cancellationToken);
 
         // Onay anında stok ve fiyat yeniden okunur (okunamazsa hata); değiştiyse sipariş verilmez, güncel özet döner.
@@ -142,19 +134,16 @@ public class StorefrontOrderPlacementService(
 
         var customerNote = StorefrontContactRules.Optional(note, "Sipariş notu", MaxNoteLength);
 
-        // Sipariş önce "gönderiliyor" (kartla ödemede "ödeme bekleniyor") durumuyla yazılır; dış sisteme gönderim bundan
-        // sonra başlar.
+        // Sipariş önce "gönderiliyor" durumuyla yazılır; dış sisteme gönderim bundan sonra başlar.
         var isNew = order is null;
         order = await PrepareOrderAsync(order, widget, session, cart, customer, address, payment, stock, summary, customerNote, clientIp);
-        if (isCard)
-            order.StatusCode = StorefrontCodes.OrderStatuses.AwaitingPayment;
         try
         {
             await orderRepository.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException ex)
         {
-            // Siparişin ödemesi tam bu sırada alındı ya da aynı onay ikinci kez geldi: diğer istek sonuçlandırıyor.
+            // Aynı onay ikinci kez geldi: diğer istek sonuçlandırıyor.
             logger.LogWarning(ex, "Storefront siparişi onaylanırken değişti: OrderId={OrderId}", order.Id);
             throw StorefrontErrors.OrderInProgress;
         }
@@ -171,137 +160,15 @@ public class StorefrontOrderPlacementService(
             return await ExistingResultAsync(widget, concurrent, CancellationToken.None);
         }
 
-        // Kartla ödemede sipariş siteye ödeme alınınca yazılır (SendPaidAsync).
-        if (isCard)
-        {
-            var card = await cardPaymentService.StartAsync(order, payer, cancellationToken);
-            return new StorefrontActionResult(
-                "Ödemenizi PayTR'nin güvenli formunda yapın. Ödemeniz alınınca siparişiniz oluşturulacak ve sipariş numaranız buraya yazılacak.",
-                card);
-        }
-
         // Ziyaretçi bağlantıyı kesse de gönderim yarıda bırakılmaz: buradan sonrası iptal belirteci almaz.
         return await SendAsync(widget, cart, order, customer, mobile, address, payment);
     }
 
-    /// <summary>
-    /// Sepetin siparişi yeniden onaylanabilir mi: oluşturulamamış ya da ödemesi tamamlanmamış sipariş evet. Ödemesi alınmış
-    /// sipariş oluşturulamadıysa hayır; müşteri ikinci kez ödemesin, mağaza kendisine döner.
-    /// </summary>
-    private async Task<bool> CanConfirmAgainAsync(StorefrontOrder order, CancellationToken cancellationToken)
-        => order.StatusCode switch
-        {
-            StorefrontCodes.OrderStatuses.AwaitingPayment => true,
-            StorefrontCodes.OrderStatuses.Failed => !IsCard(order) || !await paymentRepository
-                .GetWhere(p => p.OrderId == order.Id && p.StatusCode == StorefrontCodes.PaymentStatuses.Paid, tracking: false)
-                .AnyAsync(cancellationToken),
-            _ => false,
-        };
+    /// <summary>Oluşturulamamış sipariş yeniden onaylanabilir; eskiden sohbette alınan kart ödemesinde yarım kalan da öyle.</summary>
+    private static bool CanConfirmAgain(StorefrontOrder order)
+        => order.StatusCode is StorefrontCodes.OrderStatuses.Failed or StorefrontCodes.OrderStatuses.AwaitingPayment;
 
-    private static bool IsCard(StorefrontOrder order) => order.PaymentMethodCode == StorefrontCodes.PaymentMethods.CardOnline;
-
-    /// <inheritdoc />
-    public async Task<StorefrontActionResult> SendPaidAsync(StorefrontChatSession session, StorefrontOrder order, StorefrontPayment payment)
-    {
-        var widget = await widgetRepository.GetWhere(w => w.Id == session.WidgetId, tracking: false).FirstOrDefaultAsync();
-        var cart = await cartRepository.GetWhere(c => c.Id == order.CartId).FirstOrDefaultAsync();
-        var customer = await customerService.GetAsync(order.CustomerId);
-        var mobile = customer is null ? null : customerService.GetMobile(customer);
-        var address = await customerService.GetAddressAsync(order.CustomerId, order.ShippingAddressId);
-        var option = widget is null ? null : await paymentMethodService.GetOptionAsync(widget, order.PaymentMethodCode);
-        if (widget is null || cart is null || customer is null || mobile is null || address is null || option is null)
-        {
-            logger.LogError("Storefront ödemesi alınan siparişin bilgileri eksik: OrderId={OrderId}, Address={HasAddress}, Payment={HasOption}",
-                order.Id, address is not null, option is not null);
-            return await FailPaidAsync(order, payment, "Siparişin müşteri, adres ya da ödeme yöntemi bilgisi bulunamadı.");
-        }
-
-        return await SendAsync(widget, cart, order, customer, mobile, address, option, payment);
-    }
-
-    /// <inheritdoc />
-    public async Task<StorefrontActionResult> HoldPaidAsync(StorefrontOrder order, StorefrontPayment payment, StorefrontPaidHoldReason reason)
-    {
-        switch (reason)
-        {
-            case StorefrontPaidHoldReason.AlreadyPlaced:
-                payment.ErrorMessage = "Bu sipariş daha önce verilmişti, bu ödeme fazladan yapıldı; tutarı PayTR Mağaza Paneli'nden iade edin.";
-                payment.UpdatedDate = DateTime.UtcNow;
-                await paymentRepository.SaveChangesAsync();
-                await NotifyPaidProblemAsync(order, payment.ErrorMessage);
-                return await PaidHoldResultAsync(order,
-                    "Ödemeniz alındı ancak siparişiniz daha önce verilmişti. Mağaza fazladan ödediğiniz tutar için sizinle iletişime geçecek.");
-
-            case StorefrontPaidHoldReason.SendInterrupted:
-                order.ErrorMessage = "Ödeme alındı ama siparişin siteye gönderimi yarıda kaldı; sitede açılıp açılmadığını kontrol edin.";
-                await CloseOrderAsync(order);
-                await NotifyPaidProblemAsync(order, order.ErrorMessage);
-                return PendingResult(null, order, await GetPaymentNameAsync(order, CancellationToken.None), uncertain: true);
-
-            default:
-                return await FailPaidAsync(order, payment, payment.PaidAmount < payment.Amount
-                    ? "Alınan tutar sipariş tutarından az."
-                    : "Müşteri, ödeme formu açıkken siparişini değiştirdi; ödeme önceki özet için yapıldı.");
-        }
-    }
-
-    /// <summary>Ödemesi alınan sipariş siteye yazılamadı: sepet kapanır (yeniden ödenmesin), mağazaya bildirilir.</summary>
-    private async Task<StorefrontActionResult> FailPaidAsync(StorefrontOrder order, StorefrontPayment payment, string error)
-    {
-        var paid = payment.IsTest
-            ? "Deneme ödemesi yapıldı"
-            : $"Ödeme alındı ({(payment.PaidAmount ?? payment.Amount).ToString("N2", Turkish)} TL)";
-        order.StatusCode = StorefrontCodes.OrderStatuses.Failed;
-        // Sipariş sonradan başka yöntemle denenmiş olabilir; parayı kartla ödeyen müşteriye yeniden ödetilmez.
-        order.PaymentMethodCode = StorefrontCodes.PaymentMethods.CardOnline;
-        order.ErrorMessage = Truncate($"{paid} ama sipariş siteye yazılamadı: {error}", MaxErrorLength);
-        await CloseOrderAsync(order);
-        await NotifyPaidProblemAsync(order, order.ErrorMessage);
-
-        return await PaidHoldResultAsync(order,
-            "Ödemeniz alındı ancak siparişiniz henüz oluşturulamadı. Mağaza sizinle iletişime geçecek; lütfen yeniden ödeme yapmayın.");
-    }
-
-    /// <summary>Siparişi kaydeder ve sepetini kapatır.</summary>
-    private async Task CloseOrderAsync(StorefrontOrder order)
-    {
-        var now = DateTime.UtcNow;
-        order.UpdatedDate = now;
-        if (await cartRepository.GetWhere(c => c.Id == order.CartId).FirstOrDefaultAsync() is { } cart)
-            CloseCart(cart, now);
-        await orderRepository.SaveChangesAsync();
-    }
-
-    private async Task<StorefrontActionResult> PaidHoldResultAsync(StorefrontOrder order, string message)
-        => new("Ödemeniz alındı.",
-            new StorefrontOrderResultCard(
-                StorefrontCodes.OrderResultStatuses.Pending,
-                null,
-                order.GrandTotal,
-                order.CurrencyCode,
-                await GetPaymentNameAsync(order, CancellationToken.None),
-                null,
-                message));
-
-    private async Task NotifyPaidProblemAsync(StorefrontOrder order, string? error)
-    {
-        var customer = await customerService.GetAsync(order.CustomerId);
-        await pushNotifier.NotifyPaidOrderProblemAsync(new StorefrontOrderPush(
-            order.CompanyId,
-            order.Id,
-            order.SessionId,
-            order.ExternalOrderNumber ?? order.ExternalOrderId,
-            order.GrandTotal,
-            order.CurrencyCode,
-            await GetPaymentNameAsync(order, CancellationToken.None),
-            IsBankTransfer: false,
-            customer is null ? string.Empty : $"{customer.FirstName} {customer.LastName}".Trim(),
-            customer is null ? null : customerService.GetMobile(customer),
-            error,
-            IsPaid: true), CancellationToken.None);
-    }
-
-    /// <summary>Siparişi siteye yazar. <paramref name="paid"/> kartla ödemesi alınmış siparişte doludur.</summary>
+    /// <summary>Siparişi siteye yazar.</summary>
     private async Task<StorefrontActionResult> SendAsync(
         StorefrontWidget widget,
         StorefrontCart cart,
@@ -309,8 +176,7 @@ public class StorefrontOrderPlacementService(
         StorefrontCustomer customer,
         string mobile,
         StorefrontCustomerAddress address,
-        StorefrontPaymentMethodOption payment,
-        StorefrontPayment? paid = null)
+        StorefrontPaymentMethodOption payment)
     {
         IStorefrontOrderGateway gateway;
         string? externalCustomerId;
@@ -325,7 +191,7 @@ public class StorefrontOrderPlacementService(
         {
             // Üye / adres yazılamadıysa sipariş gönderilmemiştir; ziyaretçi tekrar deneyebilir.
             logger.LogError(ex, "Storefront siparişi için üye / adres yazılamadı: OrderId={OrderId}", order.Id);
-            return await FailAsync(order, customer, mobile, payment, "Üye / adres yazılamadı: " + ex.Message, paid);
+            return await FailAsync(order, customer, mobile, payment, "Üye / adres yazılamadı: " + ex.Message);
         }
 
         var gatewayOrder = new StorefrontGatewayOrder(
@@ -334,11 +200,9 @@ public class StorefrontOrderPlacementService(
             externalAddressId,
             externalAddressId,
             StorefrontCustomerService.ToGatewayAddress(address, mobile),
-            new StorefrontGatewayPayment(payment.Code, payment.ExternalPaymentType, payment.ExternalPaymentOptionId, payment.ExternalBankAccountId, payment.IsCashOnDelivery, order.PaymentFee,
-                paid is null ? null : new StorefrontGatewayCardPayment(StorefrontPaymentRules.Reference(paid), paid.IsTest)),
+            new StorefrontGatewayPayment(payment.Code, payment.ExternalPaymentType, payment.ExternalPaymentOptionId, payment.ExternalBankAccountId, payment.IsCashOnDelivery, order.PaymentFee),
             widget.ShippingCompanyExternalId,
             order.CurrencyCode,
-            // Sepet ödeme beklenirken değişmiş olabilir; müşterinin onayladığı satırlar siparişte durur.
             order.Lines
                 .Select(l => new StorefrontGatewayOrderLine(l.ExternalProductId, l.ExternalVariantId, l.Quantity, l.UnitPrice, l.VatRate))
                 .ToList(),
@@ -371,7 +235,7 @@ public class StorefrontOrderPlacementService(
         if (!result.Succeeded)
         {
             logger.LogWarning("Storefront siparişi dış sistemde reddedildi: OrderId={OrderId}, Error={Error}", order.Id, result.ErrorMessage);
-            return await FailAsync(order, customer, mobile, payment, result.ErrorMessage ?? "Sipariş oluşturulamadı.", paid);
+            return await FailAsync(order, customer, mobile, payment, result.ErrorMessage ?? "Sipariş oluşturulamadı.");
         }
 
         var sentDate = DateTime.UtcNow;
@@ -420,8 +284,7 @@ public class StorefrontOrderPlacementService(
             payment.Code == StorefrontCodes.PaymentMethods.BankTransfer,
             $"{customer.FirstName} {customer.LastName}".Trim(),
             mobile,
-            order.ErrorMessage,
-            IsCard(order));
+            order.ErrorMessage);
 
     /// <summary>Yeni sipariş kaydı açar ya da başarısız olmuş kaydı (sepet başına tek kayıt) yeniden kullanır.</summary>
     private async Task<StorefrontOrder> PrepareOrderAsync(
@@ -507,12 +370,8 @@ public class StorefrontOrderPlacementService(
         StorefrontCustomer customer,
         string mobile,
         StorefrontPaymentMethodOption payment,
-        string error,
-        StorefrontPayment? paid)
+        string error)
     {
-        if (paid is not null)
-            return await FailPaidAsync(order, paid, error);
-
         var now = DateTime.UtcNow;
         order.StatusCode = StorefrontCodes.OrderStatuses.Failed;
         order.ErrorMessage = Truncate(error, MaxErrorLength);
@@ -532,17 +391,13 @@ public class StorefrontOrderPlacementService(
                 "Siparişiniz oluşturulamadı. Biraz sonra tekrar deneyebilir ya da mağazayla iletişime geçebilirsiniz."));
     }
 
-    /// <summary>Daha önce onaylanmış siparişin sonucu (gönderildi / gönderiliyor / ödemesi alındı ama oluşturulamadı).</summary>
+    /// <summary>Daha önce onaylanmış siparişin sonucu (gönderildi / gönderiliyor).</summary>
     private async Task<StorefrontActionResult> ExistingResultAsync(StorefrontWidget widget, StorefrontOrder order, CancellationToken cancellationToken)
     {
         var paymentName = await GetPaymentNameAsync(order, cancellationToken);
-        return order.StatusCode switch
-        {
-            StorefrontCodes.OrderStatuses.Sent => SentResult(widget, order, paymentName, order.PaymentMethodCode),
-            // Eşzamanlı ikinci onay: ödeme formunu ilk istek açıyor.
-            StorefrontCodes.OrderStatuses.AwaitingPayment => throw StorefrontErrors.OrderInProgress,
-            _ => PendingResult(widget, order, paymentName, uncertain: order.ErrorMessage is not null),
-        };
+        return order.StatusCode == StorefrontCodes.OrderStatuses.Sent
+            ? SentResult(widget, order, paymentName, order.PaymentMethodCode)
+            : PendingResult(widget, order, paymentName, uncertain: order.ErrorMessage is not null);
     }
 
     private async Task<string> GetPaymentNameAsync(StorefrontOrder order, CancellationToken cancellationToken)
@@ -558,12 +413,9 @@ public class StorefrontOrderPlacementService(
         var message = new StringBuilder("Siparişiniz alındı.");
         if (!string.IsNullOrWhiteSpace(number))
             message.Append($" Sipariş numaranız: {number}.");
-        message.Append(paymentCode switch
-        {
-            StorefrontCodes.PaymentMethods.BankTransfer => " Ödemeyi aşağıdaki hesaba havale / EFT ile yapabilirsiniz; açıklamaya sipariş numaranızı yazın.",
-            StorefrontCodes.PaymentMethods.CardOnline => " Ödemeniz kartınızla alındı.",
-            _ => " Ödemeyi siparişinizi teslim alırken yapacaksınız.",
-        });
+        message.Append(isBankTransfer
+            ? " Ödemeyi aşağıdaki hesaba havale / EFT ile yapabilirsiniz; açıklamaya sipariş numaranızı yazın."
+            : " Ödemeyi siparişinizi teslim alırken yapacaksınız.");
         if (order.PaymentFee > 0)
             message.Append($" Toplama {StorefrontProductAlertRules.PriceText(order.PaymentFee, order.CurrencyCode)} kapıda ödeme ücreti dahildir.");
         if (order.DiscountTotal > 0)
@@ -581,15 +433,11 @@ public class StorefrontOrderPlacementService(
                 message.ToString()));
     }
 
-    private static StorefrontActionResult PendingResult(StorefrontWidget? widget, StorefrontOrder order, string paymentName, bool uncertain)
+    private static StorefrontActionResult PendingResult(StorefrontWidget widget, StorefrontOrder order, string paymentName, bool uncertain)
     {
-        var message = (uncertain, IsCard(order)) switch
-        {
-            (true, true) => "Ödemeniz alındı ancak siparişinizin oluştuğu doğrulanamadı. Mağaza kontrol edip sizinle iletişime geçecek; lütfen yeniden ödeme yapmayın.",
-            (true, false) => "Siparişiniz mağazaya iletildi ancak sonucu doğrulanamadı. Mağaza kontrol edip sizinle iletişime geçecek; lütfen siparişi tekrar vermeyin.",
-            (false, true) => "Ödemeniz alındı, siparişiniz oluşturuluyor; sonucu birazdan bu sohbette görünecek.",
-            _ => "Siparişiniz işleniyor; sonucu birkaç saniye içinde bu sohbette görünecek.",
-        };
+        var message = uncertain
+            ? "Siparişiniz mağazaya iletildi ancak sonucu doğrulanamadı. Mağaza kontrol edip sizinle iletişime geçecek; lütfen siparişi tekrar vermeyin."
+            : "Siparişiniz işleniyor; sonucu birkaç saniye içinde bu sohbette görünecek.";
         return new StorefrontActionResult(
             "Siparişiniz işleniyor.",
             new StorefrontOrderResultCard(
@@ -598,13 +446,13 @@ public class StorefrontOrderPlacementService(
                 order.GrandTotal,
                 order.CurrencyCode,
                 paymentName,
-                order.PaymentMethodCode == StorefrontCodes.PaymentMethods.BankTransfer ? widget?.BankTransferInfo : null,
+                order.PaymentMethodCode == StorefrontCodes.PaymentMethods.BankTransfer ? widget.BankTransferInfo : null,
                 message));
     }
 
-    /// <summary>Teslimat adresi ve ödeme yöntemi; eksikse ilgili adımın hatası.</summary>
+    /// <summary>Teslimat adresi ve ödeme yöntemi; eksikse ilgili adımın hatası. Kartla ödemede sipariş sitede verilir, sohbette onaylanmaz.</summary>
     private async Task<(StorefrontCustomerAddress Address, StorefrontPaymentMethodOption Payment)> ResolveCheckoutAsync(
-        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontCustomer customer, CancellationToken cancellationToken)
+        StorefrontWidget widget, StorefrontCart cart, StorefrontCustomer customer, CancellationToken cancellationToken)
     {
         var address = cart.ShippingAddressId is { } addressId
             ? await customerService.GetAddressAsync(customer.Id, addressId, cancellationToken)
@@ -612,8 +460,8 @@ public class StorefrontOrderPlacementService(
         if (address is null)
             throw StorefrontErrors.CheckoutAddressRequired;
 
-        var options = await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken);
-        var payment = options.FirstOrDefault(o => o.Code == cart.PaymentMethodCode)
+        var options = await paymentMethodService.GetAvailableAsync(widget, cancellationToken);
+        var payment = options.FirstOrDefault(o => o.Code == cart.PaymentMethodCode && !StorefrontPaymentRules.IsSiteCheckout(o.Code))
             ?? throw StorefrontErrors.CheckoutPaymentRequired;
         EnsureWithinLimit(cart, payment);
 
@@ -744,7 +592,6 @@ public class StorefrontOrderPlacementService(
 
         var notice = payment.Code switch
         {
-            StorefrontCodes.PaymentMethods.CardOnline => "Onayladığınızda PayTR'nin güvenli ödeme formu açılır; ödemeniz alınınca siparişiniz oluşturulur.",
             StorefrontCodes.PaymentMethods.BankTransfer => "Havale / EFT bilgileri sipariş onaylandıktan sonra gösterilecek.",
             // Toplam kartın üstünde kalır; ücret onay düğmesinin yanında da görülsün.
             _ when paymentFee > 0 => $"Siparişinizi teslim alırken {StorefrontProductAlertRules.PriceText(grandTotal, cart.CurrencyCode)} ödeyeceksiniz ({StorefrontProductAlertRules.PriceText(paymentFee, cart.CurrencyCode)} kapıda ödeme ücreti dahil).",
@@ -809,9 +656,6 @@ public class StorefrontOrderPlacementService(
         var zip = string.IsNullOrWhiteSpace(address.ZipCode) ? string.Empty : $" {address.ZipCode}";
         return $"{address.RecipientFirstName} {address.RecipientLastName}{phone} — {StorefrontAddressText.FullLine(address)}, {address.DistrictName} / {address.CityName}{zip}";
     }
-
-    private static string FormatPaymentAddress(StorefrontCustomerAddress address)
-        => $"{StorefrontAddressText.FullLine(address)}, {address.DistrictName} / {address.CityName}";
 
     private static void CloseCart(StorefrontCart cart, DateTime now)
     {

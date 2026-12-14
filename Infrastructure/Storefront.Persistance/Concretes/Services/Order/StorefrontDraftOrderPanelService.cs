@@ -57,7 +57,6 @@ public class StorefrontDraftOrderPanelService(
         };
 
         var sessions = sessionRepository.GetAll(tracking: false);
-        var awaiting = AwaitingPaymentOrders();
         var rows = await ApplyStage(filtered, stage)
             .OrderByDescending(c => c.UpdatedDate)
             .ThenBy(c => c.Id)
@@ -73,7 +72,6 @@ public class StorefrontDraftOrderPanelService(
                 c.CurrencyCode,
                 c.CreatedDate,
                 c.UpdatedDate,
-                IsAwaitingPayment = awaiting.Any(o => o.CartId == c.Id),
                 Session = sessions
                     .Where(s => s.Id == c.SessionId)
                     .Select(s => new { s.CustomerId, s.VisitorPhone, s.VisitorName, s.LastSeenDate })
@@ -94,7 +92,7 @@ public class StorefrontDraftOrderPanelService(
                 return new StorefrontDraftOrderListItemResponse(
                     r.Id,
                     r.SessionId,
-                    StageOf(r.CustomerId, r.ShippingAddressId, r.PaymentMethodCode, r.IsAwaitingPayment),
+                    StageOf(r.CustomerId, r.ShippingAddressId, r.PaymentMethodCode),
                     contact?.FullName ?? r.Session?.VisitorName,
                     contact?.Phone ?? VisitorPhone(r.Session?.VisitorPhone),
                     StorefrontConversationRules.IsOnline(r.Session?.LastSeenDate, now),
@@ -131,7 +129,6 @@ public class StorefrontDraftOrderPanelService(
         var paymentMethodName = cart.PaymentMethodCode is { } paymentCode
             ? (await reader.GetPaymentMethodNamesAsync(cancellationToken)).GetValueOrDefault(paymentCode)
             : null;
-        var isAwaitingPayment = await AwaitingPaymentOrders().AnyAsync(o => o.CartId == cart.Id, cancellationToken);
         var lines = cart.Lines
             .OrderBy(l => l.CreatedDate)
             .Select(l => new StorefrontOrderPanelLineResponse(
@@ -141,7 +138,7 @@ public class StorefrontDraftOrderPanelService(
         return new StorefrontDraftOrderDetailResponse(
             cart.Id,
             cart.SessionId,
-            StageOf(cart.CustomerId, cart.ShippingAddressId, cart.PaymentMethodCode, isAwaitingPayment),
+            StageOf(cart.CustomerId, cart.ShippingAddressId, cart.PaymentMethodCode),
             contact?.FullName ?? session?.VisitorName,
             contact?.Phone ?? VisitorPhone(session?.VisitorPhone),
             contact?.Email,
@@ -177,8 +174,8 @@ public class StorefrontDraftOrderPanelService(
     };
 
     /// <summary>
-    /// Dolu ve siparişe dönüşmemiş sepetler; sipariş kaydı açılan sepet Siparişler ekranındadır. Kartla ödemesi beklenen
-    /// siparişi site henüz bilmez, sepeti taslak sayılır.
+    /// Dolu ve siparişe dönüşmemiş sepetler; sipariş kaydı açılan sepet Siparişler ekranındadır. Kartla ödemek için sitenin ödeme
+    /// sayfasına geçen ziyaretçinin siparişini sohbet bilmez, sepeti taslak kalır.
     /// </summary>
     private IQueryable<StorefrontCart> DraftCarts(Guid companyId)
     {
@@ -191,19 +188,13 @@ public class StorefrontDraftOrderPanelService(
             tracking: false);
     }
 
-    private IQueryable<StorefrontOrder> AwaitingPaymentOrders()
-        => orderRepository.GetWhere(o => o.StatusCode == StorefrontCodes.OrderStatuses.AwaitingPayment, tracking: false);
-
     // Aşağıdaki iki metot aynı kuralı taşır: biri sorguda, biri okunan satırda.
-    private IQueryable<StorefrontCart> ApplyStage(IQueryable<StorefrontCart> query, string? stage)
+    private static IQueryable<StorefrontCart> ApplyStage(IQueryable<StorefrontCart> query, string? stage)
     {
-        var awaiting = AwaitingPaymentOrders();
-        if (stage == StorefrontDraftOrderStages.Payment)
-            return query.Where(c => awaiting.Any(o => o.CartId == c.Id));
-
-        var rest = query.Where(c => !awaiting.Any(o => o.CartId == c.Id));
+        var rest = query.Where(c => c.PaymentMethodCode != StorefrontCodes.PaymentMethods.CardOnline);
         return stage switch
         {
+            StorefrontDraftOrderStages.Payment => query.Where(c => c.PaymentMethodCode == StorefrontCodes.PaymentMethods.CardOnline),
             StorefrontDraftOrderStages.Cart => rest.Where(c => c.CustomerId == null),
             StorefrontDraftOrderStages.Info => rest.Where(c => c.CustomerId != null && (c.ShippingAddressId == null || c.PaymentMethodCode == null)),
             StorefrontDraftOrderStages.Confirm => rest.Where(c => c.CustomerId != null && c.ShippingAddressId != null && c.PaymentMethodCode != null),
@@ -211,9 +202,9 @@ public class StorefrontDraftOrderPanelService(
         };
     }
 
-    private static string StageOf(Guid? customerId, Guid? shippingAddressId, string? paymentMethodCode, bool isAwaitingPayment)
+    private static string StageOf(Guid? customerId, Guid? shippingAddressId, string? paymentMethodCode)
     {
-        if (isAwaitingPayment)
+        if (StorefrontPaymentRules.IsSiteCheckout(paymentMethodCode))
             return StorefrontDraftOrderStages.Payment;
         if (customerId is null)
             return StorefrontDraftOrderStages.Cart;

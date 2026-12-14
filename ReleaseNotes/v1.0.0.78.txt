@@ -1,0 +1,9 @@
+Sürüm 1.0.0.78 - 14.12.2026 19:04
+
+E-Ticaret AI Asistanı
+- Sohbette "Sepete ekle"ye basılınca ürün sitenizdeki sepete de eklenir (Ticimax): müşteri ödeme sayfasına gidince sohbette eklediklerini
+  görür. Üye girişi gerekmez. Adet değişince, ürün çıkınca ya da sipariş sohbette verilince sitenizdeki sepet de güncellenir.
+- Ad soyad ve cep telefonu artık ilk cevaptan sonra istenebilir; müşteri girmeden de yazmaya devam eder. Yetkiliye bildirmede zorunludur.
+- Sohbette kartla ödeme değişti: müşteri kartı seçince stok yeniden kontrol edilir, ürünler sitenizdeki sepetine eklenir ve sitenizin
+  ödeme sayfası açılır. Ödeme için PayTR bilgisi gerekmez.
+- Kartla ödeme açıksa ödeme yöntemi en başta sorulur; kartı seçen müşteri sohbette ad, adres ve doğrulama kodu girmez.

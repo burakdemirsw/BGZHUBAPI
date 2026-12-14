@@ -39,8 +39,8 @@ public sealed record StorefrontGatewayAddress(
     string? ZipCode);
 
 /// <summary>
-/// Siparişin ödeme bilgisi; dış sistem kodları (Ticimax: OdemeTipi, OdemeSecenekID, HavaleHesapID). CardPayment yalnız kartla
-/// ödenmiş siparişte doludur. Fee kapıda ödeme ücretidir ve siparişin GrandTotal'ine dahildir.
+/// Siparişin ödeme bilgisi; dış sistem kodları (Ticimax: OdemeTipi, OdemeSecenekID, HavaleHesapID). Fee kapıda ödeme ücretidir ve
+/// siparişin GrandTotal'ine dahildir.
 /// </summary>
 public sealed record StorefrontGatewayPayment(
     string MethodCode,
@@ -48,11 +48,7 @@ public sealed record StorefrontGatewayPayment(
     int? ExternalPaymentOptionId,
     int? ExternalBankAccountId,
     bool IsCashOnDelivery,
-    decimal Fee,
-    StorefrontGatewayCardPayment? CardPayment = null);
-
-/// <summary>Sohbette alınan kartlı ödeme. Reference ödeme sağlayıcısındaki numarasıdır; IsTest: para çekilmedi.</summary>
-public sealed record StorefrontGatewayCardPayment(string Reference, bool IsTest);
+    decimal Fee);
 
 /// <summary>Sipariş satırı; birim fiyat KDV dahildir.</summary>
 public sealed record StorefrontGatewayOrderLine(

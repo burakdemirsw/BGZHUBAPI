@@ -2,7 +2,6 @@
 using Extension.Application.Repositories;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
-using Extension.Application.Services.InvoiceIntegrator;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
 using Extension.Application.Services.Sms;
@@ -21,7 +20,6 @@ using Extension.Persistance.Concretes.Services.Sms;
 using Extension.Persistance.Concretes.Services.Verification;
 using Extension.Persistance.Concretes.Services.Erp.Nebim;
 using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
-using Extension.Persistance.Concretes.Services.InvoiceIntegrator;
 using Extension.Persistance.Concretes.Services.Marketplace;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters;
@@ -166,9 +164,6 @@ namespace Extension.Persistance
             // Sipariş takip sayfasının kullanım verileri.
             services.AddScoped<IOrderTrackingUsageEventRepository, OrderTrackingUsageEventRepository>();
             services.AddScoped<IOrderTrackingUsageService, OrderTrackingUsageService>();
-
-            // E-fatura entegratörü
-            services.AddScoped<ITrendyolEFaturamService, TrendyolEFaturamService>();
 
             // Extension istek logları ve tool yönlendirici
             services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();

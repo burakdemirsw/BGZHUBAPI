@@ -74,7 +74,6 @@ INSERT INTO @Providers (ProviderCode, Alias) VALUES
     (N'yurticicargo', N'yurtici'), (N'yurticicargo', N'yurtiçi'), (N'yurticicargo', N'yurtiçi kargo'), (N'yurticicargo', N'yurticikargo'),
     (N'arascargo', N'aras'), (N'arascargo', N'aras kargo'), (N'arascargo', N'araskargo'),
     (N'suratcargo', N'surat'), (N'suratcargo', N'sürat'), (N'suratcargo', N'sürat kargo'), (N'suratcargo', N'suratkargo'),
-    (N'trendyolefaturam', N'trendyolefaturam'), (N'trendyolefaturam', N'trendyol e-faturam'), (N'trendyolefaturam', N'efaturam'),
     (N'nebim', N'nebim');
 
 DECLARE @Summaries TABLE (ProviderCode NVARCHAR(50) NOT NULL, Summary NVARCHAR(300) NOT NULL, Note NVARCHAR(500) NULL);
@@ -96,7 +95,6 @@ INSERT INTO @Summaries (ProviderCode, Summary, Note) VALUES
     (N'yurticicargo', N'Gönderi takibi: kargonun nerede olduğu ve teslim durumu', NULL),
     (N'arascargo', N'Gönderi takibi: kargonun nerede olduğu ve teslim durumu', NULL),
     (N'suratcargo', N'Gönderi takibi: kargonun nerede olduğu ve teslim durumu', NULL),
-    (N'trendyolefaturam', N'E-fatura ve e-arşiv durumu, mükellef sorgusu, iptal ve yeniden gönderim', NULL),
     (N'nebim', N'Sipariş, fatura, müşteri / cari ve banka hareketleri',
         N'Sorulabilecek konular firmanız için Nebim''de tanımlanan sorgulara göre değişir.');
 
@@ -176,13 +174,6 @@ INSERT INTO @Features (ProviderCode, SortOrder, Title, ExamplePrompt, IsAction) 
     (N'yurticicargo', 10, N'Takip numarasıyla gönderinin durumunu ve hareketlerini gör', N'1234567890 takip numaralı gönderi nerede?', 0),
     (N'arascargo', 10, N'Takip numarasıyla gönderinin durumunu ve hareketlerini gör', N'1234567890 takip numaralı gönderi nerede?', 0),
     (N'suratcargo', 10, N'Sipariş koduyla gönderinin durumunu ve hareketlerini gör', N'123456 sipariş kodlu gönderi nerede?', 0),
-
-    (N'trendyolefaturam', 10, N'Vergi / TC kimlik numarasının e-fatura mükellefi olup olmadığını sorgula', N'1234567890 vergi numarası e-fatura mükellefi mi?', 0),
-    (N'trendyolefaturam', 20, N'E-arşiv faturanın durumunu gör', N'ABC2026000000123 numaralı e-arşiv faturanın durumu ne?', 0),
-    (N'trendyolefaturam', 30, N'Giden e-faturanın durumunu gör', N'ABC2026000000123 numaralı e-faturanın durumu ne?', 0),
-    (N'trendyolefaturam', 40, N'Alıcının e-faturaya verdiği yanıtı gör (kabul / red / iade)', N'ABC2026000000123 faturasına alıcı ne yanıt verdi?', 0),
-    (N'trendyolefaturam', 50, N'E-arşiv faturayı iptal et', N'ABC2026000000123 numaralı e-arşiv faturayı iptal et', 1),
-    (N'trendyolefaturam', 60, N'E-faturayı yeniden gönder', N'ABC2026000000123 numaralı e-faturayı yeniden gönder', 1),
 
     (N'nebim', 10, N'Sipariş ve satış siparişlerini sorgula', N'Bugün açılan satış siparişlerini listele', 0),
     (N'nebim', 20, N'Fatura ve e-fatura belgelerini incele', N'Bu ay kesilen faturaların toplamı ne?', 0),

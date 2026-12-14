@@ -11,27 +11,26 @@ namespace Storefront.Application.Services;
 /// <summary>
 /// Widget'ta sunulan ödeme yöntemleri: aktif ortak yöntemler (StorefrontPaymentMethods), eklenti için kapatılanlar
 /// (StorefrontPaymentMethodMappings.IsEnabled = 0) çıkarılır. Dış sistem kodu eşlemede yoksa platformun varsayılanı alınır.
-/// Kartla ödeme, mağaza açmadıkça ve PayTR hesabını kaydetmedikçe sunulmaz; hesap deneme modundaysa yalnız panelin kendi
-/// deneme sohbetinde sunulur (para çekilmeden gerçek sipariş verilemesin).
+/// Kartla ödeme mağaza açmadıkça ve platform sitenin sepetine ürün taşımayı desteklemedikçe sunulmaz
+/// (<see cref="IStorefrontOrderGateway.SupportsSiteCheckout"/>).
 /// </summary>
 public interface IStorefrontPaymentMethodService
 {
     /// <summary>
-    /// Sohbette sunulan yöntemler. <paramref name="currencyCode"/> verilirse o para birimini kabul etmeyen yöntem çıkarılır. Kapıda
-    /// ödemenin üst limiti burada uygulanmaz (yöntemle birlikte döner); sepetin tutarına çağıran bakar.
+    /// Sohbette sunulan yöntemler. Kapıda ödemenin üst limiti burada uygulanmaz (yöntemle birlikte döner); sepetin tutarına çağıran
+    /// bakar.
     /// </summary>
-    Task<IReadOnlyList<StorefrontPaymentMethodOption>> GetAvailableAsync(
-        StorefrontWidget widget, StorefrontChatSession session, string? currencyCode = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StorefrontPaymentMethodOption>> GetAvailableAsync(StorefrontWidget widget, CancellationToken cancellationToken = default);
 
-    /// <summary>Yöntemin dış sistemdeki karşılığı; kapatılmış olsa da döner (ödemesi alınmış siparişin gönderimi). Platform tanımıyorsa null.</summary>
-    Task<StorefrontPaymentMethodOption?> GetOptionAsync(StorefrontWidget widget, string code, CancellationToken cancellationToken = default);
-
-    /// <summary>Mağazanın bu sitede açık bıraktığı yöntemler; widget kaydedilmeden ve sipariş alma açılmadan önce de okunur.</summary>
+    /// <summary>
+    /// Mağazanın bu sitede açık bıraktığı, siparişi siteye sohbetten yazılan yöntemler (kartla ödeme dahil değildir); widget
+    /// kaydedilmeden ve sipariş alma açılmadan önce de okunur.
+    /// </summary>
     Task<IReadOnlyList<StorefrontGatewayPaymentMethod>> GetEnabledAsync(Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Sunulabilir ödeme yöntemi ve dış sistemdeki karşılığı. MaxOrderAmount ve FeeTiers yalnız kapıda ödemede dolu olur
+/// Sunulabilir ödeme yöntemi ve dış sistemdeki karşılığı (siparişi sitede verilen kartla ödemede 0). MaxOrderAmount ve FeeTiers yalnız kapıda ödemede dolu olur
 /// (bkz. <see cref="StorefrontCashOnDeliverySettings"/>).
 /// </summary>
 public sealed record StorefrontPaymentMethodOption(

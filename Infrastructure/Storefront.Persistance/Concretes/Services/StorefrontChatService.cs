@@ -132,12 +132,13 @@ public class StorefrontChatService(
                 await sessionRepository.SaveChangesAsync();
                 var history = await GetRecentMessagesAsync(existing.Id, cancellationToken);
                 return new StorefrontChatSessionResponse(request.SessionToken.Trim(), existing.ExpireDate, false, history,
-                    NeedsPhone(widget, existing), ToRating(existing), existing.IsBlocked);
+                    StorefrontPhoneRequestRules.IsRequiredBeforeChat(widget, existing), ToRating(existing), existing.IsBlocked,
+                    IsPhoneAsked(widget, existing, history));
             }
         }
 
         var (session, token) = await CreateSessionAsync(widget, client, now);
-        return new StorefrontChatSessionResponse(token, session.ExpireDate, true, [], NeedsPhone(widget, session));
+        return new StorefrontChatSessionResponse(token, session.ExpireDate, true, [], StorefrontPhoneRequestRules.IsRequiredBeforeChat(widget, session));
     }
 
     /// <inheritdoc />
@@ -164,8 +165,10 @@ public class StorefrontChatService(
         Touch(session, DateTime.UtcNow);
         await messageWriter.AddAsync(session, result.Text, [result.Card]);
 
-        return new StorefrontChatSessionResponse(token, session.ExpireDate, isNew, await GetRecentMessagesAsync(session.Id, cancellationToken),
-            NeedsPhone(widget, session), ToRating(session), session.IsBlocked);
+        var history = await GetRecentMessagesAsync(session.Id, cancellationToken);
+        return new StorefrontChatSessionResponse(token, session.ExpireDate, isNew, history,
+            StorefrontPhoneRequestRules.IsRequiredBeforeChat(widget, session), ToRating(session), session.IsBlocked,
+            IsPhoneAsked(widget, session, history));
     }
 
     /// <summary>Yeni oturum; token yalnız burada açık döner.</summary>
@@ -294,18 +297,16 @@ public class StorefrontChatService(
             : new StorefrontSizeAdviceResponse(Form: advice.Card as StorefrontSizeFormCard);
     }
 
-    /// <summary>
-    /// Widget'ta "sohbetten önce telefon" açıksa ve oturumda telefon yoksa ziyaretçi önce başlangıç formunu doldurmalı. Ad
-    /// soyad aynı formdadır; yalnız adı eksik olan (eski) oturum durdurulmaz.
-    /// </summary>
-    private static bool NeedsPhone(StorefrontWidget widget, StorefrontChatSession session)
-        => widget.IsPhoneRequiredBeforeChat && string.IsNullOrEmpty(session.VisitorPhone);
-
     private static void EnsurePhone(StorefrontWidget widget, StorefrontChatSession session)
     {
-        if (NeedsPhone(widget, session))
+        if (StorefrontPhoneRequestRules.IsRequiredBeforeChat(widget, session))
             throw StorefrontErrors.PhoneRequiredBeforeChat;
     }
+
+    /// <summary>Açılan sohbette telefon, ziyaretçi bir şey yazdıysa istenir: sorusu cevaplanmadan bilgi istenmez.</summary>
+    private static bool IsPhoneAsked(StorefrontWidget widget, StorefrontChatSession session, IReadOnlyList<StorefrontChatMessageResponse> history)
+        => StorefrontPhoneRequestRules.IsAskedAfterAnswer(widget, session)
+            && history.Any(m => m.Role == StorefrontConversationRules.RoleName(StorefrontCodes.MessageRoles.Visitor));
 
     /// <inheritdoc />
     public async Task<SendStorefrontChatMessageResponse> SendMessageAsync(SendStorefrontChatMessageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
@@ -386,13 +387,13 @@ public class StorefrontChatService(
         {
             var notice = await AddOutOfHoursNoticeAsync(widget, session)
                 ?? (session.IsAiPaused ? null : await AddWaitingOperatorNoticeAsync(session));
-            return ToSendResponse(teaser, message, notice);
+            return ToSendResponse(widget, session, teaser, message, notice);
         }
 
         var reply = await assistantService.ReplyAsync(widget, session, photo, cancellationToken);
         var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards);
 
-        return ToSendResponse(teaser, message, answer);
+        return ToSendResponse(widget, session, teaser, message, answer);
     }
 
     /// <summary>
@@ -408,8 +409,10 @@ public class StorefrontChatService(
         return await messageWriter.AddAsync(session, text, [], updatesSummary: false);
     }
 
-    private static SendStorefrontChatMessageResponse ToSendResponse(params StorefrontChatMessage?[] messages)
-        => new(messages.OfType<StorefrontChatMessage>().Select(ToResponse).ToList());
+    private static SendStorefrontChatMessageResponse ToSendResponse(
+        StorefrontWidget widget, StorefrontChatSession session, params StorefrontChatMessage?[] messages)
+        => new(messages.OfType<StorefrontChatMessage>().Select(ToResponse).ToList(),
+            IsPhoneAsked: StorefrontPhoneRequestRules.IsAskedAfterAnswer(widget, session));
 
     /// <inheritdoc />
     public async Task<SendStorefrontChatMessageResponse> ExecuteActionAsync(StorefrontChatActionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
@@ -449,8 +452,18 @@ public class StorefrontChatService(
             ?? new StorefrontAssistantReply(result.Text, coupon is null ? [result.Card] : [result.Card, coupon]);
         var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards);
 
-        return new SendStorefrontChatMessageResponse([ToResponse(answer)]);
+        return ToSendResponse(widget, session, answer) with
+        {
+            SiteCart = ChangesCart(result.Card) ? await cartService.GetSiteLinesAsync(session, cancellationToken) : null,
+        };
     }
+
+    /// <summary>
+    /// Sepeti değiştiren ya da siparişle kapatan işlem: widget sitenin sepetini de günceller ki müşteri sitede gezerken ve ödeme
+    /// sayfasında aynı ürünleri görsün.
+    /// </summary>
+    private static bool ChangesCart(StorefrontChatCard card)
+        => card is StorefrontCartAddedCard or StorefrontCartCard or StorefrontSiteCheckoutCard or StorefrontOrderResultCard;
 
     /// <summary>
     /// Ziyaretçi "ne zaman kargoya verilir" diye sorup siparişini karttaki formla bulduysa soru cevapsız kalmasın: asistan siparişe

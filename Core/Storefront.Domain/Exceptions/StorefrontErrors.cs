@@ -27,8 +27,11 @@ public static class StorefrontErrors
     public static AppException MessageRequired => new("STOREFRONT_103", "Mesaj boş olamaz.", (int)HttpStatusCode.BadRequest);
     public static AppException MessageTooLong(int maxLength) => new("STOREFRONT_104", $"Mesaj en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException SessionMessageLimitReached => new("STOREFRONT_105", "Bu sohbette mesaj sınırına ulaşıldı; yeni bir sohbet başlatın.", (int)HttpStatusCode.TooManyRequests);
-    /// <summary>Widget'ta "sohbetten önce telefon" açık, oturumda telefon yok; widget bu kodla telefon formunu gösterir.</summary>
-    public static AppException PhoneRequiredBeforeChat => new("STOREFRONT_129", "Sohbete başlamak için ad soyad ve cep telefonunuzu girin.", (int)HttpStatusCode.BadRequest);
+    /// <summary>
+    /// Oturumda telefon yok ve istenen işlem telefon gerektiriyor ("sohbetten önce telefon" açık ya da yetkiliye bildiriliyor);
+    /// widget bu kodla telefon formunu gösterir.
+    /// </summary>
+    public static AppException PhoneRequiredBeforeChat => new("STOREFRONT_129", "Devam etmek için ad soyad ve cep telefonunuzu girin.", (int)HttpStatusCode.BadRequest);
     public static AppException VisitorNameInvalid => new("STOREFRONT_139", "Adınızı ve soyadınızı birlikte yazın.", (int)HttpStatusCode.BadRequest);
 
     // ── Sohbeti puanlama ──
@@ -244,15 +247,5 @@ public static class StorefrontErrors
     public static AppException DistrictUnknown(string city) => new("STOREFRONT_131", $"İlçeyi listeden seçin ({city}).", (int)HttpStatusCode.BadRequest);
     public static AppException QuarterUnknown(string district) => new("STOREFRONT_132", $"Mahalleyi listeden seçin ({district}).", (int)HttpStatusCode.BadRequest);
 
-    // ── Kartla ödeme (sohbet içi) ──
-    public static AppException CardPaymentEmailRequired => new("STOREFRONT_151", "Kartla ödeme için e-posta adresi gerekir. İletişim bilgilerinizi düzenleyip e-postanızı yazın.", (int)HttpStatusCode.BadRequest);
-    public static AppException CardPaymentUnavailable => new("STOREFRONT_152", "Kartla ödeme şu anda açılamıyor. Biraz sonra tekrar deneyin ya da başka bir ödeme yöntemi seçin.", (int)HttpStatusCode.BadGateway);
     public static AppException OrderInProgress => new("STOREFRONT_153", "Siparişiniz şu anda işleniyor; sonucu birazdan bu sohbette görünecek.", (int)HttpStatusCode.Conflict);
-
-    // ── PayTR hesabı (panel) ──
-    public static AppException PaymentAccountRequired => new("STOREFRONT_069", "Kartla ödemeyi açmak için önce PayTR bilgilerinizi kaydedin.", (int)HttpStatusCode.BadRequest);
-    public static AppException PaymentAccountFieldInvalid(string field, int maxLength) => new("STOREFRONT_070", $"{field} boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
-    public static AppException PaymentAccountRejected(string reason) => new("STOREFRONT_071", $"PayTR bilgileri kabul etmedi: {reason}", (int)HttpStatusCode.BadRequest);
-    public static AppException PaymentAccountUnreachable => new("STOREFRONT_072", "PayTR'ye ulaşılamadığı için bilgiler doğrulanamadı ve kaydedilmedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
-    public static AppException MaxInstallmentInvalid => new("STOREFRONT_073", "Taksit sayısı 0 ile 12 arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 }

@@ -1,3 +1,5 @@
+using System;
+
 namespace OrderSms.Domain.Constants;
 
 /// <summary>
@@ -16,6 +18,9 @@ public static class OrderSmsCodes
 
         /// <summary>Metin takip numarası istiyor, sipariş henüz takip numarası almadı; takip turlarında yeniden bakılır.</summary>
         public const byte WaitingTracking = 4;
+
+        /// <summary>Metni ve numarası hazır, sessiz saatin bitmesi bekleniyor; süresi gelince takip turu gönderir.</summary>
+        public const byte Held = 5;
     }
 
     /// <summary>dbo.OrderSmsWebhookEvents.StatusCode</summary>
@@ -24,7 +29,7 @@ public static class OrderSmsCodes
         /// <summary>Kaydedildi, işlenmeyi bekliyor (kuyruk hemen, kaçarsa takip turu işler).</summary>
         public const byte Pending = 1;
 
-        /// <summary>SMS kaydı açıldı (gönderildi, başarısız ya da takip numarası bekliyor); sonrası gönderim kaydında izlenir.</summary>
+        /// <summary>SMS kaydı açıldı (gönderildi, başarısız, takip numarası ya da sessiz saatin bitmesi bekleniyor); sonrası gönderim kaydında izlenir.</summary>
         public const byte Processed = 2;
 
         /// <summary>SMS gerekmedi: durumun metni kapalı, süre aşıldı, SMS'i daha önce açıldı ya da uygulama kapalı.</summary>
@@ -46,6 +51,16 @@ public static class OrderSmsCodes
         public const int DefaultHours = 24;
         public const int MinHours = 1;
         public const int MaxHours = 168;
+    }
+
+    /// <summary>dbo.OrderSmsSettings: sessiz saatlerin ilk değerleri (Türkiye saati). Şirket açana kadar uygulanmaz.</summary>
+    public static class QuietHours
+    {
+        public static readonly TimeOnly DefaultStart = new(22, 0);
+        public static readonly TimeOnly DefaultEnd = new(9, 0);
+
+        /// <summary>İstekte ve yanıtta saatin yazılışı.</summary>
+        public const string TimeFormat = "HH:mm";
     }
 
     /// <summary>Ticimax bildirimi (webhook).</summary>
@@ -103,11 +118,14 @@ public static class OrderSmsCodes
         /// <summary>SMS terminali çağrısı exception verdi.</summary>
         public const string SendException = "ORDERSMS_SEND";
 
-        /// <summary>Takip numarası beklenirken durumun SMS metni kapatıldı.</summary>
+        /// <summary>SMS beklerken (takip numarası ya da sessiz saat) durumun SMS metni kapatıldı.</summary>
         public const string TemplateDisabled = "ORDERSMS_TEMPLATE";
 
-        /// <summary>Takip numarası beklenirken siparişin kaynağında (ör. pazaryeri) SMS kapatıldı.</summary>
+        /// <summary>SMS beklerken siparişin kaynağında (ör. pazaryeri) SMS kapatıldı.</summary>
         public const string ChannelDisabled = "ORDERSMS_CHANNEL";
+
+        /// <summary>Sessiz saat bitti ama SMS zamanında gönderilemedi (uygulama kapalıydı); geç kalan SMS gitmez.</summary>
+        public const string HoldExpired = "ORDERSMS_HOLD";
     }
 
     /// <summary>SMS metnindeki yer tutucular. Panel bu listeyi gösterir, metin bunlarla doldurulur.</summary>

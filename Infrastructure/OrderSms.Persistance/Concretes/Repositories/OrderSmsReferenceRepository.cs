@@ -170,6 +170,9 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
                               SmsCode = smsDef.Code,
                               s.ActivatedDate,
                               s.LookbackHours,
+                              s.IsQuietHoursEnabled,
+                              s.QuietHoursStart,
+                              s.QuietHoursEnd,
                           })
             .ToListAsync(cancellationToken);
 
@@ -181,7 +184,8 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
                 r.SmsId,
                 OrderSmsProviderCode.Normalize(r.SmsCode),
                 r.ActivatedDate,
-                r.LookbackHours))
+                r.LookbackHours,
+                r.IsQuietHoursEnabled ? new OrderSmsQuietHours(r.QuietHoursStart, r.QuietHoursEnd) : null))
             .ToList();
     }
 }

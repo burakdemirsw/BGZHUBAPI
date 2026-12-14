@@ -60,7 +60,8 @@ public record StorefrontWidgetResponse(
     int LauncherDelaySeconds,
     bool IsOrderReturnEnabled,
     StorefrontOperatorWaitSettings OperatorWait,
-    bool IsOrderEnabled);
+    bool IsOrderEnabled,
+    bool IsPhoneAskedAfterAnswer);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -104,7 +105,9 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// <summary>
 /// Widget ayarını kaydeder (yoksa açar, varsa günceller). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
 /// AllowedDomains: "www.ornek.com", "https://ornek.com/" gibi yazımlar alan adına çevrilir.
-/// IsPhoneRequiredBeforeChat verilmezse kayıtlı değer korunur (yeni widget'ta açık). LauncherText: sohbet düğmesinin
+/// IsPhoneRequiredBeforeChat: ziyaretçi yazmadan önce ad soyad ve telefonunu girer. IsPhoneAskedAfterAnswer: aynı bilgiler ilk
+/// cevaptan sonra istenir, girmeden de yazılabilir; yetkiliye bildirmede zorunludur. İkisi birlikte açılmaz (önce isteniyorsa
+/// sonra istenmez), verilmeyen korunur; yeni widget'ta ilk cevaptan sonra istenir. LauncherText: sohbet düğmesinin
 /// yanında çıkan balonun yazısı (en fazla 80 karakter; boşsa balon çıkmaz). IsLauncherTextEnabled: balon sayfa açılınca
 /// kendiliğinden çıksın; verilmezse kayıtlı değer korunur (yeni widget'ta açık).
 /// WorkingHours (müşteri temsilcisi mesai saatleri) verilmezse kayıtlı değer korunur.
@@ -197,4 +200,5 @@ public record SaveStorefrontWidgetRequest(
     int? LauncherDelaySeconds = null,
     bool? IsOrderReturnEnabled = null,
     StorefrontOperatorWaitSettings? OperatorWait = null,
-    bool? IsOrderEnabled = null);
+    bool? IsOrderEnabled = null,
+    bool? IsPhoneAskedAfterAnswer = null);

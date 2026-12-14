@@ -6,10 +6,8 @@ using System.Threading.Tasks;
 using Api.Common;
 using Api.Common.Models;
 using Extension.Application.DTOs.Cargo;
-using Extension.Application.DTOs.InvoiceIntegrator;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.DTOs.Nebim;
-using Extension.Application.Services.InvoiceIntegrator;
 using Extension.Application.Services.Marketplace;
 using Extension.Application.Services.Nebim;
 using Microsoft.AspNetCore.Authorization;
@@ -48,7 +46,6 @@ public class ExtensionController : ControllerBase
     private readonly ISuratCargoService _suratCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
     private readonly INebimIntegratorService _nebimIntegratorService;
-    private readonly ITrendyolEFaturamService _trendyolEFaturamService;
 
     public ExtensionController(
         IIkasService ikasService,
@@ -68,8 +65,7 @@ public class ExtensionController : ControllerBase
         IDhlCargoService dhlCargoService,
         ISuratCargoService suratCargoService,
         IHepsijetCargoService hepsijetCargoService,
-        INebimIntegratorService nebimIntegratorService,
-        ITrendyolEFaturamService trendyolEFaturamService)
+        INebimIntegratorService nebimIntegratorService)
     {
         _ikasService = ikasService;
         _shopifyService = shopifyService;
@@ -89,7 +85,6 @@ public class ExtensionController : ControllerBase
         _suratCargoService = suratCargoService;
         _hepsijetCargoService = hepsijetCargoService;
         _nebimIntegratorService = nebimIntegratorService;
-        _trendyolEFaturamService = trendyolEFaturamService;
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -2133,175 +2128,6 @@ public class ExtensionController : ControllerBase
     }
 
     // ══════════════════════════════════════════════════════════════
-    // Trendyol E-Faturam (Invoice Integrator)
-    // ══════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// VKN/TCKN'nin e-fatura mükellefi olup olmadığını ve etiketlerini (alias) getirir.
-    /// </summary>
-    [HttpPost("trendyolefaturam/taxpayers")]
-    public async Task<ActionResult<ApiResponse<List<TrendyolEFaturamTaxPayer>>>> GetTrendyolEFaturamTaxPayersAsync(
-        [FromBody] ExtensionRequest<TrendyolEFaturamTaxPayerQuery> request,
-        CancellationToken cancellationToken)
-    {
-        if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<List<TrendyolEFaturamTaxPayer>>.Fail(error, 400));
-
-        var result = await _trendyolEFaturamService.GetTaxPayersAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<List<TrendyolEFaturamTaxPayer>>.Success(result));
-    }
-
-    /// <summary>
-    /// JSON modelinden e-arşiv fatura oluşturur (tutarlar kuruş).
-    /// </summary>
-    [HttpPost("trendyolefaturam/earchive")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceResponse>>> CreateTrendyolEFaturamEArchiveAsync(
-        [FromBody] ExtensionRequest<TrendyolEFaturamEArchiveRequest> request,
-        CancellationToken cancellationToken)
-    {
-        if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceResponse>.Fail(error, 400));
-
-        var result = await _trendyolEFaturamService.CreateEArchiveAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamInvoiceResponse>.Success(result));
-    }
-
-    /// <summary>
-    /// UBL XML dosyasından e-arşiv fatura oluşturur. additionalInformation: <see cref="TrendyolEFaturamFileInfo"/> JSON'u.
-    /// </summary>
-    [HttpPost("trendyolefaturam/earchive-by-file")]
-    [Consumes("multipart/form-data")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceResponse>>> CreateTrendyolEFaturamEArchiveByFileAsync(
-        [FromForm] Guid companyId,
-        IFormFile? invoiceFile,
-        [FromForm] string? additionalInformation,
-        CancellationToken cancellationToken)
-    {
-        if (ValidateInvoiceFileForm(companyId, invoiceFile, additionalInformation, out var fileInfo) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceResponse>.Fail(error, 400));
-
-        var result = await _trendyolEFaturamService.CreateEArchiveByFileAsync(companyId, await ReadInvoiceFileAsync(invoiceFile!, cancellationToken), fileInfo, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamInvoiceResponse>.Success(result));
-    }
-
-    /// <summary>
-    /// E-arşiv faturayı iptal eder.
-    /// </summary>
-    [HttpPost("trendyolefaturam/earchive/cancel")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamOperationResult>>> CancelTrendyolEFaturamEArchiveAsync(
-        [FromBody] ExtensionRequest<TrendyolEFaturamCancelEArchiveRequest> request,
-        CancellationToken cancellationToken)
-    {
-        if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamOperationResult>.Fail(error, 400));
-
-        var result = await _trendyolEFaturamService.CancelEArchiveAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamOperationResult>.Success(result));
-    }
-
-    /// <summary>
-    /// E-arşiv faturanın durumunu ETTN ile getirir.
-    /// </summary>
-    [HttpPost("trendyolefaturam/earchive/status")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceStatusResponse>>> GetTrendyolEFaturamEArchiveStatusAsync(
-        [FromBody] ExtensionRequest<TrendyolEFaturamInvoiceQuery> request,
-        CancellationToken cancellationToken)
-    {
-        if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Fail(error, 400));
-
-        if (request.Payload.InvoiceUuid is not { } invoiceUuid)
-            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Fail("InvoiceUuid zorunludur.", 400));
-
-        var result = await _trendyolEFaturamService.GetEArchiveStatusAsync(request.CompanyId, invoiceUuid, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Success(result));
-    }
-
-    /// <summary>
-    /// JSON modelinden giden e-fatura oluşturur (tutarlar kuruş).
-    /// </summary>
-    [HttpPost("trendyolefaturam/einvoice")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceResponse>>> CreateTrendyolEFaturamEInvoiceAsync(
-        [FromBody] ExtensionRequest<TrendyolEFaturamEInvoiceRequest> request,
-        CancellationToken cancellationToken)
-    {
-        if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceResponse>.Fail(error, 400));
-
-        var result = await _trendyolEFaturamService.CreateOutgoingEInvoiceAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamInvoiceResponse>.Success(result));
-    }
-
-    /// <summary>
-    /// UBL XML dosyasından giden e-fatura oluşturur. additionalInformation: <see cref="TrendyolEFaturamFileInfo"/> JSON'u.
-    /// </summary>
-    [HttpPost("trendyolefaturam/einvoice-by-file")]
-    [Consumes("multipart/form-data")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceResponse>>> CreateTrendyolEFaturamEInvoiceByFileAsync(
-        [FromForm] Guid companyId,
-        IFormFile? invoiceFile,
-        [FromForm] string? additionalInformation,
-        CancellationToken cancellationToken)
-    {
-        if (ValidateInvoiceFileForm(companyId, invoiceFile, additionalInformation, out var fileInfo) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceResponse>.Fail(error, 400));
-
-        var result = await _trendyolEFaturamService.CreateOutgoingEInvoiceByFileAsync(companyId, await ReadInvoiceFileAsync(invoiceFile!, cancellationToken), fileInfo, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamInvoiceResponse>.Success(result));
-    }
-
-    /// <summary>
-    /// Giden e-faturanın durumunu ETTN ile getirir.
-    /// </summary>
-    [HttpPost("trendyolefaturam/einvoice/status")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamInvoiceStatusResponse>>> GetTrendyolEFaturamEInvoiceStatusAsync(
-        [FromBody] ExtensionRequest<TrendyolEFaturamInvoiceQuery> request,
-        CancellationToken cancellationToken)
-    {
-        if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Fail(error, 400));
-
-        if (request.Payload.InvoiceUuid is not { } invoiceUuid)
-            return BadRequest(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Fail("InvoiceUuid zorunludur.", 400));
-
-        var result = await _trendyolEFaturamService.GetOutgoingEInvoiceStatusAsync(request.CompanyId, invoiceUuid, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamInvoiceStatusResponse>.Success(result));
-    }
-
-    /// <summary>
-    /// Giden e-faturaya alıcının verdiği yanıtı (kabul/red) getirir.
-    /// </summary>
-    [HttpPost("trendyolefaturam/einvoice/sent-reply")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamSentReply>>> GetTrendyolEFaturamSentReplyAsync(
-        [FromBody] ExtensionRequest<TrendyolEFaturamInvoiceQuery> request,
-        CancellationToken cancellationToken)
-    {
-        if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamSentReply>.Fail(error, 400));
-
-        if (request.Payload.InvoiceUuid is not { } invoiceUuid)
-            return BadRequest(ApiResponse<TrendyolEFaturamSentReply>.Fail("InvoiceUuid zorunludur.", 400));
-
-        var result = await _trendyolEFaturamService.GetSentReplyAsync(request.CompanyId, invoiceUuid, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamSentReply>.Success(result));
-    }
-
-    /// <summary>
-    /// Giden e-faturayı (gerekirse yeni alıcı etiketiyle) yeniden gönderir.
-    /// </summary>
-    [HttpPost("trendyolefaturam/einvoice/resend")]
-    public async Task<ActionResult<ApiResponse<TrendyolEFaturamOperationResult>>> ReSendTrendyolEFaturamEInvoiceAsync(
-        [FromBody] ExtensionRequest<TrendyolEFaturamReSendEInvoiceRequest> request,
-        CancellationToken cancellationToken)
-    {
-        if (Validate(request) is { } error)
-            return BadRequest(ApiResponse<TrendyolEFaturamOperationResult>.Fail(error, 400));
-
-        var result = await _trendyolEFaturamService.ReSendOutgoingEInvoiceAsync(request.CompanyId, request.Payload, cancellationToken);
-        return Ok(ApiResponse<TrendyolEFaturamOperationResult>.Success(result));
-    }
-
-    // ══════════════════════════════════════════════════════════════
     // Kargo
     // ══════════════════════════════════════════════════════════════
 
@@ -2629,40 +2455,6 @@ public class ExtensionController : ControllerBase
         return request.Payload is null
             ? "Payload zorunludur."
             : null;
-    }
-
-    /// <summary>
-    /// Multipart fatura dosyası formunu doğrular ve additionalInformation JSON'unu çözer; hata mesajı döner, geçerliyse null.
-    /// </summary>
-    private static string? ValidateInvoiceFileForm(Guid companyId, IFormFile? invoiceFile, string? additionalInformation, out TrendyolEFaturamFileInfo fileInfo)
-    {
-        fileInfo = new TrendyolEFaturamFileInfo();
-
-        if (companyId == Guid.Empty)
-            return "CompanyId zorunludur.";
-
-        if (invoiceFile is null || invoiceFile.Length == 0)
-            return "invoiceFile (XML) zorunludur.";
-
-        if (string.IsNullOrWhiteSpace(additionalInformation))
-            return null;
-
-        try
-        {
-            fileInfo = JsonSerializer.Deserialize<TrendyolEFaturamFileInfo>(additionalInformation, JsonSerializerOptions.Web) ?? fileInfo;
-            return null;
-        }
-        catch (JsonException)
-        {
-            return "additionalInformation geçerli bir JSON olmalıdır.";
-        }
-    }
-
-    private static async Task<TrendyolEFaturamInvoiceFile> ReadInvoiceFileAsync(IFormFile invoiceFile, CancellationToken cancellationToken)
-    {
-        using var stream = new System.IO.MemoryStream();
-        await invoiceFile.CopyToAsync(stream, cancellationToken);
-        return new TrendyolEFaturamInvoiceFile(invoiceFile.FileName, stream.ToArray());
     }
 
     // Nebim ham JSON döner; string olarak sarılırsa yanıtta çift escape'li görünür.

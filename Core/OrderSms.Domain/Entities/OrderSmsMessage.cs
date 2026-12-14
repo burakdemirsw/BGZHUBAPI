@@ -47,6 +47,12 @@ public class OrderSmsMessage : BaseEntity
 
     public DateTime? LastTryDate { get; set; }
 
+    /// <summary>
+    /// Sessiz saatte bekletilen SMS'in gönderileceği an (UTC). Gönderimden sonra da kalır: geriye bakma süresi bekletilen
+    /// kayıtta bu andan başlar. Bekletilmeyen kayıtta null.
+    /// </summary>
+    public DateTime? SendAfterDate { get; set; }
+
     public DateTime? SentDate { get; set; }
 
     public string? ProviderMessageId { get; set; }

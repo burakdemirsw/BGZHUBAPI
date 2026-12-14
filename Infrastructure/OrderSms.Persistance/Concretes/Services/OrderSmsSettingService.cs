@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -57,6 +58,9 @@ public sealed class OrderSmsSettingService(
             && (lookback < OrderSmsCodes.Lookback.MinHours || lookback > OrderSmsCodes.Lookback.MaxHours))
             throw OrderSmsErrors.LookbackInvalid(OrderSmsCodes.Lookback.MinHours, OrderSmsCodes.Lookback.MaxHours);
 
+        var quietStart = ParseTime(request.QuietHoursStart);
+        var quietEnd = ParseTime(request.QuietHoursEnd);
+
         // Kapatırken eklentinin şirkette kapanmış olması engel değildir; açarken ikisi de kullanılabilir olmalıdır.
         if (request.SourceCompanyExtensionId is { } sourceId
             && !await IsValidExtensionAsync(companyId, sourceId, OrderSmsCodes.ExtensionCategories.Website, supportedSourceCodes, request.IsEnabled, cancellationToken))
@@ -68,6 +72,13 @@ public sealed class OrderSmsSettingService(
 
         var now = DateTime.UtcNow;
         var setting = await GetOrAddSettingAsync(companyId, userId, now, cancellationToken);
+
+        setting.IsQuietHoursEnabled = request.IsQuietHoursEnabled ?? setting.IsQuietHoursEnabled;
+        setting.QuietHoursStart = quietStart ?? setting.QuietHoursStart;
+        setting.QuietHoursEnd = quietEnd ?? setting.QuietHoursEnd;
+        // Başlangıcı ve bitişi aynı aralık bütün günü kapsar; SMS hiç gitmezdi.
+        if (setting.QuietHoursStart == setting.QuietHoursEnd)
+            throw OrderSmsErrors.QuietHoursInvalid;
 
         // Kapalıdan açığa geçişte ya da site değişince gönderim o andan başlar: önceki siparişlere toplu SMS gitmez.
         var sourceChanged = setting.SourceCompanyExtensionId != request.SourceCompanyExtensionId;
@@ -83,8 +94,9 @@ public sealed class OrderSmsSettingService(
 
         await settingRepository.SaveChangesAsync();
         logger.LogInformation(
-            "E-Ticaret SMS ayarı kaydedildi. CompanyId={CompanyId}, IsEnabled={IsEnabled}, LookbackHours={LookbackHours}, UserId={UserId}",
-            companyId, setting.IsEnabled, setting.LookbackHours, userId);
+            "E-Ticaret SMS ayarı kaydedildi. CompanyId={CompanyId}, IsEnabled={IsEnabled}, LookbackHours={LookbackHours}, QuietHours={QuietHours}, UserId={UserId}",
+            companyId, setting.IsEnabled, setting.LookbackHours,
+            setting.IsQuietHoursEnabled ? $"{FormatTime(setting.QuietHoursStart)}-{FormatTime(setting.QuietHoursEnd)}" : null, userId);
 
         return await BuildResponseAsync(companyId, setting, cancellationToken);
     }
@@ -150,6 +162,9 @@ public sealed class OrderSmsSettingService(
         var waitingCount = await messages
             .CountAsync(m => m.StatusCode == OrderSmsCodes.MessageStatuses.WaitingTracking, cancellationToken);
 
+        var heldCount = await messages
+            .CountAsync(m => m.StatusCode == OrderSmsCodes.MessageStatuses.Held, cancellationToken);
+
         // Bildirim bilgisi seçili site için: site değişince eski sitenin bildirimleri sayılmaz.
         DateTime? lastWebhookDate = null;
         var webhookTodayCount = 0;
@@ -183,7 +198,11 @@ public sealed class OrderSmsSettingService(
             setting?.LookbackHours ?? OrderSmsCodes.Lookback.DefaultHours,
             lastWebhookDate,
             webhookTodayCount,
-            warnings);
+            warnings,
+            heldCount,
+            OrderSmsTime.QuietEndUtc(setting is { IsQuietHoursEnabled: true }
+                ? new OrderSmsQuietHours(setting.QuietHoursStart, setting.QuietHoursEnd)
+                : null));
     }
 
     private async Task<OrderSmsSettingsResponse> BuildResponseAsync(Guid companyId, OrderSmsSetting? setting, CancellationToken cancellationToken)
@@ -206,8 +225,24 @@ public sealed class OrderSmsSettingService(
             sourceOptions,
             smsOptions,
             addableSources,
-            addableSmsTerminals);
+            addableSmsTerminals,
+            setting?.IsQuietHoursEnabled ?? false,
+            FormatTime(setting?.QuietHoursStart ?? OrderSmsCodes.QuietHours.DefaultStart),
+            FormatTime(setting?.QuietHoursEnd ?? OrderSmsCodes.QuietHours.DefaultEnd));
     }
+
+    /// <summary>Verilmemiş saat null döner (kayıtlı değer korunur); yazılışı bozuksa hata.</summary>
+    private static TimeOnly? ParseTime(string? value)
+    {
+        if (value is null)
+            return null;
+        return TimeOnly.TryParseExact(value, OrderSmsCodes.QuietHours.TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time
+            : throw OrderSmsErrors.QuietHoursInvalid;
+    }
+
+    private static string FormatTime(TimeOnly time)
+        => time.ToString(OrderSmsCodes.QuietHours.TimeFormat, CultureInfo.InvariantCulture);
 
     /// <summary>Şirketin ayarı (izlenir); yoksa kapalı olarak eklenir, kaydetme çağırana kalır.</summary>
     private async Task<OrderSmsSetting> GetOrAddSettingAsync(Guid companyId, Guid userId, DateTime now, CancellationToken cancellationToken)

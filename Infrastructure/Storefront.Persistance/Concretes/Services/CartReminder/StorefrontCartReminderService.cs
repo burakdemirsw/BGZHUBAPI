@@ -122,7 +122,7 @@ public class StorefrontCartReminderService(
     }
 
     /// <summary>
-    /// Hatırlatılacak sepetler: dolu, siparişe dönmemiş (kart ödemesi yarım kalan dahil), ziyaretçisi izin vermiş, sohbeti temsilcide
+    /// Hatırlatılacak sepetler: dolu, siparişe dönmemiş (kartla ödemek için siteye geçen dahil; siparişi sitede verdiyse gönderirken elenir), ziyaretçisi izin vermiş, sohbeti temsilcide
     /// olmayan ve daha önce hatırlatılmamış. Taslak Siparişler'deki tanımla aynı sepetlerdir.
     /// </summary>
     private IQueryable<StorefrontCart> DueCarts(StorefrontWidget widget, DateTime now)

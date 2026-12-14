@@ -69,7 +69,6 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontShortcutService, StorefrontShortcutService>();
         services.AddScoped<IStorefrontClickService, StorefrontClickService>();
         services.AddScoped<IStorefrontPaymentSettingsService, StorefrontPaymentSettingsService>();
-        services.AddScoped<IStorefrontPaymentAccountService, StorefrontPaymentAccountService>();
         services.AddScoped<IStorefrontChatService, StorefrontChatService>();
         services.AddScoped<StorefrontAssistantMessageWriter>();
         // Panel: sohbetleri listeleme / cevaplama. Canlı bildirim (IStorefrontChatNotifier) SignalR'a bağlı olduğu için
@@ -149,10 +148,6 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontPaymentMethodService, StorefrontPaymentMethodService>();
         services.AddScoped<IStorefrontOrderPlacementService, StorefrontOrderPlacementService>();
         services.AddScoped<IStorefrontCheckoutService, StorefrontCheckoutService>();
-        // Kartla ödeme (mağazanın PayTR hesabı; IPayTrClient ana kayıtta): form, sonucun işlenmesi ve yedek kontrol.
-        services.AddScoped<IStorefrontCardPaymentService, StorefrontCardPaymentService>();
-        services.AddScoped<IStorefrontPaymentResultService, StorefrontPaymentResultService>();
-        services.AddScoped<IScheduledJob, StorefrontPaymentCheckJob>();
 
         // "Gelince haber ver": istek sohbette kaydedilir, ürün stoğa girince SMS'i ürün bildiriminin işleyicisi hemen gönderir
         // (StorefrontProductNoticeWorker); zamanlanmış işi yoktur.

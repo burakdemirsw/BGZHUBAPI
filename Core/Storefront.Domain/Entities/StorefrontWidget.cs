@@ -35,8 +35,13 @@ public class StorefrontWidget : BaseEntity
     /// <summary>Sohbet penceresinin hazır görünümü (StorefrontCodes.WidgetThemes); renk <see cref="AccentColor"/>'dan gelir.</summary>
     public string ThemeCode { get; set; } = "classic";
     public bool IsPhoneVerificationEnabled { get; set; }
-    /// <summary>Ziyaretçi sohbete yazmadan önce cep telefonunu girer (varsayılan açık); telefon oturuma yazılır.</summary>
-    public bool IsPhoneRequiredBeforeChat { get; set; } = true;
+    /// <summary>Ziyaretçi sohbete yazmadan önce cep telefonunu girer; telefon oturuma yazılır.</summary>
+    public bool IsPhoneRequiredBeforeChat { get; set; }
+    /// <summary>
+    /// Ad soyad ve telefon ilk cevaptan sonra istenir (yeni widget'ta açık). Ziyaretçi girmeden de yazabilir; yetkiliye bildirmede
+    /// zorunludur. <see cref="IsPhoneRequiredBeforeChat"/> açıkken geçerli değildir.
+    /// </summary>
+    public bool IsPhoneAskedAfterAnswer { get; set; } = true;
     /// <summary>Mağazanın KVKK aydınlatma metni (https); ad / telefon istenen formlarda bağlantı olarak gösterilir. Boşsa gösterilmez.</summary>
     public string? PrivacyNoticeUrl { get; set; }
     public string? BankTransferInfo { get; set; }

@@ -28,13 +28,17 @@ public sealed class StorefrontOperatorRequestService(
     public bool IsEnabled(StorefrontWidget widget) => widget.IsOperatorRequestEnabled;
 
     /// <inheritdoc />
-    public StorefrontOperatorRequestCard? Offer(StorefrontChatSession session, string? reason)
+    public bool IsPhoneRequired(StorefrontWidget widget, StorefrontChatSession session)
+        => StorefrontPhoneRequestRules.IsRequiredForOperator(widget, session);
+
+    /// <inheritdoc />
+    public StorefrontOperatorRequestCard? Offer(StorefrontWidget widget, StorefrontChatSession session, string? reason)
     {
         if (session.OperatorRequestedDate is not null)
             return null;
 
         session.OperatorRequestReason = ReadReason(reason);
-        return new StorefrontOperatorRequestCard(session.OperatorRequestReason, IsSent: false);
+        return new StorefrontOperatorRequestCard(session.OperatorRequestReason, IsSent: false, IsPhoneRequired(widget, session));
     }
 
     /// <inheritdoc />
@@ -75,6 +79,9 @@ public sealed class StorefrontOperatorRequestService(
     {
         if (!IsEnabled(widget))
             throw StorefrontErrors.OperatorRequestUnavailable;
+        // Widget bu hatada telefon formunu açar, ziyaretçi doldurunca isteği kendisi yineler.
+        if (IsPhoneRequired(widget, session))
+            throw StorefrontErrors.PhoneRequiredBeforeChat;
 
         var status = await SendAsync(widget, session, reason: null, cancellationToken);
         var text = status == StorefrontOperatorRequestStatus.AlreadyNotified

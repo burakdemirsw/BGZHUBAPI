@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Chat;
@@ -23,4 +24,7 @@ public interface IStorefrontCartService
 
     /// <summary>Açık sepetin kartı (sepet yoksa boş kart).</summary>
     Task<StorefrontCartCard> GetCartAsync(StorefrontChatSession session, CancellationToken cancellationToken = default);
+
+    /// <summary>Açık sepetin satırları, varyantın sitedeki kimliğiyle (sepet yoksa boş). Widget sitenin sepetini bunlara eşitler.</summary>
+    Task<IReadOnlyList<StorefrontSiteCartLine>> GetSiteLinesAsync(StorefrontChatSession session, CancellationToken cancellationToken = default);
 }

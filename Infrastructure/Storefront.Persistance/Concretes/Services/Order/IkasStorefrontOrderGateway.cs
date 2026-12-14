@@ -72,6 +72,9 @@ public class IkasStorefrontOrderGateway(
     public bool CanReadMemberOrders => false;
 
     /// <inheritdoc />
+    public bool SupportsSiteCheckout => false;
+
+    /// <inheritdoc />
     public async Task EnsureReadyAsync(Guid companyId, IReadOnlyCollection<StorefrontGatewayPaymentMethod> paymentMethods, CancellationToken cancellationToken = default)
     {
         IkasOrderSetup setup;

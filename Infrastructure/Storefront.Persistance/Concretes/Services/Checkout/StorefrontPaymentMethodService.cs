@@ -4,12 +4,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Order;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
-using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Common;
 
@@ -19,53 +16,22 @@ namespace Storefront.Persistance.Concretes.Services.Checkout;
 public class StorefrontPaymentMethodService(
     IStorefrontRepository<StorefrontPaymentMethod> methodRepository,
     IStorefrontRepository<StorefrontPaymentMethodMapping> mappingRepository,
-    IStorefrontRepository<StorefrontPaymentAccount> accountRepository,
-    StorefrontOrderGatewayResolver gatewayResolver,
-    IOptions<StorefrontChatOptions> options) : IStorefrontPaymentMethodService
+    StorefrontOrderGatewayResolver gatewayResolver) : IStorefrontPaymentMethodService
 {
-    private readonly StorefrontChatOptions _options = options.Value;
-
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StorefrontPaymentMethodOption>> GetAvailableAsync(
-        StorefrontWidget widget, StorefrontChatSession session, string? currencyCode = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<StorefrontPaymentMethodOption>> GetAvailableAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
     {
         // Sipariş alınamayan platformda ödeme yöntemi de sunulmaz.
         if (await gatewayResolver.FindForOrderingAsync(widget, cancellationToken) is not { } gateway)
             return [];
 
         var (methods, mappings) = await ReadAsync(widget.CompanyId, widget.CompanyExtensionId, cancellationToken);
-
-        var available = new List<StorefrontPaymentMethodOption>();
-        foreach (var method in methods)
-        {
-            mappings.TryGetValue(method.Code, out var mapping);
-            if (!StorefrontPaymentRules.IsEnabled(method.Code, mapping) || !StorefrontPaymentRules.SupportsCurrency(method.Code, currencyCode))
-                continue;
-            if (ToOption(method, mapping, gateway) is not { } option)
-                continue;
-            if (StorefrontPaymentRules.RequiresAccount(method.Code) && !await IsAccountUsableAsync(session, cancellationToken))
-                continue;
-
-            available.Add(option);
-        }
-
-        return available;
-    }
-
-    /// <inheritdoc />
-    public async Task<StorefrontPaymentMethodOption?> GetOptionAsync(StorefrontWidget widget, string code, CancellationToken cancellationToken = default)
-    {
-        if (await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not { } gateway)
-            return null;
-
-        var method = await methodRepository.GetWhere(m => m.Code == code, tracking: false).FirstOrDefaultAsync(cancellationToken);
-        if (method is null)
-            return null;
-
-        var mapping = await mappingRepository
-            .GetWhere(m => m.CompanyId == widget.CompanyId && m.CompanyExtensionId == widget.CompanyExtensionId && m.PaymentMethodCode == code, tracking: false)
-            .FirstOrDefaultAsync(cancellationToken);
-        return ToOption(method, mapping, gateway);
+        return methods
+            .Select(m => (Method: m, Mapping: mappings.GetValueOrDefault(m.Code)))
+            .Where(m => StorefrontPaymentRules.IsEnabled(m.Method.Code, m.Mapping))
+            .Select(m => ToOption(m.Method, m.Mapping, gateway))
+            .OfType<StorefrontPaymentMethodOption>()
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -76,7 +42,9 @@ public class StorefrontPaymentMethodService(
 
         var (methods, mappings) = await ReadAsync(companyId, companyExtensionId, cancellationToken);
         return methods
-            .Where(m => StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code)) && StorefrontPaymentRules.IsSupported(gateway, m.Code))
+            .Where(m => !StorefrontPaymentRules.IsSiteCheckout(m.Code)
+                && StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code))
+                && StorefrontPaymentRules.IsSupported(gateway, m.Code))
             .Select(m => new StorefrontGatewayPaymentMethod(m.Code, m.Description))
             .ToList();
     }
@@ -93,19 +61,6 @@ public class StorefrontPaymentMethodService(
             .GetWhere(m => m.CompanyId == companyId && m.CompanyExtensionId == companyExtensionId, tracking: false)
             .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
         return (methods, mappings);
-    }
-
-    /// <summary>
-    /// Mağazanın PayTR hesabı kayıtlı ve bu sohbette kullanılabilir mi. Deneme modunda yalnız panelden açılan deneme
-    /// sohbetinde: sitedeki ziyaretçi para ödemeden sipariş veremez.
-    /// </summary>
-    private async Task<bool> IsAccountUsableAsync(StorefrontChatSession session, CancellationToken cancellationToken)
-    {
-        var isTestMode = await accountRepository
-            .GetWhere(a => a.CompanyId == session.CompanyId && a.ProviderCode == StorefrontCodes.PaymentProviders.PayTr, tracking: false)
-            .Select(a => (bool?)a.IsTestMode)
-            .FirstOrDefaultAsync(cancellationToken);
-        return isTestMode is { } isTest && (!isTest || StorefrontDomainRules.IsPanelOrigin(session.Origin, _options.PanelOrigins));
     }
 
     /// <summary>Eşleme yoksa (ya da tipi girilmemişse) platformun varsayılan ödeme tipi; platform yöntemi tanımıyorsa null.</summary>

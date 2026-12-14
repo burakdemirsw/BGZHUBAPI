@@ -23,8 +23,9 @@ namespace OrderSms.Persistance.Concretes.Services.Dispatch;
 /// Tek şirketin gönderimi (kendi DI kapsamında çalışır). SMS sitenin bildirimiyle (webhook) açılır: bildirimdeki durum
 /// için şirketin o sitede açtığı metin (dbo.OrderSmsTemplates) doldurulur ve SMS terminaliyle gönderilir. Aynı sipariş +
 /// durum için kayıt bir kez açılır ve SMS'ten önce yazılır; böylece sonuç yazılamasa bile ikinci bir SMS gitmez.
-/// Kaynağında SMS kapalı siparişe (ör. pazaryeri) kayıt açılmaz. Takip turu kaçan / başarısız bildirimleri işler,
-/// başarısız kayıtları yeniden dener, takip numarası bekleyenlere bakar. Sipariş taraması yalnız panelden elle yapılır.
+/// Kaynağında SMS kapalı siparişe (ör. pazaryeri) kayıt açılmaz. Şirketin sessiz saatlerinde SMS gitmez, kayıt bekletilir
+/// (<c>Held</c>). Takip turu saati gelen SMS'leri gönderir, kaçan / başarısız bildirimleri işler, başarısız kayıtları yeniden
+/// dener, takip numarası bekleyenlere bakar. Sipariş taraması yalnız panelden elle yapılır.
 /// </summary>
 public sealed class OrderSmsCompanyDispatcher(
     IEnumerable<IOrderSmsOrderSource> sources,
@@ -44,6 +45,9 @@ public sealed class OrderSmsCompanyDispatcher(
     /// <summary>Bir turda yeniden denenecek en fazla başarısız kayıt.</summary>
     private const int MaxRetriesPerRun = 50;
 
+    /// <summary>Sessiz saat bitince bir turda gönderilecek en fazla SMS; kalanı sonraki turlarda gider.</summary>
+    private const int MaxHeldPerRun = 200;
+
     /// <summary>Bir turda siteden yeniden okunacak en fazla "takip numarası bekleniyor" kaydı.</summary>
     private const int MaxTrackingChecksPerRun = 20;
 
@@ -54,9 +58,9 @@ public sealed class OrderSmsCompanyDispatcher(
     private static readonly TimeSpan SeenRefreshInterval = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// Takip turu: kuyruğun kaçırdığı ve yeniden denenecek bildirimleri işler, başarısız SMS'leri yeniden dener, takip
-    /// numarası bekleyen kayıtlara bakar ve kesin başarısız olanları telefon bildirimiyle haber verir. Sipariş taraması
-    /// yapmaz.
+    /// Takip turu: sessiz saati biten SMS'leri gönderir, kuyruğun kaçırdığı ve yeniden denenecek bildirimleri işler, başarısız
+    /// SMS'leri yeniden dener, takip numarası bekleyen kayıtlara bakar ve kesin başarısız olanları telefon bildirimiyle haber
+    /// verir. Sipariş taraması yapmaz.
     /// </summary>
     public async Task RunFollowUpsAsync(OrderSmsDispatchTarget target, OrderSmsDispatchOptions options, CancellationToken cancellationToken)
     {
@@ -68,6 +72,8 @@ public sealed class OrderSmsCompanyDispatcher(
         var context = await LoadContextAsync(target, options, cancellationToken);
         var counter = new RunCounter();
 
+        // Önce bekletilenler: gecenin SMS'i siparişin yeni durumunun SMS'inden önce gitsin.
+        await SendHeldAsync(context, counter, cancellationToken);
         await ProcessPendingWebhookEventsAsync(context, source, counter, cancellationToken);
         await RetryPendingAsync(context, source, counter, cancellationToken);
         await pushNotifier.NotifySendFailuresAsync(target, runStartedAt, options.MaxTryCount, cancellationToken);
@@ -89,7 +95,8 @@ public sealed class OrderSmsCompanyDispatcher(
         var runStartedAt = DateTime.UtcNow;
         var context = await LoadContextAsync(target, options, cancellationToken);
 
-        // Bildirimler taramadan önce: bildirimdeki durumun SMS'i siparişin şimdiki durumunun SMS'inden önce gitsin.
+        // Bekletilenler ve bildirimler taramadan önce: eski durumun SMS'i siparişin şimdiki durumunun SMS'inden önce gitsin.
+        await SendHeldAsync(context, counter, cancellationToken);
         await ProcessPendingWebhookEventsAsync(context, source, counter, cancellationToken);
 
         var state = await GetOrAddStateAsync(target, cancellationToken);
@@ -118,7 +125,7 @@ public sealed class OrderSmsCompanyDispatcher(
         foreach (var order in orders)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await ProcessSafeAsync(context, order, applyAgeLimit: true, counter, cancellationToken);
+            await ProcessSafeAsync(context, order, isSingleRun: false, counter, cancellationToken);
         }
 
         // Ticimax siparişleri durum tarihine göre değil ID'ye göre sıralar; sınıra takılan tur eksik kalmış olabilir.
@@ -133,8 +140,8 @@ public sealed class OrderSmsCompanyDispatcher(
     }
 
     /// <summary>
-    /// Tek siparişi şimdiki durumuyla değerlendirir (panelden deneme). Sipariş yaşı sınırı uygulanmaz; aynı durumun SMS'i
-    /// daha önce açıldıysa yine gönderilmez.
+    /// Tek siparişi şimdiki durumuyla değerlendirir (panelden deneme). Sipariş yaşı sınırı ve sessiz saat uygulanmaz; aynı
+    /// durumun SMS'i daha önce açıldıysa yine gönderilmez.
     /// </summary>
     public async Task<OrderSmsRunResult> RunSingleAsync(
         OrderSmsDispatchTarget target,
@@ -149,7 +156,7 @@ public sealed class OrderSmsCompanyDispatcher(
 
         var context = await LoadContextAsync(target, options, cancellationToken);
         var counter = new RunCounter { OrderCount = 1 };
-        await ProcessSafeAsync(context, order, applyAgeLimit: false, counter, cancellationToken);
+        await ProcessSafeAsync(context, order, isSingleRun: true, counter, cancellationToken);
         return counter.ToResult(target.CompanyId, null);
     }
 
@@ -209,13 +216,22 @@ public sealed class OrderSmsCompanyDispatcher(
         await messageRepository.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Bekletilen kaydı gönderen tarafa ayırır. Takip turu, elle tarama, panel ya da API'nin başka bir kopyası aynı kaydı aynı
+    /// anda göndermek isteyebilir; yalnız biri true alır.
+    /// </summary>
+    public async Task<bool> TryClaimHeldAsync(Guid messageId, CancellationToken cancellationToken)
+        => await messageRepository
+            .GetWhere(m => m.Id == messageId && m.StatusCode == Statuses.Held, tracking: false)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.StatusCode, Statuses.Sending), cancellationToken) == 1;
+
     #region Sipariş
 
-    private async Task ProcessSafeAsync(RunContext context, OrderSmsSourceOrder order, bool applyAgeLimit, RunCounter counter, CancellationToken cancellationToken)
+    private async Task ProcessSafeAsync(RunContext context, OrderSmsSourceOrder order, bool isSingleRun, RunCounter counter, CancellationToken cancellationToken)
     {
         try
         {
-            counter.Add((await ProcessAsync(context, order, applyAgeLimit, cancellationToken)).Kind);
+            counter.Add((await ProcessAsync(context, order, isSingleRun, cancellationToken)).Kind);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -227,9 +243,11 @@ public sealed class OrderSmsCompanyDispatcher(
     }
 
     /// <summary>
-    /// Siparişin durumu için SMS kaydını açar ve gönderir. Kayıt açılmadıysa nedeni, açıldıysa kaydın kimliği döner.
+    /// Siparişin durumu için SMS kaydını açar ve gönderir; sessiz saatteyse kaydı bekletir. Kayıt açılmadıysa nedeni,
+    /// açıldıysa kaydın kimliği döner.
     /// </summary>
-    private async Task<OrderOutcome> ProcessAsync(RunContext context, OrderSmsSourceOrder order, bool applyAgeLimit, CancellationToken cancellationToken)
+    /// <param name="isSingleRun">Panelden tek sipariş: sipariş yaşı sınırı ve sessiz saat uygulanmaz.</param>
+    private async Task<OrderOutcome> ProcessAsync(RunContext context, OrderSmsSourceOrder order, bool isSingleRun, CancellationToken cancellationToken)
     {
         // Kaynak önce: SMS gitmeyecek pazaryeri siparişinin kargo firması eşleme listesine de eklenmez.
         var channel = await TouchChannelAsync(context, order);
@@ -244,16 +262,17 @@ public sealed class OrderSmsCompanyDispatcher(
             return new OrderOutcome(OrderOutcomeKind.NoTemplate);
 
         statusCode = status.StatusCode;
-        if (applyAgeLimit && status.MaxOrderAgeHours is { } maxAge && order.OrderDate is { } orderDate
+        if (!isSingleRun && status.MaxOrderAgeHours is { } maxAge && order.OrderDate is { } orderDate
             && orderDate < context.Now.AddHours(-maxAge))
             return new OrderOutcome(OrderOutcomeKind.TooOld);
 
         var sourceId = context.Target.SourceCompanyExtensionId;
         var orderNumber = Truncate(order.OrderNumber, 100)!;
-        var exists = await messageRepository
-            .GetWhere(m => m.SourceCompanyExtensionId == sourceId && m.OrderNumber == orderNumber && m.ProviderStatusCode == statusCode, tracking: false)
-            .AnyAsync(cancellationToken);
-        if (exists)
+        var openedMessages = await messageRepository
+            .GetWhere(m => m.SourceCompanyExtensionId == sourceId && m.OrderNumber == orderNumber, tracking: false)
+            .Select(m => new { m.ProviderStatusCode, m.StatusCode })
+            .ToListAsync(cancellationToken);
+        if (openedMessages.Any(m => string.Equals(m.ProviderStatusCode, statusCode, StringComparison.OrdinalIgnoreCase)))
             return new OrderOutcome(OrderOutcomeKind.Duplicate);
 
         var now = DateTime.UtcNow;
@@ -291,6 +310,20 @@ public sealed class OrderSmsCompanyDispatcher(
             return await TryInsertAsync(message, cancellationToken)
                 ? new OrderOutcome(OrderOutcomeKind.Failed, message.Id)
                 : new OrderOutcome(OrderOutcomeKind.Duplicate);
+        }
+
+        if (!isSingleRun)
+        {
+            // Sessiz saat bitmiş ama siparişin geceki SMS'i henüz gitmemişse bu da sıraya girer: müşteri sırayla okusun.
+            var sendAfter = QuietEnd(context)
+                            ?? (openedMessages.Any(m => m.StatusCode == Statuses.Held) ? now : (DateTime?)null);
+            if (sendAfter is { } date)
+            {
+                Hold(message, date);
+                return await TryInsertAsync(message, cancellationToken)
+                    ? new OrderOutcome(OrderOutcomeKind.Held, message.Id)
+                    : new OrderOutcome(OrderOutcomeKind.Duplicate);
+            }
         }
 
         message.StatusCode = Statuses.Sending;
@@ -458,7 +491,7 @@ public sealed class OrderSmsCompanyDispatcher(
             && order.StatusChangedDate is { } changed && changed < lookbackStart)
             return WebhookResult.Skipped($"Durum değişikliği {lookbackHours} saatlik geriye bakma süresinden eski; SMS gönderilmedi.");
 
-        var outcome = await ProcessAsync(context, order with { ProviderStatusCode = status.StatusCode }, applyAgeLimit: true, cancellationToken);
+        var outcome = await ProcessAsync(context, order with { ProviderStatusCode = status.StatusCode }, isSingleRun: false, cancellationToken);
         counter.Add(outcome.Kind);
 
         return outcome.Kind switch
@@ -466,6 +499,7 @@ public sealed class OrderSmsCompanyDispatcher(
             OrderOutcomeKind.Sent => WebhookResult.Processed("SMS gönderildi.", outcome.MessageId),
             OrderOutcomeKind.Failed => WebhookResult.Processed("SMS gönderilemedi; nedeni Gönderim Kayıtları'nda.", outcome.MessageId),
             OrderOutcomeKind.Waiting => WebhookResult.Processed("Takip numarası bekleniyor; numara gelince SMS gider.", outcome.MessageId),
+            OrderOutcomeKind.Held => WebhookResult.Processed("Sessiz saat; SMS bekletildi, saati gelince gider.", outcome.MessageId),
             OrderOutcomeKind.ChannelClosed => WebhookResult.Skipped($"{outcome.ChannelName}: bu sipariş kaynağına SMS kapalı."),
             OrderOutcomeKind.TooOld => WebhookResult.Skipped($"Sipariş, {status.StatusName} SMS'i için belirlenen süreden eski; SMS gönderilmedi."),
             OrderOutcomeKind.Duplicate => WebhookResult.Skipped("Bu sipariş durumu için SMS daha önce açıldı."),
@@ -481,6 +515,100 @@ public sealed class OrderSmsCompanyDispatcher(
         webhookEvent.OrderSmsMessageId = result.MessageId ?? webhookEvent.OrderSmsMessageId;
         webhookEvent.ProcessedDate = result.StatusCode == OrderSmsCodes.WebhookEventStatuses.Failed ? null : now;
         webhookEvent.UpdatedDate = now;
+    }
+
+    #endregion
+
+    #region Sessiz saat
+
+    /// <summary>
+    /// Sessiz saati biten SMS'leri açıldıkları sırayla gönderir. Sessiz saat sürüyorsa yalnız kayıtların saatini tazeler
+    /// (şirket aralığı değiştirmiş olabilir). Uygulama kapalı kaldığı için geciken, metni ya da sipariş kaynağı sonradan
+    /// kapatılan SMS gönderilmez.
+    /// </summary>
+    private async Task SendHeldAsync(RunContext context, RunCounter counter, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var companyId = context.Target.CompanyId;
+            var sourceId = context.Target.SourceCompanyExtensionId;
+            var held = messageRepository.GetWhere(m => m.CompanyId == companyId
+                                                       && m.SourceCompanyExtensionId == sourceId
+                                                       && m.StatusCode == Statuses.Held);
+
+            if (QuietEnd(context) is { } quietEnd)
+            {
+                await held
+                    .Where(m => m.SendAfterDate != quietEnd)
+                    .ExecuteUpdateAsync(s => s.SetProperty(m => m.SendAfterDate, quietEnd), cancellationToken);
+                return;
+            }
+
+            var messages = await held.OrderBy(m => m.CreatedDate).Take(MaxHeldPerRun).ToListAsync(cancellationToken);
+            foreach (var message in messages)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // Uzun süren turda yeni sessiz saat başladıysa kalanı bekler.
+                if (QuietEnd(context) is not null)
+                    return;
+
+                if (IsHoldExpired(context, message))
+                {
+                    Fail(message, OrderSmsCodes.ErrorCodes.HoldExpired,
+                        "SMS saati geldiğinde gönderilemedi (uygulama bu arada kapatıldı); geç kalan SMS gitmez.");
+                    await messageRepository.SaveChangesAsync();
+                    counter.FailedCount++;
+                    continue;
+                }
+
+                if (await FailIfClosedAsync(context, message))
+                    continue;
+
+                if (!await TryClaimHeldAsync(message.Id, cancellationToken))
+                    continue;
+
+                await SendAsync(message, context.Target.SmsProviderCode, cancellationToken);
+                counter.Add(message.StatusCode == Statuses.Sent ? OrderOutcomeKind.Sent : OrderOutcomeKind.Failed);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "E-Ticaret SMS: sessiz saatte bekleyen SMS'ler gönderilemedi. CompanyId={CompanyId}", context.Target.CompanyId);
+        }
+    }
+
+    /// <summary>Uygulama bu arada kapatılıp açıldıysa ya da gönderim zamanı geriye bakma süresinden eskiyse SMS geç kalmıştır.</summary>
+    private static bool IsHoldExpired(RunContext context, OrderSmsMessage message)
+        => (context.Target.ActivatedDate is { } activated && message.CreatedDate < activated)
+           || (message.SendAfterDate ?? message.CreatedDate) < context.Now.AddHours(-Math.Max(context.Target.LookbackHours, 1));
+
+    /// <summary>Şu an sessiz saatteyse biteceği an (UTC), değilse null.</summary>
+    private static DateTime? QuietEnd(RunContext context) => OrderSmsTime.QuietEndUtc(context.Target.QuietHours);
+
+    private static void Hold(OrderSmsMessage message, DateTime sendAfter)
+    {
+        message.StatusCode = Statuses.Held;
+        message.SendAfterDate = sendAfter;
+        message.ErrorCode = null;
+        message.ErrorMessage = null;
+        message.UpdatedDate = DateTime.UtcNow;
+    }
+
+    /// <summary>Daha önce açılmış kaydı gönderir; sessiz saatteyse bekletir.</summary>
+    private async Task SendOrHoldAsync(RunContext context, OrderSmsMessage message, RunCounter counter, CancellationToken cancellationToken)
+    {
+        if (QuietEnd(context) is { } quietEnd)
+        {
+            Hold(message, quietEnd);
+            await messageRepository.SaveChangesAsync();
+            counter.Add(OrderOutcomeKind.Held);
+            return;
+        }
+
+        await SendAsync(message, context.Target.SmsProviderCode, cancellationToken);
+        counter.RetriedCount++;
+        counter.Add(message.StatusCode == Statuses.Sent ? OrderOutcomeKind.Sent : OrderOutcomeKind.Failed);
     }
 
     #endregion
@@ -503,7 +631,7 @@ public sealed class OrderSmsCompanyDispatcher(
     /// <summary>
     /// Başarısız kayıtları kayıttaki metin ve numarayla yeniden gönderir. Numarası olmayan, takip süresi dolan ya da
     /// deneme hakkı biten kayıt; metni kapatılmış durum, SMS'i kapatılmış sipariş kaynağı ve geriye bakma süresinden
-    /// (LookbackHours) eski kayıt yeniden denenmez.
+    /// (LookbackHours; bekletilen kayıtta gönderim anından başlar) eski kayıt yeniden denenmez.
     /// </summary>
     private async Task RetryFailedAsync(RunContext context, RunCounter counter, CancellationToken cancellationToken)
     {
@@ -521,10 +649,11 @@ public sealed class OrderSmsCompanyDispatcher(
                            && m.ErrorCode != OrderSmsCodes.ErrorCodes.TrackingTimeout
                            && m.ErrorCode != OrderSmsCodes.ErrorCodes.TemplateDisabled
                            && m.ErrorCode != OrderSmsCodes.ErrorCodes.ChannelDisabled
+                           && m.ErrorCode != OrderSmsCodes.ErrorCodes.HoldExpired
                            && m.Message != null
                            && m.PhoneNumber != null
                            && m.LastTryDate <= retryBefore
-                           && m.CreatedDate >= oldest)
+                           && (m.SendAfterDate ?? m.CreatedDate) >= oldest)
             .OrderBy(m => m.LastTryDate)
             .Take(MaxRetriesPerRun)
             .ToListAsync(cancellationToken);
@@ -537,10 +666,7 @@ public sealed class OrderSmsCompanyDispatcher(
             if (message.ChannelKey is { } channelKey && !ResolveChannel(context, channelKey, null).IsSmsEnabled)
                 continue;
 
-            await SendAsync(message, context.Target.SmsProviderCode, cancellationToken);
-            counter.RetriedCount++;
-            if (message.StatusCode == Statuses.Sent) counter.SentCount++;
-            else counter.FailedCount++;
+            await SendOrHoldAsync(context, message, counter, cancellationToken);
         }
     }
 
@@ -577,21 +703,10 @@ public sealed class OrderSmsCompanyDispatcher(
                 continue;
             }
 
-            if (!context.Templates.TryGetValue(message.ProviderStatusCode, out var template))
-            {
-                Fail(message, OrderSmsCodes.ErrorCodes.TemplateDisabled, "Bu sipariş durumunun SMS metni kapatıldı; SMS gönderilmedi.");
-                await messageRepository.SaveChangesAsync();
+            if (await FailIfClosedAsync(context, message))
                 continue;
-            }
 
-            // Kaydın kaynağı açılırken yazıldı; kaynak sonradan kapatıldıysa beklemeye gerek kalmaz.
-            if (message.ChannelKey is { } channelKey && ResolveChannel(context, channelKey, null) is { IsSmsEnabled: false } closed)
-            {
-                Fail(message, OrderSmsCodes.ErrorCodes.ChannelDisabled,
-                    $"{closed.Name}: bu sipariş kaynağına SMS kapatıldı; SMS gönderilmedi.");
-                await messageRepository.SaveChangesAsync();
-                continue;
-            }
+            var template = context.Templates[message.ProviderStatusCode];
 
             OrderSmsSourceOrder? order;
             try
@@ -626,11 +741,25 @@ public sealed class OrderSmsCompanyDispatcher(
                 continue;
             }
 
-            await SendAsync(message, context.Target.SmsProviderCode, cancellationToken);
-            counter.RetriedCount++;
-            if (message.StatusCode == Statuses.Sent) counter.SentCount++;
-            else counter.FailedCount++;
+            await SendOrHoldAsync(context, message, counter, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Bekleyen kaydın durum metni ya da sipariş kaynağı (kayıt açılırken yazıldı) sonradan kapatıldıysa beklemeye gerek
+    /// kalmaz: kayıt başarısız olur ve true döner.
+    /// </summary>
+    private async Task<bool> FailIfClosedAsync(RunContext context, OrderSmsMessage message)
+    {
+        if (!context.Templates.ContainsKey(message.ProviderStatusCode))
+            Fail(message, OrderSmsCodes.ErrorCodes.TemplateDisabled, "Bu sipariş durumunun SMS metni kapatıldı; SMS gönderilmedi.");
+        else if (message.ChannelKey is { } channelKey && ResolveChannel(context, channelKey, null) is { IsSmsEnabled: false } closed)
+            Fail(message, OrderSmsCodes.ErrorCodes.ChannelDisabled, $"{closed.Name}: bu sipariş kaynağına SMS kapatıldı; SMS gönderilmedi.");
+        else
+            return false;
+
+        await messageRepository.SaveChangesAsync();
+        return true;
     }
 
     private static void Fail(OrderSmsMessage message, string errorCode, string errorMessage)
@@ -939,6 +1068,7 @@ public sealed class OrderSmsCompanyDispatcher(
         public int SkippedCount { get; set; }
         public int WaitingCount { get; set; }
         public int RetriedCount { get; set; }
+        public int HeldCount { get; set; }
 
         public void Add(OrderOutcomeKind kind)
         {
@@ -947,20 +1077,22 @@ public sealed class OrderSmsCompanyDispatcher(
                 case OrderOutcomeKind.Sent: SentCount++; break;
                 case OrderOutcomeKind.Failed: FailedCount++; break;
                 case OrderOutcomeKind.Waiting: WaitingCount++; break;
+                case OrderOutcomeKind.Held: HeldCount++; break;
                 default: SkippedCount++; break;
             }
         }
 
         public OrderSmsRunResult ToResult(Guid companyId, string? errorMessage)
-            => new(companyId, OrderCount, SentCount, FailedCount, SkippedCount, WaitingCount, RetriedCount, errorMessage);
+            => new(companyId, OrderCount, SentCount, FailedCount, SkippedCount, WaitingCount, RetriedCount, errorMessage, HeldCount);
     }
 
-    /// <summary>Siparişin değerlendirme sonucu: SMS kaydı açıldı (gönderildi / başarısız / takip bekliyor) ya da neden açılmadı.</summary>
+    /// <summary>Siparişin değerlendirme sonucu: SMS kaydı açıldı (gönderildi / başarısız / takip ya da sessiz saat bekliyor) ya da neden açılmadı.</summary>
     private enum OrderOutcomeKind
     {
         Sent,
         Failed,
         Waiting,
+        Held,
         ChannelClosed,
         NoTemplate,
         TooOld,

@@ -4,8 +4,8 @@ using Domain.Entities.Common;
 namespace Storefront.Domain.Entities;
 
 /// <summary>
-/// dbo.StorefrontPayments — sohbetteki siparişin kartla ödeme denemesi. Id (tiresiz) PayTR'deki merchant_oid'dir. Ödeme yalnız
-/// PayTR'nin imzalı bildirimi ya da sunucudan yapılan durum sorgusuyla "ödendi" olur. Kart bilgisi tutulmaz.
+/// dbo.StorefrontPayments — sohbette kart ödemesi alındığı dönemin ödeme denemeleri. Yeni kayıt açılmaz (kartla ödeme sitenin kendi
+/// ödeme sayfasındadır); eski siparişlerin ödemesi panelde görünsün diye okunur. Id (tiresiz) PayTR'deki merchant_oid'dir.
 /// </summary>
 public class StorefrontPayment : BaseEntity
 {

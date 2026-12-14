@@ -33,5 +33,6 @@ public static class OrderSmsErrors
     public static AppException SourceNotSelected => new("ORDERSMS_022", "Önce siparişlerin okunacağı e-ticaret sitesini seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException LookbackInvalid(int min, int max) => new("ORDERSMS_024", $"Geriye bakma süresi {min} ile {max} saat arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException ChannelNotFound => new("ORDERSMS_025", "Sipariş kaynağı bulunamadı.", (int)HttpStatusCode.NotFound);
+    public static AppException QuietHoursInvalid => new("ORDERSMS_026", "Sessiz saatlerin başlangıcı ve bitişi 22:00 gibi yazılmalı ve birbirinden farklı olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException ReportRangeInvalid(int maxDays) => new("ORDERSMS_023", $"Rapor aralığı en fazla {maxDays} gün olabilir ve başlangıç bitişten sonra olamaz.", (int)HttpStatusCode.BadRequest);
 }

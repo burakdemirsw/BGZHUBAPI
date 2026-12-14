@@ -190,6 +190,7 @@ public partial class StorefrontWidgetService(
             ApplyChatTools(widget, chatTools);
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
         widget.IsPhoneRequiredBeforeChat = request.IsPhoneRequiredBeforeChat ?? widget.IsPhoneRequiredBeforeChat;
+        widget.IsPhoneAskedAfterAnswer = !widget.IsPhoneRequiredBeforeChat && (request.IsPhoneAskedAfterAnswer ?? widget.IsPhoneAskedAfterAnswer);
         if (request.PrivacyNoticeUrl is not null)
             widget.PrivacyNoticeUrl = privacyNoticeUrl;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
@@ -402,7 +403,8 @@ public partial class StorefrontWidgetService(
         w.LauncherDelaySeconds,
         w.IsOrderReturnEnabled,
         StorefrontOperatorWaitRules.ToSettings(w),
-        w.IsOrderEnabled);
+        w.IsOrderEnabled,
+        w.IsPhoneAskedAfterAnswer);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

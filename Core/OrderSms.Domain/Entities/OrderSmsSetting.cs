@@ -30,6 +30,18 @@ public class OrderSmsSetting : BaseEntity
     /// </summary>
     public int LookbackHours { get; set; } = Constants.OrderSmsCodes.Lookback.DefaultHours;
 
+    /// <summary>
+    /// Sessiz saatler açık mı. Açıkken <see cref="QuietHoursStart"/> ile <see cref="QuietHoursEnd"/> arasında kendiliğinden
+    /// SMS gitmez; kayıt bekletilir (<c>Held</c>) ve saat bitince gönderilir.
+    /// </summary>
+    public bool IsQuietHoursEnabled { get; set; }
+
+    /// <summary>Türkiye saati. Bitişten büyükse sessiz saat gece yarısını geçer.</summary>
+    public TimeOnly QuietHoursStart { get; set; } = Constants.OrderSmsCodes.QuietHours.DefaultStart;
+
+    /// <summary>Türkiye saati; bu dakikadan itibaren SMS gider.</summary>
+    public TimeOnly QuietHoursEnd { get; set; } = Constants.OrderSmsCodes.QuietHours.DefaultEnd;
+
     public Guid? CreatedUserId { get; set; }
 
     public Guid? LastUpdatedUserId { get; set; }
