@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Ai.Application.DTOs.Ai;
-using Ai.Application.DTOs.AiRequestLog;
 using Application.DTOs.Common;
 using Api.Common;
 using Api.Common.Models;
@@ -17,18 +16,15 @@ public class AiController : ControllerBase
 {
     private readonly IAiService _aiService;
     private readonly IAiChatService _aiChatService;
-    private readonly IAiRequestLogFineTuneService _aiRequestLogFineTuneService;
     private readonly IConversationService _conversationService;
 
     public AiController(
         IAiService aiService,
         IAiChatService aiChatService,
-        IAiRequestLogFineTuneService aiRequestLogFineTuneService,
         IConversationService conversationService)
     {
         _aiService = aiService;
         _aiChatService = aiChatService;
-        _aiRequestLogFineTuneService = aiRequestLogFineTuneService;
         _conversationService = conversationService;
     }
 
@@ -87,26 +83,6 @@ public class AiController : ControllerBase
         var companyId = await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, request.ConversationId);
         var response = await _aiChatService.SendMessageAsync(request with { CompanyId = companyId, UserId = userId }, cancellationToken);
         return Ok(ApiResponse<AiChatResponse>.Success(response));
-    }
-
-    /// <summary>
-    /// Şirketin AI loglarından Qwen ince ayar veri seti hazırlar (yalnız Sistem Yöneticisi: loglarda müşteri verisi var).
-    /// </summary>
-    [HttpPost("chat/fine-tune/qwen/prepare")]
-    [SystemAdminRequired]
-    public async Task<ActionResult<ApiResponse<AiRequestLogFineTunePrepareResponse>>> PrepareQwenFineTuneDatasetAsync([FromBody] AiRequestLogFineTunePrepareRequest request, CancellationToken cancellationToken)
-    {
-        if (request is null)
-            return BadRequest(ApiResponse<AiRequestLogFineTunePrepareResponse>.Fail("Request body zorunludur.", 400));
-
-        if (request.CompanyId == Guid.Empty)
-            return BadRequest(ApiResponse<AiRequestLogFineTunePrepareResponse>.Fail("CompanyId zorunludur.", 400));
-
-        if (request.Take.HasValue && request.Take.Value <= 0)
-            return BadRequest(ApiResponse<AiRequestLogFineTunePrepareResponse>.Fail("Take değeri 0'dan büyük olmalıdır.", 400));
-
-        var response = await _aiRequestLogFineTuneService.PrepareQwenDatasetAsync(request);
-        return Ok(ApiResponse<AiRequestLogFineTunePrepareResponse>.Success(response));
     }
 
     [HttpPost("update/messages/{id:guid}")]

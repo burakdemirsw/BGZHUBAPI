@@ -1,0 +1,21 @@
+Sürüm 1.0.0.71 - 14.12.2026 06:52
+
+E-Ticaret AI Asistanı - Sohbetler
+- Müşteriyle yazışırken açılan AI panelinden bağlı sistemlere (örn. ikas, Nebim, Ticimax) soru sorulabiliyor. AI, müşterinin
+  adını, telefonunu ve siparişini bilir; bu panelden kayıt değiştirilmez, yalnız bilgi okunur.
+
+AI Sohbet
+- Tablolu cevapların grafiği de hazırlanıyor; kaydı olmayan günler atlanmadan gösteriliyor. Grafik isteyen soruda cevap
+  grafikle açılıyor.
+- AI, cevabın sonunda sorunun devamı olabilecek kısa sorular öneriyor.
+- Sohbetlerde arama büyük / küçük harfe ve Türkçe harflere takılmıyor ("siparis" yazınca "Sipariş" de bulunuyor); müşteri
+  kaydından açılan sohbetler müşterinin adıyla da bulunuyor.
+- Müşteri sohbetinden sorulan sorular AI Sohbet'e de yazılır; her müşterinin tek bir AI sohbeti olur, soruyu hangi kullanıcının
+  sorduğu görünür.
+- Sohbet mesajlarının erişim denetimi güçlendirildi.
+- Claude modelleri de kullanılabiliyor (modeli AI Ayarları'ndan yalnız Sistem Yöneticisi seçer). Claude cevap veremezse soru
+  kendiliğinden OpenAI ile cevaplanır.
+
+Şirketler
+- Şirkete Claude'da kendi adıyla bir alan açılabiliyor ve bu ayki harcaması oradan okunuyor. Alan kullanılamazsa cevaplar
+  durmaz, ortak anahtarla sürer. Yalnız Sistem Yöneticisi'ne açıktır.

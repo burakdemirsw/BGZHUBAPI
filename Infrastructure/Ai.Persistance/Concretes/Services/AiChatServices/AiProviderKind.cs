@@ -10,9 +10,12 @@ public static class AiProviderKind
     public const string OpenAi = "openai";
     public const string Ollama = "ollama";
     public const string Nvidia = "nvidia";
+    public const string Anthropic = "anthropic";
+
+    private const string ClaudeName = "claude";
 
     /// <summary>
-    /// İstemci türünü döner; tanınmayan sağlayıcılar (ör. Anthropic) için null.
+    /// İstemci türünü döner; tanınmayan sağlayıcılar için null.
     /// </summary>
     public static string? Resolve(string? providerName)
     {
@@ -30,6 +33,9 @@ public static class AiProviderKind
 
         if (normalized.Contains(Ollama, StringComparison.Ordinal))
             return Ollama;
+
+        if (normalized.Contains(Anthropic, StringComparison.Ordinal) || normalized.Contains(ClaudeName, StringComparison.Ordinal))
+            return Anthropic;
 
         if (normalized.Contains(OpenAi, StringComparison.Ordinal))
             return OpenAi;

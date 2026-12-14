@@ -103,6 +103,14 @@ namespace Ai.Persistance
             services.AddScoped<ICompanyAiKeyRouter, CompanyAiKeyRouter>();
             services.AddScoped<ICompanyAiKeyService, CompanyAiKeyService>();
 
+            // Şirketin Claude çalışma alanı: alan açma ve isteğin hangi alana yazılacağı
+            services.Configure<AnthropicAdminOptions>(configuration.GetSection(AnthropicAdminOptions.SectionName));
+            services.AddHttpClient(AnthropicAdminClient.HttpClientName);
+            services.AddSingleton<IAnthropicAdminClient, AnthropicAdminClient>();
+            services.AddScoped<ICompanyClaudeWorkspaceRepository, CompanyClaudeWorkspaceRepository>();
+            services.AddScoped<ICompanyClaudeRouter, CompanyClaudeRouter>();
+            services.AddScoped<ICompanyClaudeWorkspaceService, CompanyClaudeWorkspaceService>();
+
             // Ortak bilgi bankası (AI uygulamalarının bilgi ve talimatları)
             services.AddScoped<IKnowledgeBaseTypeRepository, KnowledgeBaseTypeRepository>();
             services.AddScoped<IKnowledgeBaseEntryRepository, KnowledgeBaseEntryRepository>();
@@ -111,6 +119,7 @@ namespace Ai.Persistance
             services.AddSingleton<IKnowledgeBaseCacheSignal, KnowledgeBaseCacheSignal>();
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();
             services.AddScoped<INvidiaService, NvidiaService>();
+            services.AddSingleton<IAnthropicChatClient, AnthropicChatClient>();
             // Ses kaydını yazıya dökme (sohbetteki sesli mesajlar)
             services.Configure<SpeechToTextOptions>(configuration.GetSection(SpeechToTextOptions.SectionName));
             services.AddScoped<ISpeechToTextService, OpenAiSpeechToTextService>();
@@ -147,8 +156,6 @@ namespace Ai.Persistance
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
             services.AddScoped<IAiRequestLogService, AiRequestLogService>();
             services.AddScoped<IAiAppUsageReportService, AiAppUsageReportService>();
-            services.AddScoped<IAiRequestLogFineTuneService, AiRequestLogFineTuneService>();
-            services.Configure<AiRequestLogFineTuneOptions>(configuration.GetSection("AiRequestLogFineTune"));
         }
     }
 }

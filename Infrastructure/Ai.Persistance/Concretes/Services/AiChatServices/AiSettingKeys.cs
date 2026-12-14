@@ -29,7 +29,13 @@ public static class AiSettingKeys
     /// <summary>Önbelleğe yazılan girişin fiyatı (1M token başına USD); sağlayıcı ayrıca ücretlendirmiyorsa boş bırakılır.</summary>
     public const string CacheWritePrice = "cache_write_price";
 
-    /// <summary>Düşünme (reasoning) modellerinde düşünme seviyesi: none, low, medium, high… Yalnız OpenAI Responses isteğine gider; boşsa gönderilmez (model varsayılanı).</summary>
+    /// <summary>İstem bu token sayısını aşınca istek <see cref="LongPromptMultiplier"/> kat fiyatlanır; boşsa tek tarife.</summary>
+    public const string LongPromptThreshold = "long_prompt_threshold";
+
+    /// <summary>Uzun istemde bütün fiyatların katı (ör. 5).</summary>
+    public const string LongPromptMultiplier = "long_prompt_multiplier";
+
+    /// <summary>Düşünme (reasoning) modellerinde düşünme seviyesi: none, low, medium, high… Yalnız OpenAI ve Claude isteğine gider; boşsa gönderilmez (model varsayılanı).</summary>
     public const string ReasoningEffort = "reasoning_effort";
 
     /// <summary>

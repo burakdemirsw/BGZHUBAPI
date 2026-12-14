@@ -54,11 +54,13 @@ internal static class AiChatRenderPayloadBuilder
         public string? ExcelUrl => Payload.ExcelUrl;
     }
 
-    internal static RenderResult Build(string? finalResponse, List<NebimToolExecutionResponse> toolExecutions)
+    internal static RenderResult Build(
+        string? finalResponse, List<NebimToolExecutionResponse> toolExecutions, List<string>? followUpQuestions = null, bool isChartRequested = false)
     {
         // Yalnızca son başarılı tool çıktısı görselleştirilir; ara adımlar modele özet olarak verilmiştir.
         var renderExecutions = SelectRenderToolExecutions(toolExecutions);
-        var blocks = BuildResponseBlocks(finalResponse, renderExecutions);
+        var blocks = BuildResponseBlocks(finalResponse, renderExecutions)
+            .ConvertAll(block => block.Table is { } table ? block with { Table = AiChatChartBuilder.Open(table, isChartRequested) } : block);
         var primaryImage = blocks
             .Where(block => block.Images is { Count: > 0 })
             .SelectMany(block => block.Images!)
@@ -76,7 +78,8 @@ internal static class AiChatRenderPayloadBuilder
             HasExcel: export is not null,
             ExcelUrl: null,
             export,
-            ReadReport(renderExecutions.LastOrDefault()));
+            ReadReport(renderExecutions.LastOrDefault()),
+            followUpQuestions is { Count: > 0 } ? followUpQuestions : null);
 
         return new RenderResult(payload, JsonSerializer.Serialize(payload));
     }
@@ -321,7 +324,7 @@ internal static class AiChatRenderPayloadBuilder
                 StringComparer.OrdinalIgnoreCase))
             .ToList();
 
-        return new AiChatTableData(columns, rows, totalRowCount, isTruncated);
+        return new AiChatTableData(columns, rows, totalRowCount, isTruncated, Chart: AiChatChartBuilder.Build(arrayElement, totalRowCount));
     }
 
     private static string? FormatCellValue(JsonElement value)

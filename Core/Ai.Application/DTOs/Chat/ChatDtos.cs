@@ -48,6 +48,7 @@ public record ConversationNoteItem(
 /// Sohbet listesindeki conversation başlığı
 /// </summary>
 /// <param name="Source">Sohbetin bağlı olduğu müşteri kaydı (ör. site sohbeti); AI Sohbet'te açılan sohbette null.</param>
+/// <param name="FirstMessage">Kullanıcının ilk sorusu (kısaltılmış); listede sohbetin adı olur.</param>
 public record ConversationHeader(
     Guid Id,
     string CustomerName,
@@ -62,7 +63,8 @@ public record ConversationHeader(
     bool IsArchived,
     bool IsEscalateToHuman,
     bool IsTest,
-    ConversationSource? Source = null);
+    ConversationSource? Source = null,
+    string? FirstMessage = null);
 
 /// <summary>
 /// Kullanıcının sohbet listesi için response
@@ -80,6 +82,7 @@ public record ConversationListResponse(
 /// </summary>
 /// <param name="SenderName">Müşteri kaydına bağlı sohbeti ekip ortak kullanır: soruyu başka bir kullanıcı sorduysa adı. Diğer
 /// sohbetlerde ve kendi sorusunda null.</param>
+/// <param name="FollowUpQuestions">AI cevabının altında düğme olarak gösterilen devam soruları; yoksa null.</param>
 public record ChatMessage(
     Guid Id,
     Guid ConversationId,
@@ -96,7 +99,8 @@ public record ChatMessage(
     bool HasExcel = false,
     string? ExcelUrl = null,
     bool? IsLiked = null,
-    string? SenderName = null);
+    string? SenderName = null,
+    List<string>? FollowUpQuestions = null);
 
 /// <summary>
 /// Conversation detay bilgileri (mesajlar, etiketler, notlar, müşteri detayı, siparişler)

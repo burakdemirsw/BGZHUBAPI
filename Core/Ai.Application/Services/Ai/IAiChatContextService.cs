@@ -81,7 +81,7 @@ public record AiChatProviderInfo(
 /// <summary>
 /// AI model özeti. OutputTokenLimit, fiyatlar (1M token başına USD), Temperature/TopP ve ReasoningEffort modelin
 /// AiModelSettings değerleridir (output_token_limit, input_price, output_price, temperature, top_p, reasoning_effort,
-/// cached_input_price, cache_write_price).
+/// cached_input_price, cache_write_price, long_prompt_threshold, long_prompt_multiplier).
 /// </summary>
 public record AiChatModelInfo(
     Guid Id,
@@ -93,7 +93,9 @@ public record AiChatModelInfo(
     decimal? TopP = null,
     string? ReasoningEffort = null,
     decimal? CachedInputPrice = null,
-    decimal? CacheWritePrice = null)
+    decimal? CacheWritePrice = null,
+    int? LongPromptThreshold = null,
+    decimal? LongPromptMultiplier = null)
 {
     /// <summary>İsteğin USD maliyeti; modelin fiyatı tanımlı değilse maliyet bilinmez, null döner.</summary>
     /// <param name="inputTokens">Önbellekten okunan ve önbelleğe yazılanlar dahil bütün giriş token'ı.</param>
@@ -110,7 +112,10 @@ public record AiChatModelInfo(
         var written = cacheWriteTokens ?? 0;
         var uncached = Math.Max((inputTokens ?? 0) - cached - written, 0);
 
-        return (uncached * inputPrice
+        // Bazı modellerde (ör. Claude Haiku 5.5) sınırı aşan istem bütün kalemleriyle daha yüksek tarifeden ücretlendirilir
+        var rate = LongPromptThreshold is { } threshold && inputTokens > threshold ? LongPromptMultiplier ?? 1 : 1;
+
+        return rate * (uncached * inputPrice
             + cached * (CachedInputPrice ?? inputPrice)
             + written * (CacheWritePrice ?? inputPrice)
             + (outputTokens ?? 0) * (OutputPrice ?? 0)) / 1_000_000m;

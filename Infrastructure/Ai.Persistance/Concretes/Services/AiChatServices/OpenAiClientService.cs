@@ -30,9 +30,11 @@ public class OpenAiClientService : IOpenAiClientService
 {
     private readonly ILlmHttpTransport _llmHttpTransport;
     private readonly INvidiaService _nvidiaService;
+    private readonly IAnthropicChatClient _anthropicChatClient;
     private readonly IAiChatContextService _contextService;
     private readonly IAiRequestLogService _aiRequestLogService;
     private readonly ICompanyAiKeyRouter _companyAiKeyRouter;
+    private readonly ICompanyClaudeRouter _companyClaudeRouter;
     private readonly IOptions<AiChatLlmOptions> _chatLlmOptions;
     private readonly AiChatProcessingOptions _processingOptions;
     private readonly ILogger<OpenAiClientService> _logger;
@@ -68,18 +70,22 @@ public class OpenAiClientService : IOpenAiClientService
     public OpenAiClientService(
         ILlmHttpTransport llmHttpTransport,
         INvidiaService nvidiaService,
+        IAnthropicChatClient anthropicChatClient,
         IAiChatContextService contextService,
         IAiRequestLogService aiRequestLogService,
         ICompanyAiKeyRouter companyAiKeyRouter,
+        ICompanyClaudeRouter companyClaudeRouter,
         IOptions<AiChatLlmOptions> chatLlmOptions,
         IOptions<AiChatProcessingOptions> processingOptions,
         ILogger<OpenAiClientService> logger)
     {
         _llmHttpTransport = llmHttpTransport;
         _nvidiaService = nvidiaService;
+        _anthropicChatClient = anthropicChatClient;
         _contextService = contextService;
         _aiRequestLogService = aiRequestLogService;
         _companyAiKeyRouter = companyAiKeyRouter;
+        _companyClaudeRouter = companyClaudeRouter;
         _chatLlmOptions = chatLlmOptions;
         _processingOptions = processingOptions.Value;
         _logger = logger;
@@ -90,8 +96,8 @@ public class OpenAiClientService : IOpenAiClientService
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// İstenen sağlayıcı aktif ve tanınıyorsa onu döner. Aksi halde (sağlayıcısız çağrılar, Anthropic gibi
-    /// desteklenmeyen sağlayıcılar) AiChatLlm:Provider türündeki ilk aktif sağlayıcıya düşer; o türde kayıt yoksa ProviderId null'dır.
+    /// İstenen sağlayıcı aktif ve tanınıyorsa onu döner. Aksi halde (sağlayıcısız çağrılar, adı
+    /// tanınmayan sağlayıcılar) AiChatLlm:Provider türündeki ilk aktif sağlayıcıya düşer; o türde kayıt yoksa ProviderId null'dır.
     /// </summary>
     private async Task<(string Kind, Guid? ProviderId)> ResolveProviderAsync(Guid? aiProviderId, CancellationToken cancellationToken)
     {
@@ -145,6 +151,7 @@ public class OpenAiClientService : IOpenAiClientService
         return kind switch
         {
             AiProviderKind.Nvidia => await SendNvidiaChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken),
+            AiProviderKind.Anthropic => await SendAnthropicOrFallbackAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken),
             AiProviderKind.Ollama => await SendOllamaChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken),
             _ => await SendOpenAiChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken)
         };
@@ -367,10 +374,10 @@ public class OpenAiClientService : IOpenAiClientService
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out _))
             return Failure("Ollama endpoint ayarı geçerli bir URL değil.");
 
-        var configuredModel = string.IsNullOrWhiteSpace(config.Model) ? "qwen2.5:7b" : config.Model;
-        var model = (modelCandidates ?? Array.Empty<string>())
-            .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
-            ?.Trim() ?? configuredModel;
+        var model = OrderModelCandidates(modelCandidates, config.Model).FirstOrDefault();
+        if (model is null)
+            return Failure("Ollama sağlayıcısında aktif model (AiModels) tanımlı değil.");
+
         var timeoutSeconds = Math.Clamp(providerSettings.TimeoutSeconds ?? config.TimeoutSeconds, 5, 300);
         var modelInfo = await FindModelAsync(providerId, model, cancellationToken);
 
@@ -460,6 +467,139 @@ public class OpenAiClientService : IOpenAiClientService
             toolCalls);
     }
 
+    /// <summary>
+    /// İsteği Claude'a gönderir; Claude cevap veremezse (kredi bitti, erişilemiyor, anahtar yok, cevabı reddetti) aynı isteği
+    /// aktif OpenAI sağlayıcısına geçirir. Geçiş istek loglarında "fallback_from=anthropic" olarak görünür.
+    /// </summary>
+    private async Task<OpenAiCallResult> SendAnthropicOrFallbackAsync(
+        string? instructions,
+        List<OpenAiInputItem> input,
+        List<OpenAiTool>? tools,
+        AiRequestLogContext? logContext,
+        IReadOnlyList<string>? modelCandidates,
+        Guid? providerId,
+        CancellationToken cancellationToken)
+    {
+        var result = await SendAnthropicChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken);
+        if (result.Success)
+            return result;
+
+        var providers = await _contextService.GetActiveProvidersAsync(cancellationToken);
+        if (providers.FirstOrDefault(p => AiProviderKind.Resolve(p.Name) == AiProviderKind.OpenAi) is not { } openAi)
+            return result;
+
+        _logger.LogWarning("Claude cevap veremedi, istek OpenAI'a geçiriliyor. Error={Error}", result.Error);
+
+        var fallbackLogContext = logContext is null
+            ? null
+            : logContext with { Provider = AiProviderKind.OpenAi, IsFallbackAttempt = true, FallbackFromProvider = AiProviderKind.Anthropic };
+        var openAiModels = await _contextService.GetOrderedModelCodesAsync(openAi.Id, cancellationToken: cancellationToken);
+        return await SendOpenAiChatCompletionAsync(
+            instructions, WithoutReasoning(input), tools, fallbackLogContext, openAiModels, openAi.Id, cancellationToken);
+    }
+
+    private async Task<OpenAiCallResult> SendAnthropicChatCompletionAsync(
+        string? instructions,
+        List<OpenAiInputItem> input,
+        List<OpenAiTool>? tools,
+        AiRequestLogContext? logContext,
+        IReadOnlyList<string>? modelCandidates,
+        Guid? providerId,
+        CancellationToken cancellationToken)
+    {
+        var config = _chatLlmOptions.Value.Anthropic;
+        var settings = await GetProviderSettingsAsync(providerId, cancellationToken);
+        var sharedApiKey = string.IsNullOrWhiteSpace(settings.ApiKey) ? config.ApiKey : settings.ApiKey;
+        var route = await _companyClaudeRouter.FindRouteAsync(logContext?.CompanyId, cancellationToken);
+        if (string.IsNullOrWhiteSpace(sharedApiKey) && route is null)
+            return Failure("Claude API anahtarı bulunamadı.");
+
+        // Yalnız seçilen model denenir: diğer Claude modelleri kat kat pahalıdır, kendiliğinden onlara geçilmez.
+        if (OrderModelCandidates(modelCandidates, config.Model).FirstOrDefault() is not { } model)
+            return Failure("Claude sağlayıcısında aktif model (AiModels) tanımlı değil.");
+
+        var modelInfo = await FindModelAsync(providerId, model, cancellationToken);
+        var claudeLogContext = logContext is null ? null : logContext with { Provider = AiProviderKind.Anthropic };
+        var request = new AnthropicChatRequest(
+            sharedApiKey?.Trim() ?? string.Empty,
+            settings.ApiUrl,
+            settings.TimeoutSeconds ?? _processingOptions.LlmTimeoutSeconds,
+            model,
+            modelInfo?.OutputTokenLimit,
+            modelInfo?.ReasoningEffort,
+            instructions,
+            input,
+            tools);
+
+        var result = await SendAnthropicAsync(
+            route is null ? request : request with { ApiKey = route.ApiKey, BaseUrl = route.BaseUrl, WorkspaceId = route.WorkspaceId },
+            claudeLogContext, modelInfo, cancellationToken);
+
+        // Claude şirketin çalışma alanını kabul etmezse istek ortak anahtarla yinelenir; limit dolması gibi diğer hatalarda geçilmez.
+        if (route is not null && logContext is not null && !string.IsNullOrWhiteSpace(sharedApiKey)
+            && AnthropicAdminClient.IsWorkspaceRejected(result.StatusCode))
+        {
+            result = await SendAnthropicAsync(request, claudeLogContext, modelInfo, cancellationToken);
+            if (result.IsSuccess)
+                await _companyClaudeRouter.MarkRejectedAsync(logContext.CompanyId, cancellationToken);
+        }
+
+        if (!result.IsSuccess)
+            return Failure(result.Error ?? "Claude isteği başarısız.", model);
+
+        return new OpenAiCallResult(
+            true,
+            result.Text,
+            null,
+            result.Model ?? model,
+            result.ResponseId,
+            result.InputTokens,
+            result.OutputTokens,
+            result.InputTokens + result.OutputTokens,
+            CalculateAnthropicCost(result, modelInfo),
+            result.ToolCalls);
+    }
+
+    /// <summary>
+    /// İsteği gönderir ve loglar. Düşünme blokları onları üreten modele ve değişmemiş geçmişe bağlıdır; reddedilirse sohbet
+    /// düşmesin diye istek onlarsız yinelenir.
+    /// </summary>
+    private async Task<AnthropicChatResult> SendAnthropicAsync(
+        AnthropicChatRequest request,
+        AiRequestLogContext? logContext,
+        AiChatModelInfo? modelInfo,
+        CancellationToken cancellationToken)
+    {
+        var result = await _anthropicChatClient.SendAsync(request, cancellationToken);
+        await LogAnthropicAsync(logContext, result, modelInfo);
+
+        if (result.StatusCode != (int)HttpStatusCode.BadRequest || request.Input.All(item => item.ProviderContentJson is null))
+            return result;
+
+        result = await _anthropicChatClient.SendAsync(request with { IsThinkingIncluded = false }, cancellationToken);
+        await LogAnthropicAsync(logContext, result, modelInfo);
+        return result;
+    }
+
+    private static decimal? CalculateAnthropicCost(AnthropicChatResult result, AiChatModelInfo? modelInfo)
+        => modelInfo?.CalculateCostUsd(result.InputTokens, result.OutputTokens, result.CachedTokens, result.CacheWriteTokens);
+
+    /// <summary>İsteği loglar. Gönderilmeyen istek (Claude kısa süre atlanıyor) loglanmaz; reddedilen cevabın token'ı da maliyete girer.</summary>
+    private async Task LogAnthropicAsync(AiRequestLogContext? logContext, AnthropicChatResult result, AiChatModelInfo? modelInfo)
+    {
+        if (result.IsSkipped)
+            return;
+
+        var hasUsage = result.InputTokens is not null;
+        await LogRequestAsync(logContext, result.RequestBody, result.ResponseBody, result.StatusCode,
+            isSuccess: result.IsSuccess, errorMessage: result.Error,
+            model: result.Model, durationMs: result.DurationMs,
+            inputTokens: result.InputTokens, outputTokens: result.OutputTokens,
+            totalTokens: hasUsage ? result.InputTokens + result.OutputTokens : null,
+            costUsd: hasUsage ? CalculateAnthropicCost(result, modelInfo) : null,
+            apiUrl: result.ApiUrl);
+    }
+
     private async Task<OpenAiCallResult> SendNvidiaChatCompletionAsync(
         string? instructions,
         List<OpenAiInputItem> input,
@@ -471,6 +611,9 @@ public class OpenAiClientService : IOpenAiClientService
     {
         // Bağlantı (anahtar/URL/token limiti/fiyat) NvidiaService tarafından providerId'nin SQL kayıtlarından çözülür.
         var orderedModels = OrderModelCandidates(modelCandidates, _chatLlmOptions.Value.Nvidia.Model);
+        if (orderedModels.Count == 0)
+            return Failure("NVIDIA sağlayıcısında aktif model (AiModels) tanımlı değil.");
+
         var messages = MapToNvidiaMessages(instructions, input);
         var nvidiaTools = MapToNvidiaTools(tools);
         var nvidiaLogContext = logContext is null ? null : logContext with { Provider = AiProviderKind.Nvidia };
@@ -627,8 +770,8 @@ public class OpenAiClientService : IOpenAiClientService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        if (orderedModels.Count == 0)
-            orderedModels.Add(fallbackModel);
+        if (orderedModels.Count == 0 && !string.IsNullOrWhiteSpace(fallbackModel))
+            orderedModels.Add(fallbackModel.Trim());
 
         return orderedModels;
     }

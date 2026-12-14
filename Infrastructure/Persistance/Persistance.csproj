@@ -69,6 +69,8 @@
     <EmbeddedResource Include="Migrations\Extension\2026-12-13\AddNebimCustomQueryOrderBy.sql" LogicalName="NebimCustomQueries.OrderBy.sql" />
     <!-- Şirkete özel OpenAI projesi ve API anahtarı -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-13\AddCompanyAiKeys.sql" LogicalName="CompanyAiKeys.Tables.sql" />
+    <!-- Şirketin Claude çalışma alanı -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-14\AddCompanyClaudeWorkspaces.sql" LogicalName="CompanyClaudeWorkspaces.Tables.sql" />
     <!-- AI sohbetinin bağlı olduğu müşteri kaydı (Sohbetler ekranındaki AI paneli) -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-14\AddConversationSource.sql" LogicalName="ConversationSource.Tables.sql" />
   </ItemGroup>

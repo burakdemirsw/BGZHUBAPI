@@ -1,9 +1,0 @@
-{
-  "companyId": "aca432f9-ec4b-41ad-87ef-22c946769bdf",
-  "sourceDataset": "C:\\Users\\ASUS\\source\\repos\\AıMessage\\Presentation\\Api\\App_Data\\nebim-planner-training\\nebim-planner-train-aca432f9ec4b41ad87ef22c946769bdf-20260913002742.jsonl",
-  "baseModel": "qwen2.5:7b",
-  "trainSamples": 79,
-  "valSamples": 4,
-  "createdUtc": "2026-09-13T00:27:43.394496+00:00",
-  "note": "Bootstrap trainer completed. Add LoRA pipeline in this script for real fine-tuning."
-}

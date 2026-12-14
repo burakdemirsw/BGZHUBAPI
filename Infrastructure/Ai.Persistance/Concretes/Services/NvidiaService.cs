@@ -24,7 +24,6 @@ namespace Ai.Persistance.Concretes.Services;
 public class NvidiaService : INvidiaService
 {
     private const string DefaultBaseUrl = "https://integrate.api.nvidia.com/v1";
-    private const string DefaultModel = "qwen/qwen3-next-80b-a3b-instruct";
     private const string ChatCompletionsPath = "/chat/completions";
     private const string ModelsPath = "/models";
 
@@ -72,7 +71,9 @@ public class NvidiaService : INvidiaService
         if (!string.IsNullOrWhiteSpace(request.Model) && connection.FindModel(request.Model) is null)
             throw AppErrors.AiModelNotFound;
 
-        var result = await SendAsync(request, connection, cancellationToken);
+        var model = ResolveModel(request.Model, connection) ?? throw AppErrors.AiModelNotFound;
+
+        var result = await SendAsync(request, model, connection, cancellationToken);
         if (!result.IsSuccess || result.Response is null)
             throw AppErrors.NvidiaRequestFailed;
 
@@ -94,15 +95,18 @@ public class NvidiaService : INvidiaService
         if (string.IsNullOrWhiteSpace(connection.ApiKey))
             return ConfigurationFailure("NVIDIA sağlayıcısında api_key ayarı (AiProviderSettings) tanımlı değil.");
 
-        return await SendAsync(request, connection, cancellationToken);
+        if (ResolveModel(request.Model, connection) is not { } model)
+            return ConfigurationFailure("NVIDIA sağlayıcısında aktif model (AiModels) tanımlı değil.");
+
+        return await SendAsync(request, model, connection, cancellationToken);
     }
 
     private async Task<NvidiaChatCompletionResult> SendAsync(
         NvidiaChatCompletionRequest request,
+        string model,
         NvidiaConnection connection,
         CancellationToken cancellationToken)
     {
-        var model = ResolveModel(request.Model, connection);
         var modelInfo = connection.FindModel(model);
         var body = request with
         {
@@ -194,12 +198,13 @@ public class NvidiaService : INvidiaService
             models);
     }
 
-    private string ResolveModel(string? requestedModel, NvidiaConnection connection)
+    // İstenen model → sağlayıcının ilk AiModels kaydı → AiChatLlm:Nvidia:Model; hiçbiri yoksa null.
+    private string? ResolveModel(string? requestedModel, NvidiaConnection connection)
     {
         if (!string.IsNullOrWhiteSpace(requestedModel))
             return requestedModel.Trim();
 
-        return FirstNonEmpty(connection.Models.FirstOrDefault()?.ModelCode, _chatLlmOptions.Value.Nvidia.Model)?.Trim() ?? DefaultModel;
+        return FirstNonEmpty(connection.Models.FirstOrDefault()?.ModelCode, _chatLlmOptions.Value.Nvidia.Model)?.Trim();
     }
 
     // Panelde tam uç adresi (…/v1/chat/completions) de girilebilir; /models için kök adrese indirgenir.

@@ -16,5 +16,9 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Claude (Anthropic) resmi istemcisi -->
+    <PackageReference Include="Anthropic" Version="13.20.0" />
+  </ItemGroup>
 </Project>
 

@@ -88,7 +88,8 @@ namespace Ai.Application.Services
         bool HasImage = false,
         string? ImageUrl = null,
         bool HasExcel = false,
-        string? ExcelUrl = null
+        string? ExcelUrl = null,
+        List<string>? FollowUpQuestions = null
     )
     {
         /// <summary>
@@ -122,14 +123,23 @@ namespace Ai.Application.Services
         Guid? SavedReportId = null);
 
     /// <summary>
-    /// Tablo gösterim verisi. <c>Totals</c>: özel raporun genel toplam satırı.
+    /// Tablo gösterim verisi. <c>Totals</c>: özel raporun genel toplam satırı. <c>Chart</c>: tablonun grafiği; çizilemiyorsa null.
     /// </summary>
     public record AiChatTableData(
         List<string> Columns,
         List<Dictionary<string, string?>> Rows,
         int? TotalRowCount = null,
         bool IsTruncated = false,
-        Dictionary<string, string?>? Totals = null);
+        Dictionary<string, string?>? Totals = null,
+        AiChatChartData? Chart = null);
+
+    /// <summary>Tablonun grafiği. Ekranda tek ölçü çizilir, birden çok ölçü varsa kullanıcı seçer.</summary>
+    /// <param name="Kind"><c>line</c> (zaman, eksik dönemler doldurulmuş), <c>column</c> (zaman) ya da <c>bar</c> (ad).</param>
+    /// <param name="TotalCount">Sonuçtaki kayıt adedi; grafikte yalnız ilk kayıtlar varsa <paramref name="Labels"/> sayısından büyüktür.</param>
+    /// <param name="IsOpen">Cevap tablo yerine grafikle açılır.</param>
+    public record AiChatChartData(string Kind, List<string> Labels, List<AiChatChartSeries> Series, int TotalCount, bool IsOpen = false);
+
+    public record AiChatChartSeries(string Name, List<decimal?> Values);
 
     /// <summary>
     /// Görsel gösterim verisi.
@@ -168,6 +178,7 @@ namespace Ai.Application.Services
     /// <param name="HasExcel">Yanıttaki liste Excel'e aktarılabilir (<paramref name="Export"/> dolu).</param>
     /// <param name="Export">Dışa aktarma isteğinde sunucunun okuduğu çağrı bilgisi.</param>
     /// <param name="Report">Yanıttaki özel raporun tarifi.</param>
+    /// <param name="FollowUpQuestions">Cevabın altında düğme olarak gösterilen devam soruları; yoksa null.</param>
     public record AiChatRenderPayload(
         string ResponseType,
         List<AiChatContentBlock>? Blocks,
@@ -177,7 +188,8 @@ namespace Ai.Application.Services
         bool HasExcel,
         string? ExcelUrl,
         AiChatExportSource? Export = null,
-        AiChatReport? Report = null);
+        AiChatReport? Report = null,
+        List<string>? FollowUpQuestions = null);
 
     /// <summary>
     /// Ürün arama isteği (AI function tool).

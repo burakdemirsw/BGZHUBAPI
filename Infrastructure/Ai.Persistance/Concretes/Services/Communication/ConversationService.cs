@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -25,6 +26,12 @@ namespace Ai.Persistance.Concretes.Services.Communication
     /// </summary>
     public class ConversationService : IConversationService
     {
+        /// <summary>Aramada büyük / küçük harf ve aksan farkı sayılmaz</summary>
+        private const string SearchCollation = "Latin1_General_100_CI_AI";
+        private const string UserSource = nameof(AiMessageSource.user);
+        private const int FirstMessageMaxLength = 200;
+        private const int MaxSearchedSources = 500;
+
         private readonly AIMessageDbContext _context;
         private readonly IConversationRepository _conversationRepository;
         private readonly IAiCreditService _aiCreditService;
@@ -229,12 +236,14 @@ namespace Ai.Persistance.Concretes.Services.Communication
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
-                var searchTerm = request.SearchTerm.Trim().ToLowerInvariant();
+                var searchTerm = FoldDotlessI(request.SearchTerm.Trim());
+                var sourceRecordIds = await FindSourceRecordIdsAsync(companyId.Value, searchTerm);
                 query = query.Where(c =>
-                    c.Id.ToString().ToLower().Contains(searchTerm)
+                    c.Id.ToString().Contains(searchTerm)
+                    || (c.SourceRecordId != null && sourceRecordIds.Contains(c.SourceRecordId.Value))
                     || _context.Messages.Any(m => m.ConversationId == c.Id
                         && m.MessageContent != null
-                        && m.MessageContent.ToLower().Contains(searchTerm)));
+                        && EF.Functions.Collate(m.MessageContent.Replace("ı", "i").Replace("İ", "i"), SearchCollation).Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync();
@@ -262,6 +271,11 @@ namespace Ai.Persistance.Concretes.Services.Communication
                         .Where(m => m.ConversationId == c.Id)
                         .OrderByDescending(m => m.CreatedDate)
                         .Select(m => m.MessageContent)
+                        .FirstOrDefault(),
+                    FirstMessageText = _context.Messages
+                        .Where(m => m.ConversationId == c.Id && m.Source == UserSource && m.MessageContent != null)
+                        .OrderBy(m => m.CreatedDate)
+                        .Select(m => m.MessageContent!.Substring(0, FirstMessageMaxLength))
                         .FirstOrDefault()
                 })
                 .ToListAsync();
@@ -288,11 +302,38 @@ namespace Ai.Persistance.Concretes.Services.Communication
                     IsArchived: c.IsArchived,
                     IsEscalateToHuman: c.IsEscalateToHuman,
                     IsTest: c.IsTest,
-                    Source: ToSource(c.SourceAppCode, c.SourceRecordId, sourceNames)))
+                    Source: ToSource(c.SourceAppCode, c.SourceRecordId, sourceNames),
+                    FirstMessage: c.FirstMessageText))
                 .ToList();
 
             return new ConversationListResponse(items, totalCount);
         }
+
+        /// <summary>
+        /// Adı aramaya uyan müşterilerin kayıtları: müşteri için açılan sohbet listede onun adıyla görünür, ad mesajlarda geçmeyebilir.
+        /// </summary>
+        private async Task<List<Guid>> FindSourceRecordIdsAsync(Guid companyId, string searchTerm)
+        {
+            var sources = await _context.Conversations
+                .AsNoTracking()
+                .Where(c => c.CompanyId == companyId && c.SourceAppCode != null && c.SourceRecordId != null)
+                .OrderByDescending(c => c.LastMessageDate ?? c.CreatedDate)
+                .Take(MaxSearchedSources)
+                .Select(c => new AiChatSourceRequest(c.SourceAppCode!, c.SourceRecordId!.Value))
+                .ToListAsync();
+            if (sources.Count == 0)
+                return [];
+
+            var names = await _sourceService.GetCustomerNamesAsync(companyId, sources);
+            return names
+                .Where(name => CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+                    FoldDotlessI(name.Value), searchTerm, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)
+                .Select(name => name.Key)
+                .ToList();
+        }
+
+        /// <summary>"İade", "iade", "IADE" ve "ıade" aynı sayılır; diğer Türkçe harfleri (ş/s, ç/c…) karşılaştırma kuralı eşler.</summary>
+        private static string FoldDotlessI(string text) => text.Replace('ı', 'i').Replace('İ', 'i');
 
         private static ConversationSource? ToSource(string? appCode, Guid? recordId, IReadOnlyDictionary<Guid, string> names)
             => appCode is not null && recordId is { } id
@@ -346,7 +387,8 @@ namespace Ai.Persistance.Concretes.Services.Communication
                         renderPayload?.HasExcel ?? false,
                         renderPayload?.ExcelUrl,
                         m.IsLiked,
-                        m.CreatedUserId is { } senderId ? otherSenderNames.GetValueOrDefault(senderId) : null);
+                        m.CreatedUserId is { } senderId ? otherSenderNames.GetValueOrDefault(senderId) : null,
+                        renderPayload?.FollowUpQuestions);
                 })
                 .ToList();
 

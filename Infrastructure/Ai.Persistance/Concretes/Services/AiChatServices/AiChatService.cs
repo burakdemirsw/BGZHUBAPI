@@ -279,6 +279,9 @@ public class AiChatService : IAiChatService
             knowledge,
             toolSelection.HasToolMatch,
             AiChatInstructionBuilder.BuildClosedToolsInstruction(codeTools, toolAccess),
+            // Müşteri sohbetinin paneli dardır ve cevap çoğunlukla müşteriye yazılacak metindir
+            source is null ? AiChatFollowUps.Instruction : null,
+            AiChatChartBuilder.Instruction,
             await BuildSavedQueriesInstructionAsync(request.CompanyId, toolSelection, canSave: source is null, cancellationToken),
             source is null ? null : AiChatInstructionBuilder.BuildSourceInstruction(await _sourceService.FindCustomerAsync(request.CompanyId, source, cancellationToken)));
         var (instructions, input) = _openAiClientService.BuildOpenAiMessages(systemPrompt, turn.History, effectiveMessage, turn.File, turn.FileType);
@@ -308,11 +311,13 @@ public class AiChatService : IAiChatService
             return outcome.Failure with { UserMessageId = userMessageId };
         }
 
-        var render = AiChatRenderPayloadBuilder.Build(outcome.FinalResponse, outcome.ToolExecutions);
+        var answer = AiChatFollowUps.Split(outcome.FinalResponse);
+        var render = AiChatRenderPayloadBuilder.Build(
+            answer.Text, outcome.ToolExecutions, answer.FollowUpQuestions, AiChatChartBuilder.IsRequested(effectiveMessage));
 
         var assistantMessage = await _messageService.CreateAsync(new CreateMessageRequest(
             ConversationId: request.ConversationId,
-            MessageContent: outcome.FinalResponse,
+            MessageContent: answer.Text,
             File: null,
             FileType: null,
             Source: nameof(AiMessageSource.assistant),
@@ -330,7 +335,7 @@ public class AiChatService : IAiChatService
         outcome.PendingAiMessages.Add(BuildAiMessageRequest(
             request.ConversationId,
             nameof(AiMessageSource.assistant),
-            messageText: outcome.FinalResponse,
+            messageText: answer.Text,
             messageId: assistantMessage.Id,
             responseId: outcome.ResponseId,
             usage: outcome.Usage));
@@ -340,7 +345,7 @@ public class AiChatService : IAiChatService
 
         return new AiChatResponse(
             true,
-            outcome.FinalResponse,
+            answer.Text,
             null,
             outcome.FirstModel,
             outcome.Usage.InputTokens,
@@ -356,7 +361,8 @@ public class AiChatService : IAiChatService
             render.HasImage,
             render.ImageUrl,
             render.HasExcel,
-            render.ExcelUrl);
+            render.ExcelUrl,
+            render.Payload.FollowUpQuestions);
     }
 
     /// <summary>

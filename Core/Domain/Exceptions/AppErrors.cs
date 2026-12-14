@@ -216,6 +216,13 @@ namespace Domain.Exceptions
         public static AppException CompanyAiKeyAlreadyExists => new("AI_043", "Bu şirketin zaten kendi OpenAI anahtarı var. Değiştirmek için anahtarı yenileyin.", (int)HttpStatusCode.Conflict);
         public static AppException CompanyAiKeyInvalidLimit => new("AI_044", "Aylık limit 1 ile 100.000 dolar arasında, en fazla iki ondalıklı olmalı.", (int)HttpStatusCode.BadRequest);
 
+        // ── Şirketin Claude çalışma alanı ──
+        public static AppException AnthropicAdminKeyMissing => new("AI_046", "Sunucuda Claude kuruluş anahtarı tanımlı değil; şirkete özel çalışma alanı açılamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException AnthropicAdminRequestFailed(string message) => new("AI_047", message, (int)HttpStatusCode.BadGateway);
+        public static AppException CompanyClaudeWorkspaceNotFound => new("AI_048", "Bu şirketin Claude'da kendi çalışma alanı yok.", (int)HttpStatusCode.NotFound);
+        public static AppException CompanyClaudeWorkspaceAlreadyExists => new("AI_049", "Bu şirketin Claude'da zaten kendi çalışma alanı var.", (int)HttpStatusCode.Conflict);
+        public static AppException CompanyClaudeWorkspaceRejected => new("AI_050", "Claude bu çalışma alanı adına isteği kabul etmiyor. Alanın Claude panelinde arşivlenmediğini ve sunucudaki anahtarın bütün kuruluşa açık olduğunu denetleyin.", (int)HttpStatusCode.BadGateway);
+
         // ── AI sohbetinin bağlandığı müşteri kaydı (Sohbetler ekranındaki AI paneli) ──
         public static AppException AiChatSourceNotFound => new("AI_045", "AI'ya sorulacak müşteri sohbeti bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
 

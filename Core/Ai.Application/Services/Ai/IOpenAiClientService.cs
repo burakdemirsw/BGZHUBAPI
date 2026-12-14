@@ -13,9 +13,9 @@ public interface IOpenAiClientService
 {
     /// <summary>
     /// Sohbet isteğini LLM sağlayıcısına gönderir ve sonucu loglar.
-    /// aiProviderId verilirse istemci (OpenAI/Ollama/NVIDIA) AiProviders.FirmDescription'dan çözülür ve ayarlar o sağlayıcının
+    /// aiProviderId verilirse istemci (OpenAI/Ollama/NVIDIA/Claude) AiProviders.FirmDescription'dan çözülür ve ayarlar o sağlayıcının
     /// AiProviderSettings kayıtlarından okunur; verilmezse veya tanınmazsa AiChatLlm:Provider kullanılır.
-    /// Ayarlar önbelleklenir; global LLM eşzamanlılık limiti uygulanır.
+    /// Claude cevap veremezse istek OpenAI sağlayıcısına geçer. Ayarlar önbelleklenir; global LLM eşzamanlılık limiti uygulanır.
     /// </summary>
     Task<OpenAiCallResult> SendChatCompletionAsync(
         string? instructions,

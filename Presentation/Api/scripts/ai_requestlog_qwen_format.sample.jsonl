@@ -1,1 +1,0 @@
-{"messages":[{"role":"system","content":"Sen bir AI asistanısın. Kullanıcı isteğine doğru, kısa ve uygulanabilir cevap ver."},{"role":"user","content":"{\"instructions\":\"...\",\"input\":[...],\"tools\":[...]}"},{"role":"assistant","content":"{\"output\":[...],\"usage\":{...}}"}]}

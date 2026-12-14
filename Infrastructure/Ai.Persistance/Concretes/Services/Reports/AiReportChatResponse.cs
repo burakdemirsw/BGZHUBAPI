@@ -4,6 +4,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices;
 using Extension.Application.DTOs.Nebim;
 
 namespace Ai.Persistance.Concretes.Services.Reports;
@@ -38,7 +39,8 @@ internal static class AiReportChatResponse
         var rows = sheet.Rows.Take(MaxScreenRows).Select(row => ToDictionary(columns, ReportCellFormatter.FormatRow(sheet, row))).ToList();
         var totals = run.Table.Totals is { } values ? ToDictionary(columns, ReportCellFormatter.FormatRow(sheet, values)) : null;
 
-        var table = new AiChatTableData(columns, rows, sheet.Rows.Count, sheet.Rows.Count > rows.Count, totals);
+        var table = new AiChatTableData(columns, rows, sheet.Rows.Count, sheet.Rows.Count > rows.Count, totals,
+            AiChatChartBuilder.Build(sheet, report.Definition, run.IsTruncated));
         var modelResult = JsonSerializer.Serialize(new
         {
             success = true,

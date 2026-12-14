@@ -6,7 +6,7 @@ namespace Ai.Application.DTOs.Ai;
 public sealed class AiChatLlmOptions
 {
     /// <summary>
-    /// Aktif sağlayıcı. Geçerli değerler: OpenAi, Ollama, Nvidia.
+    /// Aktif sağlayıcı. Geçerli değerler: OpenAi, Ollama, Nvidia, Anthropic.
     /// </summary>
     public string Provider { get; set; } = "OpenAi";
 
@@ -24,6 +24,11 @@ public sealed class AiChatLlmOptions
     /// NVIDIA NIM ayarları.
     /// </summary>
     public AiChatNvidiaOptions Nvidia { get; set; } = new();
+
+    /// <summary>
+    /// Claude (Anthropic) ayarları.
+    /// </summary>
+    public AiChatAnthropicOptions Anthropic { get; set; } = new();
 }
 
 /// <summary>
@@ -38,6 +43,24 @@ public sealed class AiChatOpenAiOptions
 }
 
 /// <summary>
+/// Claude yedek ayarları. Asıl kaynak SQL'dir (AiProviders → AiProviderSettings/AiModels); bu değerler yalnızca ilgili
+/// kayıt DB'de yoksa kullanılır.
+/// </summary>
+public sealed class AiChatAnthropicOptions
+{
+    /// <summary>
+    /// Sağlayıcıda api_key ayarı yoksa kullanılacak anahtar (sk-ant-...). Repoya yazılmaz; AiChatLlm__Anthropic__ApiKey
+    /// ortam değişkeni önerilir.
+    /// </summary>
+    public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Sağlayıcıda hiç AiModels kaydı yoksa kullanılacak model.
+    /// </summary>
+    public string Model { get; set; } = "claude-haiku-5-5";
+}
+
+/// <summary>
 /// Local Ollama endpoint/model ayarları.
 /// </summary>
 public sealed class AiChatOllamaOptions
@@ -48,9 +71,9 @@ public sealed class AiChatOllamaOptions
     public string Endpoint { get; set; } = "http://localhost:11434/api/chat";
 
     /// <summary>
-    /// Ollama model adı. Örn: qwen2.5:7b, qwen3.8:27b
+    /// Sağlayıcıda hiç AiModels kaydı yoksa kullanılacak model. Varsayılanı yoktur; boşsa istek gönderilmez.
     /// </summary>
-    public string Model { get; set; } = "qwen2.5:7b";
+    public string Model { get; set; } = string.Empty;
 
     /// <summary>
     /// HTTP timeout süresi (saniye).
@@ -76,9 +99,9 @@ public sealed class AiChatNvidiaOptions
     public string ApiKey { get; set; } = string.Empty;
 
     /// <summary>
-    /// Sağlayıcıda hiç AiModels kaydı yoksa kullanılacak model.
+    /// Sağlayıcıda hiç AiModels kaydı yoksa kullanılacak model. Varsayılanı yoktur; boşsa istek gönderilmez.
     /// </summary>
-    public string Model { get; set; } = "qwen/qwen3-next-80b-a3b-instruct";
+    public string Model { get; set; } = string.Empty;
 
     /// <summary>
     /// Sağlayıcıda TimeoutSeconds ayarı yoksa kullanılacak HTTP timeout süresi (saniye).

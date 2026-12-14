@@ -129,7 +129,9 @@ public sealed class AiChatContextService : IAiChatContextService
                             ? effort.Trim().ToLowerInvariant()
                             : null,
                         AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.CachedInputPrice)),
-                        AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.CacheWritePrice)));
+                        AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.CacheWritePrice)),
+                        AiSettingKeys.ParseInt(settings.GetValueOrDefault(AiSettingKeys.LongPromptThreshold)),
+                        AiSettingKeys.ParseDecimal(settings.GetValueOrDefault(AiSettingKeys.LongPromptMultiplier)));
                 })
                 .ToList();
         });

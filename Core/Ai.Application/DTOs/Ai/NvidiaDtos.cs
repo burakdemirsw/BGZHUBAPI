@@ -5,7 +5,7 @@ namespace Ai.Application.DTOs.Ai;
 
 // NVIDIA NIM OpenAI uyumlu Chat Completions sözleşmesi. Aynı record'lar hem API gövdesi (camelCase)
 // hem NVIDIA wire formatı (NvidiaService snake_case serialize eder) olarak kullanılır.
-// Referans: https://docs.api.nvidia.com/nim/reference/qwen-qwen3-next-80b-a3b-instruct-infer
+// Referans: https://docs.api.nvidia.com/nim/reference
 
 // ══════════════════════════════════════
 //  CHAT COMPLETION

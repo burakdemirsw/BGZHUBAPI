@@ -50,4 +50,11 @@ public class OpenAiInputItem
     /// <summary>Düşünmenin şifreli hâli (reasoning için); içeriği okunmaz, yalnız geri verilir</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? EncryptedContent { get; set; }
+
+    /// <summary>
+    /// Claude'un araç çağrılı yanıtının ham içerik blokları (reasoning için). Yalnız Claude'a, değiştirilmeden geri verilir;
+    /// diğer sağlayıcıların isteğine yazılmaz.
+    /// </summary>
+    [JsonIgnore]
+    public string? ProviderContentJson { get; set; }
 }

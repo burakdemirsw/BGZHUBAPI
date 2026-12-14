@@ -55,6 +55,7 @@ namespace Persistance.Context
         public DbSet<AiToolGap> AiToolGaps { get; set; }
         public DbSet<AiAppModelSetting> AiAppModelSettings { get; set; }
         public DbSet<CompanyAiKey> CompanyAiKeys { get; set; }
+        public DbSet<CompanyClaudeWorkspace> CompanyClaudeWorkspaces { get; set; }
         public DbSet<AiReport> AiReports { get; set; }
         public DbSet<AiReportSchedule> AiReportSchedules { get; set; }
         public DbSet<AiReportDelivery> AiReportDeliveries { get; set; }
@@ -1519,6 +1520,25 @@ namespace Persistance.Context
                 entity.HasIndex(e => e.CompanyId)
                     .IsUnique()
                     .HasDatabaseName("UQ_CompanyAiKeys_CompanyId");
+            });
+
+            // Şirketin Claude çalışma alanı: istek kuruluş anahtarıyla, bu alanın adına gider.
+            modelBuilder.Entity<CompanyClaudeWorkspace>(entity =>
+            {
+                entity.ToTable("CompanyClaudeWorkspaces");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.WorkspaceId).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.WorkspaceName).IsRequired().HasMaxLength(200);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_CompanyClaudeWorkspaces_CompanyId");
             });
 
             // AI Sohbet'ten kaydedilen özel raporlar: tarif saklanır, sonuç saklanmaz.

@@ -1,6 +1,0 @@
-FROM qwen2.5:7b
-
-PARAMETER temperature 0
-PARAMETER top_p 0.1
-
-SYSTEM """Sen bir AI asistanısın. Kullanıcı isteğine doğru, kısa ve uygulanabilir cevap ver. Gereksiz açıklama, markdown veya kod bloğu ekleme."""
