@@ -105,6 +105,9 @@ public class TicimaxStorefrontOrderGateway(
     public bool SupportsSiteCheckout => true;
 
     /// <inheritdoc />
+    public bool AcceptsNewOrderSource => true;
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         // Ticimax kaynak listesi vermez; kaynaklar siparişlerden okunur.

@@ -10,7 +10,11 @@ namespace Extension.Application.DTOs.Marketplace;
 public sealed record IkasOrderSetup(
     bool? CanWriteOrders,
     IReadOnlyList<IkasSalesChannel> Channels,
-    IReadOnlyList<IkasPaymentGateway> PaymentGateways);
+    IReadOnlyList<IkasPaymentGateway> PaymentGateways)
+{
+    /// <summary>Ödeme yöntemleri son bu kadar günün siparişlerinden okunur.</summary>
+    public const int PaymentLookbackDays = 90;
+}
 
 /// <summary>Satış kanalı. Type: STOREFRONT, ADMIN, POS …; PaymentGatewayIds kanalda açık ödeme yöntemleridir (boş olabilir).</summary>
 public sealed record IkasSalesChannel(string Id, string Name, string? Type, IReadOnlyList<string> PaymentGatewayIds)

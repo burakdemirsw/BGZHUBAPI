@@ -74,6 +74,9 @@ public class IkasStorefrontOrderGateway(
     /// <inheritdoc />
     public bool SupportsSiteCheckout => false;
 
+    /// <summary>Kaynak ikas'taki satış kanalıdır (<see cref="FindChannel"/>).</summary>
+    public bool AcceptsNewOrderSource => false;
+
     /// <inheritdoc />
     public async Task EnsureReadyAsync(Guid companyId, IReadOnlyCollection<StorefrontGatewayPaymentMethod> paymentMethods, CancellationToken cancellationToken = default)
     {
@@ -96,12 +99,12 @@ public class IkasStorefrontOrderGateway(
 
         var missing = paymentMethods.Where(m => FindPaymentGateway(setup, channel, m.Code) is null).Select(m => m.Name).ToList();
         if (missing.Count > 0)
-            throw StorefrontErrors.OrderPaymentMethodsNotUsed(SiteName, string.Join(", ", missing));
+            throw StorefrontErrors.OrderPaymentMethodsNotUsed(SiteName, string.Join(", ", missing), IkasOrderSetup.PaymentLookbackDays);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid companyId, CancellationToken cancellationToken = default)
-        => (await ReadSetupAsync(companyId, cancellationToken)).Channels
+        => (await ikasService.GetSalesChannelsAsync(companyId, cancellationToken))
             .Where(c => OwnChannelTypes.Contains(c.Type, StringComparer.OrdinalIgnoreCase))
             .OrderBy(c => Array.FindIndex(OwnChannelTypes, t => string.Equals(t, c.Type, StringComparison.OrdinalIgnoreCase)))
             .Select(c => c.Name)

@@ -197,18 +197,25 @@ internal static class IkasGraphQlQueries
         }
         """;
 
-    /// <summary>Ödeme yöntemleri ayrıca listelenemez: kimlikleri, o yöntemle verilmiş son siparişlerden okunur.</summary>
-    private const string PaidOrderFields = "data { paymentMethods { paymentGatewayId paymentGatewayName price type } }";
-
-    public const string OrderSetupQuery = $$"""
+    /// <summary>Bağlantının izinleri ve satış kanalları.</summary>
+    public const string OrderSetupQuery = """
         query {
           me { scopes }
           listSalesChannel { id name type deleted paymentGateways { id } }
-          moneyOrder: listOrder(paymentMethodType: { in: [MONEY_ORDER] }, pagination: { page: 1, limit: 10 }, sort: "-orderedAt") { {{PaidOrderFields}} }
-          cashOnDelivery: listOrder(paymentMethodType: { in: [CASH_ON_DELIVERY] }, pagination: { page: 1, limit: 10 }, sort: "-orderedAt") { {{PaidOrderFields}} }
-          cardOnDelivery: listOrder(paymentMethodType: { in: [CREDIT_CARD_ON_DELIVERY] }, pagination: { page: 1, limit: 10 }, sort: "-orderedAt") { {{PaidOrderFields}} }
         }
         """;
+
+    /// <summary>
+    /// Verilen ödeme türlerinin her biriyle verilmiş son siparişlerin ödeme yöntemi; yanıtta türün adıyla döner. Tarih aralığı
+    /// zorunludur: aralıksız aramada ikas bütün sipariş geçmişini tarar ve büyük mağazada süresi dolup hata verir.
+    /// </summary>
+    public static string BuildPaidOrdersQuery(IEnumerable<PaymentMethodTypeEnum> types, DateTime startDate, DateTime endDate)
+    {
+        var orderedAt = BuildOrderedAtFilter(startDate, endDate);
+        var lists = types.Select(type =>
+            $$"""{{type}}: listOrder({{orderedAt}}, paymentMethodType: { in: [{{type}}] }, pagination: { page: 1, limit: 10 }, sort: "-orderedAt") { data { paymentMethods { paymentGatewayId paymentGatewayName price type } } }""");
+        return $"query {{ {string.Join(' ', lists)} }}";
+    }
 
     public const string ListCountryQuery = """
         query ($iso2: StringFilterInput) {

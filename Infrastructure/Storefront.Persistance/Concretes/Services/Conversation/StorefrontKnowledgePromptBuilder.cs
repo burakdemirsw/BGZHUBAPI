@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -6,6 +5,7 @@ using System.Text.Json;
 using Ai.Application.DTOs.KnowledgeBase;
 using Storefront.Application.DTOs.Conversation;
 using Storefront.Domain.Constants;
+using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Conversation;
 
@@ -69,12 +69,12 @@ internal static class StorefrontKnowledgePromptBuilder
         if (existing.Count == 0)
             text.AppendLine("(yok)");
         foreach (var entry in existing)
-            text.AppendLine($"- {entry.Title}: {OneLine(entry.Content, MaxContentLength)}");
+            text.AppendLine($"- {entry.Title}: {StorefrontAiJson.OneLine(entry.Content, MaxContentLength)}");
 
         var (count, length) = (0, 0);
         foreach (var conversation in conversations)
         {
-            var lines = string.Join('\n', conversation.Select(m => $"{RoleLabel(m)}: {OneLine(m.Text, MaxMessageLength)}"));
+            var lines = string.Join('\n', conversation.Select(m => $"{RoleLabel(m)}: {StorefrontAiJson.OneLine(m.Text, MaxMessageLength)}"));
             if (count > 0 && length + lines.Length > MaxConversationsLength)
                 break;
 
@@ -90,45 +90,23 @@ internal static class StorefrontKnowledgePromptBuilder
 
     /// <summary>Model çıktısını çözer; biçim beklenen gibi değilse null döner (boş liste: öneri yok).</summary>
     public static IReadOnlyList<StorefrontKnowledgeSuggestionResponse>? Parse(string raw)
-    {
-        var start = raw.IndexOf('{');
-        var end = raw.LastIndexOf('}');
-        if (start < 0 || end <= start)
-            return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(raw[start..(end + 1)]);
-            if (!document.RootElement.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
-                return null;
-
-            return items.EnumerateArray()
-                .Where(i => i.ValueKind == JsonValueKind.Object)
-                .Select(ToSuggestion)
-                .OfType<StorefrontKnowledgeSuggestionResponse>()
-                .ToList();
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+        => StorefrontAiJson.ParseItems(raw, ToSuggestion);
 
     /// <summary>Başlığı olmayan öneri atılır; metni olmayan "answer" eksik konu sayılır, "missing" türünde metin alınmaz.</summary>
     private static StorefrontKnowledgeSuggestionResponse? ToSuggestion(JsonElement item)
     {
-        if (Read(item, "title", MaxTitleLength) is not { } title)
+        if (StorefrontAiJson.Read(item, "title", MaxTitleLength) is not { } title)
             return null;
 
-        var content = Read(item, "kind", MaxNoteLength) == StorefrontKnowledgeSuggestionKinds.Answer
-            ? Read(item, "content", MaxContentLength)
+        var content = StorefrontAiJson.Read(item, "kind", MaxNoteLength) == StorefrontKnowledgeSuggestionKinds.Answer
+            ? StorefrontAiJson.Read(item, "content", MaxContentLength)
             : null;
         return new StorefrontKnowledgeSuggestionResponse(
             content is null ? StorefrontKnowledgeSuggestionKinds.Missing : StorefrontKnowledgeSuggestionKinds.Answer,
             title,
             content,
-            Read(item, "question", MaxNoteLength),
-            Read(item, "reason", MaxNoteLength));
+            StorefrontAiJson.Read(item, "question", MaxNoteLength),
+            StorefrontAiJson.Read(item, "reason", MaxNoteLength));
     }
 
     private static string RoleLabel(StorefrontKnowledgeSourceMessage message) => message.RoleCode switch
@@ -137,15 +115,4 @@ internal static class StorefrontKnowledgePromptBuilder
         StorefrontCodes.MessageRoles.Operator => message.IsAutomatic ? "OTOMATİK MESAJ" : "TEMSİLCİ",
         _ => "ZİYARETÇİ",
     };
-
-    private static string? Read(JsonElement item, string name, int maxLength)
-        => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.GetString()?.Trim() is { Length: > 0 } text
-            ? Truncate(text, maxLength)
-            : null;
-
-    private static string OneLine(string value, int maxLength)
-        => Truncate(string.Join(' ', value.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries)).Trim(), maxLength);
-
-    private static string Truncate(string value, int maxLength)
-        => value.Length <= maxLength ? value : value[..(maxLength - 1)] + "…";
 }

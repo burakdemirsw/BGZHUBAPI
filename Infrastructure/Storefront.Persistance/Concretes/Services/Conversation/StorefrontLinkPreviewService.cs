@@ -1,8 +1,6 @@
 using System;
-using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,6 +8,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Services;
+using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Conversation;
 
@@ -68,7 +67,7 @@ public sealed partial class StorefrontLinkPreviewService(
             if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType is not ("text/html" or "application/xhtml+xml"))
                 return null;
 
-            var html = await ReadHeadAsync(response.Content, cancellationToken);
+            var html = await StorefrontHttpText.ReadAsync(response.Content, MaxHtmlBytes, cancellationToken);
             // Yönlendirmeden sonraki adres: göreli görsel adresi ona göre çözülür
             return Parse(uri, response.RequestMessage?.RequestUri ?? uri, html);
         }
@@ -76,26 +75,6 @@ public sealed partial class StorefrontLinkPreviewService(
         {
             logger.LogInformation("Bağlantı önizlemesi okunamadı. Host={Host}, Error={Error}", uri.Host, ex.Message);
             return null;
-        }
-    }
-
-    private static async Task<string> ReadHeadAsync(HttpContent content, CancellationToken cancellationToken)
-    {
-        await using var stream = await content.ReadAsStreamAsync(cancellationToken);
-        var buffer = new byte[MaxHtmlBytes];
-        var length = await stream.ReadAtLeastAsync(buffer, MaxHtmlBytes, throwOnEndOfStream: false, cancellationToken);
-        return GetEncoding(content.Headers.ContentType?.CharSet).GetString(buffer, 0, length);
-    }
-
-    private static Encoding GetEncoding(string? charset)
-    {
-        try
-        {
-            return string.IsNullOrWhiteSpace(charset) ? Encoding.UTF8 : Encoding.GetEncoding(charset.Trim('"'));
-        }
-        catch (ArgumentException)
-        {
-            return Encoding.UTF8;
         }
     }
 

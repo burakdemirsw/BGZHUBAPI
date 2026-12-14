@@ -1,5 +1,6 @@
 -- AI Sohbet'in Nebim araçları: BgzHub.dbo.NebimQueries, NebimQueryParameters, NebimQueryCategories, NebimQueryCategoryMaps.
--- Araçlar şirket + ToolName ile eşleşir: olan güncellenir, olmayan eklenir; tekrar çalıştırılabilir.
+-- Araçlar bütün firmalar için ortaktır (CompanyId boş) ve ToolName ile eşleşir: olan güncellenir, olmayan eklenir; tekrar
+-- çalıştırılabilir. Firmanın aynı adlı kendi aracı varsa dokunulmaz, o firmada o kullanılır.
 -- Var olan kaydın IsActive, ExamplePrompt (doluysa) ve kategori eşleşmeleri korunur; kategori yalnız eklenir.
 -- ParameterName, SP'deki parametre adıyla harfi harfine aynı olmalıdır: Integrator adı birebir arar.
 -- save_custom_query açık ve onaysızdır; politikası, talimatı ve Nebim bilgisi: OzelSorgu_kayit.sql (bundan sonra çalıştırılır).
@@ -7,7 +8,7 @@
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
-DECLARE @CompanyId UNIQUEIDENTIFIER = 'ACA432F9-EC4B-41AD-87EF-22C946769BDF', @Now DATETIME2 = SYSDATETIME();
+DECLARE @Now DATETIME2 = SYSDATETIME();
 
 DECLARE @Json NVARCHAR(MAX) = N'[
  {
@@ -341,7 +342,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763",
+    "Description": "Ürün kodu, örn. ABC-1234",
     "IsRequired": 1,
     "SortOrder": 1
    },
@@ -527,7 +528,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763",
+    "Description": "Ürün kodu, örn. ABC-1234",
     "IsRequired": 1,
     "SortOrder": 1
    },
@@ -675,7 +676,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763",
+    "Description": "Ürün kodu, örn. ABC-1234",
     "IsRequired": 0,
     "SortOrder": 1
    },
@@ -742,7 +743,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763",
+    "Description": "Ürün kodu, örn. ABC-1234",
     "IsRequired": 1,
     "SortOrder": 1
    },
@@ -920,7 +921,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "itemCode",
     "JsonName": "item_code",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763. itemCode ya da barcode zorunlu",
+    "Description": "Ürün kodu, örn. ABC-1234. itemCode ya da barcode zorunlu",
     "IsRequired": 0,
     "SortOrder": 1
    },
@@ -1006,7 +1007,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763",
+    "Description": "Ürün kodu, örn. ABC-1234",
     "IsRequired": 1,
     "SortOrder": 2
    },
@@ -1130,7 +1131,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763. ItemCode ya da Barcode zorunlu",
+    "Description": "Ürün kodu, örn. ABC-1234. ItemCode ya da Barcode zorunlu",
     "IsRequired": 0,
     "SortOrder": 1
    },
@@ -1204,7 +1205,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763. ItemCode ya da Barcode zorunlu",
+    "Description": "Ürün kodu, örn. ABC-1234. ItemCode ya da Barcode zorunlu",
     "IsRequired": 0,
     "SortOrder": 1
    },
@@ -1279,7 +1280,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763. ItemCode ya da Barcode zorunlu",
+    "Description": "Ürün kodu, örn. ABC-1234. ItemCode ya da Barcode zorunlu",
     "IsRequired": 0,
     "SortOrder": 1
    },
@@ -1443,7 +1444,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763",
+    "Description": "Ürün kodu, örn. ABC-1234",
     "IsRequired": 0,
     "SortOrder": 5
    },
@@ -1543,7 +1544,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "ItemCode",
     "JsonName": "ItemCode",
     "DataType": "string",
-    "Description": "Ürün kodu, örn. EH-6763. ItemCode ya da Barcode zorunlu",
+    "Description": "Ürün kodu, örn. ABC-1234. ItemCode ya da Barcode zorunlu",
     "IsRequired": 0,
     "SortOrder": 1
    },
@@ -1878,12 +1879,12 @@ SET ProcedureName = t.ProcedureName,
     UpdatedDate = @Now
 FROM dbo.NebimQueries AS q
     INNER JOIN @Tools AS t ON t.ToolName = q.ToolName COLLATE Latin1_General_BIN2
-WHERE q.CompanyId = @CompanyId;
+WHERE q.CompanyId IS NULL;
 
 INSERT INTO dbo.NebimQueries (Id, CompanyId, QueryKey, ToolName, ToolDescription, ProcedureName, SchemaJson, ExamplePrompt, IsActive, CreatedDate, UpdatedDate)
-SELECT NEWID(), @CompanyId, t.ToolName, t.ToolName, t.ToolDescription, t.ProcedureName, t.SchemaJson, t.ExamplePrompt, t.IsActive, @Now, @Now
+SELECT NEWID(), NULL, t.ToolName, t.ToolName, t.ToolDescription, t.ProcedureName, t.SchemaJson, t.ExamplePrompt, t.IsActive, @Now, @Now
 FROM @Tools AS t
-WHERE NOT EXISTS (SELECT 1 FROM dbo.NebimQueries AS q WHERE q.CompanyId = @CompanyId AND q.ToolName COLLATE Latin1_General_BIN2 = t.ToolName);
+WHERE NOT EXISTS (SELECT 1 FROM dbo.NebimQueries AS q WHERE q.CompanyId IS NULL AND q.ToolName COLLATE Latin1_General_BIN2 = t.ToolName);
 
 -- 3) Parametreler: aracın listesi SP'dekiyle birebir aynı olur
 DECLARE @Params TABLE
@@ -1900,14 +1901,14 @@ DECLARE @Params TABLE
 INSERT INTO @Params
 SELECT q.Id, p.ParameterName, p.JsonName, p.DataType, p.Description, p.IsRequired, p.SortOrder
 FROM @Tools AS t
-    INNER JOIN dbo.NebimQueries AS q ON q.CompanyId = @CompanyId AND q.ToolName COLLATE Latin1_General_BIN2 = t.ToolName
+    INNER JOIN dbo.NebimQueries AS q ON q.CompanyId IS NULL AND q.ToolName COLLATE Latin1_General_BIN2 = t.ToolName
     CROSS APPLY OPENJSON(t.Params)
                 WITH (ParameterName NVARCHAR(100), JsonName NVARCHAR(100), DataType NVARCHAR(50), Description NVARCHAR(500), IsRequired BIT, SortOrder INT) AS p;
 
 DELETE d
 FROM dbo.NebimQueryParameters AS d
 WHERE EXISTS (SELECT 1 FROM dbo.NebimQueries AS q INNER JOIN @Tools AS t ON t.ToolName = q.ToolName COLLATE Latin1_General_BIN2
-              WHERE q.Id = d.NebimQueryId AND q.CompanyId = @CompanyId)
+              WHERE q.Id = d.NebimQueryId AND q.CompanyId IS NULL)
       AND NOT EXISTS (SELECT 1 FROM @Params AS p WHERE p.NebimQueryId = d.NebimQueryId AND p.ParameterName = d.ParameterName COLLATE Latin1_General_BIN2);
 
 UPDATE d
@@ -1924,12 +1925,12 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.NebimQueryParameters AS d WHERE d.NebimQuery
 INSERT INTO dbo.NebimQueryCategoryMaps (Id, NebimQueryId, NebimQueryCategoryId, CreatedDate, UpdatedDate)
 SELECT NEWID(), q.Id, c.Id, @Now, @Now
 FROM @Tools AS t
-    INNER JOIN dbo.NebimQueries AS q ON q.CompanyId = @CompanyId AND q.ToolName COLLATE Latin1_General_BIN2 = t.ToolName
+    INNER JOIN dbo.NebimQueries AS q ON q.CompanyId IS NULL AND q.ToolName COLLATE Latin1_General_BIN2 = t.ToolName
     CROSS APPLY OPENJSON(t.Categories) AS j
     INNER JOIN dbo.NebimQueryCategories AS c ON c.Name = j.value COLLATE DATABASE_DEFAULT
 WHERE NOT EXISTS (SELECT 1 FROM dbo.NebimQueryCategoryMaps AS m WHERE m.NebimQueryId = q.Id AND m.NebimQueryCategoryId = c.Id);
 
 COMMIT TRANSACTION;
 
-SELECT Arac = COUNT(*), Acik = SUM(CAST(IsActive AS INT)) FROM dbo.NebimQueries WHERE CompanyId = @CompanyId;
+SELECT Arac = COUNT(*), Acik = SUM(CAST(IsActive AS INT)) FROM dbo.NebimQueries WHERE CompanyId IS NULL;
 GO

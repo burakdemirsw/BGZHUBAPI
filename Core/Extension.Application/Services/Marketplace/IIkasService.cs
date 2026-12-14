@@ -101,9 +101,13 @@ public interface IIkasService
 
     /// <summary>
     /// Sipariş açmak için gereken mağaza bilgileri: sipariş yazma izni, satış kanalları ve ödeme yöntemleri. ikas ödeme
-    /// yöntemlerini listelemediği için havale ve kapıda ödemenin kimliği, o yöntemle verilmiş son siparişlerden okunur.
+    /// yöntemlerini listelemediği için havale ve kapıda ödemenin kimliği, o yöntemle son
+    /// <see cref="IkasOrderSetup.PaymentLookbackDays"/> günde verilmiş siparişlerden okunur; çok siparişli mağazada saniyeler sürer.
     /// </summary>
     Task<IkasOrderSetup> GetOrderSetupAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>Mağazanın silinmemiş satış kanalları; siparişlere bakılmaz.</summary>
+    Task<IReadOnlyList<IkasSalesChannel>> GetSalesChannelsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     /// <summary>Türkiye'deki il ve ilçenin ikas kayıtları; il ya da ilçe bulunamazsa o kısım null döner.</summary>
     Task<IkasAddressRegion?> FindAddressRegionAsync(Guid companyId, string cityName, string districtName, CancellationToken cancellationToken = default);

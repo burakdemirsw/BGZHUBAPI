@@ -77,6 +77,10 @@ public static class StorefrontErrors
     public static AppException KnowledgeSuggestionNothingToAnalyze => new("STOREFRONT_043", "Seçilen sohbetlerde incelenecek yazışma yok.", (int)HttpStatusCode.BadRequest);
     public static AppException KnowledgeSuggestionModelMissing => new("STOREFRONT_044", "AI modeli tanımlı değil; AI Ayarları'ndan model seçilmeli.", (int)HttpStatusCode.BadRequest);
     public static AppException KnowledgeSuggestionFailed => new("STOREFRONT_045", "Sohbetler analiz edilemedi; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+    public static AppException KnowledgeSiteAddressInvalid => new("STOREFRONT_082", "Sitenizin adresini www.magazaniz.com biçiminde yazın.", (int)HttpStatusCode.BadRequest);
+    public static AppException KnowledgeSiteUnreachable(string host) => new("STOREFRONT_083", $"{host} açılamadı; adresi kontrol edip yeniden deneyin.", (int)HttpStatusCode.BadRequest);
+    public static AppException KnowledgeSiteEmpty => new("STOREFRONT_084", "Sitede okunabilen bilgi bulunamadı. İade ya da kargo gibi bir bilgi sayfanızın adresini yazıp yeniden deneyin.", (int)HttpStatusCode.BadRequest);
+    public static AppException KnowledgeSiteAnalysisFailed => new("STOREFRONT_085", "Sitedeki bilgiler hazırlanamadı; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
 
     public static AppException VisitorBlocked => new("STOREFRONT_047", "Bu kişi engellendi; mesaj yazmak için önce engeli kaldırın.", (int)HttpStatusCode.BadRequest);
     public static AppException AttachmentRequired => new("STOREFRONT_048", "Gönderilecek dosyayı seçin.", (int)HttpStatusCode.BadRequest);
@@ -241,7 +245,7 @@ public static class StorefrontErrors
     public static AppException OrderGatewayNotSupported(string code) => new("STOREFRONT_128", $"Bu e-ticaret sitesinde sohbetten sipariş alınamıyor: {code}", (int)HttpStatusCode.BadRequest);
     public static AppException OrderWritePermissionRequired(string site) => new("STOREFRONT_193", $"Bağlantınızın {site} üzerinde sipariş açma izni yok. {site} panelinde bu bağlantı için açtığınız özel uygulamaya siparişleri yazma iznini verip tekrar deneyin.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderSalesChannelMissing(string site) => new("STOREFRONT_194", $"{site} mağazanızda açık bir web sitesi satış kanalı bulunamadı; sohbetten verilen siparişler web sitenize yazılır.", (int)HttpStatusCode.BadRequest);
-    public static AppException OrderPaymentMethodsNotUsed(string site, string names) => new("STOREFRONT_195", $"{site} mağazanızda bu ödeme yöntemleriyle verilmiş sipariş bulunamadı: {names}. {site} ödeme yöntemlerini yalnız siparişlerden gösterir: yöntemi kullanıyorsanız sitenizden onunla bir sipariş verin, kullanmıyorsanız asistanın Ödeme Yöntemleri ekranından kapatın.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderPaymentMethodsNotUsed(string site, string names, int days) => new("STOREFRONT_195", $"{site} mağazanızda son {days} günde bu ödeme yöntemleriyle verilmiş sipariş bulunamadı: {names}. {site} ödeme yöntemlerini yalnız siparişlerden gösterir: yöntemi kullanıyorsanız sitenizden onunla bir sipariş verin, kullanmıyorsanız asistanın Ödeme Yöntemleri ekranından kapatın.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderSiteUnreachable(string site) => new("STOREFRONT_196", $"{site} mağazanıza şu anda ulaşılamadığı için sipariş ayarı kontrol edilemedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
     public static AppException CityUnknown => new("STOREFRONT_130", "İli listeden seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException DistrictUnknown(string city) => new("STOREFRONT_131", $"İlçeyi listeden seçin ({city}).", (int)HttpStatusCode.BadRequest);

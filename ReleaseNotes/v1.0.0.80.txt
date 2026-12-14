@@ -1,0 +1,10 @@
+Sürüm 1.0.0.80 - 14.12.2026 20:42
+
+AI Sohbet - Nebim
+- Nebim'i yeni bağlayan firmada hazır sorgular kurulunca AI sipariş, stok, fatura ve müşteri sorularını ek tanım yapılmadan cevaplıyor;
+  bu sorguların tanımı artık bütün firmalarda ortak.
+- Nebim Sorguları'nı yalnız Sistem Yöneticisi görebilir ve değiştirebilir.
+
+E-Ticaret AI Asistanı
+- İkas'ta siparişi çok olan mağazalarda sohbetten sipariş alma açılırken çıkan "mağazanıza şu anda ulaşılamadığı için sipariş ayarı
+  kontrol edilemedi" hatası giderildi. Havale ve kapıda ödeme için o yöntemle son 90 günde verilmiş en az bir siparişiniz olmalıdır.

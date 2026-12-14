@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Extension.Application.DTOs.Nebim;
@@ -10,7 +11,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+/// <summary>
+/// AI Sohbet'in Nebim araçları. Kayıtlar bütün firmalar için ortaktır (CompanyId boş) ve <c>execute</c> istekteki firmanın
+/// Nebim'ine gider; bu yüzden uçların hepsi yalnız Sistem Yöneticisi'ne açıktır.
+/// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[SystemAdminRequired]
 [ApiController]
 [Route("api/[controller]")]
 public class NebimQueriesController : ControllerBase

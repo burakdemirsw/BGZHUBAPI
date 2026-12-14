@@ -286,6 +286,17 @@ public static class StorefrontCodes
 
         /// <summary>Sohbetin bağlanabileceği siteler (ürün okunur). Sipariş alınıp alınmadığı ayrıdır: sipariş uyarlayıcısı olan platformda alınır.</summary>
         public static readonly string[] Supported = [Ticimax, Ikas];
+
+        /// <summary>Ürün sayfasına "Bedenimi Bul" düğmesi konabilen siteler (widget.js → PRODUCT_PAGES).</summary>
+        public static readonly string[] WithSizeFinder = [Ticimax];
+
+        /// <summary>Sitenin panelde görünen adı.</summary>
+        public static string NameOf(string code) => code switch
+        {
+            Ticimax => "Ticimax",
+            Ikas => "ikas",
+            _ => code,
+        };
     }
 
     /// <summary>dbo.StorefrontCatalogSyncStates.LastRunStatus</summary>

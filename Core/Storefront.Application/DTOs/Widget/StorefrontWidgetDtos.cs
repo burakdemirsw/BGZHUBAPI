@@ -84,11 +84,32 @@ public record StorefrontSourceOptionResponse(
     bool CanPairProducts = false);
 
 /// <summary>
+/// Asistanın bağlanabildiği e-ticaret altyapısı (Ticimax, ikas) ve orada çalışan ayarlar; şirketin o altyapıda sitesi olmasa da
+/// gelir. Panel, her altyapıda çalışmayan ayarın yanına çalıştığı altyapının adını yazar, bağlı sitede olmayan ayarları ayrıca
+/// listeler. NeedsOrderSetup: sipariş alma kapalı gelir, açılmadan önce sitede hazırlık ister. CanPayByCard: sepet sitenin ödeme
+/// sayfasına taşınır. CanReadMemberOrders: siparişler yalnız telefonla bulunur; değilse sipariş numarası da istenir ve sitede
+/// verilen sipariş sepet hatırlatmasından önce görülmez. CanNameOrderSource: sipariş kaynağına yeni ad yazılabilir.
+/// </summary>
+public record StorefrontPlatformResponse(
+    string Code,
+    string Name,
+    bool CanOrder,
+    bool NeedsOrderSetup,
+    bool UsesPlatformCodes,
+    bool CanCancelOrder,
+    bool CanGiveCoupon,
+    bool CanPairProducts,
+    bool CanPayByCard,
+    bool CanReadMemberOrders,
+    bool CanNameOrderSource,
+    bool HasSizeFinder);
+
+/// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
 /// yoksa null), müşteriye açık sipariş takip sayfası (site Sipariş Takip &amp; İade'de kullanılmıyorsa null).
 /// SmsTerminals: asistanın haber (stok, fiyat, havale, sepet) ve sipariş durumu SMS'lerinin gidebileceği eklentiler (NetGSM, Telsam).
 /// IsPhotoAvailable / IsVoiceAvailable: sunucuda resimle arama / sesi yazıya dökme çalışıyor; çalışmıyorsa mağazanın ayarı açık
-/// olsa da sohbette görünmez.
+/// olsa da sohbette görünmez. Platforms: hangi ayarın hangi e-ticaret altyapısında çalıştığı.
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
@@ -97,7 +118,8 @@ public record StorefrontWidgetPageResponse(
     string? OrderTrackingUrl,
     IReadOnlyList<StorefrontSmsTerminalResponse> SmsTerminals,
     bool IsPhotoAvailable,
-    bool IsVoiceAvailable);
+    bool IsVoiceAvailable,
+    IReadOnlyList<StorefrontPlatformResponse> Platforms);
 
 /// <summary>Şirketin SMS gönderebilen eklentisi.</summary>
 public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name, bool IsEnabled);

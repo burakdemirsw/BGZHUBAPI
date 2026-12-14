@@ -70,7 +70,7 @@ public partial class StorefrontWidgetService(
 
         return new StorefrontWidgetPageResponse(
             widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl, smsTerminals,
-            photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken));
+            photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken), sourceFeatures.DescribePlatforms());
     }
 
     private Task<List<StorefrontSourceOptionResponse>> GetSmsTerminalsAsync(Guid companyId, CancellationToken cancellationToken)

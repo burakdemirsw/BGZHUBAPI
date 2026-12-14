@@ -25,6 +25,7 @@ using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.Order;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
 using Storefront.Persistance.Concretes.Services.Push;
+using Storefront.Persistance.Concretes.Services.SiteKnowledge;
 using Storefront.Persistance.Concretes.Services.SizeAdvice;
 using Storefront.Persistance.Concretes.Services.Sms;
 using Storefront.Persistance.Concretes.Services.StockAlert;
@@ -92,6 +93,17 @@ public static class StorefrontServiceRegistration
         // "Temsilci yazıyor" bilgisi bellekte tutulur; panel ve widget uçları aynı örneği kullanır.
         services.AddSingleton<IStorefrontTypingTracker, StorefrontTypingTracker>();
         services.AddScoped<IStorefrontKnowledgeSuggestionService, StorefrontKnowledgeSuggestionService>();
+        // Panel: Bilgi Bankası'nı mağazanın sitesinden doldurma. Adresi kullanıcı yazdığı için yalnız internetteki adreslere
+        // bağlanan istemci kullanılır.
+        services.AddScoped<IStorefrontSiteKnowledgeService, StorefrontSiteKnowledgeService>();
+        services.AddScoped<IStorefrontSiteReader, StorefrontSiteReader>();
+        services.AddHttpClient(StorefrontSiteReader.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; SiteKnowledge/1.0)");
+            client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/xml;q=0.9");
+            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("tr-TR,tr;q=0.9");
+        }).ConfigurePrimaryHttpMessageHandler(StorefrontPublicHttpHandler.Create);
         // Panel: sohbetin yanında AI'ya soru sorma; AI Sohbet müşteriyi buradan tanır.
         services.AddScoped<global::Ai.Application.Services.IAiChatSourceProvider, StorefrontAiChatSourceProvider>();
         // Panel: sohbetten kaydolan müşteriler ve ürün dizini (salt okunur listeler).

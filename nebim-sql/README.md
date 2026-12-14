@@ -6,7 +6,9 @@ AI Sohbet bu SP'leri Nebim Integrator (RunProc) üzerinden çağırır. Araç ta
 - `procedures/`: 45 SP + 5 ortak fonksiyon, konuya göre klasörlü. `allprocedures.sql` parçalanmadan önceki asıl dosyadır.
 - `kurucu/ai_install_object.sql`: müşterinin Nebim'inde bir kez elle çalıştırılır; gerisini API kurar (aşağıda).
 - `kurulum.sql`: hepsini elle, doğru sırayla basar (yalnız geliştirme; müşteride API kurar).
-- `kayit/`: araç kayıtları, "Neler yapabilirim?" başlıkları ve değişiklikten önceki kayıtların yedeği.
+- `kayit/`: araç kayıtları, "Neler yapabilirim?" başlıkları ve değişiklikten önceki kayıtların yedeği. Araç ve Nebim Bilgi
+  Bankası kayıtları bütün firmalar için ortaktır (`CompanyId` boş): yeni Nebim müşterisine kayıt kopyalanmaz. Firmanın kendi
+  tanımladığı kodlar (ürün özelliği türleri, kargo ücreti kodu) ortak kayda değil firmanın Bilgi Bankası'na yazılır.
 - [SEMA.md](SEMA.md): tablolar, anahtarlar, bağlantılar.
 
 ## Müşteriye kurulum

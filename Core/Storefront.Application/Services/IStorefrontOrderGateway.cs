@@ -43,6 +43,12 @@ public interface IStorefrontOrderGateway
     bool SupportsSiteCheckout { get; }
 
     /// <summary>
+    /// Siparişin kaynağına sitede hiç kullanılmamış bir ad da yazılabilir. False ise kaynak yalnız sitenin kendi listesinden
+    /// (<see cref="GetOrderSourcesAsync"/>) seçilir; listede olmayan ad yok sayılır.
+    /// </summary>
+    bool AcceptsNewOrderSource { get; }
+
+    /// <summary>
     /// Sohbetten sipariş almak açılırken: siteye bu yöntemlerle sipariş yazılabilir mi? Yazılamıyorsa nedenini ve ne yapılacağını
     /// söyleyen hatayı fırlatır.
     /// </summary>

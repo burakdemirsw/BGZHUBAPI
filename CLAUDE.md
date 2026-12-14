@@ -1079,6 +1079,11 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
     `INebimProcedureInstallerClient` çağırır. AI aracı ya da genel uç yapılmaz.
   - Kendiliğinden kurulum geliştirme ortamında kapalıdır (`NebimProcedureSetupQueue.IsAutomatic`): yerel API canlı müşterilere bağlıdır.
   - Kurulamadığı bilinen prosedürün aracı modele sunulmaz (`NebimProcedureSetupReader.GetUnavailableNamesAsync`).
+  - **Araç (`NebimQueries`) ve Nebim Bilgi Bankası kayıtları bütün firmalar için ortaktır** (`CompanyId` boş;
+    `Migrations/Extension/2026-12-14/ShareNebimToolsAcrossCompanies.sql`): yeni müşteriye kopyalanmaz. Firmaya özel kayıt yalnız
+    o firmada farklı olması gereken araç / bilgi içindir; aynı adlı araçta firmanınki öncelikli, bilgi ise ortak kaydın yanında
+    verilir. Firmanın kendi tanımladığı kodlar (ürün özelliği türleri, kargo ücreti ürünü) ortak kayda yazılmaz.
+    `NebimQueriesController` yalnız Sistem Yöneticisi'ne açıktır.
 - **Nebim özel sorguları** (`NebimCustomQueryTools`): hazır aracı olmayan soruda model SELECT'i kendisi yazar, `describe_tables` ile
   kolonları doğrular ve `run_query` ile çalıştırır; onay istenmez, yalnız okuyan sorgu kabul edilir. **Sorgu kaydedilmez ve
   müşterinin Nebim veritabanında nesne bırakmaz:** metin, tek sabit prosedüre (`ai_run_query`,
@@ -1787,6 +1792,17 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `answer` (yalnız temsilcinin söylediği bilgi) ya da `missing` (cevabı olmayan konu; metni kullanıcı yazar) türündedir;
   asistanın ve ziyaretçinin sözü doğrulanmış bilgi sayılmaz. İstek kaynağı `storefront-knowledge`; `SourceRecordId`
   yazılmaz (yazılırsa sohbet başına harcama sınırından düşer).
+  **Bilgi Bankası'nı siteden doldurma** (client Bilgi Bankası → "AI ile Yap"): `POST api/StorefrontSiteKnowledge/suggest`
+  `{url}` (`IStorefrontSiteKnowledgeService`) yazılan sayfayı, sitenin bilgi sayfalarını (en fazla 14) ve ana sayfayı okuyup
+  AI'a kayıt hazırlatır; hiçbir şey kaydetmez, onaylananlar `KnowledgeBase/create` ile eklenir. Kod `SiteKnowledge/` klasöründedir:
+  - `StorefrontSiteReader` sayfaları menüden ve site haritasından bulur; hangi sayfanın okunacağı
+    `StorefrontSitePageRules.Topics`'tedir (yeni konu oraya eklenir). Site yalnız `StorefrontPublicHttpHandler`'lı istemciyle açılır;
+    okuma en çok 40 sn sürer, süre dolunca o ana kadar okunanlarla devam edilir.
+  - `StorefrontSitePageParser` menü satırlarını (yalnız bağlantı) atar, telefon / e-posta bağlantısını ve Cloudflare'in gizlediği
+    e-postayı metne yazar. Üst ve alt bölüm yalnız ana sayfanın metninde kalır.
+  - Asistanın canlı okuduğu ya da ayardan aldığı bilgi (fiyat, stok, ödeme yöntemi, kapıda ödeme ücreti, IBAN) ve süreli kampanya
+    yazdırılmaz. `conflict`: kayıtlı bilgiyle ya da sitenin kendi içinde uyuşmuyor; ekranda işaretsiz gelir. Kaynak adresi
+    modelden alınmaz, sayfa numarasından bulunur. İstek kaynağı `storefront-site`; hatalar `STOREFRONT_082`–`085`.
   Menü: `Migrations/Storefront/2026-12-12/AddStorefrontConversationsMenu.sql` (tablo scriptinden sonra; "Sohbetler",
   başlığın en üstünde, roller `/storefront/settings`'ten kopyalanır).
 - **Müşteriler ve Ürünler** (panel, salt okunur; client `/storefront/customers`, `/storefront/products`):
@@ -1837,12 +1853,17 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `createOrderWithTransactions`; kolon `Migrations/Storefront/2026-12-14/AddStorefrontOrderEnabled.sql`, gömülü,
   `AppSchemaInstaller`: kolon ilk eklenirken ikas widget'ları kapalı, Ticimax açık başlar):
   - Yeni platformun farkı gateway'in özellikleridir (`IsEnabledByDefault`, `UsesPlatformCodes`, `CanReadMemberOrders`,
-    `IStorefrontOrderCancelGateway`, kupon / sipariş geçmişi okuyucuları). Panel neyi göstereceğini `StorefrontSourceFeatures`'tan
-    alır; serviste ya da panelde platform koduna göre `if` yazılmaz.
+    `AcceptsNewOrderSource`, `IStorefrontOrderCancelGateway`, kupon / sipariş geçmişi okuyucuları). Panel neyi göstereceğini
+    `StorefrontSourceFeatures`'tan alır; serviste ya da panelde platform koduna göre `if` yazılmaz.
+  - Ayar ekranı her platformda çalışmayan ayarın yanına "Yalnız Ticimax" gibi yazar, bağlı sitede olmayanları bölümün sonunda
+    listeler; ikisi de widget yanıtının `Platforms`'undan (`DescribePlatforms`) gelir. Yalnız bazı platformlarda çalışan yeni ayar
+    `StorefrontPlatformResponse`'a alan, client'ta `views/storefront/settings/platforms` tablosuna satır olarak eklenir. Shopify
+    asistana henüz bağlanamaz (`IStorefrontCatalogProvider`'ı yok).
   - Açılırken `EnsureReadyAsync` ikas'ı canlı okur: sipariş yazma izni (`WRITE_ORDERS`, `STOREFRONT_193`), STOREFRONT satış kanalı
     (`194`), açık ödeme yöntemleri (`195`), ulaşılamama (`196`). Ödeme Yöntemleri'nde yeni yöntem açılırken de çalışır.
-  - **ikas ödeme yöntemlerini listelemez:** kimlikleri mağazanın son siparişlerinden öğrenilir, bu yüzden her yöntemle en az bir
-    sipariş verilmiş olmalıdır. Yalnız havale ve kapıda ödeme vardır; sipariş **ödenmemiş** (WAITING) yazılır. Kartla ödeme yoktur.
+  - **ikas ödeme yöntemlerini listelemez:** kimlikleri mağazanın son siparişlerinden öğrenilir, bu yüzden her yöntemle son 90 günde
+    (`IkasOrderSetup.PaymentLookbackDays`) en az bir sipariş verilmiş olmalıdır. Arama önce son 30, sonra önceki 60 günde yapılır:
+    tarihsiz ya da bir yıllık `listOrder` büyük mağazada (Void) 60 sn'de zaman aşımına düşer, sipariş alma açılamazdı (2026-12-14). Yalnız havale ve kapıda ödeme vardır; sipariş **ödenmemiş** (WAITING) yazılır. Kartla ödeme yoktur.
   - Üye ve adres ayrıca açılmaz, ikas siparişle birlikte bulur ya da açar. Kapıda ödeme ücreti ayrı alan olmadığı için kargo
     satırı, indirim sipariş düzeltmesi olarak yazılır. Sipariş kaynağı ikas satış kanalıdır.
   - ikas'ın toplamı müşterinin onayladığından farklıysa ya da sipariş ödenmiş görünüyorsa sipariş geçerli sayılır, uyarı
