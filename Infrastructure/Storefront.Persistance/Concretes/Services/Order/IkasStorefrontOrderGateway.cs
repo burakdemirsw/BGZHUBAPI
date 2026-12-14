@@ -19,7 +19,7 @@ namespace Storefront.Persistance.Concretes.Services.Order;
 /// <summary>
 /// ikas'a sipariş yazar (createOrderWithTransactions). Üye ve adres ayrıca açılmaz: ikas siparişle birlikte, müşterinin
 /// e-postasıyla bulur ya da kendisi açar. Havale ve kapıda ödeme yazılır; kartla ödeme ve sohbetten iptal yoktur. Ödeme
-/// yöntemlerinin kimliği mağazanın son siparişlerinden okunur (ikas yöntemleri listelemez).
+/// yöntemlerinin kimliği mağazada tanımlı yöntemlerden okunur.
 /// </summary>
 public class IkasStorefrontOrderGateway(
     IIkasService ikasService,
@@ -34,6 +34,11 @@ public class IkasStorefrontOrderGateway(
     private const string NoteTitle = "Sohbet asistanından verildi.";
     /// <summary>Telefonla arananlar arasında en fazla bu kadar müşteriye bakılır.</summary>
     private const int MaxMemberMatches = 20;
+    /// <summary>
+    /// Sipariş açılırken alınmış para: havalede ve kapıda ödemede yoktur. ikas gönderilen tutarı tahsil edilmiş sayar; toplam
+    /// yazılırsa sipariş "Ödendi" açılır.
+    /// </summary>
+    private const decimal CollectedAmount = 0m;
     /// <summary>ikas'ın hesapladığı toplam yuvarlamadan bu kadar farklı olabilir.</summary>
     private const decimal TotalTolerance = 0.05m;
     /// <summary>Ziyaretçi beklerken yapılan okumalar: site yavaşsa sohbet bekletilmez, üye bulunamamış gibi devam edilir.</summary>
@@ -99,7 +104,7 @@ public class IkasStorefrontOrderGateway(
 
         var missing = paymentMethods.Where(m => FindPaymentGateway(setup, channel, m.Code) is null).Select(m => m.Name).ToList();
         if (missing.Count > 0)
-            throw StorefrontErrors.OrderPaymentMethodsNotUsed(SiteName, string.Join(", ", missing), IkasOrderSetup.PaymentLookbackDays);
+            throw StorefrontErrors.OrderPaymentMethodsMissing(SiteName, string.Join(", ", missing));
     }
 
     /// <inheritdoc />
@@ -177,7 +182,7 @@ public class IkasStorefrontOrderGateway(
         if (FindChannel(setup, order.SourceName) is not { } channel)
             return Rejected("ikas'ta web sitesi satış kanalı bulunamadı.");
         if (FindPaymentGateway(setup, channel, order.Payment.MethodCode) is not { } paymentGateway)
-            return Rejected("Seçilen ödeme yöntemi ikas mağazasında bulunamadı (bu yöntemle verilmiş sipariş yok).");
+            return Rejected("Seçilen ödeme yöntemi ikas mağazasında bulunamadı.");
 
         var request = new IkasCreateOrderRequest(
             channel.Id,
@@ -191,7 +196,7 @@ public class IkasStorefrontOrderGateway(
             ToShippingLines(order.Payment.Fee),
             order.DiscountTotal > 0 ? new IkasCreateOrderCharge(order.CouponCode ?? "İndirim", order.DiscountTotal) : null,
             paymentGateway.Id,
-            order.GrandTotal,
+            CollectedAmount,
             order.Note is { Length: > 0 } note ? $"{NoteTitle} Müşteri notu: {note}" : NoteTitle);
 
         var stopwatch = Stopwatch.StartNew();
@@ -328,7 +333,7 @@ public class IkasStorefrontOrderGateway(
         return setup.Channels.FirstOrDefault(c => string.Equals(c.Type, IkasSalesChannel.StorefrontType, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Yöntemin mağazadaki karşılığı: satış kanalında açık olan, yoksa son siparişte kullanılan.</summary>
+    /// <summary>Yöntemin mağazadaki karşılığı: satış kanalında açık olan, yoksa aynı türden tanımlı olan.</summary>
     private static IkasPaymentGateway? FindPaymentGateway(IkasOrderSetup setup, IkasSalesChannel channel, string methodCode)
     {
         if (!PaymentTypes.TryGetValue(methodCode, out var type))

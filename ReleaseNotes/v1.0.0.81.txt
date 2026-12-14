@@ -1,0 +1,22 @@
+Sürüm 1.0.0.81 - 14.12.2026 23:25
+
+E-Ticaret AI Asistanı - Sohbetten Sipariş
+- ikas sitelerinde "Sohbetten sipariş al" açılırken çıkan "mağazanıza şu anda ulaşılamadı" hatası giderildi; kontrol artık hemen bitiyor.
+- ikas'ta ödeme yöntemini sunabilmek için onunla daha önce sipariş verilmiş olması gerekmiyor; yöntemin ikas mağazanızda tanımlı olması
+  yeterli. Tanımlı olmayan yöntem varsa adı hata mesajında yazıyor.
+- ikas'a havale ve kapıda ödemeyle verilen siparişler artık "Ödendi" değil, "Ödeme bekleniyor" olarak gönderiliyor.
+
+İkas Bağlantısı
+- Yoğun işlemlerde (toplu ürün / sipariş okuma gibi) İkas mağazanızın istek sınırı aşılmıyor; sınıra gelindiğinde istekler sırayla
+  bekletilip tamamlanıyor.
+- İkas üst üste hata döndürdüğünde mağazanız engellenmesin diye isteklere 5 dakika ara veriliyor ve ne zaman yeniden
+  deneyebileceğiniz yazıyor.
+
+AI Sohbet - İkas
+- İkas siparişleri tek seferde en fazla 31 gün okunuyor; tarih söylemezseniz son 31 gün geliyor. Sipariş numarası ya da müşteri
+  e-postasıyla aramada bu sınır yok.
+- Daha uzun dönem sorduğunuzda 3 aya kadar parça parça okunuyor; daha uzununda dönemi kısaltmanız ya da bağlıysa aynı soruyu
+  ERP'nize sormanız öneriliyor.
+- Satış özeti, sipariş sayısı çok olan dönemde eksik sonuç vermek yerine dönemi kısa parçalarla hesaplıyor.
+- "Bugünkü siparişler" gibi yalnız gün verilen sorularda o günün siparişleri de sayılıyor.
+- İkas sipariş ve ürün listelerinin Excel'i daha az istekle, daha hızlı hazırlanıyor.

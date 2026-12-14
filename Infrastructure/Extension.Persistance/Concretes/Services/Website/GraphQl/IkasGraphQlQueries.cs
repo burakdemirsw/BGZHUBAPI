@@ -202,20 +202,9 @@ internal static class IkasGraphQlQueries
         query {
           me { scopes }
           listSalesChannel { id name type deleted paymentGateways { id } }
+          listPaymentGateway(pagination: { page: 1, limit: 200 }) { id name paymentMethodType deleted isPassive }
         }
         """;
-
-    /// <summary>
-    /// Verilen ödeme türlerinin her biriyle verilmiş son siparişlerin ödeme yöntemi; yanıtta türün adıyla döner. Tarih aralığı
-    /// zorunludur: aralıksız aramada ikas bütün sipariş geçmişini tarar ve büyük mağazada süresi dolup hata verir.
-    /// </summary>
-    public static string BuildPaidOrdersQuery(IEnumerable<PaymentMethodTypeEnum> types, DateTime startDate, DateTime endDate)
-    {
-        var orderedAt = BuildOrderedAtFilter(startDate, endDate);
-        var lists = types.Select(type =>
-            $$"""{{type}}: listOrder({{orderedAt}}, paymentMethodType: { in: [{{type}}] }, pagination: { page: 1, limit: 10 }, sort: "-orderedAt") { data { paymentMethods { paymentGatewayId paymentGatewayName price type } } }""");
-        return $"query {{ {string.Join(' ', lists)} }}";
-    }
 
     public const string ListCountryQuery = """
         query ($iso2: StringFilterInput) {

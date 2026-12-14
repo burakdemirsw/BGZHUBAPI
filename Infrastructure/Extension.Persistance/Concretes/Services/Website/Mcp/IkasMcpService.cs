@@ -11,6 +11,7 @@ using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services.Marketplace;
 using Extension.Domain.Entities;
 using Extension.Persistance.Concretes.Services.Website.GraphQl;
+using Extension.Persistance.Concretes.Services.Website.RateLimit;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Extension.Persistance.Concretes.Services.Website.Mcp;
@@ -19,11 +20,13 @@ namespace Extension.Persistance.Concretes.Services.Website.Mcp;
 public sealed partial class IkasMcpService(
     McpHttpClient mcpClient,
     IMarketplaceCredentialProvider credentialProvider,
+    IkasRequestLimiter requestLimiter,
     IMemoryCache cache) : IIkasMcpService
 {
     private const string ProviderCode = "ikas";
     private const string ProviderName = "İkas";
     private const string TokenKey = "mcp_token";
+    private const string StoreNameKey = "store_name";
     private const string ListTool = "list";
     private const string SchemaTool = "introspect";
     private const string QueryTool = "query";
@@ -37,6 +40,8 @@ public sealed partial class IkasMcpService(
     private static readonly TimeSpan CatalogCacheDuration = TimeSpan.FromHours(6);
 
     private sealed record OperationList(List<IkasMcpOperation>? Operations);
+
+    private sealed record StoreAccess(string StoreName, string Token);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<IkasMcpOperation>> GetOperationsAsync(Guid companyId, CancellationToken cancellationToken = default)
@@ -64,6 +69,7 @@ public sealed partial class IkasMcpService(
         if (IsChange(request))
             throw AppErrors.IkasMcpQueryOnly;
 
+        IkasOrderQueryGuard.Validate(request.Query ?? string.Empty, ReadVariables(request.Variables), DateTimeOffset.UtcNow);
         return RunAsync(companyId, QueryTool, request, cancellationToken);
     }
 
@@ -81,7 +87,7 @@ public sealed partial class IkasMcpService(
     /// <inheritdoc />
     public async Task<string?> FindMerchantIdAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
-        if (await FindTokenAsync(companyId, cancellationToken) is null)
+        if (await FindAccessAsync(companyId, cancellationToken) is null)
             return null;
 
         var data = await QueryAsync(companyId, new IkasMcpRequest(MerchantQuery), cancellationToken);
@@ -99,7 +105,7 @@ public sealed partial class IkasMcpService(
                 return AppErrors.IkasMcpChangeRequired.Message;
 
             ReadOperationName(request);
-            SerializeVariables(request.Variables);
+            ReadVariables(request.Variables);
             return null;
         }
         catch (AppException ex)
@@ -118,12 +124,16 @@ public sealed partial class IkasMcpService(
             ["query"] = request.Query ?? string.Empty,
             ["operationName"] = ReadOperationName(request)
         };
-        if (SerializeVariables(request.Variables) is { } variables)
-            arguments["variables"] = variables;
+        if (ReadVariables(request.Variables) is { } variables)
+            arguments["variables"] = variables.ToJsonString();
 
-        var result = Parse(await CallAsync(companyId, toolName, arguments, cancellationToken));
+        var access = await GetAccessAsync(companyId, cancellationToken);
+        var result = Parse(await CallAsync(access, toolName, arguments, cancellationToken));
         if (ReadErrors(result) is { } errors)
+        {
+            requestLimiter.For(access.StoreName).ReportFailure();
             throw AppErrors.ExtensionGraphQlFailed(ProviderName, errors);
+        }
 
         return JsonSerializer.SerializeToElement(GraphQlTimestamps.ToResponse(JsonNode.Parse(result.GetRawText())));
     }
@@ -131,28 +141,41 @@ public sealed partial class IkasMcpService(
     private async Task<string> GetCatalogTextAsync(
         Guid companyId, string toolName, Dictionary<string, string> arguments, CancellationToken cancellationToken)
     {
-        var cacheKey = $"ikas-mcp:{toolName}:{string.Join(',', arguments.Values)}";
-        if (cache.TryGetValue(cacheKey, out string? cached) && cached is not null)
-        {
-            // Önbellek ortaktır; anahtarı olmayan şirket listeyi görüp işlemi çalıştırabileceğini sanmasın.
-            await GetTokenAsync(companyId, cancellationToken);
-            return cached;
-        }
+        // Önbellek ortaktır; anahtarı olmayan şirket listeyi görüp işlemi çalıştırabileceğini sanmasın.
+        var access = await GetAccessAsync(companyId, cancellationToken);
 
-        return cache.Set(cacheKey, await CallAsync(companyId, toolName, arguments, cancellationToken), CatalogCacheDuration);
+        var cacheKey = $"ikas-mcp:{toolName}:{string.Join(',', arguments.Values)}";
+        return cache.TryGetValue(cacheKey, out string? cached) && cached is not null
+            ? cached
+            : cache.Set(cacheKey, await CallAsync(access, toolName, arguments, cancellationToken), CatalogCacheDuration);
     }
 
-    private async Task<string> CallAsync(Guid companyId, string toolName, Dictionary<string, string> arguments, CancellationToken cancellationToken)
-        => await mcpClient.CallToolAsync(ProviderName, Endpoint, await GetTokenAsync(companyId, cancellationToken), toolName, arguments, cancellationToken);
+    private async Task<string> CallAsync(StoreAccess access, string toolName, Dictionary<string, string> arguments, CancellationToken cancellationToken)
+    {
+        var server = new McpServer(
+            ProviderName, Endpoint, access.Token, IkasRateLimitHandler.LoggedClientName,
+            request => IkasRateLimitHandler.SetStoreName(request, access.StoreName));
 
-    private async Task<string> GetTokenAsync(Guid companyId, CancellationToken cancellationToken)
-        => await FindTokenAsync(companyId, cancellationToken) ?? throw AppErrors.IkasMcpTokenMissing;
+        var output = await mcpClient.CallToolAsync(server, toolName, arguments, cancellationToken);
+        if (!output.IsError)
+            return output.Text;
+
+        requestLimiter.For(access.StoreName).ReportFailure();
+        throw AppErrors.McpCallFailed(ProviderName, output.Text);
+    }
+
+    private async Task<StoreAccess> GetAccessAsync(Guid companyId, CancellationToken cancellationToken)
+        => await FindAccessAsync(companyId, cancellationToken) ?? throw AppErrors.IkasMcpTokenMissing;
 
     /// <summary>İkas panelinden başlığıyla kopyalanan ("Authorization: mcp_…") anahtar da kabul edilir.</summary>
-    private async Task<string?> FindTokenAsync(Guid companyId, CancellationToken cancellationToken)
+    private async Task<StoreAccess?> FindAccessAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        var token = (await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken)).Get(TokenKey);
-        return token is null ? null : AuthorizationHeaderPattern().Replace(token, string.Empty).Trim();
+        var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+        return credentials.Get(TokenKey) is { } token
+            ? new StoreAccess(
+                IkasService.NormalizeStoreName(credentials.Require(StoreNameKey)),
+                AuthorizationHeaderPattern().Replace(token, string.Empty).Trim())
+            : null;
     }
 
     private static string ReadOperationName(IkasMcpRequest request)
@@ -164,7 +187,8 @@ public sealed partial class IkasMcpService(
         return match.Success ? match.Groups["name"].Value : throw AppErrors.IkasMcpOperationNameRequired;
     }
 
-    private static string? SerializeVariables(JsonElement? variables)
+    /// <summary>Değişkenler, tarihleri İkas'ın beklediği milisaniyeye çevrilmiş olarak; yoksa null.</summary>
+    private static JsonObject? ReadVariables(JsonElement? variables)
     {
         if (variables is not { } element || element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
             return null;
@@ -183,7 +207,7 @@ public sealed partial class IkasMcpService(
             throw AppErrors.IkasMcpInvalidVariables;
         }
 
-        return node is JsonObject ? GraphQlTimestamps.ToRequest(node)!.ToJsonString() : throw AppErrors.IkasMcpInvalidVariables;
+        return GraphQlTimestamps.ToRequest(node) as JsonObject ?? throw AppErrors.IkasMcpInvalidVariables;
     }
 
     private static JsonElement Parse(string json)

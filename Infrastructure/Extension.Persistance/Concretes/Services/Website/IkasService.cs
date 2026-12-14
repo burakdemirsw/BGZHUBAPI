@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -13,12 +14,14 @@ using Extension.Application.Services.Marketplace;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 using Extension.Persistance.Concretes.Services.Website.GraphQl;
+using Extension.Persistance.Concretes.Services.Website.RateLimit;
 
 namespace Extension.Persistance.Concretes.Services.Website;
 public partial class IkasService(
     IHttpClientFactory httpClientFactory,
     IMarketplaceCredentialProvider credentialProvider,
     IExtensionRequestLogContextAccessor contextAccessor,
+    IkasRequestLimiter requestLimiter,
     ILogger<IkasService> logger) : IIkasService
 {
     private const string ProviderCode = "ikas";
@@ -44,6 +47,9 @@ public partial class IkasService(
 
     // Tarih aralığı sorgusunda en fazla 50 × 200 ürün taranır (listProduct tarih filtresi almaz).
     private const int MaxDateScanPages = 50;
+
+    // Her sayfa kataloğu baştan taradığı için bütün kayıtları isteyen çağıran (Excel) hepsini tek sayfada alabilir.
+    private const int MaxDateRangePageLimit = MaxDateScanPages * MaxProductPageLimit;
 
     // Kod/barkod bazlı ürün sorgusunda tek istekte kabul edilen kod sayısı (50'lik parçalar halinde sorgulanır).
     private const int MaxProductLookupCodeCount = 200;
@@ -184,7 +190,7 @@ public partial class IkasService(
         return ExecuteWithLogContextAsync(companyId, "ikas_get_products_by_date", async () =>
         {
             var page = NormalizePage(query.Page);
-            var limit = Math.Clamp(query.Limit <= 0 ? 50 : query.Limit, 1, MaxProductPageLimit);
+            var limit = Math.Clamp(query.Limit <= 0 ? 50 : query.Limit, 1, MaxDateRangePageLimit);
 
             var result = await ListProductsByUpdatedAtAsync(companyId, query.StartDate, query.EndDate, (page - 1) * limit, limit, cancellationToken);
             var variantTypes = await GetVariantTypesAsync(companyId, result.Products, cancellationToken);
@@ -765,15 +771,20 @@ public partial class IkasService(
 
         using var client = CreateGraphQlClient(settings.ApiVersion, accessToken);
         using var request = CreateGraphQlRequest(graphQlQuery, variables);
+        var storeName = NormalizeStoreName(settings.StoreName);
+        IkasRateLimitHandler.SetStoreName(request, storeName);
 
         using var response = await client.SendAsync(request, cancellationToken);
         var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            throw new IkasApiException($"İkas API hata: {(int)response.StatusCode} - {content}", (int)response.StatusCode, errorCode: null);
+            throw ToHttpError(response.StatusCode, content, $"İkas API hata: {(int)response.StatusCode} - {content}");
 
         if (HasGraphQlErrors(content, out var graphQlError, out var errorCode))
+        {
+            requestLimiter.For(storeName).ReportFailure();
             throw new IkasApiException(graphQlError, statusCode: null, errorCode);
+        }
 
         if (string.IsNullOrWhiteSpace(content))
             return default;
@@ -822,14 +833,16 @@ public partial class IkasService(
                 ])
             };
             tokenRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            IkasRateLimitHandler.SetStoreName(tokenRequest, normalizedStoreName);
 
             // Oturum açma yazma işlemi değildir ve gizli anahtar taşır; loglamasız istemciyle yapılır.
-            using var client = httpClientFactory.CreateClient();
+            using var client = httpClientFactory.CreateClient(IkasRateLimitHandler.UnloggedClientName);
             using var tokenResponse = await client.SendAsync(tokenRequest, cancellationToken);
             var tokenContent = await tokenResponse.Content.ReadAsStringAsync(cancellationToken);
 
             if (!tokenResponse.IsSuccessStatusCode)
-                throw new InvalidOperationException($"İkas token alınamadı. Status={(int)tokenResponse.StatusCode}, Content={tokenContent}");
+                throw ToHttpError(
+                    tokenResponse.StatusCode, tokenContent, $"İkas token alınamadı. Status={(int)tokenResponse.StatusCode}, Content={tokenContent}");
 
             var token = JsonSerializer.Deserialize<IkasAccessTokenResponse>(tokenContent, JsonOptions);
             if (string.IsNullOrWhiteSpace(token?.AccessToken))
@@ -847,6 +860,10 @@ public partial class IkasService(
         }
     }
 
+    /// <summary>429'un metnini kullanıcıya gösterilmek üzere <see cref="IkasRateLimitHandler"/> yazar; olduğu gibi iletilir.</summary>
+    private static IkasApiException ToHttpError(HttpStatusCode statusCode, string content, string message)
+        => new(statusCode == HttpStatusCode.TooManyRequests ? content : message, (int)statusCode, errorCode: null);
+
     private bool IsTokenValid((string StoreName, string ApiKey) owner) =>
         !string.IsNullOrWhiteSpace(_cachedAccessToken) && _cachedAccessTokenOwner == owner && DateTime.UtcNow < _cachedAccessTokenExpiresAtUtc;
 
@@ -859,7 +876,7 @@ public partial class IkasService(
     private HttpClient CreateGraphQlClient(string apiVersion, string accessToken)
     {
         var normalizedVersion = string.IsNullOrWhiteSpace(apiVersion) ? DefaultApiVersion : apiVersion.Trim().Trim('/');
-        var client = httpClientFactory.CreateClient("extension-http-logger");
+        var client = httpClientFactory.CreateClient(IkasRateLimitHandler.LoggedClientName);
         client.BaseAddress = new Uri($"https://api.myikas.com/api/{normalizedVersion}/admin/graphql");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -876,7 +893,7 @@ public partial class IkasService(
             CustomerEmail = query.CustomerEmail?.Trim()
         };
 
-    private static string NormalizeStoreName(string storeName)
+    internal static string NormalizeStoreName(string storeName)
     {
         var trimmed = storeName.Trim();
         return trimmed.EndsWith(".myikas.com", StringComparison.OrdinalIgnoreCase)

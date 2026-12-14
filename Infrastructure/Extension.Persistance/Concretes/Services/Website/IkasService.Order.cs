@@ -19,13 +19,6 @@ public partial class IkasService
     private const string WriteOrdersScope = "WRITE_ORDERS";
     private const string TurkeyIso2 = "TR";
 
-    /// <summary>Sohbetten verilen siparişte kullanılabilen ödeme türleri.</summary>
-    private static readonly PaymentMethodTypeEnum[] OrderPaymentTypes =
-        [PaymentMethodTypeEnum.MONEY_ORDER, PaymentMethodTypeEnum.CASH_ON_DELIVERY, PaymentMethodTypeEnum.CREDIT_CARD_ON_DELIVERY];
-
-    /// <summary>Ödeme yönteminin arandığı aralıkların bugünden uzaklığı (gün).</summary>
-    private static readonly int[] PaymentLookbackSteps = [30, IkasOrderSetup.PaymentLookbackDays];
-
     /// <summary>ikas'ın isteği çalıştırmadan döndürdüğü hata kodları.</summary>
     private static readonly HashSet<string> RejectedErrorCodes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -42,8 +35,7 @@ public partial class IkasService
         => ExecuteWithLogContextAsync(companyId, "ikas_get_order_setup", async () =>
         {
             var store = await ReadOrderStoreAsync(companyId, cancellationToken);
-            return new IkasOrderSetup(
-                HasWriteOrdersScope(store.Me?.Scopes), ToSalesChannels(store), await FindPaymentGatewaysAsync(companyId, cancellationToken));
+            return new IkasOrderSetup(HasWriteOrdersScope(store.Me?.Scopes), ToSalesChannels(store), ToPaymentGateways(store));
         });
 
     /// <inheritdoc />
@@ -63,38 +55,14 @@ public partial class IkasService
                 c.Id, NormalizeOptional(c.Name) ?? c.Id, c.Type, (c.PaymentGateways ?? []).Select(g => g.Id).ToList()))
             .ToList();
 
-    /// <summary>
-    /// Ödeme yöntemleri en yeni siparişlerden okunur; yakın aralıkta bulunamayan tür bir sonraki (daha eski) aralıkta aranır. Geniş
-    /// tek aralık kullanılmaz: ikas çok siparişli mağazada onu süresinde tarayamaz.
-    /// </summary>
-    private async Task<List<IkasPaymentGateway>> FindPaymentGatewaysAsync(Guid companyId, CancellationToken cancellationToken)
-    {
-        var gateways = new List<IkasPaymentGateway>();
-        var missing = OrderPaymentTypes.ToList();
-        var now = DateTime.UtcNow;
-        var end = now;
-
-        foreach (var days in PaymentLookbackSteps)
-        {
-            var start = now.AddDays(-days);
-            var orders = (await RunGraphQlQueryAsync<IkasGraphQlResponse<Dictionary<string, IkasPaidOrderPage?>>>(
-                companyId, IkasGraphQlQueries.BuildPaidOrdersQuery(missing, start, end), cancellationToken: cancellationToken))?.Data
-                ?? throw new InvalidOperationException("İkas ödeme yöntemleri okunamadı.");
-
-            gateways.AddRange(orders.Values
-                .SelectMany(page => page?.Data ?? [])
-                .SelectMany(order => order.PaymentMethods ?? [])
-                .Where(method => !string.IsNullOrWhiteSpace(method.PaymentGatewayId))
-                .Select(method => new IkasPaymentGateway(method.PaymentGatewayId!, NormalizeOptional(method.PaymentGatewayName), method.Type)));
-
-            missing.RemoveAll(type => gateways.Any(g => g.Type == type));
-            if (missing.Count == 0)
-                break;
-            end = start;
-        }
-
-        return gateways.DistinctBy(gateway => (gateway.Id, gateway.Type)).ToList();
-    }
+    /// <summary>Mağazanın kullanılabilir ödeme yöntemleri; türü tanınmayan yöntem atlanır.</summary>
+    private static List<IkasPaymentGateway> ToPaymentGateways(IkasOrderStoreData store)
+        => (store.ListPaymentGateway ?? [])
+            .Where(g => g.Deleted != true && g.IsPassive != true)
+            .SelectMany<IkasOrderGatewayItem, IkasPaymentGateway>(g => Enum.TryParse<PaymentMethodTypeEnum>(g.PaymentMethodType, out var type)
+                ? [new IkasPaymentGateway(g.Id, NormalizeOptional(g.Name), type)]
+                : [])
+            .ToList();
 
     /// <inheritdoc />
     public Task<IkasAddressRegion?> FindAddressRegionAsync(Guid companyId, string cityName, string districtName, CancellationToken cancellationToken = default)
@@ -249,11 +217,11 @@ public partial class IkasService
             .Select(c => c == 'ı' ? 'i' : c)
             .ToArray());
 
-    private sealed record IkasOrderStoreData(IkasMe? Me, List<IkasOrderChannelItem>? ListSalesChannel);
+    private sealed record IkasOrderStoreData(IkasMe? Me, List<IkasOrderChannelItem>? ListSalesChannel, List<IkasOrderGatewayItem>? ListPaymentGateway);
     private sealed record IkasMe(List<string>? Scopes);
     private sealed record IkasOrderChannelItem(string Id, string? Name, string? Type, bool? Deleted, List<IkasIdRef>? PaymentGateways);
-    private sealed record IkasPaidOrderPage(List<IkasPaidOrder>? Data);
-    private sealed record IkasPaidOrder(List<IkasOrderPaymentMethod>? PaymentMethods);
+    /// <summary>PaymentMethodType metin okunur: ikas'ın eklediği yeni bir tür bütün yanıtı okunamaz yapmasın.</summary>
+    private sealed record IkasOrderGatewayItem(string Id, string? Name, string? PaymentMethodType, bool? Deleted, bool? IsPassive);
 
     private sealed record IkasCountryData(List<IkasOrderAddressRef>? ListCountry);
     private sealed record IkasStateData(List<IkasOrderAddressRef>? ListState);

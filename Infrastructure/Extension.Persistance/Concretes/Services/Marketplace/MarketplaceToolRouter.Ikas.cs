@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Ai.Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Marketplace;
+using Extension.Persistance.Concretes.Services.Website;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 
@@ -27,6 +28,12 @@ public partial class MarketplaceToolRouter
 
     private const int IkasSummaryPageSize = 200;
     private const int IkasSummaryMaxPages = 10;
+    private const int IkasSummaryMaxOrders = IkasSummaryPageSize * IkasSummaryMaxPages;
+
+    /// <summary>Sipariş okuyan araçların ortak kuralı: uzun dönem istek sınırını tüketir (<see cref="IkasOrderRange"/>).</summary>
+    private const string IkasLongPeriodRule =
+        "Daha uzun dönem istenirse 3 aya kadar art arda parçalar hâlinde çağır; bundan uzununu İkas'a sorma: İkas'ın istek sınırı olduğunu, "
+        + "dönemi kısaltabileceğini ya da ERP'si bağlıysa aynı soruyu ona (ör. @nebim) sorabileceğini söyle.";
 
     /// <summary>
     /// listOrder'ın orderPackageStatus filtresinde kullanılabilen kodlar (ikas Admin API).
@@ -63,7 +70,9 @@ public partial class MarketplaceToolRouter
             BuildTool(IkasGetSalesSummaryTool,
                 "İkas'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, iptal / iade hariç net ciro, ortalama sepet; sipariş, "
                 + "gönderim ve ödeme durumuna, satış kanalına göre dağılım; en çok satan 10 ürün (adet). \"Bu ay ne kadar sattık\", "
-                + "\"en çok satan ürünler\" gibi sorularda kullan. En fazla 2.000 sipariş okunur; isTruncated=true ise aralığı daraltmasını öner.",
+                + $"\"en çok satan ürünler\" gibi sorularda kullan. Tarih aralığı en fazla {IkasOrderRange.MaxDays} gün olabilir. Aralıkta {IkasSummaryMaxOrders} "
+                + "siparişten çok varsa özet çıkmaz, sipariş sayısı ve uygun parça uzunluğu döner; o uzunlukta parçalarla yeniden çağır. isTruncated=true "
+                + $"ise sonuç eksiktir, bunu söyle. {IkasLongPeriodRule}",
                 IkasCredentialHint,
                 new()
                 {
@@ -213,7 +222,7 @@ public partial class MarketplaceToolRouter
         if (toolName.Equals(IkasGetProductsByDateTool, StringComparison.OrdinalIgnoreCase))
         {
             var query = DeserializeOrDefault<IkasProductsByDateQuery>(payload) ?? new IkasProductsByDateQuery();
-            query = query with { EndDate = ExtraInclusiveEnd(query.EndDate), Limit = ExtraClampPageSize(query.Limit, 50, 100) };
+            query = query with { EndDate = ExtraInclusiveEnd(query.EndDate), Limit = ExtraClampPageSize(query.Limit, 50, MarketplaceListReader.MaxRecords) };
             return ExecuteTypedAsync(provider, IkasGetProductsByDateTool,
                 () => GetIkasProductListAsync(companyId, query, cancellationToken), r => r.Products.Count);
         }
@@ -256,13 +265,18 @@ public partial class MarketplaceToolRouter
 
         var start = args.StartDate.Value;
         var end = ExtraInclusiveEnd(args.EndDate)!.Value;
+        var query = IkasOrderRange.Apply(new IkasOrderQuery(StartDate: start, EndDate: end, Limit: IkasSummaryPageSize), DateTime.Now);
         var orders = new List<IkasOrder>();
         var isTruncated = false;
 
         for (var page = 1; ; page++)
         {
-            var batch = await _ikasService.GetOrdersAsync(companyId,
-                new IkasOrderQuery(StartDate: start, EndDate: end, Page: page, Limit: IkasSummaryPageSize), cancellationToken);
+            var batch = await _ikasService.GetOrdersAsync(companyId, query with { Page = page }, cancellationToken);
+
+            // Sığmayacağı ilk sayfadan bellidir: kalan sayfalar eksik bir özet için okunmaz.
+            if (page == 1 && FindIkasSummaryDays(end - start, batch.TotalCount) is { } days)
+                throw AppErrors.IkasSummaryTooManyOrders(batch.TotalCount, IkasSummaryMaxOrders, days);
+
             orders.AddRange(batch.Orders);
 
             if (!batch.HasNext)
@@ -318,6 +332,12 @@ public partial class MarketplaceToolRouter
             "Tutarlar siparişin genel toplamıdır. Net ciroya taslak, iptal ve tamamı iade edilmiş siparişler ile ödemesi başarısız "
             + "olanlar sayılmaz; kısmi iadeler düşülmemiştir. Birden çok para birimi varsa toplamlar karışıktır, bunu belirt.");
     }
+
+    /// <summary>Siparişler tek özete sığmıyorsa sığacağı gün sayısı; sığıyorsa ya da aralık zaten bir günse null.</summary>
+    private static int? FindIkasSummaryDays(TimeSpan range, int orderCount)
+        => orderCount > IkasSummaryMaxOrders && range > TimeSpan.FromDays(1)
+            ? Math.Max(1, (int)(range.TotalDays * IkasSummaryMaxOrders / orderCount))
+            : null;
 
     private async Task<IkasCustomerListResult> GetIkasCustomerListAsync(Guid companyId, IkasCustomerQuery query, CancellationToken cancellationToken)
     {

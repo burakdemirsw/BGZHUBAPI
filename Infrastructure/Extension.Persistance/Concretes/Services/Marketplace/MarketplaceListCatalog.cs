@@ -56,6 +56,12 @@ internal static class MarketplaceListCatalog
     // Sipariş tarihine göre Trendyol listesi her çağrıda paketleri yeniden tarar; bütün kayıtlar tek sayfada istenir.
     private const int TrendyolOrderExportSize = MarketplaceListReader.MaxRecords;
 
+    // İkas'ın kabul ettiği en büyük sayfa: istek sayısı sınırlıdır (bkz. Website/RateLimit).
+    private const int IkasPageSize = 200;
+
+    // Tarihe göre ürün listesi her sayfada kataloğu baştan tarar; bütün kayıtlar tek sayfada istenir.
+    private const int IkasProductsByDateExportSize = MarketplaceListReader.MaxRecords;
+
     private static readonly Dictionary<string, MarketplaceListDefinition> Definitions = new(StringComparer.OrdinalIgnoreCase)
     {
         ["trendyol_get_orders"] = Orders("Trendyol", MarketplacePaging.ByPage("size", TrendyolOrderExportSize)),
@@ -118,9 +124,9 @@ internal static class MarketplaceListCatalog
         ["ticimax_get_failed_payments"] = new("Ticimax Hatalı Ödemeler", MarketplaceListKind.Other, MarketplacePaging.ByPage("pageSize", 100, firstPage: 1)),
         ["ticimax_get_product_reviews"] = new("Ticimax Ürün Yorumları", MarketplaceListKind.Other, MarketplacePaging.None),
 
-        ["ikas_get_orders"] = Orders("ikas", MarketplacePaging.ByPage("limit", 50, firstPage: 1)),
-        ["ikas_get_products"] = Products("ikas", MarketplacePaging.ByPage("limit", 50, firstPage: 1)),
-        ["ikas_get_products_by_date"] = Products("ikas", MarketplacePaging.ByPage("limit", 100, firstPage: 1)),
+        ["ikas_get_orders"] = Orders("ikas", MarketplacePaging.ByPage("limit", IkasPageSize, firstPage: 1)),
+        ["ikas_get_products"] = Products("ikas", MarketplacePaging.ByPage("limit", IkasPageSize, firstPage: 1)),
+        ["ikas_get_products_by_date"] = Products("ikas", MarketplacePaging.ByPage("limit", IkasProductsByDateExportSize, firstPage: 1)),
         ["ikas_get_stocks"] = new("ikas Stokları", MarketplaceListKind.Products, MarketplacePaging.None with { SizeArgument = "limit", Size = 200 }),
         ["ikas_get_customers"] = Customers("ikas", MarketplacePaging.ByPage("limit", 100, firstPage: 1)),
 

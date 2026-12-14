@@ -1,4 +1,5 @@
-﻿using Application.Services;
+﻿using System;
+using Application.Services;
 using Extension.Application.Repositories;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
@@ -25,9 +26,11 @@ using Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters;
 using Extension.Persistance.Concretes.Services.Website;
 using Extension.Persistance.Concretes.Services.Website.Mcp;
+using Extension.Persistance.Concretes.Services.Website.RateLimit;
 using Extension.Application.Services.Webhook;
 using Extension.Persistance.Concretes.Services.Webhook;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Extension.Persistance
 {
@@ -45,6 +48,16 @@ namespace Extension.Persistance
             services.AddTransient<ExtensionHttpRequestLoggingHandler>();
             services.AddHttpClient("extension-http-logger")
                 .AddHttpMessageHandler<ExtensionHttpRequestLoggingHandler>();
+
+            // ikas'a giden bütün istekler mağazanın istek sınırından geçer; ikas için başka istemci kullanılmaz.
+            services.TryAddSingleton(TimeProvider.System);
+            services.AddSingleton<IkasRequestLimiter>();
+            services.AddTransient<IkasRateLimitHandler>();
+            services.AddHttpClient(IkasRateLimitHandler.LoggedClientName)
+                .AddHttpMessageHandler<ExtensionHttpRequestLoggingHandler>()
+                .AddHttpMessageHandler<IkasRateLimitHandler>();
+            services.AddHttpClient(IkasRateLimitHandler.UnloggedClientName)
+                .AddHttpMessageHandler<IkasRateLimitHandler>();
 
             // Extension tanımları ve şirket bazlı ayarlar
             services.AddScoped<IExtensionCategoryRepository, ExtensionCategoryRepository>();

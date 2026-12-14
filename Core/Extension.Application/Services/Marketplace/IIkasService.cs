@@ -100,9 +100,8 @@ public interface IIkasService
     Task<IkasSiteProduct?> GetSiteProductAsync(Guid companyId, string productId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Sipariş açmak için gereken mağaza bilgileri: sipariş yazma izni, satış kanalları ve ödeme yöntemleri. ikas ödeme
-    /// yöntemlerini listelemediği için havale ve kapıda ödemenin kimliği, o yöntemle son
-    /// <see cref="IkasOrderSetup.PaymentLookbackDays"/> günde verilmiş siparişlerden okunur; çok siparişli mağazada saniyeler sürer.
+    /// Sipariş açmak için gereken mağaza bilgileri: sipariş yazma izni, satış kanalları ve tanımlı ödeme yöntemleri. Siparişlere
+    /// bakılmaz.
     /// </summary>
     Task<IkasOrderSetup> GetOrderSetupAsync(Guid companyId, CancellationToken cancellationToken = default);
 

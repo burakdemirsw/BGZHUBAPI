@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Extension.Application.DTOs.Marketplace;
 using Ai.Application.Services;
 using Extension.Application.Services.Marketplace;
+using Extension.Persistance.Concretes.Services.Website;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
@@ -769,18 +770,26 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
 
         if (toolName.Equals(IkasGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
-            var query = DeserializeOrDefault<IkasOrderQuery>(payload) ?? new IkasOrderQuery();
-
-            // Render tarafı çıktıyı List<IkasOrder> olarak okuduğu için her iki yolda da düz liste döner; toplam ayrıca verilir.
-            if (!string.IsNullOrWhiteSpace(query.OrderNumber))
+            try
             {
-                var matches = await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
-                return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(matches), matches.Count);
-            }
+                var query = DeserializeOrDefault<IkasOrderQuery>(payload) ?? new IkasOrderQuery();
 
-            var orderPage = await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
-            return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(orderPage.Orders), orderPage.Orders.Count)
-                with { TotalCount = orderPage.TotalCount };
+                // Render tarafı çıktıyı List<IkasOrder> olarak okuduğu için her iki yolda da düz liste döner; toplam ayrıca verilir.
+                if (!string.IsNullOrWhiteSpace(query.OrderNumber))
+                {
+                    var matches = await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
+                    return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(matches), matches.Count);
+                }
+
+                query = IkasOrderRange.Apply(query with { EndDate = ExtraInclusiveEnd(query.EndDate) }, DateTime.Now);
+                var orderPage = await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
+                return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(orderPage.Orders), orderPage.Orders.Count)
+                    with { TotalCount = orderPage.TotalCount };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return MarketplaceToolResult.Fail("ikas", IkasGetOrdersTool, ex.Message);
+            }
         }
 
         if (toolName.Equals(IkasGetProductsTool, StringComparison.OrdinalIgnoreCase))
@@ -1899,7 +1908,9 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = IkasGetOrdersTool,
-            Description = "İkas siparişlerini çeker (select); sipariş, gönderim ve ödeme durumuna göre süzülebilir. Dönem toplamı için ikas_get_sales_summary kullan. Gerekli ayarlar: store_name, api_key, api_secret. Opsiyonel: api_version.",
+            Description = "İkas siparişlerini çeker (select); sipariş, gönderim ve ödeme durumuna göre süzülebilir. Dönem toplamı için ikas_get_sales_summary kullan. "
+                + $"Tarih aralığı en fazla {IkasOrderRange.MaxDays} gün olabilir (sipariş numarası ya da müşteri e-postasıyla aramada sınır yok); tarih verilmezse son {IkasOrderRange.MaxDays} gün gelir, cevapta bunu belirt. "
+                + $"{IkasLongPeriodRule} {IkasCredentialHint}",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
@@ -1908,7 +1919,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (opsiyonel)." },
                     ["customerEmail"] = new() { Type = "string", Description = "Müşteri e-posta (opsiyonel)." },
                     ["startDate"] = new() { Type = "string", Format = "date-time", Description = "Başlangıç tarihi (opsiyonel)." },
-                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel)." },
+                    ["endDate"] = new() { Type = "string", Format = "date-time", Description = "Bitiş tarihi (opsiyonel); yalnız gün verilirse o gün dahil." },
                     ["orderStatuses"] = BuildIkasStatusFilter<OrderStatusEnum>("Sipariş durumu (opsiyonel), örn. REFUND_REQUESTED iade talepleri, CANCELLED iptaller."),
                     ["orderPackageStatuses"] = BuildIkasStatusFilter("Gönderim durumu (opsiyonel), örn. UNFULFILLED kargolanmayı bekleyenler, FULFILLED kargodakiler.", IkasOrderPackageStatusCodes),
                     ["orderPaymentStatuses"] = BuildIkasStatusFilter<OrderPaymentStatusEnum>("Ödeme durumu (opsiyonel), örn. WAITING ödeme bekleyenler."),

@@ -9,6 +9,7 @@ using Ai.Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services.Marketplace;
+using Extension.Persistance.Concretes.Services.Website;
 using Extension.Persistance.Concretes.Services.Website.Mcp;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
@@ -72,7 +73,8 @@ public partial class MarketplaceToolRouter
                 ["operationName"]),
             BuildTool(IkasGetApiDataTool,
                 "İkas'ta kendi yazdığın GraphQL sorgusunu çalıştırır; yalnız okur. Yalnız gereken alanları iste. Listede pagination ver "
-                + "(limit en fazla 200) ve count iste. Siparişlerde mutlaka tarih filtresi (orderedAt) ver, tarihsiz sorgu zaman aşımına düşer. "
+                + $"(limit en fazla 200) ve count iste. listOrder'da mutlaka tarih filtresi (orderedAt: gte ve lte) ver; aralık en fazla {IkasOrderRange.MaxDays} gündür, "
+                + $"uzunu çalıştırılmaz (sipariş numarası ya da müşteriyle aramada gerekmez). {IkasLongPeriodRule} "
                 + "Tarihler yanıtta Türkiye saatidir. Kullanıcı liste istediyse columns ver: kayıtlar ekranda o Türkçe başlıklarla tablo olur; "
                 + "kolonlara teknik ID koyma. Toplam hesaplayacaksan bütün sayfaları oku, okuyamadıysan eksik olduğunu söyle.",
                 IkasMcpCredentialHint,

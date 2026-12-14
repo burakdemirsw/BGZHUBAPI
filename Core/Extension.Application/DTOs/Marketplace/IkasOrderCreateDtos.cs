@@ -10,11 +10,7 @@ namespace Extension.Application.DTOs.Marketplace;
 public sealed record IkasOrderSetup(
     bool? CanWriteOrders,
     IReadOnlyList<IkasSalesChannel> Channels,
-    IReadOnlyList<IkasPaymentGateway> PaymentGateways)
-{
-    /// <summary>Ödeme yöntemleri son bu kadar günün siparişlerinden okunur.</summary>
-    public const int PaymentLookbackDays = 90;
-}
+    IReadOnlyList<IkasPaymentGateway> PaymentGateways);
 
 /// <summary>Satış kanalı. Type: STOREFRONT, ADMIN, POS …; PaymentGatewayIds kanalda açık ödeme yöntemleridir (boş olabilir).</summary>
 public sealed record IkasSalesChannel(string Id, string Name, string? Type, IReadOnlyList<string> PaymentGatewayIds)
@@ -23,9 +19,7 @@ public sealed record IkasSalesChannel(string Id, string Name, string? Type, IRea
     public const string StorefrontType = "STOREFRONT";
 }
 
-/// <summary>
-/// Mağazanın ödeme yöntemi. ikas ödeme yöntemlerini listelemez; yöntem, onunla verilmiş son siparişlerden okunur (en yeni önce).
-/// </summary>
+/// <summary>Mağazanın ikas'ta tanımlı (silinmemiş, kapatılmamış) ödeme yöntemi.</summary>
 public sealed record IkasPaymentGateway(string Id, string? Name, PaymentMethodTypeEnum Type);
 
 /// <summary>ikas'ın il / ilçe kayıtlarındaki karşılık; bulunamayan kısım null'dır (ikas yalnız adı da kabul eder).</summary>
@@ -33,7 +27,8 @@ public sealed record IkasAddressRegion(IkasOrderAddressRef Country, IkasOrderAdd
 
 /// <summary>
 /// ikas'ta açılacak sipariş (createOrderWithTransactions). Fiyatlar KDV dahildir. CustomerId boşsa müşteri e-postasıyla bulunur
-/// ya da ikas tarafından açılır. PaidAmount: ödeme yönteminin tutarı (siparişin toplamı).
+/// ya da ikas tarafından açılır. PaidAmount: sipariş açılırken tahsil edilmiş tutar; ikas bu kadarını ödenmiş sayar, para henüz
+/// alınmadıysa (havale, kapıda ödeme) 0'dır.
 /// </summary>
 public sealed record IkasCreateOrderRequest(
     string SalesChannelId,

@@ -1861,9 +1861,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     asistana henüz bağlanamaz (`IStorefrontCatalogProvider`'ı yok).
   - Açılırken `EnsureReadyAsync` ikas'ı canlı okur: sipariş yazma izni (`WRITE_ORDERS`, `STOREFRONT_193`), STOREFRONT satış kanalı
     (`194`), açık ödeme yöntemleri (`195`), ulaşılamama (`196`). Ödeme Yöntemleri'nde yeni yöntem açılırken de çalışır.
-  - **ikas ödeme yöntemlerini listelemez:** kimlikleri mağazanın son siparişlerinden öğrenilir, bu yüzden her yöntemle son 90 günde
-    (`IkasOrderSetup.PaymentLookbackDays`) en az bir sipariş verilmiş olmalıdır. Arama önce son 30, sonra önceki 60 günde yapılır:
-    tarihsiz ya da bir yıllık `listOrder` büyük mağazada (Void) 60 sn'de zaman aşımına düşer, sipariş alma açılamazdı (2026-12-14). Yalnız havale ve kapıda ödeme vardır; sipariş **ödenmemiş** (WAITING) yazılır. Kartla ödeme yoktur.
+  - **ikas ödeme yöntemleri `listPaymentGateway`'den okunur** (tür `paymentMethodType`); açık yöntemlerin hepsi mağazada tanımlı
+    olmalıdır. Siparişlerden aranmaz: ödeme türüne göre `listOrder` büyük mağazada (Void) zaman aşımına düşüyor, sipariş alma
+    açılamıyordu (2026-12-14). Yalnız havale ve kapıda ödeme vardır; sipariş **ödenmemiş** (WAITING) yazılır. Kartla ödeme yoktur.
+  - **`transactions[].amount` tahsil edilmiş tutardır, siparişin toplamı yazılmaz:** toplam yazılınca ikas siparişi PAID açtı
+    (ilk gerçek sipariş, 2026-12-14). Para alınmadığı için 0 gönderilir (`CollectedAmount`); liste boş bırakılamaz, girdide durum
+    alanı yoktur. 0'ın WAITING verdiği gerçek mağazada henüz görülmedi.
   - Üye ve adres ayrıca açılmaz, ikas siparişle birlikte bulur ya da açar. Kapıda ödeme ücreti ayrı alan olmadığı için kargo
     satırı, indirim sipariş düzeltmesi olarak yazılır. Sipariş kaynağı ikas satış kanalıdır.
   - ikas'ın toplamı müşterinin onayladığından farklıysa ya da sipariş ödenmiş görünüyorsa sipariş geçerli sayılır, uyarı
@@ -1871,8 +1874,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Cevabı alınamayan istek yeniden gönderilmez (sipariş açılmış olabilir); ikas'ın açıkça reddettiği (`IkasRequestRejectedException`)
     başarısız sayılır.
   - Erişim anahtarı önbelleği mağaza + anahtar ile tutulur; birden çok ikas hesabı birbirinin anahtarını kullanmaz.
-  - **Gerçek ikas mağazasında henüz denenmedi.** İlk deneme siparişinde ikas panelinden ödeme durumu, toplam, kargo satırı ve adres
-    kontrol edilir.
+  - Gerçek mağazada ilk sipariş açıldı (2026-12-14); ödeme durumu yanlıştı (yukarıda), düzeltmeden sonraki ilk siparişte ikas
+    panelinden ödeme durumu, ödeme yöntemi, toplam, kargo satırı ve adres kontrol edilir. Sipariş ikas'ta API'ye bağlı özel
+    uygulamanın satış kanalıyla görünür, gönderilen `salesChannelId` geçerli olmaz.
 - **Durum**: Faz 1 (tablolar + uçlar), Faz 2 (AI cevabı, ürün dizini, ürün / sepet kartları, mağaza bilgileri), Faz 3
   (sohbette sipariş tamamlama, Ticimax üye / adres / sipariş yazma), Faz 4 (widget script'i) ve Faz 5 (panel ekranları,
   ödeme eşlemesi uçları, menü) tamam. Sonraki faz: Raf Takip'te uçtan uca test. Kural: fiyat ve stok her zaman Ticimax'ten okunur, modelden alınmaz;
@@ -2259,6 +2263,24 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 
 ### Sağlayıcı Notları
 - **İkas**: Token `POST https://{store_name}.myikas.com/api/admin/oauth/token` (client_credentials); GraphQL `https://api.myikas.com/api/{api_version}/admin/graphql`. `listOrder` sorgusu `IkasGraphQlQueries.BuildListOrderQuery` içinde; tarih filtresi `orderedAt` (unix ms), sayfa limiti en fazla 200. Ürünlerde (`listProduct`) tarih argümanı **yoktur** (`updatedAt` gönderilirse GRAPHQL_VALIDATION_FAILED): `GetProductsByDateRangeAsync` `sort: "-updatedAt"` sayfalarını baştan tarayıp aralığı serviste süzer, alt sınırın altına inince durur; en fazla 50 × 200 ürün taranır, aşılırsa `IKAS_010`. AI tool'u `ikas_get_orders` orderNumber verilmezse listeleme yapar; çıktı her iki yolda da düz `List<IkasOrder>`'dır (render katmanı bu şekli bekler). Sohbet araçlarının yazma metotları `IkasService.Chat.cs`'tedir (`saveProductStockLocations`, `saveVariantPrices`, `fulfillOrder`, `updateOrderPackageStatus`).
+- **İkas istek sınırı** (https://builders.ikas.com/docs/admin-api/rate-limits): 10 saniyede en fazla 50 istek, aşılınca 429. Son
+  1 saatte hata oranı %25'i geçerse mağaza 1 saat engellenir; %60'ı geçip istek sayısı artarsa engel 30 dakika, 12 saat, sonunda
+  **kalıcı** olur. Bunu `Website/RateLimit/` uygular; sayaç mağaza bazında ve bütün uygulamalarda ortaktır:
+  - **ikas'a giden her istek `IkasRateLimitHandler.LoggedClientName` istemcisinden gider** (gizli anahtar taşıyan `UnloggedClientName`)
+    ve `IkasRateLimitHandler.SetStoreName` ile mağazasını yazar; başka `HttpClient` kullanılmaz.
+  - 11 saniyede en fazla 40 istek gider, fazlası sırasını bekler. 429'da `Retry-After` (yoksa 10 sn) beklenip bir kez daha denenir.
+  - Son 1 saatte en az 5 hata varsa ve oran %20'ye ulaştıysa mağazaya 5 dakika istek gitmez, çağırana 429 ve açıklaması döner.
+    200 ile dönen hata (GraphQL / MCP) için servis `IkasRequestLimiter.For(mağaza).ReportFailure()` çağırır.
+  - Servis ayrıca tekrar denemez ve istekleri paralel dağıtmaz; kayıtlar tek tek değil toplu (`in` filtresi, 200'lük sayfa) okunur.
+  - **AI Sohbet siparişi tek sorguda en fazla 31 gün okur** (`IkasOrderRange`; tarih verilmezse son 31 gün). Belirli sipariş ya da
+    müşteri aranıyorsa aralık gerekmez. Modelin yazdığı MCP sorgusundaki `listOrder`'ı da `IkasOrderQueryGuard` gönderilmeden
+    denetler. Sınır araç açıklamasında "en fazla 31 gün" diye yazar; özel rapor dönemi oradan okuyup böler. Sipariş okuyan yeni ikas
+    aracı da `IkasOrderRange.Apply`'dan geçer ve açıklamasına `IkasLongPeriodRule`'u ekler.
+  - `ikas_get_sales_summary` ilk sayfadaki toplam 2.000'i aşıyorsa kalan sayfaları okumaz, uygun parça uzunluğunu döner
+    (`IKAS_036`). Tarihe göre ürün listesi her sayfada baştan tarandığı için Excel onu tek sayfada ister.
+  - Sayaç süreç içindedir: yerelde açık API canlıyla aynı mağazaya gidiyorsa ikisi ayrı sayar.
+  - ikas sınırın mağaza mı uygulama mı bazında olduğunu, GraphQL hatasının orana girip girmediğini ve 429 yanıtının biçimini
+    belgelemez; gelen 429'un başlıkları ve gövdesi uyarı olarak loglanır.
 - **İkas MCP** (`https://api.myikas.com/api/v2/admin/mcp`, streamable HTTP; 2026-12-14): hazır `ikas_*` tool'larının yapmadığı bütün
   yönetim işlemleri buradan yapılır (63 işlem: 23 okuma, 40 değişiklik). Bağlantı ayarı `mcp_token` (opsiyonel; `Authorization`
   başlığına `Bearer` olmadan yazılır), servis `IIkasMcpService` → `Website/Mcp/`, tool'lar `MarketplaceToolRouter.IkasMcp.cs`:
