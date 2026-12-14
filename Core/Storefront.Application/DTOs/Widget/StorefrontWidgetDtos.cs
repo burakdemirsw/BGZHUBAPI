@@ -41,18 +41,24 @@ public record StorefrontWidgetResponse(
     bool IsTransferFollowUpEnabled,
     bool IsTransferSmsEnabled,
     int TransferReminderHours,
-    bool IsSizeFinderEnabled);
+    bool IsSizeFinderEnabled,
+    bool IsOrderCancelEnabled,
+    string OrderCancelMode,
+    string OrderCancelLimit,
+    string? OrderSourceName);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
-/// (ürün bulur, soru yanıtlar, ürün sayfasına götürür) ve panel ödeme / kargo ayarlarını göstermez.
+/// (ürün bulur, soru yanıtlar, ürün sayfasına götürür) ve panel ödeme / kargo ayarlarını göstermez. DefaultOrderSource: firma
+/// seçmediyse siparişin siteye yazılan kaynağı; sipariş alınamayan sitede null.
 /// </summary>
 public record StorefrontSourceOptionResponse(
     Guid CompanyExtensionId,
     string Code,
     string Name,
     bool IsEnabled,
-    bool CanOrder = false);
+    bool CanOrder = false,
+    string? DefaultOrderSource = null);
 
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
@@ -95,6 +101,11 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// IsOrderStatusEnabled: asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir; açıkken
 /// OrderStatusSmsCompanyExtensionId (kodu gönderen SMS terminali) zorunludur. Verilmezse ikisi de korunur.
 /// IsSizeFinderEnabled: sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünür. Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
+/// IsOrderCancelEnabled: telefonunu doğrulayan ziyaretçi siparişini sohbetten iptal edebilir; yalnız sipariş durumu açıkken
+/// çalışır. OrderCancelMode: cancel (sipariş sitede hemen iptal edilir) ya da request (iptal talebi olur, mağaza sonuçlandırır).
+/// OrderCancelLimit: preparation (hazırlanmaya başlayana kadar) ya da shipping (kargoya verilene kadar). Verilmeyen korunur.
+/// OrderSourceName: sohbetten verilen siparişin sitedeki kaynağı (en fazla 50 karakter). Verilmezse kayıtlı değer korunur; boş
+/// metin sitenin varsayılan kaynağına (DefaultOrderSource) döner.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -126,4 +137,8 @@ public record SaveStorefrontWidgetRequest(
     bool? IsTransferFollowUpEnabled = null,
     bool? IsTransferSmsEnabled = null,
     int? TransferReminderHours = null,
-    bool? IsSizeFinderEnabled = null);
+    bool? IsSizeFinderEnabled = null,
+    bool? IsOrderCancelEnabled = null,
+    string? OrderCancelMode = null,
+    string? OrderCancelLimit = null,
+    string? OrderSourceName = null);

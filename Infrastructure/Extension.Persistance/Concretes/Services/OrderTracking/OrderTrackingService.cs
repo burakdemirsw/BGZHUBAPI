@@ -368,25 +368,10 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 order.OrderDate,
                 dayLimit);
 
-            if (IsFullyClaimed(lines, claimedQuantities))
+            if (OrderReturnLineReference.AreAllClaimed(lines, claimedQuantities))
                 reasons.Add("Siparişteki tüm ürünler için iade talebi oluşturulmuş.");
 
             return new ReturnEligibility(reasons.Count == 0, reasons, claimedQuantities);
-        }
-
-        /// <summary>
-        /// İade edilebilir adedi olan her satır talep edilmiş mi? Adedi olmayan satır (ör. 1'den küçük
-        /// ondalık adet, sağlayıcıda iptal edilmiş satır) hesaba katılmaz; hiç satır yoksa sipariş talep
-        /// edilmiş sayılmaz.
-        /// </summary>
-        private static bool IsFullyClaimed(
-            List<OrderReturnLineReference> lines,
-            IReadOnlyDictionary<string, int> claimedQuantities)
-        {
-            var returnableLines = lines.Where(line => line.Quantity > 0).ToList();
-
-            return returnableLines.Count > 0
-                && returnableLines.All(line => claimedQuantities.GetValueOrDefault(line.LineId) >= line.Quantity);
         }
 
         /// <summary>Talep süresi şirket ayarından okunur; tanım yoksa veya geçersizse 30 gün, 0 = sınırsız.</summary>
@@ -424,7 +409,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                     reasons.Add("Siparişinizin iadesi yapıldığı için yeni iade talebi oluşturulamaz.");
                     break;
                 default:
-                    if (isCashOnDelivery && state != OrderTrackingOrderState.Delivered)
+                    if (isCashOnDelivery && state is not (OrderTrackingOrderState.Delivered or OrderTrackingOrderState.ReturnRequested))
                         reasons.Add("Kapıda ödemeli siparişlerde iade talebi, sipariş teslim edildikten sonra oluşturulabilir.");
                     break;
             }

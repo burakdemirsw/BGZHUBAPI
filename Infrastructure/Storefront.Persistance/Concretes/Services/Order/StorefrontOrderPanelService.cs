@@ -136,6 +136,7 @@ public class StorefrontOrderPanelService(
             paymentNames.GetValueOrDefault(order.PaymentMethodCode),
             order.ProductTotal,
             order.ShippingTotal,
+            order.PaymentFee,
             order.GrandTotal,
             order.CurrencyCode,
             order.CustomerNote,

@@ -31,6 +31,7 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontOrderLookupCard), StorefrontCodes.CardTypes.OrderLookup)]
 [JsonDerivedType(typeof(StorefrontOrderCodeCard), StorefrontCodes.CardTypes.OrderCode)]
 [JsonDerivedType(typeof(StorefrontOrderStatusCard), StorefrontCodes.CardTypes.OrderStatus)]
+[JsonDerivedType(typeof(StorefrontOperatorRequestCard), StorefrontCodes.CardTypes.OperatorRequest)]
 [JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
 [JsonDerivedType(typeof(StorefrontPageCard), StorefrontCodes.CardTypes.Page)]
 [JsonDerivedType(typeof(StorefrontPhotoCard), StorefrontCodes.CardTypes.Photo)]
@@ -63,6 +64,12 @@ public sealed record StorefrontProductCard(
 
 /// <summary>Ziyaretçiyi bir sayfaya yönlendiren düğme; adres firmanın ayarından ya da sunucudan gelir, AI adres üretmez. IsPopup: sayfa sitenin üstündeki pencerede açılır.</summary>
 public sealed record StorefrontLinkCard(string Label, string Url, bool IsPopup = false) : StorefrontChatCard;
+
+/// <summary>
+/// "Yetkiliye bildireyim mi?" kartı (action: request_operator). Reason asistanın yazdığı konudur. IsSent: mağazaya bildirildi;
+/// kart onay olarak gösterilir.
+/// </summary>
+public sealed record StorefrontOperatorRequestCard(string? Reason, bool IsSent) : StorefrontChatCard;
 
 /// <summary>
 /// "Gelince haber ver" kartı (action: create_stock_alert, productId + variantId). Variants stokta olmayan seçeneklerdir.
@@ -99,26 +106,30 @@ public sealed record StorefrontPriceAlertCard(
 /// Sipariş durumu için telefon kartı (action: request_order_code, phone + orderNumber). MaskedPhone oturumdaki numaradır
 /// ("0532 *** ** 67"; yoksa karttan istenir, varsa ziyaretçi başka numara da yazabilir). IsVerified: numara doğrulanmıştır, kod
 /// gönderilmeden sipariş aranır. IsOrderNumberRequired: platformda telefonla arama yoktur (ikas), sipariş numarası zorunludur.
+/// IsCancel: ziyaretçi siparişini iptal etmek istiyor; düğmenin isteğinde geri gelir (isCancel).
 /// </summary>
 public sealed record StorefrontOrderLookupCard(
     string? MaskedPhone,
     bool IsVerified,
     string? OrderNumber,
-    bool IsOrderNumberRequired) : StorefrontChatCard;
+    bool IsOrderNumberRequired,
+    bool IsCancel = false) : StorefrontChatCard;
 
 /// <summary>Sipariş durumu için gönderilen kodun kartı (action: verify_order_code, code + orderNumber; resend_order_code).</summary>
 public sealed record StorefrontOrderCodeCard(
     string MaskedPhone,
     int ExpireSeconds,
     bool CanResend,
-    string? OrderNumber) : StorefrontChatCard;
+    string? OrderNumber,
+    bool IsCancel = false) : StorefrontChatCard;
 
 /// <summary>Doğrulanan telefona ait siparişlerin durumu, en yeni önce. Ad, adres ve telefon taşımaz.</summary>
 public sealed record StorefrontOrderStatusCard(IReadOnlyList<StorefrontOrderStatusItem> Orders) : StorefrontChatCard;
 
 /// <summary>
 /// Siparişin durumu. State: StorefrontCodes.OrderStates; StatusName mağazadaki durum adı. Lines ilk ürünlerdir, siparişteki
-/// satır sayısı LineCount'tur.
+/// satır sayısı LineCount'tur. CancelMode: sipariş sohbetten iptal edilebiliyorsa düğmenin yapacağı iş
+/// (StorefrontCodes.OrderCancelModes; action: cancel_order, orderNumber), edilemiyorsa null.
 /// </summary>
 public sealed record StorefrontOrderStatusItem(
     string OrderNumber,
@@ -129,7 +140,8 @@ public sealed record StorefrontOrderStatusItem(
     string? CargoTrackingNumber,
     string? CargoTrackingUrl,
     IReadOnlyList<StorefrontOrderStatusLine> Lines,
-    int LineCount);
+    int LineCount,
+    string? CancelMode = null);
 
 public sealed record StorefrontOrderStatusLine(string ProductName, string? Options, double Quantity, string? ImageUrl);
 
@@ -277,12 +289,16 @@ public sealed record StorefrontSavedAddressesCard(
 /// </summary>
 public sealed record StorefrontSavedAddressOption(string Id, string Title, string Description);
 
-/// <summary>Ödeme yöntemi seçimi (action: select_payment, paymentMethodCode).</summary>
+/// <summary>
+/// Ödeme yöntemi seçimi (action: select_payment, paymentMethodCode). Notice: sepet tutarı üst limiti aştığı için sunulmayan
+/// kapıda ödemenin açıklaması.
+/// </summary>
 public sealed record StorefrontPaymentOptionsCard(
     IReadOnlyList<StorefrontPaymentOption> Options,
-    string? SelectedCode) : StorefrontChatCard;
+    string? SelectedCode,
+    string? Notice = null) : StorefrontChatCard;
 
-/// <summary>Seçilebilir ödeme yöntemi; Description havale için banka bilgisidir.</summary>
+/// <summary>Seçilebilir ödeme yöntemi; Description havale için banka bilgisi, kapıda ödeme için eklenecek ücrettir.</summary>
 public sealed record StorefrontPaymentOption(string Code, string Name, string? Description);
 
 /// <summary>
@@ -290,13 +306,15 @@ public sealed record StorefrontPaymentOption(string Code, string Name, string? D
 /// düğmeleri (edit_customer, edit_address, edit_payment). ConfirmationKey özetin içeriğinden üretilir; özet onaydan
 /// önce değişirse (fiyat, stok, adres) sipariş verilmez, güncel özet döner. StockCheckedDate stoğun siteden okunduğu an
 /// (UTC); Changes o kontrolde sepette değişenler (tükenen ürün, düşen adet, yeni fiyat), değişiklik yoksa boştur. Bu
-/// alanlar eklenmeden önce kaydedilen kartlarda ikisi de yoktur. Bilgiler sitedeki üyeden geldiyse ve telefon
+/// alanlar eklenmeden önce kaydedilen kartlarda ikisi de yoktur. PaymentFee kapıda ödeme ücretidir (GrandTotal'e dahil, ücret
+/// yoksa null). Bilgiler sitedeki üyeden geldiyse ve telefon
 /// doğrulanmadıysa CustomerName, Email ve ShippingAddress maskelidir.
 /// </summary>
 public sealed record StorefrontOrderSummaryCard(
     IReadOnlyList<StorefrontCartCardLine> Lines,
     int ItemCount,
     decimal ProductTotal,
+    decimal? PaymentFee,
     decimal GrandTotal,
     string CurrencyCode,
     string CustomerName,

@@ -37,7 +37,9 @@ public class StorefrontChatService(
     IStorefrontStockAlertService stockAlertService,
     IStorefrontPriceAlertService priceAlertService,
     IStorefrontOrderStatusService orderStatusService,
+    IStorefrontOrderCancelService orderCancelService,
     IStorefrontSizeAdviceService sizeAdviceService,
+    IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontMemberLookupQueue memberLookupQueue,
     IStorefrontBlockedPhoneService blockedPhoneService,
     IStorefrontProductService productService,
@@ -70,7 +72,7 @@ public class StorefrontChatService(
         var shortcuts = await shortcutService.GetButtonsAsync(widget, cancellationToken);
         var canOrder = await CanOrderAsync(widget, cancellationToken);
         var welcomeMessage = string.IsNullOrWhiteSpace(widget.WelcomeMessage)
-            ? DefaultWelcomeMessage(widget, shortcuts, canOrder)
+            ? await DefaultWelcomeMessageAsync(widget, shortcuts, canOrder, cancellationToken)
             : widget.WelcomeMessage;
         return new StorefrontChatConfigResponse(
             widget.Title, welcomeMessage, widget.Position, widget.AccentColor,
@@ -82,11 +84,13 @@ public class StorefrontChatService(
     }
 
     /// <summary>Mağaza açılış mesajı yazmadıysa giden hazır mesaj: asistanın bu mağazada açık olan özelliklerini sayar.</summary>
-    private string DefaultWelcomeMessage(StorefrontWidget widget, IReadOnlyList<StorefrontShortcutResponse> shortcuts, bool canOrder)
+    private async Task<string> DefaultWelcomeMessageAsync(
+        StorefrontWidget widget, IReadOnlyList<StorefrontShortcutResponse> shortcuts, bool canOrder, CancellationToken cancellationToken)
         => StorefrontWelcomeMessage.Build(new StorefrontWelcomeFeatures(
             CanOrder: canOrder,
             CanSearchByPhoto: photoService.IsEnabled,
             CanShowOrderStatus: orderStatusService.IsEnabled(widget),
+            CanCancelOrder: await orderCancelService.GetPolicyAsync(widget, cancellationToken) is not null,
             HasOrderTrackingPage: shortcuts.Any(s => s.Type == StorefrontCodes.ShortcutTypes.OrderTracking),
             CanAlertStock: stockAlertService.IsEnabled(widget),
             CanAlertPrice: priceAlertService.IsEnabled(widget)));
@@ -300,7 +304,8 @@ public class StorefrontChatService(
         {
             await pushNotifier.NotifyMessageReceivedAsync(
                 new StorefrontMessagePush(session.CompanyId, session.Id, session.VisitorName,
-                    StorefrontConversationRules.Preview(message.Content, message.CardsJson), isWaitingOperator),
+                    StorefrontConversationRules.Preview(message.Content, message.CardsJson),
+                    isWaitingOperator || session.OperatorRequestedDate is not null),
                 CancellationToken.None);
         }
 
@@ -334,13 +339,14 @@ public class StorefrontChatService(
 
         await EnsurePhoneAllowedAsync(widget.CompanyId, request, cancellationToken);
 
-        // "Gelince haber ver", beden önerisi ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
+        // "Gelince haber ver", beden önerisi, yetkiliye bildirme ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
         var action = request.Action?.Trim().ToLowerInvariant() ?? string.Empty;
         var result = action switch
         {
             StorefrontCodes.ChatActions.CreateStockAlert => await stockAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.CreatePriceAlert => await priceAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.RecommendSize => await sizeAdviceService.HandleFormAsync(widget, request, cancellationToken),
+            StorefrontCodes.ChatActions.RequestOperator => await operatorRequestService.HandleAsync(widget, session, cancellationToken),
             _ when orderStatusService.CanHandle(action) => await orderStatusService.HandleAsync(action, widget, session, request, client, cancellationToken),
             _ => await ExecuteOrderActionAsync(action, widget, session, request, client, cancellationToken),
         };

@@ -21,12 +21,13 @@ using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.SizeAdvice;
 
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
 /// <summary>
-/// Site chatbotunun AI cevabı. Model yalnız okuma araçlarını kullanır (ürün arama, ürün ayrıntısı, benzer ürün bulma,
+/// Site chatbotunun AI cevabı. Modelin yazan tek aracı, ziyaretçinin onayıyla yetkiliye bildirmektir; diğerleri yalnız okur (ürün arama, ürün ayrıntısı, benzer ürün bulma,
 /// ürün kartı gösterme, beden önerme (hesap sunucudadır), "gelince haber ver" ve "fiyatı düşünce haber ver" kartı gösterme, telefonunu doğrulayan ziyaretçiye siparişlerinin durumunu gösterme, sepeti gösterme, firmanın tanımladığı sayfaya yönlendirme); fiyat ve stok her zaman dış sistemden canlı okunur. Ziyaretçi fotoğraf
 /// gönderdiyse mağazada fotoğrafa benzeyen ürünler aranır ve sonuç modele notla verilir (benzerlik modelin tahmini değildir). Sepete ekleme ve sipariş kart
 /// düğmeleriyle yapılır, modelin elinde bu araçlar yoktur; sipariş alınamayan platformda (ikas) asistan yalnız ürün danışmanıdır
@@ -49,7 +50,9 @@ public class StorefrontAssistantService(
     IStorefrontStockAlertService stockAlertService,
     IStorefrontPriceAlertService priceAlertService,
     IStorefrontOrderStatusService orderStatusService,
+    IStorefrontOrderCancelService orderCancelService,
     IStorefrontSizeAdviceService sizeAdviceService,
+    IStorefrontOperatorRequestService operatorRequestService,
     StorefrontOrderGatewayResolver gatewayResolver,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontAssistantService> logger) : IStorefrontAssistantService
@@ -103,6 +106,8 @@ public class StorefrontAssistantService(
             turn.CanAlertStock = stockAlertService.IsEnabled(widget);
             turn.CanAlertPrice = priceAlertService.IsEnabled(widget);
             turn.CanShowOrderStatus = orderStatusService.IsEnabled(widget);
+            turn.CancelPolicy = turn.CanShowOrderStatus ? await orderCancelService.GetPolicyAsync(widget, cancellationToken) : null;
+            turn.CanNotifyOperator = await operatorRequestService.IsEnabledAsync(widget.CompanyId, cancellationToken);
             turn.Links = await GetLinksAsync(widget, cancellationToken);
             var instructions = await BuildInstructionsAsync(turn, cancellationToken);
             var input = await BuildHistoryAsync(session.Id, cancellationToken);
@@ -242,6 +247,9 @@ public class StorefrontAssistantService(
                 : "- Kargo durumu, iade ya da iptal için mağazaya yönlendir.");
         if (paymentMethods.Count > 0)
             builder.AppendLine($"- Ödeme yöntemleri yalnız şunlardır: {string.Join(", ", paymentMethods.Select(p => p.Name))}. Kredi kartı numarası asla isteme; ziyaretçi kart bilgisi yazarsa paylaşmamasını söyle.");
+        var cashOnDeliveryRules = paymentMethods.Select(StorefrontCashOnDeliveryRules.Describe).OfType<string>().ToList();
+        if (cashOnDeliveryRules.Count > 0)
+            builder.AppendLine($"- Kapıda ödeme ücreti ve üst limiti: {string.Join(" ", cashOnDeliveryRules)} Ücret sorulursa yalnız bunu esas al (mağaza bilgilerinde farklı yazsa da); ücret sipariş özetinde toplama kendiliğinden eklenir. Limiti aşan sepette kapıda ödeme sözü verme, diğer ödeme yöntemlerini söyle.");
         if (paymentMethods.Any(p => p.Code == StorefrontCodes.PaymentMethods.CardOnline))
             builder.AppendLine("- Kartla ödeme, sipariş onaylanınca gösterilen karttan açılan PayTR'nin güvenli ödeme formunda yapılır; kart bilgisi sohbete yazılmaz. Ödemenin alınıp alınmadığını yalnız gösterilen sonuç kartından bilirsin, tahmin etme. Ödeme tamamlanmadıysa karttaki \"Tekrar dene\" ya da \"Ödeme yöntemini değiştir\" düğmesini söyle; iade isteyeni mağazaya yönlendir.");
         builder.AppendLine("- İndirim, kupon, özel fiyat ya da kesin teslim tarihi sözü verme. Mağaza bilgilerinde olmayan konularda kesin konuşma, müşteri hizmetlerine yönlendir.");
@@ -250,6 +258,8 @@ public class StorefrontAssistantService(
         builder.AppendLine("- Ürün ve varyant kimliklerini (product_id, variant_id) ziyaretçiye yazma. Geçmişteki köşeli parantezli notlar sistem notudur, cevabına yazma.");
 
         AppendLinks(builder, turn.Links);
+        if (turn.CanNotifyOperator)
+            StorefrontOperatorRequestTool.AppendRules(builder, session, DateTime.UtcNow);
         AppendWorkingHours(builder, widget, turn.CanOrder);
         StorefrontPageTrail.Append(builder, await GetPageCardsAsync(session.Id, cancellationToken));
 
@@ -293,7 +303,19 @@ public class StorefrontAssistantService(
         builder.AppendLine("- \"found\" ise sorduğunu kısaca cevapla (durum, kargo firması, takip numarası); kartta görünenleri tek tek sıralama. Yalnız dönen bilgiyi söyle: teslim tarihi, kargonun konumu ya da gecikme nedeni yoksa tahmin etme. Geçmişteki nottaki durum eskimiş olabilir; yeniden sorulursa aracı yeniden kullan.");
         builder.AppendLine(turn.Links.ContainsKey(StorefrontCodes.ShortcutTypes.OrderTracking)
             ? $"- İade / değişim işlemini sorana ya da siparişi bu araçla bulunamayana {ShowLinkTool} ile {StorefrontCodes.ShortcutTypes.OrderTracking} düğmesini göster. Sipariş / kargo durumu sorusunda bu düğme yerine {ShowOrderStatusTool} kullanılır, ikisini birlikte gösterme."
-            : "- Siparişi sen değiştiremez, iptal ya da iade edemezsin; bunlar için mağazaya yönlendir.");
+            : $"- Siparişi sen değiştiremez, {(turn.CancelPolicy is null ? "iptal ya da iade" : "iade")} edemezsin; bunlar için mağazaya yönlendir.");
+        if (turn.CancelPolicy is { } policy)
+            AppendOrderCancelRules(builder, policy);
+    }
+
+    /// <summary>İptal geri alınamaz: modelde iptal aracı yoktur, ziyaretçi karttaki düğmeye basıp onaylar.</summary>
+    private static void AppendOrderCancelRules(StringBuilder builder, StorefrontOrderCancelPolicy policy)
+    {
+        var (button, effect) = policy.IsRequestOnly
+            ? ("İptal talebi gönder", "düğme siparişi hemen iptal etmez, mağazaya iptal talebi iletir; iptali mağaza onaylar")
+            : ("Siparişi iptal et", "düğme siparişi onaydan sonra hemen iptal eder");
+        builder.AppendLine($"- Ziyaretçi verdiği siparişi iptal etmek isterse {ShowOrderStatusTool}'u is_cancel=true ile çağır; mağaza bilgilerinde iptal için başka bir yol yazsa da önce bunu dene. Nedenini sorma, vazgeçirmeye çalışma. İptal yalnız karttaki \"{button}\" düğmesiyle yapılır ({effect}); sen iptal edemezsin, \"iptal ettim\" ya da \"talebinizi ilettim\" deme. Telefonu doğrulanmadıysa önce doğrulaması gerektiğini söyle.");
+        builder.AppendLine("- Siparişte can_cancel false ise bu aşamada sohbetten iptal edilemeyeceğini söyle ve mağazaya yönlendir; siparişi zaten iptal edildiyse ya da iptal talebi alındıysa bunu söyle. Para iadesinin ne zaman yapılacağını bilmezsin, süre söyleme; iadeyi mağaza yapar.");
     }
 
     /// <summary>Sohbetten sipariş alınmayan site: asistan ürünü bulur ve anlatır, satın alma ürünün sayfasında yapılır.</summary>
@@ -456,10 +478,10 @@ public class StorefrontAssistantService(
                         notes.Add($"{(IsTrue(card, "isRegistered") ? "ziyaretçinin fiyat isteği kaydedildi, fiyat düşünce SMS gidecek" : "fiyatı düşünce haber ver kartı gösterildi")}: {GetString(card, "productName")} (product_id: {GetString(card, "productId")})");
                         break;
                     case StorefrontCodes.CardTypes.OrderLookup:
-                        notes.Add("sipariş durumu için telefon kartı gösterildi; kod henüz istenmedi");
+                        notes.Add($"{OrderCardPurpose(card)} için telefon kartı gösterildi; kod henüz istenmedi");
                         break;
                     case StorefrontCodes.CardTypes.OrderCode:
-                        notes.Add("sipariş durumu için telefona kod gönderildi; kod karta girilir");
+                        notes.Add($"{OrderCardPurpose(card)} için telefona kod gönderildi; kod karta girilir");
                         break;
                     case StorefrontCodes.CardTypes.OrderStatus:
                         notes.Add(DescribeOrderStatus(card));
@@ -469,6 +491,11 @@ public class StorefrontAssistantService(
                         break;
                     case StorefrontCodes.CardTypes.SizeResult:
                         notes.Add($"beden önerisi gösterildi: {GetString(card, "productName")} (product_id: {GetString(card, "productId")}), beden: {GetString(card, "size") ?? "uygun beden yok"}");
+                        break;
+                    case StorefrontCodes.CardTypes.OperatorRequest:
+                        notes.Add(IsTrue(card, "isSent")
+                            ? $"yetkiliye bildirildi: {GetString(card, "reason")}"
+                            : $"yetkiliye bildirilsin mi diye soruldu: {GetString(card, "reason")}");
                         break;
                     case StorefrontCodes.CardTypes.Link:
                         notes.Add($"yönlendirme düğmesi gösterildi: {GetString(card, "label")}");
@@ -519,6 +546,8 @@ public class StorefrontAssistantService(
         return $"telefonu doğrulandı, o andaki sipariş durumu gösterildi: {string.Join(", ", items)}";
     }
 
+    private static string OrderCardPurpose(JsonElement card) => IsTrue(card, "isCancel") ? "sipariş iptali" : "sipariş durumu";
+
     private static bool IsTrue(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
@@ -539,8 +568,10 @@ public class StorefrontAssistantService(
         if (turn.CanAlertPrice)
             tools.Add(ShowPriceAlertToolDefinition);
         if (turn.CanShowOrderStatus)
-            tools.Add(ShowOrderStatusToolDefinition);
+            tools.Add(turn.CancelPolicy is null ? ShowOrderStatusToolDefinition : ShowOrCancelOrderToolDefinition);
         tools.Add(StorefrontSizeAdviceTool.Definition);
+        if (turn.CanNotifyOperator)
+            tools.Add(StorefrontOperatorRequestTool.Definition);
         if (links.Count == 0)
             return tools;
 
@@ -581,15 +612,31 @@ public class StorefrontAssistantService(
         },
     };
 
+    private const string OrderStatusToolDescription = "Ziyaretçinin verdiği siparişlerin durumunu ve kargo bilgisini kart olarak gösterir ve döner. Telefonu doğrulanmadıysa siparişler yerine SMS koduyla doğrulama kartını gösterir.";
+
+    private static readonly OpenAiPropertyDefinition OrderNumberProperty = new() { Type = "string", Description = "Ziyaretçinin yazdığı sipariş numarası; yazmadıysa boş bırak." };
+
     private static readonly OpenAiTool ShowOrderStatusToolDefinition = new()
     {
         Name = ShowOrderStatusTool,
-        Description = "Ziyaretçinin verdiği siparişlerin durumunu ve kargo bilgisini kart olarak gösterir ve döner. Telefonu doğrulanmadıysa siparişler yerine SMS koduyla doğrulama kartını gösterir.",
+        Description = OrderStatusToolDescription,
+        Parameters = new OpenAiFunctionParameters
+        {
+            Properties = new Dictionary<string, OpenAiPropertyDefinition> { ["order_number"] = OrderNumberProperty },
+        },
+    };
+
+    /// <summary>Siparişin karttan iptal edilebildiği mağazada aynı araç; araç iptal etmez, yalnız kartın yazısı değişir.</summary>
+    private static readonly OpenAiTool ShowOrCancelOrderToolDefinition = new()
+    {
+        Name = ShowOrderStatusTool,
+        Description = OrderStatusToolDescription + " İptal edilebilen siparişin altında iptal düğmesi de görünür.",
         Parameters = new OpenAiFunctionParameters
         {
             Properties = new Dictionary<string, OpenAiPropertyDefinition>
             {
-                ["order_number"] = new() { Type = "string", Description = "Ziyaretçinin yazdığı sipariş numarası; yazmadıysa boş bırak." },
+                ["order_number"] = OrderNumberProperty,
+                ["is_cancel"] = new() { Type = "boolean", Description = "Ziyaretçi siparişini iptal etmek istiyorsa true; kart buna göre gösterilir, iptali araç yapmaz." },
             },
         },
     };
@@ -687,9 +734,12 @@ public class StorefrontAssistantService(
                 ViewCartTool when turn.CanOrder => await ViewCartAsync(turn, cancellationToken),
                 ShowLinkTool => ShowLink(GetString(args, "page"), turn),
                 StorefrontSizeAdviceTool.Name => await RecommendSizeAsync(args, turn, cancellationToken),
+                StorefrontOperatorRequestTool.Name when turn.CanNotifyOperator => await NotifyOperatorAsync(
+                    GetString(args, "reason"), IsTrue(args, "is_confirmed"), turn, cancellationToken),
                 ShowStockAlertTool when turn.CanAlertStock => await ShowStockAlertAsync(GetString(args, "product_id"), turn, cancellationToken),
                 ShowPriceAlertTool when turn.CanAlertPrice => await ShowPriceAlertAsync(GetString(args, "product_id"), turn, cancellationToken),
-                ShowOrderStatusTool when turn.CanShowOrderStatus => await ShowOrderStatusAsync(GetString(args, "order_number"), turn, cancellationToken),
+                ShowOrderStatusTool when turn.CanShowOrderStatus => await ShowOrderStatusAsync(
+                    GetString(args, "order_number"), turn.CancelPolicy is not null && IsTrue(args, "is_cancel"), turn, cancellationToken),
                 _ => Serialize(new { error = $"Bilinmeyen araç: {name}" }),
             };
         }
@@ -894,6 +944,37 @@ public class StorefrontAssistantService(
         return Serialize(new { shown = link.Label });
     }
 
+    /// <summary>Onay alınmadıysa yalnız sorar (kart); bildirim ancak ziyaretçi onaylayınca ya da kendisi isteyince gider.</summary>
+    private async Task<string> NotifyOperatorAsync(string? reason, bool isConfirmed, AssistantTurn turn, CancellationToken cancellationToken)
+    {
+        if (!isConfirmed && operatorRequestService.Offer(turn.Session, reason) is { } offer)
+        {
+            SetOperatorRequestCard(turn, offer);
+            return Serialize(new { status = "confirmation_shown", note = "Henüz bildirilmedi; ziyaretçi karttaki düğmeyle ya da yazarak onaylayacak." });
+        }
+        if (!isConfirmed)
+            return Serialize(new { status = "already_notified" });
+
+        var status = await operatorRequestService.SendAsync(turn.Session, reason, cancellationToken);
+        SetOperatorRequestCard(turn, new StorefrontOperatorRequestCard(turn.Session.OperatorRequestReason, IsSent: true));
+        return Serialize(new
+        {
+            status = status switch
+            {
+                StorefrontOperatorRequestStatus.Sent => "sent",
+                StorefrontOperatorRequestStatus.Reminded => "reminded",
+                _ => "already_notified",
+            },
+        });
+    }
+
+    /// <summary>Aynı cevapta araç yeniden çağrılırsa yalnız son kart gösterilir.</summary>
+    private static void SetOperatorRequestCard(AssistantTurn turn, StorefrontOperatorRequestCard card)
+    {
+        turn.Cards.RemoveAll(c => c is StorefrontOperatorRequestCard);
+        turn.Cards.Add(card);
+    }
+
     private async Task<string> ShowStockAlertAsync(string? productId, AssistantTurn turn, CancellationToken cancellationToken)
     {
         var product = string.IsNullOrWhiteSpace(productId) ? null : await GetLiveProductAsync(productId, turn, cancellationToken);
@@ -929,9 +1010,9 @@ public class StorefrontAssistantService(
     }
 
     /// <summary>Siparişi ve telefonun doğrulanıp doğrulanmadığını sunucu belirler; modele yalnız kartta görünen bilgi verilir.</summary>
-    private async Task<string> ShowOrderStatusAsync(string? orderNumber, AssistantTurn turn, CancellationToken cancellationToken)
+    private async Task<string> ShowOrderStatusAsync(string? orderNumber, bool isCancel, AssistantTurn turn, CancellationToken cancellationToken)
     {
-        var lookup = await orderStatusService.LookupAsync(turn.Widget, turn.Session, orderNumber, cancellationToken);
+        var lookup = await orderStatusService.LookupAsync(turn.Widget, turn.Session, orderNumber, isCancel, cancellationToken);
 
         // Aynı cevapta araç yeniden çağrılırsa yalnız son kart gösterilir.
         turn.Cards.RemoveAll(c => c is StorefrontOrderLookupCard or StorefrontOrderCodeCard or StorefrontOrderStatusCard);
@@ -945,6 +1026,7 @@ public class StorefrontAssistantService(
                 order_number = o.OrderNumber,
                 order_date = o.OrderDate,
                 order_status = o.StatusName,
+                can_cancel = turn.CancelPolicy is null ? (bool?)null : o.CancelMode is not null,
                 cargo_company = o.CargoCompanyName,
                 tracking_number = o.CargoTrackingNumber,
                 products = o.Lines.Select(l => new { name = l.ProductName, options = l.Options, quantity = l.Quantity }),
@@ -1041,6 +1123,10 @@ public class StorefrontAssistantService(
         public bool CanAlertPrice { get; set; }
         /// <summary>Mağaza sohbette sipariş durumunu açmış.</summary>
         public bool CanShowOrderStatus { get; set; }
+        /// <summary>Ziyaretçi siparişini karttan iptal edebiliyorsa mağazanın kuralı; edemiyorsa null.</summary>
+        public StorefrontOrderCancelPolicy? CancelPolicy { get; set; }
+        /// <summary>Çözülemeyen konu yetkiliye bildirilebilir (şirket bildirimi kapatmamış).</summary>
+        public bool CanNotifyOperator { get; set; }
         public List<StorefrontChatCard> Cards { get; } = [];
         /// <summary>Gösterilebilecek yönlendirme sayfaları (anahtar → sayfa).</summary>
         public IReadOnlyDictionary<string, StorefrontShortcutSetting> Links { get; set; } = new Dictionary<string, StorefrontShortcutSetting>();

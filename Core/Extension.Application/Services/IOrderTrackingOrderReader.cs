@@ -33,5 +33,16 @@ namespace Extension.Application.Services
             string externalCustomerId,
             int limit,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Aralıkta (UTC, bitiş hariç) sitede verilmiş geçerli siparişlerin sayısı; sayılamıyorsa null. Sonuç kısa süre
+        /// saklanır (site her rapor açılışında yeniden taranmaz). Extension denetimi <see cref="ReadAsync"/> ile aynıdır.
+        /// </summary>
+        Task<int?> CountAsync(
+            Guid companyId,
+            Guid extensionId,
+            DateTime startUtc,
+            DateTime endUtc,
+            CancellationToken cancellationToken = default);
     }
 }

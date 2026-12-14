@@ -27,6 +27,11 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ItemDim1Code).HasMaxLength(30);
             builder.Property(e => e.BatchCode).HasMaxLength(20);
             builder.Property(e => e.Barcode).HasMaxLength(100);
+            builder.Property(e => e.ItemDescription).HasMaxLength(250);
+            builder.Property(e => e.VariantDescription).HasMaxLength(250);
+            builder.Property(e => e.UnitPrice).HasColumnType("decimal(18,2)");
+            builder.Property(e => e.ExchangeVariantId).HasMaxLength(100);
+            builder.Property(e => e.ExchangeVariantDescription).HasMaxLength(250);
             builder.Property(e => e.Quantity).IsRequired();
             builder.Property(e => e.ReturnReasonCode).HasMaxLength(10);
             builder.Property(e => e.CreatedIp).HasMaxLength(45);

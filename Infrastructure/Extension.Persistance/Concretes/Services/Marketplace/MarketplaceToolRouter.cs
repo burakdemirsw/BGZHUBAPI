@@ -2126,7 +2126,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["shipmentId"] = new() { Type = "string", Description = "DHL shipmentId değeri (zorunlu)." }
+                    ["shipmentId"] = new() { Type = "string", Description = "DHL gönderi (takip) numarası ya da referans numarası (zorunlu). Kullanıcının verdiği numara olduğu gibi yazılır." }
                 },
                 Required = ["shipmentId"]
             }

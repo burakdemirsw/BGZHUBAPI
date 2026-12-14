@@ -9,6 +9,7 @@ using Extension.Application.DTOs.OrderTracking;
 using Extension.Application.Repositories;
 using Extension.Application.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Extension.Persistance.Concretes.Services.OrderTracking
 {
@@ -19,15 +20,21 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
     /// </summary>
     public sealed class OrderTrackingOrderReader : IOrderTrackingOrderReader
     {
+        /// <summary>Sitedeki sipariş sayısının saklanma süresi; Ticimax'te sayım bütün siparişleri sayfa sayfa okur.</summary>
+        private static readonly TimeSpan OrderCountCacheDuration = TimeSpan.FromMinutes(30);
+
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
+        private readonly IMemoryCache _cache;
         private readonly IReadOnlyDictionary<string, IOrderTrackingOrderProvider> _providers;
 
         public OrderTrackingOrderReader(
             IExtensionDefinitionRepository extensionDefinitionRepository,
             ICompanyExtensionRepository companyExtensionRepository,
+            IMemoryCache cache,
             IEnumerable<IOrderTrackingOrderProvider> providers)
         {
+            _cache = cache;
             _extensionDefinitionRepository = extensionDefinitionRepository;
             _companyExtensionRepository = companyExtensionRepository;
             _providers = providers.ToDictionary(
@@ -62,6 +69,24 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         {
             var provider = await ResolveProviderAsync(companyId, extensionId, cancellationToken);
             return await provider.GetOrdersByCustomerAsync(companyId, externalCustomerId, limit, cancellationToken) ?? [];
+        }
+
+        /// <inheritdoc />
+        public async Task<int?> CountAsync(
+            Guid companyId,
+            Guid extensionId,
+            DateTime startUtc,
+            DateTime endUtc,
+            CancellationToken cancellationToken = default)
+        {
+            var provider = await ResolveProviderAsync(companyId, extensionId, cancellationToken);
+
+            var cacheKey = (nameof(OrderTrackingOrderReader), companyId, extensionId, startUtc, endUtc);
+            if (_cache.TryGetValue(cacheKey, out int? cached))
+                return cached;
+
+            var count = await provider.CountOrdersAsync(companyId, startUtc, endUtc, cancellationToken);
+            return _cache.Set(cacheKey, count, OrderCountCacheDuration);
         }
 
         /// <summary>Extension'ın sağlayıcısı; desteklenmiyorsa ya da şirkette kapalıysa hata fırlatılır.</summary>

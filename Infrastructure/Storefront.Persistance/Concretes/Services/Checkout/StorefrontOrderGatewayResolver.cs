@@ -27,9 +27,7 @@ public sealed class StorefrontOrderGatewayResolver(
     public async Task<IStorefrontOrderGateway?> FindAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
         => await referenceRepository.GetExtensionCodeAsync(companyExtensionId, cancellationToken) is { } code ? Find(code) : null;
 
-    /// <summary>Bu platformda sohbetten sipariş alınabiliyor mu.</summary>
-    public bool CanOrder(string providerCode) => Find(providerCode) is not null;
-
-    private IStorefrontOrderGateway? Find(string code)
+    /// <summary>Sağlayıcı kodunun sipariş uyarlayıcısı; platforma sipariş yazılamıyorsa null.</summary>
+    public IStorefrontOrderGateway? Find(string code)
         => gateways.FirstOrDefault(g => string.Equals(g.ProviderCode, code, StringComparison.OrdinalIgnoreCase));
 }

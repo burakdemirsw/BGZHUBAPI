@@ -106,6 +106,12 @@
  * - Sipariş durumu: ayarda açıksa siparişini soran ziyaretçiye "order_lookup" kartı gelir; düğmesi telefonuna SMS kodu
  *   gönderir (request_order_code), kod "order_code" kartına girilir (verify_order_code), siparişler "order_status" kartında
  *   gösterilir. Yalnız doğrulanan numaranın siparişleri döner; kartta ad, adres ve telefon yoktur.
+ * - Sipariş iptali: mağaza açtıysa iptal edilebilen siparişin altında (cancelMode) "Siparişi iptal et" ya da "İptal talebi
+ *   gönder" düğmesi çıkar; kartın içinde onay istenir, sonra cancel_order gider. Numara uzun süre önce doğrulandıysa sunucu yeni
+ *   kod ister ("order_code" kartı). isCancel kartların yazısını iptale göre değiştirir.
+ * - Yetkiliye bildirme: asistan çözemediği konuda "operator_request" kartıyla sorar; "Evet, bildir" (request_operator)
+ *   mağazanın yetkilisine bildirim gönderir, aynı kart (isSent) onay olarak döner ve cevap bu sohbete yazılır. "Hayır" yalnız
+ *   kartı kaldırır, sunucuya gitmez.
  * - Engelleme: mağaza ziyaretçiyi ya da yazdığı numarayı engellediyse (session / phone / history cevabında isBlocked, mesajda
  *   STOREFRONT_143) yazma alanı kapanır; geçmiş mesajlar görünmeye devam eder.
  */
@@ -223,6 +229,8 @@
     start_checkout: 'Stok kontrol ediliyor…',
     confirm_order: 'Stok kontrol ediliyor, siparişiniz oluşturuluyor…',
     verify_order_code: 'Siparişinize bakılıyor…',
+    cancel_order: 'İşleminiz yapılıyor…',
+    request_operator: 'Yetkiliye bildiriliyor…',
   };
   /** "Mesajlar" listesinde tutulan en fazla sohbet. */
   const MAX_CHATS = 20;
@@ -930,6 +938,12 @@ textarea.sf-input { resize: vertical; }
 .sf-order-state { max-width: 100%; padding: 4px 10px; border-radius: 999px; background: var(--sf-accent-soft); color: var(--sf-accent); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
 .sf-order-delivered { background: var(--sf-success-soft); color: var(--sf-success); }
 .sf-order-cancelled, .sf-order-refunded { background: var(--sf-danger-soft); color: var(--sf-danger); }
+.sf-order-cancel_requested { background: var(--sf-soft); color: var(--sf-muted); }
+.sf-order-cancel { display: flex; flex-direction: column; gap: 10px; }
+.sf-order-cancel.sf-stale, .sf-operator-ask.sf-stale { display: none; }
+.sf-order-cancel-open { padding: 12px; border-radius: 10px; background: var(--sf-danger-soft); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.sf-btn.sf-btn-cancel { color: var(--sf-danger); }
+.sf-btn.sf-btn-cancel:hover:not(:disabled) { border-color: var(--sf-danger); color: var(--sf-danger); }
 .sf-order-cargo { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--sf-soft); font-size: 13px; overflow-wrap: anywhere; }
 .sf-order-cargo .sf-icon { flex: none; margin-top: 1px; color: var(--sf-muted); }
 .sf-order-cargo .sf-icon svg { width: 16px; height: 16px; }
@@ -3318,7 +3332,7 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Asistanın yazdığı cevap değerlendirilir; kaydı olmayan açılış mesajı ve düğme işleminin sonucu (sepet, sipariş adımı) değil. */
   function canRate(message) {
     return message.role === 'assistant' && !!message.id && !!message.text
-      && !list(message.cards).some((card) => card.type === 'cart_added' || card.type === 'order_status' || (ALERT_CARDS.indexOf(card.type) >= 0 && card.isRegistered) || STATEFUL_CARDS.indexOf(card.type) >= 0);
+      && !list(message.cards).some((card) => card.type === 'cart_added' || card.type === 'order_status' || (card.type === 'operator_request' && card.isSent) || (ALERT_CARDS.indexOf(card.type) >= 0 && card.isRegistered) || STATEFUL_CARDS.indexOf(card.type) >= 0);
   }
 
   /** Cevabın altındaki Yeterli / Yetersiz düğmeleri; seçili olana yeniden basınca değerlendirme kalkar. */
@@ -4197,11 +4211,11 @@ svg { width: 18px; height: 18px; }
       input('orderNumber', card.orderNumber, { autocomplete: 'off', maxlength: 50 }));
     const extras = [known ? phoneField : null, card.isOrderNumberRequired ? null : numberField].filter(Boolean);
     return formCard({
-      title: 'Sipariş durumu',
+      title: card.isCancel ? 'Sipariş iptali' : 'Sipariş durumu',
       icon: 'truck',
       intro: card.isVerified
         ? `${card.maskedPhone} numarası doğrulandı.`
-        : `Siparişlerinizi yalnız size gösterebilmemiz için ${known ? card.maskedPhone : 'telefon'} numaranıza SMS ile kod göndereceğiz.`,
+        : `${card.isCancel ? 'Siparişin size ait olduğunu doğrulamak' : 'Siparişlerinizi yalnız size gösterebilmemiz'} için ${known ? card.maskedPhone : 'telefon'} numaranıza SMS ile kod göndereceğiz.`,
       body: () => [
         known ? null : phoneField,
         card.isOrderNumberRequired ? numberField : null,
@@ -4217,30 +4231,31 @@ svg { width: 18px; height: 18px; }
       ].filter(Boolean),
       submitLabel: card.isVerified ? 'Siparişimi göster' : 'Kod gönder',
       action: 'request_order_code',
-      payload: (v) => ({ phone: v.phone || null, orderNumber: v.orderNumber || null }),
+      payload: (v) => ({ phone: v.phone || null, orderNumber: v.orderNumber || null, isCancel: !!card.isCancel }),
     });
   }
 
   /** Sipariş durumu için gönderilen kodun girildiği kart. */
   function orderCodeCard(card, fresh) {
     const orderNumber = card.orderNumber || null;
+    const isCancel = !!card.isCancel;
     const view = formCard({
-      title: 'Sipariş durumu',
+      title: isCancel ? 'Sipariş iptali' : 'Sipariş durumu',
       icon: 'shield',
       intro: `${card.maskedPhone || 'Telefonunuza'} numarasına gönderilen 6 haneli kodu girin.`,
       body: () => [codeField(), codeTimer(card, fresh)],
       required: [{ name: 'code', label: 'Doğrulama kodu' }],
       submitLabel: 'Siparişimi göster',
       action: 'verify_order_code',
-      payload: (v) => ({ code: v.code, orderNumber }),
+      payload: (v) => ({ code: v.code, orderNumber, isCancel }),
       secondary: (error) => [
-        card.canResend ? el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('resend_order_code', { orderNumber }, error) }, 'Kodu tekrar gönder') : null,
+        card.canResend ? el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('resend_order_code', { orderNumber, isCancel }, error) }, 'Kodu tekrar gönder') : null,
         el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: changeNumber }, 'Numarayı değiştir'),
       ],
     });
 
     function changeNumber() {
-      const next = orderLookupCard({ orderNumber });
+      const next = orderLookupCard({ orderNumber, isCancel });
       next.setAttribute('data-stateful', '');
       view.replaceWith(next);
       next.elements.phone.focus();
@@ -4248,10 +4263,51 @@ svg { width: 18px; height: 18px; }
     return view;
   }
 
+  /**
+   * Siparişin altındaki iptal düğmesi. Basınca aynı yerde onay istenir; mode "request" ise sipariş iptal edilmez, mağazaya talep
+   * gider. Yalnız son mesajdaki sipariş iptal edilebilir: eski kartın durumu değişmiş olabilir, düğmesi gizlenir.
+   */
+  function orderCancel(order) {
+    const text = order.cancelMode === 'request'
+      ? {
+        button: 'İptal talebi gönder',
+        question: `${order.orderNumber} numaralı siparişiniz için mağazaya iptal talebi gönderilsin mi? Siparişiniz, mağaza onaylayınca iptal edilir.`,
+        confirm: 'Evet, gönder',
+      }
+      : {
+        button: 'Siparişi iptal et',
+        question: `${order.orderNumber} numaralı siparişiniz iptal edilsin mi? Bu işlem geri alınamaz.`,
+        confirm: 'Evet, iptal et',
+      };
+    const view = el('div', { class: 'sf-order-cancel', 'data-stateful': '' });
+
+    function showButton(focus) {
+      const button = el('button', { type: 'button', class: 'sf-btn sf-btn-cancel', onclick: showConfirm }, text.button);
+      view.classList.remove('sf-order-cancel-open');
+      view.replaceChildren(el('div', { class: 'sf-actions' }, button));
+      if (focus) button.focus();
+    }
+
+    function showConfirm() {
+      const error = errorBox();
+      const back = el('button', { type: 'button', class: 'sf-btn', onclick: () => showButton(true) }, 'Vazgeç');
+      view.classList.add('sf-order-cancel-open');
+      view.replaceChildren(
+        el('div', null, text.question),
+        error,
+        el('div', { class: 'sf-actions' }, back,
+          el('button', { type: 'button', class: 'sf-btn sf-btn-danger', onclick: () => runAction('cancel_order', { orderNumber: order.orderNumber }, error) }, text.confirm)));
+      back.focus();
+    }
+
+    showButton(false);
+    return view;
+  }
+
   /** Siparişin durumu ve kargosu. Tek siparişte ürünler görseliyle, birden çok siparişte yalnız adıyla yazar. */
   function orderStatusCard(card) {
     const orders = list(card.orders);
-    const states = ['received', 'in_progress', 'delivered', 'cancelled', 'refunded'];
+    const states = ['received', 'in_progress', 'delivered', 'cancelled', 'cancel_requested', 'refunded'];
     const orderView = (order) => {
       const lines = list(order.lines);
       const rest = (Number(order.lineCount) || 0) - lines.length;
@@ -4280,11 +4336,36 @@ svg { width: 18px; height: 18px; }
         rest > 0 ? el('div', { class: 'sf-muted' }, `ve ${rest} ürün daha`) : null,
         trackingUrl
           ? el('div', { class: 'sf-actions' }, el('a', { class: 'sf-btn', href: trackingUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'Kargoyu takip et'))
-          : null);
+          : null,
+        order.cancelMode ? orderCancel(order) : null);
     };
     return el('div', { class: 'sf-card' },
       el('div', { class: 'sf-card-title' }, icon('truck'), orders.length > 1 ? 'Son siparişleriniz' : 'Sipariş durumu'),
       orders.map(orderView));
+  }
+
+  /**
+   * Asistanın çözemediği konuyu yetkiliye bildirme kartı: önce onay ister, bildirilince (isSent) onayı gösterir. Soru yalnız son
+   * cevapta durur (sf-stale gizler); ziyaretçi "evet" yazarak da onaylayabilir.
+   */
+  function operatorRequestCard(card) {
+    const reason = card.reason ? el('div', { class: 'sf-notice' }, card.reason) : null;
+    if (card.isSent) {
+      return el('div', { class: 'sf-card' },
+        el('div', { class: 'sf-card-title' }, icon('check'), 'Yetkiliye bildirildi'),
+        reason,
+        el('div', { class: 'sf-muted' }, 'Yetkilinin cevabı bu sohbete yazılacak. Sayfadan ayrılsanız da sohbeti yeniden açınca görürsünüz.'));
+    }
+    const error = errorBox();
+    const view = el('div', { class: 'sf-card sf-operator-ask', 'data-stateful': '' },
+      el('div', { class: 'sf-card-title' }, icon('bell'), 'Yetkiliye bildireyim mi?'),
+      reason,
+      el('div', { class: 'sf-muted' }, 'Mağazanın yetkilisine haber verilir, cevabını bu sohbete yazar.'),
+      error,
+      el('div', { class: 'sf-actions' },
+        el('button', { type: 'button', class: 'sf-btn', onclick: () => view.remove() }, 'Hayır'),
+        el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('request_operator', {}, error) }, 'Evet, bildir')));
+    return view;
   }
 
   /** Seçim kutusunu doldurur; seçili değer listede varsa (harf farkı önemsiz) korunur. */
@@ -4478,9 +4559,13 @@ svg { width: 18px; height: 18px; }
     return formCard({
       title: 'Ödeme yöntemi',
       icon: 'wallet',
-      body: () => optionGroup('Ödeme yöntemi', 'paymentMethodCode', options.map((option) => ({
-        value: option.code, name: option.name, description: option.description, checked: option.code === card.selectedCode,
-      }))),
+      body: () => [
+        optionGroup('Ödeme yöntemi', 'paymentMethodCode', options.map((option) => ({
+          value: option.code, name: option.name, description: option.description, checked: option.code === card.selectedCode,
+        }))),
+        // Sepet tutarı kapıda ödemenin üst limitini aşıyorsa neden sunulmadığı.
+        card.notice ? el('div', { class: 'sf-notice' }, card.notice) : null,
+      ],
       required: [{ name: 'paymentMethodCode', message: 'Lütfen bir ödeme yöntemi seçin.' }],
       submitLabel: 'Devam',
       action: 'select_payment',
@@ -4522,6 +4607,7 @@ svg { width: 18px; height: 18px; }
           el('span', null, `${line.productName}${line.variantLabel ? ` (${line.variantLabel})` : ''} × ${line.quantity}`),
           el('span', { class: 'sf-nowrap' }, money(line.lineTotal, card.currencyCode)))),
         el('div', { class: 'sf-row sf-muted' }, el('span', null, `Ürünler (${card.itemCount} adet)`), el('span', { class: 'sf-nowrap' }, money(card.productTotal, card.currencyCode))),
+        card.paymentFee > 0 ? el('div', { class: 'sf-row sf-muted' }, el('span', null, 'Kapıda ödeme ücreti'), el('span', { class: 'sf-nowrap' }, money(card.paymentFee, card.currencyCode))) : null,
         el('div', { class: 'sf-total' }, el('span', null, 'Toplam'), el('span', null, money(card.grandTotal, card.currencyCode))),
         section('İletişim', 'edit_customer', error,
           el('div', null, card.customerName),
@@ -4745,6 +4831,7 @@ svg { width: 18px; height: 18px; }
     order_lookup: orderLookupCard,
     order_code: orderCodeCard,
     order_status: orderStatusCard,
+    operator_request: operatorRequestCard,
     size_form: sizeFormCard,
     size_result: sizeResultCard,
     link: linkCard,

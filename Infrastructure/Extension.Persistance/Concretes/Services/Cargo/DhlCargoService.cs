@@ -38,6 +38,12 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
     /// <summary>Barkodu alınmamış siparişin iptali; sonuna referenceId eklenir.</summary>
     private const string CancelOrderUrl = "https://api.mngkargo.com.tr/mngapi/api/standardcmdapi/cancelorder/";
 
+    /// <summary>Gönderi durumu; sonuna DHL'nin gönderi (takip) numarası eklenir.</summary>
+    private const string ShipmentStatusByShipmentIdUrl = "https://api.mngkargo.com.tr/mngapi/api/standardqueryapi/getshipmentstatusByShipmentId/";
+
+    /// <summary>Gönderi durumu; sonuna referenceId eklenir, gönderi numarasıyla sorulursa DHL 404 döner.</summary>
+    private const string ShipmentStatusByReferenceUrl = "https://api.mngkargo.com.tr/mngapi/api/standardqueryapi/getshipmentstatus/";
+
     /// <summary>Gönderi hareketleri; sonuna referenceId eklenir.</summary>
     private const string TrackShipmentUrl = "https://api.mngkargo.com.tr/mngapi/api/standardqueryapi/trackshipment/";
     private const string TrackToolName = "dhl_track_shipment";
@@ -59,7 +65,9 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
     }
 
     /// <summary>
-    /// DHL gönderi durumunu shipmentId ile getirir.
+    /// DHL gönderi durumunu getirir. DHL'nin gönderi (takip) numarası ve referans numarası için ayrı uçları
+    /// vardır; hangisinin verildiği numaradan anlaşılmadığı için önce gönderi numarası, bulunamazsa referans
+    /// numarası olarak sorulur.
     /// </summary>
     public async Task<DhlPackageStatusResponse> GetPackageStatusAsync(Guid companyId, DhlPackageStatusQuery query, CancellationToken cancellationToken = default)
     {
@@ -77,31 +85,24 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
 
         try
         {
-            var credentials = await GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var apiKey = credentials.Require("api_key");
-            var apiSecret = credentials.Require("api_secret");
-            var customerCode = credentials.Require("customer_code");
-            var password = credentials.Require("password");
+            var (headers, authHeader) = await AuthorizeAsync(companyId, cancellationToken);
+            var number = query.ShipmentId.Trim();
 
-            var token = await CreateTokenAsync(apiKey, apiSecret, customerCode, password, cancellationToken);
-            if (string.IsNullOrWhiteSpace(token))
-                throw new InvalidOperationException("DHL token alınamadı.");
-
-            var headers = new Dictionary<string, string>
+            string content;
+            try
             {
-                { "X-IBM-Client-Id", apiKey.Trim() },
-                { "X-IBM-Client-Secret", apiSecret }
-            };
-            var authHeader = new AuthenticationHeaderValue("Bearer", token);
-
-            var requestUrl = $"https://api.mngkargo.com.tr/mngapi/api/standardqueryapi/getshipmentstatus/{Uri.EscapeDataString(query.ShipmentId.Trim())}";
-            var content = await SendRequestAsync(requestUrl, HttpMethod.Get, null, headers, authHeader, cancellationToken);
-
-            var statuses = JsonSerializer.Deserialize<List<DhlShipmentStatus>>(content);
+                content = await SendRequestAsync(
+                    ShipmentStatusByShipmentIdUrl + Uri.EscapeDataString(number), HttpMethod.Get, null, headers, authHeader, cancellationToken);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+            {
+                content = await SendRequestAsync(
+                    ShipmentStatusByReferenceUrl + Uri.EscapeDataString(number), HttpMethod.Get, null, headers, authHeader, cancellationToken);
+            }
 
             return new DhlPackageStatusResponse
             {
-                Statuses = statuses,
+                Statuses = ParseStatuses(content, number),
                 RawJson = content
             };
         }
@@ -167,6 +168,47 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
     }
 
     /// <summary>
+    /// Gönderi durumu cevabını okur. Henüz gönderi numarası oluşmamış kayıtta sorgulanan numara yazılır.
+    /// </summary>
+    private static List<DhlShipmentStatus> ParseStatuses(string content, string queriedNumber)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return [];
+
+        using var document = JsonDocument.Parse(content);
+
+        return ReadObjects(document.RootElement)
+            .Select(element => new DhlShipmentStatus
+            {
+                ShipmentId = Clean(ReadText(element, "shipmentId")) ?? queriedNumber,
+                StatusCode = Clean(ReadText(element, "shipmentStatusCode")),
+                // shipmentStatus alt çizgili kod gibidir ("Transfer_Aşamasında"); ekranda açıklaması gösterilir.
+                StatusName = Clean(ReadText(element, "shipmentStatusExplanation")) ?? Clean(ReadText(element, "shipmentStatus")),
+                StatusDate = Clean(ReadText(element, "statusDateTime")),
+                RecipientName = Clean(ReadText(element, "deliveryTo")),
+                DeliveryDate = Clean(ReadText(element, "deliveryDateTime")),
+                IsDelivered = ParseFlag(ReadText(element, "isDelivered"))
+            })
+            .ToList();
+    }
+
+    /// <summary>DHL evet / hayır alanlarını 1 / 0 ya da true / false döner; okunamayan değer null kalır.</summary>
+    private static bool? ParseFlag(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "1" or "true" => true,
+        "0" or "false" => false,
+        _ => null
+    };
+
+    /// <summary>DHL sorgu uçları kaydı bazen dizi bazen tek nesne döner; iki biçim de liste olarak okunur.</summary>
+    private static List<JsonElement> ReadObjects(JsonElement root) => root.ValueKind switch
+    {
+        JsonValueKind.Array => root.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object).ToList(),
+        JsonValueKind.Object => [root],
+        _ => []
+    };
+
+    /// <summary>
     /// trackshipment cevabı hareket dizisidir; tek nesne dönerse tek hareket sayılır. Alanlar bazen
     /// sayı bazen metin geldiği için tip bağımsız okunur.
     /// </summary>
@@ -176,16 +218,8 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
             return [];
 
         using var document = JsonDocument.Parse(content);
-        var root = document.RootElement;
 
-        List<JsonElement> elements = root.ValueKind switch
-        {
-            JsonValueKind.Array => root.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object).ToList(),
-            JsonValueKind.Object => [root],
-            _ => []
-        };
-
-        return elements
+        return ReadObjects(document.RootElement)
             .Select(element => new CargoShipmentMovement(
                 int.TryParse(ReadText(element, "eventSequence"), out var sequence) ? sequence : null,
                 Clean(ReadText(element, "eventStatus")),

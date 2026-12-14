@@ -24,7 +24,11 @@ public static class CargoTrackingCardMapper
         "dd.MM.yyyy",
         "d.M.yyyy HH:mm:ss",
         "d.M.yyyy HH:mm",
-        "d.M.yyyy"
+        "d.M.yyyy",
+        // DHL tireli döner ("14-12-2026 13:01:25").
+        "dd-MM-yyyy HH:mm:ss",
+        "dd-MM-yyyy HH:mm",
+        "dd-MM-yyyy"
     ];
 
     // ══════════════════════════════════════════════════════════════
@@ -55,7 +59,7 @@ public static class CargoTrackingCardMapper
                     Status: latest.StatusName,
                     StatusCode: latest.StatusCode,
                     StatusDate: ParseDate(latest.StatusDate),
-                    IsDelivered: deliveryDate.HasValue || IsDeliveredStatus(latest.StatusName),
+                    IsDelivered: latest.IsDelivered ?? (deliveryDate.HasValue || IsDeliveredStatus(latest.StatusName)),
                     DeliveryDate: deliveryDate,
                     ReceiverName: group.Select(s => s.RecipientName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)),
                     Events: events);

@@ -34,6 +34,9 @@ public class OrderSmsDbContext : DbContext
     /// <summary>Eklentilerden gelen bildirimler — yalnız okuma.</summary>
     public DbSet<OrderSmsExtensionWebhookEventRef> ExtensionWebhookEvents => Set<OrderSmsExtensionWebhookEventRef>();
 
+    /// <summary>E-Ticaret AI Asistanı ayarları — yalnız okuma (siparişlerinin kaynağı).</summary>
+    public DbSet<OrderSmsAssistantWidgetRef> AssistantWidgets => Set<OrderSmsAssistantWidgetRef>();
+
     /// <summary>Eklenti tanımları — yalnız okuma.</summary>
     public DbSet<OrderSmsExtensionRef> ExtensionDefinitions => Set<OrderSmsExtensionRef>();
 
@@ -80,6 +83,13 @@ public class OrderSmsDbContext : DbContext
             entity.Property(e => e.ResultMessage).HasMaxLength(1000);
         });
 
+        modelBuilder.Entity<OrderSmsAssistantWidgetRef>(entity =>
+        {
+            entity.ToTable("StorefrontWidgets", "dbo");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.OrderSourceName).HasMaxLength(50);
+        });
+
         modelBuilder.Entity<OrderSmsExtensionRef>(entity =>
         {
             entity.ToTable("ExtensionDefinitions", "dbo");
@@ -109,7 +119,7 @@ public class OrderSmsDbContext : DbContext
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => e.Entity)
             .FirstOrDefault(e => e is OrderSmsUserRef or OrderSmsCompanyRef or OrderSmsCompanyExtensionRef or OrderSmsWebhookRef
-                or OrderSmsExtensionWebhookEventRef or OrderSmsExtensionRef);
+                or OrderSmsExtensionWebhookEventRef or OrderSmsAssistantWidgetRef or OrderSmsExtensionRef);
 
         if (changed is not null)
             throw new InvalidOperationException(

@@ -42,6 +42,8 @@ public class StorefrontChatSession : BaseEntity
 
     /// <summary>Bu oturumda SMS koduyla doğrulanan cep telefonu (5XXXXXXXXX).</summary>
     public string? VerifiedPhone { get; set; }
+    /// <summary><see cref="VerifiedPhone"/>'un doğrulandığı an; geri alınamayan işlem (sipariş iptali) yeni doğrulama ister.</summary>
+    public DateTime? PhoneVerifiedDate { get; set; }
     /// <summary>Bekleyen doğrulama kodunun SHA-256 özeti; kodun kendisi saklanmaz.</summary>
     public string? PhoneCodeHash { get; set; }
     /// <summary>Kodun gönderildiği numara.</summary>
@@ -71,6 +73,16 @@ public class StorefrontChatSession : BaseEntity
     public DateTime? VisitorReadDate { get; set; }
     /// <summary>Mesai dışı bilgisinin son gönderildiği zaman; aynı kapalı sürede ikinci kez gönderilmez.</summary>
     public DateTime? OutOfHoursNoticeDate { get; set; }
+
+    /// <summary>
+    /// Asistan konuyu çözemedi, ziyaretçi yetkiliye bildirilmesini istedi (açık istek). Temsilci yazınca, istek panelde
+    /// kapatılınca ya da sohbet arşivlenince boşalır; açıkken AI cevaplamayı sürdürür (IStorefrontOperatorRequestService).
+    /// </summary>
+    public DateTime? OperatorRequestedDate { get; set; }
+    /// <summary>Mağazaya son bildirimin gittiği an; bekleyen ziyaretçi için hatırlatmaların arası bununla ölçülür.</summary>
+    public DateTime? OperatorNotifiedDate { get; set; }
+    /// <summary>İsteğin asistanın yazdığı konusu. Onay sorulurken yazılır; istek ancak <see cref="OperatorRequestedDate"/> doluysa açıktır.</summary>
+    public string? OperatorRequestReason { get; set; }
 
     /// <summary>Sohbetle ilgilenecek panel kullanıcısı; atanmadıysa null. AI'yı ve kimin cevap yazabileceğini etkilemez.</summary>
     public Guid? AssignedUserId { get; set; }

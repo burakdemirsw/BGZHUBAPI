@@ -180,6 +180,8 @@ namespace Persistance
             services.AddHostedService<AiCostSchemaInstaller>();
             // Telefon bildirimi tabloları ve uygulamaların bildirim tipleri: istek kabul edilmeden önce kurulur
             services.AddHostedService<PushNotificationSchemaInstaller>();
+            // Sipariş Takip & İade gibi uygulamaların yeni kolon ve tabloları: istek kabul edilmeden önce yoksa kurulur
+            services.AddHostedService<AppSchemaInstaller>();
             services.AddHostedService<ScheduledJobHostedService>();
 
             // Döviz kurları (dbo.ExchangeRates): saatlik TCMB çekme işi (EXCHANGE_RATE_SYNC); AI maliyetinin TL karşılığı

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Ai.Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Marketplace;
+using Extension.Persistance.Concretes.Services.Website;
 using TicimaxOrderService;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
@@ -33,29 +34,6 @@ public partial class MarketplaceToolRouter
     private const int TicimaxListMaxPageSize = 100;
     private const int TicimaxSummaryPageSize = 100;
     private const int TicimaxSummaryMaxPages = 15;
-
-    private static readonly Dictionary<WebSiparisDurumlari, string> TicimaxStatusLabels = new()
-    {
-        [WebSiparisDurumlari.OnSiparis] = "Ön sipariş",
-        [WebSiparisDurumlari.OnayBekliyor] = "Onay bekliyor",
-        [WebSiparisDurumlari.Onaylandi] = "Onaylandı",
-        [WebSiparisDurumlari.OdemeBekliyor] = "Ödeme bekliyor",
-        [WebSiparisDurumlari.Paketleniyor] = "Paketleniyor",
-        [WebSiparisDurumlari.TedarikEdiliyor] = "Tedarik ediliyor",
-        [WebSiparisDurumlari.KargoyaVerildi] = "Kargoya verildi",
-        [WebSiparisDurumlari.TeslimEdildi] = "Teslim edildi",
-        [WebSiparisDurumlari.Iptal] = "İptal",
-        [WebSiparisDurumlari.Iade] = "İade",
-        [WebSiparisDurumlari.Silinmis] = "Silinmiş",
-        [WebSiparisDurumlari.IadeTalepAlindi] = "İade talebi alındı",
-        [WebSiparisDurumlari.IadeUlastiOdemeYapilacak] = "İade ulaştı, ödeme yapılacak",
-        [WebSiparisDurumlari.IadeOdemeYapildi] = "İade ödemesi yapıldı",
-        [WebSiparisDurumlari.TeslimOncesiIptal] = "Teslim öncesi iptal",
-        [WebSiparisDurumlari.IptalTalebi] = "İptal talebi",
-        [WebSiparisDurumlari.KismiIadeTalebi] = "Kısmi iade talebi",
-        [WebSiparisDurumlari.KismiIadeYapildi] = "Kısmi iade yapıldı",
-        [WebSiparisDurumlari.TeslimEdilemedi] = "Teslim edilemedi"
-    };
 
     /// <summary>
     /// Satış özetinde ciroya sayılmayan durumlar: ön sipariş, iptal, iade ve silinmiş.
@@ -482,7 +460,7 @@ public partial class MarketplaceToolRouter
             logs.Select(log => new TicimaxStatusHistoryItem(
                 log.Tarih,
                 log.Durum.ToString(),
-                TicimaxStatusLabels.GetValueOrDefault(log.Durum, log.Durum.ToString()))).ToList());
+                TicimaxOrderStatusNames.All.GetValueOrDefault(log.Durum, log.Durum.ToString()))).ToList());
     }
 
     private async Task<List<TicimaxRefundPaymentItem>> GetTicimaxRefundPaymentsAsync(Guid companyId, TicimaxRefundPaymentArgs args, CancellationToken cancellationToken)
@@ -646,7 +624,7 @@ public partial class MarketplaceToolRouter
         Enum.IsDefined(typeof(WebSiparisDurumlari), status) ? ((WebSiparisDurumlari)status).ToString() : null;
 
     private static string? TicimaxStatusLabel(int status, string? fallback) =>
-        Enum.IsDefined(typeof(WebSiparisDurumlari), status) && TicimaxStatusLabels.TryGetValue((WebSiparisDurumlari)status, out var label)
+        Enum.IsDefined(typeof(WebSiparisDurumlari), status) && TicimaxOrderStatusNames.All.TryGetValue((WebSiparisDurumlari)status, out var label)
             ? label
             : NullIfBlank(fallback);
 

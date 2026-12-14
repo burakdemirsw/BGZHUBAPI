@@ -20,6 +20,11 @@ namespace Wms.Domain.Entities
         public string? ItemDim1Code { get; set; }
         public string? BatchCode { get; set; }
         public string? Barcode { get; set; }
+        public string? ItemDescription { get; set; }
+        public string? VariantDescription { get; set; }
+        public decimal? UnitPrice { get; set; }
+        public string? ExchangeVariantId { get; set; }
+        public string? ExchangeVariantDescription { get; set; }
         public int Quantity { get; set; }
         public string? ReturnReasonCode { get; set; }
         public string? CreatedIp { get; set; }

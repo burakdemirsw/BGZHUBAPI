@@ -30,6 +30,7 @@ public partial class StorefrontWidgetService(
     private const int MaxBankTransferInfoLength = 1000;
     private const int MaxAllowedDomainsLength = 1000;
     private const int MaxPrivacyNoticeUrlLength = 500;
+    private const int MaxOrderSourceNameLength = 50;
     private const decimal MinAiCostLimit = 0.01m;
     private const decimal MaxAiCostLimit = 10000m;
     private const int MaxCriticalStock = 1000;
@@ -44,7 +45,7 @@ public partial class StorefrontWidgetService(
             .GetWhere(w => w.CompanyId == companyId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
         var sources = (await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
-            .Select(s => s with { CanOrder = gatewayResolver.CanOrder(s.Code) })
+            .Select(s => gatewayResolver.Find(s.Code) is { } gateway ? s with { CanOrder = true, DefaultOrderSource = gateway.DefaultOrderSource } : s)
             .ToList();
         var catalog = widget is null ? null : await catalogService.GetStatusAsync(userId, cancellationToken);
 
@@ -59,6 +60,18 @@ public partial class StorefrontWidgetService(
 
     private Task<List<StorefrontSourceOptionResponse>> GetSmsTerminalsAsync(Guid companyId, CancellationToken cancellationToken)
         => referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SmsProviders.All, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid userId, Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        var companyId = await GetCompanyIdAsync(userId, cancellationToken);
+        var source = (await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
+            .FirstOrDefault(s => s.CompanyExtensionId == companyExtensionId && s.IsEnabled)
+            ?? throw StorefrontErrors.SourceExtensionInvalid;
+        var gateway = gatewayResolver.Find(source.Code) ?? throw StorefrontErrors.OrderGatewayNotSupported(source.Code);
+
+        return await gateway.GetOrderSourcesAsync(companyId, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task<StorefrontWidgetResponse> SaveAsync(Guid userId, SaveStorefrontWidgetRequest request, CancellationToken cancellationToken = default)
@@ -81,6 +94,10 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.WidgetThemeInvalid;
         if (launcherStyle is not null && !StorefrontCodes.LauncherStyles.All.Contains(launcherStyle))
             throw StorefrontErrors.LauncherStyleInvalid;
+        if (request.OrderCancelMode is not null && !StorefrontCodes.OrderCancelModes.All.Contains(request.OrderCancelMode))
+            throw StorefrontErrors.OrderCancelModeInvalid;
+        if (request.OrderCancelLimit is not null && !StorefrontCodes.OrderCancelLimits.All.Contains(request.OrderCancelLimit))
+            throw StorefrontErrors.OrderCancelLimitInvalid;
         if (request.MaxAiCostPerChat is < MinAiCostLimit or > MaxAiCostLimit)
             throw StorefrontErrors.MaxAiCostPerChatInvalid(MaxAiCostLimit);
         if (request.CriticalStock is < 0 or > MaxCriticalStock)
@@ -89,6 +106,7 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.TransferReminderHoursInvalid(MinTransferReminderHours, MaxTransferReminderHours);
 
         var privacyNoticeUrl = NormalizePrivacyNoticeUrl(request.PrivacyNoticeUrl);
+        var orderSourceName = NormalizeOrderSourceName(request.OrderSourceName);
 
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken);
         if (!sources.Any(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled))
@@ -137,6 +155,8 @@ public partial class StorefrontWidgetService(
             widget.PrivacyNoticeUrl = privacyNoticeUrl;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
         widget.ShippingCompanyExternalId = request.ShippingCompanyExternalId is > 0 ? request.ShippingCompanyExternalId : null;
+        if (request.OrderSourceName is not null)
+            widget.OrderSourceName = orderSourceName;
         if (request.WorkingHours is { } workingHours)
             StorefrontWorkingHours.Apply(widget, workingHours);
         StorefrontWorkingHours.ApplyVisibility(widget, request.VisibilityMode);
@@ -160,6 +180,10 @@ public partial class StorefrontWidgetService(
             if (isOrderStatusEnabled)
                 widget.OrderStatusSmsCompanyExtensionId = request.OrderStatusSmsCompanyExtensionId;
         }
+
+        widget.IsOrderCancelEnabled = request.IsOrderCancelEnabled ?? widget.IsOrderCancelEnabled;
+        widget.OrderCancelMode = request.OrderCancelMode ?? widget.OrderCancelMode;
+        widget.OrderCancelLimit = request.OrderCancelLimit ?? widget.OrderCancelLimit;
 
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
@@ -231,6 +255,18 @@ public partial class StorefrontWidgetService(
             : throw StorefrontErrors.PrivacyNoticeUrlInvalid(MaxPrivacyNoticeUrlLength);
     }
 
+    /// <summary>Siparişin sitedeki kaynağı siteye aynen yazılır; boşsa null döner (platformun varsayılanı).</summary>
+    private static string? NormalizeOrderSourceName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var name = value.Trim();
+        return name.Length <= MaxOrderSourceNameLength && !name.Any(char.IsControl)
+            ? name
+            : throw StorefrontErrors.OrderSourceInvalid(MaxOrderSourceNameLength);
+    }
+
     private static string? Truncate(string? value, int maxLength)
         => string.IsNullOrEmpty(value) ? null : value.Length <= maxLength ? value : value[..maxLength];
 
@@ -268,7 +304,11 @@ public partial class StorefrontWidgetService(
         w.IsTransferFollowUpEnabled,
         w.IsTransferSmsEnabled,
         w.TransferReminderHours,
-        w.IsSizeFinderEnabled);
+        w.IsSizeFinderEnabled,
+        w.IsOrderCancelEnabled,
+        w.OrderCancelMode,
+        w.OrderCancelLimit,
+        w.OrderSourceName);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

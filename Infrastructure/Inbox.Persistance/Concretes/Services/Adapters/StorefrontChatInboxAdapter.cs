@@ -95,7 +95,9 @@ public sealed class StorefrontChatInboxAdapter(
 
         var customer = await GetCustomerAsync(session, cancellationToken);
         // AI sohbeti yürütürken cevabı o verir; temsilci devraldıysa ya da AI kredisi bittiyse müşterinin son mesajı cevap bekler.
-        var isWaiting = session.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor
+        // Müşteri yetkiliye bildirilmesini istediyse AI cevaplasa da temsilci beklenir.
+        var isWaiting = session.OperatorRequestedDate is not null
+            || session.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor
             && (session.IsAiPaused || !await aiCreditService.HasCreditAsync(session.CompanyId, AppCodes.StorefrontAssistant, cancellationToken));
         var visitorPhone = string.IsNullOrEmpty(session.VisitorPhone) ? null : "0" + session.VisitorPhone;
 

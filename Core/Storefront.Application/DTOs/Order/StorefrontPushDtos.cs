@@ -29,6 +29,12 @@ public static class StorefrontPushTypes
     /// <summary>Site siparişi kabul etmedi ya da üye / adres yazılamadı.</summary>
     public const string OrderFailed = "SF_ORDER_FAILED";
 
+    /// <summary>Müşteri siparişini sohbetten iptal etti ya da iptal talebi gönderdi.</summary>
+    public const string OrderCancelled = "SF_ORDER_CANCELLED";
+
+    /// <summary>Asistan konuyu çözemedi, müşteri yetkiliye bildirilmesini istedi. Kapalıysa asistan bildirmeyi önermez.</summary>
+    public const string OperatorRequested = "SF_OPERATOR_REQUESTED";
+
     /// <summary>Ürün listesi siteden okunamıyor (yalnız sorun ilk başladığında).</summary>
     public const string CatalogSyncFailed = "SF_CATALOG_SYNC_FAILED";
 
@@ -48,6 +54,42 @@ public sealed record StorefrontMessagePush(
     string? VisitorName,
     string Preview,
     bool IsWaitingOperator);
+
+/// <summary>Asistanın çözemediği, müşterinin yetkiliye bildirilmesini istediği konu.</summary>
+/// <param name="CompanyId">Sohbetin şirketi.</param>
+/// <param name="SessionId">Sohbet; bildirime dokununca açılır, hatırlatma ilk bildirimin yerine geçer.</param>
+/// <param name="VisitorName">Müşterinin adı (verdiyse); yalnız bildirim metninde gösterilir.</param>
+/// <param name="VisitorPhone">Müşterinin telefonu (verdiyse); yalnız bildirim metninde gösterilir.</param>
+/// <param name="Reason">Asistanın yazdığı kısa konu.</param>
+/// <param name="IsReminder">Müşteri daha önce istemişti, hâlâ cevap bekliyor.</param>
+public sealed record StorefrontOperatorRequestPush(
+    Guid CompanyId,
+    Guid SessionId,
+    string? VisitorName,
+    string? VisitorPhone,
+    string? Reason,
+    bool IsReminder);
+
+/// <summary>Müşterinin sohbetten yaptığı sipariş iptali.</summary>
+/// <param name="CompanyId">Siparişin şirketi.</param>
+/// <param name="SessionId">İptalin yapıldığı sohbet; bildirime dokununca açılır.</param>
+/// <param name="OrderNumber">Sitedeki sipariş numarası.</param>
+/// <param name="CustomerName">Siparişin alıcısı; yalnız bildirim metninde gösterilir.</param>
+/// <param name="CustomerMobile">SMS ile doğrulanan numara; yalnız bildirim metninde gösterilir.</param>
+/// <param name="PaymentName">Ödeme yönteminin adı.</param>
+/// <param name="IsRequest">Sipariş iptal edilmedi, iptal talebi mağazada bekliyor.</param>
+/// <param name="IsPaid">Tutar ödenmişti; iadesini mağaza yapar.</param>
+/// <param name="IsExported">Sipariş başka bir programa (ERP) aktarılmıştı.</param>
+public sealed record StorefrontOrderCancelPush(
+    Guid CompanyId,
+    Guid SessionId,
+    string OrderNumber,
+    string? CustomerName,
+    string CustomerMobile,
+    string? PaymentName,
+    bool IsRequest,
+    bool IsPaid,
+    bool IsExported);
 
 /// <summary>Bildirimin konusu olan asistan siparişi.</summary>
 /// <param name="CompanyId">Siparişin şirketi.</param>

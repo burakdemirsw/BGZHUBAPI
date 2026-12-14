@@ -6,7 +6,11 @@ namespace Wms.Application.DTOs.Return;
 /// <summary>
 /// İade talebinin tüm detayı: belge başlığı, kod açıklamaları, kargo bilgisi ve ürün satırları.
 /// Kod alanlarının yanındaki <c>*Name</c> alanları şirketin kod tablolarından (TR) okunur.
+/// Müşteriye açık uçlardan da döner: hediye çekinin kodu burada yer almaz, personel onu
+/// <see cref="WmsReturnClaimResolutionResponse"/> ile görür.
 /// </summary>
+/// <param name="ExchangeOrderNumber">Talebin değişim siparişi; açılmadıysa null.</param>
+/// <param name="GiftVoucherDate">İade karşılığı hediye çekinin açıldığı an; açılmadıysa null.</param>
 public sealed record WmsReturnClaimDetailResponse(
     Guid Id,
     string ClaimNumber,
@@ -35,4 +39,6 @@ public sealed record WmsReturnClaimDetailResponse(
     string? Note,
     DateTime CreatedDate,
     DateTime UpdatedDate,
-    List<WmsReturnClaimDetailLineResponse> Items);
+    List<WmsReturnClaimDetailLineResponse> Items,
+    string? ExchangeOrderNumber,
+    DateTime? GiftVoucherDate);

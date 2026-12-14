@@ -504,8 +504,11 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 AiCredit: aiCredit);
         }
 
+        /// <inheritdoc />
         public async Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked, string? reason = null, string? description = null)
         {
+            await EnsureCanViewConversationAsync(userId, conversationId);
+
             var affectedRows = await _context.Messages
                 .Where(m => m.Id == messageId && m.ConversationId == conversationId)
                 .ExecuteUpdateAsync(setters => setters
@@ -513,9 +516,11 @@ namespace Ai.Persistance.Concretes.Services.Communication
                     .SetProperty(m => m.UpdatedDate, DateTime.Now));
 
             if (affectedRows == 0)
-                throw new InvalidOperationException($"Mesaj bulunamadı: {messageId}");
+                throw AppErrors.MessageNotFound;
 
-            if (isLiked.HasValue && !string.IsNullOrWhiteSpace(reason))
+            // Both fields are optional on the screen, so a description alone is kept as well
+            var hasFeedback = !string.IsNullOrWhiteSpace(reason) || !string.IsNullOrWhiteSpace(description);
+            if (isLiked.HasValue && hasFeedback)
             {
                 var reactionReason = new Ai.Domain.Entities.MessageReactionReason
                 {
@@ -523,7 +528,7 @@ namespace Ai.Persistance.Concretes.Services.Communication
                     MessageId = messageId,
                     UserId = userId,
                     IsLiked = isLiked.Value,
-                    Reason = reason.Trim(),
+                    Reason = reason?.Trim() ?? string.Empty,
                     Description = description?.Trim(),
                     CreatedDate = DateTime.Now,
                     UpdatedDate = DateTime.Now
@@ -588,6 +593,22 @@ namespace Ai.Persistance.Concretes.Services.Communication
         }
 
         // ---- Helpers ----
+
+        /// <summary>
+        /// Same rule as reading the messages: the user's own company, or a system administrator reviewing another company's
+        /// conversation.
+        /// </summary>
+        private async Task EnsureCanViewConversationAsync(Guid userId, Guid conversationId)
+        {
+            var conversation = await _context.Conversations
+                .AsNoTracking()
+                .Where(c => c.Id == conversationId)
+                .Select(c => new { c.CompanyId })
+                .FirstOrDefaultAsync()
+                ?? throw AppErrors.ConversationNotFound;
+
+            await _companyAccessService.EnsureCanAccessCompanyAsync(userId, conversation.CompanyId);
+        }
 
         private async Task SetFlagAsync(Guid id, Action<Conversation> apply)
         {

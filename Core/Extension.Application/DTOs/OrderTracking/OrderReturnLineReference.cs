@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Extension.Application.DTOs.OrderTracking;
 
 /// <summary>
@@ -9,4 +12,20 @@ namespace Extension.Application.DTOs.OrderTracking;
 public sealed record OrderReturnLineReference(
     string LineId,
     string? Barcode,
-    int Quantity);
+    int Quantity)
+{
+    /// <summary>
+    /// İade edilebilir adedi olan her satır talep edilmiş mi? Adedi olmayan satır (ör. 1'den küçük ondalık adet,
+    /// sağlayıcıda iptal edilmiş satır) hesaba katılmaz; hiç satır yoksa sipariş talep edilmiş sayılmaz.
+    /// </summary>
+    /// <param name="claimedQuantities">Satır kimliğine göre talep edilmiş adet.</param>
+    public static bool AreAllClaimed(
+        IReadOnlyCollection<OrderReturnLineReference> lines,
+        IReadOnlyDictionary<string, int> claimedQuantities)
+    {
+        var returnableLines = lines.Where(line => line.Quantity > 0).ToList();
+
+        return returnableLines.Count > 0
+            && returnableLines.All(line => claimedQuantities.GetValueOrDefault(line.LineId) >= line.Quantity);
+    }
+}

@@ -54,6 +54,17 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
             OrderStatusEnum.REFUND_REJECTED
         ];
 
+        /// <summary>Sipariş sayısına giren durumlar; iptal edilmiş, taslak ve ödemesi süren siparişler girmez.</summary>
+        private static readonly string[] CountedOrderStatuses =
+        [
+            nameof(OrderStatusEnum.CREATED),
+            nameof(OrderStatusEnum.PARTIALLY_CANCELLED),
+            nameof(OrderStatusEnum.PARTIALLY_REFUNDED),
+            nameof(OrderStatusEnum.REFUNDED),
+            nameof(OrderStatusEnum.REFUND_REQUESTED),
+            nameof(OrderStatusEnum.REFUND_REJECTED)
+        ];
+
         private readonly IIkasService _ikasService;
 
         public IkasOrderTrackingProvider(IIkasService ikasService)
@@ -74,6 +85,22 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
             var order = orders.FirstOrDefault();
 
             return order is null ? null : Map(order, orderNumber);
+        }
+
+        /// <inheritdoc />
+        public async Task<int?> CountOrdersAsync(
+            Guid companyId,
+            DateTime startUtc,
+            DateTime endUtc,
+            CancellationToken cancellationToken = default)
+        {
+            // Toplam sayı listenin kendisinde döner; tek sipariş istemek yeterlidir. Bitiş anı aralığa girmez.
+            var page = await _ikasService.GetOrdersAsync(
+                companyId,
+                new IkasOrderQuery(StartDate: startUtc, EndDate: endUtc.AddMilliseconds(-1), Limit: 1, OrderStatuses: CountedOrderStatuses),
+                cancellationToken);
+
+            return page.TotalCount;
         }
 
         private static OrderTrackingProviderOrder Map(IkasOrder order, string requestedOrderNumber)

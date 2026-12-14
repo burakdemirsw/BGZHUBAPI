@@ -17,6 +17,7 @@ using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.ProductAlert;
 
 namespace Storefront.Persistance.Concretes.Services.Checkout;
 
@@ -64,6 +65,7 @@ public class StorefrontOrderPlacementService(
         stock ??= await CheckStockAsync(widget, cart, cancellationToken);
         if (cart.Lines.Count == 0)
             return SoldOutResult(cart, stock);
+        EnsureWithinLimit(cart, payment);
 
         return new StorefrontActionResult(
             stock.Changed
@@ -125,6 +127,7 @@ public class StorefrontOrderPlacementService(
         {
             if (cart.Lines.Count == 0)
                 return SoldOutResult(cart, stock);
+            EnsureWithinLimit(cart, payment);
             return new StorefrontActionResult(
                 "Stok kontrolünde sepetinizde değişiklik çıktı; siparişiniz henüz verilmedi. Güncel özeti kontrol edip tekrar onaylayın.",
                 BuildCard(session, cart, customer, address, payment, stock));
@@ -328,7 +331,7 @@ public class StorefrontOrderPlacementService(
             externalAddressId,
             externalAddressId,
             StorefrontCustomerService.ToGatewayAddress(address, mobile),
-            new StorefrontGatewayPayment(payment.Code, payment.ExternalPaymentType, payment.ExternalPaymentOptionId, payment.ExternalBankAccountId, payment.IsCashOnDelivery,
+            new StorefrontGatewayPayment(payment.Code, payment.ExternalPaymentType, payment.ExternalPaymentOptionId, payment.ExternalBankAccountId, payment.IsCashOnDelivery, order.PaymentFee,
                 paid is null ? null : new StorefrontGatewayCardPayment(StorefrontPaymentRules.Reference(paid), paid.IsTest)),
             widget.ShippingCompanyExternalId,
             order.CurrencyCode,
@@ -338,7 +341,8 @@ public class StorefrontOrderPlacementService(
                 .ToList(),
             order.ProductTotal,
             order.GrandTotal,
-            order.CustomerNote);
+            order.CustomerNote,
+            widget.OrderSourceName);
 
         StorefrontGatewayOrderResult result;
         try
@@ -432,6 +436,7 @@ public class StorefrontOrderPlacementService(
         order.CurrencyCode = cart.CurrencyCode;
         order.ProductTotal = summary.ProductTotal;
         order.ShippingTotal = ShippingTotal;
+        order.PaymentFee = summary.PaymentFee ?? 0m;
         order.GrandTotal = summary.GrandTotal;
         order.StatusCode = StorefrontCodes.OrderStatuses.Sending;
         order.ExternalOrderId = null;
@@ -533,6 +538,8 @@ public class StorefrontOrderPlacementService(
             StorefrontCodes.PaymentMethods.CardOnline => " Ödemeniz kartınızla alındı.",
             _ => " Ödemeyi siparişinizi teslim alırken yapacaksınız.",
         });
+        if (order.PaymentFee > 0)
+            message.Append($" Toplama {StorefrontProductAlertRules.PriceText(order.PaymentFee, order.CurrencyCode)} kapıda ödeme ücreti dahildir.");
 
         return new StorefrontActionResult(
             "Siparişiniz alındı, teşekkür ederiz!",
@@ -580,8 +587,19 @@ public class StorefrontOrderPlacementService(
         var options = await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken);
         var payment = options.FirstOrDefault(o => o.Code == cart.PaymentMethodCode)
             ?? throw StorefrontErrors.CheckoutPaymentRequired;
+        EnsureWithinLimit(cart, payment);
 
         return (address, payment);
+    }
+
+    /// <summary>
+    /// Sepet kapıda ödemenin üst limitini aşıyorsa sipariş özeti gösterilmez ve sipariş verilmez. Ürün eklenince ya da stok
+    /// kontrolünde fiyat artınca tutar sonradan da aşılabilir.
+    /// </summary>
+    private static void EnsureWithinLimit(StorefrontCart cart, StorefrontPaymentMethodOption payment)
+    {
+        if (!StorefrontCashOnDeliveryRules.IsWithinLimit(payment, StorefrontCartService.ToCard(cart).Total))
+            throw StorefrontErrors.PaymentLimitExceeded(payment.Name, StorefrontProductAlertRules.PriceText(payment.MaxOrderAmount ?? 0, cart.CurrencyCode));
     }
 
     /// <summary>
@@ -681,6 +699,8 @@ public class StorefrontOrderPlacementService(
         var mobile = customerService.GetMobile(customer) ?? string.Empty;
         var email = customerService.GetEmail(customer);
         var name = $"{customer.FirstName} {customer.LastName}";
+        var paymentFee = StorefrontCashOnDeliveryRules.GetFee(payment, cartCard.Total);
+        var grandTotal = cartCard.Total + ShippingTotal + paymentFee;
 
         // Telefonu doğrulanmamış ziyaretçiye siteden gelen bilgi açık yazılmaz; sohbette kendi yazdığı bilgi açıktır.
         var isVerified = phoneVerification.IsVerified(session, mobile);
@@ -691,6 +711,8 @@ public class StorefrontOrderPlacementService(
         {
             StorefrontCodes.PaymentMethods.CardOnline => "Onayladığınızda PayTR'nin güvenli ödeme formu açılır; ödemeniz alınınca siparişiniz oluşturulur.",
             StorefrontCodes.PaymentMethods.BankTransfer => "Havale / EFT bilgileri sipariş onaylandıktan sonra gösterilecek.",
+            // Toplam kartın üstünde kalır; ücret onay düğmesinin yanında da görülsün.
+            _ when paymentFee > 0 => $"Siparişinizi teslim alırken {StorefrontProductAlertRules.PriceText(grandTotal, cart.CurrencyCode)} ödeyeceksiniz ({StorefrontProductAlertRules.PriceText(paymentFee, cart.CurrencyCode)} kapıda ödeme ücreti dahil).",
             _ => "Ödemeyi siparişinizi teslim alırken yapacaksınız.",
         };
 
@@ -698,7 +720,8 @@ public class StorefrontOrderPlacementService(
             cartCard.Lines,
             cartCard.ItemCount,
             cartCard.Total,
-            cartCard.Total + ShippingTotal,
+            paymentFee > 0 ? paymentFee : null,
+            grandTotal,
             cart.CurrencyCode,
             hideCustomer ? StorefrontMaskRules.Name(name) : name,
             StorefrontContactRules.FormatMobile(mobile),
@@ -709,15 +732,15 @@ public class StorefrontOrderPlacementService(
             notice,
             stock.CheckedDate,
             stock.Notes,
-            ComputeKey(cart, customer, mobile, email, address, payment));
+            ComputeKey(cart, customer, mobile, email, address, payment, paymentFee));
     }
 
     /// <summary>
-    /// Özetin anahtarı: sepet, satırlar (varyant, adet, fiyat), müşteri, adres ve ödeme yönteminden üretilir. Özetteki
+    /// Özetin anahtarı: sepet, satırlar (varyant, adet, fiyat), müşteri, adres, ödeme yöntemi ve kapıda ödeme ücretinden üretilir. Özetteki
     /// herhangi bir bilgi değişirse anahtar da değişir; eski özetle onay verilemez. Sipariş kaydında tekrar
     /// gönderimi önleyen anahtar olarak da kullanılır.
     /// </summary>
-    private static string ComputeKey(StorefrontCart cart, StorefrontCustomer customer, string mobile, string? email, StorefrontCustomerAddress address, StorefrontPaymentMethodOption payment)
+    private static string ComputeKey(StorefrontCart cart, StorefrontCustomer customer, string mobile, string? email, StorefrontCustomerAddress address, StorefrontPaymentMethodOption payment, decimal paymentFee)
     {
         var builder = new StringBuilder();
         builder.Append(cart.Id.ToString("N")).Append('|');
@@ -733,6 +756,8 @@ public class StorefrontOrderPlacementService(
             .Append('|').Append(mobile).Append('|').Append(email)
             .Append('|').Append(address.Id.ToString("N")).Append('|').Append(address.AddressHash)
             .Append('|').Append(payment.Code);
+        if (paymentFee > 0)
+            builder.Append('|').Append(paymentFee.ToString("0.00", CultureInfo.InvariantCulture));
 
         return StorefrontContactRules.Hash(builder.ToString());
     }

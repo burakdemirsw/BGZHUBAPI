@@ -63,6 +63,16 @@ public class OrderSmsExtensionWebhookEventRef
     public DateTime CreatedDate { get; set; }
 }
 
+/// <summary>dbo.StorefrontWidgets — E-Ticaret AI Asistanı'nın siteye yazdığı sipariş kaynağı için okunur.</summary>
+public class OrderSmsAssistantWidgetRef
+{
+    public Guid Id { get; set; }
+    public Guid CompanyExtensionId { get; set; }
+
+    /// <summary>Firmanın seçtiği kaynak; seçmediyse null (sipariş "BGZHUB" kaynağıyla gider).</summary>
+    public string? OrderSourceName { get; set; }
+}
+
 /// <summary>dbo.ExtensionDefinitions — eklentinin kodu, adı ve kategorisi için okunur.</summary>
 public class OrderSmsExtensionRef
 {

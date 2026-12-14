@@ -8,6 +8,7 @@ using OrderSms.Application.Repositories;
 using OrderSms.Application.Services;
 using OrderSms.Persistance.Concretes.Repositories;
 using OrderSms.Persistance.Concretes.Services;
+using OrderSms.Persistance.Concretes.Services.Common;
 using OrderSms.Persistance.Concretes.Services.Dispatch;
 using OrderSms.Persistance.Concretes.Services.Webhook;
 using OrderSms.Persistance.Concretes.Sources;
@@ -41,6 +42,7 @@ public static class OrderSmsServiceRegistration
         services.AddScoped<IOrderSmsSettingService, OrderSmsSettingService>();
         services.AddScoped<IOrderSmsTemplateService, OrderSmsTemplateService>();
         services.AddScoped<IOrderSmsCargoMappingService, OrderSmsCargoMappingService>();
+        services.AddScoped<OrderSmsKnownChannelReader>();
         services.AddScoped<IOrderSmsChannelService, OrderSmsChannelService>();
         services.AddScoped<IOrderSmsMessageService, OrderSmsMessageService>();
         services.AddScoped<IOrderSmsWebhookEventService, OrderSmsWebhookEventService>();

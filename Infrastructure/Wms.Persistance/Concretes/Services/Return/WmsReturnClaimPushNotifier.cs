@@ -41,7 +41,9 @@ public sealed class WmsReturnClaimPushNotifier(
             await publisher.PublishAsync(new PushNotificationMessage(
                 claim.CompanyId,
                 OrderTrackingPushTypes.NewClaim,
-                $"Yeni iade talebi · {claim.ClaimNumber}",
+                claim.ApprovalRuleName is null
+                    ? $"Yeni iade talebi · {claim.ClaimNumber}"
+                    : $"İade talebi kendiliğinden onaylandı · {claim.ClaimNumber}",
                 BuildBody(claim, reasonName),
                 $"{OrderTrackingPushTypes.ClaimsMenuUrl}/{claim.ClaimId}",
                 $"otp-claim-{claim.ClaimId:N}",
@@ -62,6 +64,8 @@ public sealed class WmsReturnClaimPushNotifier(
             parts.Add((reasonName ?? claim.ReturnReasonCode)!.Trim());
         if (claim.ItemCount > 0)
             parts.Add($"{claim.ItemCount} ürün");
+        if (claim.ApprovalRuleName is not null)
+            parts.Add($"Kural: {claim.ApprovalRuleName}");
 
         var warnings = new List<string>();
         if (claim.CargoFailed)

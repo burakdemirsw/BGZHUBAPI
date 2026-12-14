@@ -83,7 +83,7 @@ public record StorefrontOrderListResponse(
 
 public record StorefrontOrderIdRequest(Guid Id);
 
-/// <summary>Sipariş ayrıntısı. T.C. kimlik numarası dönmez.</summary>
+/// <summary>Sipariş ayrıntısı. T.C. kimlik numarası dönmez. PaymentFee kapıda ödeme ücretidir, GrandTotal'e dahildir.</summary>
 public record StorefrontOrderDetailResponse(
     Guid Id,
     Guid SessionId,
@@ -96,6 +96,7 @@ public record StorefrontOrderDetailResponse(
     string? PaymentMethodName,
     decimal ProductTotal,
     decimal ShippingTotal,
+    decimal PaymentFee,
     decimal GrandTotal,
     string CurrencyCode,
     string? CustomerNote,

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Storefront.Application.DTOs.Payment;
 using Storefront.Domain.Entities;
 
 namespace Storefront.Application.Services;
@@ -13,7 +14,10 @@ namespace Storefront.Application.Services;
 /// </summary>
 public interface IStorefrontPaymentMethodService
 {
-    /// <summary>Sohbette seçilebilecek yöntemler. <paramref name="currencyCode"/> verilirse o para birimini kabul etmeyen yöntem çıkarılır.</summary>
+    /// <summary>
+    /// Sohbette sunulan yöntemler. <paramref name="currencyCode"/> verilirse o para birimini kabul etmeyen yöntem çıkarılır. Kapıda
+    /// ödemenin üst limiti burada uygulanmaz (yöntemle birlikte döner); sepetin tutarına çağıran bakar.
+    /// </summary>
     Task<IReadOnlyList<StorefrontPaymentMethodOption>> GetAvailableAsync(
         StorefrontWidget widget, StorefrontChatSession session, string? currencyCode = null, CancellationToken cancellationToken = default);
 
@@ -21,11 +25,16 @@ public interface IStorefrontPaymentMethodService
     Task<StorefrontPaymentMethodOption?> GetOptionAsync(StorefrontWidget widget, string code, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Sunulabilir ödeme yöntemi ve dış sistemdeki karşılığı.</summary>
+/// <summary>
+/// Sunulabilir ödeme yöntemi ve dış sistemdeki karşılığı. MaxOrderAmount ve FeeTiers yalnız kapıda ödemede dolu olur
+/// (bkz. <see cref="StorefrontCashOnDeliverySettings"/>).
+/// </summary>
 public sealed record StorefrontPaymentMethodOption(
     string Code,
     string Name,
     bool IsCashOnDelivery,
     int ExternalPaymentType,
     int? ExternalPaymentOptionId,
-    int? ExternalBankAccountId);
+    int? ExternalBankAccountId,
+    decimal? MaxOrderAmount,
+    IReadOnlyList<StorefrontPaymentFeeTier> FeeTiers);

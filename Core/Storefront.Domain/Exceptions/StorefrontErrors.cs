@@ -61,6 +61,7 @@ public static class StorefrontErrors
     public static AppException PaymentMethodRequired => new("STOREFRONT_015", "En az bir ödeme yöntemi açık olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException PaymentMethodUnknown(string code) => new("STOREFRONT_016", $"Bilinmeyen ödeme yöntemi: {code}", (int)HttpStatusCode.BadRequest);
     public static AppException PaymentCodeInvalid(string name) => new("STOREFRONT_017", $"{name}: kodlar 0'dan büyük tam sayı olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException PaymentFeeInvalid(string name, string reason) => new("STOREFRONT_167", $"{name}: {reason}", (int)HttpStatusCode.BadRequest);
     public static AppException PaymentTypeRequired(string name) => new("STOREFRONT_018", $"{name}: e-ticaret sitesindeki ödeme tipi kodu girilmelidir.", (int)HttpStatusCode.BadRequest);
 
     // ── Sohbetler (panel) ──
@@ -103,6 +104,9 @@ public static class StorefrontErrors
     public static AppException ProductCardUnavailable => new("STOREFRONT_065", "Ürün sitede satışta değil ya da fiyatı okunamadı; başka bir ürün seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException BulkSelectionInvalid(int max) => new("STOREFRONT_066", $"Toplu işlem için en az 1, en fazla {max} sohbet seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException BulkActionInvalid => new("STOREFRONT_067", "Bu toplu işlem bilinmiyor.", (int)HttpStatusCode.BadRequest);
+
+    // ── Sipariş kaynağı ──
+    public static AppException OrderSourceInvalid(int maxLength) => new("STOREFRONT_081", $"Sipariş kaynağı en fazla {maxLength} karakterlik tek satır bir ad olmalıdır.", (int)HttpStatusCode.BadRequest);
 
     // ── Müşteriler (panel) ──
     public static AppException CustomerNotFound => new("STOREFRONT_022", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -153,6 +157,17 @@ public static class StorefrontErrors
     public static AppException OrderStatusUnavailable => new("STOREFRONT_159", "Sipariş durumu şu anda sohbetten gösterilemiyor.", (int)HttpStatusCode.BadRequest);
     public static AppException VerificationHourlyLimitReached => new("STOREFRONT_160", "Kısa sürede çok fazla kod istendi; lütfen bir saat sonra tekrar deneyin.", (int)HttpStatusCode.TooManyRequests);
 
+    // ── Sipariş iptali ──
+    public static AppException OrderCancelModeInvalid => new("STOREFRONT_079", "İptalin nasıl yapılacağını seçin: hemen iptal ya da iptal talebi.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderCancelLimitInvalid => new("STOREFRONT_080", "Siparişin hangi aşamaya kadar iptal edilebileceğini seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderCancelUnavailable => new("STOREFRONT_161", "Sipariş şu anda sohbetten iptal edilemiyor; mağazayla iletişime geçebilirsiniz.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderCancelFailed => new("STOREFRONT_162", "Siparişiniz şu anda iptal edilemedi. Biraz sonra tekrar deneyin ya da mağazayla iletişime geçin.", (int)HttpStatusCode.BadGateway);
+    public static AppException OrderCancelInProgress => new("STOREFRONT_163", "Bu siparişin iptali şu anda işleniyor; birazdan durumunu yeniden sorabilirsiniz.", (int)HttpStatusCode.Conflict);
+
+    // ── Yetkiliye bildirme (sohbet içi) ──
+    /// <summary>Mağaza bildirimi kapattı; önceden gösterilmiş kartın düğmesine basıldı.</summary>
+    public static AppException OperatorRequestUnavailable => new("STOREFRONT_169", "Şu anda buradan yetkiliye bildirim gönderilemiyor; mağazanın iletişim kanallarını kullanabilirsiniz.", (int)HttpStatusCode.Conflict);
+
     // ── Fiyatı düşünce haber ver ──
     public static AppException PriceAlertOutOfStock => new("STOREFRONT_165", "Bu ürün şu anda stokta olmadığı için fiyatı takip edilemiyor.", (int)HttpStatusCode.Conflict);
 
@@ -184,6 +199,7 @@ public static class StorefrontErrors
     public static AppException PhoneInvalid => new("STOREFRONT_116", "Cep telefonunu 05XX XXX XX XX biçiminde yazın.", (int)HttpStatusCode.BadRequest);
     public static AppException EmailInvalid => new("STOREFRONT_117", "E-posta adresi geçerli değil.", (int)HttpStatusCode.BadRequest);
     public static AppException PaymentMethodInvalid => new("STOREFRONT_118", "Seçilen ödeme yöntemi kullanılamıyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException PaymentLimitExceeded(string name, string limit) => new("STOREFRONT_168", $"{name} en fazla {limit} tutarındaki siparişlerde kullanılabilir; sepetiniz bu tutarı aşıyor. Başka bir ödeme yöntemi seçin ya da sepetinizi azaltın.", (int)HttpStatusCode.BadRequest);
     public static AppException CheckoutCustomerRequired => new("STOREFRONT_119", "Önce ad, soyad ve iletişim bilgilerinizi girin.", (int)HttpStatusCode.BadRequest);
     public static AppException PhoneVerificationRequired => new("STOREFRONT_120", "Önce telefonunuza gönderilen kodu girin.", (int)HttpStatusCode.BadRequest);
     public static AppException VerificationCodeInvalid => new("STOREFRONT_121", "Kod hatalı; tekrar deneyin.", (int)HttpStatusCode.BadRequest);

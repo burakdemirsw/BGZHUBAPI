@@ -31,7 +31,7 @@ public sealed class OrderSmsCompanyDispatcher(
     IOrderSmsRepository<OrderSmsProviderStatus> statusRepository,
     IOrderSmsRepository<OrderSmsTemplate> templateRepository,
     IOrderSmsRepository<OrderSmsCargoMapping> cargoMappingRepository,
-    IOrderSmsRepository<OrderSmsProviderChannel> channelRepository,
+    OrderSmsKnownChannelReader knownChannelReader,
     IOrderSmsRepository<OrderSmsChannelSetting> channelSettingRepository,
     IOrderSmsRepository<OrderSmsSyncState> stateRepository,
     IOrderSmsRepository<OrderSmsMessage> messageRepository,
@@ -823,9 +823,8 @@ public sealed class OrderSmsCompanyDispatcher(
             .GetWhere(c => c.SourceCompanyExtensionId == target.SourceCompanyExtensionId)
             .ToDictionaryAsync(c => c.ExternalCargoCode, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
-        var channels = await channelRepository
-            .GetWhere(c => c.ProviderCode == target.SourceProviderCode && c.IsActive, tracking: false)
-            .ToDictionaryAsync(c => c.ChannelKey, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        var channels = (await knownChannelReader.GetAsync(target.SourceProviderCode, target.SourceCompanyExtensionId, cancellationToken))
+            .ToDictionary(c => c.ChannelKey, StringComparer.OrdinalIgnoreCase);
 
         // Kaynak satırları da izlenir (son görülme anı, ilk kez görülen kaynaklar).
         var channelSettings = await channelSettingRepository

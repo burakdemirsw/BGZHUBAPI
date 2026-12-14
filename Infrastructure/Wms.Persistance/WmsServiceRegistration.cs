@@ -64,9 +64,19 @@ namespace Wms.Persistance
             services.AddScoped<IWmsReturnCatalogService, WmsReturnCatalogService>();
             services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();
             services.AddScoped<IWmsOrderTrackingPanelSettingService, WmsOrderTrackingPanelSettingService>();
+            // İade talebinde sitedeki siparişin geçeceği durum (şirket + site): ayar ekranı ve Extension'ın okuduğu kural.
+            services.AddScoped<IWmsReturnClaimOrderStatusSettingService, WmsReturnClaimOrderStatusSettingService>();
+            services.AddScoped<Extension.Application.Services.IOrderReturnStatusRuleReader, WmsOrderReturnStatusRuleReader>();
             // Uygulamada kullanılan e-ticaret siteleri: sözleşme Extension'da, sipariş bağlantısı servisi de kullanır.
             services.AddScoped<Extension.Application.Services.IOrderTrackingSiteSelectionService, WmsOrderTrackingSiteSelectionService>();
             services.AddScoped<IWmsReturnClaimService, WmsReturnClaimService>();
+            services.AddScoped<IWmsReturnClaimReportService, WmsReturnClaimReportService>();
+            // İade kuralları (şirket bazında, varsayılan kapalı): değişim, fotoğraf, hediye çeki, otomatik onay.
+            services.AddScoped<IWmsReturnClaimPolicyService, WmsReturnClaimPolicyService>();
+            services.AddScoped<IWmsReturnClaimPhotoService, WmsReturnClaimPhotoService>();
+            services.AddScoped<IWmsReturnClaimExchangeService, WmsReturnClaimExchangeService>();
+            services.AddScoped<IWmsReturnClaimGiftVoucherService, WmsReturnClaimGiftVoucherService>();
+            services.AddScoped<IWmsReturnClaimResolutionService, WmsReturnClaimResolutionService>();
             // Telefon bildirimleri (Sipariş Takip & İade): tipler API açılırken yazılır, yeni talep bildirimi.
             services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, OrderTrackingPushNotificationTypeProvider>();
             services.AddScoped<IWmsReturnClaimPushNotifier, WmsReturnClaimPushNotifier>();

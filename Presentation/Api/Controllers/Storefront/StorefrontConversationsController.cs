@@ -197,6 +197,16 @@ public class StorefrontConversationsController(
         return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
     }
 
+    /// <summary>Ziyaretçinin "yetkiliye bildir" isteğini sohbete yazmadan kapatır (ilgilenildi).</summary>
+    [HttpPost("resolve-operator-request")]
+    public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> ResolveOperatorRequestAsync(
+        [FromBody] StorefrontConversationIdRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await conversationService.ResolveOperatorRequestAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontConversationStateResponse>.Success(data));
+    }
+
     /// <summary>Ziyaretçiyi engeller (isBlocked: true) ya da engeli kaldırır; aynı telefonla açılan sohbetlere de uygulanır.</summary>
     [HttpPost("block")]
     public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> SetBlockedAsync(

@@ -56,6 +56,12 @@ namespace Ai.Application.Services
         /// Conversation'a ait mesaj, token, maliyet ve kota istatistiklerini döner.
         /// </summary>
         Task<ConversationStatsResponse> GetConversationStatsAsync(Guid conversationId);
+
+        /// <summary>
+        /// Cevaba beğenme / beğenmeme yazar (<paramref name="isLiked"/> boşsa tepki kaldırılır). Gerekçe ve açıklama isteğe
+        /// bağlıdır; biri bile doluysa geri bildirim kaydı açılır. Yetki <see cref="GetConversationMessagesAsync"/> ile aynıdır;
+        /// mesaj yoksa <c>AppErrors.MessageNotFound</c>.
+        /// </summary>
         Task SetMessageReactionAsync(Guid userId, Guid conversationId, Guid messageId, bool? isLiked, string? reason = null, string? description = null);
 
         /// <summary>

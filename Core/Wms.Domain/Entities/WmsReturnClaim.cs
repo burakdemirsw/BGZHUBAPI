@@ -28,6 +28,14 @@ namespace Wms.Domain.Entities
         public string? CargoReferenceId { get; set; }
         public string? CargoTrackingNumber { get; set; }
         public DateTime? ReceivedDate { get; set; }
+        public DateTime? DecidedDate { get; set; }
+        public string? ApprovalRuleName { get; set; }
+        public string? ExchangeOrderNumber { get; set; }
+        public DateTime? ExchangeOrderDate { get; set; }
+        public string? GiftVoucherCode { get; set; }
+        public decimal? GiftVoucherAmount { get; set; }
+        public DateTime? GiftVoucherDate { get; set; }
+        public DateTime? SiteActionDate { get; set; }
         public string? Note { get; set; }
         public DateTime LastSyncedDate { get; set; }
         public string? CreatedIp { get; set; }

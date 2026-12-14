@@ -22,7 +22,13 @@ public enum OrderTrackingOrderState
     Cancelled,
 
     /// <summary>Siparişin iadesi sağlayıcıda zaten yapıldı.</summary>
-    Refunded
+    Refunded,
+
+    /// <summary>
+    /// Siparişe (tamamına ya da bir kısmına) iade talebi alındı. Talep edilmemiş ürünler için yeni talep açılabilir;
+    /// kapıda ödemeli siparişte ilk talep teslimattan sonra açıldığı için teslim edilmiş sayılır.
+    /// </summary>
+    ReturnRequested
 }
 
 /// <summary>

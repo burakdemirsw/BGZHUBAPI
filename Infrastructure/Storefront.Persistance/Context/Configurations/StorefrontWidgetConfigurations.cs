@@ -21,9 +21,12 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.ThemeCode).HasMaxLength(20).IsRequired();
         entity.Property(e => e.PrivacyNoticeUrl).HasMaxLength(500);
         entity.Property(e => e.BankTransferInfo).HasMaxLength(1000);
+        entity.Property(e => e.OrderSourceName).HasMaxLength(50);
         entity.Property(e => e.WorkingHoursJson).HasMaxLength(1000);
         entity.Property(e => e.OutOfHoursMessage).HasMaxLength(300);
         entity.Property(e => e.VisibilityMode).HasMaxLength(10).IsRequired();
+        entity.Property(e => e.OrderCancelMode).HasMaxLength(20).IsRequired();
+        entity.Property(e => e.OrderCancelLimit).HasMaxLength(20).IsRequired();
         entity.Property(e => e.MaxAiCostPerChat).HasPrecision(9, 2);
         entity.HasIndex(e => e.PublicKey).IsUnique();
         entity.HasIndex(e => e.CompanyId).IsUnique();
@@ -49,6 +52,8 @@ internal sealed class StorefrontPaymentMethodMappingConfiguration : IEntityTypeC
         entity.ToTable("StorefrontPaymentMethodMappings", "dbo");
         entity.HasKey(e => e.Id);
         entity.Property(e => e.PaymentMethodCode).HasMaxLength(30).IsRequired();
+        entity.Property(e => e.MaxOrderAmount).HasPrecision(18, 2);
+        entity.Property(e => e.FeeTiersJson).HasMaxLength(1000);
         entity.HasIndex(e => new { e.CompanyExtensionId, e.PaymentMethodCode }).IsUnique();
     }
 }

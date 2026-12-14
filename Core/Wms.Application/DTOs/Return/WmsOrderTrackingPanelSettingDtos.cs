@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Wms.Application.DTOs.Return;
 
@@ -10,6 +11,7 @@ public sealed record WmsOrderTrackingPanelSettingsRequest(Guid CompanyId);
 /// SMS metinleri geçerli hâliyle (şirket değeri → varsayılan), yanında varsayılanlarıyla döner.
 /// </summary>
 /// <param name="CompanyName">Marka adı boşsa müşteriye gösterilen ad.</param>
+/// <param name="OrderStatusSettings">İade talebinde sitedeki siparişin geçeceği durumlar, kullanılan her site için.</param>
 public sealed record WmsOrderTrackingPanelSettingsResponse(
     string CompanyName,
     string? BrandName,
@@ -28,9 +30,11 @@ public sealed record WmsOrderTrackingPanelSettingsResponse(
     int ReturnRequestDayLimit,
     int ReturnClaimValidDayLimit,
     WmsReturnClaimSmsTemplatesDto SmsTemplates,
-    WmsReturnClaimSmsTemplatesDto DefaultSmsTemplates);
+    WmsReturnClaimSmsTemplatesDto DefaultSmsTemplates,
+    IReadOnlyList<WmsReturnClaimOrderStatusSettingResponse> OrderStatusSettings);
 
 /// <summary>Ekranın bütün alanları birlikte kaydedilir; boş metin varsayılana döner.</summary>
+/// <param name="OrderStatusSettings">Site bazındaki sipariş durumu ayarları; null ise dokunulmaz.</param>
 public sealed record SaveWmsOrderTrackingPanelSettingsRequest(
     Guid CompanyId,
     string? BrandName,
@@ -48,7 +52,8 @@ public sealed record SaveWmsOrderTrackingPanelSettingsRequest(
     bool IsReturnRequestEnabled,
     int ReturnRequestDayLimit,
     int ReturnClaimValidDayLimit,
-    WmsReturnClaimSmsTemplatesDto? SmsTemplates);
+    WmsReturnClaimSmsTemplatesDto? SmsTemplates,
+    IReadOnlyList<SaveWmsReturnClaimOrderStatusSettingRequest>? OrderStatusSettings = null);
 
-/// <summary>İade talebi SMS metinleri; {claimNumber}, {orderNumber}, {brandName} ve {note} yer tutucularını taşır.</summary>
+/// <summary>İade talebi SMS metinleri; {claimNumber}, {orderNumber}, {brandName}, {note} ve {cargoCode} yer tutucularını taşır.</summary>
 public sealed record WmsReturnClaimSmsTemplatesDto(string? Created, string? Approved, string? Rejected);

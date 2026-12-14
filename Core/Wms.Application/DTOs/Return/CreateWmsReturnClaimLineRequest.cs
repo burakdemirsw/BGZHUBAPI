@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Wms.Application.DTOs.Return;
 
 /// <summary>
@@ -6,6 +8,11 @@ namespace Wms.Application.DTOs.Return;
 /// <paramref name="ColorCode"/> / <paramref name="ItemDim1Code"/> verilmişse onlar kullanılır.
 /// Barkod verilirse WMS kataloğundaki kodlar barkoddan çözülür.
 /// </summary>
+/// <param name="ExchangeVariantId">
+/// Değişim isteyen müşterinin yerine istediği seçenek (<see cref="WmsExchangeVariantResponse.VariantId"/>). Şirket değişimi
+/// açtıysa değişim talebinde zorunludur, diğer taleplerde yok sayılır.
+/// </param>
+/// <param name="Photos">Ürünün fotoğrafları (base64). Şirketin fotoğraf istemediği nedende yok sayılır.</param>
 public sealed record CreateWmsReturnClaimLineRequest(
     int Quantity,
     string? ReturnReasonCode = null,
@@ -14,4 +21,6 @@ public sealed record CreateWmsReturnClaimLineRequest(
     string? ItemDim1Code = null,
     string? Barcode = null,
     string? SourceImageUrl = null,
-    string? ExternalClaimLineId = null);
+    string? ExternalClaimLineId = null,
+    string? ExchangeVariantId = null,
+    List<string>? Photos = null);

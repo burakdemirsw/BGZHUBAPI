@@ -32,6 +32,10 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CargoReferenceId).HasMaxLength(50);
             builder.Property(e => e.CargoTrackingNumber).HasMaxLength(100);
             builder.Property(e => e.Note).HasMaxLength(2000);
+            builder.Property(e => e.ApprovalRuleName).HasMaxLength(100);
+            builder.Property(e => e.ExchangeOrderNumber).HasMaxLength(100);
+            builder.Property(e => e.GiftVoucherCode).HasMaxLength(100);
+            builder.Property(e => e.GiftVoucherAmount).HasColumnType("decimal(18,2)");
             builder.Property(e => e.LastSyncedDate).IsRequired();
             builder.Property(e => e.CreatedIp).HasMaxLength(45);
             builder.HasIndex(e => new { e.CompanyId, e.ClaimNumber }).IsUnique();

@@ -13,7 +13,7 @@ namespace Extension.Application.Services.Marketplace;
 public interface IDhlCargoService
 {
     /// <summary>
-    /// DHL Kargo gönderi durumunu shipmentId ile çeker.
+    /// DHL Kargo gönderi durumunu gönderi (takip) numarası ya da referans numarasıyla çeker.
     /// </summary>
     Task<DhlPackageStatusResponse> GetPackageStatusAsync(Guid companyId, DhlPackageStatusQuery query, CancellationToken cancellationToken = default);
 

@@ -1,0 +1,37 @@
+Sürüm 1.0.0.73 - 14.12.2026 14:48
+
+Sipariş Takip & İade
+- İade talebi açılınca, onaylanınca ya da reddedilince Ticimax'taki siparişin durumu kendiliğinden değişebiliyor. Hangi adımda hangi
+  duruma geçeceği e-ticaret sitesi bazında Ayarlar → Sipariş Durumu'nda seçilir; ayar açılana kadar hiçbir siparişin durumu
+  değişmez. Siparişin yalnız bir kısmı iade ediliyorsa ayrı durum seçilebilir. Talep iptal edilir ya da silinirse sipariş önceki
+  durumuna döner. Stok değişmez.
+
+- İade talebi açan müşteri, açtığınız ayara göre ürünün yerine başka beden / renk isteyebilir, fotoğraf ekleyebilir ya da para yerine
+  hediye çeki seçebilir. Ayarlar İade Kuralları ekranındadır ve kapalı başlar.
+- Belirlediğiniz kurala uyan iade talepleri kendiliğinden onaylanır, iade kargo kodu müşteriye hemen gider. Kurala uymayan ya da
+  bilgisi eksik olan talep size kalır.
+- Onayladığınız değişim talebinin siparişi ve hediye çeki Ticimax sitenizde tek düğmeyle açılır. Aynı talep için ikinci sipariş ya da çek
+  açılmaz.
+- İade raporu eklendi: iade nedenleri, en çok iade edilen ürün ve bedenler, iade oranı ve ortalama sonuçlanma süresi.
+
+AI Sohbet
+- DHL kargo takip numarasıyla paket durumu sorulunca artık sonuç geliyor; önceden numara doğru olsa da "bulunamadı"
+  deniyordu. Referans numarasıyla da sorulabilir.
+- DHL gönderisinin kartında durum, tarih ve teslim alan kişi artık dolu geliyor.
+- Beğenilmeyen cevapta neden seçmeden yalnız açıklama yazılınca açıklama artık kaydediliyor; önceden kayboluyordu.
+- Cevaplara yalnız sohbeti görebilen kullanıcılar beğeni / beğenmeme verebilir.
+
+E-Ticaret AI Asistanı
+- Asistan çözemediği konularda artık "Yetkiliye bildireyim mi?" diye soruyor. Müşteri onaylarsa ya da yetkiliyle görüşmek isterse
+  telefonunuza "Müşteri yetkili bekliyor" bildirimi gelir; müşterinin ne istediği bildirimde yazar. Önceden asistan "ekibe
+  ulaşamıyorum" deyip müşteriyi telefona ve WhatsApp'a yönlendiriyordu.
+- Siz yazana kadar asistan müşterinin diğer sorularını cevaplamaya devam eder; siz yazınca susar. Müşteri beklediğini yeniden
+  söylerse en sık saatte bir hatırlatma gelir.
+- "Müşteri yetkili bekliyor" bildirimi Bildirim Ayarları'ndan kapatılabilir; kapatırsanız asistan bildirmeyi önermez.
+- Telefonunu SMS koduyla doğrulayan müşteri, sohbette açılan sipariş kartından siparişini iptal edebilir ya da size iptal talebi
+  gönderebilir. Ayarlardan açılır, başlangıçta kapalıdır.
+- Müşteri siparişini iptal edince telefonunuza "Müşteri siparişini iptal etti" bildirimi gelir; siparişin ödenmiş olup olmadığı
+  bildirimde yazar. Bildirim Ayarları'ndan kapatılabilir.
+- Kapıda ödeme ücreti artık sohbetten verilen siparişe ekleniyor: müşteri ücreti ödeme seçiminde ve sipariş özetinde görür, sipariş
+  sitenizde ücret dahil açılır. Sepet, belirlediğiniz üst limiti aşıyorsa kapıda ödeme sunulmaz ve nedeni yazar.
+- Asistan kapıda ödeme ücretini ve üst limitini soran müşteriye Ödeme Yöntemleri ekranına girdiğiniz tutarları söyler.

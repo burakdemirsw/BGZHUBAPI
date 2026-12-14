@@ -2343,7 +2343,7 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
-    /// DHL gönderi durumunu shipmentId ile getirir.
+    /// DHL gönderi durumunu gönderi (takip) numarası ya da referans numarasıyla getirir.
     /// </summary>
     [HttpPost("dhl/package-status")]
     public async Task<ActionResult<ApiResponse<DhlPackageStatusResponse>>> GetDhlPackageStatusAsync(

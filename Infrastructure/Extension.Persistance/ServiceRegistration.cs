@@ -146,6 +146,13 @@ namespace Extension.Persistance
             services.AddScoped<IOrderTrackingOrderProvider, IkasOrderTrackingProvider>();
             services.AddScoped<IOrderTrackingOrderReader, OrderTrackingOrderReader>();
             services.AddScoped<IOrderTrackingService, OrderTrackingService>();
+            // İade talebinin sitedeki sipariş durumuna yazılması; durumu değiştirilebilen her site için bir sağlayıcı.
+            services.AddScoped<IOrderReturnStatusProvider, TicimaxOrderReturnStatusProvider>();
+            // İade yerine değişim siparişi ve hediye çeki; arayüzü uygulamayan sitede mağaza kaydı kendi panelinden açar.
+            services.AddScoped<IOrderExchangeProvider, TicimaxOrderExchangeProvider>();
+            services.AddScoped<IOrderExchangeProvider, IkasOrderExchangeProvider>();
+            services.AddScoped<IOrderGiftVoucherProvider, TicimaxOrderGiftVoucherProvider>();
+            services.AddScoped<IOrderReturnStatusService, OrderReturnStatusService>();
             // Siparişi kargoya bildirmek için sağlayıcıdan okunan durum / kapıda ödeme / alıcı bilgisi.
             services.AddScoped<IOrderShipmentSourceService, OrderShipmentSourceService>();
 

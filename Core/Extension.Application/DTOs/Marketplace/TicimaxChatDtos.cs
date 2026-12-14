@@ -20,6 +20,11 @@ public sealed record TicimaxOrderSearchQuery(
     int PageSize = 25);
 
 /// <summary>
+/// Sitede açılan sipariş.
+/// </summary>
+public sealed record TicimaxSavedOrder(int Id, string OrderNumber);
+
+/// <summary>
 /// Ticimax iade / iptal ödemeleri sorgusu (SelectIadeOdeme). Filtrelerin hepsi opsiyoneldir.
 /// </summary>
 public sealed record TicimaxRefundPaymentQuery(

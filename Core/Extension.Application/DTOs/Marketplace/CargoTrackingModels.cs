@@ -4,7 +4,8 @@ using System.Text.Json.Serialization;
 namespace Extension.Application.DTOs.Marketplace;
 
 /// <summary>
-/// DHL Kargo takip durum detayları.
+/// DHL Kargo takip durum detayları. DHL'nin kendi alan adları farklıdır (shipmentStatus, statusDateTime ...);
+/// DhlCargoService cevabı bu modele çevirir.
 /// </summary>
 public sealed class DhlShipmentStatus
 {
@@ -25,6 +26,10 @@ public sealed class DhlShipmentStatus
 
     [JsonPropertyName("deliveryDate")]
     public string? DeliveryDate { get; set; }
+
+    /// <summary>DHL'nin teslim bilgisi; bildirmediyse null.</summary>
+    [JsonPropertyName("isDelivered")]
+    public bool? IsDelivered { get; set; }
 }
 
 /// <summary>

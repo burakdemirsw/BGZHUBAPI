@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.Chat;
@@ -14,6 +15,7 @@ using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.ProductAlert;
 
 namespace Storefront.Persistance.Concretes.Services.Checkout;
 
@@ -212,8 +214,10 @@ public class StorefrontCheckoutService(
         RequireVerified(widget, session, customer);
 
         var code = request.PaymentMethodCode?.Trim().ToLowerInvariant();
-        var options = await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken);
-        if (code is null || options.All(o => o.Code != code))
+        var payments = await GetPaymentsAsync(widget, session, cart, cancellationToken);
+        if (payments.OverLimit.FirstOrDefault(o => o.Code == code) is { } overLimit)
+            throw LimitExceeded(overLimit, cart.CurrencyCode);
+        if (code is null || payments.Options.All(o => o.Code != code))
             throw StorefrontErrors.PaymentMethodInvalid;
 
         cart.PaymentMethodCode = code;
@@ -262,10 +266,8 @@ public class StorefrontCheckoutService(
 
     private async Task<StorefrontActionResult> EditPaymentAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
     {
-        var options = await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken);
-        if (options.Count == 0)
-            throw StorefrontErrors.PaymentMethodInvalid;
-        return new StorefrontActionResult("Ödeme yöntemini seçin.", PaymentCard(widget, options, cart.PaymentMethodCode));
+        var payments = await RequirePaymentsAsync(widget, session, cart, cancellationToken);
+        return new StorefrontActionResult("Ödeme yöntemini seçin.", PaymentCard(widget, cart, payments, cart.PaymentMethodCode));
     }
 
     /// <summary>
@@ -312,11 +314,9 @@ public class StorefrontCheckoutService(
                 : Result(lead, "Teslimat adresinizi girin.", AddressForm(session, customer, null));
         }
 
-        var options = await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken);
-        if (options.Count == 0)
-            throw StorefrontErrors.PaymentMethodInvalid;
-        if (cart.PaymentMethodCode is null || options.All(o => o.Code != cart.PaymentMethodCode))
-            return Result(lead, "Ödeme yöntemini seçin.", PaymentCard(widget, options, null));
+        var payments = await RequirePaymentsAsync(widget, session, cart, cancellationToken);
+        if (cart.PaymentMethodCode is null || payments.Options.All(o => o.Code != cart.PaymentMethodCode))
+            return Result(lead, "Ödeme yöntemini seçin.", PaymentCard(widget, cart, payments, null));
 
         var summary = await orderPlacement.BuildSummaryAsync(widget, session, cart, customer, stock, cancellationToken);
         return Result(lead, summary.Text, summary.Card);
@@ -465,19 +465,58 @@ public class StorefrontCheckoutService(
             null);
     }
 
-    private static StorefrontPaymentOptionsCard PaymentCard(StorefrontWidget widget, IReadOnlyList<StorefrontPaymentMethodOption> options, string? selectedCode)
+    /// <summary>Sohbette sunulan yöntemler; kapıda ödemenin üst limitini aşan sepette o yöntem ayrı tutulur.</summary>
+    private async Task<CheckoutPayments> GetPaymentsAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+    {
+        var total = StorefrontCartService.ToCard(cart).Total;
+        var methods = (await paymentMethodService.GetAvailableAsync(widget, session, cart.CurrencyCode, cancellationToken))
+            .ToLookup(o => StorefrontCashOnDeliveryRules.IsWithinLimit(o, total));
+        return new CheckoutPayments(methods[true].ToList(), methods[false].ToList(), total);
+    }
+
+    /// <summary>Seçilebilir en az bir yöntem ister; hepsi üst limite takıldıysa nedeni yazar.</summary>
+    private async Task<CheckoutPayments> RequirePaymentsAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+    {
+        var payments = await GetPaymentsAsync(widget, session, cart, cancellationToken);
+        if (payments.Options.Count > 0)
+            return payments;
+        throw payments.OverLimit.Count > 0 ? LimitExceeded(payments.OverLimit[0], cart.CurrencyCode) : StorefrontErrors.PaymentMethodInvalid;
+    }
+
+    private static AppException LimitExceeded(StorefrontPaymentMethodOption option, string currencyCode)
+        => StorefrontErrors.PaymentLimitExceeded(option.Name, StorefrontProductAlertRules.PriceText(option.MaxOrderAmount ?? 0, currencyCode));
+
+    /// <summary>Options seçilebilen, OverLimit sepet tutarı (ProductTotal) üst limitini aştığı için seçilemeyen yöntemlerdir.</summary>
+    private sealed record CheckoutPayments(
+        IReadOnlyList<StorefrontPaymentMethodOption> Options, IReadOnlyList<StorefrontPaymentMethodOption> OverLimit, decimal ProductTotal);
+
+    private static string CashOnDeliveryDescription(StorefrontPaymentMethodOption option, StorefrontCart cart, decimal productTotal)
+    {
+        var fee = StorefrontCashOnDeliveryRules.GetFee(option, productTotal);
+        return fee > 0
+            ? $"Ödemeyi siparişi teslim alırken yaparsınız. Siparişe {StorefrontProductAlertRules.PriceText(fee, cart.CurrencyCode)} kapıda ödeme ücreti eklenir."
+            : "Ödemeyi siparişi teslim alırken yaparsınız.";
+    }
+
+    private static StorefrontPaymentOptionsCard PaymentCard(StorefrontWidget widget, StorefrontCart cart, CheckoutPayments payments, string? selectedCode)
         => new(
-            options.Select(o => new StorefrontPaymentOption(
+            payments.Options.Select(o => new StorefrontPaymentOption(
                     o.Code,
                     o.Name,
                     o.Code switch
                     {
                         StorefrontCodes.PaymentMethods.BankTransfer => widget.BankTransferInfo,
                         StorefrontCodes.PaymentMethods.CardOnline => "Kart bilgilerinizi PayTR'nin güvenli ödeme formuna girersiniz.",
-                        _ => o.IsCashOnDelivery ? "Ödemeyi siparişi teslim alırken yaparsınız." : null,
+                        _ => o.IsCashOnDelivery ? CashOnDeliveryDescription(o, cart, payments.ProductTotal) : null,
                     }))
                 .ToList(),
-            selectedCode);
+            selectedCode,
+            payments.OverLimit.Count == 0
+                ? null
+                : string.Join(" ", payments.OverLimit.Select(o =>
+                    $"{o.Name} en fazla {StorefrontProductAlertRules.PriceText(o.MaxOrderAmount ?? 0, cart.CurrencyCode)} tutarındaki siparişlerde kullanılabilir.")));
 
     private static StorefrontActionResult Result(string? lead, string text, StorefrontChatCard card)
         => new(lead is null ? text : $"{lead} {text}", card);

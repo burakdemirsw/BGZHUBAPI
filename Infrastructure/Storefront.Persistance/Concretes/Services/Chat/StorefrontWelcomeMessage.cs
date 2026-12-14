@@ -10,6 +10,7 @@ internal sealed record StorefrontWelcomeFeatures(
     bool CanOrder,
     bool CanSearchByPhoto,
     bool CanShowOrderStatus,
+    bool CanCancelOrder,
     bool HasOrderTrackingPage,
     bool CanAlertStock,
     bool CanAlertPrice);
@@ -46,7 +47,7 @@ internal static class StorefrontWelcomeMessage
             yield return "Siparişinizi buradan alırım";
 
         if (features.CanShowOrderStatus)
-            yield return "Siparişinizin durumunu gösteririm";
+            yield return features.CanCancelOrder ? "Sipariş durumu ve iptaline bakarım" : "Siparişinizin durumunu gösteririm";
         else if (features.HasOrderTrackingPage)
             yield return "Sipariş takibine yönlendiririm";
 

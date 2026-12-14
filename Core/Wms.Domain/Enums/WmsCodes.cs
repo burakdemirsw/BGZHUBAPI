@@ -159,6 +159,7 @@
         public const string OrderSkipped = "ORDER_SKIPPED";
         public const string ImportFailed = "IMPORT_FAILED";
         public const string FetchFailed = "FETCH_FAILED";
+        public const string OrderStatusFailed = "ORDER_STATUS_FAILED";
         public const string Warning = "WARNING";
     }
 

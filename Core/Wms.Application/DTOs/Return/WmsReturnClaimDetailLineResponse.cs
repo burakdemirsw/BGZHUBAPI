@@ -7,6 +7,7 @@ namespace Wms.Application.DTOs.Return;
 /// aktarılmışsa barkodla kataloğa da eşlenir; ad alanları ilgili açıklama tablolarından (TR) okunur
 /// ve ürün katalogda yoksa boş kalır.
 /// </summary>
+/// <param name="ExchangeVariantDescription">Müşterinin yerine istediği beden / renk; değişim seçimi yoksa null.</param>
 public sealed record WmsReturnClaimDetailLineResponse(
     Guid Id,
     int SortOrder,
@@ -20,4 +21,5 @@ public sealed record WmsReturnClaimDetailLineResponse(
     string? SourceImageUrl,
     int Quantity,
     string? ReturnReasonCode,
-    string? ReturnReasonName);
+    string? ReturnReasonName,
+    string? ExchangeVariantDescription);

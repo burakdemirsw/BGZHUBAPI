@@ -47,15 +47,18 @@ namespace Wms.Persistance.Concretes.Services.Queries
         private readonly WmsDbContext _context;
         private readonly ICompanySettingService _companySettingService;
         private readonly ICompanyAccessService _companyAccessService;
+        private readonly IWmsReturnClaimOrderStatusSettingService _orderStatusSettingService;
 
         public WmsOrderTrackingPanelSettingService(
             WmsDbContext context,
             ICompanySettingService companySettingService,
-            ICompanyAccessService companyAccessService)
+            ICompanyAccessService companyAccessService,
+            IWmsReturnClaimOrderStatusSettingService orderStatusSettingService)
         {
             _context = context;
             _companySettingService = companySettingService;
             _companyAccessService = companyAccessService;
+            _orderStatusSettingService = orderStatusSettingService;
         }
 
         /// <summary>Takip ekranı ayarının kaydedilecek değeri. Fallback: tanımda varsayılan yoksa geçerli olan değer.</summary>
@@ -84,6 +87,9 @@ namespace Wms.Persistance.Concretes.Services.Queries
             var panelValues = NormalizePanelValues(request);
             var companyValues = await ResolveChangedCompanyValuesAsync(request);
             await ApplyPanelValuesAsync(userId, request.CompanyId, panelValues, cancellationToken);
+            if (request.OrderStatusSettings is not null)
+                await _orderStatusSettingService.ApplyAsync(
+                    userId, request.CompanyId, request.OrderStatusSettings, cancellationToken);
 
             if (companyValues.Count > 0)
                 await _companySettingService.UpdateByCompanyIdAsync(
@@ -126,6 +132,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 DefaultText(WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate, WmsReturnClaimSmsDefaults.Approved),
                 DefaultText(WmsOrderTrackingSettingKeys.ReturnClaimRejectedSmsTemplate, WmsReturnClaimSmsDefaults.Rejected));
             var company = await _companySettingService.GetValuesAsync(companyId);
+            var orderStatusSettings = await _orderStatusSettingService.GetAsync(companyId, cancellationToken);
 
             return new WmsOrderTrackingPanelSettingsResponse(
                 companyName,
@@ -150,7 +157,8 @@ namespace Wms.Persistance.Concretes.Services.Queries
                     Text(WmsOrderTrackingSettingKeys.ReturnClaimCreatedSmsTemplate) ?? defaultSms.Created,
                     Text(WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate) ?? defaultSms.Approved,
                     Text(WmsOrderTrackingSettingKeys.ReturnClaimRejectedSmsTemplate) ?? defaultSms.Rejected),
-                defaultSms);
+                defaultSms,
+                orderStatusSettings);
         }
 
         // ── Kayıt ──

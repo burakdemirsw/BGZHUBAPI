@@ -113,6 +113,13 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
             .Where(e => e.CompanyId == companyId && resources.Contains(e.Resource));
 
     /// <inheritdoc />
+    public Task<string?> GetAssistantOrderSourceAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+        => context.AssistantWidgets.AsNoTracking()
+            .Where(w => w.CompanyExtensionId == companyExtensionId)
+            .Select(w => w.OrderSourceName)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task<List<OrderSmsCargoOption>> GetCargoOptionsAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         var enabledIds = await context.CompanyExtensions.AsNoTracking()

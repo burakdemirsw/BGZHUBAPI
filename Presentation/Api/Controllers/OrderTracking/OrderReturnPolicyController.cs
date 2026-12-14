@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
+using Api.Common;
+using Api.Common.Models;
+using Extension.Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Wms.Application.DTOs.Return;
+using Wms.Application.Services;
+
+namespace Api.Controllers.OrderTracking;
+
+/// <summary>
+/// Sipariş Takip &amp; İade'nin iade kuralları: değişim, fotoğraf, hediye çeki ve otomatik onay. Talebi açma ve sonuçlandırma
+/// uçları <see cref="OrderTrackingController"/>'dadır.
+///
+/// Müşterinin iade formunun okuduğu uçlar <c>[AllowAnonymous]</c> ile tek tek işaretlenir; diğerleri personel işlemidir,
+/// yetki ister ve kullanıcı yalnız kendi şirketinde çalışabilir.
+/// </summary>
+[Authorize(AuthenticationSchemes = "Admin")]
+[AppAccessRequired("ORDER_TRACKING")]
+[ApiController]
+[Route("order-tracking")]
+public class OrderReturnPolicyController : ControllerBase
+{
+    private readonly IWmsReturnClaimPolicyService _policyService;
+    private readonly IWmsReturnClaimResolutionService _resolutionService;
+    private readonly IWmsReturnClaimExchangeService _exchangeService;
+    private readonly IWmsReturnClaimGiftVoucherService _giftVoucherService;
+    private readonly IOrderTrackingSiteSelectionService _siteSelectionService;
+    private readonly IOrderTrackingLinkService _orderTrackingLinkService;
+
+    public OrderReturnPolicyController(
+        IWmsReturnClaimPolicyService policyService,
+        IWmsReturnClaimResolutionService resolutionService,
+        IWmsReturnClaimExchangeService exchangeService,
+        IWmsReturnClaimGiftVoucherService giftVoucherService,
+        IOrderTrackingSiteSelectionService siteSelectionService,
+        IOrderTrackingLinkService orderTrackingLinkService)
+    {
+        _policyService = policyService;
+        _resolutionService = resolutionService;
+        _exchangeService = exchangeService;
+        _giftVoucherService = giftVoucherService;
+        _siteSelectionService = siteSelectionService;
+        _orderTrackingLinkService = orderTrackingLinkService;
+    }
+
+    private Guid CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : Guid.Empty;
+
+    /// <summary>İade formunda değişim ve hediye çekinin sunulup sunulmayacağı, hangi nedende fotoğraf isteneceği.</summary>
+    [AllowAnonymous]
+    [HttpPost("return-claim/options")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimOptionsResponse>>> GetOptionsAsync(
+        [FromBody] WmsReturnClaimOptionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _resolutionService.GetOptionsAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+        return Ok(ApiResponse<WmsReturnClaimOptionsResponse>.Success(data));
+    }
+
+    /// <summary>Seçilen sipariş satırlarının yerine istenebilecek beden / renkler; siteden anlık okunur.</summary>
+    [AllowAnonymous]
+    [HttpPost("return-claim/exchange-options")]
+    public async Task<ActionResult<ApiResponse<List<WmsExchangeLineOptionsResponse>>>> GetExchangeOptionsAsync(
+        [FromBody] WmsExchangeOptionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
+        var data = await _exchangeService.GetOptionsAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, request.LineIds, cancellationToken);
+        return Ok(ApiResponse<List<WmsExchangeLineOptionsResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>Bağlantının siparişindeki satırların yerine istenebilecek beden / renkler.</summary>
+    [AllowAnonymous]
+    [HttpPost("link/exchange-options")]
+    public async Task<ActionResult<ApiResponse<List<WmsExchangeLineOptionsResponse>>>> GetLinkExchangeOptionsAsync(
+        [FromBody] WmsExchangeOptionsByLinkRequest request,
+        CancellationToken cancellationToken)
+    {
+        var link = await _orderTrackingLinkService.ResolveAsync(request.Token, cancellationToken);
+        var data = await _exchangeService.GetOptionsAsync(
+            link.CompanyId, link.ExtensionId, link.OrderNumber, request.LineIds, cancellationToken);
+        return Ok(ApiResponse<List<WmsExchangeLineOptionsResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>Şirketin iade kuralları (İade Kuralları ekranı). Yetki ister.</summary>
+    [HttpPost("return-claims/policy")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimPolicyDto>>> GetPolicyAsync(
+        [FromBody] WmsReturnClaimPolicyRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _policyService.GetAsync(CurrentUserId, request.CompanyId, cancellationToken);
+        return Ok(ApiResponse<WmsReturnClaimPolicyDto>.Success(data));
+    }
+
+    /// <summary>İade kurallarının tamamını kaydeder; sonraki taleplere uygulanır. Yetki ister.</summary>
+    [HttpPost("return-claims/policy/save")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimPolicyDto>>> SavePolicyAsync(
+        [FromBody] SaveWmsReturnClaimPolicyRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _policyService.SaveAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<WmsReturnClaimPolicyDto>.Success(data));
+    }
+
+    /// <summary>Talebin fotoğrafları, yerine istenen ürünler, değişim siparişi ve hediye çeki. Yetki ister.</summary>
+    [HttpPost("return-claims/resolution")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimResolutionResponse>>> GetResolutionAsync(
+        [FromBody] WmsReturnClaimResolutionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _resolutionService.GetAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<WmsReturnClaimResolutionResponse>.Success(data));
+    }
+
+    /// <summary>Onaylanmış ama değişim siparişi ya da hediye çeki henüz açılmamış talepler. Yetki ister.</summary>
+    [HttpPost("return-claims/pending-actions")]
+    public async Task<ActionResult<ApiResponse<List<WmsReturnClaimPendingActionResponse>>>> GetPendingActionsAsync(
+        [FromBody] WmsReturnClaimPendingActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _resolutionService.GetPendingActionsAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<List<WmsReturnClaimPendingActionResponse>>.Success(data, data.Count));
+    }
+
+    /// <summary>
+    /// Onaylanmış değişim talebinin siparişini sitede açar; <c>OrderNumber</c> doluysa mağazanın kendi açtığı siparişi talebe
+    /// yazar. Yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/exchange-order")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimExchangeOrderResponse>>> CreateExchangeOrderAsync(
+        [FromBody] WmsReturnClaimExchangeOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _exchangeService.CreateOrderAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<WmsReturnClaimExchangeOrderResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Onaylanmış talep için sitede hediye çeki açar ve kodunu müşteriye SMS ile gönderir; <c>Code</c> doluysa mağazanın kendi
+    /// açtığı çeki talebe yazar. Yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/gift-voucher")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimGiftVoucherResponse>>> CreateGiftVoucherAsync(
+        [FromBody] WmsReturnClaimGiftVoucherRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _giftVoucherService.CreateAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<WmsReturnClaimGiftVoucherResponse>.Success(data));
+    }
+}

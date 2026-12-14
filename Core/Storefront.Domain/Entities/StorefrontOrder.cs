@@ -21,6 +21,8 @@ public class StorefrontOrder : BaseEntity
     public string CurrencyCode { get; set; } = "TRY";
     public decimal ProductTotal { get; set; }
     public decimal ShippingTotal { get; set; }
+    /// <summary>Kapıda ödeme ücreti; GrandTotal'e dahildir.</summary>
+    public decimal PaymentFee { get; set; }
     public decimal GrandTotal { get; set; }
     public byte StatusCode { get; set; } = 1;
     public string? ExternalOrderId { get; set; }

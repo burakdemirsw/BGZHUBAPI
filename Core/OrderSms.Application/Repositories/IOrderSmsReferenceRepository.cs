@@ -24,8 +24,8 @@ public sealed record OrderSmsCompanyExtensionInfo(
     bool? IsConnectionTestPassed);
 
 /// <summary>
-/// Ana sistem tablolarından (Users, Companies, CompanyExtensions, CompanyExtensionWebhooks, ExtensionWebhookEvents, ExtensionDefinitions) salt okunur bilgiler.
-/// Yazma ana sistemin işidir.
+/// Ana sistem tablolarından (Users, Companies, CompanyExtensions, CompanyExtensionWebhooks, ExtensionWebhookEvents, ExtensionDefinitions) ve E-Ticaret AI
+/// Asistanı'nın ayarından (StorefrontWidgets) salt okunur bilgiler. Yazma onların işidir.
 /// </summary>
 public interface IOrderSmsReferenceRepository
 {
@@ -63,6 +63,12 @@ public interface IOrderSmsReferenceRepository
 
     /// <summary>Şirketin eklentilerinden gelen, verilen türlerdeki bildirimler (izlenmeyen sorgu; sıralama ve sayfalama çağırandadır).</summary>
     IQueryable<OrderSmsExtensionWebhookEventRef> GetExtensionWebhookEvents(Guid companyId, IReadOnlyCollection<string> resources);
+
+    /// <summary>
+    /// E-Ticaret AI Asistanı'nın bu siteye yazdığı siparişlerin kaynağı; firma kaynak seçmediyse ya da asistan bu siteye
+    /// bağlı değilse null.
+    /// </summary>
+    Task<string?> GetAssistantOrderSourceAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
 
     /// <summary>Uygulamadaki aktif kargo firmaları; şirkette açık olanlar önce.</summary>
     Task<List<OrderSmsCargoOption>> GetCargoOptionsAsync(Guid companyId, CancellationToken cancellationToken = default);

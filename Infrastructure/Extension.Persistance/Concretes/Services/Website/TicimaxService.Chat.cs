@@ -25,6 +25,7 @@ public partial class TicimaxService
     private const string ProductReviewsToolName = "ticimax_get_product_reviews";
     private const string GiftVoucherToolName = "ticimax_get_gift_voucher";
     private const string UpdateOrderStatusToolName = "ticimax_update_order_status";
+    private const string SetReturnStatusToolName = "ticimax_set_return_status";
     private const string UpdateStockToolName = "ticimax_update_stock";
     private const int MaxStockUpdateItems = 20;
 
@@ -42,6 +43,19 @@ public partial class TicimaxService
         WebSiparisDurumlari.KargoyaVerildi,
         WebSiparisDurumlari.TeslimEdildi,
         WebSiparisDurumlari.TeslimEdilemedi
+    ];
+
+    /// <summary>
+    /// İade talebi akışının yazabildiği iade durumları; hangisinin yazılacağını şirketin Sipariş Takip &amp; İade ayarı söyler.
+    /// </summary>
+    private static readonly HashSet<WebSiparisDurumlari> ReturnStatuses =
+    [
+        WebSiparisDurumlari.IadeTalepAlindi,
+        WebSiparisDurumlari.KismiIadeTalebi,
+        WebSiparisDurumlari.IadeUlastiOdemeYapilacak,
+        WebSiparisDurumlari.IadeOdemeYapildi,
+        WebSiparisDurumlari.KismiIadeYapildi,
+        WebSiparisDurumlari.Iade
     ];
 
     /// <summary>
@@ -226,11 +240,45 @@ public partial class TicimaxService
                 });
                 EnsureSuccess(response);
 
-                var previousStatus = Enum.IsDefined(typeof(WebSiparisDurumlari), order.Durum)
-                    ? ((WebSiparisDurumlari)order.Durum).ToString()
-                    : order.SiparisDurumu;
+                return new TicimaxOrderStatusUpdateResult(order.ID, order.SiparisNo, StatusNameOf(order), status.ToString(), request.NotifyCustomer);
+            },
+            _ => 1,
+            cancellationToken);
+    }
 
-                return new TicimaxOrderStatusUpdateResult(order.ID, order.SiparisNo, previousStatus, status.ToString(), request.NotifyCustomer);
+    /// <inheritdoc />
+    public Task<TicimaxOrderStatusUpdateResult> SetReturnStatusAsync(
+        Guid companyId,
+        WebSiparis order,
+        WebSiparisDurumlari status,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+
+        if (!ReturnStatuses.Contains(status) && !AssignableOrderStatuses.Contains(status))
+            throw AppErrors.TicimaxInvalidOrderStatus(status.ToString());
+
+        return ExecuteOrderServiceAsync(
+            companyId,
+            SetReturnStatusToolName,
+            new { orderId = order.ID, orderNumber = order.SiparisNo, status = status.ToString() },
+            async (client, webServiceCode) =>
+            {
+                var response = await client.SetSiparisDurumAsync(webServiceCode, new SetSiparisDurumRequest
+                {
+                    SiparisID = order.ID,
+                    SiparisNo = order.SiparisNo,
+                    Durum = status,
+                    // Boş gönderilirse siparişteki takip bilgisi silinebilir; sitedeki değer geri yazılır.
+                    KargoTakipNo = order.KargoTakipNo ?? string.Empty,
+                    KargoTakipLink = order.KargoTakipLink ?? string.Empty,
+                    MailBilgilendir = false,
+                    // Talep ürünün geri geldiği anlamına gelmez: stok, mağaza iadeyi teslim alınca değişir.
+                    PreventStockOperation = true
+                });
+                EnsureSuccess(response);
+
+                return new TicimaxOrderStatusUpdateResult(order.ID, order.SiparisNo, StatusNameOf(order), status.ToString(), false);
             },
             _ => 1,
             cancellationToken);
@@ -329,6 +377,12 @@ public partial class TicimaxService
             return (null, null);
         }
     }
+
+    /// <summary>Siparişin şu anki durumunun WebSiparisDurumlari adı; tanımsız kodda sitenin yazdığı ad.</summary>
+    private static string? StatusNameOf(WebSiparis order) =>
+        Enum.IsDefined(typeof(WebSiparisDurumlari), order.Durum)
+            ? ((WebSiparisDurumlari)order.Durum).ToString()
+            : order.SiparisDurumu;
 
     /// <summary>
     /// Durum adını (KargoyaVerildi) ya da sayısını (6) WebSiparisDurumlari değerine çevirir.

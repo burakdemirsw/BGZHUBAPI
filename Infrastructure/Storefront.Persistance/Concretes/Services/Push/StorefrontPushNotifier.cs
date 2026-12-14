@@ -56,6 +56,46 @@ public sealed class StorefrontPushNotifier(
             cancellationToken);
 
     /// <inheritdoc />
+    public async Task NotifyOrderCancelledAsync(StorefrontOrderCancelPush cancel, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await publisher.PublishAsync(new PushNotificationMessage(
+                cancel.CompanyId,
+                StorefrontPushTypes.OrderCancelled,
+                cancel.IsRequest ? $"Sipariş iptal talebi · {cancel.OrderNumber}" : $"Müşteri siparişini iptal etti · {cancel.OrderNumber}",
+                Join(cancel.CustomerName, cancel.CustomerMobile, cancel.PaymentName) + CancelTodo(cancel),
+                $"{StorefrontPushTypes.ConversationsUrl}?id={cancel.SessionId}",
+                $"sf-cancel-{cancel.OrderNumber}",
+                [cancel.SessionId.ToString()]), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Asistan sipariş iptali bildirimi gönderilemedi. SessionId={SessionId}", cancel.SessionId);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task NotifyOperatorRequestedAsync(StorefrontOperatorRequestPush request, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await publisher.PublishAsync(new PushNotificationMessage(
+                request.CompanyId,
+                StorefrontPushTypes.OperatorRequested,
+                request.IsReminder ? "Müşteri hâlâ yetkili bekliyor" : "Müşteri yetkili bekliyor",
+                Join(request.VisitorName, request.VisitorPhone, request.Reason ?? "Asistanın çözemediği bir konu var"),
+                $"{StorefrontPushTypes.ConversationsUrl}?id={request.SessionId}",
+                $"sf-operator-{request.SessionId:N}",
+                [request.SessionId.ToString()]), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Asistan yetkili isteği bildirimi gönderilemedi. SessionId={SessionId}", request.SessionId);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task NotifyCatalogSyncFailedAsync(Guid companyId, Guid companyExtensionId, string? errorMessage, CancellationToken cancellationToken = default)
     {
         try
@@ -118,6 +158,12 @@ public sealed class StorefrontPushNotifier(
             logger.LogWarning(ex, "Asistan sipariş bildirimi gönderilemedi. Type={TypeCode} OrderId={OrderId}", typeCode, order.OrderId);
         }
     }
+
+    /// <summary>Mağazanın iptalden sonra yapması gerekenler.</summary>
+    private static string CancelTodo(StorefrontOrderCancelPush cancel) =>
+        (cancel.IsRequest ? ". Talebi sitenizin panelinden sonuçlandırın." : ".")
+        + (cancel.IsPaid ? " Ödenmişti; iadesini siz yapın." : "")
+        + (cancel.IsExported ? " Başka programa da aktarılmış; orada da iptal edin." : "");
 
     private static string PaymentText(StorefrontOrderPush order) => order switch
     {

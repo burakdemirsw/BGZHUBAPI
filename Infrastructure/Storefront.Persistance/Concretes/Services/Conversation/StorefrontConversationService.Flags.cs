@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Conversation;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Conversation;
 
@@ -24,6 +25,10 @@ public partial class StorefrontConversationService
     /// <inheritdoc />
     public Task<StorefrontConversationStateResponse> SetMutedAsync(Guid userId, SetStorefrontConversationMutedRequest request, CancellationToken cancellationToken = default)
         => UpdateFlagAsync(userId, request.Id, s => s.IsMuted == request.IsMuted, s => s.IsMuted = request.IsMuted, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<StorefrontConversationStateResponse> ResolveOperatorRequestAsync(Guid userId, StorefrontConversationIdRequest request, CancellationToken cancellationToken = default)
+        => UpdateFlagAsync(userId, request.Id, s => s.OperatorRequestedDate is null, StorefrontConversationRules.CloseOperatorRequest, cancellationToken);
 
     /// <inheritdoc />
     public async Task<StorefrontConversationStateResponse> SetBlockedAsync(Guid userId, SetStorefrontConversationBlockedRequest request, CancellationToken cancellationToken = default)

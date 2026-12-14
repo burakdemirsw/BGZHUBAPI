@@ -15,6 +15,15 @@ public interface IStorefrontOrderGateway
     /// <summary>Eklentinin kodu (ExtensionDefinitions.Code), örn. "ticimax".</summary>
     string ProviderCode { get; }
 
+    /// <summary>Firma kaynak seçmediyse siparişin siteye yazılan kaynağı.</summary>
+    string DefaultOrderSource { get; }
+
+    /// <summary>
+    /// Sitenin son siparişlerinde görülen sipariş kaynaklarının adları, en çok kullanılan önce; pazaryeri siparişleri
+    /// sayılmaz. Siteye ulaşılamazsa istisna fırlatır.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid companyId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Ödeme yönteminin platformdaki varsayılan kodu (eklenti için ayrı eşleme girilmemişse kullanılır); platform
     /// yöntemi desteklemiyorsa null.
@@ -44,4 +53,17 @@ public interface IStorefrontOrderGateway
 
     /// <summary>Siparişin sitedeki güncel ödeme durumu; sipariş bulunamazsa null. Siteye ulaşılamazsa istisna fırlatır.</summary>
     Task<StorefrontGatewayOrderState?> GetOrderStateAsync(Guid companyId, string externalOrderId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Platformun sipariş durum kodunun iptal açısından aşaması. Yalnız gösterim içindir; iptalde sipariş siteden yeniden
+    /// okunur (bkz. <see cref="CancelOrderAsync"/>).
+    /// </summary>
+    StorefrontOrderCancelStage GetCancelStage(int statusCode, bool hasTrackingNumber);
+
+    /// <summary>
+    /// Siparişi siteden yeniden okur; izin verilen aşamadaysa iptal eder ya da iptal talebi durumuna alır. Aşama uygun değilse
+    /// siteye yazılmaz. Sipariş yoksa null. Siteye ulaşılamazsa ya da iptalin yapıldığı doğrulanamazsa istisna fırlatır; yeniden
+    /// denemek güvenlidir.
+    /// </summary>
+    Task<StorefrontGatewayCancelResult?> CancelOrderAsync(Guid companyId, StorefrontGatewayCancelRequest request, CancellationToken cancellationToken = default);
 }

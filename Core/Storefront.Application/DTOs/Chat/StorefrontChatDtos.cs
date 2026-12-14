@@ -185,7 +185,7 @@ public record StorefrontMessageChange(Guid Id, string? Text, DateTime? EditedDat
 /// Fiyatı düşünce haber ver: create_price_alert (ProductId; oturumda telefon yoksa Phone).
 /// Beden önerisi: recommend_size (ProductId, Size).
 /// Sipariş durumu: request_order_code (Phone oturumdakinden farklıysa, OrderNumber), resend_order_code (OrderNumber),
-/// verify_order_code (Code, OrderNumber).
+/// verify_order_code (Code, OrderNumber); IsCancel: ziyaretçi siparişini iptal etmek için bakıyor. cancel_order (OrderNumber).
 /// Sipariş: start_checkout, save_customer (Customer), verify_phone (Code), resend_code, save_address (Address),
 /// use_saved_address (SavedAddressId), new_address, select_payment (PaymentMethodCode), confirm_order (ConfirmationKey, Note), edit_customer, edit_address, edit_payment.
 /// </summary>
@@ -206,7 +206,8 @@ public record StorefrontChatActionRequest(
     string? SavedAddressId = null,
     string? Phone = null,
     StorefrontSizeInput? Size = null,
-    string? OrderNumber = null);
+    string? OrderNumber = null,
+    bool IsCancel = false);
 
 /// <summary>Müşteri bilgisi formu. Telefon cep telefonudur (05XX XXX XX XX); e-posta zorunludur.</summary>
 public record StorefrontCheckoutCustomerInput(

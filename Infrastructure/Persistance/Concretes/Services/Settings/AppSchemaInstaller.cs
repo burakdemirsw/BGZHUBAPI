@@ -1,0 +1,65 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Persistance.Context;
+
+namespace Persistance.Concretes.Services.Settings
+{
+    /// <summary>
+    /// API açılırken uygulamaların yeni kolon ve tablolarını yoksa kurar (<see cref="ScriptResources"/>; her birinin kaynağı
+    /// script'in başındaki açıklamadadır). Script'ler projeye gömülüdür ve idempotenttir; elle çalıştırmak da güvenlidir.
+    /// Menü ve rol eşleşmesi script'leri burada çalışmaz.
+    /// </summary>
+    /// <remarks>
+    /// EF eşlemesindeki bir kolon veritabanında yoksa o tabloyu okuyan her istek hata verir: script'in yayından önce
+    /// çalıştırılması unutulursa diye kurulum, istek kabul edilmeden önce yapılır. Script'ler birbirinden bağımsızdır:
+    /// birinin hatası loglanır, diğerleri çalışır ve API açılır.
+    /// </remarks>
+    public sealed class AppSchemaInstaller(IServiceScopeFactory scopeFactory, ILogger<AppSchemaInstaller> logger) : IHostedService
+    {
+        private static readonly string[] ScriptResources =
+        [
+            "ReturnClaimReport.Fields.sql",
+            "ReturnClaimPolicies.Tables.sql",
+            "ReturnClaimOrderStatus.Tables.sql",
+            "StorefrontOrderCancel.Fields.sql",
+            "StorefrontOperatorRequest.Fields.sql",
+            "StorefrontOrderSource.Fields.sql",
+        ];
+
+        private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+
+        public async Task StartAsync(CancellationToken cancellationToken)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(Timeout);
+
+            using var scope = scopeFactory.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<AIMessageDbContext>();
+
+            foreach (var resource in ScriptResources)
+            {
+                try
+                {
+                    await using var stream = typeof(AppSchemaInstaller).Assembly.GetManifestResourceStream(resource)
+                        ?? throw new InvalidOperationException($"Gömülü script bulunamadı: {resource}");
+                    using var reader = new StreamReader(stream);
+                    var script = await reader.ReadToEndAsync(timeout.Token);
+
+                    await context.Database.ExecuteSqlRawAsync(script, timeout.Token);
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    logger.LogError(ex, "Uygulama tablosu / kolonu kurulamadı: {Script}. Script elle çalıştırılmalı.", resource);
+                }
+            }
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}

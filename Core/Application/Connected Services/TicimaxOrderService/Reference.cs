@@ -9360,6 +9360,8 @@ namespace TicimaxOrderService
         
         private bool MailBilgilendirField;
         
+        private bool PreventStockOperationField;
+        
         private int SiparisIDField;
         
         private string SiparisNoField;
@@ -9413,6 +9415,19 @@ namespace TicimaxOrderService
             set
             {
                 this.MailBilgilendirField = value;
+            }
+        }
+        
+        [System.Runtime.Serialization.DataMemberAttribute()]
+        public bool PreventStockOperation
+        {
+            get
+            {
+                return this.PreventStockOperationField;
+            }
+            set
+            {
+                this.PreventStockOperationField = value;
             }
         }
         

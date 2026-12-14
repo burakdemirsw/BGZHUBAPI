@@ -18,6 +18,7 @@ namespace Wms.Application.DTOs.Return;
 /// Talep açıldıktan sonra müşteriye bilgilendirme SMS'i gider (<c>return_claim_created_sms</c> şablonu).
 /// SMS de talebi kesmez: gönderilemezse <paramref name="IsSmsSent"/> false döner, sebebi <paramref name="SmsError"/>'dadır.
 /// </summary>
+/// <param name="IsApproved">Talep şirketin otomatik onay kuralına uydu ve hemen onaylandı.</param>
 public sealed record WmsReturnClaimResultResponse(
     string ReturnCode,
     string? CargoCompanyName,
@@ -30,4 +31,5 @@ public sealed record WmsReturnClaimResultResponse(
     string? CargoErrorMessage,
     bool IsSmsSent,
     string? MaskedPhone,
-    string? SmsError);
+    string? SmsError,
+    bool IsApproved);

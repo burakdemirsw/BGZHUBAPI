@@ -68,6 +68,18 @@ namespace Wms.Domain.Exceptions
         public static AppException ReturnClaimOrderBusy => new("WMS_RETURNCLAIM_017", "Bu sipariş için başka bir iade talebi işleniyor. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.Conflict);
         public static AppException ReturnClaimCardRefundNotAllowed => new("WMS_RETURNCLAIM_018", "Bu siparişin iadesi karta yapılamaz; iade tutarı banka hesabınıza aktarılır. Lütfen IBAN bilgilerinizi girin.", (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimIbanRequired => new("WMS_RETURNCLAIM_019", "Banka hesabına iade için geçerli bir IBAN ve hesap sahibi girilmelidir.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimReportRangeInvalid(int maxDays) => new("WMS_RETURNCLAIM_020", $"Başlangıç tarihi bitişten sonra olamaz ve aralık en fazla {maxDays} gün olabilir.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimExchangeVariantRequired(string? productName) => new("WMS_RETURNCLAIM_021", $"{ProductOrDefault(productName)} için yerine istediğiniz beden / rengi seçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimExchangeVariantUnavailable(string? productName) => new("WMS_RETURNCLAIM_022", $"{ProductOrDefault(productName)} için seçilen beden / renk artık stokta yok. Lütfen başka bir seçenek seçin.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimPhotoRequired(string? productName) => new("WMS_RETURNCLAIM_023", $"{ProductOrDefault(productName)} için en az bir fotoğraf eklemelisiniz.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimPhotoInvalid(int maxCount, int maxMegabytes) => new("WMS_RETURNCLAIM_024", $"Fotoğraf okunamadı. Ürün başına en fazla {maxCount} fotoğraf (JPEG, PNG ya da WebP, en fazla {maxMegabytes} MB) ekleyebilirsiniz.", (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimSiteActionInProgress => new("WMS_RETURNCLAIM_025", "Bu talep için sitede kayıt açma işlemi sürüyor. Birkaç dakika sonra sayfayı yenileyip tekrar bakın.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimNotApproved => new("WMS_RETURNCLAIM_026", "Önce iade talebi onaylanmalı.", (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimExchangeOrderInvalid(string reason) => new("WMS_RETURNCLAIM_027", reason, (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimGiftVoucherInvalid(string reason) => new("WMS_RETURNCLAIM_028", reason, (int)HttpStatusCode.Conflict);
+        public static AppException ReturnClaimPolicyInvalid(string reason) => new("WMS_RETURNCLAIM_029", reason, (int)HttpStatusCode.BadRequest);
+
+        private static string ProductOrDefault(string? productName) => string.IsNullOrWhiteSpace(productName) ? "Ürün" : $"\"{productName.Trim()}\"";
 
         // ── Sipariş aktarımı (pazaryeri / website → WMS) ──
         public static AppException OrderImportInvalidRequest(string detail) => new("WMS_ORDERIMPORT_001", $"Sipariş aktarım isteği geçersiz: {detail}", (int)HttpStatusCode.BadRequest);

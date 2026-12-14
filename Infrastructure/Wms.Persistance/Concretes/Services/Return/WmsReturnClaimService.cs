@@ -33,6 +33,14 @@ namespace Wms.Persistance.Concretes.Services.Return
     /// Talep yazıldıktan sonra paket kargo firmasına da bildirilir; bu adım talebi <b>kesmez</b>:
     /// gönderi açılamazsa talep açık kalır, sonuçta durumu bildirilir ve müşteri paketi firmanın
     /// anlaşmalı gönderi numarasıyla şubeye teslim edebilir. Hata dbo.WmsOperationLogs'a yazılır.
+    ///
+    /// Şirket o site için ayarı açtıysa sipariş sitede de seçtiği duruma geçer (talep açılınca, onaylanınca,
+    /// reddedilince), talep iptal edilir ya da silinirse önceki durumuna döner (<see cref="IOrderReturnStatusService"/>).
+    /// Siteye yazılamaması da talebi kesmez, aynı günlüğe yazılır.
+    ///
+    /// Şirketin iade kuralları (<see cref="IWmsReturnClaimPolicyService"/>, varsayılan kapalı) talebe şunları ekler: değişimde
+    /// yerine istenen beden / renk, ürünün fotoğrafı ve kurala uyan talebin hemen onaylanması. Değişim siparişi ve hediye çeki
+    /// burada açılmaz; onları onaydan sonra personel açar.
     /// </summary>
     public sealed class WmsReturnClaimService : IWmsReturnClaimService
     {
@@ -54,6 +62,9 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// <summary>Ayar tanımlı değilse paketin kargoya verilmesi için tanınan gün sayısı.</summary>
         private const int DefaultValidDayLimit = 15;
 
+        /// <summary>WmsReturnClaimLines.ItemDescription / VariantDescription kolonlarının uzunluğu.</summary>
+        private const int MaxItemTextLength = 250;
+
         /// <summary>Aynı siparişin talep kilidi için beklenecek en uzun süre.</summary>
         private const int OrderLockTimeoutMilliseconds = 15000;
 
@@ -64,7 +75,7 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// dbo.WmsAfterReturnClaimActions: iade tutarı müşterinin banka hesabına (IBAN) aktarılır.
         /// Karta iadenin kodu tanımda değişebildiği için (canlıda REFUND) kontrol bu koda göre yapılır.
         /// </summary>
-        private const string BankRefundActionCode = "BANK";
+        private const string BankRefundActionCode = WmsReturnClaimActionCodes.Bank;
 
         /// <summary>2 harf ülke kodu + 2 kontrol hanesi + hesap; TR IBAN'ları ayrıca 26 karakter olmalıdır.</summary>
         private static readonly Regex IbanPattern = new("^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$", RegexOptions.Compiled);
@@ -76,6 +87,10 @@ namespace Wms.Persistance.Concretes.Services.Return
         private readonly IWmsReturnClaimCargoService _returnClaimCargoService;
         private readonly IWmsOperationLogService _operationLogService;
         private readonly IWmsReturnClaimPushNotifier _pushNotifier;
+        private readonly IOrderReturnStatusService _orderReturnStatusService;
+        private readonly IWmsReturnClaimPolicyService _policyService;
+        private readonly IWmsReturnClaimExchangeService _exchangeService;
+        private readonly IWmsReturnClaimPhotoService _photoService;
 
         public WmsReturnClaimService(
             WmsDbContext context,
@@ -84,7 +99,11 @@ namespace Wms.Persistance.Concretes.Services.Return
             IWmsSystemUserProvider systemUserProvider,
             IWmsReturnClaimCargoService returnClaimCargoService,
             IWmsOperationLogService operationLogService,
-            IWmsReturnClaimPushNotifier pushNotifier)
+            IWmsReturnClaimPushNotifier pushNotifier,
+            IOrderReturnStatusService orderReturnStatusService,
+            IWmsReturnClaimPolicyService policyService,
+            IWmsReturnClaimExchangeService exchangeService,
+            IWmsReturnClaimPhotoService photoService)
         {
             _context = context;
             _orderTrackingService = orderTrackingService;
@@ -93,6 +112,10 @@ namespace Wms.Persistance.Concretes.Services.Return
             _returnClaimCargoService = returnClaimCargoService;
             _operationLogService = operationLogService;
             _pushNotifier = pushNotifier;
+            _orderReturnStatusService = orderReturnStatusService;
+            _policyService = policyService;
+            _exchangeService = exchangeService;
+            _photoService = photoService;
         }
 
         /// <summary>
@@ -119,9 +142,6 @@ namespace Wms.Persistance.Concretes.Services.Return
             if (!order.CanRequestReturn)
                 throw WmsErrors.ReturnClaimBlocked(order.ReturnBlockReasons);
 
-            // İade yöntemi siparişin ödeme tipine uymalı; hesaba iadede IBAN'sız talep açılmaz.
-            var refundAccount = ResolveRefundAccount(order.PaymentTypeCode, request);
-
             var extensionCode = await _context.Set<ExtensionRef>().AsNoTracking()
                 .Where(e => e.Id == extensionId)
                 .Select(e => e.Code)
@@ -129,6 +149,17 @@ namespace Wms.Persistance.Concretes.Services.Return
                 ?? throw WmsErrors.ReturnClaimNotAllowed;
 
             var normalizedOrderNumber = order.OrderNumber;
+
+            // Değişim ve hediye çeki şirketin kurallarında kapalıysa yalnız işlem adıdır; ödeme tipi kuralı onlara da uygulanır.
+            var policy = await _policyService.ReadAsync(companyId, cancellationToken);
+            var isExchange = policy.IsExchangeEnabled
+                && IsAction(request, WmsReturnClaimActionCodes.Exchange)
+                && _exchangeService.IsSupported(extensionCode);
+            var isGiftVoucher = policy.IsGiftVoucherEnabled && IsAction(request, WmsReturnClaimActionCodes.GiftVoucher);
+
+            // İade yöntemi siparişin ödeme tipine uymalı; hesaba iadede IBAN'sız talep açılmaz.
+            var refundAccount = ResolveRefundAccount(
+                order.PaymentTypeCode, request, isAvailableForAllPayments: isExchange || isGiftVoucher);
 
             // Satırlar sipariş satırına bağlanır; kalan adet aşılıyorsa müşteri bilgisi ve kargo okunmadan dönülür.
             var claimLines = BindOrderLines(request.Items, order.Items);
@@ -138,6 +169,10 @@ namespace Wms.Persistance.Concretes.Services.Return
             EnsureReturnable(claimLines, returnableBeforeLock);
 
             var lineReferences = order.Items.Select(ToLineReference).ToList();
+
+            // Fotoğraf ve yerine istenen ürün talep yazılmadan doğrulanır; eksikse müşteri aynı adımda düzeltir.
+            var newLines = await PrepareLinesAsync(
+                companyId, extensionCode, normalizedOrderNumber, request, claimLines, policy, isExchange, cancellationToken);
 
             // Belgede müşteri kartı tutulmaz; ad sağlayıcıdan maskelenmemiş olarak okunur
             // (müşteriye açık uçlar adı "B***k" biçiminde döndüğü için istekten alınamaz).
@@ -210,13 +245,15 @@ namespace Wms.Persistance.Concretes.Services.Return
                 await _context.SaveChangesAsync(ct);
 
                 var sortOrder = 0;
-                foreach (var item in claimLines.Select(l => l.Request))
+                foreach (var newLine in newLines)
                 {
+                    var line = newLine.Line;
+                    var item = line.Request;
                     var catalog = catalogLines[item];
 
                     await _context.Set<WmsReturnClaimLine>().AddAsync(new WmsReturnClaimLine
                     {
-                        Id = Guid.NewGuid(),
+                        Id = newLine.Id,
                         ClaimHeaderId = claim.Id,
                         CompanyId = companyId,
                         SortOrder = ++sortOrder,
@@ -226,8 +263,13 @@ namespace Wms.Persistance.Concretes.Services.Return
                         ItemDim1Code = catalog.ItemDim1Code,
                         Barcode = item.Barcode,
                         SourceImageUrl = item.SourceImageUrl,
+                        ItemDescription = Truncate(line.OrderItem.ProductName, MaxItemTextLength),
+                        VariantDescription = Truncate(string.Join(" / ", line.OrderItem.Options), MaxItemTextLength),
+                        UnitPrice = UnitPriceOf(line),
                         Quantity = item.Quantity,
-                        ReturnReasonCode = item.ReturnReasonCode ?? request.ReturnReasonCode,
+                        ReturnReasonCode = ReasonCodeOf(line, request),
+                        ExchangeVariantId = newLine.Exchange?.VariantId,
+                        ExchangeVariantDescription = Truncate(newLine.Exchange?.Description, MaxItemTextLength),
                         CreatedIp = createdIp,
                         CreatedDate = now,
                         UpdatedDate = now
@@ -240,20 +282,34 @@ namespace Wms.Persistance.Concretes.Services.Return
                 return (claim.Id, claim.ClaimNumber, now);
             }, cancellationToken);
 
+            await TryStorePhotosAsync(companyId, claimId, claimNumber, newLines, CancellationToken.None);
+
+            // Talep yazıldı; müşteri sayfayı kapatsa da sitedeki siparişin durumu değişir.
+            await TryMarkOrderReturnRequestedAsync(
+                companyId, extensionId, extensionCode, normalizedOrderNumber, claimNumber, lineReferences, CancellationToken.None);
+
             // Paket kargo firmasına bildirilir; talep yazıldıktan sonra yapılır ve talebi kesmez.
             var (cargoResult, cargoError) = await TryCreateCargoAsync(
                 companyId, extensionId, normalizedOrderNumber, claimNumber, request, createdIp, cancellationToken);
 
             var dayLimit = await ResolveValidDayLimitAsync(companyId, cancellationToken);
 
+            // Kurala uyan talep hemen onaylanır; müşteriye iki mesaj yerine yalnız onay SMS'i gider.
+            var approval = await TryApproveByRuleAsync(
+                companyId, claimNumber, policy, ToApprovalCandidate(request, claimLines, order.OrderDate, claimDate),
+                CancellationToken.None);
+
             // Müşteri talebin alındığını SMS ile öğrenir; talep commit edildiği için gönderim hatası talebi kesmez.
-            var sms = await TrySendCreatedSmsAsync(
-                companyId, extensionId, normalizedOrderNumber, claimNumber, request.CustomerNote, cancellationToken);
+            var sms = approval is null
+                ? await TrySendCreatedSmsAsync(
+                    companyId, extensionId, normalizedOrderNumber, claimNumber, request.CustomerNote,
+                    cargoResult?.Cargo.CargoReferenceId, cancellationToken)
+                : (IsSent: approval.Decision.IsSmsSent, approval.Decision.MaskedPhone, Error: approval.Decision.SmsError);
 
             // Mağaza yeni talebi telefonundan öğrenir. Talep yazıldı; müşteri sayfayı kapatsa da bildirim gider.
             await _pushNotifier.NotifyCreatedAsync(new WmsReturnClaimCreatedPush(
                 companyId, claimId, claimNumber, normalizedOrderNumber, request.ReturnReasonCode,
-                request.Items.Sum(i => i.Quantity), cargoResult is null, !sms.IsSent), CancellationToken.None);
+                request.Items.Sum(i => i.Quantity), cargoResult is null, !sms.IsSent, approval?.RuleName), CancellationToken.None);
 
             return new WmsReturnClaimResultResponse(
                 claimNumber,
@@ -267,8 +323,114 @@ namespace Wms.Persistance.Concretes.Services.Return
                 cargoError,
                 sms.IsSent,
                 sms.MaskedPhone,
-                sms.Error);
+                sms.Error,
+                approval is not null);
         }
+
+        /// <summary>
+        /// Talep satırlarını yazılacak hâle getirir: fotoğraflar okunur, değişimde yerine istenen ürün sitede doğrulanır.
+        /// </summary>
+        private async Task<List<NewClaimLine>> PrepareLinesAsync(
+            Guid companyId,
+            string extensionCode,
+            string orderNumber,
+            CreateWmsReturnClaimRequest request,
+            List<ClaimLine> claimLines,
+            WmsReturnClaimPolicyDto policy,
+            bool isExchange,
+            CancellationToken cancellationToken)
+        {
+            var photos = claimLines
+                .Select(l => _photoService.Prepare(policy, ReasonCodeOf(l, request), l.OrderItem.ProductName, l.Request.Photos))
+                .ToList();
+
+            var selections = isExchange
+                ? await _exchangeService.ResolveSelectionsAsync(
+                    companyId, extensionCode, orderNumber,
+                    claimLines.Select(l => new WmsExchangeSelectionRequest(
+                        l.OrderItem.LineId, l.Request.ExchangeVariantId, l.Request.Quantity, l.OrderItem.ProductName)).ToList(),
+                    cancellationToken)
+                : null;
+
+            return claimLines
+                .Select((line, index) => new NewClaimLine(Guid.NewGuid(), line, selections?[index], photos[index]))
+                .ToList();
+        }
+
+        /// <summary>Fotoğrafları saklar. Dosya deposuna ulaşılamazsa talep fotoğrafsız kalır, sebebi günlüğe yazılır.</summary>
+        private async Task TryStorePhotosAsync(
+            Guid companyId,
+            Guid claimId,
+            string claimNumber,
+            List<NewClaimLine> lines,
+            CancellationToken cancellationToken)
+        {
+            if (lines.All(l => l.Photos.Count == 0))
+                return;
+
+            try
+            {
+                await _photoService.StoreAsync(
+                    companyId, claimId, lines.Select(l => (l.Id, l.Photos)).ToList(), cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                await TryLogClaimErrorAsync(companyId, claimNumber, WmsLogPhases.Line, WmsLogCodes.Warning, ex, cancellationToken);
+            }
+        }
+
+        /// <summary>
+        /// Talep şirketin otomatik onay kurallarından birine uyuyorsa onaylar ve kuralın adını talebe yazar. Uymuyorsa ya da
+        /// onaylanamazsa null döner; talep personelin kararını bekler.
+        /// </summary>
+        private async Task<RuleApproval?> TryApproveByRuleAsync(
+            Guid companyId,
+            string claimNumber,
+            WmsReturnClaimPolicyDto policy,
+            WmsReturnClaimApprovalCandidate candidate,
+            CancellationToken cancellationToken)
+        {
+            if (WmsReturnClaimAutoApprovalMatcher.Match(policy, candidate) is not { } rule)
+                return null;
+
+            try
+            {
+                // Kargo adımı talebi ayrıca güncellemiş olabilir; karar güncel kayda yazılır.
+                _context.ChangeTracker.Clear();
+
+                var decision = await DecideAsync(
+                    companyId, claimNumber, new WmsReturnClaimDecisionRequest(companyId, claimNumber), AcceptedStatusCode,
+                    WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate, WmsReturnClaimSmsDefaults.Approved,
+                    cancellationToken, rule.Name);
+                return new RuleApproval(rule.Name, decision);
+            }
+            catch (Exception ex)
+            {
+                await TryLogClaimErrorAsync(companyId, claimNumber, WmsLogPhases.Settings, WmsLogCodes.Warning, ex, cancellationToken);
+                return null;
+            }
+        }
+
+        private static WmsReturnClaimApprovalCandidate ToApprovalCandidate(
+            CreateWmsReturnClaimRequest request,
+            List<ClaimLine> claimLines,
+            DateTime? orderDate,
+            DateTime claimDate) =>
+            new(
+                claimLines.Select(l => ReasonCodeOf(l, request)).ToList(),
+                request.AfterReturnActionCode,
+                orderDate,
+                claimDate,
+                claimLines.Sum(l => UnitPriceOf(l) * l.Request.Quantity));
+
+        private static string? ReasonCodeOf(ClaimLine line, CreateWmsReturnClaimRequest request) =>
+            line.Request.ReturnReasonCode ?? request.ReturnReasonCode;
+
+        private static decimal UnitPriceOf(ClaimLine line) =>
+            (decimal)Math.Round(line.OrderItem.UnitPrice, 2, MidpointRounding.AwayFromZero);
+
+        private static bool IsAction(CreateWmsReturnClaimRequest request, string actionCode) =>
+            string.Equals(request.AfterReturnActionCode?.Trim(), actionCode, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Talep oluşturma SMS'ini gönderir. Talep zaten yazılmış olduğundan hiçbir hata dışarı taşınmaz:
@@ -280,14 +442,15 @@ namespace Wms.Persistance.Concretes.Services.Return
             string orderNumber,
             string claimNumber,
             string? note,
+            string? cargoCode,
             CancellationToken cancellationToken)
         {
             try
             {
                 var message = await BuildClaimSmsMessageAsync(
-                    companyId, claimNumber, orderNumber, note,
+                    companyId, claimNumber, orderNumber, note, cargoCode,
                     WmsOrderTrackingSettingKeys.ReturnClaimCreatedSmsTemplate, WmsReturnClaimSmsDefaults.Created, cancellationToken);
-                var smsProviderCode = await ResolveSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
+                var smsProviderCode = await _context.ResolveOrderTrackingSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
 
                 var maskedPhone = await _orderTrackingService.SendOrderSmsAsync(
                     companyId, extensionId, orderNumber, message, smsProviderCode, cancellationToken);
@@ -339,27 +502,129 @@ namespace Wms.Persistance.Concretes.Services.Return
             catch (Exception ex)
             {
                 // Kargo firmasına ulaşılamaması talebi geçersiz kılmaz; talep açık kalır.
-                _context.ChangeTracker.Clear();
-
-                try
-                {
-                    await _operationLogService.WriteAsync(new WmsOperationLogEntry(
-                        CompanyId: companyId,
-                        ModuleCode: WmsLogModules.Claim,
-                        SeverityCode: (byte)WmsLogSeverityCode.Error,
-                        Message: ex.Message,
-                        Phase: WmsLogPhases.Cargo,
-                        Code: WmsLogCodes.ImportFailed,
-                        Detail: ex.ToString(),
-                        ApplicationCode: WmsApplicationCodes.Claim,
-                        ExternalReference: claimNumber), null, cancellationToken);
-                }
-                catch
-                {
-                    // Günlük yazılamazsa da talep sonucunu döndürmeye devam edilir.
-                }
+                await TryLogClaimErrorAsync(companyId, claimNumber, WmsLogPhases.Cargo, WmsLogCodes.ImportFailed, ex, cancellationToken);
 
                 return (null, ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Sitedeki siparişi ayarda seçilen iade durumuna alır; siparişin iade edilebilir bütün adetleri (önceki taleplerle
+        /// birlikte) talep edildiyse siparişin tamamı, edilmediyse bir kısmı için. Hata talebi kesmez, günlüğe yazılır.
+        /// </summary>
+        private async Task TryMarkOrderReturnRequestedAsync(
+            Guid companyId,
+            Guid extensionId,
+            string extensionCode,
+            string orderNumber,
+            string claimNumber,
+            List<OrderReturnLineReference> lines,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var claimedQuantities = await _returnClaimQuantityService.GetClaimedQuantitiesAsync(
+                    companyId, extensionId, orderNumber, lines, cancellationToken);
+
+                await _orderReturnStatusService.MarkRequestedAsync(
+                    companyId, extensionCode, orderNumber,
+                    OrderReturnLineReference.AreAllClaimed(lines, claimedQuantities), cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                await TryLogClaimErrorAsync(companyId, claimNumber, WmsLogPhases.Order, WmsLogCodes.OrderStatusFailed, ex, cancellationToken);
+            }
+        }
+
+        /// <summary>
+        /// Onaylanan / reddedilen talebin sitedeki siparişini ayarda seçilen duruma alır. Reddedilen siparişin başka geçerli
+        /// talebi varsa sipariş iade durumunda kalır. Hata kararı kesmez: günlüğe yazılır, sebebi döner.
+        /// </summary>
+        private async Task<string?> TryMarkOrderDecidedAsync(
+            Guid companyId,
+            WmsReturnClaim claim,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var isApproved = claim.StatusCode == AcceptedStatusCode;
+                if (isApproved || !await HasActiveClaimAsync(companyId, claim.ExtensionCode, claim.OrderNumber, cancellationToken))
+                    await _orderReturnStatusService.MarkDecidedAsync(
+                        companyId, claim.ExtensionCode, claim.OrderNumber, isApproved, cancellationToken);
+
+                return null;
+            }
+            catch (Exception ex)
+            {
+                await TryLogClaimErrorAsync(
+                    companyId, claim.ClaimNumber, WmsLogPhases.Order, WmsLogCodes.OrderStatusFailed, ex, cancellationToken);
+
+                return ex.Message;
+            }
+        }
+
+        /// <summary>Siparişin iptal ve ret dışında talebi var mı.</summary>
+        private Task<bool> HasActiveClaimAsync(
+            Guid companyId,
+            string extensionCode,
+            string orderNumber,
+            CancellationToken cancellationToken)
+            => _context.Set<WmsReturnClaim>().AsNoTracking()
+                .AnyAsync(c => c.CompanyId == companyId
+                            && c.ExtensionCode == extensionCode
+                            && c.OrderNumber == orderNumber
+                            && c.StatusCode != CancelledStatusCode
+                            && c.StatusCode != RejectedStatusCode, cancellationToken);
+
+        /// <summary>
+        /// Talep iptal edilince / silinince sitedeki siparişi talepten önceki durumuna döndürür. Siparişin başka geçerli
+        /// (iptal ve ret dışında) talebi varsa sipariş iade talebi durumunda kalır. Hata işlemi kesmez, günlüğe yazılır.
+        /// </summary>
+        private async Task TryRestoreOrderStatusAsync(
+            Guid companyId,
+            string extensionCode,
+            string orderNumber,
+            string claimNumber,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                if (!await HasActiveClaimAsync(companyId, extensionCode, orderNumber, cancellationToken))
+                    await _orderReturnStatusService.RestoreAsync(companyId, extensionCode, orderNumber, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                await TryLogClaimErrorAsync(companyId, claimNumber, WmsLogPhases.Order, WmsLogCodes.OrderStatusFailed, ex, cancellationToken);
+            }
+        }
+
+        /// <summary>Talebi kesmeyen bir hatayı dbo.WmsOperationLogs'a yazar; günlük de yazılamazsa akış bozulmaz.</summary>
+        private async Task TryLogClaimErrorAsync(
+            Guid companyId,
+            string claimNumber,
+            string phase,
+            string code,
+            Exception exception,
+            CancellationToken cancellationToken)
+        {
+            _context.ChangeTracker.Clear();
+
+            try
+            {
+                await _operationLogService.WriteAsync(new WmsOperationLogEntry(
+                    CompanyId: companyId,
+                    ModuleCode: WmsLogModules.Claim,
+                    SeverityCode: (byte)WmsLogSeverityCode.Error,
+                    Message: exception.Message,
+                    Phase: phase,
+                    Code: code,
+                    Detail: exception.ToString(),
+                    ApplicationCode: WmsApplicationCodes.Claim,
+                    ExternalReference: claimNumber), null, cancellationToken);
+            }
+            catch
+            {
+                // Günlük yazılamazsa da işlemin sonucunu döndürmeye devam edilir.
             }
         }
 
@@ -635,8 +900,11 @@ namespace Wms.Persistance.Concretes.Services.Return
                             l.SourceImageUrl,
                             l.Quantity,
                             l.ReturnReasonCode,
-                            l.ReturnReasonCode is null ? null : reasonNames.GetValueOrDefault(l.ReturnReasonCode)))
-                        .ToList());
+                            l.ReturnReasonCode is null ? null : reasonNames.GetValueOrDefault(l.ReturnReasonCode),
+                            l.ExchangeVariantDescription))
+                        .ToList(),
+                    c.ExchangeOrderNumber,
+                    c.GiftVoucherDate);
             }).ToList();
         }
 
@@ -674,9 +942,10 @@ namespace Wms.Persistance.Concretes.Services.Return
             byte statusCode,
             string templateKey,
             string defaultTemplate,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? approvalRuleName = null)
         {
-            var claim = await FindClaimAsync(companyId, claimNumber, cancellationToken);
+            var claim = await _context.FindReturnClaimAsync(companyId, claimNumber, cancellationToken);
 
             if (claim.StatusCode == CancelledStatusCode)
                 throw WmsErrors.ReturnClaimCancelled;
@@ -687,6 +956,8 @@ namespace Wms.Persistance.Concretes.Services.Return
             var now = DateTime.UtcNow;
             claim.StatusCode = statusCode;
             claim.Note = string.IsNullOrWhiteSpace(request?.Note) ? claim.Note : request.Note.Trim();
+            claim.DecidedDate = now;
+            claim.ApprovalRuleName = approvalRuleName;
             claim.UpdatedDate = now;
 
             await _context.SaveChangesAsync(cancellationToken);
@@ -704,13 +975,14 @@ namespace Wms.Persistance.Concretes.Services.Return
             if (request?.IsSendSms ?? true)
             {
                 var message = await BuildClaimSmsMessageAsync(
-                    companyId, claim.ClaimNumber, claim.OrderNumber, claim.Note, templateKey, defaultTemplate, cancellationToken);
-                var smsProviderCode = await ResolveSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
+                    companyId, claim.ClaimNumber, claim.OrderNumber, claim.Note, claim.CargoReferenceId,
+                    templateKey, defaultTemplate, cancellationToken);
+                var smsProviderCode = await _context.ResolveOrderTrackingSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
 
                 try
                 {
                     // Müşterinin telefonu siparişten okunur; siparişin sağlayıcısı belgenin kodundan çözülür.
-                    var extensionId = await ResolveExtensionIdAsync(claim.ExtensionCode, cancellationToken);
+                    var extensionId = await _context.ResolveExtensionIdAsync(claim.ExtensionCode, cancellationToken);
 
                     maskedPhone = await _orderTrackingService.SendOrderSmsAsync(
                         companyId, extensionId, claim.OrderNumber, message, smsProviderCode, cancellationToken);
@@ -724,6 +996,9 @@ namespace Wms.Persistance.Concretes.Services.Return
                 }
             }
 
+            // Karar yazıldı; personel sayfayı kapatsa da sitedeki siparişin durumu değişir.
+            var orderStatusError = await TryMarkOrderDecidedAsync(companyId, claim, CancellationToken.None);
+
             return new WmsReturnClaimDecisionResponse(
                 claim.Id,
                 claim.ClaimNumber,
@@ -734,7 +1009,8 @@ namespace Wms.Persistance.Concretes.Services.Return
                 now,
                 isSmsSent,
                 maskedPhone,
-                smsError);
+                smsError,
+                orderStatusError);
         }
 
         /// <summary>
@@ -747,7 +1023,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             WmsReturnClaimCancelRequest request,
             CancellationToken cancellationToken = default)
         {
-            var claim = await FindClaimAsync(companyId, claimNumber, cancellationToken);
+            var claim = await _context.FindReturnClaimAsync(companyId, claimNumber, cancellationToken);
             var isAlreadyCancelled = claim.StatusCode == CancelledStatusCode;
             var hasOpenCargo = await HasOpenCargoAsync(claim.Id, cancellationToken);
 
@@ -761,7 +1037,7 @@ namespace Wms.Persistance.Concretes.Services.Return
                 try
                 {
                     // Gönderi servisi talebin referans ve takip numarasını da düşürür.
-                    var extensionId = await ResolveExtensionIdAsync(claim.ExtensionCode, cancellationToken);
+                    var extensionId = await _context.ResolveExtensionIdAsync(claim.ExtensionCode, cancellationToken);
                     await _returnClaimCargoService.CancelAsync(
                         companyId, extensionId, claim.OrderNumber, claim.ClaimNumber, cancellationToken);
 
@@ -782,6 +1058,9 @@ namespace Wms.Persistance.Concretes.Services.Return
                 claim.UpdatedDate = now;
 
                 await _context.SaveChangesAsync(cancellationToken);
+
+                await TryRestoreOrderStatusAsync(
+                    companyId, claim.ExtensionCode, claim.OrderNumber, claim.ClaimNumber, CancellationToken.None);
             }
 
             var statusName = await _context.Set<WmsReturnClaimStatus>().AsNoTracking()
@@ -802,42 +1081,29 @@ namespace Wms.Persistance.Concretes.Services.Return
         }
 
         /// <summary>
-        /// İade talebini kalıcı olarak siler. Satırlar (<c>FK_WmsReturnClaimLines_Headers</c>) ve gönderi
-        /// kayıtları (<c>FK_WmsReturnClaimCargos_Claims</c>) veritabanında <c>ON DELETE CASCADE</c> ile
-        /// belgeyle birlikte silinir.
+        /// İade talebini kalıcı olarak siler. Satırlar (<c>FK_WmsReturnClaimLines_Headers</c>), gönderi
+        /// kayıtları (<c>FK_WmsReturnClaimCargos_Claims</c>) ve fotoğraf kayıtları (<c>FK_WmsReturnClaimPhotos_Claims</c>)
+        /// veritabanında <c>ON DELETE CASCADE</c> ile belgeyle birlikte silinir; fotoğraf dosyaları ayrıca silinir.
         /// </summary>
         public async Task DeleteAsync(
             Guid companyId,
             string claimNumber,
             CancellationToken cancellationToken = default)
         {
-            var claim = await FindClaimAsync(companyId, claimNumber, cancellationToken);
+            var claim = await _context.FindReturnClaimAsync(companyId, claimNumber, cancellationToken);
 
             if (await HasOpenCargoAsync(claim.Id, cancellationToken))
                 throw WmsErrors.ReturnClaimHasOpenCargo;
 
+            var photoFileIds = await _photoService.GetFileIdsAsync(claim.Id, cancellationToken);
+
             _context.Set<WmsReturnClaim>().Remove(claim);
             await _context.SaveChangesAsync(cancellationToken);
-        }
 
-        /// <summary>
-        /// Talebi şirket ve belge numarasıyla bulur. Belge numarası şirket içinde benzersizdir
-        /// (<c>UQ_WmsReturnClaims_Number</c>); sipariş numarası ve sağlayıcı dışarıdan istenmez, ikisi de
-        /// belgeden okunur. Kayıt güncelleneceği için izlemeli okunur.
-        /// </summary>
-        private async Task<WmsReturnClaim> FindClaimAsync(
-            Guid companyId,
-            string claimNumber,
-            CancellationToken cancellationToken)
-        {
-            var normalizedClaimNumber = claimNumber?.Trim();
-            if (string.IsNullOrWhiteSpace(normalizedClaimNumber))
-                throw WmsErrors.ReturnClaimNotFound;
+            await _photoService.DeleteFilesAsync(photoFileIds, CancellationToken.None);
 
-            return await _context.Set<WmsReturnClaim>()
-                .FirstOrDefaultAsync(c => c.CompanyId == companyId
-                                       && c.ClaimNumber == normalizedClaimNumber, cancellationToken)
-                ?? throw WmsErrors.ReturnClaimNotFound;
+            await TryRestoreOrderStatusAsync(
+                companyId, claim.ExtensionCode, claim.OrderNumber, claim.ClaimNumber, CancellationToken.None);
         }
 
         /// <summary>Talebin firmada açık (iptal edilmemiş) bir kargo gönderisi var mı?</summary>
@@ -845,60 +1111,35 @@ namespace Wms.Persistance.Concretes.Services.Return
             _context.Set<WmsReturnClaimCargo>().AsNoTracking()
                 .AnyAsync(c => c.ReturnClaimId == claimId && !c.IsCancelled, cancellationToken);
 
-        /// <summary>Belgede kodla tutulan siparişin sağlayıcısını extension Id'sine çevirir.</summary>
-        private async Task<Guid> ResolveExtensionIdAsync(string extensionCode, CancellationToken cancellationToken)
-        {
-            var extensionId = await _context.Set<ExtensionRef>().AsNoTracking()
-                .Where(e => e.Code == extensionCode)
-                .Select(e => e.Id)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            return extensionId == Guid.Empty ? throw WmsErrors.ReturnClaimNotFound : extensionId;
-        }
-
         /// <summary>
         /// SMS metni şirket ayarındaki şablondan üretilir; şablonda {claimNumber}, {orderNumber},
-        /// {brandName} ve {note} yer tutucuları desteklenir. Ayar boşsa koddaki varsayılan kullanılır.
+        /// {brandName}, {note} ve {cargoCode} (iade kargo kodu; gönderi açılmadıysa boş) yer tutucuları desteklenir.
+        /// Ayar boşsa koddaki varsayılan kullanılır.
         /// </summary>
         private async Task<string> BuildClaimSmsMessageAsync(
             Guid companyId,
             string claimNumber,
             string orderNumber,
             string? note,
+            string? cargoCode,
             string templateKey,
             string defaultTemplate,
             CancellationToken cancellationToken)
         {
-            var template = await ResolveSettingAsync(companyId, templateKey, cancellationToken);
+            var template = await _context.ResolveOrderTrackingSettingAsync(companyId, templateKey, cancellationToken);
             if (string.IsNullOrWhiteSpace(template))
                 template = defaultTemplate;
 
-            var brandName = await ResolveSettingAsync(companyId, WmsOrderTrackingSettingKeys.BrandName, cancellationToken);
-            if (string.IsNullOrWhiteSpace(brandName))
-            {
-                brandName = await _context.Set<CompanyRef>().AsNoTracking()
-                    .Where(c => c.Id == companyId)
-                    .Select(c => c.Name)
-                    .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
-            }
+            var brandName = await _context.ResolveBrandNameAsync(companyId, cancellationToken);
 
             return template
                 .Replace("{claimNumber}", claimNumber)
                 .Replace("{orderNumber}", orderNumber)
                 .Replace("{brandName}", brandName)
                 .Replace("{note}", note ?? string.Empty)
+                .Replace("{cargoCode}", cargoCode ?? string.Empty)
                 .Trim();
         }
-
-        /// <summary>Takip ekranı ayarını çözer: şirket değeri → tanımın varsayılanı (pasif tanım yok sayılır).</summary>
-        private async Task<string?> ResolveSettingAsync(Guid companyId, string settingKey, CancellationToken cancellationToken) =>
-            await _context.Set<WmsOrderTrackingSettingDefinition>().AsNoTracking()
-                .Where(d => d.SettingKey == settingKey && d.IsActive)
-                .Select(d => _context.Set<WmsOrderTrackingSetting>()
-                    .Where(v => v.CompanyId == companyId && v.SettingKey == settingKey)
-                    .Select(v => v.SettingValue)
-                    .FirstOrDefault() ?? d.DefaultValue)
-                .FirstOrDefaultAsync(cancellationToken);
 
         /// <summary>İade paketinin gönderilebileceği kargo şirketleri; kod ve ad extension tanımından okunur.</summary>
         public async Task<List<WmsCargoCompanyResponse>> GetCargoCompaniesAsync(
@@ -961,6 +1202,9 @@ namespace Wms.Persistance.Concretes.Services.Return
 
         private static string? Clean(string? value) =>
             string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        private static string? Truncate(string? value, int maxLength) =>
+            Clean(value) is { } text ? text.Length <= maxLength ? text : text[..maxLength] : null;
 
         /// <summary>
         /// Belge numarası: <c>1-RC-{sıra}</c>. Sıra satırı yoksa açılır; eşzamanlı çağrılarda
@@ -1034,15 +1278,8 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// <summary>Talebin geçerlilik süresi şirket ayarından okunur; tanım yoksa 15 gün.</summary>
         private async Task<int> ResolveValidDayLimitAsync(Guid companyId, CancellationToken cancellationToken)
         {
-            var key = WmsOrderTrackingSettingKeys.ReturnClaimValidDayLimit;
-
-            var raw = await _context.Set<WmsOrderTrackingSettingDefinition>().AsNoTracking()
-                .Where(d => d.SettingKey == key && d.IsActive)
-                .Select(d => _context.Set<WmsOrderTrackingSetting>()
-                    .Where(v => v.CompanyId == companyId && v.SettingKey == key)
-                    .Select(v => v.SettingValue)
-                    .FirstOrDefault() ?? d.DefaultValue)
-                .FirstOrDefaultAsync(cancellationToken);
+            var raw = await _context.ResolveOrderTrackingSettingAsync(
+                companyId, WmsOrderTrackingSettingKeys.ReturnClaimValidDayLimit, cancellationToken);
 
             return int.TryParse(raw, out var days) && days > 0 ? days : DefaultValidDayLimit;
         }
@@ -1050,19 +1287,20 @@ namespace Wms.Persistance.Concretes.Services.Return
         /// <summary>
         /// İade tutarının nereye döneceğini siparişin ödeme tipine göre doğrular ve belgeye yazılacak
         /// hesap bilgisini döner. Kartla (online) ödenmeyen siparişte (havale, kapıda ödeme nakit / kart,
-        /// ödeme tipi bilinmeyen) yalnızca banka hesabına iade seçilebilir. Hesaba iadede panel tutarı
+        /// ödeme tipi bilinmeyen) para iadesi yalnızca banka hesabına yapılabilir; şirketin açtığı değişim ve hediye çeki
+        /// para iadesi olmadığı için her siparişte seçilebilir. Hesaba iadede panel tutarı
         /// bu bilgiyle gönderdiği için geçerli IBAN ve hesap sahibi zorunludur.
         /// IBAN boşluksuz ve büyük harfle saklanır.
         /// </summary>
         private static (string? Iban, string? AccountName) ResolveRefundAccount(
             string? paymentTypeCode,
-            CreateWmsReturnClaimRequest request)
+            CreateWmsReturnClaimRequest request,
+            bool isAvailableForAllPayments)
         {
             var isCardPayment = paymentTypeCode == OrderTrackingPaymentTypeCodes.CreditCard;
-            var isBankRefund = string.Equals(
-                request.AfterReturnActionCode?.Trim(), BankRefundActionCode, StringComparison.OrdinalIgnoreCase);
+            var isBankRefund = IsAction(request, BankRefundActionCode);
 
-            if (!isCardPayment && !isBankRefund)
+            if (!isCardPayment && !isBankRefund && !isAvailableForAllPayments)
                 throw WmsErrors.ReturnClaimCardRefundNotAllowed;
 
             var iban = string.Concat((request.Iban ?? string.Empty).Where(c => !char.IsWhiteSpace(c)))
@@ -1168,6 +1406,16 @@ namespace Wms.Persistance.Concretes.Services.Return
         private sealed record ClaimLine(
             OrderTrackingItemResponse OrderItem,
             CreateWmsReturnClaimLineRequest Request);
+
+        /// <summary>Yazılmaya hazır talep satırı: kimliği, değişimde yerine istenen ürün ve fotoğrafları.</summary>
+        private sealed record NewClaimLine(
+            Guid Id,
+            ClaimLine Line,
+            WmsExchangeSelection? Exchange,
+            IReadOnlyList<byte[]> Photos);
+
+        /// <summary>Talebi kendiliğinden onaylayan kural ve kararın sonucu.</summary>
+        private sealed record RuleApproval(string RuleName, WmsReturnClaimDecisionResponse Decision);
 
         /// <summary>Satırın WMS kataloğuyla eşlenmiş kodları; eşleşmeyen alan boştur.</summary>
         private sealed record CatalogCodes(

@@ -89,9 +89,19 @@ internal static partial class StorefrontConversationRules
     /// <summary>Sohbeti arşive kaldırır; archivedByUserId null ise arşivden çıkarır.</summary>
     public static void SetArchived(StorefrontChatSession session, Guid? archivedByUserId, DateTime now)
     {
+        if (archivedByUserId is not null)
+            CloseOperatorRequest(session);
         session.IsArchived = archivedByUserId is not null;
         session.ArchivedByUserId = archivedByUserId;
         session.ArchivedDate = archivedByUserId is null ? null : now;
+    }
+
+    /// <summary>Yetkiliye bildirme isteğini kapatır: temsilci yazdı, ilgilenildi işaretledi ya da sohbeti arşivledi.</summary>
+    public static void CloseOperatorRequest(StorefrontChatSession session)
+    {
+        session.OperatorRequestedDate = null;
+        session.OperatorNotifiedDate = null;
+        session.OperatorRequestReason = null;
     }
 
     /// <summary>Oturumun son mesaj özetini yazar; mesaj kalmadıysa (hepsi silindi) boşalır ve sohbet listelenmez.</summary>

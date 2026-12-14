@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Collections.Generic;
+using System.Net;
 
 namespace Domain.Exceptions
 {
@@ -445,6 +446,11 @@ namespace Domain.Exceptions
         public static AppException TicimaxTooManyStockItems(int max) => new("TICIMAX_015", $"Tek seferde en fazla {max} ürünün stoğu güncellenebilir.", (int)HttpStatusCode.BadRequest);
         public static AppException TicimaxInvalidStockQuantity(string? key) => new("TICIMAX_016", $"Geçersiz stok adedi ({key}): 0 ya da daha büyük bir sayı olmalıdır.", (int)HttpStatusCode.BadRequest);
         public static AppException TicimaxVariantNotResolved(string key, int matchCount) => new("TICIMAX_017", matchCount == 0 ? $"'{key}' ile eşleşen ürün varyasyonu bulunamadı." : $"'{key}' birden çok varyasyonla eşleşti ({matchCount}); barkod ile belirtin.", (int)HttpStatusCode.BadRequest);
+        public static AppException TicimaxPreviousOrderStatusNotFound => new("TICIMAX_018", "Siparişin iade talebinden önceki durumu Ticimax'ta bulunamadı; sipariş durumu değiştirilmedi.", (int)HttpStatusCode.NotFound);
+        public static AppException TicimaxOrderMemberMissing => new("TICIMAX_019", "Siparişin Ticimax'ta bağlı olduğu üye bulunamadı; bu işlemi sitenin kendi panelinden yapın.", (int)HttpStatusCode.Conflict);
+        public static AppException TicimaxExchangeVariantUnavailable(string? productName) => new("TICIMAX_020", $"Değişim için seçilen {(string.IsNullOrWhiteSpace(productName) ? "ürün" : $"\"{productName}\" seçeneği")} artık sitede satışta değil ya da stoğu yetmiyor.", (int)HttpStatusCode.Conflict);
+        public static AppException TicimaxExchangeOrderRejected(string? reason) => new("TICIMAX_021", string.IsNullOrWhiteSpace(reason) ? "Ticimax değişim siparişini açmadı ve sebep bildirmedi. Sitede yeni sipariş olup olmadığını kontrol edin." : $"Ticimax değişim siparişini açmadı: {reason}", (int)HttpStatusCode.BadGateway);
+        public static AppException TicimaxGiftVoucherNotVerified(IEnumerable<string> codes) => new("TICIMAX_022", $"Hediye çeki sitede istenen tutarla açılamadı, müşteriye kod gönderilmedi. Ticimax panelinde şu kodlu çekleri silin ve çeki elle açın: {string.Join(", ", codes)}", (int)HttpStatusCode.BadGateway);
 
         /// <summary>
         /// Ticimax API'den dönen dinamik hata mesajları için factory method.
@@ -620,6 +626,7 @@ namespace Domain.Exceptions
 
         /// <summary>Şirket siteyi Sipariş Takip &amp; İade'de kapatmış: müşteri paneli ve yeni sipariş bağlantısı çalışmaz.</summary>
         public static AppException OrderTrackingSiteNotInUse => new("ORDERTRACK_011", "Bu e-ticaret sitesi sipariş takip uygulamasında kullanıma kapalı.", (int)HttpStatusCode.NotFound);
+        public static AppException OrderTrackingExchangeOrderNotSupported => new("ORDERTRACK_012", "Bu e-ticaret sitesinde değişim siparişi buradan açılamıyor; siparişi sitenin panelinden açıp numarasını talebe yazın.", (int)HttpStatusCode.BadRequest);
 
         // ── Müşteri doğrulama kodu (SMS) ──
         public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);

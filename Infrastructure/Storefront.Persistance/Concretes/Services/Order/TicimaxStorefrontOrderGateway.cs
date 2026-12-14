@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
+using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Repositories;
 using Extension.Application.Services.Marketplace;
 using Extension.Domain.Entities;
@@ -29,15 +30,20 @@ namespace Storefront.Persistance.Concretes.Services.Order;
 /// </summary>
 public class TicimaxStorefrontOrderGateway(
     IMarketplaceCredentialProvider credentialProvider,
+    ITicimaxService ticimaxService,
     IExtensionRequestLogRepository requestLogRepository,
     ILogger<TicimaxStorefrontOrderGateway> logger) : IStorefrontOrderGateway
 {
     /// <summary>
-    /// Siparişin Ticimax'teki kaynağı; siparişi Ticimax'ten alan sistemler (Nebim) kaynağı buradan okur. E-Ticaret SMS bu
-    /// kaynağı <c>dbo.OrderSmsProviderChannels</c>'ta "bgzhub" anahtarıyla tanır: değişirse orada da tanımlanmalıdır,
-    /// yoksa asistanın siparişlerine SMS gitmez.
+    /// Firma kaynak seçmediyse siparişin Ticimax'teki kaynağı; siparişi Ticimax'ten alan sistemler (Nebim) kaynağı buradan
+    /// okur. E-Ticaret SMS bu kaynağı <c>dbo.OrderSmsProviderChannels</c>'ta "bgzhub" anahtarıyla tanır: değişirse orada da
+    /// tanımlanmalıdır, yoksa asistanın siparişlerine SMS gitmez (firmanın seçtiği kaynağı widget ayarından okur).
     /// </summary>
     private const string OrderSource = "BGZHUB";
+    /// <summary>Sipariş kaynakları sitenin son siparişlerinden çıkarılır: en fazla bu kadar gün ve sayfa.</summary>
+    private const int SourceScanDays = 90;
+    private const int SourceScanPageSize = 100;
+    private const int SourceScanMaxPages = 3;
     private const string CountryName = "Türkiye";
     private const int MaxResponseLogLength = 4000;
     private const int MaxErrorLogLength = 1000;
@@ -52,6 +58,23 @@ public class TicimaxStorefrontOrderGateway(
 
     /// <summary>WebSiparis.Durum: İptal, İade, Silinmiş, İade Ödemesi Yapıldı, Teslim Öncesi İptal.</summary>
     private static readonly int[] ClosedStatuses = [8, 9, 10, 13, 14];
+
+    /// <summary>Durum kodunun iptal açısından aşaması; listede olmayan durumda (kargoda, teslim, iade) sipariş iptal edilemez.</summary>
+    private static readonly Dictionary<WebSiparisDurumlari, StorefrontOrderCancelStage> CancelStages = new()
+    {
+        [WebSiparisDurumlari.OnSiparis] = StorefrontOrderCancelStage.AwaitingPreparation,
+        [WebSiparisDurumlari.OnayBekliyor] = StorefrontOrderCancelStage.AwaitingPreparation,
+        [WebSiparisDurumlari.Onaylandi] = StorefrontOrderCancelStage.AwaitingPreparation,
+        [WebSiparisDurumlari.OdemeBekliyor] = StorefrontOrderCancelStage.AwaitingPreparation,
+        [WebSiparisDurumlari.Paketleniyor] = StorefrontOrderCancelStage.Preparing,
+        [WebSiparisDurumlari.TedarikEdiliyor] = StorefrontOrderCancelStage.Preparing,
+        [WebSiparisDurumlari.IptalTalebi] = StorefrontOrderCancelStage.CancelRequested,
+        [WebSiparisDurumlari.Iptal] = StorefrontOrderCancelStage.Cancelled,
+        [WebSiparisDurumlari.TeslimOncesiIptal] = StorefrontOrderCancelStage.Cancelled,
+    };
+
+    /// <summary>Tutarı teslimatta alınan ödeme tipleri (Kapıda Nakit, Kapıda Kredi Kartı, Mağazada Öde); onaylı olsa da para alınmamıştır.</summary>
+    private static readonly int[] PayOnDeliveryTypes = [2, 3, 27];
 
     /// <summary>
     /// Ticimax'in ödeme tipi kodları (WebSiparisOdeme.OdemeTipi; bkz. Extension TicimaxPaymentTypeMap):
@@ -69,6 +92,34 @@ public class TicimaxStorefrontOrderGateway(
 
     /// <inheritdoc />
     public string ProviderCode => StorefrontCodes.SourceProviders.Ticimax;
+
+    /// <inheritdoc />
+    public string DefaultOrderSource => OrderSource;
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        // Ticimax kaynak listesi vermez; kaynaklar siparişlerden okunur.
+        var startDate = DateTime.Now.AddDays(-SourceScanDays);
+        var orders = new List<WebSiparis>();
+        for (var page = 1; page <= SourceScanMaxPages; page++)
+        {
+            var batch = await ticimaxService.SearchOrdersAsync(companyId,
+                new TicimaxOrderSearchQuery(StartDate: startDate, Page: page, PageSize: SourceScanPageSize), cancellationToken);
+            orders.AddRange(batch);
+            if (batch.Count < SourceScanPageSize)
+                break;
+        }
+
+        // Pazaryeri kaynağı önerilmez: sohbetten verilen sipariş o pazaryerinden gelmiş gibi görünürdü.
+        return orders
+            .Where(o => !o.IsMarketplace && !string.IsNullOrWhiteSpace(o.SiparisKaynagi))
+            .GroupBy(o => o.SiparisKaynagi.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.Key)
+            .ToList();
+    }
 
     /// <inheritdoc />
     public int? GetDefaultPaymentType(string paymentMethodCode)
@@ -281,6 +332,7 @@ public class TicimaxStorefrontOrderGateway(
         var now = DateTime.Now;
         var phone = ToTicimaxPhone(order.Customer.MobilePhone);
         var address = order.ShippingAddress;
+        var sourceName = string.IsNullOrWhiteSpace(order.SourceName) ? OrderSource : order.SourceName.Trim();
 
         var request = new WebSiparisSaveRequest
         {
@@ -315,7 +367,7 @@ public class TicimaxStorefrontOrderGateway(
             IndirimTutari = 0,
             // Kayıt ISO kodu ister (TRY); "TL" "Para Birimi Bulunamadı" ile reddedilir (sipariş listesi ise TL döner).
             ParaBirimi = order.CurrencyCode.ToUpperInvariant(),
-            SiparisKaynagi = OrderSource,
+            SiparisKaynagi = sourceName,
             SiparisNotu = BuildNote(order),
             SmsGonder = false,
             TeslimatTarihi = now,
@@ -334,7 +386,9 @@ public class TicimaxStorefrontOrderGateway(
                 OdemeTipi = order.Payment.ExternalPaymentType,
                 OdemeSecenekID = order.Payment.ExternalPaymentOptionId ?? 0,
                 HavaleHesapID = order.Payment.ExternalBankAccountId ?? 0,
+                // Tahsil edilecek tutar kapıda ödeme ücretini de içerir; ücret ayrıca kendi alanında bildirilir.
                 Tutar = (double)order.GrandTotal,
+                KapidaOdemeTutari = (double)order.Payment.Fee,
                 OdemeDurumu = (int)PaymentStatusOf(order.Payment),
                 OdemeNotu = order.Payment.CardPayment is { } card ? $"PayTR sipariş no: {card.Reference}" : string.Empty,
                 Tarih = now,
@@ -348,8 +402,10 @@ public class TicimaxStorefrontOrderGateway(
             billingAddressId,
             paymentType = order.Payment.ExternalPaymentType,
             cardPayment = order.Payment.CardPayment,
+            paymentFee = order.Payment.Fee,
             total = order.GrandTotal,
             vatTotal,
+            source = sourceName,
             lines = order.Lines.Select(l => new { variantId = l.ExternalVariantId, l.Quantity, l.UnitPrice }),
         };
 
@@ -381,7 +437,7 @@ public class TicimaxStorefrontOrderGateway(
     {
         var orderId = ParseId(externalOrderId, "sipariş");
         var (siteUrl, code) = await GetCredentialsAsync(companyId, cancellationToken);
-        using var client = new SiparisServisClient(CreateBinding(siteUrl, StateTimeout), new EndpointAddress(BuildEndpoint(siteUrl, "SiparisServis.svc")));
+        using var client = CreateOrderClient(siteUrl);
 
         var orders = await CallAsync(companyId, "storefront_get_order_state", new { orderId },
             async () => await client.SelectSiparisAsync(code, BuildOrderFilter(orderId), SingleOrderPaging) ?? [],
@@ -395,8 +451,105 @@ public class TicimaxStorefrontOrderGateway(
         IsClosed: ClosedStatuses.Contains(order.Durum),
         IsAwaitingPayment: AwaitingPaymentStatuses.Contains(order.Durum));
 
+    /// <inheritdoc />
+    public StorefrontOrderCancelStage GetCancelStage(int statusCode, bool hasTrackingNumber)
+    {
+        var stage = CancelStages.GetValueOrDefault((WebSiparisDurumlari)statusCode, StorefrontOrderCancelStage.NotCancellable);
+        // Kargo gönderisi açılmış paketin durumu sitede henüz değişmemiş olabilir.
+        return hasTrackingNumber && stage is StorefrontOrderCancelStage.AwaitingPreparation or StorefrontOrderCancelStage.Preparing
+            ? StorefrontOrderCancelStage.NotCancellable
+            : stage;
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontGatewayCancelResult?> CancelOrderAsync(Guid companyId, StorefrontGatewayCancelRequest request, CancellationToken cancellationToken = default)
+    {
+        var (siteUrl, code) = await GetCredentialsAsync(companyId, cancellationToken);
+        if (await FindOrderByNumberAsync(companyId, siteUrl, code, request.OrderNumber) is not { } order)
+            return null;
+
+        var stage = CancelStageOf(order);
+        var canCancel = stage == StorefrontOrderCancelStage.AwaitingPreparation
+            || (stage == StorefrontOrderCancelStage.Preparing && request.CanCancelWhilePreparing);
+        if (!canCancel)
+            return ToCancelResult(order, stage, isChanged: false);
+
+        // Yazma başladıktan sonra ziyaretçi sayfayı kapatsa da sonucu okunur.
+        var target = request.IsRequestOnly ? WebSiparisDurumlari.IptalTalebi : WebSiparisDurumlari.Iptal;
+        try
+        {
+            await SetCancelStatusAsync(companyId, siteUrl, code, order, target);
+        }
+        catch (Exception ex) when (ex is CommunicationException or TimeoutException)
+        {
+            // Cevap gelmese de durum değişmiş olabilir; sitedeki hâline bakılır.
+            var current = await FindOrderByNumberAsync(companyId, siteUrl, code, request.OrderNumber);
+            if (current?.Durum != (int)target)
+                throw;
+        }
+
+        return ToCancelResult(order, CancelStages[target], isChanged: true);
+    }
+
+    private async Task SetCancelStatusAsync(Guid companyId, string siteUrl, string code, WebSiparis order, WebSiparisDurumlari target)
+    {
+        using var client = CreateOrderClient(siteUrl);
+        var response = await CallAsync(companyId, "storefront_cancel_order",
+            new { orderId = order.ID, orderNumber = order.SiparisNo, previousStatus = order.Durum, status = target.ToString() },
+            () => client.SetSiparisDurumAsync(code, new SetSiparisDurumRequest
+            {
+                SiparisID = order.ID,
+                SiparisNo = order.SiparisNo,
+                Durum = target,
+                // Boş gönderilirse siparişteki bilgi silinebilir; sitedeki değer geri yazılır.
+                KargoTakipNo = order.KargoTakipNo ?? string.Empty,
+                KargoTakipLink = order.KargoTakipLink ?? string.Empty,
+                MailBilgilendir = false,
+                // Talep siparişi iptal etmez, stok değişmez; iptalde stok sitenin kendi kuralıyla geri döner.
+                PreventStockOperation = target == WebSiparisDurumlari.IptalTalebi,
+            }),
+            r => new { isError = r?.IsError },
+            GetStatusRejection);
+
+        if (GetStatusRejection(response) is { } rejection)
+            throw new InvalidOperationException($"Ticimax sipariş iptalini kabul etmedi: {rejection}");
+    }
+
+    private static string? GetStatusRejection(SetSiparisDurumResponse? response) => response switch
+    {
+        null => "Cevap boş döndü.",
+        { IsError: true } => string.IsNullOrWhiteSpace(response.ErrorMessage) ? "Neden belirtilmedi." : response.ErrorMessage,
+        _ => null,
+    };
+
+    /// <summary>Pazaryerinden aktarılmış siparişin iptali o pazaryerinden yapılır.</summary>
+    private StorefrontOrderCancelStage CancelStageOf(WebSiparis order) => order.IsMarketplace
+        ? StorefrontOrderCancelStage.NotCancellable
+        : GetCancelStage(order.Durum, !string.IsNullOrWhiteSpace(order.KargoTakipNo));
+
+    private static StorefrontGatewayCancelResult ToCancelResult(WebSiparis order, StorefrontOrderCancelStage stage, bool isChanged) => new(
+        stage,
+        isChanged,
+        IsPaid: order.Odemeler?.Any(p => p.Onaylandi == (int)WebOdemeDurumlari.Onaylandi && !PayOnDeliveryTypes.Contains(p.OdemeTipi)) == true,
+        IsExported: order.EntegrasyonAktarildi);
+
+    private async Task<WebSiparis?> FindOrderByNumberAsync(Guid companyId, string siteUrl, string code, string orderNumber)
+    {
+        using var client = CreateOrderClient(siteUrl);
+        var orders = await CallAsync(companyId, "storefront_get_order_by_number", new { orderNumber },
+            async () => await client.SelectSiparisAsync(code, BuildOrderFilter(AllOrders, orderNumber), SingleOrderPaging) ?? [],
+            found => new { found.Count });
+
+        return orders.FirstOrDefault(o => string.Equals(o.SiparisNo?.Trim(), orderNumber, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static SiparisServisClient CreateOrderClient(string siteUrl)
+        => new(CreateBinding(siteUrl, StateTimeout), new EndpointAddress(BuildEndpoint(siteUrl, "SiparisServis.svc")));
+
     /// <summary>Ticimax int filtrelerinde -1 "tümü" demektir.</summary>
-    private static WebSiparisFiltre BuildOrderFilter(int orderId) => new()
+    private const int AllOrders = -1;
+
+    private static WebSiparisFiltre BuildOrderFilter(int orderId, string orderNumber = "") => new()
     {
         SiparisID = orderId,
         EntegrasyonAktarildi = -1,
@@ -407,7 +560,7 @@ public class TicimaxStorefrontOrderGateway(
         SiparisDurumu = -1,
         TedarikciID = -1,
         UyeID = -1,
-        SiparisNo = string.Empty,
+        SiparisNo = orderNumber,
         UrunGetir = false,
         OdemeGetir = true,
     };

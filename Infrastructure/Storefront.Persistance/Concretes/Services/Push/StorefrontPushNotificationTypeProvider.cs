@@ -20,6 +20,12 @@ public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTy
 
     public IReadOnlyList<PushNotificationTypeDefinition> Types { get; } =
     [
+        new(StorefrontPushTypes.OperatorRequested,
+            "Müşteri yetkili bekliyor",
+            "Asistan bir konuyu çözemediğinde müşteriye \"Yetkiliye bildireyim mi?\" diye sorar; müşteri onaylarsa gelir. Konu ve müşterinin telefonu bildirimde yazar, cevabınızı sohbete yazarsınız. Kapatırsanız asistan bildirmeyi önermez.",
+            StorefrontPushTypes.ConversationsUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 0),
         new(StorefrontPushTypes.OrderUncertain,
             "Sonucu belirsiz sipariş",
             "Asistan siparişi sitenize gönderdi ama sonucu alamadığında. Müşteriye mağazanın kendisine döneceği söylenir; siparişin sitede açılıp açılmadığını kontrol edip müşteriye dönün.",
@@ -38,21 +44,27 @@ public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTy
             StorefrontPushTypes.ConversationsUrl,
             IsDefaultEnabled: true,
             SortOrder: 3),
+        new(StorefrontPushTypes.OrderCancelled,
+            "Müşteri siparişini iptal etti",
+            "Müşteri siparişini sohbetten iptal ettiğinde ya da iptal talebi gönderdiğinde. Sipariş ödenmişse tutarı sizin iade etmeniz gerektiği yazar.",
+            StorefrontPushTypes.ConversationsUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 4),
         new(StorefrontPushTypes.CatalogSyncFailed,
             "Ürün listesi güncellenemiyor",
             "Asistan ürünleri sitenizden okuyamadığında; ürün, fiyat ve stok bilgisi güncel olmayabilir. Yalnız sorun ilk başladığında gelir, düzelene kadar tekrar etmez.",
             StorefrontPushTypes.SettingsMenuUrl,
             IsDefaultEnabled: true,
-            SortOrder: 4),
+            SortOrder: 5),
         new(StorefrontPushTypes.NewMessage,
             "Yeni mesaj geldi",
             "Ziyaretçi sitenizdeki sohbete mesaj yazdığında; asistan cevap verse de gelir (aşağıdaki seçenek kapalıyken). Aynı sohbetin yeni bildirimi öncekinin yerine geçer. Sohbeti siz devraldıysanız cevabınızın beklendiği yazar.",
             StorefrontPushTypes.ConversationsUrl,
             IsDefaultEnabled: true,
-            SortOrder: 5,
+            SortOrder: 6,
             PushNotificationParameterDefinition.Bool(
                 "Yalnız cevabımı bekleyen sohbetlerde gönder",
-                "Asistanın cevapladığı sohbetlerde bildirim gelmez; yalnız sizin devraldığınız sohbetlere mesaj yazılınca gelir.",
+                "Asistanın cevapladığı sohbetlerde bildirim gelmez; yalnız sizin devraldığınız ya da müşterinin yetkili beklediği sohbetlere mesaj yazılınca gelir.",
                 false))
     ];
 }

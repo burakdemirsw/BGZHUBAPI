@@ -20,6 +20,7 @@ using Storefront.Persistance.Concretes.Services.Conversation;
 using Storefront.Persistance.Concretes.Services.Customer;
 using Storefront.Persistance.Concretes.Services.ImageSearch;
 using Storefront.Persistance.Concretes.Services.Geography;
+using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.Order;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
 using Storefront.Persistance.Concretes.Services.Push;
@@ -163,6 +164,10 @@ public static class StorefrontServiceRegistration
 
         // Sipariş durumu: telefon SMS koduyla doğrulanır, sipariş Sipariş Takip & İade'nin okuyucusuyla siteden okunur.
         services.AddScoped<IStorefrontOrderStatusService, StorefrontOrderStatusService>();
+        services.AddScoped<IStorefrontOrderCancelService, StorefrontOrderCancelService>();
+
+        // "Yetkiliye bildireyim mi?": asistanın çözemediği konu, müşteri onaylarsa mağazaya bildirilir.
+        services.AddScoped<IStorefrontOperatorRequestService, StorefrontOperatorRequestService>();
 
         // Telefon bildirimleri: tipler API açılırken yazılır; sipariş sonucu ve ürün listesi sorunları bildirilir.
         services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, StorefrontPushNotificationTypeProvider>();

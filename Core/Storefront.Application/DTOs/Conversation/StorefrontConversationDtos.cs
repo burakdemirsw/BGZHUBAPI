@@ -7,8 +7,8 @@ using Storefront.Application.DTOs.Chat;
 namespace Storefront.Application.DTOs.Conversation;
 
 /// <summary>
-/// Sohbetler listesinin sekmesi: all (tümü), online (sohbet penceresi şu an açık), waiting (AI durduruldu ya da
-/// şirketin AI kredisi bitti, son mesaj ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü), rated (ziyaretçi puan verdi),
+/// Sohbetler listesinin sekmesi: all (tümü), online (sohbet penceresi şu an açık), waiting (ziyaretçi yetkiliye bildirilmesini
+/// istedi; ya da AI durduruldu / şirketin AI kredisi bitti ve son mesaj ziyaretçinin: temsilci cevabı bekliyor), unread (okunmamış ziyaretçi mesajı var), ordered (siparişe dönüştü), rated (ziyaretçi puan verdi),
 /// disliked (ziyaretçi en az bir cevabı yetersiz buldu), starred (yıldızlı mesajı var), mine (oturumdaki kullanıcıya atanan), archived (arşive kaldırılan).
 /// Arşivdeki sohbet yalnız archived sekmesinde listelenir ve sayılır.
 /// </summary>
@@ -45,6 +45,7 @@ public record StorefrontConversationListRequest(
 /// kadarki cevapları gördü (null: bilinmiyor). RatingScore: ziyaretçinin verdiği puan (1-5; vermediyse null).
 /// DislikedCount: ziyaretçinin yetersiz bulduğu cevap sayısı. AssignedUserName: sohbetin atandığı kullanıcı (atanmadıysa null).
 /// IsMarkedUnread: temsilci elle okunmadı işaretledi (UnreadCount 0 olabilir). LabelIds: sohbetin etiketleri.
+/// OperatorRequestedDate: ziyaretçi yetkiliye bildirilmesini istedi, henüz cevap yazılmadı (istek yoksa null).
 /// </summary>
 public record StorefrontConversationListItemResponse(
     Guid Id,
@@ -70,7 +71,8 @@ public record StorefrontConversationListItemResponse(
     bool IsMuted,
     bool IsMarkedUnread,
     bool IsBlocked,
-    IReadOnlyList<Guid> LabelIds);
+    IReadOnlyList<Guid> LabelIds,
+    DateTime? OperatorRequestedDate);
 
 /// <summary>Sekmelerin sayıları (arama ve tarihten bağımsız, şirketin bütün sohbetleri).</summary>
 public record StorefrontConversationCountsResponse(
@@ -125,7 +127,10 @@ public record StorefrontConversationMessageResponse(
     DateTime? DeliveredDate = null,
     DateTime? ReadDate = null);
 
-/// <summary>Sohbette AI'nın, okunmamışın, atamanın, arşivin, sabitlemenin, sessizin ve engelin durumu.</summary>
+/// <summary>
+/// Sohbette AI'nın, okunmamışın, atamanın, arşivin, sabitlemenin, sessizin ve engelin durumu. OperatorRequestedDate /
+/// OperatorRequestReason: ziyaretçinin açık "yetkiliye bildir" isteği ve konusu (yoksa null).
+/// </summary>
 public record StorefrontConversationStateResponse(
     Guid Id,
     bool IsAiPaused,
@@ -144,7 +149,9 @@ public record StorefrontConversationStateResponse(
     bool IsMarkedUnread,
     bool IsBlocked,
     string? BlockedByName,
-    DateTime? BlockedDate);
+    DateTime? BlockedDate,
+    DateTime? OperatorRequestedDate,
+    string? OperatorRequestReason);
 
 /// <summary>
 /// Sohbetin müşterisi (sohbette sipariş bilgisi girildiyse; girilmediyse yalnız sohbet başındaki telefon dolu).

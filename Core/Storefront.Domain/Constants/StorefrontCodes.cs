@@ -289,6 +289,8 @@ public static class StorefrontCodes
         public const string SizeForm = "size_form";
         /// <summary>Önerilen beden: gerekçe, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri.</summary>
         public const string SizeResult = "size_result";
+        /// <summary>"Yetkiliye bildireyim mi?": onay düğmesi; bildirilince aynı kart onay olarak gelir.</summary>
+        public const string OperatorRequest = "operator_request";
         /// <summary>Ziyaretçi mesajında: yazarken detayına baktığı ürün.</summary>
         public const string ViewedProduct = "viewed_product";
         public const string Page = "page";
@@ -334,6 +336,11 @@ public static class StorefrontCodes
         public const string ResendOrderCode = "resend_order_code";
         /// <summary>Kod girildi (code, orderNumber).</summary>
         public const string VerifyOrderCode = "verify_order_code";
+        /// <summary>Sipariş durumu kartındaki "Siparişi iptal et" onaylandı (orderNumber).</summary>
+        public const string CancelOrder = "cancel_order";
+
+        /// <summary>"Yetkiliye bildireyim mi?" kartındaki "Evet, bildir". Sipariş gerektirmez.</summary>
+        public const string RequestOperator = "request_operator";
 
         /// <summary>Beden formu gönderildi (productId, size). Sipariş gerektirmez.</summary>
         public const string RecommendSize = "recommend_size";
@@ -376,7 +383,31 @@ public static class StorefrontCodes
         public const string InProgress = "in_progress";
         public const string Delivered = "delivered";
         public const string Cancelled = "cancelled";
+        /// <summary>İptal talebi mağazada; sipariş henüz iptal edilmedi.</summary>
+        public const string CancelRequested = "cancel_requested";
         public const string Refunded = "refunded";
+    }
+
+    /// <summary>Ziyaretçi siparişini iptal edince ne olacağı (StorefrontWidgets.OrderCancelMode).</summary>
+    public static class OrderCancelModes
+    {
+        /// <summary>Sipariş sitede hemen iptal edilir.</summary>
+        public const string Cancel = "cancel";
+        /// <summary>Sipariş sitede "iptal talebi" durumuna geçer; mağaza sonuçlandırır.</summary>
+        public const string Request = "request";
+
+        public static readonly string[] All = [Cancel, Request];
+    }
+
+    /// <summary>Siparişin hangi aşamaya kadar sohbetten iptal edilebileceği (StorefrontWidgets.OrderCancelLimit).</summary>
+    public static class OrderCancelLimits
+    {
+        /// <summary>Mağaza hazırlamaya başlayana kadar.</summary>
+        public const string BeforePreparation = "preparation";
+        /// <summary>Kargoya verilene kadar.</summary>
+        public const string BeforeShipping = "shipping";
+
+        public static readonly string[] All = [BeforePreparation, BeforeShipping];
     }
 
     /// <summary>Sipariş sonucu kartının durumu (order_result.status).</summary>

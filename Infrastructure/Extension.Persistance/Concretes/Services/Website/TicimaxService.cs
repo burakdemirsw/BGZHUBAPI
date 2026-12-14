@@ -32,6 +32,8 @@ public partial class TicimaxService(
     private const int MaxProductPageSize = 100;
     private const int DefaultOrderPageSize = 25;
     private const int MaxOrderPageSize = 100;
+    /// <summary>Sipariş sayarken aynı anda okunan sayfa; site servisi yorulmasın diye düşük tutulur.</summary>
+    private const int OrderCountParallelPages = 4;
     private const int MaxStockLookupResults = 10;
     private const int MaxResponseLogLength = 10000;
     private const int MaxErrorLogLength = 1000;
@@ -91,6 +93,46 @@ public partial class TicimaxService(
 
         return await SelectOrdersOrThrowAsync(companyId, filtre, sayfalama, cancellationToken);
     }
+
+    /// <inheritdoc />
+    public async Task<int?> CountOrdersAsync(
+        Guid companyId, DateTime startDate, DateTime endDate, int maxOrders, CancellationToken cancellationToken = default)
+    {
+        if (startDate > endDate)
+            throw AppErrors.TicimaxInvalidDateRange;
+
+        // Sayım sürerken gelen sipariş sayfaları kaydırabilir; aynı sipariş iki kez sayılmasın diye kimlikler tutulur.
+        var orderIds = new HashSet<int>();
+        var maxPages = (int)Math.Ceiling(maxOrders / (double)MaxOrderPageSize);
+
+        for (var firstPage = 1; firstPage <= maxPages; firstPage += OrderCountParallelPages)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Ürün ve ödeme detayı istenmez: yalnız kimlik ve durum gerekir.
+            var pages = await Task.WhenAll(Enumerable.Range(firstPage, OrderCountParallelPages).Select(page =>
+            {
+                var query = new TicimaxOrderQuery(StartDate: startDate, EndDate: endDate, Page: page, PageSize: MaxOrderPageSize);
+                return SelectOrdersOrThrowAsync(
+                    companyId, BuildSelectOrderFilter(query, includeDetails: false), BuildSelectOrderPaging(query), cancellationToken);
+            }));
+
+            orderIds.UnionWith(pages.SelectMany(p => p).Where(IsCountedOrder).Select(o => o.ID));
+
+            if (pages.Any(p => p.Count < MaxOrderPageSize))
+                return orderIds.Count;
+        }
+
+        return null;
+    }
+
+    private static bool IsCountedOrder(WebSiparis order) =>
+        (WebSiparisDurumlari)order.Durum is not (WebSiparisDurumlari.OnSiparis
+            or WebSiparisDurumlari.OnayBekliyor
+            or WebSiparisDurumlari.OdemeBekliyor
+            or WebSiparisDurumlari.Iptal
+            or WebSiparisDurumlari.Silinmis
+            or WebSiparisDurumlari.TeslimOncesiIptal);
 
     /// <summary>
     /// Tek siparişi ID ya da numarasıyla okur; servis hatası fırlatılır.

@@ -18,7 +18,7 @@ namespace OrderSms.Persistance.Concretes.Services;
 public sealed class OrderSmsChannelService(
     IOrderSmsReferenceRepository referenceRepository,
     IOrderSmsRepository<OrderSmsSetting> settingRepository,
-    IOrderSmsRepository<OrderSmsProviderChannel> channelRepository,
+    OrderSmsKnownChannelReader knownChannelReader,
     IOrderSmsRepository<OrderSmsChannelSetting> channelSettingRepository,
     ILogger<OrderSmsChannelService> logger) : IOrderSmsChannelService
 {
@@ -30,7 +30,7 @@ public sealed class OrderSmsChannelService(
         if (source is null)
             return new OrderSmsChannelsResponse(null, null, []);
 
-        var definitions = await GetDefinitions(source.ProviderCode).ToListAsync(cancellationToken);
+        var definitions = await knownChannelReader.GetAsync(source.ProviderCode, source.CompanyExtensionId, cancellationToken);
         var settings = await channelSettingRepository
             .GetWhere(s => s.SourceCompanyExtensionId == source.CompanyExtensionId, tracking: false)
             .ToListAsync(cancellationToken);
@@ -48,8 +48,8 @@ public sealed class OrderSmsChannelService(
                      ?? throw OrderSmsErrors.SourceNotSelected;
 
         var key = OrderSmsChannelKey.Normalize(request.ChannelKey);
-        var definition = await GetDefinitions(source.ProviderCode)
-            .FirstOrDefaultAsync(c => c.ChannelKey == key, cancellationToken);
+        var definition = (await knownChannelReader.GetAsync(source.ProviderCode, source.CompanyExtensionId, cancellationToken))
+            .FirstOrDefault(c => c.ChannelKey == key);
         var setting = await FindSettingAsync(source.CompanyExtensionId, key, cancellationToken);
 
         // Yalnız listedeki kaynak değiştirilir: bilinen ya da bir siparişte görülmüş.
@@ -96,9 +96,6 @@ public sealed class OrderSmsChannelService(
 
         return ToResponse(OrderSmsChannelList.Resolve(key, null, definition, setting));
     }
-
-    private IQueryable<OrderSmsProviderChannel> GetDefinitions(string providerCode)
-        => channelRepository.GetWhere(c => c.ProviderCode == providerCode && c.IsActive, tracking: false);
 
     private Task<OrderSmsChannelSetting?> FindSettingAsync(Guid sourceId, string key, CancellationToken cancellationToken)
         => channelSettingRepository

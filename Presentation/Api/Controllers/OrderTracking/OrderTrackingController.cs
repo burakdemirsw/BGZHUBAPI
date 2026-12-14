@@ -45,6 +45,7 @@ public class OrderTrackingController : ControllerBase
     private readonly IOrderTrackingSiteSelectionService _siteSelectionService;
     private readonly IOrderTrackingUsageService _usageService;
     private readonly IWmsOrderTrackingPanelSettingService _panelSettingService;
+    private readonly IWmsReturnClaimReportService _returnClaimReportService;
 
     public OrderTrackingController(
         IOrderTrackingService orderTrackingService,
@@ -55,7 +56,8 @@ public class OrderTrackingController : ControllerBase
         IOrderTrackingLinkService orderTrackingLinkService,
         IOrderTrackingSiteSelectionService siteSelectionService,
         IOrderTrackingUsageService usageService,
-        IWmsOrderTrackingPanelSettingService panelSettingService)
+        IWmsOrderTrackingPanelSettingService panelSettingService,
+        IWmsReturnClaimReportService returnClaimReportService)
     {
         _orderTrackingService = orderTrackingService;
         _returnCatalogService = returnCatalogService;
@@ -66,6 +68,7 @@ public class OrderTrackingController : ControllerBase
         _siteSelectionService = siteSelectionService;
         _usageService = usageService;
         _panelSettingService = panelSettingService;
+        _returnClaimReportService = returnClaimReportService;
     }
 
     /// <summary>Bağlantıyı açan personel; token'da kullanıcı yoksa boş kalır.</summary>
@@ -352,6 +355,35 @@ public class OrderTrackingController : ControllerBase
     {
         var data = await _panelSettingService.SaveAsync(CurrentUserId ?? Guid.Empty, request, cancellationToken);
         return Ok(ApiResponse<WmsOrderTrackingPanelSettingsResponse>.Success(data));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════
+    // İade raporu: personel ekranı (/otp/reports)
+    // ══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Aralıkta açılan iade taleplerinin özeti: sayılar, nedenler, en çok iade edilen ürünler ve bedenler, ortalama
+    /// sonuçlanma süresi. Yetki ister; kullanıcı yalnız kendi şirketini okur.
+    /// </summary>
+    [HttpPost("return-claims/report")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimReportResponse>>> GetReturnClaimReportAsync(
+        [FromBody] WmsReturnClaimReportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimReportService.GetAsync(CurrentUserId ?? Guid.Empty, request, cancellationToken);
+        return Ok(ApiResponse<WmsReturnClaimReportResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Aralığın iade oranı. Sipariş sayısı e-ticaret sitesinden okunduğu için rapordan ayrıdır (uzun sürebilir). Yetki ister.
+    /// </summary>
+    [HttpPost("return-claims/report/rate")]
+    public async Task<ActionResult<ApiResponse<WmsReturnClaimRateResponse>>> GetReturnClaimRateAsync(
+        [FromBody] WmsReturnClaimReportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimReportService.GetRateAsync(CurrentUserId ?? Guid.Empty, request, cancellationToken);
+        return Ok(ApiResponse<WmsReturnClaimRateResponse>.Success(data));
     }
 
     // ══════════════════════════════════════════════════════════════════════════════

@@ -6,7 +6,7 @@ namespace Storefront.Application.DTOs.Payment;
 /// <summary>
 /// Panel: ödeme yönteminin widget'ın bağlı olduğu eklentideki karşılığı. ExternalPaymentType boşsa sipariş platformun
 /// varsayılan koduyla (DefaultExternalPaymentType) gönderilir. RequiresAccount: yöntem mağazanın ödeme hesabını (PayTR)
-/// ister; hesap kaydedilmediyse IsConfigured false'tur ve yöntem açılamaz.
+/// ister; hesap kaydedilmediyse IsConfigured false'tur ve yöntem açılamaz. CashOnDelivery yalnız kapıda ödemede doludur.
 /// </summary>
 public record StorefrontPaymentMappingResponse(
     string Code,
@@ -18,18 +18,35 @@ public record StorefrontPaymentMappingResponse(
     int? ExternalPaymentOptionId,
     int? ExternalBankAccountId,
     bool RequiresAccount,
-    bool IsConfigured);
+    bool IsConfigured,
+    StorefrontCashOnDeliverySettings? CashOnDelivery);
+
+/// <summary>
+/// Kapıda ödemenin üst limiti ve ücret aralıkları. MaxOrderAmount: yöntemin sunulduğu en yüksek sepet tutarı (dahil), null sınır
+/// yok. Aralıklar küçükten büyüğedir ve birbirine bitişiktir; hiçbirine girmeyen tutardan ücret alınmaz.
+/// </summary>
+public record StorefrontCashOnDeliverySettings(decimal? MaxOrderAmount, IReadOnlyList<StorefrontPaymentFeeTier> FeeTiers);
+
+/// <summary>
+/// Sepet tutarı MinAmount ile MaxAmount arasındaysa (ikisi de dahil) siparişe Fee eklenir. İki aralığın ortak sınırındaki tutar
+/// alttaki aralığındır: 0-900 ve 900-1.885'te 900 TL ilk aralığa girer.
+/// </summary>
+public record StorefrontPaymentFeeTier(decimal MinAmount, decimal MaxAmount, decimal Fee);
 
 /// <summary>Ödeme yöntemi eşlemelerini birlikte kaydeder; listede olmayan yöntem değişmez.</summary>
 public record SaveStorefrontPaymentMappingsRequest(IReadOnlyList<SaveStorefrontPaymentMappingItem> Items);
 
-/// <summary>Tek ödeme yönteminin ayarı. Kod alanları boş ya da 0 ise kullanılmaz (tipte varsayılan alınır).</summary>
+/// <summary>
+/// Tek ödeme yönteminin ayarı. Kod alanları boş ya da 0 ise kullanılmaz (tipte varsayılan alınır). CashOnDelivery null ise kayıtlı
+/// limit ve ücretler değişmez; kapıda ödeme olmayan yöntemde kullanılmaz.
+/// </summary>
 public record SaveStorefrontPaymentMappingItem(
     string Code,
     bool IsEnabled,
     int? ExternalPaymentType,
     int? ExternalPaymentOptionId,
-    int? ExternalBankAccountId);
+    int? ExternalBankAccountId,
+    StorefrontCashOnDeliverySettings? CashOnDelivery = null);
 
 /// <summary>
 /// Panel: mağazanın PayTR hesabı. Parola ve gizli anahtar dönmez, yalnız kayıtlı olduğu (IsConfigured) bilinir. CallbackUrl

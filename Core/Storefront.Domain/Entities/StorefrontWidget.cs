@@ -1,5 +1,6 @@
 using System;
 using Domain.Entities.Common;
+using Storefront.Domain.Constants;
 
 namespace Storefront.Domain.Entities;
 
@@ -35,6 +36,11 @@ public class StorefrontWidget : BaseEntity
     public string? BankTransferInfo { get; set; }
     /// <summary>Siparişin gönderileceği Ticimax kargo firması (KargoFirmaId).</summary>
     public int? ShippingCompanyExternalId { get; set; }
+    /// <summary>
+    /// Sohbetten verilen siparişin sitedeki kaynağı (Ticimax SiparisKaynagi). Boşsa platformun varsayılanı yazılır
+    /// (IStorefrontOrderGateway.DefaultOrderSource). E-Ticaret SMS bu adı asistanın kaynağı olarak tanır.
+    /// </summary>
+    public string? OrderSourceName { get; set; }
     /// <summary>Müşteri temsilcisi mesai saatleri ziyaretçiye bildirilsin.</summary>
     public bool IsWorkingHoursEnabled { get; set; }
     /// <summary>Açık günler ve saatleri (JSON; gün 1 Pazartesi ... 7 Pazar, Türkiye saati); listede olmayan gün kapalıdır.</summary>
@@ -72,6 +78,15 @@ public class StorefrontWidget : BaseEntity
     public bool IsOrderStatusEnabled { get; set; }
     /// <summary>Sipariş durumu için doğrulama kodunu gönderen terminal (şirketin NetGSM / Telsam eklentisi); özellik açıkken zorunludur.</summary>
     public Guid? OrderStatusSmsCompanyExtensionId { get; set; }
+    /// <summary>
+    /// Telefonunu doğrulayan ziyaretçi siparişini sohbetten iptal edebilir (varsayılan kapalı). Yalnız
+    /// <see cref="IsOrderStatusEnabled"/> açıkken çalışır: iptal düğmesi sipariş durumu kartındadır.
+    /// </summary>
+    public bool IsOrderCancelEnabled { get; set; }
+    /// <summary>İptal hemen mi yapılır, mağazaya talep olarak mı gider (<see cref="StorefrontCodes.OrderCancelModes"/>).</summary>
+    public string OrderCancelMode { get; set; } = StorefrontCodes.OrderCancelModes.Cancel;
+    /// <summary>Siparişin hangi aşamaya kadar iptal edilebileceği (<see cref="StorefrontCodes.OrderCancelLimits"/>).</summary>
+    public string OrderCancelLimit { get; set; } = StorefrontCodes.OrderCancelLimits.BeforePreparation;
     /// <summary>Sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünsün (varsayılan açık).</summary>
     public bool IsSizeFinderEnabled { get; set; } = true;
     /// <summary>

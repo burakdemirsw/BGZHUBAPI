@@ -27,6 +27,7 @@ public static class OrderTrackingPushTypes
 /// <param name="ItemCount">İade edilen toplam adet.</param>
 /// <param name="CargoFailed">İade kargosu kargo firmasında açılamadı.</param>
 /// <param name="SmsFailed">Müşteriye "talebiniz alındı" SMS'i gidemedi.</param>
+/// <param name="ApprovalRuleName">Talebi kendiliğinden onaylayan kural; personelin kararını bekleyen talepte null.</param>
 public sealed record WmsReturnClaimCreatedPush(
     Guid CompanyId,
     Guid ClaimId,
@@ -35,4 +36,5 @@ public sealed record WmsReturnClaimCreatedPush(
     string? ReturnReasonCode,
     int ItemCount,
     bool CargoFailed,
-    bool SmsFailed);
+    bool SmsFailed,
+    string? ApprovalRuleName = null);

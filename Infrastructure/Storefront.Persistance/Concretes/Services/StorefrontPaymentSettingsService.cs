@@ -87,6 +87,8 @@ public class StorefrontPaymentSettingsService(
             mapping.ExternalPaymentType = type ?? 0; // 0: platformun varsayılanı
             mapping.ExternalPaymentOptionId = optionId;
             mapping.ExternalBankAccountId = bankAccountId;
+            if (method.IsCashOnDelivery && item.CashOnDelivery is { } cashOnDelivery)
+                StorefrontCashOnDeliveryRules.Apply(mapping, cashOnDelivery, method.Description);
             mapping.LastUpdatedUserId = userId;
             mapping.UpdatedDate = now;
         }
@@ -158,5 +160,8 @@ public class StorefrontPaymentSettingsService(
             mapping?.ExternalPaymentOptionId,
             mapping?.ExternalBankAccountId,
             StorefrontPaymentRules.RequiresAccount(method.Code),
-            !StorefrontPaymentRules.RequiresAccount(method.Code) || account is not null);
+            !StorefrontPaymentRules.RequiresAccount(method.Code) || account is not null,
+            method.IsCashOnDelivery
+                ? new StorefrontCashOnDeliverySettings(mapping?.MaxOrderAmount, StorefrontCashOnDeliveryRules.ReadTiers(mapping))
+                : null);
 }

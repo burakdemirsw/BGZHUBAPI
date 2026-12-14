@@ -101,6 +101,8 @@ public class StorefrontPaymentMethodService(
                 method.IsCashOnDelivery,
                 externalType.Value,
                 mapping?.ExternalPaymentOptionId,
-                mapping?.ExternalBankAccountId);
+                mapping?.ExternalBankAccountId,
+                method.IsCashOnDelivery ? mapping?.MaxOrderAmount : null,
+                method.IsCashOnDelivery ? StorefrontCashOnDeliveryRules.ReadTiers(mapping) : []);
     }
 }

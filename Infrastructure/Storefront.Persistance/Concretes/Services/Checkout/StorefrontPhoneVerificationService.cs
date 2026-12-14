@@ -26,10 +26,15 @@ public class StorefrontPhoneVerificationService(
     private const int MaxAttempts = 5;
     private const int MaxSends = 3;
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan RecentVerification = TimeSpan.FromMinutes(30);
 
     /// <inheritdoc />
     public bool IsVerified(StorefrontChatSession session, string phone)
         => string.Equals(session.VerifiedPhone, phone, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public bool IsRecentlyVerified(StorefrontChatSession session, string phone)
+        => IsVerified(session, phone) && session.PhoneVerifiedDate >= DateTime.UtcNow - RecentVerification;
 
     /// <inheritdoc />
     public bool HasPendingCode(StorefrontChatSession session, string phone)
@@ -109,6 +114,7 @@ public class StorefrontPhoneVerificationService(
         }
 
         session.VerifiedPhone = session.PhoneCodePhone;
+        session.PhoneVerifiedDate = now;
         session.PhoneCodeHash = null;
         session.PhoneCodePhone = null;
         session.PhoneCodeExpireDate = null;

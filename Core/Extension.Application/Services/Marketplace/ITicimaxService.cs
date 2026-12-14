@@ -41,6 +41,13 @@ public interface ITicimaxService
     Task<List<WebSiparis>> GetOrdersByStatusDateAsync(Guid companyId, TicimaxOrderStatusDateQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Tarih aralığındaki (Türkiye saati) geçerli siparişleri sayar: ön sipariş, ödemesi / onayı bekleyen, iptal edilmiş
+    /// ve silinmiş siparişler sayılmaz. Ticimax toplam sayı vermediği için siparişler sayfa sayfa okunur; aralıkta
+    /// <paramref name="maxOrders"/>'dan çok sipariş varsa null döner. Servis hatası fırlatılır.
+    /// </summary>
+    Task<int?> CountOrdersAsync(Guid companyId, DateTime startDate, DateTime endDate, int maxOrders, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ürün kartlarını varyasyonları (stok, fiyat) ile birlikte getirir.
     /// </summary>
     Task<List<TicimaxProductResponse>> GetProductsAsync(Guid companyId, TicimaxProductQuery query, CancellationToken cancellationToken = default);
@@ -107,7 +114,27 @@ public interface ITicimaxService
     Task<TicimaxOrderStatusUpdateResult> UpdateOrderStatusAsync(Guid companyId, TicimaxUpdateOrderStatusRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// İade talebi akışının durum yazması: siparişi iade durumlarından birine ya da bir hazırlık / teslimat durumuna alır;
+    /// iptal ve silme yazılamaz. Stok hareketi yapılmaz, Ticimax müşteriye e-posta göndermez, siparişin kargo takip bilgisi
+    /// korunur.
+    /// </summary>
+    /// <param name="order">Siteden okunmuş sipariş.</param>
+    Task<TicimaxOrderStatusUpdateResult> SetReturnStatusAsync(Guid companyId, WebSiparis order, WebSiparisDurumlari status, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Varyasyonların stok adedini barkod / ürün koduyla bulup günceller; sonra Ticimax'tan yeniden okuyup sonucu döner.
     /// </summary>
     Task<List<TicimaxStockUpdateResult>> UpdateStocksAsync(Guid companyId, TicimaxUpdateStockRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// İade yerine değişimde müşterinin seçtiği ürünler için sipariş açar (SaveSiparis). Site siparişi reddederse sitenin
+    /// mesajıyla istisna fırlatılır.
+    /// </summary>
+    Task<TicimaxSavedOrder> CreateExchangeOrderAsync(Guid companyId, WebSiparisSaveRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Hediye çeki açar (HediyeCekiOlustur) ve sitedeki kodunu döner. Sitenin çeki nasıl kaydettiği
+    /// <see cref="GetGiftVoucherAsync"/> ile ayrıca okunmalıdır.
+    /// </summary>
+    Task<string> CreateGiftVoucherAsync(Guid companyId, WebHediyeCekiOlusturRequest request, CancellationToken cancellationToken = default);
 }

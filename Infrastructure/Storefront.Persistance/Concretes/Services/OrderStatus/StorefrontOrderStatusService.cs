@@ -9,6 +9,7 @@ using Extension.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.Chat;
+using Storefront.Application.DTOs.Order;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Constants;
@@ -26,6 +27,7 @@ public class StorefrontOrderStatusService(
     IStorefrontReferenceRepository referenceRepository,
     IStorefrontPhoneVerificationService phoneVerification,
     IOrderTrackingOrderReader orderReader,
+    IStorefrontOrderCancelService cancelService,
     StorefrontOrderGatewayResolver gatewayResolver,
     ILogger<StorefrontOrderStatusService> logger) : IStorefrontOrderStatusService
 {
@@ -44,6 +46,7 @@ public class StorefrontOrderStatusService(
         StorefrontCodes.ChatActions.RequestOrderCode,
         StorefrontCodes.ChatActions.ResendOrderCode,
         StorefrontCodes.ChatActions.VerifyOrderCode,
+        StorefrontCodes.ChatActions.CancelOrder,
     };
 
     /// <inheritdoc />
@@ -55,7 +58,7 @@ public class StorefrontOrderStatusService(
 
     /// <inheritdoc />
     public async Task<StorefrontOrderStatusLookup> LookupAsync(
-        StorefrontWidget widget, StorefrontChatSession session, string? orderNumber, CancellationToken cancellationToken = default)
+        StorefrontWidget widget, StorefrontChatSession session, string? orderNumber, bool isCancel, CancellationToken cancellationToken = default)
     {
         // Numarayı model yazar; okunamayan numara aramayı durdurmaz, ziyaretçi kartta düzeltir.
         var number = CleanOrderNumber(orderNumber) is { Length: <= MaxOrderNumberLength } cleaned ? cleaned : null;
@@ -63,14 +66,14 @@ public class StorefrontOrderStatusService(
         if (StorefrontContactRules.TryNormalizeMobile(session.VerifiedPhone) is { } phone)
         {
             if (number is null && await IsOrderNumberRequiredAsync(widget, cancellationToken))
-                return new StorefrontOrderStatusLookup(Statuses.NeedsOrderNumber, await LookupCardAsync(widget, session, null, cancellationToken));
+                return new StorefrontOrderStatusLookup(Statuses.NeedsOrderNumber, await LookupCardAsync(widget, session, null, isCancel, cancellationToken));
 
-            return await ReadAsync(widget, session, phone, number, cancellationToken);
+            return await ReadAsync(widget, session, phone, number, isCancel, cancellationToken);
         }
 
         StorefrontChatCard card = session.PhoneCodePhone is { } pending && phoneVerification.HasPendingCode(session, pending)
-            ? CodeCard(session, number)
-            : await LookupCardAsync(widget, session, number, cancellationToken);
+            ? CodeCard(session, number, isCancel)
+            : await LookupCardAsync(widget, session, number, isCancel, cancellationToken);
         return new StorefrontOrderStatusLookup(Statuses.NeedsVerification, card);
     }
 
@@ -86,12 +89,16 @@ public class StorefrontOrderStatusService(
         if (orderNumber?.Length > MaxOrderNumberLength)
             throw StorefrontErrors.FieldTooLong("Sipariş numarası", MaxOrderNumberLength);
 
+        if (action == StorefrontCodes.ChatActions.CancelOrder)
+            return await CancelAsync(widget, session, orderNumber ?? throw StorefrontErrors.FieldRequired("Sipariş numarası"), client, cancellationToken);
+
+        var isCancel = request.IsCancel;
         if (action == StorefrontCodes.ChatActions.VerifyOrderCode)
         {
             await phoneVerification.VerifyAsync(session, request.Code, cancellationToken);
             // Sipariş okunamasa da doğrulama kaybolmaz; kod ikinci kez kullanılamaz.
             await sessionRepository.SaveChangesAsync();
-            return ToResult(await LookupAsync(widget, session, orderNumber, cancellationToken));
+            return ToResult(await LookupAsync(widget, session, orderNumber, isCancel, cancellationToken), isCancel);
         }
 
         // Numarasız arama yapılamayan platformda boş yere SMS gönderilmez.
@@ -103,13 +110,63 @@ public class StorefrontOrderStatusService(
             ? session.PhoneCodePhone ?? throw StorefrontErrors.VerificationCodeExpired
             : RequestedPhone(session, request.Phone);
 
-        if (phoneVerification.IsVerified(session, phone))
-            return ToResult(await ReadAsync(widget, session, phone, orderNumber, cancellationToken));
+        // Bekleyen kod varsa numara iptal için yeniden doğrulanıyordur; "tekrar gönder" yeni kod gönderir.
+        if (!isResend && phoneVerification.IsVerified(session, phone))
+            return ToResult(await ReadAsync(widget, session, phone, orderNumber, isCancel, cancellationToken), isCancel);
 
         if (isResend || !phoneVerification.HasPendingCode(session, phone))
             await SendCodeAsync(widget, session, phone, client, cancellationToken);
 
-        return new StorefrontActionResult("Telefonunuza gönderilen 6 haneli kodu girin.", CodeCard(session, orderNumber));
+        return new StorefrontActionResult("Telefonunuza gönderilen 6 haneli kodu girin.", CodeCard(session, orderNumber, isCancel));
+    }
+
+    /// <summary>
+    /// Karttaki "Siparişi iptal et". Numara yeniden denetlenir: iptal geri alınamadığı için telefon yakın zamanda doğrulanmış ve
+    /// sipariş o numaranın olmalıdır. Doğrulama eskidiyse yeni kod gönderilir, kod girilince sipariş düğmesiyle yeniden gelir.
+    /// </summary>
+    private async Task<StorefrontActionResult> CancelAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string orderNumber, StorefrontClientContext client, CancellationToken cancellationToken)
+    {
+        if (await cancelService.GetPolicyAsync(widget, cancellationToken) is null)
+            throw StorefrontErrors.OrderCancelUnavailable;
+
+        if (StorefrontContactRules.TryNormalizeMobile(session.VerifiedPhone) is not { } phone)
+            return ToResult(await LookupAsync(widget, session, orderNumber, isCancel: true, cancellationToken), isCancel: true);
+
+        if (!phoneVerification.IsRecentlyVerified(session, phone))
+        {
+            if (!phoneVerification.HasPendingCode(session, phone))
+                await SendCodeAsync(widget, session, phone, client, cancellationToken);
+            return new StorefrontActionResult(
+                "Siparişinizi iptal edebilmek için telefonunuza gönderilen 6 haneli kodu girin.", CodeCard(session, orderNumber, isCancel: true));
+        }
+
+        if (await FindOwnOrderAsync(widget, session, phone, orderNumber, cancellationToken) is not { } order)
+            return ToResult(
+                new StorefrontOrderStatusLookup(Statuses.NotFound, await LookupCardAsync(widget, session, orderNumber, isCancel: true, cancellationToken)),
+                isCancel: true);
+
+        var outcome = await cancelService.CancelAsync(
+            widget,
+            session,
+            new StorefrontOrderCancelRequest(order.OrderNumber.Trim(), phone, order.DeliveryAddress?.RecipientName ?? order.CustomerName, order.Payment?.Name),
+            cancellationToken);
+        return new StorefrontActionResult(outcome.Text, new StorefrontOrderStatusCard([ToItem(order, widget, outcome.Stage, cancelMode: null)]));
+    }
+
+    /// <summary>Doğrulanan numaranın bu numaralı siparişi; yoksa null. Site okunamazsa ziyaretçi yeniden deneyebilir.</summary>
+    private async Task<OrderTrackingProviderOrder?> FindOwnOrderAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string phone, string orderNumber, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await FindOrdersAsync(widget, phone, orderNumber, cancellationToken)).FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "İptal edilecek sipariş okunamadı. Session={SessionId}", session.Id);
+            throw StorefrontErrors.OrderCancelFailed;
+        }
     }
 
     private async Task SendCodeAsync(
@@ -144,19 +201,21 @@ public class StorefrontOrderStatusService(
     /// Doğrulanan numaranın siparişleri. Site okunamazsa hata fırlatılmaz: ziyaretçi doğrulanmıştır, karttan yeniden deneyebilir.
     /// </summary>
     private async Task<StorefrontOrderStatusLookup> ReadAsync(
-        StorefrontWidget widget, StorefrontChatSession session, string phone, string? orderNumber, CancellationToken cancellationToken)
+        StorefrontWidget widget, StorefrontChatSession session, string phone, string? orderNumber, bool isCancel, CancellationToken cancellationToken)
     {
         try
         {
             var orders = await FindOrdersAsync(widget, phone, orderNumber, cancellationToken);
-            return orders.Count == 0
-                ? new StorefrontOrderStatusLookup(Statuses.NotFound, await LookupCardAsync(widget, session, orderNumber, cancellationToken))
-                : new StorefrontOrderStatusLookup(Statuses.Found, new StorefrontOrderStatusCard(orders.Select(o => ToItem(o, widget)).ToList()));
+            if (orders.Count == 0)
+                return new StorefrontOrderStatusLookup(Statuses.NotFound, await LookupCardAsync(widget, session, orderNumber, isCancel, cancellationToken));
+
+            var policy = await cancelService.GetPolicyAsync(widget, cancellationToken);
+            return new StorefrontOrderStatusLookup(Statuses.Found, new StorefrontOrderStatusCard(orders.Select(o => ToItem(o, widget, policy)).ToList()));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Sohbette sipariş durumu okunamadı. Session={SessionId}", session.Id);
-            return new StorefrontOrderStatusLookup(Statuses.Unavailable, await LookupCardAsync(widget, session, orderNumber, cancellationToken));
+            return new StorefrontOrderStatusLookup(Statuses.Unavailable, await LookupCardAsync(widget, session, orderNumber, isCancel, cancellationToken));
         }
     }
 
@@ -203,39 +262,69 @@ public class StorefrontOrderStatusService(
         => await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is null;
 
     private async Task<StorefrontOrderLookupCard> LookupCardAsync(
-        StorefrontWidget widget, StorefrontChatSession session, string? orderNumber, CancellationToken cancellationToken)
+        StorefrontWidget widget, StorefrontChatSession session, string? orderNumber, bool isCancel, CancellationToken cancellationToken)
     {
         var phone = SessionPhone(session);
         return new StorefrontOrderLookupCard(
             phone is null ? null : StorefrontContactRules.MaskMobile(phone),
             phone is not null && phoneVerification.IsVerified(session, phone),
             orderNumber,
-            await IsOrderNumberRequiredAsync(widget, cancellationToken));
+            await IsOrderNumberRequiredAsync(widget, cancellationToken),
+            isCancel);
     }
 
-    private StorefrontOrderCodeCard CodeCard(StorefrontChatSession session, string? orderNumber)
+    private StorefrontOrderCodeCard CodeCard(StorefrontChatSession session, string? orderNumber, bool isCancel)
     {
         var pending = phoneVerification.GetPendingCard(session);
-        return new StorefrontOrderCodeCard(pending.MaskedPhone, pending.ExpireSeconds, pending.CanResend, orderNumber);
+        return new StorefrontOrderCodeCard(pending.MaskedPhone, pending.ExpireSeconds, pending.CanResend, orderNumber, isCancel);
     }
 
-    private static StorefrontActionResult ToResult(StorefrontOrderStatusLookup lookup) => new(
+    private static StorefrontActionResult ToResult(StorefrontOrderStatusLookup lookup, bool isCancel) => new(
         lookup.Status switch
         {
+            Statuses.Found when isCancel && lookup.Card is StorefrontOrderStatusCard card => CancelText(card),
             Statuses.Found when lookup.Card is StorefrontOrderStatusCard { Orders.Count: > 1 } => "Son siparişlerinizin durumu:",
             Statuses.Found => "Siparişinizin durumu:",
+            // Sohbet bu arada yenilendiyse yeni oturumda doğrulanmış telefon yoktur.
+            Statuses.NeedsVerification when isCancel => "Siparişinizi iptal edebilmek için önce telefonunuzu doğrulayın.",
+            Statuses.NeedsVerification => "Siparişinizi gösterebilmem için önce telefonunuzu doğrulayın.",
             Statuses.NeedsOrderNumber => "Siparişinizi bulabilmem için sipariş numaranızı yazın.",
             Statuses.NotFound => "Bu telefon numarasına ait bir sipariş bulamadım. Siparişi başka bir numarayla verdiyseniz o numarayı, biliyorsanız sipariş numaranızı da yazıp tekrar deneyin.",
             _ => "Sipariş bilgilerinize şu anda ulaşamıyorum. Biraz sonra tekrar deneyin.",
         },
         lookup.Card);
 
+    /// <summary>İptal etmek isteyen ziyaretçiye siparişleriyle birlikte yazılan mesaj.</summary>
+    private static string CancelText(StorefrontOrderStatusCard card)
+    {
+        if (card.Orders.Any(o => o.CancelMode is not null))
+            return card.Orders.Count > 1
+                ? "İptal etmek istediğiniz siparişin altındaki düğmeye basın:"
+                : "Siparişiniz aşağıda; iptal etmek için altındaki düğmeye basın:";
+
+        return card.Orders switch
+        {
+            [{ State: StorefrontCodes.OrderStates.CancelRequested }] => "Siparişiniz için iptal talebi zaten alınmış; mağaza sonuçlandıracak.",
+            [{ State: StorefrontCodes.OrderStates.Cancelled }] => "Siparişiniz zaten iptal edilmiş.",
+            [_] => "Siparişiniz bu aşamada sohbetten iptal edilemiyor. Yardım için mağazayla iletişime geçebilirsiniz.",
+            _ => "Siparişlerinizden sohbetten iptal edilebilecek olan yok. Yardım için mağazayla iletişime geçebilirsiniz.",
+        };
+    }
+
+    /// <summary>İptal kuralı varsa siparişin aşaması ve iptal düğmesi de yazılır.</summary>
+    private static StorefrontOrderStatusItem ToItem(OrderTrackingProviderOrder order, StorefrontWidget widget, StorefrontOrderCancelPolicy? policy)
+    {
+        var stage = policy?.GetStage(order.StatusCode, order.CargoTrackingNumber is not null);
+        return ToItem(order, widget, stage, stage is { } value && policy!.Allows(value) ? policy.Mode : null);
+    }
+
     /// <summary>Kişisel bilgi (ad, adres, telefon) karta girmez.</summary>
-    private static StorefrontOrderStatusItem ToItem(OrderTrackingProviderOrder order, StorefrontWidget widget) => new(
+    private static StorefrontOrderStatusItem ToItem(
+        OrderTrackingProviderOrder order, StorefrontWidget widget, StorefrontOrderCancelStage? stage, string? cancelMode) => new(
         order.OrderNumber,
         OrderDay(order.OrderDate),
-        StateCode(order.State),
-        order.StatusName ?? DefaultStatusName(order.State),
+        StateCode(order.State, stage),
+        StatusName(order, stage),
         order.CargoCompanyName,
         order.CargoTrackingNumber,
         order.CargoTrackingLink,
@@ -244,15 +333,26 @@ public class StorefrontOrderStatusService(
             i.Options.Count == 0 ? null : string.Join(" / ", i.Options),
             i.Quantity,
             StorefrontDomainRules.ResolveSiteUrl(i.ImageUrl, widget.AllowedDomains))).ToList(),
-        order.Items.Count);
+        order.Items.Count,
+        cancelMode);
 
     /// <summary>Ticimax Türkiye saatini, ikas UTC'yi verir.</summary>
     private static DateOnly? OrderDay(DateTime? date) => date is not { } value
         ? null
         : DateOnly.FromDateTime(value.Kind == DateTimeKind.Utc ? StorefrontWorkingHours.ToTurkeyTime(value) : value);
 
-    private static string StateCode(OrderTrackingOrderState state) => state switch
+    /// <summary>Sipariş okunduktan sonra iptal edildiyse (stage) sitenin eski durum adı yazılmaz.</summary>
+    private static string StatusName(OrderTrackingProviderOrder order, StorefrontOrderCancelStage? stage) => stage switch
     {
+        StorefrontOrderCancelStage.Cancelled => "İptal edildi",
+        StorefrontOrderCancelStage.CancelRequested => "İptal talebi alındı",
+        _ => order.StatusName ?? DefaultStatusName(order.State),
+    };
+
+    private static string StateCode(OrderTrackingOrderState state, StorefrontOrderCancelStage? stage) => state switch
+    {
+        _ when stage == StorefrontOrderCancelStage.CancelRequested => StorefrontCodes.OrderStates.CancelRequested,
+        _ when stage == StorefrontOrderCancelStage.Cancelled => StorefrontCodes.OrderStates.Cancelled,
         OrderTrackingOrderState.Received => StorefrontCodes.OrderStates.Received,
         OrderTrackingOrderState.Delivered => StorefrontCodes.OrderStates.Delivered,
         OrderTrackingOrderState.Cancelled => StorefrontCodes.OrderStates.Cancelled,
@@ -266,6 +366,7 @@ public class StorefrontOrderStatusService(
         OrderTrackingOrderState.Delivered => "Teslim edildi",
         OrderTrackingOrderState.Cancelled => "İptal edildi",
         OrderTrackingOrderState.Refunded => "İade edildi",
+        OrderTrackingOrderState.ReturnRequested => "İade talebi alındı",
         _ => "Hazırlanıyor",
     };
 

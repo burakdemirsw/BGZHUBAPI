@@ -748,6 +748,9 @@ Müşteriye açık ekran: sipariş numarası → doğrulama kodu (SMS) → sipar
 | `dbo.WmsReturnClaimCargoCompanies` | İade ekranında sunulan kargo şirketleri: `CargoExtensionId` → `ExtensionDefinitions` (kod + ad oradan okunur, tabloda kargo firması kodu tutulmaz; tekillik `UQ(CompanyId, CargoExtensionId)`), `CustomerNo` (anlaşmalı gönderi no), `AccountTitle`, `SortOrder` |
 | `dbo.WmsReturnClaimCargos` | **İade talebi ↔ kargo firması çapraz tablosu**: talebe istinaden kargo servisinde açılan gönderinin bilgileri. `ReturnClaimId` → `WmsReturnClaims` (cascade) + belgede okunabilir kalsın diye `ClaimNumber` ve `OrderNumber`, `CargoExtensionId` → `ExtensionDefinitions` (firma adı tekrar edilmez), `ReferenceNumber` (firmaya giden entegrasyon kodu: `dbo.CargoReferenceNumbers` SEQUENCE'inden alınan sürekli artan 10 haneli sayı, `UQ(CompanyId, ReferenceNumber)`), `TrackingNumber`, `TrackingUrl`, `PaymentType`, `PieceCount`/`Desi`/`Kg`, `IsCancelled` + `CancelledDate`. Gönderinin ayrı durum kod tablosu **yoktur**; tablo yalnızca oluşturulan gönderinin bilgisini taşır. Belgeyi müşteri açtırdığı için kullanıcı kolonu yoktur, `CreatedIp` tutulur. Bir talebin aynı anda tek açık gönderisi olur (`UQ_WmsReturnClaimCargos_OpenClaim`, `WHERE IsCancelled = 0`); iptalden sonra yenisi açılabilir ve yeni bir referans numarası alır. Firmada açılan gönderinin kendi kaydı (ZPL etiket dahil) `dbo.CargoShipments`'ta, ham istek/cevap `dbo.ExtensionRequestLogs`'tadır; burada saklanmaz |
 | `dbo.WmsBeforeReturnClaimInstructions` | İade öncesi müşteriye gösterilen maddeler (`CompanyId` + `SortOrder` ile sıralı, `UQ(CompanyId, SortOrder)`) |
+| `dbo.WmsReturnClaimPolicies` / `dbo.WmsReturnClaimAutoApprovalRules` | İade Kuralları: şirket başına tek satır (değişim, fotoğraf, hediye çeki, otomatik onay açık / kapalı) ve otomatik onay kuralları. Satır yoksa hepsi kapalıdır |
+| `dbo.WmsReturnClaimPhotos` | Müşterinin talep satırına eklediği fotoğraflar: adres + dosya deposundaki kimlik; dosyanın kendisi `IFileUploadService`'tedir |
+| `dbo.WmsReturnClaimOrderStatusSettings` | İade talebinde sitedeki siparişin geçeceği durum (şirket + site başına tek satır): aç / kapa + talep açılınca (tamamı / bir kısmı), onaylanınca, reddedilince; kod sitenin kendi durum kodu |
 | `dbo.WmsOrderTrackingSettingDefinitions` / `dbo.WmsOrderTrackingSettings` | Takip ekranı ayarları (ExtensionSettingDefinition deseni): tanım `SettingKey` + tip/giriş biçimi/varsayılan, değer şirket bazında `UQ(CompanyId, SettingKey)`. Çözümleme: şirket değeri → tanımın `DefaultValue`'su (marka adı ikisinde de boşsa `Companies.Name`). Runtime anahtarları `WmsOrderTrackingSettingKeys`: `brand_name`, `logo_url`, `sms_extension_code`, `return_claim_valid_day_limit` (talep geçerlilik süresi, varsayılan 15 gün — `ValidUntil` bundan hesaplanır), `return_shipping_day_limit` (panel ayarı), `return_claim_approved_sms`, `return_claim_rejected_sms`, `ecommerce_extension_codes` (uygulamada kullanılan siteler) |
 
 **HTTP** — `Presentation/Api/Controllers/OrderTracking/OrderTrackingController` (rota `order-tracking`, `api/` öneki yok).
@@ -816,6 +819,48 @@ Belge numarası `WmsCodeSequences` → `RC` (`1-RC-{sıra}`),
 İade talebi yalnızca **Kabul (4)** veya **Red (5)** ile sonuçlanır: `WmsReturnClaimStatus`'ta ara taşıma durumları
 (1 Yolda, 2 Depoya Ulaştı, 3 Kontrol Edildi) `IsActive = 0`'dır — satırlar silinmez, çünkü `WmsClaimStatusMappings`'teki
 pazaryeri eşlemeleri ve geçmiş belgeler bu kodlara FK verir. Aktif kodlar: 0 Oluştu (yeni talep), 4, 5, 9 İptal.
+**Sitedeki sipariş durumu (2026-12-14)**: iade talebinde sitedeki siparişin durumu **şirket + site bazındaki ayara** bağlıdır
+(`dbo.WmsReturnClaimOrderStatusSettings`; satır yoksa ya da `IsEnabled = 0` ise sipariş durumu değişmez, varsayılan kapalı). Ayar
+dört adım taşır: siparişin tamamı / bir kısmı için talep açılınca, onaylanınca, reddedilince; boş kod "o adımda değiştirme"dir.
+Ekran: Ayarlar → Sipariş Durumu (`panel-settings` → `orderStatusSettings`, `IWmsReturnClaimOrderStatusSettingService`). Talep iptal
+edilir ya da silinirse ve siparişin iptal / ret dışında başka talebi yoksa sipariş önceki durumuna döner (ayar sonradan kapatılmış
+olsa da); başka geçerli talebi olan siparişte ret de durumu değiştirmez.
+- Sözleşme `IOrderReturnStatusService` (Extension), site başına `IOrderReturnStatusProvider`: seçilebilen durumları (`Statuses`) ve
+  öneriyi (`SuggestedRule`) o verir, kural WMS'ten `IOrderReturnStatusRuleReader` ile okunur. Sağlayıcısı olmayan sitede (ikas)
+  liste boştur, ayar açılamaz. Yeni site yalnız sağlayıcı yazılarak eklenir.
+- Ticimax (`TicimaxOrderReturnStatusProvider`): talep açılınca yalnız iade durumları (11, 16, 12, 13, 17, 9), sonuçlanınca bunlara ek
+  7, 6, 18, 2, 4, 5 seçilir; iptal / silme seçtirilmez. Öneri 11 "İade Talebi Alındı" + 16 "Kısmi İade Talebi". İptal edilmiş ya da
+  iadesi bitmiş sipariş değiştirilmez, mağazanın sitede değiştirdiği durum geri alınmaz, önceki durum Ticimax'ın durum geçmişinden
+  okunur (kolon yok). Yazma `ITicimaxService.SetReturnStatusAsync`'tir: stok hareketi yapılmaz (`PreventStockOperation`), Ticimax
+  e-posta göndermez, kargo takip bilgisi korunur.
+- Hata talebi / kararı kesmez; `WmsOperationLogs`'a (modül `CLAIM`, aşama `Order`, kod `ORDER_STATUS_FAILED`) düşer, kararda
+  `OrderStatusError` ile de döner; istek `ExtensionRequestLogs`'tadır. E-Ticaret SMS'te seçilen durumun metni açıksa müşteriye
+  `return_claim_created_sms` / karar SMS'i yanında ikinci SMS gider: o metin kapatılır.
+**İade Kuralları (2026-12-14)** — `OrderReturnPolicyController` (rota `order-tracking`), client `/otp/return-rules`. Dört özellik
+`IWmsReturnClaimPolicyService`'ten okunur; hepsi kapalı başlar, kapalıyken iade akışı eskisi gibidir. Tablolar
+`Migrations/Wms/2026-12-14/AddReturnClaimPolicies.sql` (gömülü, `AppSchemaInstaller` API açılırken kurar). Müşteri formu neyi soracağını
+`POST return-claim/options`'tan öğrenir; kurallar talep açılırken sunucuda yeniden denetlenir.
+- **Değişim**: müşteri satırın yerine istediği beden / rengi seçer (`return-claim/exchange-options`, `link/exchange-options`). Seçenekler
+  siteden anlık okunur: aynı ürün kartının satıştaki, stoktaki ve **aynı fiyattaki** seçenekleri. Sözleşme `IOrderExchangeProvider`
+  (Extension); Ticimax ve ikas seçenek verir, siparişi yalnız `CanCreateOrder` olan site (Ticimax) açar, diğerinde mağaza kendi
+  açtığı siparişin numarasını yazar. Siparişi hiçbir zaman API kendiliğinden açmaz: personel `return-claims/exchange-order`'ı çağırır.
+  Stok o anda yeniden okunur; sipariş notundaki `İade talebi: {talep no}.` işareti siteden aranır, varsa ikincisi açılmaz. Sipariş eski
+  fiyatla, ödenmiş ve kargo ücretsiz yazılır.
+- **Hediye çeki**: `IOrderGiftVoucherProvider` (yalnız Ticimax; ikas'ta kod elle yazılır). Talep onaylanınca personel
+  `return-claims/gift-voucher` ile açar; tutar ürünlerin toplamı + kuraldaki yüzdedir, personel değiştirebilir. Kod müşteriye SMS ile gider.
+- **Fotoğraf**: istekte base64, satır başına en çok 3; `IImageNormalizer` 1600 px JPEG'e çevirir. Talep silinince dosyalar da silinir.
+  Dosya yüklenemezse talep yine açılır.
+- **Otomatik onay**: `WmsReturnClaimAutoApprovalMatcher`; boş koşul "fark etmez", **bilinmeyen değer koşulu sağlamaz** (talep personele
+  kalır). Uyan talep normal onay akışından geçer, kuralın adı `WmsReturnClaims.ApprovalRuleName`'e yazılır. Değişim siparişi ve
+  hediye çeki otomatik onayda da açılmaz; `return-claims/pending-actions` bekleyenleri verir.
+- Sitede kayıt açan iki uç `WmsReturnClaimSiteActionLock` altında çalışır (`SiteActionDate`, `WMS_RETURNCLAIM_025`). Yeni site yalnız
+  sağlayıcı yazılarak eklenir. Onay SMS metninde `{cargoCode}` iade kargo kodudur; gönderi açılmadıysa boş kalır.
+
+**İade raporu (2026-12-14)** — `POST return-claims/report` (sayılar, nedenler, en çok iade edilen ürün / beden, ortalama sonuçlanma
+süresi) ve `return-claims/report/rate` (iade oranı; sipariş sayısı siteden okunduğu için ayrı ve yavaştır, sayısı okunamayan sitenin
+nedeni satırında döner). Client `/otp/reports`. Günler Türkiye saatiyledir, iptal edilen talep orana girmez. Kolonlar
+`AddReturnClaimReportFields.sql` (gömülü): satırda ürün / beden / tutar, belgede `DecidedDate` (onay ya da ret anı); önceki taleplerde
+boştur. Yeni menü kayıtları `AddOrderTrackingFeatureMenus.sql` iledir ve elle çalıştırılır.
 Sipariş okuması **Ticimax** ve **ikas** (`OrderTrackingProviderCodes.Supported`) için vardır: `IOrderTrackingOrderReader`
 extension'ı doğrular ve siparişi koduna göre bir `IOrderTrackingOrderProvider`'dan (`Extension.Persistance/.../OrderTracking/Providers/`:
 `TicimaxOrderTrackingProvider` → `ITicimaxService`, `IkasOrderTrackingProvider` → `IIkasService.GetOrderByOrderNumberAsync`) sağlayıcıdan
@@ -823,8 +868,9 @@ bağımsız `OrderTrackingProviderOrder` olarak okur; `OrderTrackingService` (ta
 `OrderShipmentSourceService` (sipariş gönderisi) yalnızca bu modeli kullanır. Yeni sağlayıcı: provider sınıfı + DI kaydı + `Supported`'a kod.
 `ExtensionDefinitions.Code` Türkçe büyük harfle yazılmış olabilir (ikas'ın kodu `İkas`): veritabanı `Turkish_CI_AS` olduğu için SQL'de
 `ikas` ile eşleşir, ama .NET `ToLowerInvariant` "İ"yi küçültmez — C#'ta kod karşılaştırması `OrderTrackingProviderCodes.Normalize` ile yapılır.
-Sağlayıcı durumu `OrderTrackingOrderState`'e indirger (Received / InProgress / Delivered / Cancelled / Refunded). Ticimax: durum adı boş
-ya da "Sipariş Alındı" → Received, adında `iptal` → Cancelled (`CancelledStatusKeywords`), `TeslimEdildi` → Delivered. ikas: sipariş
+Sağlayıcı durumu `OrderTrackingOrderState`'e indirger (Received / InProgress / Delivered / Cancelled / Refunded / ReturnRequested). Ticimax: durum adı boş
+ya da "Sipariş Alındı" → Received, adında `iptal` → Cancelled (`CancelledStatusKeywords`), `TeslimEdildi` → Delivered, 11 / 16 →
+ReturnRequested (kapıda ödemeli siparişte kalan ürünlere yeni talep açılabilsin diye teslim edilmiş sayılır). ikas: sipariş
 `status` CANCELLED / REFUNDED / DRAFT önce, sonra `orderPackageStatus` (UNFULFILLED → Received, DELIVERED → Delivered); kısmi iptalde
 sipariş kapanmaz, iptal / iade (talebi) olan satırın iade edilebilir adedi 0'dır. ikas satır fiyatı birim ve KDV dahildir
 (`finalPrice`), KDV hariç tutar satırın `taxValue` oranından geri hesaplanır; ikas görsel adresi ve fatura tarihi / adresi vermez (boş döner).
@@ -914,11 +960,12 @@ okur (gün Türkiye günü; client: `/otp/customer-panel`). `ReferrerHost` (`Add
 API'den önce) sayfanın açıldığı sitenin alan adıdır. `page_open` yalnız sayfa ekranda görününce bildirilir: mağaza sayfayı kendi
 sitesine gizli gömerse site trafiği açılış sayılmasın.
 
-**Müşteri paneli ayarları (2026-12-13)** — `POST order-tracking/panel-settings` `{companyId}` okur, `…/panel-settings/save`
+**Müşteri paneli ayarları (2026-12-13; menüdeki adı "Ayarlar")** — `POST order-tracking/panel-settings` `{companyId}` okur, `…/panel-settings/save`
 kaydeder (`IWmsOrderTrackingPanelSettingService`; personel, yetki ister; client: `/otp/customer-panel`). Ekran tek formdur,
 değerler iki yerde durur: görünüm, destek, talep geçerlilik süresi ve SMS metinleri `WmsOrderTrackingSettings`'te; kod / bekleme /
 bağlantı süreleri, iade süresi ve `return_claim_request_enabled` `CompanySettings`'te (Extension katmanı WMS'e referans veremez,
-`OrderTrackingService`'in okuduğu ayar burada olmalıdır). Boş ya da varsayılanla aynı değer saklanmaz. Müşteri sayfası görünümü ve
+`OrderTrackingService`'in okuduğu ayar burada olmalıdır). Sipariş durumu ayarı site bazında olduğundan kendi tablosundadır
+(bkz. "Sitedeki sipariş durumu"); istekte `orderStatusSettings` yoksa dokunulmaz. Boş ya da varsayılanla aynı değer saklanmaz. Müşteri sayfası görünümü ve
 kuralları `order-tracking/brand` yanıtından alır; yeni bir görünüm ayarı `WmsOrderTrackingSettingKeys`, ayar servisi,
 `WmsOrderTrackingSettingResolver` ve tanım migration'ına birlikte eklenir. `return_claim_request_enabled` = false iken
 `CanRequestReturn` false döner ve talep oluşturma (panel ve `link/*`) reddedilir; açılmış talepler etkilenmez. SMS metinlerinin
@@ -1292,6 +1339,32 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     telefonu doğrulanan numaraysa gösterilir. Telefonla üye aranamayan platformda (ikas) sipariş numarası zorunludur.
   - Başkasına ait siparişle var olmayan sipariş aynı cevabı alır ("bulamadım"). Karta ve modele ad, adres, telefon ve tutar girmez.
   - SMS sınırı: sohbette 3 kod; ayrıca saatte aynı numaraya 5, aynı IP'den 20 (`STOREFRONT_160`).
+- **Sipariş iptali** (`Migrations/Storefront/2026-12-14/AddStorefrontOrderCancel.sql`, gömülü, `AppSchemaInstaller` API açılırken
+  kurar; `Services/OrderStatus/StorefrontOrderCancelService`): telefonunu doğrulayan ziyaretçi siparişini `order_status` kartından
+  iptal eder. Sipariş durumunun alt ayarıdır, onun SMS terminalini kullanır; `IsOrderCancelEnabled` varsayılan kapalıdır ve
+  `IStorefrontOrderGateway`'i olmayan platformda (ikas) çalışmaz.
+  - **Model iptal edemez, aracı yoktur.** `show_order_status` `is_cancel` ile yalnız kartın yazısını değiştirir; iptal karttaki düğme
+    + onaydır (`cancel_order`, `cancelMode`'u dolu siparişte görünür).
+  - `OrderCancelMode`: `cancel` siparişi sitede hemen iptal eder (stok sitenin kuralıyla döner), `request` yalnız "İptal Talebi"
+    durumuna alır (stok değişmez). `OrderCancelLimit`: `preparation` (hazırlanmaya başlayana kadar) / `shipping` (kargoya verilene
+    kadar). Hangi durumun hangi aşama sayıldığı ağ geçidindedir (`TicimaxStorefrontOrderGateway.CancelStages`); takip numarası
+    yazılmış sipariş ve pazaryeri siparişi iptal edilemez.
+  - Her iptalde sunucu yeniden denetler: numara son 30 dakikada doğrulanmış olmalıdır (`PhoneVerifiedDate`; değilse yeni kod
+    gönderilir), sipariş o numaranın olmalıdır, durumu siteden yeniden okunur. Karttaki bilgiye güvenilmez.
+  - Para iadesi yapılmaz, ziyaretçiye mağazanın yapacağı yazılır. Mağazaya `SF_ORDER_CANCELLED` bildirimi gider; ödenmiş ya da başka
+    programa (ERP) aktarılmış sipariş bildirimde belirtilir. İptal Nebim'e ya da kargoya yazılmaz.
+- **Yetkiliye bildirme** (`Migrations/Storefront/2026-12-14/AddStorefrontOperatorRequest.sql`, gömülü, `AppSchemaInstaller` API
+  açılırken kurar; `IStorefrontOperatorRequestService`, `Services/OperatorRequest`): asistan çözemediği konuda "Yetkiliye bildireyim
+  mi?" diye sorar; ziyaretçi onaylayınca mağazaya `SF_OPERATOR_REQUESTED` bildirimi gider.
+  - Ayrı ayarı yoktur: firma bildirimi Bildirim Ayarları'ndan kapatırsa araç ve talimat bölümü modele verilmez, düğme
+    `STOREFRONT_169` döner. Asistan, mağazanın almadığı bir bildirim için söz vermez.
+  - Model aracı `notify_operator` (`reason`, `is_confirmed`): onaysız çağrı yalnız `operator_request` kartını gösterir (`isSent`
+    false), onaylı çağrı ya da karttaki düğme (`request_operator`) bildirir. Kurallar `StorefrontOperatorRequestTool`'dadır; Bilgi
+    Bankası'nda "müşteri hizmetlerine yönlendir" yazan yerde de bu araç kullanılır.
+  - İstek `StorefrontChatSessions.OperatorRequestedDate` dolu olduğu sürece açıktır: sohbet Cevap Bekleyen'de (Mesaj Merkezi'nde de)
+    durur, ziyaretçinin sonraki mesajlarının bildirimi "cevabınız bekleniyor" olarak gider. AI susmaz, cevaplamayı sürdürür.
+    Temsilci yazınca, sohbet arşivlenince ya da `StorefrontConversations/resolve-operator-request` ile kapanır.
+  - Bekleyen ziyaretçi yeniden isterse en sık saatte bir hatırlatılır (`ReminderInterval`). Sessize alınan sohbette de gider.
 - **Beden önerisi** (`Services/SizeAdvice`; hesap Soru & Cevap Merkezi'yle ortak: `Core/Application/Helpers/SizeAdvice`, giriş `SizeAdvisor.Advise`; SQL yok): bedeni AI değil sunucu hesaplar. Asistan `recommend_size` aracını çağırır;
   boy / kilo yoksa `size_form`, varsa `size_result` kartı gösterilir. Form `action: recommend_size` ile aynı hesaba gider.
   - Vücut ölçüsü yazılmadıysa boy ve kilodan tahmin edilir (`BodyEstimator`, ANSUR II; hata bir beden adımı kadar),
@@ -1369,7 +1442,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `STOREFRONT_ASSISTANT`; widget'ta model seçilmez); log `AiRequestSources.StorefrontChat` + `SourceRecordId` = oturum. Talimat: kurallar + aktif
   ödeme yöntemleri + Bilgi Bankası (`IKnowledgeBaseService.GetPromptEntriesAsync`, uygulama `STOREFRONT_ASSISTANT`, genel +
   şirket kayıtları: politikalar en başta (kuralların da önünde), talimatlar "EK TALİMATLAR", bilgiler "MAĞAZA BİLGİLERİ";
-  son ikisi toplam `MaxKnowledgeLength`, 30.000 karakter; sığmayan kayıt AI'a verilmez; metni ve sınır hesabını `StorefrontKnowledgePrompt` kurar, Bilgi Bankası ekranındaki doluluk göstergesi `KnowledgeBase/capacity` → `IKnowledgeBaseCapacityCalculator` aynı hesabı kullanır). Araçlar yalnız okur: `search_products`,
+  son ikisi toplam `MaxKnowledgeLength`, 30.000 karakter; sığmayan kayıt AI'a verilmez; metni ve sınır hesabını `StorefrontKnowledgePrompt` kurar, Bilgi Bankası ekranındaki doluluk göstergesi `KnowledgeBase/capacity` → `IKnowledgeBaseCapacityCalculator` aynı hesabı kullanır). Araçlar yalnız okur (tek istisna `notify_operator`, bkz. Yetkiliye bildirme): `search_products`,
   `get_product_details`, `find_similar_products`, `show_products` (ürün kartı, en fazla `MaxProductCards`), `view_cart`; en fazla
   `MaxToolRounds` tur.
   Kumaş, kalıp, ölçü gibi sorular `get_product_details` → `description` ile cevaplanır: Ticimax `UrunKarti.Aciklama`,
@@ -1398,6 +1471,16 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     5 dk geçerli, kod başına 5 deneme, oturumda en fazla 3 gönderim; yalnız özeti saklanır.
   - Ödeme (`StorefrontPaymentMethodService`): aktif yöntemler; eklenti eşlemesinde `IsEnabled = 0` olan sunulmaz, eşleme
     yoksa Ticimax varsayılanı (1 Havale, 2 Kapıda Nakit, 3 Kapıda Kredi Kartı). Havalede widget'ın `BankTransferInfo`'su gösterilir.
+  - **Kapıda ödeme ücreti ve üst limiti** (`Migrations/Storefront/2026-12-14/AddStorefrontCashOnDeliveryFees.sql`, API'den önce
+    çalıştırılır; `StorefrontCashOnDeliveryRules`): eşlemede `MaxOrderAmount` ve `FeeTiersJson`; Ödeme Yöntemleri ekranından
+    girilir, siteden okunmaz (Ticimax servisi vermez). İkisi de ürün toplamına göredir, uçlar dahildir; ortak sınır alttaki
+    aralığındır (0-900 ve 900-1.885'te 900 TL → ilk ücret), aralıklar bitişik olmalıdır, dışında kalan tutardan ücret alınmaz.
+    Limiti aşan sepette yöntem sunulmaz (ödeme kartının `Notice`'ı nedenini yazar), seçim / özet / onay `STOREFRONT_168` verir.
+    Ücret özette ayrı satırdır, `StorefrontOrders.PaymentFee`'ye yazılır, `GrandTotal`'e dahildir ve özet anahtarına girer. Ticimax'e
+    `Odeme.KapidaOdemeTutari` olarak gider, `Odeme.Tutar` ücret dahil toplamdır. Kayıtta `CashOnDelivery` gelmezse ayar değişmez.
+    Asistan ücreti Bilgi Bankası'ndan değil bu ayardan söyler.
+    Ticimax'e ödeme durumu havalede "Onay Bekliyor", kapıda ödemede ve alınmış kart ödemesinde "Onaylandı" yazılır
+    (`PaymentStatusOf`); onaysız kapıda ödeme satırını Sipariş Takip & İade kapıda ödeme saymaz.
   - Onay (`StorefrontOrderPlacementService`): stok ve fiyat "Siparişi tamamla"da (`start_checkout`; form ve SMS kodundan
     önce), özet gösterilirken ve onay anında Ticimax'ten okunur (`CheckStockAsync`); stok kontrolü olmadan sipariş
     gönderilmez. "Siparişi tamamla"da sepet değiştiyse forma geçilmez, `Changes` dolu sepet kartı döner. Okunamazsa `STOREFRONT_133` (ürün tükenmiş sayılmaz, sepet değişmez); değiştiyse
@@ -1405,6 +1488,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     Özet kartı kontrolün anını (`StockCheckedDate`) ve değişenleri (`Changes`) taşır, widget ikisini de yazar. Sepet başına tek sipariş kaydı
     (`CartId` / `IdempotencyKey` tekil): önce `Sending` yazılır, sonra gönderilir; kesin red `Failed` (tekrar denenebilir),
     sonucu belirsiz hata `Sending` kalır ve tekrar gönderilmez (pending). Kargo ücreti hesaplanmaz (0 gönderilir).
+  - Ticimax `SaveSiparis` tutarları KDV hariç ister: satır `Tutar` ve `UrunTutari` KDV hariç, `KdvTutari` / `UrunTutariKdv`
+    ayrıca; sipariş toplamı ikisinin toplamıdır (KDV dahil fiyat gönderilirse KDV iki kez eklenir). Yalnız `Odeme.Tutar` KDV
+    dahildir. Değişim siparişi (`TicimaxOrderExchangeProvider`) de aynı kuralla yazılır.
   - Ticimax `SaveSiparis` `ParaBirimi`'ne ISO kodu (`TRY`) ister; `TL` "Para Birimi Bulunamadı" ile reddedilir (sipariş
     listesi ise `TL` döner). Ticimax'in reddettiği sipariş `ExtensionRequestLogs`'ta başarısız (`IsSuccess = 0`) yazılır, ret
     metni `ErrorMessage`'tadır.
@@ -1576,14 +1662,19 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `type` (`stock` / `price`). `POST list` istekler ve durum sayıları (`waiting` / `sent` / `failed` / `expired`; `sending`
   bekleyenle sayılır), `POST products` yalnız bekleyenlerin ürün özeti (kişi = farklı numara, en çok beklenen önce). Stok ve
   fiyat dizindeki son taramanındır. Menü: `Migrations/Storefront/2026-12-14/AddStorefrontProductAlertsMenu.sql`.
-- **Sipariş kaynağı "BGZHUB"dur** (`TicimaxStorefrontOrderGateway.OrderSource` → Ticimax `SiparisKaynagi`; kullanıcı
-  kararı). API Nebim'e sipariş yazmaz: sipariş Nebim'e Ticimax üzerinden gider. 2026-12-13'ten önceki siparişler "Web"dir.
-  E-Ticaret SMS tanımadığı kaynağa SMS göndermediği için kaynak değişirse `OrderSmsProviderChannels`'a da eklenir
-  (`Migrations/OrderSms/2026-12-13/AddBgzhubOrderSmsChannel.sql`; API yayınından önce çalıştırılır).
+- **Sipariş kaynağını firma seçer, varsayılanı "BGZHUB"dur** (`StorefrontWidgets.OrderSourceName`, boşsa
+  `IStorefrontOrderGateway.DefaultOrderSource` → Ticimax `SiparisKaynagi`; panel Ayarlar → Sipariş ve Stok). API Nebim'e
+  sipariş yazmaz: sipariş Nebim'e Ticimax üzerinden gider. 2026-12-13'ten önceki siparişler "Web"dir.
+  - Ticimax kaynak listesi vermez: `GET StorefrontWidgets/order-sources` seçenekleri sitenin son siparişlerinden çıkarır
+    (90 gün, en fazla 300 sipariş; pazaryeri siparişleri hariç). Firma listede olmayan bir ad da yazabilir (en fazla 50).
+  - E-Ticaret SMS tanımadığı kaynağa SMS göndermez; firmanın seçtiği kaynağı bu ayardan okuyup asistanın kaynağı sayar
+    (`OrderSmsKnownChannelReader`). Varsayılan ad değişirse `OrderSmsProviderChannels`'a da eklenir (örnek:
+    `Migrations/OrderSms/2026-12-13/AddBgzhubOrderSmsChannel.sql`).
+  - Kolon: `Migrations/Storefront/2026-12-14/AddStorefrontOrderSource.sql` (gömülü, `AppSchemaInstaller` API açılırken kurar).
 - **ikas ve ürün danışmanı** (2026-12-13, kullanıcı 1. aşamayı onayladı): ikas sitesinde asistan ürünü bulur, anlatır ve
   sitedeki sayfasını açar; sepet ve sipariş yoktur, ikas'a hiçbir şey yazılmaz.
   - "Sipariş alınabiliyor mu" ayrı bir ayar değildir: platformun `IStorefrontOrderGateway`'i kayıtlı mı diye bakılır
-    (`StorefrontOrderGatewayResolver.FindAsync` / `CanOrder`). Kayıtlı değilse widget ayarında `CanOrder = false` döner
+    (`StorefrontOrderGatewayResolver.FindAsync` / `Find`). Kayıtlı değilse widget ayarında `CanOrder = false` döner
     ("Sepete ekle" yerine "Sitede aç"), asistan `AppendAdvisorRules` ile çalışır ve `view_cart` aracını almaz, sohbet işlemleri
     `STOREFRONT_144`, ödeme yöntemleri ekranı `STOREFRONT_128` verir, sitedeki üye aranmaz. ikas gateway'i yazılınca hepsi açılır.
   - Ürün okuma: `IkasStorefrontCatalogProvider` → `IIkasService.GetSiteProductsAsync` / `GetSiteProductAsync`
@@ -1715,7 +1806,8 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   sitesidir). `OrderSmsProviderChannels` bilinen kaynaklar (`IsMarketplace`, `IsSmsEnabledByDefault`; yalnız sitenin kendi
   kaynaklarında 1), `OrderSmsChannelSettings` şirketin kararı (`SourceCompanyExtensionId + ChannelKey` tekil;
   `IsSmsEnabled` null = karar yok, varsayılan geçerli). **Pazaryerleri, siparişte ilk kez görülen bilinmeyen kaynak ve
-  kaynağı yazmayan sipariş şirket açana kadar kapalıdır.** Kural tek yerdedir: `OrderSmsChannelList.Resolve`; anahtar
+  kaynağı yazmayan sipariş şirket açana kadar kapalıdır.** Bilinen kaynakları `OrderSmsKnownChannelReader` okur: tablo +
+  E-Ticaret AI Asistanı için firmanın seçtiği kaynak. Kural tek yerdedir: `OrderSmsChannelList.Resolve`; anahtar
   `OrderSmsChannelKey.Normalize` (küçük harf, yalnız harf / rakam, Türkçe karaktersiz). Dispatcher siparişi okuyunca
   kaynağın satırını açar / son görülmesini yazar, kapalıysa SMS kaydı açmaz (bildirim "atlandı" olur); sonradan kapatılan
   kaynağın yeniden denemesi ve takip numarası beklemesi durur (`OrderSmsMessages.ChannelKey`).

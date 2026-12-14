@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,6 +46,19 @@ public class StorefrontWidgetsController(
     {
         var data = await widgetService.SaveAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<StorefrontWidgetResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Sitenin son siparişlerinde görülen sipariş kaynakları (pazaryerleri hariç, en çok kullanılan önce). Siteden canlı
+    /// okunduğu için birkaç saniye sürebilir.
+    /// </summary>
+    [HttpGet("order-sources")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<string>>>> GetOrderSourcesAsync(
+        [FromQuery] Guid companyExtensionId,
+        CancellationToken cancellationToken)
+    {
+        var data = await widgetService.GetOrderSourcesAsync(CurrentUserId, companyExtensionId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<string>>.Success(data));
     }
 
     /// <summary>Yeni genel anahtar üretir; sitedeki eski script çalışmaz, yeni kod siteye eklenmelidir.</summary>

@@ -2867,6 +2867,15 @@ BEGIN
         CargoReferenceId        NVARCHAR(50)     NULL,
         CargoTrackingNumber     NVARCHAR(100)    NULL,
         ReceivedDate            DATETIME2        NULL,
+        DecidedDate             DATETIME2        NULL,      -- onay / ret anı; UpdatedDate kargo işleminde de değişir
+        ApprovalRuleName        NVARCHAR(100)    NULL,      -- talebi kendiliğinden onaylayan kural (dbo.WmsReturnClaimAutoApprovalRules)
+        -- Talebin sonucunda sitede açılan kayıtlar. SiteActionDate: kayıt açma işlemi sürüyor, aynı anda ikincisi açılmaz.
+        ExchangeOrderNumber     NVARCHAR(100)    NULL,
+        ExchangeOrderDate       DATETIME2        NULL,
+        GiftVoucherCode         NVARCHAR(100)    NULL,
+        GiftVoucherAmount       DECIMAL(18,2)    NULL,
+        GiftVoucherDate         DATETIME2        NULL,
+        SiteActionDate          DATETIME2        NULL,
 
         Note                    NVARCHAR(2000)   NULL,
         LastSyncedDate          DATETIME2        NOT NULL DEFAULT SYSUTCDATETIME(),
@@ -2911,6 +2920,13 @@ BEGIN
         ItemDim1Code            NVARCHAR(30)     NULL,
         BatchCode               NVARCHAR(20)     NULL,
         Barcode                 NVARCHAR(100)    NULL,
+        -- Siparişten yazılır: ürün WMS'e aktarılmamış olabilir, ekran ve rapor adı buradan okur.
+        ItemDescription         NVARCHAR(250)    NULL,
+        VariantDescription      NVARCHAR(250)    NULL,      -- "Renk: Siyah / Beden: M"
+        UnitPrice               DECIMAL(18,2)    NULL,      -- KDV dahil birim fiyat
+        -- Değişimde müşterinin yerine istediği beden / renk (sitedeki seçenek kimliği ve adı).
+        ExchangeVariantId       NVARCHAR(100)    NULL,
+        ExchangeVariantDescription NVARCHAR(250) NULL,
 
         Quantity                INT              NOT NULL DEFAULT 1,
 
@@ -2978,6 +2994,105 @@ BEGIN
         CONSTRAINT FK_WmsOrderTrackingSettings_Definition FOREIGN KEY (SettingKey) REFERENCES dbo.WmsOrderTrackingSettingDefinitions (SettingKey) ON DELETE CASCADE,
         CONSTRAINT FK_WmsOrderTrackingSettings_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
         CONSTRAINT FK_WmsOrderTrackingSettings_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+-- İade kuralları: değişim, fotoğraf, hediye çeki ve otomatik onay (bkz. Wms/2026-12-14/AddReturnClaimPolicies.sql).
+IF OBJECT_ID(N'dbo.WmsReturnClaimPolicies', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsReturnClaimPolicies
+    (
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnClaimPolicies PRIMARY KEY DEFAULT NEWID(),
+        CompanyId               UNIQUEIDENTIFIER NOT NULL,
+        IsExchangeEnabled       BIT              NOT NULL DEFAULT 0,
+        IsPhotoEnabled          BIT              NOT NULL DEFAULT 0,
+        IsPhotoRequired         BIT              NOT NULL DEFAULT 0,
+        PhotoReasonCodes        NVARCHAR(500)    NULL,          -- virgülle; boşsa bütün nedenler
+        IsGiftVoucherEnabled    BIT              NOT NULL DEFAULT 0,
+        GiftVoucherBonusPercent INT              NOT NULL DEFAULT 0,
+        GiftVoucherValidDays    INT              NOT NULL DEFAULT 180,
+        IsAutoApprovalEnabled   BIT              NOT NULL DEFAULT 0,
+        CreatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsReturnClaimPolicies_Company UNIQUE (CompanyId),
+        CONSTRAINT FK_WmsReturnClaimPolicies_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsReturnClaimPolicies_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsReturnClaimPolicies_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsReturnClaimAutoApprovalRules', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsReturnClaimAutoApprovalRules
+    (
+        Id                UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnClaimAutoApprovalRules PRIMARY KEY DEFAULT NEWID(),
+        CompanyId         UNIQUEIDENTIFIER NOT NULL,
+        Name              NVARCHAR(100)    NOT NULL,
+        ReasonCodes       NVARCHAR(500)    NULL,                -- virgülle; boşsa bütün nedenler
+        ActionCodes       NVARCHAR(200)    NULL,                -- virgülle (REFUND, EXCHANGE ...); boşsa bütün işlemler
+        MaxOrderAgeDays   INT              NULL,                -- sipariş tarihinden itibaren
+        MaxAmount         DECIMAL(18, 2)   NULL,                -- talebin toplam tutarı
+        SortOrder         INT              NOT NULL DEFAULT 0,
+        IsActive          BIT              NOT NULL DEFAULT 1,
+        CreatedUserId     UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        INDEX IX_WmsReturnClaimAutoApprovalRules_Company (CompanyId, SortOrder),
+        CONSTRAINT FK_WmsReturnClaimAutoApprovalRules_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsReturnClaimAutoApprovalRules_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsReturnClaimAutoApprovalRules_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsReturnClaimPhotos', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsReturnClaimPhotos
+    (
+        Id             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnClaimPhotos PRIMARY KEY DEFAULT NEWID(),
+        CompanyId      UNIQUEIDENTIFIER NOT NULL,
+        ClaimHeaderId  UNIQUEIDENTIFIER NOT NULL,
+        ClaimLineId    UNIQUEIDENTIFIER NOT NULL,               -- satır belgeyle birlikte silinir, ayrıca FK verilmez
+        SortOrder      INT              NOT NULL DEFAULT 0,
+        Url            NVARCHAR(1000)   NOT NULL,
+        FileId         NVARCHAR(500)    NOT NULL,               -- dosya deposundaki kimlik; talep silinince dosya bununla silinir
+        CreatedDate    DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        UpdatedDate    DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        INDEX IX_WmsReturnClaimPhotos_Claim (ClaimHeaderId, SortOrder),
+        CONSTRAINT FK_WmsReturnClaimPhotos_Claims FOREIGN KEY (ClaimHeaderId) REFERENCES dbo.WmsReturnClaims (Id) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsReturnClaimPhotos_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id)
+    );
+END
+GO
+
+-- İade talebi açılınca / sonuçlanınca e-ticaret sitesindeki siparişin geçeceği durum. Kodlar sitenin kendi durum kodudur
+-- (Ticimax: 11 İade talebi alındı); boş kod "değiştirme" demektir, satır yoksa ayar kapalıdır.
+IF OBJECT_ID(N'dbo.WmsReturnClaimOrderStatusSettings', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsReturnClaimOrderStatusSettings
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnClaimOrderStatusSettings PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        ExtensionId                 UNIQUEIDENTIFIER NOT NULL,
+        IsEnabled                   BIT              NOT NULL DEFAULT 0,
+        RequestedStatusCode         NVARCHAR(50)     NULL,
+        PartialRequestedStatusCode  NVARCHAR(50)     NULL,
+        ApprovedStatusCode          NVARCHAR(50)     NULL,
+        RejectedStatusCode          NVARCHAR(50)     NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsReturnClaimOrderStatusSettings_Site UNIQUE (CompanyId, ExtensionId),
+        CONSTRAINT FK_WmsReturnClaimOrderStatusSettings_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsReturnClaimOrderStatusSettings_Extension FOREIGN KEY (ExtensionId) REFERENCES dbo.ExtensionDefinitions (Id),
+        CONSTRAINT FK_WmsReturnClaimOrderStatusSettings_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsReturnClaimOrderStatusSettings_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO

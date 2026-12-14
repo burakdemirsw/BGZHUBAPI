@@ -16,6 +16,12 @@ public class StorefrontPaymentMethodMapping : BaseEntity
     public int ExternalPaymentType { get; set; }
     public int? ExternalPaymentOptionId { get; set; }
     public int? ExternalBankAccountId { get; set; }
+
+    /// <summary>Kapıda ödemede yöntemin sunulduğu en yüksek sepet tutarı (dahil); null sınır yok.</summary>
+    public decimal? MaxOrderAmount { get; set; }
+
+    /// <summary>Kapıda ödeme ücreti aralıkları (JSON, küçükten büyüğe); null ücret yok.</summary>
+    public string? FeeTiersJson { get; set; }
     public Guid? CreatedUserId { get; set; }
     public Guid? LastUpdatedUserId { get; set; }
 }

@@ -48,6 +48,11 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
         private const int CashOnDeliveryCashType = 2;
         private const int CashOnDeliveryCardType = 3;
 
+        /// <summary>Sayılabilecek en çok sipariş: daha fazlasında sayım siteyi uzun süre meşgul ederdi.</summary>
+        private const int MaxCountedOrders = 10_000;
+
+        private const string TurkeyTimeZoneId = "Europe/Istanbul";
+
         private readonly ITicimaxService _ticimaxService;
 
         public TicimaxOrderTrackingProvider(ITicimaxService ticimaxService)
@@ -88,6 +93,23 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
                 .ToList();
         }
 
+        /// <inheritdoc />
+        public Task<int?> CountOrdersAsync(
+            Guid companyId,
+            DateTime startUtc,
+            DateTime endUtc,
+            CancellationToken cancellationToken = default)
+        {
+            // Ticimax sipariş tarihini Türkiye saatiyle tutar; bitiş anı aralığa girmez.
+            var turkey = TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId);
+            return _ticimaxService.CountOrdersAsync(
+                companyId,
+                TimeZoneInfo.ConvertTimeFromUtc(startUtc, turkey),
+                TimeZoneInfo.ConvertTimeFromUtc(endUtc, turkey).AddSeconds(-1),
+                MaxCountedOrders,
+                cancellationToken);
+        }
+
         private static OrderTrackingProviderOrder Map(WebSiparis order, string requestedOrderNumber)
         {
             var payment = GetMainPayment(order);
@@ -126,7 +148,8 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
 
         /// <summary>
         /// Durum sınıfı: durum adı boş ya da "Sipariş Alındı" ise hazırlanmamış, adında "iptal" geçiyorsa iptal;
-        /// durum kodu (<see cref="WebSiparisDurumlari.TeslimEdildi"/>) ya da adı teslimi gösteriyorsa teslim edildi.
+        /// durum kodu (<see cref="WebSiparisDurumlari.TeslimEdildi"/>) ya da adı teslimi gösteriyorsa teslim edildi;
+        /// iade talebi, kısmi iade ve iadesi mağazaya ulaşmış kodlarında iade talebi alındı.
         /// </summary>
         private static OrderTrackingOrderState ResolveState(int statusCode, string? statusName)
         {
@@ -140,6 +163,12 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking.Providers
 
             if (statusCode == (int)WebSiparisDurumlari.TeslimEdildi || normalized == DeliveredStatusName)
                 return OrderTrackingOrderState.Delivered;
+
+            if (statusCode is (int)WebSiparisDurumlari.IadeTalepAlindi
+                or (int)WebSiparisDurumlari.KismiIadeTalebi
+                or (int)WebSiparisDurumlari.IadeUlastiOdemeYapilacak
+                or (int)WebSiparisDurumlari.KismiIadeYapildi)
+                return OrderTrackingOrderState.ReturnRequested;
 
             return OrderTrackingOrderState.InProgress;
         }

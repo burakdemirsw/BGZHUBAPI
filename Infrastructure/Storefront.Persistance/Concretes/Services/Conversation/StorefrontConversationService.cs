@@ -125,6 +125,7 @@ public partial class StorefrontConversationService(
                 s.IsMuted,
                 s.IsMarkedUnread,
                 s.IsBlocked,
+                s.OperatorRequestedDate,
                 DislikedCount = messages.Count(m => m.SessionId == s.Id && m.IsLiked == false),
                 HasOpenCart = carts.Any(c => c.SessionId == s.Id && c.StatusCode == StorefrontCodes.CartStatuses.Open && c.Lines.Any()),
                 Order = orders
@@ -164,7 +165,8 @@ public partial class StorefrontConversationService(
                 r.IsMuted,
                 r.IsMarkedUnread,
                 r.IsBlocked,
-                [.. labelIds[r.Id]]))
+                [.. labelIds[r.Id]],
+                r.OperatorRequestedDate))
             .ToList();
 
         return new StorefrontConversationListResponse(items, totalCount, counts, labelCounts, ratingAverage);
@@ -212,7 +214,8 @@ public partial class StorefrontConversationService(
         return NormalizeTab(tab) switch
         {
             StorefrontConversationTabs.Online => query.Where(s => s.LastSeenDate >= onlineSince),
-            StorefrontConversationTabs.Waiting => query.Where(s => (s.IsAiPaused || isAiOutOfCredit) && s.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor),
+            StorefrontConversationTabs.Waiting => query.Where(s => s.OperatorRequestedDate != null
+                || ((s.IsAiPaused || isAiOutOfCredit) && s.LastMessageRoleCode == StorefrontCodes.MessageRoles.Visitor)),
             StorefrontConversationTabs.Unread => query.Where(s => s.UnreadCount > 0 || s.IsMarkedUnread),
             StorefrontConversationTabs.Ordered => query.Where(s => orders.Any(o => o.SessionId == s.Id && o.StatusCode == StorefrontCodes.OrderStatuses.Sent)),
             StorefrontConversationTabs.Rated => query.Where(s => s.RatingScore != null),
@@ -474,6 +477,7 @@ public partial class StorefrontConversationService(
         // Temsilci cevap yazdıysa sohbeti okumuştur; ilk temsilci mesajı AI'yı durdurur (temsilci devraldı).
         session.UnreadCount = 0;
         session.IsMarkedUnread = false;
+        StorefrontConversationRules.CloseOperatorRequest(session);
         if (!session.IsAiPaused)
         {
             session.IsAiPaused = true;
@@ -676,5 +680,7 @@ public partial class StorefrontConversationService(
             session.IsMarkedUnread,
             session.IsBlocked,
             UserName(session.BlockedByUserId, userNames),
-            session.BlockedDate);
+            session.BlockedDate,
+            session.OperatorRequestedDate,
+            session.OperatorRequestedDate is null ? null : session.OperatorRequestReason);
 }

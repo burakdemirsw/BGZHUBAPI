@@ -35,5 +35,17 @@ namespace Extension.Application.Services
             int limit,
             CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<OrderTrackingProviderOrder>?>(null);
+
+        /// <summary>
+        /// Aralıkta (UTC, bitiş hariç) verilmiş geçerli siparişlerin sayısı: iptal edilmiş, taslak ve ödemesi tamamlanmamış
+        /// siparişler sayılmaz. Sağlayıcı sayamıyorsa ya da sipariş sayısı sayılamayacak kadar çoksa null döner.
+        /// Bağlantı / API hataları fırlatılır.
+        /// </summary>
+        Task<int?> CountOrdersAsync(
+            Guid companyId,
+            DateTime startUtc,
+            DateTime endUtc,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<int?>(null);
     }
 }

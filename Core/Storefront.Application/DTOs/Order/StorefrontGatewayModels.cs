@@ -40,7 +40,7 @@ public sealed record StorefrontGatewayAddress(
 
 /// <summary>
 /// Siparişin ödeme bilgisi; dış sistem kodları (Ticimax: OdemeTipi, OdemeSecenekID, HavaleHesapID). CardPayment yalnız kartla
-/// ödenmiş siparişte doludur.
+/// ödenmiş siparişte doludur. Fee kapıda ödeme ücretidir ve siparişin GrandTotal'ine dahildir.
 /// </summary>
 public sealed record StorefrontGatewayPayment(
     string MethodCode,
@@ -48,6 +48,7 @@ public sealed record StorefrontGatewayPayment(
     int? ExternalPaymentOptionId,
     int? ExternalBankAccountId,
     bool IsCashOnDelivery,
+    decimal Fee,
     StorefrontGatewayCardPayment? CardPayment = null);
 
 /// <summary>Sohbette alınan kartlı ödeme. Reference ödeme sağlayıcısındaki numarasıdır; IsTest: para çekilmedi.</summary>
@@ -61,7 +62,7 @@ public sealed record StorefrontGatewayOrderLine(
     decimal UnitPrice,
     decimal VatRate);
 
-/// <summary>Dış sisteme gönderilecek sipariş.</summary>
+/// <summary>Dış sisteme gönderilecek sipariş. SourceName: siparişin sitedeki kaynağı; boşsa platformun varsayılanı yazılır.</summary>
 public sealed record StorefrontGatewayOrder(
     string ExternalCustomerId,
     StorefrontGatewayCustomer Customer,
@@ -74,7 +75,8 @@ public sealed record StorefrontGatewayOrder(
     IReadOnlyList<StorefrontGatewayOrderLine> Lines,
     decimal ProductTotal,
     decimal GrandTotal,
-    string? Note);
+    string? Note,
+    string? SourceName = null);
 
 /// <summary>
 /// Sipariş gönderiminin sonucu. Succeeded false ise dış sistem siparişi açıkça reddetmiştir (tekrar denenebilir).
@@ -91,3 +93,30 @@ public sealed record StorefrontGatewayOrderResult(
 /// IsAwaitingPayment: sipariş hâlâ ödeme ya da onay bekliyor; mağaza hazırlamaya başladıysa (ödeme işaretlenmemiş olsa da) false.
 /// </summary>
 public sealed record StorefrontGatewayOrderState(bool IsPaid, bool IsClosed, bool IsAwaitingPayment);
+
+/// <summary>Siparişin iptal açısından aşaması.</summary>
+public enum StorefrontOrderCancelStage
+{
+    /// <summary>Kargoda, teslim edildi, iade sürecinde vb.; sohbetten iptal edilemez.</summary>
+    NotCancellable,
+    /// <summary>Mağaza siparişi hazırlamaya başlamadı.</summary>
+    AwaitingPreparation,
+    /// <summary>Hazırlanıyor ya da tedarik ediliyor; kargoya verilmedi.</summary>
+    Preparing,
+    /// <summary>İptal talebi mağazada bekliyor.</summary>
+    CancelRequested,
+    Cancelled,
+}
+
+/// <summary>
+/// Sipariş iptali. IsRequestOnly: sipariş iptal edilmez, "iptal talebi" durumuna alınır. CanCancelWhilePreparing: mağaza
+/// hazırlanan siparişin iptaline de izin veriyor.
+/// </summary>
+public sealed record StorefrontGatewayCancelRequest(string OrderNumber, bool IsRequestOnly, bool CanCancelWhilePreparing);
+
+/// <summary>
+/// İptalin sonucu. Stage siparişin işlemden sonraki aşaması; IsChanged: durumu bu işlem değiştirdi (false ise sipariş zaten
+/// iptaldi ya da aşaması uygun değildi). IsPaid: tutar mağazaya ödenmişti (kapıda ödeme sayılmaz), iadesi gerekir. IsExported:
+/// sipariş başka bir programa (ERP) aktarılmış, orada da iptal edilmesi gerekebilir.
+/// </summary>
+public sealed record StorefrontGatewayCancelResult(StorefrontOrderCancelStage Stage, bool IsChanged, bool IsPaid, bool IsExported);

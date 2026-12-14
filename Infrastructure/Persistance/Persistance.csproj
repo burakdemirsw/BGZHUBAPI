@@ -73,6 +73,13 @@
     <EmbeddedResource Include="Migrations\Ai\2026-12-14\AddCompanyClaudeWorkspaces.sql" LogicalName="CompanyClaudeWorkspaces.Tables.sql" />
     <!-- AI sohbetinin bağlı olduğu müşteri kaydı (Sohbetler ekranındaki AI paneli) -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-14\AddConversationSource.sql" LogicalName="ConversationSource.Tables.sql" />
+    <!-- Uygulamaların kolonları / tabloları: AppSchemaInstaller API açılırken çalıştırır -->
+    <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimReportFields.sql" LogicalName="ReturnClaimReport.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimPolicies.sql" LogicalName="ReturnClaimPolicies.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimOrderStatusSettings.sql" LogicalName="ReturnClaimOrderStatus.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderCancel.sql" LogicalName="StorefrontOrderCancel.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOperatorRequest.sql" LogicalName="StorefrontOperatorRequest.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderSource.sql" LogicalName="StorefrontOrderSource.Fields.sql" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Concretes\Services\E-Commerce\**" />
