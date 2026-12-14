@@ -2497,6 +2497,9 @@ namespace Persistance.Context
             {
                 entity.ToTable("MarketplaceQuestionAnswers");
                 entity.HasKey(e => e.Id);
+                // Kimlik uygulamada verilir. EF üretiyor sayılırsa kayıtlı soruya eklenen cevap "var olan" sanılır, INSERT yerine
+                // UPDATE gider ve kayıt düşer (senkron ve panelden gönderilen cevap).
+                entity.Property(e => e.Id).ValueGeneratedNever();
 
                 entity.Property(e => e.ExternalAnswerId).HasMaxLength(100);
                 entity.Property(e => e.AnswerText).IsRequired();

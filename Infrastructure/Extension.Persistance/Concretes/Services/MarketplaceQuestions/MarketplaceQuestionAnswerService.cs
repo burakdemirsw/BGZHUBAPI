@@ -155,7 +155,8 @@ public sealed class MarketplaceQuestionAnswerService(
             // Soru pazaryerinde (ör. kendi panelinden) cevaplanmış, bizde senkronlanmamış: yeniden okunur ki ekran güncellensin.
             logger.LogInformation(ex, "Soru {QuestionId} pazaryerinde zaten cevaplanmış; yeniden senkronlanıyor.", question.Id);
             await ResyncQuestionAsync(question, extension.Code, cancellationToken);
-            throw AppErrors.MarketplaceQuestionAlreadyAnswered;
+            var isRefreshed = !await MarkAnsweredIfStillOpenAsync(question.Id, cancellationToken);
+            throw AppErrors.MarketplaceQuestionAlreadyAnswered(isRefreshed);
         }
         catch (InvalidOperationException ex)
         {
@@ -350,7 +351,9 @@ public sealed class MarketplaceQuestionAnswerService(
         var setting = await GetSettingAsync(companyId, cancellationToken);
         var senderCodes = answerSenders.Select(s => s.ProviderCode).ToList();
         var minExpireDate = DateTime.UtcNow.Add(AutoAnswerExpiryMargin);
-        var drafts = aiDraftRepository.GetAll(tracking: false);
+        // İç sorgu da izlenir okunur: iç içe sorgudaki AsNoTracking bütün sorguyu izlenmez yapar, gönderilen cevap ve sorunun
+        // durumu kaydedilmez (soru açık kalır, ekranda cevap reddedilmiş görünür).
+        var drafts = aiDraftRepository.GetAll();
 
         var questions = await questionRepository
             .GetWhere(q => q.CompanyId == companyId
@@ -557,9 +560,10 @@ public sealed class MarketplaceQuestionAnswerService(
         var sender = FindSender(channel.Extension.Code)
             ?? throw AppErrors.MarketplaceQuestionNotAnswerable($"{channel.Extension.Name} sorularına panelden cevap gönderilemiyor.");
 
+        // Taslaklar izlenir okunur: iç sorgudaki AsNoTracking soruları da izlenmez yapar, gönderilen cevap kaydedilmez.
         var pending = questionRepository
             .GetWhere(q => q.CompanyId == companyId && q.CompanyExtensionId == channel.Id)
-            .WhereTestDraftPending(aiDraftRepository.GetAll(tracking: false), DateTime.UtcNow);
+            .WhereTestDraftPending(aiDraftRepository.GetAll(), DateTime.UtcNow);
         var questions = await pending
             .Include(q => q.Status)
             .Include(q => q.CompanyExtension).ThenInclude(ce => ce.Extension)
@@ -992,6 +996,27 @@ public sealed class MarketplaceQuestionAnswerService(
         {
             logger.LogWarning(ex, "Soru {QuestionId} yeniden senkronlanamadı.", question.Id);
         }
+    }
+
+    /// <summary>
+    /// Pazaryerinin "zaten cevaplanmış" dediği soru yeniden taramadan sonra da açıksa (tarama hata verdi ya da pazaryeri
+    /// listede durumu henüz değiştirmedi) cevaplandı yapılır; açık listede kalıp yeniden cevaplanmaya çalışılmasın.
+    /// Cevap metni pazaryerinden okunduğunda senkronla gelir. Soru burada kapatıldıysa true döner.
+    /// </summary>
+    private async Task<bool> MarkAnsweredIfStillOpenAsync(Guid questionId, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var affected = await questionRepository
+            .GetWhere(q => q.Id == questionId && q.Status != null && q.Status.IsOpen, tracking: false)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(q => q.StatusCode, AnsweredStatusCode)
+                .SetProperty(q => q.UpdatedDate, now), cancellationToken);
+        if (affected == 0)
+            return false;
+
+        logger.LogWarning("Soru {QuestionId} yeniden taramada güncellenmedi; pazaryerinin yanıtına göre cevaplandı yapıldı.", questionId);
+        NotifyChanged(questionId);
+        return true;
     }
 
     /// <summary>Cevaplanan soruyu, değişikliği izleyen uygulamalara (ör. Mesaj Merkezi) bildirir; beklemez.</summary>

@@ -534,7 +534,10 @@ namespace Domain.Exceptions
         public static AppException MarketplaceQuestionAiDraftFailed(string detail) => new("MPQUESTION_009", $"AI cevap taslağı oluşturulamadı: {detail}", (int)HttpStatusCode.BadGateway);
         public static AppException MarketplaceQuestionAiModelNotFound(string detail) => new("MPQUESTION_010", $"Soru-cevap için AI modeli bulunamadı: {detail}", (int)HttpStatusCode.BadRequest);
         public static AppException MarketplaceQuestionKnowledgeNotFound => new("MPQUESTION_011", "Bilgi kaynağı bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException MarketplaceQuestionAlreadyAnswered => new("MPQUESTION_013", "Bu soru pazaryerinde daha önce cevaplanmış; cevabınız gönderilmedi. Soru pazaryerinden yeniden okundu.", (int)HttpStatusCode.Conflict);
+        public static AppException MarketplaceQuestionAlreadyAnswered(bool isRefreshed) => new("MPQUESTION_013",
+            "Bu soru pazaryerinde daha önce cevaplanmış; cevabınız gönderilmedi. " + (isRefreshed
+                ? "Soru pazaryerinden yeniden okundu."
+                : "Soru Cevaplandı yapıldı, pazaryerindeki cevap şu an okunamadı."), (int)HttpStatusCode.Conflict);
         public static AppException MarketplaceQuestionKnowledgeGenerateFailed(string detail) => new("MPQUESTION_012", $"Bilgi kaynağı önerileri oluşturulamadı: {detail}", (int)HttpStatusCode.BadGateway);
 
         // ── Ham GraphQL (İkas, Shopify) ──

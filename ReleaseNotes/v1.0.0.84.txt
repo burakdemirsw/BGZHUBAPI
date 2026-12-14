@@ -1,0 +1,9 @@
+Sürüm 1.0.0.84 - 15.12.2026 02:45
+
+Soru & Cevap Merkezi
+- Pazaryerinin kendi panelinden cevaplanan sorular "Açık" listesinde kalmıyor: soru çekilince cevabıyla birlikte
+  Cevaplandı oluyor.
+- Panelden gönderilen cevabın pazaryerine gidip soruya kaydedilememesi düzeltildi.
+- Otomatik cevaplamanın ve test modundan toplu gönderilen cevapların soruya kaydedilmemesi düzeltildi: cevap gönderilince
+  soru Cevaplandı oluyor.
+- Pazaryeri "bu soru zaten cevaplanmış" dediğinde soru açık listeden hemen düşüyor.
